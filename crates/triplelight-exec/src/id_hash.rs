@@ -4,13 +4,45 @@
 //! (the in-memory store inlines short strings into the ID), and a per-map seed stops collisions computed in advance
 //! against a fixed function. foldhash is not a cryptographic hash, so it promises nothing more than that.
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasher, Hasher};
 
 use crate::model::TermId;
 
 /// A `HashMap` hashed with seeded foldhash.
-pub(crate) type FastMap<K, V> = HashMap<K, V, foldhash::fast::RandomState>;
+pub(crate) type FastMap<K, V> = HashMap<K, V, Premixed>;
 /// A `HashSet` hashed with seeded foldhash.
-pub(crate) type FastSet<K> = HashSet<K, foldhash::fast::RandomState>;
+pub(crate) type FastSet<K> = HashSet<K, Premixed>;
+
+/// foldhash's fast variant with each integer word multiplied by an odd constant and folded before it is hashed, so
+/// that neighbouring IDs differ in their high bits whatever the process-wide seed.
+#[derive(Clone, Default)]
+pub(crate) struct Premixed(foldhash::fast::RandomState);
+pub(crate) struct PremixHasher(foldhash::fast::FoldHasher<'static>);
+
+impl BuildHasher for Premixed {
+    type Hasher = PremixHasher;
+    #[inline]
+    fn build_hasher(&self) -> PremixHasher { PremixHasher(self.0.build_hasher()) }
+}
+impl Hasher for PremixHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) { self.0.write(bytes) }
+    #[inline]
+    fn write_u64(&mut self, x: u64) {
+        let y = x.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0.write_u64(y ^ (y >> 32))
+    }
+    #[inline]
+    fn write_usize(&mut self, x: usize) { self.write_u64(x as u64) }
+    #[inline]
+    fn write_u32(&mut self, x: u32) { self.0.write_u32(x) }
+    #[inline]
+    fn write_u8(&mut self, x: u8) { self.0.write_u8(x) }
+    #[inline]
+    fn write_u128(&mut self, x: u128) { self.0.write_u128(x) }
+    #[inline]
+    fn finish(&self) -> u64 { self.0.finish() }
+}
 /// A map keyed by term ID, hashed with seeded foldhash.
 pub(crate) type IdMap<V> = FastMap<TermId, V>;
 
