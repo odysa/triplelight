@@ -8,9 +8,9 @@ use std::collections::{HashMap, HashSet};
 use crate::model::TermId;
 
 /// A `HashMap` hashed with seeded foldhash.
-pub(crate) type FastMap<K, V> = HashMap<K, V, foldhash::fast::RandomState>;
+pub(crate) type FastMap<K, V> = HashMap<K, V, foldhash::quality::RandomState>;
 /// A `HashSet` hashed with seeded foldhash.
-pub(crate) type FastSet<K> = HashSet<K, foldhash::fast::RandomState>;
+pub(crate) type FastSet<K> = HashSet<K, foldhash::quality::RandomState>;
 /// A map keyed by term ID, hashed with seeded foldhash.
 pub(crate) type IdMap<V> = FastMap<TermId, V>;
 
@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn two_maps_hash_differently() {
-        let (a, b) = (foldhash::fast::RandomState::default(), foldhash::fast::RandomState::default());
+        let (a, b) = (foldhash::quality::RandomState::default(), foldhash::quality::RandomState::default());
         let id = TermId((0xf << 60) | 0x0300_0000_0061_6263);
         assert!((0..8u64).any(|i| a.hash_one(TermId(id.0 + i)) != b.hash_one(TermId(id.0 + i))), "the seed is not random per map");
     }
