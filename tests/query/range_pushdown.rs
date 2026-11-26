@@ -648,3 +648,98 @@ fn rdf12_terms_are_unaffected() {
     }
     assert_eq!(answers(&base.snap, &select(&range), &opts(true)).len(), 10);
 }
+
+/// Answers with the switch on and off and from the memory store (which has no ordered IDs), and the rows the filter
+/// dropped on their ID alone with the switch on (`range::IdWindow`).
+fn windowed<S: Snapshot>(s: &S, reference: &MemorySnapshot, q: &str) -> (Vec<String>, u64) {
+    triplelight::exec::phase::take_window_rejects();
+    let on = answers(s, q, &opts(true));
+    let rejected = triplelight::exec::phase::take_window_rejects();
+    assert_eq!(on, answers(s, q, &opts(false)), "the ID window changed the answers of {q}");
+    assert_eq!(triplelight::exec::phase::take_window_rejects(), 0, "{q}: a window with the switch off");
+    assert_eq!(on, answers(reference, q, &opts(true)), "{q}");
+    (on, rejected)
+}
+
+/// Windows too dense for the pushdown (BSBM BI q3's case): the plan is unchanged, but rows whose base literal ID is
+/// outside a conjunct's window are dropped without evaluating it. The base has objects of other kinds and datatypes
+/// on the same predicate, an `xsd:dateTime` and an `xsd:string` whose text sorts inside the windows, and integers.
+#[test]
+fn a_dense_window_drops_rows_on_their_id_and_keeps_the_answers() {
+    let mut nt = base_nt();
+    nt += "<urn:x8> <urn:date> \"5\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n";
+    nt += "<urn:x9> <urn:date> \"2007-03-15T00:00:00\"^^<http://www.w3.org/2001/XMLSchema#dateTime> .\n";
+    let base = disk("window", &nt);
+    let reference = memory(&nt);
+    for cond in [
+        format!("?d >= {}", d("2007-06-01")),
+        format!("?d >= {} && ?d < {}", d("2007-03-01"), d("2007-05-01")),
+        format!("?d < {}", d("2007-03-01")),
+        format!("?d > {} && ?d <= {}", d("2007-02-28"), d("2007-10-15")),
+        format!("{} <= ?d && {} > ?d", d("2007-03-01"), d("2007-09-01")),
+    ] {
+        for q in [select(&cond), format!("SELECT ?r ?p WHERE {{ ?r <urn:for> ?p . ?r <urn:date> ?d FILTER({cond}) }}"),
+                  format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <urn:date> ?d . ?r <urn:for> ?p FILTER({cond}) }} GROUP BY ?p")] {
+            let (got, rejected) = windowed(&base.snap, &reference, &q);
+            assert!(rejected > 0, "{q}: no row was dropped on its ID");
+            assert!(!got.iter().any(|r| r.starts_with("<urn:x")), "{q}: {got:?}");
+        }
+    }
+}
+
+/// A non-canonical date on the predicate (here with a timezone, inside the window) means IDs are not in value order
+/// for it: no window, every row is evaluated, and the timezoned date is returned.
+#[test]
+fn a_non_canonical_date_gets_no_window() {
+    let nt = format!("{}<urn:bad> <urn:date> \"2007-07-15Z\"^^<{DATE}> .\n", base_nt());
+    let base = disk("window-bad", &nt);
+    let reference = memory(&nt);
+    let q = select(&format!("?d >= {} && ?d < {}", d("2007-06-01"), d("2007-09-01")));
+    let (got, rejected) = windowed(&base.snap, &reference, &q);
+    assert_eq!(rejected, 0, "{q}");
+    assert!(got.iter().any(|r| r.starts_with("<urn:bad>")), "{got:?}");
+}
+
+/// A variable that two patterns bind can take values of a predicate that was not checked (`<urn:other>` holds a
+/// timezoned date that satisfies the filter, and the filter may run after either pattern): no window.
+#[test]
+fn a_variable_of_two_patterns_gets_no_window() {
+    let mut nt = base_nt();
+    nt += &format!("<urn:y> <urn:other> {} .\n<urn:y> <urn:other> {} .\n", d("2007-07-15Z"), d(&form(170)));
+    let base = disk("window-two", &nt);
+    let reference = memory(&nt);
+    let q = format!("SELECT ?r ?y ?d WHERE {{ ?r <urn:date> ?d . ?y <urn:other> ?d FILTER(?d >= {}) }}", d("2007-06-01"));
+    let (got, rejected) = windowed(&base.snap, &reference, &q);
+    assert_eq!(rejected, 0, "{q}");
+    assert_eq!(got.len(), 1, "{got:?}");
+    let q = format!("SELECT ?y ?d WHERE {{ ?y <urn:other> ?d FILTER(?d >= {}) }}", d("2007-06-01"));
+    // Both added objects and base_nt's `<urn:x7>`, also timezoned.
+    assert_eq!(windowed(&base.snap, &reference, &q).0.len(), 3);
+}
+
+/// Delta terms have IDs outside the base literal range, so the window never judges them: a date first seen in the
+/// delta and a non-canonical one there are filtered as before, and a base date deleted in the delta stays deleted.
+#[test]
+fn delta_dates_reach_the_filter() {
+    let dir = tmp("window-delta");
+    std::fs::create_dir_all(&dir).unwrap();
+    let init = dir.join("init.nt");
+    std::fs::write(&init, base_nt()).unwrap();
+    let store = Store::open_with(dir.join("db"), Some(&init), Box::new(DiskBase { workers: 1 })).unwrap();
+    store.update(&format!(
+        "INSERT DATA {{ <urn:new1> <urn:date> {} . <urn:new2> <urn:date> {} . <urn:new3> <urn:date> {} . <urn:new4> <urn:date> {} }}",
+        d("2007-07-29"), d("2007-07-23Z"), d(&form(200)), d("2006-12-31"),
+    )).unwrap();
+    store.update(&format!("DELETE DATA {{ <urn:r201> <urn:date> {} }}", d(&form(201)))).unwrap();
+    let q = select(&format!("?d >= {} && ?d < {}", d("2007-06-01"), d("2007-09-01")));
+    let snap = store.snapshot();
+    triplelight::exec::phase::take_window_rejects();
+    let (on, off) = (answers(&*snap, &q, &opts(true)), answers(&*snap, &q, &opts(false)));
+    assert!(triplelight::exec::phase::take_window_rejects() > 0, "{q}: no row was dropped on its ID");
+    assert_eq!(on, off, "{q}");
+    for s in ["<urn:new1>", "<urn:new2>", "<urn:new3>"] { assert!(on.iter().any(|r| r.starts_with(s)), "{s} missing: {on:?}") }
+    for s in ["<urn:new4>", "<urn:r201>"] { assert!(!on.iter().any(|r| r.starts_with(s)), "{s} present: {on:?}") }
+    drop(snap);
+    drop(store);
+    let _ = std::fs::remove_dir_all(dir);
+}

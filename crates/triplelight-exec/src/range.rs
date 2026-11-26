@@ -71,6 +71,26 @@ pub(super) struct ObjRange {
     pub rows: u64,
 }
 
+/// What one pushed FILTER conjunct `?d op c` (an order-preserving constant `c`) says about a base literal ID of `?d`,
+/// when every value `?d` can take is an object of one predicate `<p>` whose stored `xsd:date` objects are canonical:
+/// the conjunct holds for a canonical date exactly when its ID is in `[lo, hi)` (module documentation, step 3), and a
+/// literal of any other datatype makes the comparison an error (step 2). So a base literal ID outside the window
+/// fails the conjunct, and the filter can drop its row without decoding or looking anything up. Every other ID (IRIs,
+/// blank nodes, triple terms, and the delta, scratch and inline IDs, which are not in text order) and every ID inside
+/// the window still goes to the filter. This changes no plan and no row order, so unlike a pushed range it applies
+/// to every BGP, at any density.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct IdWindow {
+    pub col: usize,
+    lo: TermId,
+    hi: TermId,
+}
+
+impl IdWindow {
+    /// Whether `x` provably fails the conjunct.
+    pub(super) fn rejects(&self, x: TermId) -> bool { x >= FIRST_LITERAL && x < END_LITERAL && (x < self.lo || x >= self.hi) }
+}
+
 /// Ranged patterns of one BGP, by (predicate, object variable column).
 pub(super) type Ranges = HashMap<(TermId, usize), ObjRange>;
 
@@ -282,6 +302,29 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if s == o || first[s] != UNBOUND || first[o] != UNBOUND || out.contains_key(&(p, o)) { continue }
             let Some(bs) = bounds.get(&o) else { continue };
             if let Some(r) = self.object_range(p, bs) { out.insert((p, o), r); }
+        }
+        out
+    }
+
+    /// The [`IdWindow`] of each pushed conjunct (by its index in `filters`), where one is proven. A conjunct gets one
+    /// only if it compares a single variable that every input row leaves unbound and that occurs in exactly one
+    /// pattern of the BGP, as the object of `?s <p> ?d` with a constant `<p>`: then each value it is filtered on is an
+    /// object of `<p>`, whichever step of the join the filter runs after. The snapshot must be the active graph and
+    /// order its literal IDs by text, and `<p>`'s stored dates must be canonical, as for a pushed range.
+    pub(super) fn id_windows(&self, pats: &[[Slot; 3]], filters: &[(&Expression, Vec<usize>)], rows: &[Vec<TermId>]) -> Vec<Option<IdWindow>> {
+        let mut out = vec![None; filters.len()];
+        if !self.range_pushdown || self.data.get().is_some() { return out }
+        for (k, (e, vs)) in filters.iter().enumerate() {
+            let Some((col, b)) = self.range_bound(e) else { continue };
+            if vs.as_slice() != [col] || rows.iter().any(|r| r[col] != UNBOUND) { continue }
+            let mut uses = pats.iter().flatten().filter(|s| matches!(s, Slot::Var(v) if *v == col));
+            let (Some(_), None) = (uses.next(), uses.next()) else { continue };
+            let Some(&[Slot::Var(_), Slot::Const(Some(p)), Slot::Var(_)]) = pats.iter().find(|t| matches!(t[2], Slot::Var(v) if v == col)).map(|t| t.as_slice()) else { continue };
+            let strict = match b.side { Side::Lower { strict } => strict, Side::Upper { inclusive } => inclusive };
+            let Some(id) = self.snap.literal_text_bound(&b.text, strict).unwrap_or_else(|e| storage_failure(e)) else { continue };
+            if self.ordered_literal_objects(p, b.datatype).is_none() { continue }
+            let (lo, hi) = match b.side { Side::Lower { .. } => (id, END_LITERAL), Side::Upper { .. } => (FIRST_LITERAL, id) };
+            out[k] = Some(IdWindow { col, lo, hi });
         }
         out
     }

@@ -1046,6 +1046,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let w = self.vars.len();
         let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
         let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
+        let windows = self.id_windows(&pats, filters, &rows);
         let flat: Vec<TermId> = rows.concat();
         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
         // values for the whole BGP instead of resolving and parsing them again for every predicate.
@@ -1061,12 +1062,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 });
                 let mut out = bgp.leapfrog(&pats, &flat, given);
                 let joined = out.len() / w;
-                if !filters.is_empty() { let all: HashSet<usize> = (0..w).collect(); self.apply_filters(&mut out, w, filters, &all, &mut vec![false; filters.len()], &mut numeric_filter_memo) }
+                if !filters.is_empty() { let all: HashSet<usize> = (0..w).collect(); self.apply_filters(&mut out, w, filters, &windows, &all, &mut vec![false; filters.len()], &mut numeric_filter_memo) }
                 if let (Some(tr), Some(t)) = (tr.as_mut(), t) { tr.step(None, "leapfrog", 1, joined, out.len() / w, t) }
                 (out, "leapfrog")
             } else {
                 let mut applied = vec![false; filters.len()];
-                let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>| self.apply_filters(rows, w, filters, bound, &mut applied, &mut numeric_filter_memo);
+                let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>| self.apply_filters(rows, w, filters, &windows, bound, &mut applied, &mut numeric_filter_memo);
                 match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
                     Some((order, est)) => {
                         if let Some(tr) = tr.as_mut() { tr.planned(&order, est) }

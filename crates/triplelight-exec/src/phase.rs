@@ -44,6 +44,17 @@ pub(crate) fn spilled(bytes: u64) { SPILLED_BYTES.fetch_add(bytes, Relaxed); }
 pub fn take_spilled() -> u64 { SPILLED_BYTES.swap(0, Relaxed) }
 
 thread_local! {
+    static WINDOW_REJECTS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Records `n` rows a FILTER dropped on their ID alone (`range::IdWindow`), on this thread.
+pub(crate) fn window_rejected(n: u64) { WINDOW_REJECTS.with(|c| c.set(c.get() + n)) }
+
+/// Rows dropped on their ID alone by queries run on this thread since the last call, then reset. Diagnostics and
+/// tests only: no answer depends on it.
+pub fn take_window_rejects() -> u64 { WINDOW_REJECTS.with(|c| c.replace(0)) }
+
+thread_local! {
     static BGP_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static CAPTURE: std::cell::RefCell<Option<[u128; PHASES]>> = const { std::cell::RefCell::new(None) };
 }

@@ -9,10 +9,11 @@ use triplelight_rdf::Term;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Applies each not-yet-applied filter whose variables are all bound, keeping rows whose filter is true.
-    pub(crate) fn apply_filters(&self, rows: &mut Vec<TermId>, w: usize, filters: &[(&Expression, Vec<usize>)], bound: &HashSet<usize>, applied: &mut [bool], numeric_memo: &mut id_hash::IdMap<Option<expr::Num>>) {
+    pub(crate) fn apply_filters(&self, rows: &mut Vec<TermId>, w: usize, filters: &[(&Expression, Vec<usize>)], windows: &[Option<crate::range::IdWindow>], bound: &HashSet<usize>, applied: &mut [bool], numeric_memo: &mut id_hash::IdMap<Option<expr::Num>>) {
         phase::filter(|| for (k, (e, vs)) in filters.iter().enumerate() {
             if applied[k] || !vs.iter().all(|v| bound.contains(v)) { continue }
             applied[k] = true;
+            let window = windows.get(k).copied().flatten();
             if let Some(kept) = self.filter_text_literals(e, rows, w) {
                 *rows = kept;
                 continue;
@@ -40,8 +41,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             // term ID, so e.g. a date range over many reviews decodes each distinct date once.
             let single = match vs.as_slice() { [c] if !impure(e) => Some(*c), _ => None };
             let mut by_id: id_hash::IdMap<bool> = id_hash::IdMap::default();
+            let mut rejected = 0u64;
             for (n, r) in rows.chunks_exact(w).enumerate() {
                 if n.is_multiple_of(4096) { self.check() }
+                // A row whose ID alone fails the conjunct (`range::IdWindow`) needs no evaluation; every other row,
+                // including each ID the window cannot judge, is evaluated as before.
+                if let Some(win) = window && win.rejects(r[win.col]) { rejected += 1; continue }
                 let keep = match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                     Some(Ok(b)) => b == Some(true),
                     _ => match single {
@@ -51,6 +56,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 };
                 if keep { kept.extend_from_slice(r) }
             }
+            phase::window_rejected(rejected);
             *rows = kept;
         })
     }
