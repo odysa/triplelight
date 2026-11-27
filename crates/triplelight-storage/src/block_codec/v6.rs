@@ -136,6 +136,7 @@ pub(crate) struct View<'a, const N: usize> {
 
 impl<'a, const N: usize> View<'a, N> {
     /// `Layout::parse` then `Layout::view`.
+    #[cfg(test)]
     pub(crate) fn parse(bytes: &'a [u8], rows: usize) -> io::Result<Self> { Ok(Layout::<N>::parse(bytes, rows)?.view(bytes)) }
 
 
@@ -287,8 +288,6 @@ pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     Ok(if runs.len() < for_all.len() { runs } else { for_all })
 }
 
-/// Decodes and fully checks a block.
-pub(crate) fn decode<const N: usize>(bytes: &[u8], rows: usize) -> io::Result<Vec<[TermId; N]>> { View::<N>::parse(bytes, rows)?.decode() }
 
 #[cfg(test)]
 mod tests {

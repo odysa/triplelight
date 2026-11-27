@@ -450,9 +450,6 @@ pub enum BlockRef<const N: usize> {
     Encoded(Arc<Encoded<N>>),
 }
 impl<const N: usize> BlockRef<N> {
-    fn len(&self) -> usize {
-        match self { BlockRef::Rows(r) => r.len(), BlockRef::Encoded(e) => e.layout.rows() }
-    }
     /// The first row `>= key` (`> key` when `upper`), as a block-relative position: `partition_point` on decoded
     /// rows, a binary search on the encoded bytes otherwise (rows are unique, so at most one equals `key`).
     fn bound(&self, key: &[TermId; N], upper: bool) -> usize {
@@ -749,7 +746,7 @@ impl<const N: usize> BlockCache<N> {
     fn room(&self, need: u64) -> bool {
         let Some((budget, floor)) = &self.shared else { return false };
         if budget.fits(need) { return false }
-        let local = self.used() > *floor && self.full_inserts.fetch_add(1, Ordering::Relaxed) % GLOBAL_EVERY != 0;
+        let local = self.used() > *floor && !self.full_inserts.fetch_add(1, Ordering::Relaxed).is_multiple_of(GLOBAL_EVERY);
         if !local { budget.make_room(need) }
         local
     }
@@ -1092,6 +1089,7 @@ where
             Err(generation) => Ok(BlockRef::Rows(self.block_miss(id, generation)?)),
         }
     }
+    #[cfg(test)]
     fn block_shared(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         let generation = match self.cache.lookup(id)? {
             Ok(Hit::Rows(rows)) => return Ok(rows),
