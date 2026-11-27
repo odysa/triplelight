@@ -114,8 +114,6 @@ impl<'a, const N: usize> View<'a, N> {
         Ok(View { bytes, rows, runs, cols })
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn rows(&self) -> usize { self.rows }
 
     /// Column `c` of row `i`. Column 0 under `TAG_RUNS` needs the run index: use `row`.
     #[inline(always)]
@@ -194,7 +192,7 @@ impl<'a, const N: usize> View<'a, N> {
         for c in first..N { packed.push((self.cols[c], self.rows)) }
         for (col, values) in packed {
             let used = values * col.width as usize;
-            if used % 8 != 0 && self.bytes[col.at + used / 8] >> (used % 8) != 0 { return Err(invalid("v6 block: nonzero padding")) }
+            if !used.is_multiple_of(8) && self.bytes[col.at + used / 8] >> (used % 8) != 0 { return Err(invalid("v6 block: nonzero padding")) }
             if (0..values).any(|i| col.base.checked_add(col.raw(self.bytes, i)).is_none()) { return Err(invalid("v6 block: ID overflow")) }
         }
         if out.iter().any(|r| r.iter().any(|id| id.0 == 0)) || !out.windows(2).all(|w| w[0] < w[1]) {
@@ -246,7 +244,7 @@ pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     let frames: [(u64, u8, bool); N] = std::array::from_fn(|c| frame(col(c), c > 0 && rotate));
     let mut for_all = vec![TAG_FOR];
     for f in frames { header(&mut for_all, f) }
-    for c in 0..N { packed(&mut for_all, col(c).map(|v| stored(frames[c], v)), frames[c].1) }
+    for (c, f) in frames.iter().enumerate() { packed(&mut for_all, col(c).map(|v| stored(*f, v)), f.1) }
 
     let mut run_vals = Vec::new();
     let mut run_starts = Vec::new();
@@ -261,7 +259,7 @@ pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     for f in &frames[1..] { header(&mut runs, *f) }
     packed(&mut runs, run_vals.iter().map(|&v| v - vf.0), vf.1);
     packed(&mut runs, run_starts.iter().copied(), sw);
-    for c in 1..N { packed(&mut runs, col(c).map(|v| stored(frames[c], v)), frames[c].1) }
+    for (c, f) in frames.iter().enumerate().skip(1) { packed(&mut runs, col(c).map(|v| stored(*f, v)), f.1) }
     Ok(if runs.len() < for_all.len() { runs } else { for_all })
 }
 
@@ -279,7 +277,7 @@ mod tests {
     fn block<const N: usize>(seed: &mut u64, len: usize, runs: u64, spread: u64) -> Vec<[TermId; N]> {
         let mut v: Vec<[TermId; N]> = (0..len * 2).map(|_| std::array::from_fn(|c| {
             let x = match c { 0 => 1000 + rng(seed) % runs, _ => 1 + rng(seed) % spread };
-            TermId(if c == N - 1 && rng(seed) % 3 == 0 { x | (3u64 << 60) } else { x })
+            TermId(if c == N - 1 && rng(seed).is_multiple_of(3) { x | (3u64 << 60) } else { x })
         })).collect();
         v.sort_unstable(); v.dedup(); v.truncate(len); v
     }
