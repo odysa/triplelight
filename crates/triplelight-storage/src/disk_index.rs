@@ -455,7 +455,7 @@ fn decoded_share_percent() -> u64 {
 /// Two tiers for searchable files in a shared budget; `TRIPLELIGHT_TWO_TIER=0` keeps them decoded only.
 fn two_tier_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_TWO_TIER").map_or(true, |v| v != "0"))
+    *ON.get_or_init(|| !matches!(std::env::var("TRIPLELIGHT_TWO_TIER").as_deref(), Ok("0")))
 }
 #[doc(hidden)]
 pub const MEMO_SLOTS: usize = 8;
