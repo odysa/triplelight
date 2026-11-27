@@ -58,20 +58,22 @@ impl Col {
     }
 }
 
-/// A parsed `RDFIDX06` block: the bytes plus where each column lives. Building one reads only the headers.
-#[derive(Clone, Debug)]
-pub(crate) struct View<'a, const N: usize> {
-    bytes: &'a [u8],
+/// Where each column of one `RDFIDX06` block lives: parsed once from the block's headers, owned and `Copy` (about 100
+/// bytes), so a cache can keep it beside the block's bytes and build a `View` per hit for free (`Layout::view`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Layout<const N: usize> {
     rows: usize,
+    /// The block's byte length, checked again when a view is built.
+    len: usize,
     /// `TAG_RUNS`: (run values, run starts, run count). `cols[0]` is unused then.
     runs: Option<(Col, Col, usize)>,
     cols: [Col; N],
 }
 
-impl<'a, const N: usize> View<'a, N> {
+impl<const N: usize> Layout<N> {
     /// Parses the headers of a block of `rows` rows and checks that the packed columns exactly fill it. Values are not
     /// checked here; `decode` checks every one.
-    pub(crate) fn parse(bytes: &'a [u8], rows: usize) -> io::Result<Self> {
+    pub(crate) fn parse(bytes: &[u8], rows: usize) -> io::Result<Self> {
         if rows == 0 || rows > MAX_ROWS { return Err(invalid("v6 block: invalid row count")) }
         let tag = *bytes.first().ok_or_else(|| invalid("v6 block: empty"))?;
         let empty = Col { base: 0, width: 0, rotated: false, at: 0 };
@@ -111,8 +113,28 @@ impl<'a, const N: usize> View<'a, N> {
         let first = if runs.is_some() { 1 } else { 0 };
         for c in cols.iter_mut().skip(first) { c.at = at; at += c.packed_len(rows) }
         if at != bytes.len() { return Err(invalid("v6 block: columns do not fill the block")) }
-        Ok(View { bytes, rows, runs, cols })
+        Ok(Layout { rows, len: bytes.len(), runs, cols })
     }
+
+    /// A view of `bytes`, which must be the block this layout was parsed from.
+    pub(crate) fn view<'a>(&self, bytes: &'a [u8]) -> View<'a, N> {
+        assert_eq!(bytes.len(), self.len, "v6 layout used with another block");
+        View { bytes, rows: self.rows, runs: self.runs, cols: self.cols }
+    }
+}
+
+/// A parsed `RDFIDX06` block: the bytes plus where each column lives.
+#[derive(Clone, Debug)]
+pub(crate) struct View<'a, const N: usize> {
+    bytes: &'a [u8],
+    rows: usize,
+    runs: Option<(Col, Col, usize)>,
+    cols: [Col; N],
+}
+
+impl<'a, const N: usize> View<'a, N> {
+    /// `Layout::parse` then `Layout::view`.
+    pub(crate) fn parse(bytes: &'a [u8], rows: usize) -> io::Result<Self> { Ok(Layout::<N>::parse(bytes, rows)?.view(bytes)) }
 
 
     /// Column `c` of row `i`. Column 0 under `TAG_RUNS` needs the run index: use `row`.
@@ -284,7 +306,10 @@ mod tests {
 
     fn check<const N: usize>(rows: &[[TermId; N]]) -> u8 {
         let bytes = encode(rows, true).unwrap();
-        let view = View::<N>::parse(&bytes, rows.len()).unwrap();
+        // A cache keeps the owned layout beside the bytes and builds a view per hit (#144).
+        let layout = Layout::<N>::parse(&bytes, rows.len()).unwrap();
+        assert!(std::mem::size_of::<Layout<N>>() <= 200, "layout stays small: {}", std::mem::size_of::<Layout<N>>());
+        let view = layout.view(&bytes);
         assert_eq!(view.decode().unwrap(), rows);
         for (i, r) in rows.iter().enumerate() { assert_eq!(view.row(i), *r) }
         let mut keys: Vec<Vec<TermId>> = Vec::new();
