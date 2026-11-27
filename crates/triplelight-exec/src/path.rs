@@ -39,7 +39,7 @@
 //!
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
-use super::{storage_failure, Ctx, Row, UNBOUND};
+use super::{storage_failure, Ctx, IdTable, UNBOUND};
 use crate::model::{Perm, TermId};
 use crate::storage::Snapshot;
 use crate::sparql::PropertyPathExpression as Ppe;
@@ -244,7 +244,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// The ID an endpoint has in `row`: a constant (interned, so a term absent from the store still matches itself
     /// on a zero-length path), a bound variable, or `None` if it is an unbound variable.
-    fn endpoint(&self, tp: &TermPattern, row: &Row) -> Result<Option<TermId>, usize> {
+    fn endpoint(&self, tp: &TermPattern, row: &[TermId]) -> Result<Option<TermId>, usize> {
         match tp {
             TermPattern::Variable(v) => { let i = self.var(v); if row[i] == UNBOUND { Err(i) } else { Ok(Some(row[i])) } }
             TermPattern::BlankNode(b) => { let i = self.vars[&format!("_:b{}", b.as_str())]; if row[i] == UNBOUND { Err(i) } else { Ok(Some(row[i])) } }
@@ -261,20 +261,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
     }
 
-    pub(super) fn eval_path(&self, subject: &TermPattern, path: &Ppe, object: &TermPattern, input: Vec<Row>) -> Vec<Row> {
+    pub(super) fn eval_path(&self, subject: &TermPattern, path: &Ppe, object: &TermPattern, input: IdTable) -> IdTable {
         // A ground triple-term endpoint with a literal or triple-term subject is no RDF term: nothing matches it.
         #[cfg(feature = "rdf-12")]
         if [subject, object].iter().any(|tp| matches!(tp, TermPattern::Triple(t) if crate::triple_term::is_ground(t) && crate::triple_term::ground_term(t).is_none())) {
-            return Vec::new();
+            return IdTable::new(input.width());
         }
         let p = self.resolve_path(path);
-        let mut out = Vec::new();
+        let mut out = IdTable::new(input.width());
+        let mut r: Vec<TermId> = Vec::with_capacity(input.width());
         // Rows that bind the endpoints the same way share one traversal.
         let mut memo: FastMap<(Option<TermId>, Option<TermId>), Vec<(TermId, TermId)>> = FastMap::default();
-        for (n, row) in input.into_iter().enumerate() {
+        for (n, row) in input.iter().enumerate() {
             if n.is_multiple_of(4096) { self.check() }
-            let s = self.endpoint(subject, &row);
-            let o = self.endpoint(object, &row);
+            let s = self.endpoint(subject, row);
+            let o = self.endpoint(object, row);
             // A variable endpoint bound by an earlier pattern (VALUES, BIND, a join) stands for a solution of the path
             // evaluated on its own, whose zero-length matches range only over the graph's nodes. A term that occurs
             // in no triple can match no step either, so such a row has no solutions. (A constant written in the path
@@ -289,14 +290,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 (None, None) => { let mut v = Vec::new(); self.all_pairs(&p, &mut v); v }
             });
             for &(a, b) in pairs.iter() {
-                let mut r = row.clone();
+                r.clear();
+                r.extend_from_slice(row);
                 if let Err(i) = s { r[i] = a }
                 if let Err(j) = o {
                     // `?x path ?x`: the second occurrence must agree with the first.
                     if r[j] != UNBOUND && r[j] != b { continue }
                     r[j] = b
                 }
-                out.push(r);
+                out.push(&r);
             }
         }
         #[cfg(feature = "rdf-12")]

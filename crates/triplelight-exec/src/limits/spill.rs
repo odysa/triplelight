@@ -7,6 +7,7 @@
 //! is killed cannot remove it, so each directory holds a `LOCK` file locked by its owner for as long as it exists, and
 //! `sweep_stale` (run by the server at startup) removes the directories whose lock nobody holds.
 use crate::model::TermId;
+use crate::IdTable;
 use std::fs::File;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, BufReader, BufWriter, Read, Write};
@@ -67,6 +68,17 @@ impl Spill {
             let seq = words.next().unwrap();
             Ok((seq, words.map(TermId).collect()))
         }))
+    }
+    /// File `f`'s records read whole: their `seq`s, and their rows as one table, both in the order written.
+    pub(crate) fn read_table(&self, f: usize, buffer: usize) -> io::Result<(Vec<u64>, IdTable)> {
+        let n = self.rows[f] as usize;
+        let (mut seqs, mut rows) = (Vec::with_capacity(n), IdTable::with_capacity(self.width, n));
+        for record in self.read(f, buffer)? {
+            let (seq, row) = record?;
+            seqs.push(seq);
+            rows.push(&row);
+        }
+        Ok((seqs, rows))
     }
     fn path(&self, f: usize) -> PathBuf { self.dir.join(format!("file-{f}")) }
 }
