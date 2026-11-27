@@ -421,14 +421,14 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             let parts = std::mem::take(&mut current);
             let next = std::thread::scope(|scope| {
                 let ahead = batches.get(i + 1).map(|&b| scope.spawn(move || run(b)));
-                for mut part in parts {
-                    made += part.len();
-                    if let Some(b) = self.budget && (part.len() as u64) * 8 > b.available() {
-                        super::limits::over_budget(super::OverBudget { requested: part.len() as u64 * 8, available: b.available() })
-                    }
-                    sink(&mut part);
-                    if !part.is_empty() { kept.push(part) }
+                let mut part = parts.concat();
+                drop(parts);
+                made += part.len();
+                if let Some(b) = self.budget && (part.len() as u64) * 8 > b.available() {
+                    super::limits::over_budget(super::OverBudget { requested: part.len() as u64 * 8, available: b.available() })
                 }
+                sink(&mut part);
+                if !part.is_empty() { kept.push(part) }
                 ahead.map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
             });
             if let Some(next) = next { current = next }
