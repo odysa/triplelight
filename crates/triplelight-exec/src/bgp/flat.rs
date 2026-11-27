@@ -65,6 +65,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     filters,
                     &bound,
                     &mut vec![false; filters.len()],
+                    true,
                     &mut numeric_memo,
                 );
                 out.extend(flat);
@@ -111,7 +112,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         };
         let mut applied = vec![false; filters.len()];
         let mut pruned = false;
-        let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>| {
+        let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>, mark: bool| {
             if !pruned && available.contains(&star.subject_slot) {
                 let mut kept = Vec::with_capacity(rows.len());
                 for row in rows.chunks_exact(width) {
@@ -123,7 +124,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     }
                 }
                 *rows = kept;
-                pruned = true;
+                // One batch of a step (`mark` false) leaves the pruning pending for the step's other batches.
+                pruned = mark;
             }
             self.apply_filters(
                 rows,
@@ -131,6 +133,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 filters,
                 available,
                 &mut applied,
+                mark,
                 &mut numeric_memo,
             );
         };
@@ -283,8 +286,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     let mut applied: Vec<bool> = filters.iter()
                         .map(|(_, vs)| vs.iter().all(|slot| bound.contains(slot)))
                         .collect();
-                    let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>| {
-                        self.apply_filters(rows, w, filters, available, &mut applied, &mut numeric_filter_memo)
+                    let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>, mark: bool| {
+                        self.apply_filters(rows, w, filters, available, &mut applied, mark, &mut numeric_filter_memo)
                     };
                     // The remaining patterns extend the table-produced rows
                     // through the ordinary indexes, preserving their joins.
@@ -318,6 +321,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         filters,
                         &all,
                         &mut vec![false; filters.len()],
+                        true,
                         &mut numeric_filter_memo,
                         &mut widened,
                     )
@@ -328,13 +332,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 (out, "leapfrog")
             } else {
                 let mut applied = vec![false; filters.len()];
-                let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>| {
+                let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>, mark: bool| {
                     self.apply_filters_at(
                         rows,
                         &cols,
                         filters,
                         bound,
                         &mut applied,
+                        mark,
                         &mut numeric_filter_memo,
                         &mut widened,
                     )
@@ -389,20 +394,22 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         filters: &[(&Expression, Vec<usize>)],
         bound: &HashSet<usize>,
         applied: &mut [bool],
+        mark: bool,
         numeric_memo: &mut crate::id_hash::IdMap<Option<expr::Num>>,
         widened: &mut usize,
     ) {
         let wide = self.vars.len();
         let k = cols.len();
-        if k == wide { return self.apply_filters(rows, wide, filters, bound, applied, numeric_memo) }
+        if k == wide { return self.apply_filters(rows, wide, filters, bound, applied, mark, numeric_memo) }
         let bound: HashSet<usize> = bound.iter().map(|&l| cols[l]).collect();
         for f in 0..filters.len() {
             let (e, vs) = &filters[f];
             if applied[f] || !vs.iter().all(|v| bound.contains(v)) { continue }
             // Read the narrow rows through the column map (no copies); only a filter the narrow path doesn't
-            // cover is evaluated on blocks widened into one reused buffer.
+            // cover is evaluated on blocks widened into one reused buffer. One batch of a merge step (`mark`
+            // false, #148) filters its rows but leaves the filter pending for the step's other batches.
             if let Some(kept) = phase::filter(|| self.filter_narrow(rows, cols, e, vs, numeric_memo)) {
-                applied[f] = true;
+                if mark { applied[f] = true }
                 *rows = kept;
                 continue;
             }
@@ -417,10 +424,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     for (&id, &c) in r.iter().zip(cols) { out[c] = id }
                 }
                 let mut done = [false];
-                self.apply_filters(&mut block, wide, one, &bound, &mut done, numeric_memo);
+                self.apply_filters(&mut block, wide, one, &bound, &mut done, true, numeric_memo);
                 for r in block.chunks_exact(wide) { kept.extend(cols.iter().map(|&c| r[c])) }
             }
-            applied[f] = true;
+            if mark { applied[f] = true }
             *rows = kept;
         }
     }
