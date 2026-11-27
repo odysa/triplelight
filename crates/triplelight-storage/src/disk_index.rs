@@ -434,9 +434,48 @@ struct Entry<const N: usize> {
 }
 /// A searchable block's verified bytes and its parsed layout, so a hit decodes without a read, a checksum or a
 /// header parse.
-struct Encoded<const N: usize> {
+#[doc(hidden)]
+pub struct Encoded<const N: usize> {
     bytes: Box<[u8]>,
     layout: super::block_codec::v6::Layout<N>,
+}
+/// A block as the reader paths use it: decoded rows (a D hit, a miss, or a file without searchable blocks), or a
+/// searchable block's verified bytes and layout (an E hit), which seeks and single-row reads search in place
+/// without decoding it (#143/#144: lookup + 17-30 ns against a 0.5-0.8 us decode). Held by the thread memo and
+/// cursor hints, so repeated seeks into an E block skip the shard lock as they do for decoded blocks.
+#[doc(hidden)]
+#[derive(Clone)]
+pub enum BlockRef<const N: usize> {
+    Rows(Arc<Vec<[TermId; N]>>),
+    Encoded(Arc<Encoded<N>>),
+}
+impl<const N: usize> BlockRef<N> {
+    fn len(&self) -> usize {
+        match self { BlockRef::Rows(r) => r.len(), BlockRef::Encoded(e) => e.layout.rows() }
+    }
+    /// The first row `>= key` (`> key` when `upper`), as a block-relative position: `partition_point` on decoded
+    /// rows, a binary search on the encoded bytes otherwise (rows are unique, so at most one equals `key`).
+    fn bound(&self, key: &[TermId; N], upper: bool) -> usize {
+        match self {
+            BlockRef::Rows(r) => r.partition_point(|x| x < key || (upper && x == key)),
+            BlockRef::Encoded(e) => {
+                let view = e.layout.view(&e.bytes);
+                let at = view.lower_bound(&key[..]);
+                if upper && at < e.layout.rows() && view.row(at) == *key { at + 1 } else { at }
+            }
+        }
+    }
+    /// Row `i`, or `None` past the block's end.
+    fn row(&self, i: usize) -> Option<[TermId; N]> {
+        match self {
+            BlockRef::Rows(r) => r.get(i).copied(),
+            BlockRef::Encoded(e) => (i < e.layout.rows()).then(|| e.layout.view(&e.bytes).row(i)),
+        }
+    }
+    /// All rows, decoding an E block.
+    fn rows(&self) -> io::Result<Arc<Vec<[TermId; N]>>> {
+        match self { BlockRef::Rows(r) => Ok(Arc::clone(r)), BlockRef::Encoded(e) => Ok(Arc::new(timed_read(READ_INDEX, || e.decode())?)) }
+    }
 }
 impl<const N: usize> Encoded<N> {
     /// Bytes an E entry is charged: its block bytes, its layout, and the entry, map and CLOCK slots around it.
@@ -459,11 +498,12 @@ fn two_tier_enabled() -> bool {
 }
 #[doc(hidden)]
 pub const MEMO_SLOTS: usize = 8;
-/// (index instance, cache epoch, block id, rows). Up to `MEMO_SLOTS` decoded blocks per long-lived thread stay
-/// pinned outside the cache budget (about 6 KB each), also after the index is dropped, until the slot is reused.
+/// (index instance, cache epoch, block id, block). Up to `MEMO_SLOTS` blocks per long-lived thread stay pinned outside
+/// the cache budget (about 6 KB decoded, 0.6-1.9 KB encoded), also after the index is dropped, until the slot is
+/// reused.
 /// Memo hits are not counted by the shared-cache trace counters.
 #[doc(hidden)]
-pub type MemoEntry<const N: usize> = Option<(u64, u64, u64, Arc<Vec<[TermId; N]>>)>;
+pub type MemoEntry<const N: usize> = Option<(u64, u64, u64, BlockRef<N>)>;
 thread_local! {
     static BLOCK_MEMO: std::cell::RefCell<[MemoEntry<3>; MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; MEMO_SLOTS]) };
     static BLOCK_MEMO_QUAD: std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; MEMO_SLOTS]) };
@@ -481,7 +521,7 @@ thread_local! {
 /// Where the previous search of one index landed: a block id (`usize::MAX` for none) and, for a cursor (`keep`), its
 /// rows. A one-off search keeps only the id: holding the rows would cost two more atomic updates of a hot block's
 /// shared count per search, which contend across threads (suspected in #349's slower parallel leapfrog on LUBM q9).
-struct Hint<const N: usize> { block: usize, keep: bool, rows: Option<(usize, Arc<Vec<[TermId; N]>>)> }
+struct Hint<const N: usize> { block: usize, keep: bool, rows: Option<(usize, BlockRef<N>)> }
 impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, keep: false, rows: None } } }
 /// `DiskIndex::cursor`: `range` and `seek_value` that resume from the previous call's block.
 pub struct Cursor<'a, const N: usize> { index: &'a DiskIndex<N>, hint: Hint<N> }
@@ -1001,24 +1041,54 @@ where
     pub fn is_empty(&self) -> bool {
         self.rows == 0
     }
+    /// Decoded rows of block `id` (scans and slices). An E block in the memo is decoded once and kept decoded there.
     fn block(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
+        match self.block_ref(id)? {
+            BlockRef::Rows(rows) => Ok(rows),
+            encoded => {
+                let rows = encoded.rows()?;
+                let epoch = self.epoch.load(Ordering::Acquire);
+                <Width<N> as SupportedWidth<N>>::memo().with(|m| {
+                    for e in m.borrow_mut().iter_mut().flatten() {
+                        if e.0 == self.instance && e.1 == epoch && e.2 == id { e.3 = BlockRef::Rows(Arc::clone(&rows)) }
+                    }
+                });
+                Ok(rows)
+            }
+        }
+    }
+    /// Block `id` for a seek or a single-row read: decoded, or encoded when the cache holds it encoded only.
+    fn block_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
         // Per-thread memo of recently used blocks: leapfrog seeks and index nested-loop probes hit the same few
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
         // (mutex waits dominated a disk LUBM-1000 Q2 profile). Blocks are immutable for an index instance, so a
         // memo entry keyed by (instance, block) never goes stale.
         let epoch = self.epoch.load(Ordering::Acquire);
         let memo = <Width<N> as SupportedWidth<N>>::memo();
-        if let Some(rows) = memo.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| Arc::clone(&e.3))) {
+        if let Some(block) = memo.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| e.3.clone())) {
             if cache_trace_enabled() && let Some(i) = self.trace_slot { MEMO_HITS.with(|c| c[i].fetch_add(1, Ordering::Relaxed)); }
-            return Ok(rows);
+            return Ok(block);
         }
-        let rows = self.block_shared(id)?;
+        let block = self.block_shared_ref(id)?;
         memo.with(|m| {
             let mut m = m.borrow_mut();
             let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); MEMO_SLOTS - 1 });
-            m[slot] = Some((self.instance, epoch, id, Arc::clone(&rows)));
+            m[slot] = Some((self.instance, epoch, id, block.clone()));
         });
-        Ok(rows)
+        Ok(block)
+    }
+    /// `block_shared` without decoding an E hit, unless the hit promotes it (its second touch keeps it decoded).
+    fn block_shared_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
+        match self.cache.lookup(id)? {
+            Ok(Hit::Rows(rows)) => Ok(BlockRef::Rows(rows)),
+            Ok(Hit::Encoded(encoded, promote)) => {
+                if !promote { return Ok(BlockRef::Encoded(encoded)) }
+                let rows = Arc::new(timed_read(READ_INDEX, || encoded.decode())?);
+                self.cache.promote(id, &rows)?;
+                Ok(BlockRef::Rows(rows))
+            }
+            Err(generation) => Ok(BlockRef::Rows(self.block_miss(id, generation)?)),
+        }
     }
     fn block_shared(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         let generation = match self.cache.lookup(id)? {
@@ -1031,8 +1101,11 @@ where
             }
             Err(generation) => generation,
         };
-        // Miss: read, verify and decode without holding the lock. Concurrent misses on one block may each read and
-        // decode it (first insert wins), so decoded blocks can transiently exceed the nominal cache budget.
+        self.block_miss(id, generation)
+    }
+    /// A miss: read, verify and decode without holding the lock. Concurrent misses on one block may each read and
+    /// decode it (first insert wins), so decoded blocks can transiently exceed the nominal cache budget.
+    fn block_miss(&self, id: u64, generation: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         let (rows, encoded) = timed_read(READ_INDEX, || self.read_block_parts(id, self.cache.encoded))?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
@@ -1093,18 +1166,17 @@ where
                 "index row out of bounds",
             ));
         }
-        Ok(self.block(i / BLOCK_ROWS)?[(i % BLOCK_ROWS) as usize])
+        self.block_ref(i / BLOCK_ROWS)?.row((i % BLOCK_ROWS) as usize).ok_or_else(|| invalid("index block shorter than its directory"))
     }
     /// The first row `>= key` (`> key` when `upper`), as a position; `hint` is where the previous search landed.
     fn bound_from(&self, hint: &mut Hint<N>, key: [TermId; N], upper: bool) -> io::Result<u64> {
         let Some((block, rows)) = self.block_for(hint, |m| m < &key || (upper && m == &key))? else { return Ok(self.rows) };
-        let offset = rows.partition_point(|r| *r < key || (upper && *r == key));
-        Ok(block as u64 * BLOCK_ROWS + offset as u64)
+        Ok(block as u64 * BLOCK_ROWS + rows.bound(&key, upper) as u64)
     }
     /// The first block whose last row fails `before` (the block directory is partitioned by it), with its rows, or
     /// `None` past the end. Starts from `hint`: the hinted block itself when it is the answer, else a galloping search
     /// forward from it when the answer is ahead, else a binary search of the whole directory. Updates `hint`.
-    fn block_for(&self, hint: &mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, Arc<Vec<[TermId; N]>>)>> {
+    fn block_for(&self, hint: &mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, BlockRef<N>)>> {
         let (blocks, b) = (&self.blocks, hint.block);
         let past = |i: usize| before(&blocks[i].last);
         let block = if b < blocks.len() && !past(b) && (b == 0 || past(b - 1)) {
@@ -1123,11 +1195,11 @@ where
         };
         if block == blocks.len() { return Ok(None) }
         let rows = match &hint.rows {
-            Some((id, rows)) if *id == block => Arc::clone(rows),
-            _ => self.block(block as u64)?,
+            Some((id, rows)) if *id == block => rows.clone(),
+            _ => self.block_ref(block as u64)?,
         };
         hint.block = block;
-        if hint.keep { hint.rows = Some((block, Arc::clone(&rows))) }
+        if hint.keep { hint.rows = Some((block, rows.clone())) }
         Ok(Some((block, rows)))
     }
     pub fn range(&self, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> { self.range_from(&mut Hint::default(), prefix) }
@@ -1176,8 +1248,7 @@ where
         key[..prefix.len()].copy_from_slice(prefix);
         key[prefix.len()] = target;
         let Some((_, rows)) = self.block_for(hint, |m| m < &key)? else { return Ok(None) };
-        let offset = rows.partition_point(|r| *r < key);
-        let Some(row) = rows.get(offset) else {
+        let Some(row) = rows.row(rows.bound(&key, false)) else {
             return Ok(None);
         };
         if &row[..prefix.len()] == prefix {
@@ -1525,6 +1596,56 @@ mod tests {
         assert_eq!(*index.block_shared(3).unwrap(), *first, "a D hit");
         index.clear_cache().unwrap();
         assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// The reader paths search an E block in place (#143/#144): `get`, `range`, `seek_value` and a cursor give the
+    /// same answers on encoded blocks as on decoded rows, for every prefix length and for keys on, between and past
+    /// rows, and an E hit stays encoded (no decode, no promotion) until its second touch.
+    #[test]
+    fn seeks_on_encoded_blocks_answer_as_decoded_blocks_do() {
+        let dir = std::env::temp_dir().join(format!("rdf-view-seeks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Runs of equal subjects and predicates (the run-table layout) and spread objects (frame of reference).
+        let mut rows: Vec<[TermId; 3]> = (0..40 * BLOCK_ROWS).map(|i| [TermId(1 + i / 7), TermId(1 + (i * 13) % 5), TermId(1 + (i * 7919) % 100_000)]).collect();
+        rows.sort_unstable();
+        rows.dedup();
+        let path = dir.join("spo");
+        let mut bytes = Vec::new();
+        write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
+        let enc = DiskIndex::<3>::open_in_budget(&path, 2, &budget, 0).unwrap();
+        budget.seal();
+        let plain = DiskIndex::<3>::open(&path).unwrap();
+        assert!(enc.cache.encoded && !plain.cache.encoded);
+        // One miss per block caches it encoded; a later lookup outside the memo is an E hit.
+        let blocks = enc.blocks.len() as u64;
+        for b in 0..blocks { enc.block_shared(b).unwrap(); }
+        assert!(matches!(enc.block_ref(5).unwrap(), BlockRef::Encoded(_)), "an E hit is searched in place");
+        assert!(!enc.cache.holds_decoded(5), "and is neither decoded nor promoted");
+        let mut keys: Vec<Vec<TermId>> = vec![vec![], vec![TermId(1)], vec![TermId(u64::MAX)]];
+        for r in rows.iter().step_by(37) {
+            for k in 1..=3 {
+                keys.push(r[..k].to_vec());
+                let mut next = r[..k].to_vec();
+                next[k - 1] = TermId(next[k - 1].0 + 1);
+                keys.push(next);
+            }
+        }
+        let (mut ce, mut cp) = (enc.cursor(), plain.cursor());
+        for key in &keys {
+            assert_eq!(enc.range(key).unwrap(), plain.range(key).unwrap(), "range {key:?}");
+            assert_eq!(ce.count(key).unwrap(), cp.count(key).unwrap(), "cursor count {key:?}");
+            if let Some((target, prefix)) = key.split_last() {
+                for t in [*target, TermId(target.0 + 1)] {
+                    assert_eq!(enc.seek_value(prefix, t).unwrap(), plain.seek_value(prefix, t).unwrap(), "seek {prefix:?} {t:?}");
+                    assert_eq!(ce.seek_value(prefix, t).unwrap(), cp.seek_value(prefix, t).unwrap(), "cursor seek {prefix:?} {t:?}");
+                }
+            }
+        }
+        for i in (0..rows.len() as u64).step_by(53) { assert_eq!(enc.get(i).unwrap(), plain.get(i).unwrap(), "get {i}") }
+        assert_eq!(enc.block_slice(256, 300).unwrap(), rows[256..300], "a slice decodes");
         std::fs::remove_dir_all(&dir).unwrap();
     }
     /// The decoded tier stays near its share of the budget: promotions past it demote the shard's oldest decoded

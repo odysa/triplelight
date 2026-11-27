@@ -116,6 +116,8 @@ impl<const N: usize> Layout<N> {
         Ok(Layout { rows, len: bytes.len(), runs, cols })
     }
 
+    /// Rows in the block.
+    pub(crate) fn rows(&self) -> usize { self.rows }
     /// A view of `bytes`, which must be the block this layout was parsed from.
     pub(crate) fn view<'a>(&self, bytes: &'a [u8]) -> View<'a, N> {
         assert_eq!(bytes.len(), self.len, "v6 layout used with another block");
