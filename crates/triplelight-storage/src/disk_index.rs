@@ -96,6 +96,32 @@ pub(crate) fn timed_read<T>(kind: usize, f: impl FnOnce() -> T) -> T {
 }
 /// Block-read totals in microseconds since the last call, then reset: `[index, dictionary]`.
 pub fn take_read_share() -> [u64; 2] { READ_NS.each_ref().map(|c| c.swap(0, Ordering::Relaxed) / 1000) }
+/// Decoded index-block bytes cached now, per trace slot (index files only), over every open base: a level, not a
+/// count, for the block-cache trace.
+static RESIDENT: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SLOTS];
+/// Block reads answered by a thread's memo (`block`), per trace slot, which the shard counters never see. With
+/// `HITS` they give every block access a query makes, the count an encoded cache would decode on (#144). The memo hit
+/// is the hottest path there is, so each thread counts on its own cache line and the trace sums them when it prints:
+/// no shared atomic per hit, and nothing at all with tracing off.
+type MemoHits = [AtomicU64; TRACE_SLOTS];
+static MEMO_HIT_THREADS: std::sync::Mutex<Vec<Arc<MemoHits>>> = std::sync::Mutex::new(Vec::new());
+thread_local! {
+    static MEMO_HITS: Arc<MemoHits> = {
+        let mine = Arc::new([const { AtomicU64::new(0) }; TRACE_SLOTS]);
+        MEMO_HIT_THREADS.lock().unwrap_or_else(|p| p.into_inner()).push(Arc::clone(&mine));
+        mine
+    };
+}
+/// Memo hits over every thread since the last call, then reset.
+pub fn take_memo_hits() -> [u64; TRACE_SLOTS] {
+    let threads = MEMO_HIT_THREADS.lock().unwrap_or_else(|p| p.into_inner());
+    std::array::from_fn(|i| threads.iter().map(|t| t[i].swap(0, Ordering::Relaxed)).sum())
+}
+/// Room-making in a shared budget, for the block-cache trace (#144): `[global calls, global CLOCK steps, local
+/// evictions]` since the last call, then reset. Counted only while tracing.
+static ROOM: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+pub fn take_room_trace() -> [u64; 3] { ROOM.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
+pub fn cache_resident_bytes() -> [u64; TRACE_SLOTS] { RESIDENT.each_ref().map(|c| c.load(Ordering::Relaxed)) }
 pub fn cache_trace_snapshot() -> [[u64; 5]; TRACE_SLOTS] {
     std::array::from_fn(|i| {
         [
@@ -448,10 +474,214 @@ pub struct DiskIndex<const N: usize = 3> {
     crc: bool,
     /// Blocks are `block_codec::v6` (`RDFIDX06`/`RDFQIX04`).
     searchable: bool,
-    cache: Vec<RwLock<CacheShard<N>>>,
+    cache: Arc<BlockCache<N>>,
     shard_capacity: usize,
     trace_slot: Option<usize>,
 }
+
+/// The block caches of one base's index files, sharing one byte budget (#105). Each file keeps a floor, half the
+/// fixed share it had before, so a scan of one file cannot starve another; above the floors the budget goes to
+/// whichever file's blocks stay hot. Room is made by one global CLOCK hand: it visits the files above their floor in
+/// turn and advances that file's CLOCK one entry (a referenced block loses its bit, an unreferenced one is evicted),
+/// so idle files' cold blocks go first and a hot file keeps its working set. The global hand is the expensive path
+/// (a member upgrade and a `try_write` per step), so a file above its floor evicts from its own shard, under the lock
+/// its insert holds, on all but every `GLOBAL_EVERY`th miss; a file at its floor always uses the global hand. Every shard is taken with `try_write`
+/// only, never waiting, so no two caches can wait on each other; a busy shard is skipped. Concurrent misses can
+/// overshoot the budget by a block each, as they already could.
+pub(crate) struct SharedBlockBudget {
+    capacity: u64,
+    used: AtomicU64,
+    /// The files registered so far; frozen into `sealed` once the base has opened them all.
+    members: std::sync::Mutex<Vec<std::sync::Weak<dyn ClockMember>>>,
+    /// The member list after `seal`: read on every miss at a full budget, with no lock and no allocation.
+    sealed: OnceLock<Box<[std::sync::Weak<dyn ClockMember>]>>,
+    hand: AtomicUsize,
+}
+/// A cache that `SharedBlockBudget` can take room from.
+trait ClockMember: Send + Sync {
+    /// Bytes this cache holds, and the floor below which it gives none.
+    fn used(&self) -> u64;
+    fn floor(&self) -> u64;
+    /// Advances one shard's CLOCK by one entry, if that shard can be locked without waiting: the bytes evicted
+    /// (0 when the entry kept a second chance), or `None` for a busy or empty shard.
+    fn clock_step(&self) -> Option<u64>;
+}
+impl SharedBlockBudget {
+    pub(crate) fn new(capacity: u64) -> Arc<Self> {
+        Arc::new(SharedBlockBudget { capacity, used: AtomicU64::new(0), members: Default::default(), sealed: OnceLock::new(), hand: AtomicUsize::new(0) })
+    }
+    /// Counts `bytes` in (positive) or out.
+    fn charge(&self, bytes: i64) {
+        if bytes >= 0 { self.used.fetch_add(bytes as u64, Ordering::Relaxed); } else { self.used.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
+    }
+    /// Bytes charged now.
+    #[cfg(test)]
+    fn used(&self) -> u64 { self.used.load(Ordering::Relaxed) }
+    fn register(&self, member: std::sync::Weak<dyn ClockMember>) {
+        self.members.lock().unwrap_or_else(|p| p.into_inner()).push(member);
+    }
+    /// Freezes the member list once every file is registered, so `make_room` reads it without a lock. Called by the
+    /// base after it has opened its index files; files registered later are not members.
+    pub(crate) fn seal(&self) {
+        let members = std::mem::take(&mut *self.members.lock().unwrap_or_else(|p| p.into_inner()));
+        let _ = self.sealed.set(members.into_boxed_slice());
+    }
+    /// Evicts until `need` more bytes fit, or gives up after a bounded number of steps (busy shards, every file at
+    /// its floor): the caller inserts anyway, a bounded overshoot. Before `seal` there is no room-making (the base is
+    /// still opening, and nothing is cached yet).
+    fn make_room(&self, need: u64) {
+        if self.fits(need) { return }
+        let Some(members) = self.sealed.get() else { return };
+        if members.is_empty() { return }
+        let trace = cache_trace_enabled();
+        if trace { ROOM[0].fetch_add(1, Ordering::Relaxed); }
+        // Two full CLOCK passes over every shard of every file at most (a second chance costs one pass).
+        let steps = members.len() * CACHE_SHARDS * 2 * 64;
+        for _ in 0..steps {
+            if self.fits(need) { return }
+            if trace { ROOM[1].fetch_add(1, Ordering::Relaxed); }
+            let Some(m) = members[self.hand.fetch_add(1, Ordering::Relaxed) % members.len()].upgrade() else { continue };
+            if m.used() <= m.floor() { continue }
+            m.clock_step();
+        }
+    }
+    /// Whether `need` more bytes fit now. Before `seal` everything fits (no room-making while the base opens).
+    fn fits(&self, need: u64) -> bool {
+        self.sealed.get().is_none() || self.used.load(Ordering::Relaxed) + need <= self.capacity
+    }
+}
+/// Shards per index cache.
+const CACHE_SHARDS: usize = 16;
+/// In a full shared budget, a file above its floor takes room through the global hand on one miss in this many and
+/// from its own shard on the rest (#144: the global hand on every miss cost BI's churn queries 4-7%).
+const GLOBAL_EVERY: u64 = 8;
+fn poisoned() -> io::Error { io::Error::other("index cache lock poisoned") }
+
+/// One index file's block cache: shards of decoded blocks under CLOCK, alone (at most `shard_capacity` blocks per
+/// shard) or in a base's `SharedBlockBudget` (`shared`: the budget and this file's floor in bytes).
+struct BlockCache<const N: usize> {
+    shards: Vec<RwLock<CacheShard<N>>>,
+    /// Blocks held, over all shards.
+    blocks: AtomicU64,
+    shared: Option<(Arc<SharedBlockBudget>, u64)>,
+    /// The shard `clock_step` visits next.
+    hand: AtomicUsize,
+    /// Inserts at a full shared budget while above the floor, for `GLOBAL_EVERY`.
+    full_inserts: AtomicU64,
+    trace_slot: Option<usize>,
+}
+impl<const N: usize> BlockCache<N> {
+    /// Bytes one cached block is charged.
+    const BLOCK_BYTES: u64 = BLOCK_ROWS * row_bytes(N);
+    fn new(shared: Option<(Arc<SharedBlockBudget>, u64)>, trace_slot: Option<usize>) -> Self {
+        BlockCache {
+            shards: (0..CACHE_SHARDS).map(|_| RwLock::new(CacheShard { entries: HashMap::new(), clock: VecDeque::new(), generation: 0 })).collect(),
+            blocks: AtomicU64::new(0),
+            shared,
+            hand: AtomicUsize::new(0),
+            full_inserts: AtomicU64::new(0),
+            trace_slot,
+        }
+    }
+    /// Counts `n` blocks in (`n` > 0) or out, here and in the shared budget.
+    fn charge(&self, n: i64) {
+        if n >= 0 { self.blocks.fetch_add(n as u64, Ordering::Relaxed); } else { self.blocks.fetch_sub(n.unsigned_abs(), Ordering::Relaxed); }
+        // A level for the trace only: kept while tracing (fixed per process), so it costs nothing otherwise.
+        if cache_trace_enabled() && let Some(i) = self.trace_slot {
+            let bytes = n.unsigned_abs() * Self::BLOCK_BYTES;
+            if n >= 0 { RESIDENT[i].fetch_add(bytes, Ordering::Relaxed); } else { RESIDENT[i].fetch_sub(bytes, Ordering::Relaxed); }
+        }
+        if let Some((budget, _)) = &self.shared { budget.charge(n * Self::BLOCK_BYTES as i64) }
+    }
+    fn shard(&self, id: u64) -> &RwLock<CacheShard<N>> { &self.shards[(id as usize) % self.shards.len()] }
+    /// Whether block `id` is cached (tests).
+    #[cfg(test)]
+    fn holds(&self, id: u64) -> bool { self.shard(id).read().unwrap().entries.contains_key(&id) }
+    /// A hit (shared read lock only, so concurrent readers of hot blocks don't serialize), or the shard's
+    /// generation for the miss's later `insert`.
+    fn lookup(&self, id: u64) -> io::Result<Result<Arc<Vec<[TermId; N]>>, u64>> {
+        let cache = self.shard(id).read().map_err(|_| poisoned())?;
+        if let Some((value, referenced)) = cache.entries.get(&id) {
+            if cache_trace_enabled() && let Some(i) = self.trace_slot { HITS[i].fetch_add(1, Ordering::Relaxed); }
+            referenced.store(true, Ordering::Relaxed);
+            return Ok(Ok(Arc::clone(value)));
+        }
+        if cache_trace_enabled() && let Some(i) = self.trace_slot { MISSES[i].fetch_add(1, Ordering::Relaxed); }
+        Ok(Err(cache.generation))
+    }
+    /// Caches a block read on a miss that saw `generation`. Alone, a full shard (`capacity` blocks) evicts its own
+    /// cold blocks. In a full shared budget a file above its floor evicts from this shard under the lock it takes
+    /// anyway, except on every `GLOBAL_EVERY`th such miss; that one, and every miss of a file at its floor, makes room
+    /// through the global hand first, before this shard is locked, so the hand can take from it too. A block another
+    /// miss inserted meanwhile wins; a clear since `generation` leaves it uncached.
+    fn insert(&self, id: u64, rows: Arc<Vec<[TermId; N]>>, generation: u64, capacity: usize) -> io::Result<Arc<Vec<[TermId; N]>>> {
+        let mut local = false;
+        if let Some((budget, floor)) = &self.shared && !budget.fits(Self::BLOCK_BYTES) {
+            local = self.used() > *floor && self.full_inserts.fetch_add(1, Ordering::Relaxed) % GLOBAL_EVERY != 0;
+            if !local { budget.make_room(Self::BLOCK_BYTES) }
+        }
+        let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
+        if let Some((value, referenced)) = cache.entries.get(&id) {
+            referenced.store(true, Ordering::Relaxed);
+            return Ok(Arc::clone(value));
+        }
+        if cache.generation != generation { return Ok(rows) }
+        if self.shared.is_none() {
+            while cache.entries.len() >= capacity {
+                if self.step_locked(&mut cache).is_none() { break }
+            }
+        }
+        // Local room: one eviction from this shard, within two CLOCK passes (a second chance costs one).
+        let mut evicted = false;
+        if local {
+            for _ in 0..=2 * cache.clock.len() {
+                match self.step_locked(&mut cache) { Some(true) => { evicted = true; break } Some(false) => {} None => break }
+            }
+        }
+        if evicted && cache_trace_enabled() { ROOM[2].fetch_add(1, Ordering::Relaxed); }
+        cache.entries.insert(id, (Arc::clone(&rows), AtomicBool::new(true)));
+        cache.clock.push_back(id);
+        self.charge(1);
+        drop(cache);
+        // This shard had nothing to give (empty, or emptied by the pass): take the room globally instead.
+        if local && !evicted && let Some((budget, _)) = &self.shared { budget.make_room(0) }
+        Ok(rows)
+    }
+    /// Empties every shard and bumps its generation, returning the blocks' bytes to the budget.
+    fn clear(&self) -> io::Result<()> {
+        for shard in &self.shards {
+            let mut cache = shard.write().map_err(|_| poisoned())?;
+            self.charge(-(cache.entries.len() as i64));
+            cache.entries.clear();
+            cache.clock.clear();
+            cache.generation += 1;
+        }
+        Ok(())
+    }
+    /// One CLOCK step on `cache` (its write lock held): `Some(true)` evicted, `Some(false)` a second chance.
+    fn step_locked(&self, cache: &mut CacheShard<N>) -> Option<bool> {
+        let old = cache.clock.pop_front()?;
+        let referenced = cache.entries.get(&old).is_some_and(|e| e.1.swap(false, Ordering::Relaxed));
+        if referenced {
+            cache.clock.push_back(old);
+            return Some(false);
+        }
+        cache.entries.remove(&old);
+        self.charge(-1);
+        if cache_trace_enabled() && let Some(i) = self.trace_slot { EVICTIONS[i].fetch_add(1, Ordering::Relaxed); }
+        Some(true)
+    }
+}
+impl<const N: usize> ClockMember for BlockCache<N> {
+    fn used(&self) -> u64 { self.blocks.load(Ordering::Relaxed) * Self::BLOCK_BYTES }
+    fn floor(&self) -> u64 { self.shared.as_ref().map_or(0, |(_, floor)| *floor) }
+    fn clock_step(&self) -> Option<u64> {
+        let shard = &self.shards[self.hand.fetch_add(1, Ordering::Relaxed) % self.shards.len()];
+        let mut cache = shard.try_write().ok()?;
+        self.step_locked(&mut cache).map(|evicted| if evicted { Self::BLOCK_BYTES } else { 0 })
+    }
+}
+
 impl<const N: usize> DiskIndex<N>
 where
     Width<N>: SupportedWidth<N>,
@@ -464,7 +694,16 @@ where
     pub(super) fn shard_capacity(&self) -> usize { self.shard_capacity }
     /// Opens with a block cache of `1 / shares` of the snapshot budget (the dictionary takes three shares; a
     /// triple-only snapshot's six orders one each, so 9; with the six quad orders of a named-graph base, 15).
-    pub fn open_with_share(path: impl AsRef<Path>, shares: usize) -> io::Result<Self> {
+    pub fn open_with_share(path: impl AsRef<Path>, shares: usize) -> io::Result<Self> { Self::open_cached(path, shares, None) }
+    /// Opens in `budget`, the byte budget a base's index files share, keeping at least `floor` bytes of blocks once it
+    /// has them (a base gives each file half of the `1 / shares` it would otherwise have alone).
+    pub(crate) fn open_in_budget(path: impl AsRef<Path>, shares: usize, budget: &Arc<SharedBlockBudget>, floor: u64) -> io::Result<Self> {
+        let index = Self::open_cached(path, shares, Some((Arc::clone(budget), floor)))?;
+        let member: Arc<dyn ClockMember> = index.cache.clone();
+        budget.register(Arc::downgrade(&member));
+        Ok(index)
+    }
+    fn open_cached(path: impl AsRef<Path>, shares: usize, shared: Option<(Arc<SharedBlockBudget>, u64)>) -> io::Result<Self> {
         let trace_slot = match path.as_ref().file_name().and_then(|v| v.to_str()) {
             Some("spo") => Some(0),
             Some("sop") => Some(1),
@@ -577,15 +816,7 @@ where
             rotated,
             crc,
             searchable,
-            cache: (0..16)
-                .map(|_| {
-                    RwLock::new(CacheShard {
-                        entries: HashMap::new(),
-                        clock: VecDeque::new(),
-                        generation: 0,
-                    })
-                })
-                .collect(),
+            cache: Arc::new(BlockCache::new(shared, trace_slot)),
             shard_capacity: cache_budget_mb()
                 .saturating_mul(1024 * 1024)
                 .checked_div(shares.max(1) * 16 * BLOCK_ROWS as usize * row_bytes(N) as usize)
@@ -597,14 +828,7 @@ where
         self.identity
     }
     pub fn clear_cache(&self) -> io::Result<()> {
-        for shard in &self.cache {
-            let mut cache = shard
-                .write()
-                .map_err(|_| io::Error::other("index cache lock poisoned"))?;
-            cache.entries.clear();
-            cache.clock.clear();
-            cache.generation += 1;
-        }
+        self.cache.clear()?;
         #[cfg(test)]
         if let Some(hook) = CLEAR_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
         // Then invalidate every thread's memo entries (they are keyed by epoch). Order matters under concurrent
@@ -629,6 +853,7 @@ where
         let epoch = self.epoch.load(Ordering::Acquire);
         let memo = <Width<N> as SupportedWidth<N>>::memo();
         if let Some(rows) = memo.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| Arc::clone(&e.3))) {
+            if cache_trace_enabled() && let Some(i) = self.trace_slot { MEMO_HITS.with(|c| c[i].fetch_add(1, Ordering::Relaxed)); }
             return Ok(rows);
         }
         let rows = self.block_shared(id)?;
@@ -640,52 +865,13 @@ where
         Ok(rows)
     }
     fn block_shared(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
-        let shard = &self.cache[(id as usize) % self.cache.len()];
-        let poisoned = || io::Error::other("index cache lock poisoned");
-        // Hit: shared read lock only, so concurrent readers of hot blocks don't serialize.
-        let generation = {
-            let cache = shard.read().map_err(|_| poisoned())?;
-            if let Some((value, referenced)) = cache.entries.get(&id) {
-                if cache_trace_enabled() && let Some(i) = self.trace_slot {
-                    HITS[i].fetch_add(1, Ordering::Relaxed);
-                }
-                referenced.store(true, Ordering::Relaxed);
-                return Ok(Arc::clone(value));
-            }
-            cache.generation
-        };
-        if cache_trace_enabled() && let Some(i) = self.trace_slot {
-            MISSES[i].fetch_add(1, Ordering::Relaxed);
-        }
+        let generation = match self.cache.lookup(id)? { Ok(rows) => return Ok(rows), Err(generation) => generation };
         // Miss: read, verify and decode without holding the lock. Concurrent misses on one block may each read and
         // decode it (first insert wins), so decoded blocks can transiently exceed the nominal cache budget.
         let r = Arc::new(self.read_block(id)?);
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
-        let mut cache = shard.write().map_err(|_| poisoned())?;
-        if let Some((value, referenced)) = cache.entries.get(&id) {
-            referenced.store(true, Ordering::Relaxed);
-            return Ok(Arc::clone(value));
-        }
-        if cache.generation != generation {
-            // A clear_cache ran while we read: don't repopulate the cleared cache with a pre-clear read.
-            return Ok(r);
-        }
-        while cache.entries.len() >= self.shard_capacity {
-            let old = cache.clock.pop_front().expect("cache clock consistent");
-            let entry = cache.entries.get(&old).expect("cache entry consistent");
-            if entry.1.swap(false, Ordering::Relaxed) {
-                cache.clock.push_back(old);
-            } else {
-                cache.entries.remove(&old);
-                if cache_trace_enabled() && let Some(i) = self.trace_slot {
-                    EVICTIONS[i].fetch_add(1, Ordering::Relaxed);
-                }
-            }
-        }
-        cache.entries.insert(id, (Arc::clone(&r), AtomicBool::new(true)));
-        cache.clock.push_back(id);
-        Ok(r)
+        self.cache.insert(id, r, generation, self.shard_capacity)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
@@ -1063,12 +1249,72 @@ mod tests {
         std::fs::write(&path, &bytes).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
         assert_eq!(index.block_slice_uncached(256, 512).unwrap(), rows[256..512]);
-        assert!(index.cache.iter().all(|shard| shard.read().unwrap().entries.is_empty()));
+        assert_eq!(index.cache.used(), 0);
         let mut bad = bytes;
         bad[index.blocks[1].offset as usize + 3] ^= 0xff;
         std::fs::write(&path, bad).unwrap();
         assert!(index.block_slice_uncached(256, 512).is_err());
         std::fs::remove_file(path).unwrap();
+    }
+    /// Two index files in one shared budget: the one being read grows past half the budget (its old fixed share)
+    /// by taking the idle file's cold blocks, the idle one keeps its floor, and the total stays within the budget.
+    #[test]
+    fn a_shared_budget_gives_a_hot_file_the_idle_files_room_down_to_its_floor() {
+        let dir = std::env::temp_dir().join(format!("rdf-shared-budget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let rows: Vec<[TermId; 3]> = (1..=40 * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+        let block = BlockCache::<3>::BLOCK_BYTES;
+        // room for 20 blocks in all; each file's old share would be 10, its floor is 4
+        let budget = SharedBlockBudget::new(20 * block);
+        let open = |name: &str| {
+            let mut bytes = Vec::new();
+            write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+            std::fs::write(dir.join(name), &bytes).unwrap();
+            DiskIndex::<3>::open_in_budget(dir.join(name), 2, &budget, 4 * block).unwrap()
+        };
+        let (hot, idle) = (open("hot"), open("idle"));
+        budget.seal();
+        // the idle file is read once, end to end: it fills its half
+        for i in 0..10 { idle.get(i * BLOCK_ROWS).unwrap(); }
+        // the hot file reads 16 blocks over and over (more than its old share of 10)
+        for _ in 0..4 { for i in 0..16 { hot.block_shared(i).unwrap(); } }
+        let (h, d) = (hot.cache.used() / block, idle.cache.used() / block);
+        assert!(h >= 15, "the hot file grew past its old share: {h} blocks (idle {d})");
+        assert!(d >= 4, "the idle file kept its floor: {d} blocks");
+        assert!(h + d <= 20 + 1, "the budget holds: {h} + {d}");
+        // clearing a file returns its bytes to the budget
+        hot.clear_cache().unwrap();
+        assert_eq!(budget.used(), idle.cache.used());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// A hot file above its floor evicts mostly its own blocks, but a file below its floor still gets its floor back
+    /// from it: the budget stays shared (#144).
+    #[test]
+    fn a_file_below_its_floor_takes_room_from_a_hot_file_that_evicts_locally() {
+        let dir = std::env::temp_dir().join(format!("rdf-shared-floor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let rows: Vec<[TermId; 3]> = (1..=40 * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+        let block = BlockCache::<3>::BLOCK_BYTES;
+        let budget = SharedBlockBudget::new(20 * block);
+        let open = |name: &str| {
+            let mut bytes = Vec::new();
+            write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+            std::fs::write(dir.join(name), &bytes).unwrap();
+            DiskIndex::<3>::open_in_budget(dir.join(name), 2, &budget, 4 * block).unwrap()
+        };
+        let (hot, late) = (open("hot"), open("late"));
+        budget.seal();
+        // the hot file fills the whole budget and churns over 40 blocks
+        for _ in 0..3 { for i in 0..40 { hot.block_shared(i).unwrap(); } }
+        assert!(late.cache.used() == 0 && hot.cache.used() >= 19 * block);
+        // the late file reads 6 blocks twice: below its floor it takes room from the hot file every miss
+        for _ in 0..2 { for i in 0..6 { late.block_shared(i).unwrap(); } }
+        let (h, l) = (hot.cache.used() / block, late.cache.used() / block);
+        assert!(l >= 4, "the late file reached its floor: {l} blocks (hot {h})");
+        assert!(h + l <= 20 + 1, "the budget holds: {h} + {l}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
     #[test]
     fn clear_cache_invalidates_thread_memo() {
@@ -1123,12 +1369,10 @@ mod tests {
         let index = DiskIndex::<3>::open(&path).unwrap();
         MISS_HOOK.with(|h| *h.borrow_mut() = Some(Box::new(|ix: &dyn std::any::Any| ix.downcast_ref::<DiskIndex>().unwrap().clear_cache().unwrap())));
         assert!(index.block_shared(1).is_ok());
-        let shard = index.cache[1 % index.cache.len()].read().unwrap();
-        assert!(!shard.entries.contains_key(&1), "pre-clear read must not repopulate the cleared shard");
-        drop(shard);
+        assert!(!index.cache.holds(1), "pre-clear read must not repopulate the cleared shard");
         // Without a concurrent clear, a miss is cached as usual.
         assert!(index.block_shared(2).is_ok());
-        assert!(index.cache[2 % index.cache.len()].read().unwrap().entries.contains_key(&2));
+        assert!(index.cache.holds(2));
         std::fs::remove_file(path).unwrap();
     }
     /// `RDFIDX03` files (no rotated columns) stay readable, and `RDFIDX04` stores mixed-tag columns in less space.
