@@ -151,14 +151,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
-    /// `eval_bgp_slots` for a query with at least one variable, as one flat buffer of rows (`vars.len()` IDs each),
-    /// so a consumer that reads the rows once (`agg::flat`) skips building a `Row` per solution.
+    /// `eval_bgp_slots` for a query with at least one variable, as one flat buffer of rows, so a consumer that reads
+    /// the rows once (`agg::flat`) skips building a `Row` per solution. Returns the buffer and each of its columns'
+    /// query slot: a top-level BGP (one all-unbound input row) that binds fewer variables than the query runs at its
+    /// own width k, its variables in order of first appearance (#159); any other BGP runs at the query's width, with
+    /// the identity map. The width of the buffer is the map's length.
     pub(crate) fn eval_bgp_flat(
         &self,
         patterns: &[TriplePattern],
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
-    ) -> Vec<TermId> {
+    ) -> (Vec<TermId>, Vec<usize>) {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
         let mut tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, rows.len()));
         // A constant absent from the dictionary can never match.
@@ -170,12 +173,29 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             if let Some(tr) = tr {
                 tr.finish("empty", 0)
             }
-            return Vec::new();
+            return (Vec::new(), (0..self.vars.len()).collect());
         }
-        let w = self.vars.len();
+        let wide = self.vars.len();
         let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
         let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
+        // Narrow rows (#159, v1): only the single all-unbound input, and never where a wide table might answer, since
+        // that path reads filters and table columns by query slot.
+        let narrow = self.narrow_rows && unbound_start && !self.table_possible(&pats);
+        let (pats, ranges, rows, cols) = match narrow.then(|| local_columns(&pats, wide)).flatten() {
+            Some(cols) => {
+                let mut local = vec![usize::MAX; wide];
+                for (i, &c) in cols.iter().enumerate() { local[c] = i }
+                let pats: Vec<[Slot; 3]> = pats.iter()
+                    .map(|p| p.map(|s| match s { Slot::Var(v) => Slot::Var(local[v]), c => c }))
+                    .collect();
+                let ranges: range::Ranges = ranges.into_iter().map(|((p, s), r)| ((p, local[s]), r)).collect();
+                (pats, ranges, vec![vec![UNBOUND; cols.len()]], cols)
+            }
+            None => (pats, ranges, rows, (0..wide).collect()),
+        };
+        let w = cols.len();
         let flat: Vec<TermId> = rows.concat();
+        let mut widened = 0usize;
         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
         // values for the whole BGP instead of resolving and parsing them again for every predicate.
         let mut numeric_filter_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
@@ -283,7 +303,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         "var_order",
                         given.as_deref().map_or_else(
                             || "default".to_string(),
-                            |o| plan_trace::var_names(o, &self.vars),
+                            |o| plan_trace::var_names(&o.iter().map(|&v| cols[v]).collect::<Vec<_>>(), &self.vars),
                         ),
                     );
                     std::time::Instant::now()
@@ -292,13 +312,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let joined = out.len() / w;
                 if !filters.is_empty() {
                     let all: HashSet<usize> = (0..w).collect();
-                    self.apply_filters(
+                    self.apply_filters_at(
                         &mut out,
-                        w,
+                        &cols,
                         filters,
                         &all,
                         &mut vec![false; filters.len()],
                         &mut numeric_filter_memo,
+                        &mut widened,
                     )
                 }
                 if let (Some(tr), Some(t)) = (tr.as_mut(), t) {
@@ -308,13 +329,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             } else {
                 let mut applied = vec![false; filters.len()];
                 let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>| {
-                    self.apply_filters(
+                    self.apply_filters_at(
                         rows,
-                        w,
+                        &cols,
                         filters,
                         bound,
                         &mut applied,
                         &mut numeric_filter_memo,
+                        &mut widened,
                     )
                 };
                 match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
@@ -331,16 +353,79 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         let leaves = self.projected_bgp.as_ref()
                             .filter(|p| unbound_start && !filters.is_empty() && p.matches(patterns))
                             .map_or_else(Vec::new, |p| {
-                                p.leaves(&pats, |name| self.vars.get(name).copied())
+                                p.leaves(&pats, |name| self.vars.get(name).and_then(|g| cols.iter().position(|c| c == g)))
                             });
                         (bgp.eval_greedy(&pats, &leaves, flat, &mut post, tr.as_mut()), "greedy")
                     }
                 }
             }
         });
-        if let Some(tr) = tr {
+        if let Some(mut tr) = tr {
+            if w < wide {
+                tr.note("width", format!("{w}/{wide}"));
+                tr.note("widened", widened);
+            }
             tr.finish(strategy, out.len() / w)
         }
-        out
+        (out, cols)
     }
+
+    /// Whether a wide table could answer some of `pats` (the test `eval_bgp_flat` makes before considering one,
+    /// without the range and selectivity checks). Such a BGP keeps the query's width.
+    fn table_possible(&self, pats: &[[Slot; 3]]) -> bool {
+        (self.force_wide_tables || self.auto_wide_tables) && on_data!(self, |g| g.wide_tables().is_some_and(|catalog| {
+            pats.iter().any(|p| matches!(p[1], Slot::Const(Some(predicate)) if catalog.has_predicate(predicate)))
+        }))
+    }
+
+    /// `apply_filters` over rows whose columns are the query slots `cols`. At the query's width it is that call. On
+    /// narrow rows, each filter that becomes applicable runs on blocks of rows widened into one reused buffer, so the
+    /// filters read query slots as always, and the kept rows are narrowed back; `widened` counts the rows widened.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn apply_filters_at(
+        &self,
+        rows: &mut Vec<TermId>,
+        cols: &[usize],
+        filters: &[(&Expression, Vec<usize>)],
+        bound: &HashSet<usize>,
+        applied: &mut [bool],
+        numeric_memo: &mut crate::id_hash::IdMap<Option<expr::Num>>,
+        widened: &mut usize,
+    ) {
+        let wide = self.vars.len();
+        let k = cols.len();
+        if k == wide { return self.apply_filters(rows, wide, filters, bound, applied, numeric_memo) }
+        let bound: HashSet<usize> = bound.iter().map(|&l| cols[l]).collect();
+        let ready = |applied: &[bool]| (0..filters.len()).any(|f| !applied[f] && filters[f].1.iter().all(|v| bound.contains(v)));
+        if !ready(applied) { return }
+        let before = applied.to_vec();
+        let mut kept = Vec::with_capacity(rows.len());
+        let mut block: Vec<TermId> = Vec::new();
+        for chunk in rows.chunks(FILTER_BLOCK_ROWS * k) {
+            *widened += chunk.len() / k;
+            block.clear();
+            block.resize(chunk.len() / k * wide, UNBOUND);
+            for (r, out) in chunk.chunks_exact(k).zip(block.chunks_exact_mut(wide)) {
+                for (&id, &c) in r.iter().zip(cols) { out[c] = id }
+            }
+            applied.copy_from_slice(&before);
+            self.apply_filters(&mut block, wide, filters, &bound, applied, numeric_memo);
+            for r in block.chunks_exact(wide) { kept.extend(cols.iter().map(|&c| r[c])) }
+        }
+        if rows.is_empty() { self.apply_filters(&mut Vec::new(), wide, filters, &bound, applied, numeric_memo) }
+        *rows = kept;
+    }
+}
+
+/// Rows per block when narrow rows are widened for a filter: big enough to amortize each filter's per-call setup,
+/// small enough (a few MB) that the wide copy never approaches the narrow buffer itself.
+const FILTER_BLOCK_ROWS: usize = 1 << 16;
+
+/// The BGP's variables in order of first appearance, if fewer than the query's `wide`; `None` keeps the query's width.
+fn local_columns(pats: &[[Slot; 3]], wide: usize) -> Option<Vec<usize>> {
+    let mut cols: Vec<usize> = Vec::new();
+    for s in pats.iter().flatten() {
+        if let Slot::Var(v) = *s && !cols.contains(&v) { cols.push(v) }
+    }
+    (cols.len() < wide).then_some(cols)
 }

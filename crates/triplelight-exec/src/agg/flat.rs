@@ -3,7 +3,7 @@
 //! The general route turns every solution into its own `Row` (one allocation each) only for `count_one_key` to read it
 //! once; here the rows are read in place, in the same order, so the groups, their order and their counts are the same.
 use super::super::{conjuncts, phase, plan_trace, triple_term_free, Ctx, Row};
-use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern};
+use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, NamedNodePattern, TermPattern};
 use crate::storage::Snapshot;
 use triplelight_rdf::Variable;
 
@@ -40,25 +40,37 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 early
             }
         };
+        // The BGP's rows may come back at its own width (#159), so the key and a counted variable must be columns of
+        // it; a key or COUNT(?v) over a variable the BGP never binds keeps the general route.
+        let term = |t: &TermPattern, v: &Variable| matches!(t, TermPattern::Variable(x) if x == v);
+        let binds = |v: &Variable| patterns.iter().any(|t| term(&t.subject, v) || term(&t.object, v)
+            || matches!(&t.predicate, NamedNodePattern::Variable(x) if x == v));
+        if !binds(key) { return Err(input) }
+        if let AggregateExpression::FunctionCall { expr: Expression::Variable(v), .. } = agg && !binds(v) { return Err(input) }
         let (key_col, out_col, w) = (self.var(key), self.var(out), self.vars.len());
         self.check();
         // The flat COUNT route bypasses `eval` for both the Filter and BGP, so record those observed children here.
         let filter_operator = filter.map(|_| plan_trace::operator(inner, input.len()));
         let bgp_pattern = match inner { GraphPattern::Filter { inner, .. } => inner.as_ref(), _ => inner };
         let bgp_operator = plan_trace::operator(bgp_pattern, input.len());
-        let flat = self.eval_bgp_filtered_flat(patterns, input, &early);
-        let rows_out = flat.len() / w;
+        let (flat, cols) = self.eval_bgp_filtered_flat(patterns, input, &early);
+        // The buffer may be narrow (#159): read the key and the counted value at their columns in it.
+        let width = cols.len();
+        let local = |c: usize| if width == w { Some(c) } else { cols.iter().position(|&x| x == c) };
+        let key_in = local(key_col).expect("checked before evaluation");
+        let value_in = match value_col { None => None, Some(c) => Some(local(c).expect("checked before evaluation")) };
+        let rows_out = flat.len() / width;
         bgp_operator.finish(rows_out);
         if let Some(operator) = filter_operator { operator.finish(rows_out); }
         // The same charge as the BGP's materialized rows (`Ctx::eval`).
         self.fits(rows_out as u64 * self.row_bytes());
         // Counted in memory unless that runs out of budget; then one key partition at a time from disk (#111).
         if !self.forced_spill(rows_out)
-            && let Some(out) = phase::group(|| self.in_memory_or_spill(true, || self.count_one_key(flat.chunks_exact(w), key_col, value_col, out_col))) {
+            && let Some(out) = phase::group(|| self.in_memory_or_spill(true, || self.count_one_key(flat.chunks_exact(width), key_in, value_in, key_col, out_col))) {
             return Ok(out);
         }
-        let spilled = self.spill_for_group(&[key_col], rows_out, flat.chunks_exact(w));
+        let spilled = self.spill_for_group(&[key_in], width, rows_out, flat.chunks_exact(width));
         drop(flat);
-        Ok(phase::group(|| self.group_partitions(&spilled, &[key_col], |part| self.count_one_key(part.iter().map(Vec::as_slice), key_col, value_col, out_col))))
+        Ok(phase::group(|| self.group_partitions(&spilled, &[key_in], |part| self.count_one_key(part.iter().map(Vec::as_slice), key_in, value_in, key_col, out_col))))
     }
 }

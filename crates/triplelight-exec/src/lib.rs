@@ -173,6 +173,10 @@ pub struct Options<'a> {
     /// Use the calibrated table choice for eligible BGPs. Experimental and off by default
     /// until held-out query and memory checks pass. Force takes precedence.
     pub auto_wide_tables: bool,
+    /// Evaluate a top-level BGP (one all-unbound input row) that binds fewer variables than the query at its own width
+    /// and widen only its kept rows (#159). Answers and their order are identical; off keeps every BGP at the query's
+    /// width (for A/B runs and tests).
+    pub narrow_rows: bool,
     /// CSR adjacency for `p+` / `p*` / `^p+` / `^p*` over one predicate (`path.rs`): the predicate's edges are read
     /// once per query and active graph into a compressed sparse row array and the closures run over it (all-pairs
     /// closures in parallel) instead of one index seek per visited node. Above a size cap it keeps the seeks.
@@ -186,7 +190,7 @@ pub struct Options<'a> {
     /// The working-memory budget of this query (`MemoryBudget`); `None` is unbounded.
     pub memory_budget: Option<&'a MemoryBudget>,
 }
-impl Default for Options<'_> { fn default() -> Self { Options { stats: None, wcoj: true, raw_ids: false, general_group: false, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
+impl Default for Options<'_> { fn default() -> Self { Options { stats: None, wcoj: true, raw_ids: false, general_group: false, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, narrow_rows: true, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
 
 /// The entailment regime of a query's graph matching.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -462,6 +466,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     force_wide_tables: bool,
     /// `Options::auto_wide_tables`.
     auto_wide_tables: bool,
+    /// `Options::narrow_rows`.
+    narrow_rows: bool,
     /// CSR adjacencies of single-predicate closures for this query and their policy, including `Options::csr_paths`
     /// (`path.rs`).
     csr: RefCell<path::CsrCache>,
@@ -544,6 +550,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             sorted_probe: opts.sorted_probe,
             force_wide_tables: opts.force_wide_tables,
             auto_wide_tables: opts.auto_wide_tables,
+            narrow_rows: opts.narrow_rows,
             csr: RefCell::new(path::CsrCache::new(opts.csr_paths, csr_limits)),
             range_checks: RefCell::new(HashMap::new()),
             range_reorderable,
@@ -1011,7 +1018,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     }
 
     fn group_spilled(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: Vec<Row>) -> Vec<Row> {
-        let spilled = self.spill_for_group(kidx, rows.len(), rows.iter().map(Vec::as_slice));
+        let spilled = self.spill_for_group(kidx, self.vars.len(), rows.len(), rows.iter().map(Vec::as_slice));
         drop(rows);
         self.group_partitions(&spilled, kidx, |part| {
             if !self.general_group && let Some(out) = self.try_fast_group(&part, kidx, aggs) { return out }
@@ -1072,8 +1079,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters))
     }
 
-    /// `eval_bgp_filtered` as one flat buffer of rows, for a BGP with at least one variable and no triple terms.
-    fn eval_bgp_filtered_flat(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<TermId> {
+    /// `eval_bgp_filtered` as one flat buffer of rows and its columns' query slots (`eval_bgp_flat`), for a BGP with
+    /// at least one variable and no triple terms.
+    fn eval_bgp_filtered_flat(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> (Vec<TermId>, Vec<usize>) {
         phase::bgp(|| self.eval_bgp_flat(patterns, rows, filters))
     }
 
@@ -1100,7 +1108,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             if let Some(tr) = tr { tr.finish("ground", out.len()) }
             return out;
         }
-        self.eval_bgp_flat(patterns, rows, filters).chunks_exact(w).map(<[TermId]>::to_vec).collect()
+        let (flat, cols) = self.eval_bgp_flat(patterns, rows, filters);
+        if cols.len() == w { return flat.chunks_exact(w).map(<[TermId]>::to_vec).collect() }
+        // Narrow rows (#159): each kept row is widened once, straight into its `Row`.
+        flat.chunks_exact(cols.len()).map(|r| {
+            let mut row = vec![UNBOUND; w];
+            for (&id, &c) in r.iter().zip(&cols) { row[c] = id }
+            row
+        }).collect()
     }
 
     fn slots(&self, t: &TriplePattern) -> [Slot; 3] {

@@ -87,7 +87,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// GROUP BY one key with one COUNT(*) (`value_col` `None`) or COUNT(?v), over rows given as ID slices.
-    fn count_one_key<'r>(&self, rows: impl IntoIterator<Item = &'r [TermId]>, key_col: usize, value_col: Option<usize>, out_col: usize) -> Vec<Row> {
+    /// `key_col` and `value_col` index the input rows; `key_out` and `out_col` are the key's and the count's query
+    /// slots in the output rows (the same as `key_col` unless the input is a narrow BGP buffer, #159).
+    fn count_one_key<'r>(&self, rows: impl IntoIterator<Item = &'r [TermId]>, key_col: usize, value_col: Option<usize>, key_out: usize, out_col: usize) -> Vec<Row> {
         let mut positions = FastMap::default();
         let mut groups: Vec<(TermId, i64)> = Vec::new();
         let bytes_per_group = 64 + 8 + 32;
@@ -110,7 +112,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut terms: FastMap<i64, TermId> = FastMap::default();
         groups.into_iter().map(|(key, count)| {
             let mut out = self.empty_row();
-            out[key_col] = key;
+            out[key_out] = key;
             out[out_col] = *terms.entry(count).or_insert_with(|| self.intern(&Literal::from(count).into()));
             out
         }).collect()
