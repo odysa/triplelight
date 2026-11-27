@@ -1607,6 +1607,8 @@ fn narrow_rows_keep_answers_and_their_order() {
         // grouped count whose key and counted variable sit at different columns in the narrow buffer
         "SELECT ?u (COUNT(?r) AS ?n) ?z WHERE { ?r <urn:by> ?u . ?r <urn:for> ?p } GROUP BY ?u ?z".to_string(),
         "SELECT ?u (COUNT(?r) AS ?n) WHERE { ?r <urn:by> ?u . ?r <urn:for> ?p BIND(1 AS ?one) } GROUP BY ?u".to_string(),
+        // an all-constant BGP inside a query with variables keeps the query's width (no zero-width buffer)
+        "SELECT ?r WHERE { <urn:r0> <urn:for> <urn:p0> . OPTIONAL { ?r <urn:for> <urn:p0> } }".to_string(),
         // OPTIONAL: the outer BGP is narrow, the inner one gets bound input and keeps the query's width
         format!("SELECT ?r ?n ?p WHERE {{ ?r <urn:date> ?dt FILTER(?dt = {}) OPTIONAL {{ ?r <urn:rating> ?n }} OPTIONAL {{ ?r <urn:for> ?p }} }}", d(3)),
     ];
