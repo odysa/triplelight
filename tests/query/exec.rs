@@ -1594,7 +1594,7 @@ fn narrow_rows_keep_answers_and_their_order() {
     let scratch = std::env::temp_dir().join(format!("tl-narrow-spill-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
     let spill = MemoryBudget::new(256 << 20).with_scratch_dir(&scratch).with_spill_rows(100);
-    let d = |n: u32| "\"2007-01-{n:02}\"^^<http://www.w3.org/2001/XMLSchema#date>".to_string();
+    let d = |n: u32| format!("\"2007-01-{n:02}\"^^<http://www.w3.org/2001/XMLSchema#date>");
     let queries = [
         // three patterns, extra query variables from BIND
         "SELECT * WHERE { ?r <urn:for> ?p . ?r <urn:by> ?u . ?u <urn:likes> ?p BIND(STR(?u) AS ?s) }".to_string(),
@@ -1615,7 +1615,7 @@ fn narrow_rows_keep_answers_and_their_order() {
     let run = |q: &str, narrow: bool, budget: Option<&MemoryBudget>| -> Vec<String> {
         let opts = Options { stats: Some(&stats), narrow_rows: narrow, memory_budget: budget, ..Options::default() };
         match query_with(&snap, q, &opts).unwrap() {
-            QueryResult::Solutions { rows, .. } => rows.iter().map(|r| "{r:?}".to_string()).collect(),
+            QueryResult::Solutions { rows, .. } => rows.iter().map(|r| format!("{r:?}")).collect(),
             r => panic!("{r:?}"),
         }
     };
