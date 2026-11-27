@@ -168,7 +168,7 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
 /// One SPARQL query against a snapshot, as an HTTP response. Errors: 400 (bad query), 501 (unsupported), 500 (storage);
 /// never an empty result in place of a failure.
 fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Options<'_>, fmt: Format) -> Reply<'a> {
-    let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::take_memo_hits(); triplelight::storage::disk_index::take_room_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
+    let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::take_memo_hits(); triplelight::storage::disk_index::take_room_trace(); triplelight::storage::disk_index::take_tier_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
     let phases = triplelight::exec::phase::enabled().then(|| { triplelight::exec::phase::take(); triplelight::exec::phase::take_ranges(); Instant::now() });
     let exec_done = std::cell::Cell::new(None::<Instant>);
     let shape = std::cell::Cell::new((0usize, 0usize));
@@ -231,6 +231,13 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
         eprintln!("probe_trace same_block={same} gallop={gallop} full={full}");
         let [room_calls, room_steps, local_evictions] = triplelight::storage::disk_index::take_room_trace();
         eprintln!("block_cache_room global_calls={room_calls} global_steps={room_steps} local_evictions={local_evictions}");
+        let [ehits, promotions, demotions] = triplelight::storage::disk_index::take_tier_trace();
+        let decoded = triplelight::storage::disk_index::cache_resident_decoded_bytes();
+        for (i, name) in ["spo", "sop", "pso", "pos", "osp", "ops"].iter().enumerate() {
+            if ehits[i] + promotions[i] + demotions[i] > 0 || decoded[i] > 0 {
+                eprintln!("block_cache_tier {name} e_hits={} promotions={} demotions={} decoded_mb={}", ehits[i], promotions[i], demotions[i], decoded[i] >> 20);
+            }
+        }
     }
     if let Some(t0) = phases {
         let end = Instant::now();

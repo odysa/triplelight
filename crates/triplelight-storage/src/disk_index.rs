@@ -120,6 +120,14 @@ pub fn take_memo_hits() -> [u64; TRACE_SLOTS] {
 /// Room-making in a shared budget, for the block-cache trace (#144): `[global calls, global CLOCK steps, local
 /// evictions]` since the last call, then reset. Counted only while tracing.
 static ROOM: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+/// Two-tier cache events per trace slot, for the block-cache trace: `[E hits, promotions, demotions]`.
+static TIER: [[AtomicU64; TRACE_SLOTS]; 3] = [const { [const { AtomicU64::new(0) }; TRACE_SLOTS] }; 3];
+/// Decoded bytes held by two-tier caches now, per trace slot (part of `RESIDENT`).
+static RESIDENT_DECODED: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SLOTS];
+/// Two-tier events since the last call, then reset: `[E hits, promotions, demotions]` per trace slot.
+pub fn take_tier_trace() -> [[u64; TRACE_SLOTS]; 3] { TIER.each_ref().map(|t| t.each_ref().map(|c| c.swap(0, Ordering::Relaxed))) }
+/// Decoded bytes of two-tier caches now, per trace slot.
+pub fn cache_resident_decoded_bytes() -> [u64; TRACE_SLOTS] { RESIDENT_DECODED.each_ref().map(|c| c.load(Ordering::Relaxed)) }
 pub fn take_room_trace() -> [u64; 3] { ROOM.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
 pub fn cache_resident_bytes() -> [u64; TRACE_SLOTS] { RESIDENT.each_ref().map(|c| c.load(Ordering::Relaxed)) }
 pub fn cache_trace_snapshot() -> [[u64; 5]; TRACE_SLOTS] {
@@ -404,11 +412,50 @@ struct BlockMeta<const N: usize> {
     length: usize,
 }
 struct CacheShard<const N: usize> {
-    /// Block id -> (rows, CLOCK referenced bit). The bit is atomic so hits need only the shard's read lock.
-    entries: HashMap<u64, (Arc<Vec<[TermId; N]>>, AtomicBool)>,
+    /// Block id -> its cached tiers and CLOCK bits. The bits are atomic so hits need only the shard's read lock.
+    entries: HashMap<u64, Entry<N>>,
+    /// CLOCK over every entry: eviction drops both tiers.
     clock: VecDeque<u64>,
+    /// Two-tier entries holding decoded rows, oldest promotion first (may hold ids since evicted or demoted).
+    decoded: VecDeque<u64>,
     /// Bumped by `clear_cache`; a block read from disk is inserted only if no clear happened since its lookup began.
     generation: u64,
+}
+/// One cached block: decoded rows (D), and for a two-tier cache its verified encoded bytes and layout (E).
+struct Entry<const N: usize> {
+    rows: Option<Arc<Vec<[TermId; N]>>>,
+    encoded: Option<Arc<Encoded<N>>>,
+    /// Bytes charged for the tiers held.
+    charged: u64,
+    /// CLOCK referenced bit, set by every hit.
+    referenced: AtomicBool,
+    /// An E entry hit once since it was cached or demoted: the next hit promotes it.
+    touched: AtomicBool,
+}
+/// A searchable block's verified bytes and its parsed layout, so a hit decodes without a read, a checksum or a
+/// header parse.
+struct Encoded<const N: usize> {
+    bytes: Box<[u8]>,
+    layout: super::block_codec::v6::Layout<N>,
+}
+impl<const N: usize> Encoded<N> {
+    /// Bytes an E entry is charged: its block bytes, its layout, and the entry, map and CLOCK slots around it.
+    fn charged(&self) -> u64 { (self.bytes.len() + std::mem::size_of::<Self>() + 16 + ENTRY_OVERHEAD) as u64 }
+    fn decode(&self) -> io::Result<Vec<[TermId; N]>> { self.layout.view(&self.bytes).decode() }
+}
+/// Map entry, CLOCK slot and `Arc` header around a cached block, charged to an E entry (a decoded block's
+/// charge has always been its rows only).
+const ENTRY_OVERHEAD: usize = 96;
+/// The share of a shared budget that decoded rows of two-tier caches may hold, over all files (the simulator's
+/// 10%, #143/#144). `TRIPLELIGHT_DECODED_SHARE` (a percentage, 1-100) overrides it for experiments.
+fn decoded_share_percent() -> u64 {
+    static P: OnceLock<u64> = OnceLock::new();
+    *P.get_or_init(|| std::env::var("TRIPLELIGHT_DECODED_SHARE").ok().and_then(|v| v.parse().ok()).filter(|p| (1..=100).contains(p)).unwrap_or(10))
+}
+/// Two tiers for searchable files in a shared budget; `TRIPLELIGHT_TWO_TIER=0` keeps them decoded only.
+fn two_tier_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_TWO_TIER").map_or(true, |v| v != "0"))
 }
 #[doc(hidden)]
 pub const MEMO_SLOTS: usize = 8;
@@ -496,6 +543,9 @@ pub(crate) struct SharedBlockBudget {
     /// The member list after `seal`: read on every miss at a full budget, with no lock and no allocation.
     sealed: OnceLock<Box<[std::sync::Weak<dyn ClockMember>]>>,
     hand: AtomicUsize,
+    /// Decoded bytes of two-tier caches (part of `used`), and their cap (`decoded_share_percent` of `capacity`).
+    decoded: AtomicU64,
+    decoded_cap: u64,
 }
 /// A cache that `SharedBlockBudget` can take room from.
 trait ClockMember: Send + Sync {
@@ -508,7 +558,15 @@ trait ClockMember: Send + Sync {
 }
 impl SharedBlockBudget {
     pub(crate) fn new(capacity: u64) -> Arc<Self> {
-        Arc::new(SharedBlockBudget { capacity, used: AtomicU64::new(0), members: Default::default(), sealed: OnceLock::new(), hand: AtomicUsize::new(0) })
+        Arc::new(SharedBlockBudget {
+            capacity,
+            used: AtomicU64::new(0),
+            members: Default::default(),
+            sealed: OnceLock::new(),
+            hand: AtomicUsize::new(0),
+            decoded: AtomicU64::new(0),
+            decoded_cap: capacity / 100 * decoded_share_percent(),
+        })
     }
     /// Counts `bytes` in (positive) or out.
     fn charge(&self, bytes: i64) {
@@ -559,71 +617,127 @@ fn poisoned() -> io::Error { io::Error::other("index cache lock poisoned") }
 
 /// One index file's block cache: shards of decoded blocks under CLOCK, alone (at most `shard_capacity` blocks per
 /// shard) or in a base's `SharedBlockBudget` (`shared`: the budget and this file's floor in bytes).
+/// One index file's block cache: shards under CLOCK, alone (at most `shard_capacity` blocks per shard, decoded) or in
+/// a base's `SharedBlockBudget` (`shared`: the budget and this file's floor in bytes).
+///
+/// Two tiers (#144), for searchable (`RDFIDX06`) files in a shared budget: a miss caches the block's verified
+/// encoded bytes and its parsed `v6::Layout` (E), at 0.6-1.9 KB per block instead of 6.1 KB decoded. A hit on an E
+/// entry decodes it from memory (no read, no checksum); the second such hit promotes it, keeping the decoded rows
+/// too (D, inclusive). D is capped at `DECODED_SHARE` of the budget over all files and demotes its oldest entries
+/// in the inserting shard first, so the decoded working set stays small and hot. Evicting an entry drops both
+/// tiers. Other files keep one tier, decoded, as before.
 struct BlockCache<const N: usize> {
     shards: Vec<RwLock<CacheShard<N>>>,
-    /// Blocks held, over all shards.
-    blocks: AtomicU64,
+    /// Bytes charged, over all shards and both tiers.
+    bytes: AtomicU64,
     shared: Option<(Arc<SharedBlockBudget>, u64)>,
+    /// Two tiers: the file is searchable and in a shared budget.
+    encoded: bool,
     /// The shard `clock_step` visits next.
     hand: AtomicUsize,
     /// Inserts at a full shared budget while above the floor, for `GLOBAL_EVERY`.
     full_inserts: AtomicU64,
     trace_slot: Option<usize>,
 }
+/// A cache hit: decoded rows (D), or an encoded block (E) to decode, and whether this hit promotes it.
+enum Hit<const N: usize> {
+    Rows(Arc<Vec<[TermId; N]>>),
+    Encoded(Arc<Encoded<N>>, bool),
+}
 impl<const N: usize> BlockCache<N> {
-    /// Bytes one cached block is charged.
+    /// Bytes one decoded block is charged.
     const BLOCK_BYTES: u64 = BLOCK_ROWS * row_bytes(N);
-    fn new(shared: Option<(Arc<SharedBlockBudget>, u64)>, trace_slot: Option<usize>) -> Self {
+    fn new(shared: Option<(Arc<SharedBlockBudget>, u64)>, encoded: bool, trace_slot: Option<usize>) -> Self {
         BlockCache {
-            shards: (0..CACHE_SHARDS).map(|_| RwLock::new(CacheShard { entries: HashMap::new(), clock: VecDeque::new(), generation: 0 })).collect(),
-            blocks: AtomicU64::new(0),
+            shards: (0..CACHE_SHARDS).map(|_| RwLock::new(CacheShard { entries: HashMap::new(), clock: VecDeque::new(), decoded: VecDeque::new(), generation: 0 })).collect(),
+            bytes: AtomicU64::new(0),
+            encoded: encoded && shared.is_some() && two_tier_enabled(),
             shared,
             hand: AtomicUsize::new(0),
             full_inserts: AtomicU64::new(0),
             trace_slot,
         }
     }
-    /// Counts `n` blocks in (`n` > 0) or out, here and in the shared budget.
-    fn charge(&self, n: i64) {
-        if n >= 0 { self.blocks.fetch_add(n as u64, Ordering::Relaxed); } else { self.blocks.fetch_sub(n.unsigned_abs(), Ordering::Relaxed); }
+    /// Counts `bytes` in (> 0) or out, here and in the shared budget.
+    fn charge(&self, bytes: i64) {
+        if bytes >= 0 { self.bytes.fetch_add(bytes as u64, Ordering::Relaxed); } else { self.bytes.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
         // A level for the trace only: kept while tracing (fixed per process), so it costs nothing otherwise.
         if cache_trace_enabled() && let Some(i) = self.trace_slot {
-            let bytes = n.unsigned_abs() * Self::BLOCK_BYTES;
-            if n >= 0 { RESIDENT[i].fetch_add(bytes, Ordering::Relaxed); } else { RESIDENT[i].fetch_sub(bytes, Ordering::Relaxed); }
+            if bytes >= 0 { RESIDENT[i].fetch_add(bytes as u64, Ordering::Relaxed); } else { RESIDENT[i].fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
         }
-        if let Some((budget, _)) = &self.shared { budget.charge(n * Self::BLOCK_BYTES as i64) }
+        if let Some((budget, _)) = &self.shared { budget.charge(bytes) }
+    }
+    /// Counts decoded bytes of the two-tier cache in or out of the budget's D tier (already in `charge`).
+    fn charge_decoded(&self, bytes: i64) {
+        if let Some((budget, _)) = &self.shared {
+            if bytes >= 0 { budget.decoded.fetch_add(bytes as u64, Ordering::Relaxed); } else { budget.decoded.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
+        }
+        if cache_trace_enabled() && let Some(i) = self.trace_slot {
+            if bytes >= 0 { RESIDENT_DECODED[i].fetch_add(bytes as u64, Ordering::Relaxed); } else { RESIDENT_DECODED[i].fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
+        }
     }
     fn shard(&self, id: u64) -> &RwLock<CacheShard<N>> { &self.shards[(id as usize) % self.shards.len()] }
-    /// Whether block `id` is cached (tests).
+    /// Whether block `id` is cached, in either tier (tests).
     #[cfg(test)]
-    fn holds(&self, id: u64) -> bool { self.shard(id).read().unwrap().entries.contains_key(&id) }
+    fn cache_holds(&self, id: u64) -> bool { self.shard(id).read().unwrap().entries.contains_key(&id) }
+    /// Whether block `id` is cached decoded (tests).
+    #[cfg(test)]
+    fn holds_decoded(&self, id: u64) -> bool { self.shard(id).read().unwrap().entries.get(&id).is_some_and(|e| e.rows.is_some()) }
     /// A hit (shared read lock only, so concurrent readers of hot blocks don't serialize), or the shard's
-    /// generation for the miss's later `insert`.
-    fn lookup(&self, id: u64) -> io::Result<Result<Arc<Vec<[TermId; N]>>, u64>> {
+    /// generation for the miss's later `insert`. An E hit marks the entry touched; a hit on an already touched E
+    /// entry asks for promotion.
+    fn lookup(&self, id: u64) -> io::Result<Result<Hit<N>, u64>> {
         let cache = self.shard(id).read().map_err(|_| poisoned())?;
-        if let Some((value, referenced)) = cache.entries.get(&id) {
-            if cache_trace_enabled() && let Some(i) = self.trace_slot { HITS[i].fetch_add(1, Ordering::Relaxed); }
-            referenced.store(true, Ordering::Relaxed);
-            return Ok(Ok(Arc::clone(value)));
+        if let Some(entry) = cache.entries.get(&id) {
+            entry.referenced.store(true, Ordering::Relaxed);
+            if let Some(rows) = &entry.rows {
+                if cache_trace_enabled() && let Some(i) = self.trace_slot { HITS[i].fetch_add(1, Ordering::Relaxed); }
+                return Ok(Ok(Hit::Rows(Arc::clone(rows))));
+            }
+            if let Some(encoded) = &entry.encoded {
+                if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[0][i].fetch_add(1, Ordering::Relaxed); }
+                let promote = entry.touched.swap(true, Ordering::Relaxed);
+                return Ok(Ok(Hit::Encoded(Arc::clone(encoded), promote)));
+            }
         }
         if cache_trace_enabled() && let Some(i) = self.trace_slot { MISSES[i].fetch_add(1, Ordering::Relaxed); }
         Ok(Err(cache.generation))
     }
-    /// Caches a block read on a miss that saw `generation`. Alone, a full shard (`capacity` blocks) evicts its own
-    /// cold blocks. In a full shared budget a file above its floor evicts from this shard under the lock it takes
-    /// anyway, except on every `GLOBAL_EVERY`th such miss; that one, and every miss of a file at its floor, makes room
-    /// through the global hand first, before this shard is locked, so the hand can take from it too. A block another
-    /// miss inserted meanwhile wins; a clear since `generation` leaves it uncached.
-    fn insert(&self, id: u64, rows: Arc<Vec<[TermId; N]>>, generation: u64, capacity: usize) -> io::Result<Arc<Vec<[TermId; N]>>> {
-        let mut local = false;
-        if let Some((budget, floor)) = &self.shared && !budget.fits(Self::BLOCK_BYTES) {
-            local = self.used() > *floor && self.full_inserts.fetch_add(1, Ordering::Relaxed) % GLOBAL_EVERY != 0;
-            if !local { budget.make_room(Self::BLOCK_BYTES) }
+    /// Makes room for `need` bytes before inserting into shard `id`, as the shared budget asks: true if the caller
+    /// should evict from its own shard, under the lock it takes (a file above its floor, on all but every
+    /// `GLOBAL_EVERY`th such miss); otherwise the global hand made room already.
+    fn room(&self, need: u64) -> bool {
+        let Some((budget, floor)) = &self.shared else { return false };
+        if budget.fits(need) { return false }
+        let local = self.used() > *floor && self.full_inserts.fetch_add(1, Ordering::Relaxed) % GLOBAL_EVERY != 0;
+        if !local { budget.make_room(need) }
+        local
+    }
+    /// Evicts from `cache` (this file's shard, write lock held) until `need` more bytes fit the budget, within two
+    /// CLOCK passes: whether anything was evicted.
+    fn evict_local(&self, cache: &mut CacheShard<N>, need: u64) -> bool {
+        let Some((budget, _)) = &self.shared else { return false };
+        let mut evicted = false;
+        for _ in 0..=2 * cache.clock.len() {
+            if budget.fits(need) { break }
+            match self.step_locked(cache) { Some(true) => evicted = true, Some(false) => {} None => break }
         }
+        if evicted && cache_trace_enabled() { ROOM[2].fetch_add(1, Ordering::Relaxed); }
+        evicted
+    }
+    /// Caches a block read on a miss that saw `generation`: decoded `rows` for a one-tier cache, or `encoded` (E
+    /// only) for a two-tier one. Alone, a full shard (`capacity` blocks) evicts its own cold blocks; in a shared
+    /// budget, room is made as `room` says. A block another miss inserted meanwhile wins; a clear since
+    /// `generation` leaves it uncached. Returns the rows the caller should use.
+    fn insert(&self, id: u64, rows: Arc<Vec<[TermId; N]>>, encoded: Option<Encoded<N>>, generation: u64, capacity: usize) -> io::Result<Arc<Vec<[TermId; N]>>> {
+        let encoded = encoded.filter(|_| self.encoded);
+        let bytes = encoded.as_ref().map_or(Self::BLOCK_BYTES, Encoded::charged);
+        let local = self.room(bytes);
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
-        if let Some((value, referenced)) = cache.entries.get(&id) {
-            referenced.store(true, Ordering::Relaxed);
-            return Ok(Arc::clone(value));
+        if let Some(entry) = cache.entries.get(&id) {
+            entry.referenced.store(true, Ordering::Relaxed);
+            if let Some(cached) = &entry.rows { return Ok(Arc::clone(cached)) }
+            return Ok(rows);
         }
         if cache.generation != generation { return Ok(rows) }
         if self.shared.is_none() {
@@ -631,57 +745,99 @@ impl<const N: usize> BlockCache<N> {
                 if self.step_locked(&mut cache).is_none() { break }
             }
         }
-        // Local room: one eviction from this shard, within two CLOCK passes (a second chance costs one).
-        let mut evicted = false;
-        if local {
-            for _ in 0..=2 * cache.clock.len() {
-                match self.step_locked(&mut cache) { Some(true) => { evicted = true; break } Some(false) => {} None => break }
-            }
-        }
-        if evicted && cache_trace_enabled() { ROOM[2].fetch_add(1, Ordering::Relaxed); }
-        cache.entries.insert(id, (Arc::clone(&rows), AtomicBool::new(true)));
+        let evicted = local && self.evict_local(&mut cache, bytes);
+        let entry = match encoded {
+            Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
+            None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
+        };
+        cache.entries.insert(id, entry);
         cache.clock.push_back(id);
-        self.charge(1);
+        self.charge(bytes as i64);
         drop(cache);
         // This shard had nothing to give (empty, or emptied by the pass): take the room globally instead.
         if local && !evicted && let Some((budget, _)) = &self.shared { budget.make_room(0) }
         Ok(rows)
     }
+    /// Keeps `rows`, decoded from E entry `id` by a promoting hit, as its D tier, then demotes this shard's oldest
+    /// decoded entries while D is over its share. Two threads promoting one entry decode it twice; the first keeps
+    /// its rows, the other's are only returned.
+    fn promote(&self, id: u64, rows: &Arc<Vec<[TermId; N]>>) -> io::Result<()> {
+        let Some((budget, _)) = &self.shared else { return Ok(()) };
+        let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
+        let Some(entry) = cache.entries.get_mut(&id) else { return Ok(()) };
+        if entry.rows.is_some() { return Ok(()) }
+        entry.rows = Some(Arc::clone(rows));
+        entry.charged += Self::BLOCK_BYTES;
+        cache.decoded.push_back(id);
+        self.charge(Self::BLOCK_BYTES as i64);
+        self.charge_decoded(Self::BLOCK_BYTES as i64);
+        if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[1][i].fetch_add(1, Ordering::Relaxed); }
+        // Demote oldest-promoted first (FIFO: D is small and refilled by second touches), never the block just kept.
+        let mut passes = cache.decoded.len();
+        while budget.decoded.load(Ordering::Relaxed) > budget.decoded_cap && passes > 0 {
+            passes -= 1;
+            let Some(old) = cache.decoded.pop_front() else { break };
+            if old == id { cache.decoded.push_back(old); continue }
+            if let Some(e) = cache.entries.get_mut(&old) && e.rows.take().is_some() {
+                e.charged -= Self::BLOCK_BYTES;
+                e.touched.store(false, Ordering::Relaxed);
+                self.charge(-(Self::BLOCK_BYTES as i64));
+                self.charge_decoded(-(Self::BLOCK_BYTES as i64));
+                if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[2][i].fetch_add(1, Ordering::Relaxed); }
+            }
+        }
+        // Making room for the decoded copy: as for an insert.
+        if !budget.fits(0) {
+            let local = self.room(0);
+            if local { self.evict_local(&mut cache, 0); }
+        }
+        Ok(())
+    }
     /// Empties every shard and bumps its generation, returning the blocks' bytes to the budget.
     fn clear(&self) -> io::Result<()> {
         for shard in &self.shards {
             let mut cache = shard.write().map_err(|_| poisoned())?;
-            self.charge(-(cache.entries.len() as i64));
+            let (mut bytes, mut decoded) = (0u64, 0u64);
+            for entry in cache.entries.values() {
+                bytes += entry.charged;
+                if entry.rows.is_some() && entry.encoded.is_some() { decoded += Self::BLOCK_BYTES }
+            }
+            self.charge(-(bytes as i64));
+            self.charge_decoded(-(decoded as i64));
             cache.entries.clear();
             cache.clock.clear();
+            cache.decoded.clear();
             cache.generation += 1;
         }
         Ok(())
     }
-    /// One CLOCK step on `cache` (its write lock held): `Some(true)` evicted, `Some(false)` a second chance.
+    /// One CLOCK step on `cache` (its write lock held): `Some(true)` evicted (both tiers), `Some(false)` a second
+    /// chance.
     fn step_locked(&self, cache: &mut CacheShard<N>) -> Option<bool> {
         let old = cache.clock.pop_front()?;
-        let referenced = cache.entries.get(&old).is_some_and(|e| e.1.swap(false, Ordering::Relaxed));
+        let referenced = cache.entries.get(&old).is_some_and(|e| e.referenced.swap(false, Ordering::Relaxed));
         if referenced {
             cache.clock.push_back(old);
             return Some(false);
         }
-        cache.entries.remove(&old);
-        self.charge(-1);
+        if let Some(entry) = cache.entries.remove(&old) {
+            self.charge(-(entry.charged as i64));
+            if entry.rows.is_some() && entry.encoded.is_some() { self.charge_decoded(-(Self::BLOCK_BYTES as i64)) }
+        }
         if cache_trace_enabled() && let Some(i) = self.trace_slot { EVICTIONS[i].fetch_add(1, Ordering::Relaxed); }
         Some(true)
     }
 }
 impl<const N: usize> ClockMember for BlockCache<N> {
-    fn used(&self) -> u64 { self.blocks.load(Ordering::Relaxed) * Self::BLOCK_BYTES }
+    fn used(&self) -> u64 { self.bytes.load(Ordering::Relaxed) }
     fn floor(&self) -> u64 { self.shared.as_ref().map_or(0, |(_, floor)| *floor) }
     fn clock_step(&self) -> Option<u64> {
         let shard = &self.shards[self.hand.fetch_add(1, Ordering::Relaxed) % self.shards.len()];
         let mut cache = shard.try_write().ok()?;
-        self.step_locked(&mut cache).map(|evicted| if evicted { Self::BLOCK_BYTES } else { 0 })
+        let before = self.bytes.load(Ordering::Relaxed);
+        self.step_locked(&mut cache).map(|_| before.saturating_sub(self.bytes.load(Ordering::Relaxed)))
     }
 }
-
 impl<const N: usize> DiskIndex<N>
 where
     Width<N>: SupportedWidth<N>,
@@ -816,7 +972,7 @@ where
             rotated,
             crc,
             searchable,
-            cache: Arc::new(BlockCache::new(shared, trace_slot)),
+            cache: Arc::new(BlockCache::new(shared, compressed && searchable, trace_slot)),
             shard_capacity: cache_budget_mb()
                 .saturating_mul(1024 * 1024)
                 .checked_div(shares.max(1) * 16 * BLOCK_ROWS as usize * row_bytes(N) as usize)
@@ -865,19 +1021,31 @@ where
         Ok(rows)
     }
     fn block_shared(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
-        let generation = match self.cache.lookup(id)? { Ok(rows) => return Ok(rows), Err(generation) => generation };
+        let generation = match self.cache.lookup(id)? {
+            Ok(Hit::Rows(rows)) => return Ok(rows),
+            // E hit: decode from memory (the bytes were verified when cached); a second hit keeps the rows in D.
+            Ok(Hit::Encoded(encoded, promote)) => {
+                let rows = Arc::new(timed_read(READ_INDEX, || encoded.decode())?);
+                if promote { self.cache.promote(id, &rows)? }
+                return Ok(rows);
+            }
+            Err(generation) => generation,
+        };
         // Miss: read, verify and decode without holding the lock. Concurrent misses on one block may each read and
         // decode it (first insert wins), so decoded blocks can transiently exceed the nominal cache budget.
-        let r = Arc::new(self.read_block(id)?);
+        let (rows, encoded) = timed_read(READ_INDEX, || self.read_block_parts(id, self.cache.encoded))?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
-        self.cache.insert(id, r, generation, self.shard_capacity)
+        self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
         timed_read(READ_INDEX, || self.read_block_untimed(id))
     }
-    fn read_block_untimed(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
+    fn read_block_untimed(&self, id: u64) -> io::Result<Vec<[TermId; N]>> { Ok(self.read_block_parts(id, false)?.0) }
+    /// `read_block`, also keeping a searchable block's verified bytes and layout when `keep` (a two-tier cache's E
+    /// entry).
+    fn read_block_parts(&self, id: u64, keep: bool) -> io::Result<(Vec<[TermId; N]>, Option<Encoded<N>>)> {
         let start = id
             .checked_mul(BLOCK_ROWS)
             .ok_or_else(|| invalid("block overflow"))?;
@@ -895,8 +1063,16 @@ where
         if !intact {
             return Err(invalid("index block checksum mismatch"));
         }
+        let mut layout = None;
         let rows: Vec<_> = if self.compressed {
-            if self.searchable { super::block_codec::v6::decode::<N>(&bytes, n)? } else { super::block_codec::decode::<N>(&bytes, n, self.rotated)? }
+            if self.searchable {
+                let l = super::block_codec::v6::Layout::<N>::parse(&bytes, n)?;
+                let rows = l.view(&bytes).decode()?;
+                layout = Some(l);
+                rows
+            } else {
+                super::block_codec::decode::<N>(&bytes, n, self.rotated)?
+            }
         } else {
             bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>).collect()
         };
@@ -907,7 +1083,8 @@ where
         {
             return Err(invalid("invalid index block ordering"));
         }
-        Ok(rows)
+        let encoded = layout.filter(|_| keep).map(|layout| Encoded { bytes: bytes.into_boxed_slice(), layout });
+        Ok((rows, encoded))
     }
     fn row(&self, i: u64) -> io::Result<[TermId; N]> {
         if i >= self.rows {
@@ -1316,6 +1493,76 @@ mod tests {
         assert!(h + l <= 20 + 1, "the budget holds: {h} + {l}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
+    /// A searchable file in a shared budget, as a base opens it: `n` blocks of 256 rows.
+    fn searchable_in_budget(dir: &Path, name: &str, n: u64, budget: &Arc<SharedBlockBudget>, floor: u64) -> DiskIndex<3> {
+        let rows: Vec<[TermId; 3]> = (1..=n * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+        let mut bytes = Vec::new();
+        write_index_format(&mut bytes, rows.len() as u64, rows.into_iter().map(Ok), Format::Searchable).unwrap();
+        std::fs::write(dir.join(name), &bytes).unwrap();
+        DiskIndex::<3>::open_in_budget(dir.join(name), 2, budget, floor).unwrap()
+    }
+    /// Two tiers (#144): a miss caches the block encoded only; the first hit decodes it from memory without
+    /// promoting; the second keeps it decoded too. The answers are the same at every step.
+    #[test]
+    fn a_searchable_block_is_cached_encoded_and_promoted_on_its_second_hit() {
+        let dir = std::env::temp_dir().join(format!("rdf-two-tier-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
+        let index = searchable_in_budget(&dir, "spo", 8, &budget, 0);
+        budget.seal();
+        assert!(index.cache.encoded, "a searchable file in a shared budget has two tiers");
+        let first = index.block_shared(3).unwrap();
+        assert!(index.cache.cache_holds(3) && !index.cache.holds_decoded(3), "a miss caches E only");
+        let encoded_bytes = index.cache.used();
+        assert!(encoded_bytes < BlockCache::<3>::BLOCK_BYTES, "an E entry costs less than a decoded block: {encoded_bytes}");
+        assert_eq!(*index.block_shared(3).unwrap(), *first);
+        assert!(!index.cache.holds_decoded(3), "the first hit decodes without promoting");
+        assert_eq!(*index.block_shared(3).unwrap(), *first);
+        assert!(index.cache.holds_decoded(3), "the second hit promotes");
+        assert_eq!(index.cache.used(), encoded_bytes + BlockCache::<3>::BLOCK_BYTES);
+        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
+        assert_eq!(*index.block_shared(3).unwrap(), *first, "a D hit");
+        index.clear_cache().unwrap();
+        assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// The decoded tier stays near its share of the budget: promotions past it demote the shard's oldest decoded
+    /// blocks, which stay cached encoded, and the total stays within the budget.
+    #[test]
+    fn promotions_past_the_decoded_share_demote_and_keep_the_block_encoded() {
+        let dir = std::env::temp_dir().join(format!("rdf-two-tier-cap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let block = BlockCache::<3>::BLOCK_BYTES;
+        let budget = SharedBlockBudget::new(320 * block);
+        let cap = budget.decoded_cap;
+        let index = searchable_in_budget(&dir, "spo", 160, &budget, 0);
+        budget.seal();
+        let want: Vec<_> = (0..160).map(|i| index.read_block(i).unwrap()).collect();
+        for _ in 0..3 { for i in 0..160 { assert_eq!(*index.block_shared(i).unwrap(), want[i as usize]); } }
+        let decoded = budget.decoded.load(Ordering::Relaxed);
+        assert!(decoded <= cap + CACHE_SHARDS as u64 * block, "D {decoded} stays near its cap {cap}");
+        assert!((0..160).all(|i| index.cache.cache_holds(i)), "every block stays cached, demoted ones encoded");
+        assert!(budget.used() <= budget.capacity + block, "the budget holds: {} of {}", budget.used(), budget.capacity);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// Two threads promoting one block at once charge its decoded rows once.
+    #[test]
+    fn concurrent_promotions_of_one_block_charge_it_once() {
+        let dir = std::env::temp_dir().join(format!("rdf-two-tier-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
+        let index = searchable_in_budget(&dir, "spo", 4, &budget, 0);
+        budget.seal();
+        index.block_shared(1).unwrap();
+        index.block_shared(1).unwrap();
+        let rows = Arc::new(index.read_block(1).unwrap());
+        std::thread::scope(|s| { for _ in 0..8 { s.spawn(|| index.cache.promote(1, &rows).unwrap()); } });
+        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     #[test]
     fn clear_cache_invalidates_thread_memo() {
         // Warm a block on this thread, corrupt it on disk, clear caches: the next read must hit disk and fail.
@@ -1369,10 +1616,10 @@ mod tests {
         let index = DiskIndex::<3>::open(&path).unwrap();
         MISS_HOOK.with(|h| *h.borrow_mut() = Some(Box::new(|ix: &dyn std::any::Any| ix.downcast_ref::<DiskIndex>().unwrap().clear_cache().unwrap())));
         assert!(index.block_shared(1).is_ok());
-        assert!(!index.cache.holds(1), "pre-clear read must not repopulate the cleared shard");
+        assert!(!index.cache.cache_holds(1), "pre-clear read must not repopulate the cleared shard");
         // Without a concurrent clear, a miss is cached as usual.
         assert!(index.block_shared(2).is_ok());
-        assert!(index.cache.holds(2));
+        assert!(index.cache.cache_holds(2));
         std::fs::remove_file(path).unwrap();
     }
     /// `RDFIDX03` files (no rotated columns) stay readable, and `RDFIDX04` stores mixed-tag columns in less space.
