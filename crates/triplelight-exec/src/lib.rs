@@ -36,6 +36,8 @@ mod pattern;
 mod range;
 mod expr;
 mod support;
+mod table;
+use table::IdTable;
 #[cfg(feature = "rdf-12")]
 mod triple_term;
 use pattern::Slot;
@@ -318,12 +320,12 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
     ctx.register_all(pattern);
-    let rows = ctx.eval(pattern, vec![ctx.empty_row()]);
+    let rows = ctx.eval(pattern, ctx.unit());
     let idx: Vec<usize> = vars.iter().map(|v| ctx.var(v)).collect();
     // Keep results as IDs: projected columns in a flat buffer, plus the few computed (scratch) terms.
     let w = idx.len();
     let mut ids = Vec::with_capacity(rows.len() * w);
-    for r in &rows { for &i in &idx { ids.push(r[i]) } }
+    for r in rows.iter() { for &i in &idx { ids.push(r[i]) } }
     let scratch: HashMap<TermId, Term> = ids.iter().filter(|id| id.0 >> 60 == 0xe)
         .map(|&id| (id, ctx.resolve(id))).collect();
     let sol = IdSolutions { vars, ids, scratch, rows: rows.len() };
@@ -333,15 +335,14 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
 
 fn run_ask<S: Snapshot>(ctx: &mut Ctx<'_, S>, pattern: &GraphPattern) -> Result<QueryResult, QueryError> {
     ctx.register_all(pattern);
-    let rows = ctx.eval(&GraphPattern::Slice { inner: Box::new(pattern.clone()), start: 0, length: Some(1) },
-                        vec![ctx.empty_row()]);
+    let rows = ctx.eval(&GraphPattern::Slice { inner: Box::new(pattern.clone()), start: 0, length: Some(1) }, ctx.unit());
     Ok(QueryResult::Boolean(!rows.is_empty()))
 }
 
 fn run_construct<S: Snapshot>(ctx: &mut Ctx<'_, S>, template: &[TriplePattern], pattern: &GraphPattern) -> Result<QueryResult, QueryError> {
     ctx.register_all(pattern);
     for t in template { ctx.register_triple(t); }
-    let rows = ctx.eval(pattern, vec![ctx.empty_row()]);
+    let rows = ctx.eval(pattern, ctx.unit());
     // Template blank nodes get a fresh node per solution, labelled `<template label>r<row>`. Those labels must not
     // collide with a blank node from the data that a solution binds (e.g. an input `_:tr0`), or one output node could
     // stand for two different nodes. Collect the labels of every blank node the solutions bind, stored or computed.
@@ -354,10 +355,10 @@ fn run_construct<S: Snapshot>(ctx: &mut Ctx<'_, S>, template: &[TriplePattern], 
     let mut bound_ids = HashSet::new();
     if has_template_blanks {
         #[cfg(not(feature = "rdf-12"))]
-        for r in &rows { for &id in r { if id != UNBOUND && matches!(id.0 >> 60, 2 | 0xe) { bound_ids.insert(id); } } }
+        for r in rows.iter() { for &id in r { if id != UNBOUND && matches!(id.0 >> 60, 2 | 0xe) { bound_ids.insert(id); } } }
         // Triple terms (tag 4) can carry blank nodes too; overlay delta IDs (tag 0xd) can be either.
         #[cfg(feature = "rdf-12")]
-        for r in &rows { for &id in r { if id != UNBOUND && matches!(id.0 >> 60, 2 | 4 | 0xd | 0xe) { bound_ids.insert(id); } } }
+        for r in rows.iter() { for &id in r { if id != UNBOUND && matches!(id.0 >> 60, 2 | 4 | 0xd | 0xe) { bound_ids.insert(id); } } }
     }
     #[cfg(not(feature = "rdf-12"))]
     let input_labels: HashSet<String> = bound_ids.into_iter()
@@ -409,10 +410,10 @@ fn run_describe<S: Snapshot>(ctx: &mut Ctx<'_, S>, pattern: &GraphPattern) -> Re
     // the triples of blank nodes reached as objects, so a description never ends in a dangling blank node.
     // Incoming triples are not included.
     ctx.register_all(pattern);
-    let rows = ctx.eval(pattern, vec![ctx.empty_row()]);
+    let rows = ctx.eval(pattern, ctx.unit());
     let mut queue: Vec<TermId> = Vec::new();
     let mut seen = HashSet::new();
-    for r in &rows { for &id in r { if id != UNBOUND && id.0 >> 60 != 0xe && seen.insert(id) { queue.push(id) } } }
+    for r in rows.iter() { for &id in r { if id != UNBOUND && id.0 >> 60 != 0xe && seen.insert(id) { queue.push(id) } } }
     let mut out = Vec::new();
     while let Some(s) = queue.pop() {
         let Ok(subject) = triplelight_rdf::NamedOrBlankNode::try_from(ctx.resolve(s)) else { continue };
@@ -571,9 +572,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
     fn empty_row(&self) -> Row { vec![UNBOUND; self.vars.len()] }
+    /// The input of an evaluation that starts from no bindings: one all-unbound row of the query's width.
+    fn unit(&self) -> IdTable { IdTable::unit(self.vars.len()) }
     /// Stops the query here if it was cancelled or is past its deadline (`Interrupt`).
     pub(crate) fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
-    /// Estimated heap bytes of one materialized row (`Row`: its header plus one ID per variable).
+    /// Estimated heap bytes of one materialized row, as charged: one ID per variable plus the 24-byte header a `Row` has.
+    /// Rows in an `IdTable` carry no header of their own; the charge is kept as it was when every row was a `Row`.
     pub(crate) fn row_bytes(&self) -> u64 { 24 + 8 * self.vars.len() as u64 }
     /// Ends the query with `ResourceLimit` unless `bytes` more fit in the budget now (a structure about to exist, or one
     /// that exists only while its operator runs). Without a budget, always fits.
@@ -660,7 +664,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     }
     /// For CONSTRUCT templates: value of a template slot under solution `row`. Blank nodes and (SPARQL 1.2) triple
     /// terms are instantiated by the caller (`run_construct`, `instantiate_triple`), which owns the fresh labels.
-    fn term_slot(&self, tp: &TermPattern, row: &Row) -> Option<TermId> {
+    fn term_slot(&self, tp: &TermPattern, row: &[TermId]) -> Option<TermId> {
         match tp {
             TermPattern::Variable(v) => Some(row[self.var(v)]),
             TermPattern::NamedNode(n) => Some(self.intern(&n.clone().into())),
@@ -671,7 +675,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     // ---------- evaluation ----------
     /// Evaluates `p` for each input row (sideways information passing: bound values flow into scans).
-    pub(crate) fn eval(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+    pub(crate) fn eval(&self, p: &GraphPattern, input: IdTable) -> IdTable {
         self.check();
         let operator = plan_trace::operator(p, input.len());
         let out = self.eval_op(p, input);
@@ -680,7 +684,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         self.fits(out.len() as u64 * self.row_bytes());
         out
     }
-    fn eval_op(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+    fn eval_op(&self, p: &GraphPattern, input: IdTable) -> IdTable {
         match p {
             GraphPattern::Bgp { patterns } => self.eval_bgp(patterns, input),
             GraphPattern::Join { left, right } => {
@@ -689,7 +693,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 // bottom-up join when no FILTER/BIND in the right group reads a variable that group does not bind
                 // itself; otherwise evaluate the right group on its own and join the solution sets.
                 if scope_safe(right) { self.eval(right, l) } else {
-                    let r = self.eval(right, vec![self.empty_row()]);
+                    let r = self.eval(right, self.unit());
                     phase::join(|| self.join_within_budget(l, r))
                 }
             }
@@ -697,7 +701,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Filter { expr, inner } => self.eval_filter(expr, inner, input),
             GraphPattern::Union { left, right } => {
                 let mut l = self.eval(left, input.clone());
-                l.extend(self.eval(right, input));
+                l.extend_from(&self.eval(right, input));
                 l
             }
             GraphPattern::Extend { inner, variable, expression } => self.eval_extend(inner, variable, expression, input),
@@ -707,16 +711,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Project { inner, variables } => {
                 let keep: HashSet<usize> = variables.iter().map(|v| self.var(v)).collect();
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
-                let inner_rows = self.eval(inner, vec![self.empty_row()]);
-                let projected: Vec<Row> = inner_rows.into_iter().map(|mut r| {
+                let mut projected = self.eval(inner, self.unit());
+                for r in projected.iter_mut() {
                     for (i, x) in r.iter_mut().enumerate() { if !keep.contains(&i) { *x = UNBOUND } }
-                    r
-                }).collect();
+                }
                 phase::join(|| self.join_within_budget(input, projected))
             }
             GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => {
-                let mut seen = HashSet::new();
-                self.eval(inner, input).into_iter().filter(|r| seen.insert(r.clone())).collect()
+                // First occurrence of each solution, in input order (a width-0 bag keeps one empty solution).
+                let rows = self.eval(inner, input);
+                let mut seen: HashSet<&[TermId]> = HashSet::new();
+                let mut out = IdTable::new(rows.width());
+                for r in rows.iter() { if seen.insert(r) { out.push(r) } }
+                out
             }
             GraphPattern::Slice { inner, start, length } => self.eval_slice(inner, start, length, input),
             GraphPattern::Group { inner, variables, aggregates } => self.eval_group(inner, variables, aggregates, input),
@@ -726,21 +733,23 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
 
-    fn eval_left_join(&self, left: &GraphPattern, right: &GraphPattern, expression: &Option<Expression>, input: Vec<Row>) -> Vec<Row> {
+    fn eval_left_join(&self, left: &GraphPattern, right: &GraphPattern, expression: &Option<Expression>, input: IdTable) -> IdTable {
         let l = self.eval(left, input);
-        let mut out = Vec::new();
+        let w = l.width();
+        let mut out = IdTable::new(w);
         // As for Join: the OPTIONAL group sees the left solution only if it is scope-safe. The LeftJoin's own
         // expression is evaluated on the merged solution either way.
-        let standalone = (!scope_safe(right)).then(|| self.eval(right, vec![self.empty_row()]));
-        for row in l {
-            let merged = match &standalone { Some(r) => phase::join(|| join_rows(vec![row.clone()], r.clone())), None => self.eval(right, vec![row.clone()]) };
-            let ext: Vec<Row> = phase::filter(|| merged.into_iter().filter(|r| expression.as_ref().is_none_or(|e| self.ebv(e, r))).collect());
-            if ext.is_empty() { out.push(row) } else { out.extend(ext) }
+        let standalone = (!scope_safe(right)).then(|| self.eval(right, self.unit()));
+        for row in l.iter() {
+            let one = IdTable::from_flat(w, 1, row.to_vec());
+            let mut ext = match &standalone { Some(r) => phase::join(|| join_rows(&one, r)), None => self.eval(right, one) };
+            if let Some(e) = expression { phase::filter(|| ext.retain(|r| self.ebv(e, r))) }
+            if ext.is_empty() { out.push(row) } else { out.extend_from(&ext) }
         }
         out
     }
 
-    fn eval_filter(&self, expr: &Expression, inner: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+    fn eval_filter(&self, expr: &Expression, inner: &GraphPattern, input: IdTable) -> IdTable {
         // Filter pushdown: conjuncts over variables the BGP binds are applied inside it, right after the
         // join step that binds their last variable, so failing rows are never extended further.
         if let GraphPattern::Bgp { patterns } = inner {
@@ -762,36 +771,39 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let rest: Vec<&Expression> = all.iter().enumerate().filter(|(i, _)| *i != k).map(|(_, c)| *c).collect();
                 let inner2 = GraphPattern::Bgp { patterns: renamed };
                 let (ai, bi) = (self.var(&a), self.var(&b));
-                let rows = match rest.split_first() {
+                let mut rows = match rest.split_first() {
                     None => self.eval(&inner2, input),
                     Some((first, more)) => {
                         let e = more.iter().fold((*first).clone(), |acc, c| Expression::And(Box::new(acc), Box::new((*c).clone())));
                         self.eval(&GraphPattern::Filter { expr: e, inner: Box::new(inner2) }, input)
                     }
                 };
-                return phase::filter(|| rows.into_iter().map(|mut r| { r[bi] = r[ai]; r }).collect());
+                phase::filter(|| for r in rows.iter_mut() { r[bi] = r[ai] });
+                return rows;
             }
             let (early, late) = self.pushed_filters(expr, inner);
             if !early.is_empty() {
                 // Pushdown bypasses `eval(inner)`, so install the BGP's observed-tree node explicitly.
                 let bgp_operator = plan_trace::operator(inner, input.len());
-                let rows = self.eval_bgp_filtered(patterns, input, &early);
+                let mut rows = self.eval_bgp_filtered(patterns, input, &early);
                 bgp_operator.finish(rows.len());
                 if late.is_empty() { return rows }
-                return phase::filter(|| rows.into_iter().filter(|r| late.iter().all(|c| self.ebv(c, r))).collect());
+                phase::filter(|| rows.retain(|r| late.iter().all(|c| self.ebv(c, r))));
+                return rows;
             }
         }
-        let rows = self.eval(inner, input);
+        let mut rows = self.eval(inner, input);
         if let Some(out) = self.exists_batch(expr, &rows) { return out }
         // Numeric comparisons (a HAVING over aggregate results, #121) on numbers, each distinct ID decoded once; a row
         // the numeric path cannot evaluate takes `ebv`.
         let fast = expr::NumFilter::compile(expr, &self.vars);
         let mut nums: id_hash::IdMap<Option<expr::Num>> = id_hash::IdMap::default();
         let mut val = |id: TermId| *nums.entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
-        phase::filter(|| rows.into_iter().filter(|r| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+        phase::filter(|| rows.retain(|r| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
             Some(Ok(b)) => b == Some(true),
             _ => self.ebv(expr, r),
-        }).collect())
+        }));
+        rows
     }
 
     /// The conjuncts of `expr` over `inner`'s BGP split into those applied inside the BGP (`eval_bgp_filtered`), with
@@ -805,7 +817,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         (early.into_iter().map(|c| (c, expr_vars(c).iter().map(|n| self.vars[n]).collect())).collect(), late)
     }
 
-    fn eval_extend(&self, inner: &GraphPattern, variable: &Variable, expression: &Expression, input: Vec<Row>) -> Vec<Row> {
+    fn eval_extend(&self, inner: &GraphPattern, variable: &Variable, expression: &Expression, input: IdTable) -> IdTable {
         if expr::extend::has_named_blank(expression) {
             return self.eval_scoped_extend(inner, variable, expression, input);
         }
@@ -820,51 +832,55 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let mut nums: id_hash::IdMap<Option<expr::Num>> = id_hash::IdMap::default();
         let mut val = |id: TermId| *nums.entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
         let mut results: id_hash::FastMap<expr::NumKey, TermId> = id_hash::FastMap::default();
-        let rows = self.eval(inner, input);
-        phase::extend(|| rows.into_iter().filter_map(|mut r| {
-            let id = match fast.as_ref().map(|f| f.value(&r, &mut val)) {
+        let mut rows = self.eval(inner, input);
+        phase::extend(|| rows.retain_mut(|r| {
+            let id = match fast.as_ref().map(|f| f.value(&*r, &mut val)) {
                 Some(Ok(Some(n))) => Some(*results.entry(expr::NumKey::of(n)).or_insert_with(|| self.intern(&n.term()))),
                 Some(Ok(None)) => None,
-                _ => self.value(expression, &r).map(|t| self.intern(&t)),
+                _ => self.value(expression, &*r).map(|t| self.intern(&t)),
             };
             if let Some(id) = id {
-                if r[i] == UNBOUND { r[i] = id } else if r[i] != id { return None }
+                if r[i] == UNBOUND { r[i] = id } else if r[i] != id { return false }
             }
-            Some(r)
-        }).collect())
+            true
+        }));
+        rows
     }
 
-    fn eval_minus(&self, left: &GraphPattern, right: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
-        let l = self.eval(left, input);
-        let r = self.eval(right, vec![self.empty_row()]);
-        l.into_iter().filter(|a| !r.iter().any(|b| {
+    fn eval_minus(&self, left: &GraphPattern, right: &GraphPattern, input: IdTable) -> IdTable {
+        let mut l = self.eval(left, input);
+        let r = self.eval(right, self.unit());
+        l.retain(|a| !r.iter().any(|b| {
             let mut shared = false;
             for (x, y) in a.iter().zip(b) {
                 if *x != UNBOUND && *y != UNBOUND { if x != y { return false } shared = true }
             }
             shared
-        })).collect()
+        }));
+        l
     }
 
-    fn eval_values(&self, variables: &[Variable], bindings: &[Vec<Option<GroundTerm>>], input: Vec<Row>) -> Vec<Row> {
+    fn eval_values(&self, variables: &[Variable], bindings: &[Vec<Option<GroundTerm>>], input: IdTable) -> IdTable {
         let idx: Vec<usize> = variables.iter().map(|v| self.var(v)).collect();
-        let mut out = Vec::new();
-        for row in &input {
+        let mut out = IdTable::new(input.width());
+        let mut r: Vec<TermId> = Vec::with_capacity(input.width());
+        for row in input.iter() {
             'b: for b in bindings {
-                let mut r = row.clone();
+                r.clear();
+                r.extend_from_slice(row);
                 for (k, v) in b.iter().enumerate() {
                     let Some(v) = v else { continue };
                     let id = self.intern(&ground_to_term(v));
                     if r[idx[k]] != UNBOUND && r[idx[k]] != id { continue 'b }
                     r[idx[k]] = id;
                 }
-                out.push(r);
+                out.push(&r);
             }
         }
         out
     }
 
-    fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
+    fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: IdTable) -> IdTable {
         let limit = self.order_limit.take();
         let alias = self.order_alias(inner, expression, &input);
         let rows = self.eval(inner, input);
@@ -876,7 +892,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         &self,
         inner: &'p GraphPattern,
         keys: &[OrderExpression],
-        input: &[Row],
+        input: &IdTable,
     ) -> Option<(&'p Expression, usize)> {
         let GraphPattern::Extend { inner, variable, expression } = inner else { return None };
         if !keys.iter().any(|key| match key {
@@ -898,8 +914,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     /// The first `need` solutions of `p` in index order, when `p` is a one-pattern BGP (optionally under a
     /// projection) evaluated from a single all-unbound row; `None` for any other shape (the caller evaluates fully).
-    fn first_matches(&self, p: &GraphPattern, input: &[Row], need: usize) -> Option<Vec<Row>> {
-        if input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND) { return None }
+    fn first_matches(&self, p: &GraphPattern, input: &IdTable, need: usize) -> Option<IdTable> {
+        if !input.is_unbound_unit() { return None }
         let (patterns, keep) = match p {
             GraphPattern::Bgp { patterns } => (patterns, None),
             GraphPattern::Project { inner, variables } => match inner.as_ref() {
@@ -912,7 +928,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         #[cfg(feature = "rdf-12")]
         if triple_term::has_triple_term(t) { return None }
         let slots = self.slots(t);
-        let mut out = Vec::new();
+        let mut out = IdTable::new(self.vars.len());
         // EXPLAIN names this path: one pattern scanned in index order until `need` solutions.
         let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
         if need == 0 || slots.iter().any(|s| matches!(s, Slot::Const(None))) {
@@ -935,7 +951,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 });
                 if !consistent { continue }
                 if let Some(keep) = &keep { for (j, x) in row.iter_mut().enumerate() { if !keep.contains(&j) { *x = UNBOUND } } }
-                out.push(row);
+                out.push(&row);
                 if out.len() == need { break }
             }
             if out.len() == need { break }
@@ -944,7 +960,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         Some(out)
     }
 
-    fn eval_slice(&self, inner: &GraphPattern, start: &usize, length: &Option<usize>, input: Vec<Row>) -> Vec<Row> {
+    fn eval_slice(&self, inner: &GraphPattern, start: &usize, length: &Option<usize>, input: IdTable) -> IdTable {
         if let Some(l) = length {
             let direct = match inner {
                 GraphPattern::OrderBy { .. } => true,
@@ -955,17 +971,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             // An unordered slice may return any `start + l` solutions: a one-pattern BGP stops its scan there
             // instead of materializing every match (ASK and `LIMIT k` over one pattern, #153).
             else if let Some(rows) = self.first_matches(inner, &input, start.saturating_add(*l)) {
-                return rows.into_iter().skip(*start).collect();
+                return rows.skip_take(*start, usize::MAX);
             }
         }
         let rows = self.eval(inner, input);
         self.order_limit.set(None);
-        rows.into_iter().skip(*start).take(length.unwrap_or(usize::MAX)).collect()
+        rows.skip_take(*start, length.unwrap_or(usize::MAX))
     }
 
     /// `GRAPH <g> P` / `GRAPH ?g P` over the active dataset: P is evaluated with each named graph as the active graph;
     /// `?g` ranges over the dataset's named graphs (never the default graph) and is joined with P's solutions.
-    fn eval_graph(&self, name: &NamedNodePattern, inner: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+    fn eval_graph(&self, name: &NamedNodePattern, inner: &GraphPattern, input: IdTable) -> IdTable {
         let ds = self.dataset.expect("GRAPH is rejected up front without a dataset");
         let view = |g: TermId| match self.entailed_named.get(&g) {
             Some(&e) => Some(e),
@@ -973,35 +989,38 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         };
         match name {
             NamedNodePattern::NamedNode(n) => {
-                let Some(id) = self.lookup(&n.clone().into()) else { return Vec::new() };
-                if self.named.binary_search(&id).is_err() { return Vec::new() }
-                match view(id) { None => Vec::new(), Some(g) => self.with_graph(g, || self.eval(inner, input)) }
+                let none = IdTable::new(input.width());
+                let Some(id) = self.lookup(&n.clone().into()) else { return none };
+                if self.named.binary_search(&id).is_err() { return none }
+                match view(id) { None => none, Some(g) => self.with_graph(g, || self.eval(inner, input)) }
             }
             NamedNodePattern::Variable(v) => {
                 let i = self.var(v);
-                let mut out = Vec::new();
+                let mut out = IdTable::new(input.width());
                 for &gid in &self.named {
-                    let rows: Vec<Row> = input.iter().filter(|r| r[i] == UNBOUND || r[i] == gid).cloned().collect();
+                    let mut rows = IdTable::new(input.width());
+                    for r in input.iter() { if r[i] == UNBOUND || r[i] == gid { rows.push(r) } }
                     if rows.is_empty() { continue }
                     let Some(g) = view(gid) else { continue };
-                    for mut r in self.with_graph(g, || self.eval(inner, rows)) {
-                        if r[i] == UNBOUND { r[i] = gid } else if r[i] != gid { continue }
-                        out.push(r);
-                    }
+                    let mut matched = self.with_graph(g, || self.eval(inner, rows));
+                    matched.retain_mut(|r| {
+                        if r[i] == UNBOUND { r[i] = gid; true } else { r[i] == gid }
+                    });
+                    out.extend_from(&matched);
                 }
                 out
             }
         }
     }
 
-    fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
+    fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: IdTable) -> IdTable {
         if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
         let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
         let rows = self.eval(inner, input);
         phase::group(|| self.group_rows(keys, aggs, rows))
     }
 
-    fn group_rows(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], rows: Vec<Row>) -> Vec<Row> {
+    fn group_rows(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], rows: IdTable) -> IdTable {
         let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
         // Over the budget, GROUP BY works one key partition at a time from disk (#111; `agg/spilled.rs`). The fast
         // paths borrow their input, so they try memory first; the general path decides up front.
@@ -1017,8 +1036,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         self.group_general(keys, aggs, &kidx, rows)
     }
 
-    fn group_spilled(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: Vec<Row>) -> Vec<Row> {
-        let spilled = self.spill_for_group(kidx, self.vars.len(), rows.len(), rows.iter().map(Vec::as_slice));
+    fn group_spilled(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: IdTable) -> IdTable {
+        let spilled = self.spill_for_group(kidx, rows.width(), rows.len(), rows.iter());
         drop(rows);
         self.group_partitions(&spilled, kidx, |part| {
             if !self.general_group && let Some(out) = self.try_fast_group(&part, kidx, aggs) { return out }
@@ -1026,21 +1045,25 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         })
     }
 
-    fn group_general(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: Vec<Row>) -> Vec<Row> {
+    fn group_general(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: IdTable) -> IdTable {
+        // Each group owns its member rows (`aggregate` reads them as `Row`s); the input table is dropped once they are
+        // copied out.
         let mut groups: Vec<(Vec<TermId>, Vec<Row>)> = Vec::new();
         let mut pos: id_hash::FastMap<Vec<TermId>, usize> = id_hash::FastMap::default();
         // The groups hold every row again, plus a key and a table entry per group.
         let mut held = self.reserve(rows.len() as u64 * self.row_bytes());
-        for (n, r) in rows.into_iter().enumerate() {
+        for (n, r) in rows.iter().enumerate() {
             if n.is_multiple_of(4096) { Self::resize(&mut held, (n as u64 + groups.len() as u64) * self.row_bytes() + groups.len() as u64 * 64) }
             if n.is_multiple_of(4096) { self.check() }
             let k: Vec<TermId> = kidx.iter().map(|&i| r[i]).collect();
             let g = *pos.entry(k.clone()).or_insert_with(|| { groups.push((k, Vec::new())); groups.len() - 1 });
-            groups[g].1.push(r);
+            groups[g].1.push(r.to_vec());
         }
+        drop(rows);
         if groups.is_empty() && keys.is_empty() { groups.push((vec![], vec![])); }
         let parallel = self.try_parallel_expression_group(&groups, aggs);
-        groups.into_iter().enumerate().map(|(group_index, (k, members))| {
+        let mut grouped = IdTable::with_capacity(self.vars.len(), groups.len());
+        for (group_index, (k, members)) in groups.into_iter().enumerate() {
             let mut out = self.empty_row();
             for (i, &ki) in kidx.iter().enumerate() { out[ki] = k[i]; }
             if let Some((col, values)) = &parallel {
@@ -1050,8 +1073,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     if let Some(t) = self.aggregate(agg, &members) { out[self.var(v)] = self.intern(&t); }
                 }
             }
-            out
-        }).collect()
+            grouped.push(&out);
+        }
+        grouped
     }
 
     // ---------- basic graph patterns ----------
@@ -1071,28 +1095,28 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
 
-    fn eval_bgp(&self, patterns: &[TriplePattern], rows: Vec<Row>) -> Vec<Row> { self.eval_bgp_filtered(patterns, rows, &[]) }
+    fn eval_bgp(&self, patterns: &[TriplePattern], rows: IdTable) -> IdTable { self.eval_bgp_filtered(patterns, rows, &[]) }
 
     /// BGP evaluation that applies each filter in `filters` as soon as all its variables are bound.
     /// Timed as the `bgp` phase (S6): every BGP evaluation, with or without pushed-down FILTER conjuncts, goes through here.
-    fn eval_bgp_filtered(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
+    fn eval_bgp_filtered(&self, patterns: &[TriplePattern], rows: IdTable, filters: &[(&Expression, Vec<usize>)]) -> IdTable {
         phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters))
     }
 
-    /// `eval_bgp_filtered` as one flat buffer of rows and its columns' query slots (`eval_bgp_flat`), for a BGP with
-    /// at least one variable and no triple terms.
-    fn eval_bgp_filtered_flat(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> (Vec<TermId>, Vec<usize>) {
+    /// `eval_bgp_filtered` as one flat table and its columns' query slots (`eval_bgp_flat`), for a BGP with at least
+    /// one variable and no triple terms.
+    fn eval_bgp_filtered_flat(&self, patterns: &[TriplePattern], rows: IdTable, filters: &[(&Expression, Vec<usize>)]) -> (IdTable, Vec<usize>) {
         phase::bgp(|| self.eval_bgp_flat(patterns, rows, filters))
     }
 
-    fn eval_bgp_filtered_untimed(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
+    fn eval_bgp_filtered_untimed(&self, patterns: &[TriplePattern], rows: IdTable, filters: &[(&Expression, Vec<usize>)]) -> IdTable {
         #[cfg(feature = "rdf-12")]
         if patterns.iter().any(triple_term::has_triple_term) { return self.eval_bgp_triple_terms(patterns, rows, filters) }
         self.eval_bgp_slots(patterns, rows, filters)
     }
 
     /// `eval_bgp_filtered` over patterns whose terms are all plain slots (variables and constants).
-    fn eval_bgp_slots(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
+    fn eval_bgp_slots(&self, patterns: &[TriplePattern], rows: IdTable, filters: &[(&Expression, Vec<usize>)]) -> IdTable {
         let w = self.vars.len();
         if w == 0 {
             // No variables anywhere: every pattern is a membership test.
@@ -1104,18 +1128,22 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let ids: Vec<TermId> = slots.iter().map(|s| if let Slot::Const(Some(c)) = s { *c } else { UNBOUND }).collect();
                 self.count(Perm::Spo, &ids) > 0
             });
-            let out = if all { rows } else { Vec::new() };
+            // Every input solution survives with its multiplicity (width-0 rows are counted, not stored).
+            let out = if all { rows } else { IdTable::new(0) };
             if let Some(tr) = tr { tr.finish("ground", out.len()) }
             return out;
         }
         let (flat, cols) = self.eval_bgp_flat(patterns, rows, filters);
-        if cols.len() == w { return flat.chunks_exact(w).map(<[TermId]>::to_vec).collect() }
-        // Narrow rows (#159): each kept row is widened once, straight into its `Row`.
-        flat.chunks_exact(cols.len()).map(|r| {
-            let mut row = vec![UNBOUND; w];
+        if cols.len() == w { return flat }
+        // Narrow rows (#159): each kept row is widened once, straight into a table sized for all of them. The narrow
+        // BGP binds exactly `cols`, so the other slots of the reused row stay unbound.
+        let mut wide = IdTable::with_capacity(w, flat.len());
+        let mut row = vec![UNBOUND; w];
+        for r in flat.iter() {
             for (&id, &c) in r.iter().zip(&cols) { row[c] = id }
-            row
-        }).collect()
+            wide.push(&row);
+        }
+        wide
     }
 
     fn slots(&self, t: &TriplePattern) -> [Slot; 3] {
@@ -1174,17 +1202,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     }
 
     /// Pattern order from the cost-based planner: leaves of its join tree, left to right. Used for top-level BGPs
-    /// (a single all-unbound input row); nested BGPs with bound inputs keep the greedy order.
-    fn planned_order(&self, pats: &[[Slot; 3]], rows: &[Row], ranges: &range::Ranges) -> Option<Vec<usize>> {
-        self.planned_order_est(pats, rows, ranges, false).map(|(order, _)| order)
+    /// (`unit_input`: a single all-unbound input row); nested BGPs with bound inputs keep the greedy order.
+    fn planned_order(&self, pats: &[[Slot; 3]], unit_input: bool, ranges: &range::Ranges) -> Option<Vec<usize>> {
+        self.planned_order_est(pats, unit_input, ranges, false).map(|(order, _)| order)
     }
 
     /// `planned_order`, with (if `want_est`, for `plan_trace`) the planner's estimate per pattern index: the estimated
     /// rows of the subplan whose last leaf is that pattern.
-    fn planned_order_est(&self, pats: &[[Slot; 3]], rows: &[Row], ranges: &range::Ranges, want_est: bool) -> Option<(Vec<usize>, Option<Vec<f64>>)> {
+    fn planned_order_est(&self, pats: &[[Slot; 3]], unit_input: bool, ranges: &range::Ranges, want_est: bool) -> Option<(Vec<usize>, Option<Vec<f64>>)> {
         if self.data.get().is_some() { return None }
         let (stats, dynsnap) = self.stats?;
-        if pats.len() < 2 || rows.len() != 1 || rows[0].iter().any(|&x| x != UNBOUND) { return None }
+        if pats.len() < 2 || !unit_input { return None }
         // Explicit diagnostic only; normal requests do not acquire clocks or emit output.
         let trace = std::env::var_os("TRIPLELIGHT_PROFILE_PLAN").is_some();
         let clock = || trace.then(std::time::Instant::now);
@@ -1258,13 +1286,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         Some((order, est))
     }
 
-    pub(crate) fn ebv(&self, e: &Expression, r: &Row) -> bool {
+    pub(crate) fn ebv(&self, e: &Expression, r: &[TermId]) -> bool {
         self.value(e, r).and_then(|t| expr::ebv(&t)).unwrap_or(false)
     }
-    pub(crate) fn value(&self, e: &Expression, r: &Row) -> Option<Term> {
+    pub(crate) fn value(&self, e: &Expression, r: &[TermId]) -> Option<Term> {
         self.value_scoped(e, r, &expr::BlankScope::default())
     }
-    fn value_scoped(&self, e: &Expression, r: &Row, blanks: &expr::BlankScope) -> Option<Term> {
+    fn value_scoped(&self, e: &Expression, r: &[TermId], blanks: &expr::BlankScope) -> Option<Term> {
         expr::eval(
             e,
             &|variable| self.var_value(variable, r),
@@ -1275,14 +1303,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             blanks,
         )
     }
-    pub(crate) fn var_value(&self, v: &Variable, r: &Row) -> Option<Term> {
+    pub(crate) fn var_value(&self, v: &Variable, r: &[TermId]) -> Option<Term> {
         let id = *r.get(*self.vars.get(v.as_str())?)?;
         (id != UNBOUND).then(|| self.resolve(id))
     }
     /// `FILTER [NOT] EXISTS { P }` over many rows as one batched evaluation (a semi-/anti-join): P is evaluated
     /// once with one input row per distinct binding of P's variables, and each row is kept by set membership.
     /// Only for P built from BGPs, joins and EXISTS-free filters, whose evaluation distributes over input rows.
-    fn exists_batch(&self, expr: &Expression, rows: &[Row]) -> Option<Vec<Row>> {
+    fn exists_batch(&self, expr: &Expression, rows: &IdTable) -> Option<IdTable> {
         let (neg, p) = match expr {
             Expression::Exists(p) => (false, &**p),
             Expression::Not(e) => match &**e { Expression::Exists(p) => (true, &**p), _ => return None },
@@ -1291,22 +1319,24 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if rows.len() < 64 || !distributive(p) { return None }
         let mut names = Vec::new();
         walk_vars(p, &mut names);
-        let w = rows[0].len();
+        let w = rows.width();
         let idx: Vec<usize> = names.iter().filter_map(|n| self.vars.get(n).copied()).filter(|&i| i < w).collect();
-        let key: Vec<usize> = idx.iter().copied().filter(|&i| rows[0][i] != UNBOUND).collect();
+        let key: Vec<usize> = idx.iter().copied().filter(|&i| rows.row(0)[i] != UNBOUND).collect();
         // Every row must bind exactly the same P variables (so one key layout describes all of them).
         if rows.iter().any(|r| idx.iter().any(|&i| (r[i] != UNBOUND) != key.contains(&i))) { return None }
-        let mut reps: Vec<Row> = Vec::new();
+        let mut reps = IdTable::new(w);
         let mut seen: id_hash::FastSet<Vec<TermId>> = id_hash::FastSet::default();
-        for r in rows {
+        for r in rows.iter() {
             let k: Vec<TermId> = key.iter().map(|&i| r[i]).collect();
-            if seen.insert(k) { let mut x = self.empty_row(); for &i in &key { x[i] = r[i] } reps.push(x) }
+            if seen.insert(k) { let mut x = self.empty_row(); for &i in &key { x[i] = r[i] } reps.push(&x) }
         }
         let hits: id_hash::FastSet<Vec<TermId>> = self.eval(p, reps).iter().map(|r| key.iter().map(|&i| r[i]).collect()).collect();
-        Some(rows.iter().filter(|r| hits.contains(&key.iter().map(|&i| r[i]).collect::<Vec<_>>()) != neg).cloned().collect())
+        let mut out = IdTable::new(w);
+        for r in rows.iter() { if hits.contains(&key.iter().map(|&i| r[i]).collect::<Vec<_>>()) != neg { out.push(r) } }
+        Some(out)
     }
 
-    pub(crate) fn exists(&self, p: &GraphPattern, r: &Row) -> bool {
+    pub(crate) fn exists(&self, p: &GraphPattern, r: &[TermId]) -> bool {
         let addr = p as *const GraphPattern as usize;
         let (slot, idx) = {
             let mut m = self.exists_vars.borrow_mut();
@@ -1325,10 +1355,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 }
             }
         };
-        let Some(idx) = idx else { return !self.eval(p, vec![r.clone()]).is_empty() };
+        let one = || IdTable::from_flat(r.len(), 1, r.to_vec());
+        let Some(idx) = idx else { return !self.eval(p, one()).is_empty() };
         let key = (slot, self.graph_token(), idx.iter().map(|&i| r[i]).collect::<Vec<_>>());
         if let Some(&b) = self.exists_memo.borrow().get(&key) { return b }
-        let b = !self.eval(p, vec![r.clone()]).is_empty();
+        let b = !self.eval(p, one()).is_empty();
         let mut m = self.exists_memo.borrow_mut();
         if m.len() < MEMO_CAP { m.insert(key, b); }
         b

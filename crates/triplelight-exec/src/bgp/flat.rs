@@ -134,10 +134,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 &mut numeric_memo,
             );
         };
-        let initial = vec![vec![UNBOUND; width]];
         // A partial star is renumbered locally. Its pattern IDs do not match
         // the full BGP trace, so omit per-pattern residual trace in that case.
-        let residual = match self.planned_order_est(patterns, &initial, ranges, whole_bgp && trace.is_some()) {
+        // The residual starts from one all-unbound row.
+        let residual = match self.planned_order_est(patterns, true, ranges, whole_bgp && trace.is_some()) {
             Some((order, estimates)) => {
                 if let Some(trace) = trace.as_deref_mut().filter(|_| whole_bgp) {
                     trace.planned(&order, estimates);
@@ -151,17 +151,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
-    /// `eval_bgp_slots` for a query with at least one variable, as one flat buffer of rows, so a consumer that reads
-    /// the rows once (`agg::flat`) skips building a `Row` per solution. Returns the buffer and each of its columns'
-    /// query slot: a top-level BGP (one all-unbound input row) that binds fewer variables than the query runs at its
-    /// own width k, its variables in order of first appearance (#159); any other BGP runs at the query's width, with
-    /// the identity map. The width of the buffer is the map's length.
+    /// `eval_bgp_slots` for a query with at least one variable, as one flat table: the join's flat buffer of rows is
+    /// the table as is. Returns the table and each of its columns' query slot: a top-level BGP (one all-unbound input
+    /// row) that binds fewer variables than the query runs at its own width k, its variables in order of first
+    /// appearance (#159); any other BGP runs at the query's width, with the identity map. The table's width is the
+    /// map's length.
     pub(crate) fn eval_bgp_flat(
         &self,
         patterns: &[TriplePattern],
-        rows: Vec<Row>,
+        rows: IdTable,
         filters: &[(&Expression, Vec<usize>)],
-    ) -> (Vec<TermId>, Vec<usize>) {
+    ) -> (IdTable, Vec<usize>) {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
         let mut tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, rows.len()));
         // A constant absent from the dictionary can never match.
@@ -173,15 +173,15 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             if let Some(tr) = tr {
                 tr.finish("empty", 0)
             }
-            return (Vec::new(), (0..self.vars.len()).collect());
+            return (IdTable::new(self.vars.len()), (0..self.vars.len()).collect());
         }
         let wide = self.vars.len();
-        let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
-        let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
+        let unbound_start = rows.is_unbound_unit();
+        let ranges = self.object_ranges(patterns, &pats, filters, rows.row(0));
         // Narrow rows (#159, v1): only the single all-unbound input, and never where a wide table might answer, since
         // that path reads filters and table columns by query slot.
         let narrow = self.narrow_rows && unbound_start && !self.table_possible(&pats);
-        let (pats, ranges, rows, cols) = match narrow.then(|| local_columns(&pats, wide)).flatten() {
+        let (pats, ranges, flat, cols) = match narrow.then(|| local_columns(&pats, wide)).flatten() {
             Some(cols) => {
                 let mut local = vec![usize::MAX; wide];
                 for (i, &c) in cols.iter().enumerate() { local[c] = i }
@@ -189,12 +189,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     .map(|p| p.map(|s| match s { Slot::Var(v) => Slot::Var(local[v]), c => c }))
                     .collect();
                 let ranges: range::Ranges = ranges.into_iter().map(|((p, s), r)| ((p, local[s]), r)).collect();
-                (pats, ranges, vec![vec![UNBOUND; cols.len()]], cols)
+                (pats, ranges, vec![UNBOUND; cols.len()], cols)
             }
-            None => (pats, ranges, rows, (0..wide).collect()),
+            None => (pats, ranges, rows.into_flat(), (0..wide).collect()),
         };
         let w = cols.len();
-        let flat: Vec<TermId> = rows.concat();
         let mut widened = 0usize;
         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
         // values for the whole BGP instead of resolving and parsing them again for every predicate.
@@ -339,7 +338,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         &mut widened,
                     )
                 };
-                match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
+                match self.planned_order_est(&pats, unbound_start, &ranges, tr.is_some()) {
                     Some((order, est)) => {
                         if let Some(tr) = tr.as_mut() {
                             tr.planned(&order, est)
@@ -367,7 +366,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             }
             tr.finish(strategy, out.len() / w)
         }
-        (out, cols)
+        (IdTable::from_flat(w, out.len() / w, out), cols)
     }
 
     /// Whether a wide table could answer some of `pats` (the test `eval_bgp_flat` makes before considering one,

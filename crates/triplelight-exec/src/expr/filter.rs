@@ -1,6 +1,6 @@
 //! Pushed FILTER conjuncts over a BGP's flat rows (`eval_bgp_flat`): each one runs as soon as its variables are
 //! bound, through an ID comparison where the conjunct allows one and the memoized evaluator otherwise.
-use crate::{expr, id_hash, impure, phase, Ctx, Row, UNBOUND};
+use crate::{expr, id_hash, impure, phase, Ctx, UNBOUND};
 use crate::model::TermId;
 use crate::sparql::Expression;
 use crate::storage::Snapshot;
@@ -18,7 +18,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 continue;
             }
             let mut kept = Vec::with_capacity(rows.len());
-            let mut row: Row = vec![UNBOUND; w];
             if let Some((col, c, eq)) = self.id_equality(e) {
                 // `?x = <iri>` / `?x != <iri>` (also sameTerm) on stored terms is ID (in)equality: the dictionary maps
                 // each IRI/blank node to one ID, and an IRI never equals a literal or another IRI. Scratch IDs
@@ -27,7 +26,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 for r in rows.chunks_exact(w) {
                     let x = r[col];
                     let keep = if x == UNBOUND { false } else if x.0 >> 60 == 0xe {
-                        row.copy_from_slice(r); self.ebv(e, &row)
+                        self.ebv(e, r)
                     } else { (Some(x) == c) == eq };
                     if keep { kept.extend_from_slice(r) }
                 }
@@ -45,8 +44,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 let keep = match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                     Some(Ok(b)) => b == Some(true),
                     _ => match single {
-                        Some(c) => *by_id.entry(r[c]).or_insert_with(|| { row.copy_from_slice(r); self.ebv(e, &row) }),
-                        None => { row.copy_from_slice(r); self.ebv(e, &row) }
+                        Some(c) => *by_id.entry(r[c]).or_insert_with(|| self.ebv(e, r)),
+                        None => self.ebv(e, r),
                     },
                 };
                 if keep { kept.extend_from_slice(r) }
