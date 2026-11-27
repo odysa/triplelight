@@ -1,5 +1,5 @@
 //! Exact aggregate pushdown for pure BGPs. Unsupported algebra keeps the ordinary evaluator.
-use crate::{Ctx, Row, UNBOUND, bgp, pattern, storage_failure};
+use crate::{Ctx, IdTable, UNBOUND, bgp, pattern, storage_failure};
 use crate::{
     model::{Perm, TermId},
     storage::Snapshot,
@@ -20,9 +20,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         inner: &GraphPattern,
         keys: &[Variable],
         aggs: &[(Variable, AggregateExpression)],
-        input: &[Row],
-    ) -> Option<Vec<Row>> {
-        if input.len() != 1 || input[0].iter().any(|&id| id != UNBOUND) || aggs.is_empty() {
+        input: &IdTable,
+    ) -> Option<IdTable> {
+        if !input.is_unbound_unit() || aggs.is_empty() {
             return None;
         }
         let mut requests = Vec::new();
@@ -108,7 +108,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     } else if self.wcoj && pats.len()>=3 && pattern::cyclic(&pats) {
                         ((join.count_leapfrog(&pats,self.variable_order(&pats)), 0), "count-leapfrog")
                     } else {
-                        let order = self.planned_order(&pats,input,&crate::range::Ranges::new());
+                        // The input is one all-unbound row (checked above).
+                        let order = self.planned_order(&pats,true,&crate::range::Ranges::new());
                         if let (Some(tr), Some(o)) = (tr.as_mut(), order.as_deref()) { tr.planned(o, None) }
                         let strategy = if order.is_some() { "count-binary-planner" } else { "count-binary-greedy" };
                         ((join.count_binary(&pats,order.as_deref()), 0), strategy)
@@ -131,7 +132,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 };
                 out[i] = self.count_literal(value);
             }
-            return Some(vec![out]);
+            return Some(IdTable::from_flat(out.len(), 1, out));
         }
         let pat = &pats[0];
         let kidx: Vec<_> = keys.iter().map(|v| self.var(v)).collect();
@@ -161,7 +162,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             .map_while(|&i| if let Slot::Const(c) = pat[i] { c } else { None })
             .collect();
         let mut binding = self.empty_row();
-        let mut out = Vec::new();
+        let mut out = IdTable::new(self.vars.len());
         if missing || self.count(perm, &prefix) == 0 {
             if keys.is_empty() {
                 self.emit_count_group(pat, perm, &prefix, &kidx, &requests, &binding, &mut out, 0);
@@ -195,8 +196,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         prefix: &mut Vec<TermId>,
         keys: &[usize],
         requests: &[(usize, Count)],
-        binding: &mut Row,
-        out: &mut Vec<Row>,
+        binding: &mut [TermId],
+        out: &mut IdTable,
     ) {
         if depth == groups.len() {
             self.emit_count_group(
@@ -244,8 +245,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         prefix: &[TermId],
         keys: &[usize],
         requests: &[(usize, Count)],
-        binding: &Row,
-        out: &mut Vec<Row>,
+        binding: &[TermId],
+        out: &mut IdTable,
         n: u64,
     ) {
         let mut row = self.empty_row();
@@ -272,7 +273,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             };
             row[i] = self.count_literal(value);
         }
-        out.push(row);
+        out.push(&row);
     }
     fn count_distinct(
         &self,
