@@ -58,7 +58,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let width = cols.len();
         let local = |c: usize| if width == w { Some(c) } else { cols.iter().position(|&x| x == c) };
         let key_in = local(key_col).expect("checked before evaluation");
-        let value_in = match value_col { None => None, Some(c) => Some(local(c).expect("checked before evaluation")) };
+        let value_in = value_col.map(|c| local(c).expect("checked before evaluation"));
         let rows_out = flat.len() / width;
         bgp_operator.finish(rows_out);
         if let Some(operator) = filter_operator { operator.finish(rows_out); }
