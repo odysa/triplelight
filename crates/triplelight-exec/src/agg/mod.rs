@@ -151,7 +151,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         {
             let mut grouped = self.count_one_key(
-                rows.iter().map(Vec::as_slice), *key_col, value_col, *out,
+                rows.iter().map(Vec::as_slice), *key_col, value_col, *key_col, *out,
             );
             // The input rows and output slots stay intact when HAVING reuses the projected COUNT.
             if !aliases.is_empty() {
