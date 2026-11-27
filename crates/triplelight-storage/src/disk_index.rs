@@ -21,12 +21,18 @@ const MAGIC_V4: &[u8; 8] = b"RDFIDX04";
 /// CRC-32C per block, that identity binds block contents via CRC-32C: it detects accidental change, not deliberate
 /// change (the files are not authenticated in any format).
 const MAGIC_V5: &[u8; 8] = b"RDFIDX05";
+/// `RDFIDX05` with searchable blocks (`block_codec::v6`, #143 round 2): every column fixed-width packed, so a block
+/// can be searched without decoding it. Read always; written only when `TRIPLELIGHT_INDEX_FORMAT=6`
+/// (`searchable_writes`) until its gate passes.
+const MAGIC_V6: &[u8; 8] = b"RDFIDX06";
 /// Graph-first quad indexes (task #36): four IDs per row, otherwise the `RDFIDX03` layout.
 const MAGIC_QUAD_V1: &[u8; 8] = b"RDFQIX01";
 /// `RDFQIX01` plus tag-rotated columns, as `RDFIDX04` is to `RDFIDX03`.
 const MAGIC_QUAD_V2: &[u8; 8] = b"RDFQIX02";
 /// `RDFQIX02` with per-block CRC-32C, as `RDFIDX05` is to `RDFIDX04`.
 const MAGIC_QUAD_V3: &[u8; 8] = b"RDFQIX03";
+/// `RDFQIX03` with searchable blocks, as `RDFIDX06` is to `RDFIDX05`.
+const MAGIC_QUAD_V4: &[u8; 8] = b"RDFQIX04";
 const HEADER: u64 = 24;
 /// Cache shares of a triple-only snapshot (see `DiskIndex::open_with_share`).
 pub const DEFAULT_SHARES: usize = 9;
@@ -134,6 +140,9 @@ pub trait SupportedWidth<const N: usize> {
     /// The compressed format written: tag-rotated columns allowed, per-block CRC-32C.
     #[doc(hidden)]
     const MAGIC: &'static [u8; 8];
+    /// Searchable blocks (`block_codec::v6`), per-block CRC-32C. Read always, written behind `searchable_writes`.
+    #[doc(hidden)]
+    const SEARCHABLE: &'static [u8; 8];
     /// The previous format: tag-rotated columns allowed, per-block SHA-256. Still read.
     #[doc(hidden)]
     const SHA_ROTATED: &'static [u8; 8];
@@ -145,12 +154,14 @@ pub trait SupportedWidth<const N: usize> {
 }
 impl SupportedWidth<3> for Width<3> {
     const MAGIC: &'static [u8; 8] = MAGIC_V5;
+    const SEARCHABLE: &'static [u8; 8] = MAGIC_V6;
     const SHA_ROTATED: &'static [u8; 8] = MAGIC_V4;
     const OLDER: &'static [u8; 8] = MAGIC_V3;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<3>; MEMO_SLOTS]>> { &BLOCK_MEMO }
 }
 impl SupportedWidth<4> for Width<4> {
     const MAGIC: &'static [u8; 8] = MAGIC_QUAD_V3;
+    const SEARCHABLE: &'static [u8; 8] = MAGIC_QUAD_V4;
     const SHA_ROTATED: &'static [u8; 8] = MAGIC_QUAD_V2;
     const OLDER: &'static [u8; 8] = MAGIC_QUAD_V1;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]>> { &BLOCK_MEMO_QUAD }
@@ -234,8 +245,15 @@ where
 {
     #[cfg(test)]
     if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_format(out, count, rows, Format::Older) }
-    write_index_format(out, count, rows, Format::Current)
+    write_index_format(out, count, rows, if searchable_writes() { Format::Searchable } else { Format::Current })
 }
+/// Whether new indexes are written as `RDFIDX06`/`RDFQIX04` (`TRIPLELIGHT_INDEX_FORMAT=6`, read once): the format
+/// flag the searchable blocks sit behind until their gate passes. Any other value, or none, writes the current format.
+pub fn searchable_writes() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_INDEX_FORMAT").is_ok_and(|v| v == "6"))
+}
+
 #[cfg(test)]
 thread_local! {
     static WRITE_OLDER_ON_THIS_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -261,6 +279,8 @@ pub(super) fn set_index_format_of_this_thread(_older: bool) {
 enum Format {
     /// `SupportedWidth::MAGIC`: tag-rotated columns, per-block CRC-32C.
     Current,
+    /// `SupportedWidth::SEARCHABLE`: `block_codec::v6` blocks, per-block CRC-32C.
+    Searchable,
     /// `SupportedWidth::SHA_ROTATED`: tag-rotated columns, per-block SHA-256.
     #[cfg_attr(not(test), allow(dead_code))]
     ShaRotated,
@@ -277,10 +297,11 @@ fn write_index_format<const N: usize>(
 where
     Width<N>: SupportedWidth<N>,
 {
-    let (rotate, crc) = (format != Format::Older, format == Format::Current);
+    let (rotate, crc, searchable) = (format != Format::Older, matches!(format, Format::Current | Format::Searchable), format == Format::Searchable);
     let mut header = [0u8; 24];
     header[..8].copy_from_slice(match format {
         Format::Current => <Width<N> as SupportedWidth<N>>::MAGIC,
+        Format::Searchable => <Width<N> as SupportedWidth<N>>::SEARCHABLE,
         Format::ShaRotated => <Width<N> as SupportedWidth<N>>::SHA_ROTATED,
         Format::Older => <Width<N> as SupportedWidth<N>>::OLDER,
     });
@@ -296,7 +317,7 @@ where
             if block.is_empty() {
                 return Ok(());
             }
-            let bytes = super::block_codec::encode(block, rotate)?;
+            let bytes = if searchable { super::block_codec::v6::encode(block, rotate)? } else { super::block_codec::encode(block, rotate)? };
             for id in block.last().unwrap() {
                 meta.extend_from_slice(&id.0.to_le_bytes());
             }
@@ -402,8 +423,11 @@ pub struct DiskIndex<const N: usize = 3> {
     compressed: bool,
     /// The format allows tag-rotated block columns (`RDFIDX04`/`RDFQIX02` and later).
     rotated: bool,
-    /// Blocks carry a CRC-32C (`RDFIDX05`/`RDFQIX03`) in the first 4 bytes of `BlockMeta::checksum`, not a SHA-256.
+    /// Blocks carry a CRC-32C (`RDFIDX05`/`RDFQIX03` and later) in the first 4 bytes of `BlockMeta::checksum`, not a
+    /// SHA-256.
     crc: bool,
+    /// Blocks are `block_codec::v6` (`RDFIDX06`/`RDFQIX04`).
+    searchable: bool,
     cache: Vec<RwLock<CacheShard<N>>>,
     shard_capacity: usize,
     trace_slot: Option<usize>,
@@ -435,11 +459,12 @@ where
         let file = File::open(path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
-        let (compressed, rotated, crc) = match &header[..8] {
-            m if N == 3 && m == MAGIC_V2 => (false, false, false),
-            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (true, false, false),
-            m if m == <Width<N> as SupportedWidth<N>>::SHA_ROTATED => (true, true, false),
-            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (true, true, true),
+        let (compressed, rotated, crc, searchable) = match &header[..8] {
+            m if N == 3 && m == MAGIC_V2 => (false, false, false, false),
+            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (true, false, false, false),
+            m if m == <Width<N> as SupportedWidth<N>>::SHA_ROTATED => (true, true, false, false),
+            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (true, true, true, false),
+            m if m == <Width<N> as SupportedWidth<N>>::SEARCHABLE => (true, true, true, true),
             _ => return Err(invalid("bad index magic or version")),
         };
         // Directory entry: last row, the block checksum (4 bytes of CRC-32C or 32 of SHA-256), the block's length.
@@ -498,8 +523,10 @@ where
             } else {
                 (rows - (i as u64) * BLOCK_ROWS).min(BLOCK_ROWS) * ROW
             };
-            let codec_header = super::block_codec::header_len(N) as u64;
-            if compressed && !(codec_header..=codec_header + BLOCK_ROWS * row_bytes(N)).contains(&len) {
+            // A v6 block is a tag byte, headers and packed columns; its run-table layout adds at most a run table.
+            let codec_header = if searchable { 1 + 9 * N as u64 } else { super::block_codec::header_len(N) as u64 };
+            let codec_max = codec_header + BLOCK_ROWS * row_bytes(N) + if searchable { 13 + BLOCK_ROWS * 9 } else { 0 };
+            if compressed && !(codec_header..=codec_max).contains(&len) {
                 return Err(invalid("invalid compressed block length"));
             }
             let next = data_pos
@@ -528,6 +555,7 @@ where
             compressed,
             rotated,
             crc,
+            searchable,
             cache: (0..16)
                 .map(|_| {
                     RwLock::new(CacheShard {
@@ -661,7 +689,7 @@ where
             return Err(invalid("index block checksum mismatch"));
         }
         let rows: Vec<_> = if self.compressed {
-            super::block_codec::decode::<N>(&bytes, n, self.rotated)?
+            if self.searchable { super::block_codec::v6::decode::<N>(&bytes, n)? } else { super::block_codec::decode::<N>(&bytes, n, self.rotated)? }
         } else {
             bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>).collect()
         };
@@ -1095,8 +1123,11 @@ mod tests {
         write_index_format(&mut older, rows.len() as u64, rows.iter().copied().map(Ok), Format::Older).unwrap();
         assert_eq!(&current[..8], MAGIC_V5);
         assert_eq!(&older[..8], MAGIC_V3);
+        let mut searchable = Vec::new();
+        write_index_format(&mut searchable, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable).unwrap();
+        assert_eq!(&searchable[..8], MAGIC_V6);
         assert!(current.len() * 3 < older.len() * 2, "rotated object columns: {} against {} bytes", current.len(), older.len());
-        for (name, bytes) in [("current", &current), ("older", &older)] {
+        for (name, bytes) in [("current", &current), ("older", &older), ("searchable", &searchable)] {
             let path = std::env::temp_dir().join(format!("rdf-index-format-{name}-{}", std::process::id()));
             std::fs::write(&path, bytes).unwrap();
             let index = DiskIndex::<3>::open(&path).unwrap();
@@ -1107,12 +1138,13 @@ mod tests {
             std::fs::remove_file(&path).unwrap();
         }
     }
-    /// Each readable format (`RDFIDX03`, `RDFIDX04` with SHA-256, `RDFIDX05` with CRC-32C) reads back the same rows, and
+    /// Each readable format (`RDFIDX03`, `RDFIDX04` with SHA-256, `RDFIDX05` with CRC-32C, `RDFIDX06` searchable) reads
+    /// back the same rows, and
     /// in each one a single flipped byte in a block is caught when that block is read (#143).
     #[test]
     fn every_format_reads_the_same_rows_and_rejects_a_flipped_block_byte() {
         let rows: Vec<[TermId; 3]> = (0..1500u64).map(|i| [TermId(1 + i / 5), TermId(2 + i % 5), TermId(7 + i * 3)]).collect();
-        for (format, magic, entry) in [(Format::Older, MAGIC_V3, 24 + 40), (Format::ShaRotated, MAGIC_V4, 24 + 40), (Format::Current, MAGIC_V5, 24 + 12)] {
+        for (format, magic, entry) in [(Format::Older, MAGIC_V3, 24 + 40), (Format::ShaRotated, MAGIC_V4, 24 + 40), (Format::Current, MAGIC_V5, 24 + 12), (Format::Searchable, MAGIC_V6, 24 + 12)] {
             let mut bytes = Vec::new();
             write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), format).unwrap();
             assert_eq!(&bytes[..8], magic, "{format:?}");

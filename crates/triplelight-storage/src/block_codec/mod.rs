@@ -1,9 +1,11 @@
 //! Internal codec for one block of sorted triple IDs, the per-block checksum (`crc32c`) and the in-place reader
-//! over an encoded block (`view`).
+//! over an encoded block (`view`); `v6` is the searchable block format.
 
 // The encoded-block reader #144's two-tier cache is built on; only its own tests use it until that lands.
 #[allow(dead_code)]
 pub(crate) mod view;
+/// `RDFIDX06`/`RDFQIX04` blocks, searchable in place (#143 round 2). `View`'s seek is for the encoded cache (#144).
+pub(crate) mod v6;
 use crate::model::TermId;
 use std::io::{self, ErrorKind};
 
