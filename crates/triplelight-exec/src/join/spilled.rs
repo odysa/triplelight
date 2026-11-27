@@ -8,13 +8,13 @@ use super::{join_key, join_rows, merge_compatible};
 use crate::limits::spill;
 use crate::model::TermId;
 use crate::storage::Snapshot;
-use crate::{storage_failure, Ctx, Row};
+use crate::{storage_failure, Ctx, IdTable};
 use crate::id_hash::FastMap;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// `join_rows(left, right)` charging the build table, or spilling both sides by key partition when the build side
     /// and its table do not fit what is free (and the budget can spill). Answers and their order are `join_rows`'s.
-    pub(crate) fn join_within_budget(&self, left: Vec<Row>, right: Vec<Row>) -> Vec<Row> {
+    pub(crate) fn join_within_budget(&self, left: IdTable, right: IdTable) -> IdTable {
         let entry = self.row_bytes() + 32;
         if !left.is_empty() && !right.is_empty() && left.len().saturating_mul(right.len()) > 64
             && self.budget.is_some_and(|b| b.spill_dir_for(right.len(), (right.len() as u64 * entry).saturating_mul(2)).is_some()) {
@@ -22,10 +22,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if !key.is_empty() { return self.join_spilled(&key, left, right) }
         }
         let _table = self.reserve(right.len() as u64 * entry);
-        join_rows(left, right)
+        join_rows(&left, &right)
     }
 
-    fn join_spilled(&self, key: &[usize], left: Vec<Row>, right: Vec<Row>) -> Vec<Row> {
+    fn join_spilled(&self, key: &[usize], left: IdTable, right: IdTable) -> IdTable {
         let budget = self.budget.expect("spill needs a budget");
         let dir = budget.scratch_dir().expect("spill needs a scratch directory");
         let bytes = (left.len() + right.len()) as u64 * self.row_bytes();
@@ -34,40 +34,47 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (l, r) = {
             // Both sides' writers at once: twice the buffers.
             let _buffers = self.reserve(2 * (parts * buffer) as u64);
-            let write = |rows: &[Row]| {
-                let records = rows.iter().enumerate().map(|(seq, row)| (spill::partition(&hasher, key, row, parts), seq as u64, row.as_slice()));
+            let write = |rows: &IdTable| {
+                let records = rows.iter().enumerate().map(|(seq, row)| (spill::partition(&hasher, key, row, parts), seq as u64, row));
                 spill::Spill::write(dir, self.vars.len(), (parts, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
             };
             (write(&left), write(&right))
         };
+        let w = left.width();
         drop((left, right));
         let mut held = self.reserve(0);
-        let mut out: Vec<((u64, u64), Row)> = Vec::new();
+        // Each output row's (probe, build) input positions, beside the rows themselves.
+        let mut tags: Vec<(u64, u64)> = Vec::new();
+        let mut out = IdTable::new(w);
         let mut k: Vec<TermId> = Vec::with_capacity(key.len());
         for p in 0..parts {
             self.check();
             if l.rows(p) == 0 || r.rows(p) == 0 { continue }
             // The partition pair and the build table are held while they are joined.
             let _part = self.reserve(l.rows(p) * (self.row_bytes() + 8) + r.rows(p) * (self.row_bytes() + 8 + 32));
-            let (rseqs, rrows): (Vec<u64>, Vec<Row>) = r.read(p, 1 << 16).unwrap_or_else(|e| storage_failure(e)).map(|x| x.unwrap_or_else(|e| storage_failure(e))).unzip();
+            let (rseqs, rrows) = r.read_table(p, 1 << 16).unwrap_or_else(|e| storage_failure(e));
             let mut table: FastMap<Vec<TermId>, Vec<usize>> = FastMap::default();
             for (j, b) in rrows.iter().enumerate() { table.entry(key.iter().map(|&i| b[i]).collect()).or_default().push(j) }
-            let (lseqs, lrows): (Vec<u64>, Vec<Row>) = l.read(p, 1 << 16).unwrap_or_else(|e| storage_failure(e)).map(|x| x.unwrap_or_else(|e| storage_failure(e))).unzip();
-            for (n, (ls, a)) in lseqs.iter().zip(&lrows).enumerate() {
+            let (lseqs, lrows) = l.read_table(p, 1 << 16).unwrap_or_else(|e| storage_failure(e));
+            for (n, (ls, a)) in lseqs.iter().zip(lrows.iter()).enumerate() {
                 if n % 4096 == 0 { self.check() }
                 k.clear();
                 k.extend(key.iter().map(|&i| a[i]));
                 let Some(matches) = table.get(k.as_slice()) else { continue };
                 for &j in matches {
-                    if let Some(m) = merge_compatible(a, &rrows[j]) {
-                        out.push(((*ls, rseqs[j]), m));
+                    if merge_compatible(a, rrows.row(j), &mut out) {
+                        tags.push((*ls, rseqs[j]));
                         if out.len().is_multiple_of(4096) { Self::resize(&mut held, out.len() as u64 * (self.row_bytes() + 16)) }
                     }
                 }
             }
         }
         Self::resize(&mut held, out.len() as u64 * (self.row_bytes() + 16));
-        out.sort_unstable_by_key(|(s, _)| *s);
-        out.into_iter().map(|(_, r)| r).collect()
+        // Back into `join_rows`'s order: the (probe, build) positions are distinct, so the order is total.
+        let mut order: Vec<usize> = (0..tags.len()).collect();
+        order.sort_unstable_by_key(|&i| tags[i]);
+        let mut sorted = IdTable::with_capacity(w, out.len());
+        for i in order { sorted.push(out.row(i)) }
+        sorted
     }
 }
