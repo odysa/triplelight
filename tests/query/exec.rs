@@ -120,7 +120,7 @@ fn union_distinct_group_ask() {
 #[test]
 fn leapfrog_matches_bind_join() {
     let q = "SELECT ?a ?b ?c WHERE { ?a <http://ex/knows> ?b . ?b <http://ex/knows> ?c . ?c <http://ex/knows> ?a }";
-    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { stats: None, wcoj, raw_ids: false, general_group: false, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
+    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { stats: None, wcoj, raw_ids: false, general_group: false, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, narrow_rows: true, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
         QueryResult::Solutions { rows, .. } => { let mut v: Vec<String> = rows.iter().map(|r| format!("{r:?}")).collect(); v.sort(); v }
         _ => unreachable!(),
     };
@@ -1572,4 +1572,63 @@ fn fractional_and_integral_decimal_function_results() {
         format!(r#""{value}"^^<http://www.w3.org/2001/XMLSchema#decimal>"#)
     });
     assert_eq!(result, vec![expected.to_vec()]);
+}
+
+/// #159: narrow BGP rows give the same rows in the same order as evaluation at the query's width, through the
+/// planner's step kinds, leapfrog, pushed filters, the flat grouped count (in memory and spilled) and an OPTIONAL.
+#[test]
+fn narrow_rows_keep_answers_and_their_order() {
+    use triplelight::exec::{query_with, MemoryBudget, Options};
+    use triplelight::opt::Stats;
+    let mut nt = String::new();
+    for r in 0..3000u32 {
+        nt += &format!("<urn:r{r}> <urn:for> <urn:p{}> .\n", (r * 7) % 40);
+        nt += &format!("<urn:r{r}> <urn:by> <urn:u{}> .\n", (r * 13) % 300);
+        nt += &format!("<urn:r{r}> <urn:date> \"2007-01-{:02}\"^^<http://www.w3.org/2001/XMLSchema#date> .\n", 1 + (r * 11) % 28);
+        if r % 4 == 0 { nt += &format!("<urn:r{r}> <urn:rating> \"{}\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n", r % 10) }
+    }
+    for u in 0..300u32 { nt += &format!("<urn:u{u}> <urn:likes> <urn:p{}> .\n", (u * 3) % 40) }
+    for p in 0..40u32 { nt += &format!("<urn:p{p}> <urn:madeBy> <urn:u{}> .\n", (p * 17) % 300) }
+    let snap = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+    let stats = Stats::from_snapshot(&snap).unwrap();
+    let scratch = std::env::temp_dir().join(format!("tl-narrow-spill-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).unwrap();
+    let spill = MemoryBudget::new(256 << 20).with_scratch_dir(&scratch).with_spill_rows(100);
+    let d = |n: u32| "\"2007-01-{n:02}\"^^<http://www.w3.org/2001/XMLSchema#date>".to_string();
+    let queries = [
+        // three patterns, extra query variables from BIND
+        "SELECT * WHERE { ?r <urn:for> ?p . ?r <urn:by> ?u . ?u <urn:likes> ?p BIND(STR(?u) AS ?s) }".to_string(),
+        // cyclic: leapfrog, with a filter on two variables
+        "SELECT ?r ?p ?u ?x WHERE { ?r <urn:for> ?p . ?p <urn:madeBy> ?u . ?r <urn:by> ?u FILTER(?r != ?p) }".to_string(),
+        // pushed date range and a second filter
+        format!("SELECT ?r ?p ?k WHERE {{ ?r <urn:for> ?p . ?r <urn:date> ?dt FILTER(?dt >= {} && ?dt < {} && STR(?p) != \"urn:p3\") BIND(1 AS ?k) }}", d(5), d(15)),
+        // BI q3's shape: flat grouped counts joined
+        format!("SELECT ?p ?a ?b WHERE {{ {{ SELECT ?p (COUNT(?r) AS ?a) {{ ?r <urn:for> ?p . ?r <urn:date> ?dt FILTER(?dt >= {}) }} GROUP BY ?p }} {{ SELECT ?p (COUNT(*) AS ?b) {{ ?r <urn:for> ?p . ?r <urn:by> ?u }} GROUP BY ?p }} }}", d(20)),
+        // grouped count whose key and counted variable sit at different columns in the narrow buffer
+        "SELECT ?u (COUNT(?r) AS ?n) ?z WHERE { ?r <urn:by> ?u . ?r <urn:for> ?p } GROUP BY ?u ?z".to_string(),
+        "SELECT ?u (COUNT(?r) AS ?n) WHERE { ?r <urn:by> ?u . ?r <urn:for> ?p BIND(1 AS ?one) } GROUP BY ?u".to_string(),
+        // OPTIONAL: the outer BGP is narrow, the inner one gets bound input and keeps the query's width
+        format!("SELECT ?r ?n ?p WHERE {{ ?r <urn:date> ?dt FILTER(?dt = {}) OPTIONAL {{ ?r <urn:rating> ?n }} OPTIONAL {{ ?r <urn:for> ?p }} }}", d(3)),
+    ];
+    let run = |q: &str, narrow: bool, budget: Option<&MemoryBudget>| -> Vec<String> {
+        let opts = Options { stats: Some(&stats), narrow_rows: narrow, memory_budget: budget, ..Options::default() };
+        match query_with(&snap, q, &opts).unwrap() {
+            QueryResult::Solutions { rows, .. } => rows.iter().map(|r| "{r:?}".to_string()).collect(),
+            r => panic!("{r:?}"),
+        }
+    };
+    for q in &queries {
+        let wide = run(q, false, None);
+        assert!(!wide.is_empty(), "{q}: the case must produce rows");
+        assert_eq!(run(q, true, None), wide, "{q}: same rows in the same order");
+        let mut spilled = run(q, true, Some(&spill));
+        let mut wide_spilled = run(q, false, Some(&spill));
+        assert_eq!(spilled, wide_spilled, "{q}: same rows in the same order when the grouping spills");
+        spilled.sort();
+        wide_spilled.sort();
+        let mut sorted = wide.clone();
+        sorted.sort();
+        assert_eq!(spilled, sorted, "{q}: spilling keeps the answer");
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
 }

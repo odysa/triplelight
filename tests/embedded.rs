@@ -438,3 +438,72 @@ fn query_json_to_writer_honors_limits_before_writing() {
     assert!(out.is_empty());
     let _ = std::fs::remove_file(file);
 }
+
+/// #159: a top-level BGP that binds fewer variables than the query runs at its own width and is widened afterwards.
+/// BI q3's shape (two grouped counts over a BGP with a pushed date filter, joined), a plain SELECT with a filter and a
+/// BIND that widens the query, and an OPTIONAL (correlated input, which keeps the query's width) must all equal a
+/// brute-force answer.
+#[test]
+fn narrow_bgp_rows_match_brute_force() {
+    use std::collections::{BTreeMap, BTreeSet};
+    let dir = temp("narrowrows");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let data = dir.join("d.nt");
+    // 4,000 reviews of 50 products, dated over 30 days; every fifth review has a rating.
+    let (reviews, products, days) = (4000u32, 50u32, 30u32);
+    let product = |r: u32| (r * 7) % products;
+    let day = |r: u32| 1 + (r * 11) % days;
+    let mut nt = String::new();
+    for r in 0..reviews {
+        nt += &format!("<urn:r{r}> <urn:for> <urn:p{}> .\n", product(r));
+        nt += &format!("<urn:r{r}> <urn:date> \"2007-01-{:02}\"^^<http://www.w3.org/2001/XMLSchema#date> .\n", day(r));
+        if r % 5 == 0 { nt += &format!("<urn:r{r}> <urn:rating> \"{}\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n", r % 10) }
+    }
+    std::fs::write(&data, nt).unwrap();
+    let db = Database::open_with(dir.join("store"), DatabaseOptions { initial: Some(data), ..Default::default() }).unwrap();
+    let iri = |t: &Option<triplelight_rdf::Term>| match t { Some(triplelight_rdf::Term::NamedNode(n)) => n.as_str().to_string(), x => panic!("{x:?}") };
+    let num = |t: &Option<triplelight_rdf::Term>| match t { Some(triplelight_rdf::Term::Literal(l)) => l.value().parse::<u64>().unwrap(), x => panic!("{x:?}") };
+    let solutions = |q: &str| match db.query(q).unwrap() { QueryResult::Solutions { rows, .. } => rows, _ => panic!("expected solutions") };
+
+    // BI q3's shape: per product, reviews in days [10, 20) and in [1, 10), joined on the product.
+    let window = |lo: u32, hi: u32| {
+        let mut m: BTreeMap<String, u64> = BTreeMap::new();
+        for r in 0..reviews { if (lo..hi).contains(&day(r)) { *m.entry(format!("urn:p{}", product(r))).or_default() += 1 } }
+        m
+    };
+    let (now, before) = (window(10, 20), window(1, 10));
+    let want: BTreeMap<String, (u64, u64)> = now.iter().filter_map(|(p, &a)| before.get(p).map(|&b| (p.clone(), (a, b)))).collect();
+    let date = |d: u32| format!("\"2007-01-{d:02}\"^^<http://www.w3.org/2001/XMLSchema#date>");
+    let q = format!(
+        "SELECT ?p ?a ?b (?a + ?b AS ?sum) WHERE {{
+           {{ SELECT ?p (COUNT(?r) AS ?a) {{ ?r <urn:for> ?p . ?r <urn:date> ?d FILTER(?d >= {} && ?d < {}) }} GROUP BY ?p }}
+           {{ SELECT ?p (COUNT(?r) AS ?b) {{ ?r <urn:for> ?p . ?r <urn:date> ?d FILTER(?d >= {} && ?d < {}) }} GROUP BY ?p }}
+         }}", date(10), date(20), date(1), date(10));
+    let mut got: BTreeMap<String, (u64, u64)> = BTreeMap::new();
+    for r in solutions(&q) {
+        assert_eq!(num(&r[1]) + num(&r[2]), num(&r[3]), "the outer columns are bound after widening");
+        assert!(got.insert(iri(&r[0]), (num(&r[1]), num(&r[2]))).is_none(), "one row per product");
+    }
+    assert_eq!(got, want, "grouped counts over a narrow BGP");
+
+    // A plain SELECT: the BGP binds ?r ?p ?d; the BIND and the unused ?x widen the query.
+    let q = format!("SELECT ?r ?p ?k ?x WHERE {{ ?r <urn:for> ?p . ?r <urn:date> ?d FILTER(?d < {} && STR(?p) != \"urn:p3\") BIND(1 AS ?k) }}", date(5));
+    let got: BTreeSet<(String, String)> = solutions(&q).iter().map(|r| {
+        assert_eq!(num(&r[2]), 1);
+        assert!(r[3].is_none(), "a variable no pattern binds stays unbound");
+        (iri(&r[0]), iri(&r[1]))
+    }).collect();
+    let want: BTreeSet<(String, String)> = (0..reviews).filter(|&r| day(r) < 5 && product(r) != 3)
+        .map(|r| (format!("urn:r{r}"), format!("urn:p{}", product(r)))).collect();
+    assert_eq!(got, want, "filtered rows over a narrow BGP");
+
+    // OPTIONAL: its inner BGP gets the outer rows as input and keeps the query's width.
+    let q = format!("SELECT ?r ?n WHERE {{ ?r <urn:date> ?d FILTER(?d = {}) OPTIONAL {{ ?r <urn:rating> ?n }} }}", date(3));
+    let got: BTreeSet<(String, Option<u64>)> = solutions(&q).iter().map(|r| (iri(&r[0]), r[1].as_ref().map(|_| num(&r[1])))).collect();
+    let want: BTreeSet<(String, Option<u64>)> = (0..reviews).filter(|&r| day(r) == 3)
+        .map(|r| (format!("urn:r{r}"), (r % 5 == 0).then_some(u64::from(r % 10)))).collect();
+    assert_eq!(got, want, "OPTIONAL over a narrow outer BGP");
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
