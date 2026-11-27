@@ -421,11 +421,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 /// small enough (a few MB) that the wide copy never approaches the narrow buffer itself.
 const FILTER_BLOCK_ROWS: usize = 1 << 16;
 
-/// The BGP's variables in order of first appearance, if fewer than the query's `wide`; `None` keeps the query's width.
+/// The BGP's variables in order of first appearance, if at least one and fewer than the query's `wide`; `None` keeps
+/// the query's width.
 fn local_columns(pats: &[[Slot; 3]], wide: usize) -> Option<Vec<usize>> {
     let mut cols: Vec<usize> = Vec::new();
     for s in pats.iter().flatten() {
         if let Slot::Var(v) = *s && !cols.contains(&v) { cols.push(v) }
     }
-    (cols.len() < wide).then_some(cols)
+    // A BGP without variables (all constants) keeps the query's width: a zero-width buffer can't count its rows.
+    (!cols.is_empty() && cols.len() < wide).then_some(cols)
 }
