@@ -1058,6 +1058,8 @@ where
         }
     }
     /// Block `id` for a seek or a single-row read: decoded, or encoded when the cache holds it encoded only.
+    /// Promotion follows shared-cache lookups only: a memo or cursor-hint hit never reaches `lookup`, so a block one
+    /// thread keeps re-seeking stays encoded there, served at view cost (cheaper per seek than decoded rows).
     fn block_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
         // Per-thread memo of recently used blocks: leapfrog seeks and index nested-loop probes hit the same few
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
