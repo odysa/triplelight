@@ -56,9 +56,9 @@
 //! applied only to BGPs whose solution order cannot reach the answers (`reorderable_bgps`, computed once per query):
 //! not under SUM, AVG, MIN, MAX, SAMPLE, GROUP_CONCAT or a custom aggregate, nor under a LIMIT/OFFSET unless the
 //! ORDER BY it slices is provably tie-free (`tie_free`).
-use super::pattern::Slot;
-use super::{storage_failure, Ctx, UNBOUND};
-use super::expr;
+use crate::pattern::Slot;
+use crate::{storage_failure, Ctx, UNBOUND};
+use crate::expr;
 use crate::model::{id_tag, Perm, TermId};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern};
 use crate::storage::Snapshot;
@@ -81,13 +81,13 @@ const NUMERIC_MARKER: &str = "ordered integer/decimal objects";
 
 /// The objects a ranged pattern scans (ascending: the literal ID interval, then every unordered ID) and the number of
 /// its triples with those objects.
-pub(super) struct ObjRange {
+pub(crate) struct ObjRange {
     pub objects: Vec<TermId>,
     pub rows: u64,
 }
 
 /// Ranged patterns of one BGP, by (predicate, object variable column).
-pub(super) type Ranges = HashMap<(TermId, usize), ObjRange>;
+pub(crate) type Ranges = HashMap<(TermId, usize), ObjRange>;
 
 /// The datatypes whose canonical forms are fixed-width and sort like their values, with that form's test. Adding
 /// xsd:dateTime needs a fixed-width form (no fractional seconds, one timezone convention) and this table entry.
@@ -118,7 +118,7 @@ fn ordered_constant(l: &Literal, allow_numeric: bool) -> Option<&'static str> {
 /// a custom aggregate is unknown. A Group's own output order follows its input, so its input is free only if the
 /// group's output is. Everything else passes `free` down; EXISTS patterns and anything this walk does not reach
 /// (rewritten patterns) are never marked, so they keep the unranged plan.
-pub(super) fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&NamedNode) -> bool, out: &mut HashSet<usize>) {
+pub(crate) fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&NamedNode) -> bool, out: &mut HashSet<usize>) {
     match p {
         GraphPattern::Bgp { patterns } => { if free && !patterns.is_empty() { out.insert(patterns.as_ptr() as usize); } }
         GraphPattern::Path { .. } | GraphPattern::Values { .. } => {}
@@ -140,7 +140,7 @@ pub(super) fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&Nam
     }
 }
 
-pub(super) fn slice_input(mut p: &GraphPattern) -> &GraphPattern {
+pub(crate) fn slice_input(mut p: &GraphPattern) -> &GraphPattern {
     while let GraphPattern::Project { inner, .. } | GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } = p {
         p = inner;
     }
@@ -152,7 +152,7 @@ pub(super) fn slice_input(mut p: &GraphPattern) -> &GraphPattern {
 /// no object may be at or above the next tag (blank nodes, literals, triple terms, and delta, scratch and inline IDs
 /// all are, so any of those refuses; tag 0 is never a stored ID but refuses too). Two seeks, memoized per snapshot
 /// in its `object_memo`. An absent predicate binds nothing, so it qualifies.
-pub(super) fn iri_objects<S: Snapshot + ?Sized>(snap: &S, p: &NamedNode) -> bool {
+pub(crate) fn iri_objects<S: Snapshot + ?Sized>(snap: &S, p: &NamedNode) -> bool {
     let Ok(found) = snap.lookup(&p.clone().into()) else { return false };
     let Some(pid) = found else { return true };
     let key = (pid, "iri-only objects");
@@ -221,7 +221,7 @@ fn unique_on(p: &GraphPattern) -> Option<Vec<(&str, &GraphPattern)>> {
         // Each key must be bound in every group: an unbound key joins with any value, so two groups (UNBOUND and
         // <x>) could meet one <x> group on the other side and give two rows with the same final key.
         GraphPattern::Group { inner, variables, .. } => {
-            let bound = super::certainly_bound(inner);
+            let bound = crate::certainly_bound(inner);
             variables.iter().all(|v| bound.contains(v.as_str())).then(|| variables.iter().map(|v| (v.as_str(), &**inner)).collect())
         }
         GraphPattern::Filter { inner, .. } | GraphPattern::Extend { inner, .. } | GraphPattern::Distinct { inner }
@@ -289,7 +289,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// is off, inside GRAPH / FROM (the active graph is not `snap`), or nothing applies.
     /// Patterns whose subject or object `first` (the first input row) binds are skipped: they are read through the
     /// bound value, and computing their range would only cost (e.g. once per row of an EXISTS).
-    pub(super) fn object_ranges(&self, patterns: &[crate::sparql::TriplePattern], pats: &[[Slot; 3]], filters: &[(&Expression, Vec<usize>)], first: &[TermId]) -> Ranges {
+    pub(crate) fn object_ranges(&self, patterns: &[crate::sparql::TriplePattern], pats: &[[Slot; 3]], filters: &[(&Expression, Vec<usize>)], first: &[TermId]) -> Ranges {
         let mut out = Ranges::new();
         if !self.range_pushdown || filters.is_empty() || self.data.get().is_some() { return out }
         // Only BGPs whose solution order cannot reach the answers (`reorderable_bgps`).
@@ -312,7 +312,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Conservative ID intervals for a wide-table star, in its column order. Unlike the index path, a dense
     /// interval is useful here: the scan already visits each subject and can reject values before row expansion.
     /// A single interval cannot also include unordered overlay IDs, so any such object leaves that column unbounded.
-    pub(super) fn table_intervals(&self, columns: &[(TermId, Slot)], filters: &[(&Expression, Vec<usize>)]) -> Vec<Option<(TermId, TermId)>> {
+    pub(crate) fn table_intervals(&self, columns: &[(TermId, Slot)], filters: &[(&Expression, Vec<usize>)]) -> Vec<Option<(TermId, TermId)>> {
         let mut out = vec![None; columns.len()];
         // A fixed object is always an exact single-ID interval. Unlike a
         // FILTER range, it does not depend on dictionary text ordering.
@@ -359,7 +359,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let frac = if total == 0 { 0.0 } else { rows as f64 / total as f64 };
         let pushed = rows <= limit;
-        super::phase::range_decision(pushed, frac);
+        crate::phase::range_decision(pushed, frac);
         pushed.then_some(ObjRange { objects, rows })
     }
 
