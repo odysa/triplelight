@@ -17,20 +17,16 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 *rows = kept;
                 continue;
             }
-            let mut kept = Vec::with_capacity(rows.len());
             if let Some((col, c, eq)) = self.id_equality(e) {
                 // `?x = <iri>` / `?x != <iri>` (also sameTerm) on stored terms is ID (in)equality: the dictionary maps
                 // each IRI/blank node to one ID, and an IRI never equals a literal or another IRI. Scratch IDs
                 // (computed terms) take the general path.
-                let mut kept = Vec::with_capacity(rows.len());
-                for r in rows.chunks_exact(w) {
+                retain_rows(rows, w, |r| {
                     let x = r[col];
-                    let keep = if x == UNBOUND { false } else if x.0 >> 60 == 0xe {
+                    if x == UNBOUND { false } else if x.0 >> 60 == 0xe {
                         self.ebv(e, r)
-                    } else { (Some(x) == c) == eq };
-                    if keep { kept.extend_from_slice(r) }
-                }
-                *rows = kept;
+                    } else { (Some(x) == c) == eq }
+                });
                 continue;
             }
             let fast = expr::NumFilter::compile(e, &self.vars);
@@ -39,18 +35,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             // term ID, so e.g. a date range over many reviews decodes each distinct date once.
             let single = match vs.as_slice() { [c] if !impure(e) => Some(*c), _ => None };
             let mut by_id: id_hash::IdMap<bool> = id_hash::IdMap::default();
-            for (n, r) in rows.chunks_exact(w).enumerate() {
+            let mut n = 0usize;
+            retain_rows(rows, w, |r| {
                 if n.is_multiple_of(4096) { self.check() }
-                let keep = match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+                n += 1;
+                match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                     Some(Ok(b)) => b == Some(true),
                     _ => match single {
                         Some(c) => *by_id.entry(r[c]).or_insert_with(|| self.ebv(e, r)),
                         None => self.ebv(e, r),
                     },
-                };
-                if keep { kept.extend_from_slice(r) }
-            }
-            *rows = kept;
+                }
+            });
         })
     }
 
@@ -114,4 +110,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let col = *self.vars.get(v.as_str())?;
         Some((col, self.lookup(&Term::NamedNode(n.clone())), eq))
     }
+}
+
+/// Keeps the rows of the flat buffer `rows` (`w` IDs each) for which `keep` is true, in order, compacting them in place
+/// so the buffer is never copied.
+pub(crate) fn retain_rows(rows: &mut Vec<TermId>, w: usize, mut keep: impl FnMut(&[TermId]) -> bool) {
+    if w == 0 { return }
+    let n = rows.len() / w;
+    let mut kept = 0;
+    for i in 0..n {
+        if keep(&rows[i * w..(i + 1) * w]) {
+            if kept != i { rows.copy_within(i * w..(i + 1) * w, kept * w) }
+            kept += 1;
+        }
+    }
+    rows.truncate(kept * w);
 }
