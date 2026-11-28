@@ -1576,6 +1576,33 @@ fn fractional_and_integral_decimal_function_results() {
 
 /// #159: narrow BGP rows give the same rows in the same order as evaluation at the query's width, through the
 /// planner's step kinds, leapfrog, pushed filters, the flat grouped count (in memory and spilled) and an OPTIONAL.
+/// A merge step big enough to run in batches (cut 1, #148) filters each batch through narrow rows' widen
+/// (`apply_filters_at`): the same rows in the same order as wide rows, and as the unbatched pushed filter.
+#[test]
+fn a_batched_merge_through_narrow_rows_keeps_answers_and_their_order() {
+    use triplelight::exec::{query_with, Options};
+    use triplelight::opt::Stats;
+    let mut nt = String::new();
+    // ~200K subjects: the date step's merge input is far above one batch (MERGE_MORSEL x max(2 x threads, 8) rows).
+    for r in 0..200_000u32 {
+        nt += &format!("<urn:r{r}> <urn:for> <urn:p{}> .\n", (r * 7) % 40);
+        nt += &format!("<urn:r{r}> <urn:date> \"2007-01-{:02}\"^^<http://www.w3.org/2001/XMLSchema#date> .\n", 1 + (r * 11) % 28);
+    }
+    let snap = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+    let stats = Stats::from_snapshot(&snap).unwrap();
+    let q = "SELECT ?r ?p ?k WHERE { ?r <urn:for> ?p . ?r <urn:date> ?dt FILTER(?dt >= \"2007-01-20\"^^<http://www.w3.org/2001/XMLSchema#date> && STR(?p) != \"urn:p3\") BIND(1 AS ?k) }";
+    let run = |narrow: bool| -> Vec<String> {
+        let opts = Options { stats: Some(&stats), narrow_rows: narrow, ..Options::default() };
+        match query_with(&snap, q, &opts).unwrap() {
+            QueryResult::Solutions { rows, .. } => rows.iter().map(|r| format!("{r:?}")).collect(),
+            r => panic!("{r:?}"),
+        }
+    };
+    let wide = run(false);
+    assert!(wide.len() > 10_000, "the filter keeps a real share: {}", wide.len());
+    assert_eq!(run(true), wide, "same rows in the same order");
+}
+
 #[test]
 fn narrow_rows_keep_answers_and_their_order() {
     use triplelight::exec::{query_with, MemoryBudget, Options};
