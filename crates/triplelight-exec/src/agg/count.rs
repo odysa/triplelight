@@ -109,7 +109,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         ((join.count_leapfrog(&pats,self.variable_order(&pats)), 0), "count-leapfrog")
                     } else {
                         // The input is one all-unbound row (checked above).
-                        let order = self.planned_order(&pats,true,&crate::range::Ranges::new());
+                        let order = self.planned_order(&pats,true,&crate::bgp::range::Ranges::new());
                         if let (Some(tr), Some(o)) = (tr.as_mut(), order.as_deref()) { tr.planned(o, None) }
                         let strategy = if order.is_some() { "count-binary-planner" } else { "count-binary-greedy" };
                         ((join.count_binary(&pats,order.as_deref()), 0), strategy)
