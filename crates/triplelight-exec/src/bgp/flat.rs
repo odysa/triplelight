@@ -396,24 +396,33 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let k = cols.len();
         if k == wide { return self.apply_filters(rows, wide, filters, bound, applied, numeric_memo) }
         let bound: HashSet<usize> = bound.iter().map(|&l| cols[l]).collect();
-        let ready = |applied: &[bool]| (0..filters.len()).any(|f| !applied[f] && filters[f].1.iter().all(|v| bound.contains(v)));
-        if !ready(applied) { return }
-        let before = applied.to_vec();
-        let mut kept = Vec::with_capacity(rows.len());
-        let mut block: Vec<TermId> = Vec::new();
-        for chunk in rows.chunks(FILTER_BLOCK_ROWS * k) {
-            *widened += chunk.len() / k;
-            block.clear();
-            block.resize(chunk.len() / k * wide, UNBOUND);
-            for (r, out) in chunk.chunks_exact(k).zip(block.chunks_exact_mut(wide)) {
-                for (&id, &c) in r.iter().zip(cols) { out[c] = id }
+        for f in 0..filters.len() {
+            let (e, vs) = &filters[f];
+            if applied[f] || !vs.iter().all(|v| bound.contains(v)) { continue }
+            // Read the narrow rows through the column map (no copies); only a filter the narrow path doesn't
+            // cover is evaluated on blocks widened into one reused buffer.
+            if let Some(kept) = phase::filter(|| self.filter_narrow(rows, cols, e, vs, numeric_memo)) {
+                applied[f] = true;
+                *rows = kept;
+                continue;
             }
-            applied.copy_from_slice(&before);
-            self.apply_filters(&mut block, wide, filters, &bound, applied, numeric_memo);
-            for r in block.chunks_exact(wide) { kept.extend(cols.iter().map(|&c| r[c])) }
+            let one = std::slice::from_ref(&filters[f]);
+            let mut kept = Vec::with_capacity(rows.len());
+            let mut block: Vec<TermId> = Vec::new();
+            for chunk in rows.chunks(FILTER_BLOCK_ROWS * k) {
+                *widened += chunk.len() / k;
+                block.clear();
+                block.resize(chunk.len() / k * wide, UNBOUND);
+                for (r, out) in chunk.chunks_exact(k).zip(block.chunks_exact_mut(wide)) {
+                    for (&id, &c) in r.iter().zip(cols) { out[c] = id }
+                }
+                let mut done = [false];
+                self.apply_filters(&mut block, wide, one, &bound, &mut done, numeric_memo);
+                for r in block.chunks_exact(wide) { kept.extend(cols.iter().map(|&c| r[c])) }
+            }
+            applied[f] = true;
+            *rows = kept;
         }
-        if rows.is_empty() { self.apply_filters(&mut Vec::new(), wide, filters, &bound, applied, numeric_memo) }
-        *rows = kept;
     }
 }
 

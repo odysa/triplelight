@@ -57,6 +57,51 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// `(column, constant's stored ID, is_equality)` for `?x = <iri>`, `?x != <iri>`, `sameTerm(?x, <iri>)` and their
     /// mirrored forms, where the constant is an IRI (blank nodes cannot appear as query constants).
+    /// One pushed filter over narrow rows (#159): each row holds the query slots `cols`, `k = cols.len()` IDs, and the
+    /// filter reads its variables through the column map instead of a widened copy. ID equality and the compiled
+    /// numeric filter read the narrow row directly; a filter over one variable memoizes per term ID as in
+    /// `apply_filters`; only rows that need the general evaluator are copied into one reused wide scratch row.
+    /// Returns `None` for a filter this path doesn't cover (the text-index shortcut), which the caller widens instead.
+    pub(crate) fn filter_narrow(&self, rows: &[TermId], cols: &[usize], e: &Expression, vs: &[usize], numeric_memo: &mut id_hash::IdMap<Option<expr::Num>>) -> Option<Vec<TermId>> {
+        if let Expression::FunctionCall(crate::sparql::Function::Custom(name), _) = e
+            && name.as_str() == expr::text::MATCHES_IRI { return None }
+        let k = cols.len();
+        let local = |g: usize| cols.iter().position(|&c| c == g);
+        let mut row: Row = vec![UNBOUND; self.vars.len()];
+        let widen = |r: &[TermId], row: &mut Row| { for (&id, &c) in r.iter().zip(cols) { row[c] = id } };
+        let mut kept = Vec::with_capacity(rows.len());
+        if let Some((col, c, eq)) = self.id_equality(e) {
+            let l = local(col)?;
+            for r in rows.chunks_exact(k) {
+                let x = r[l];
+                let keep = if x == UNBOUND { false } else if x.0 >> 60 == 0xe {
+                    widen(r, &mut row); self.ebv(e, &row)
+                } else { (Some(x) == c) == eq };
+                if keep { kept.extend_from_slice(r) }
+            }
+            return Some(kept);
+        }
+        let local_vars: std::collections::HashMap<String, usize> = self.vars.iter()
+            .filter_map(|(name, &g)| local(g).map(|l| (name.clone(), l)))
+            .collect();
+        let fast = expr::NumFilter::compile(e, &local_vars);
+        let mut val = |id: TermId| *numeric_memo.entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
+        let single = match vs { [c] if !impure(e) => Some(local(*c)?), _ => None };
+        let mut by_id: id_hash::IdMap<bool> = id_hash::IdMap::default();
+        for (n, r) in rows.chunks_exact(k).enumerate() {
+            if n.is_multiple_of(4096) { self.check() }
+            let keep = match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+                Some(Ok(b)) => b == Some(true),
+                _ => match single {
+                    Some(c) => *by_id.entry(r[c]).or_insert_with(|| { widen(r, &mut row); self.ebv(e, &row) }),
+                    None => { widen(r, &mut row); self.ebv(e, &row) }
+                },
+            };
+            if keep { kept.extend_from_slice(r) }
+        }
+        Some(kept)
+    }
+
     fn id_equality(&self, e: &Expression) -> Option<(usize, Option<TermId>, bool)> {
         let (a, b, eq) = match e {
             Expression::Equal(a, b) | Expression::SameTerm(a, b) => (a, b, true),
