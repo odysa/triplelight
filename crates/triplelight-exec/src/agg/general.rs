@@ -1,13 +1,14 @@
 //! Term-level aggregation for expressions and groups outside the ID fast paths.
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression};
 use crate::storage::Snapshot;
-use crate::{Ctx, MEMO_CAP, Row, expr, expr_vars, impure};
+use crate::model::TermId;
+use crate::{Ctx, MEMO_CAP, expr, expr_vars, impure};
 use crate::id_hash::FastSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use triplelight_rdf::{Literal, Term};
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    pub(crate) fn aggregate(&self, agg: &AggregateExpression, rows: &[Row]) -> Option<Term> {
+    pub(crate) fn aggregate(&self, agg: &AggregateExpression, rows: &[&[TermId]]) -> Option<Term> {
         match agg {
             AggregateExpression::CountSolutions { distinct } => {
                 let n = if *distinct {
@@ -121,7 +122,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         iri: &str,
         expr: &Expression,
         distinct: bool,
-        rows: &[Row],
+        rows: &[&[TermId]],
     ) -> Option<Term> {
         let factory = self.functions?.aggregate(iri)?;
         let mut state = self.call_aggregate(|| factory.create())??;

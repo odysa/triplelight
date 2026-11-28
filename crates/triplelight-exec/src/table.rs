@@ -102,6 +102,41 @@ impl IdTable {
         self
     }
 
+    /// Keeps the rows `order` lists, in that order: row `i` becomes the old row `order[i]`. `order` holds distinct row
+    /// indices. Done in place, with one spare row and a flag per row, so the buffer is never copied.
+    pub(crate) fn reorder(&mut self, mut order: Vec<usize>) {
+        let (w, kept) = (self.width, order.len());
+        // Unlisted rows go after the listed ones, which makes `order` a permutation; they are then cut off.
+        let mut done = vec![false; self.rows];
+        for &i in &order {
+            debug_assert!(!done[i], "row {i} listed twice");
+            done[i] = true;
+        }
+        order.extend((0..self.rows).filter(|&i| !done[i]));
+        done.fill(false);
+        let mut spare = vec![UNBOUND; w];
+        for start in 0..self.rows {
+            if done[start] || order[start] == start { continue }
+            // Follow the cycle through `start`: each slot takes the row it is assigned, the first one from `spare`.
+            spare.copy_from_slice(&self.ids[start * w..(start + 1) * w]);
+            let mut at = start;
+            loop {
+                done[at] = true;
+                let from = order[at];
+                if from == start {
+                    self.ids[at * w..(at + 1) * w].copy_from_slice(&spare);
+                    break;
+                }
+                self.ids.copy_within(from * w..(from + 1) * w, at * w);
+                at = from;
+            }
+        }
+        self.ids.truncate(kept * w);
+        // A top-k keeps few rows: release the rest of the buffer rather than carry it downstream.
+        if kept < self.rows / 2 { self.ids.shrink_to_fit() }
+        self.rows = kept;
+    }
+
     /// The ID buffer, row after row.
     pub(crate) fn into_flat(self) -> Vec<TermId> { self.ids }
 }
@@ -131,6 +166,22 @@ mod tests {
         assert_eq!(IdTable::unit(0).len(), 1);
         assert!(IdTable::unit(0).is_unbound_unit());
         assert_eq!(IdTable::from_flat(0, 4, Vec::new()).iter().count(), 4);
+    }
+
+    #[test]
+    fn reorder_permutes_and_keeps_the_listed_rows() {
+        let table = |n: u64| { let mut a = IdTable::new(2); for i in 0..n { a.push(&[t(i), t(10 * i)]) } a };
+        let firsts = |a: &IdTable| a.iter().map(|r| r[0].0).collect::<Vec<_>>();
+        let mut a = table(6);
+        a.reorder(vec![3, 0, 5, 1, 4, 2]);
+        assert_eq!(firsts(&a), [3, 0, 5, 1, 4, 2]);
+        assert_eq!(a.row(2), &[t(5), t(50)]);
+        let mut b = table(6);
+        b.reorder(vec![4, 1]);
+        assert_eq!((b.len(), firsts(&b)), (2, vec![4, 1]));
+        let mut z = IdTable::from_flat(0, 5, Vec::new());
+        z.reorder(vec![2, 0, 1]);
+        assert_eq!(z.len(), 3);
     }
 
     #[test]
