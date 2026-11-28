@@ -62,8 +62,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             && name.as_str() == expr::text::MATCHES_IRI { return None }
         let k = cols.len();
         let local = |g: usize| cols.iter().position(|&c| c == g);
-        let mut row: Row = vec![UNBOUND; self.vars.len()];
-        let widen = |r: &[TermId], row: &mut Row| { for (&id, &c) in r.iter().zip(cols) { row[c] = id } };
+        let mut row: Vec<TermId> = vec![UNBOUND; self.vars.len()];
+        let widen = |r: &[TermId], row: &mut Vec<TermId>| { for (&id, &c) in r.iter().zip(cols) { row[c] = id } };
         let mut kept = Vec::with_capacity(rows.len());
         if let Some((col, c, eq)) = self.id_equality(e) {
             let l = local(col)?;
