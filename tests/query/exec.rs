@@ -1607,6 +1607,10 @@ fn narrow_rows_keep_answers_and_their_order() {
         // grouped count whose key and counted variable sit at different columns in the narrow buffer
         "SELECT ?u (COUNT(?r) AS ?n) ?z WHERE { ?r <urn:by> ?u . ?r <urn:for> ?p } GROUP BY ?u ?z".to_string(),
         "SELECT ?u (COUNT(?r) AS ?n) WHERE { ?r <urn:by> ?u . ?r <urn:for> ?p BIND(1 AS ?one) } GROUP BY ?u".to_string(),
+        // pushed filters read narrow rows through the column map: IRI (in)equality, a numeric comparison, two variables
+        "SELECT ?r ?p ?x WHERE { ?r <urn:for> ?p . ?r <urn:by> ?u FILTER(?p = <urn:p5> || ?u = <urn:u7>) BIND(1 AS ?x) }".to_string(),
+        "SELECT ?r ?p ?x WHERE { ?r <urn:for> ?p . ?r <urn:by> ?u FILTER(?p != <urn:p5>) FILTER(?u != <urn:u7>) BIND(1 AS ?x) }".to_string(),
+        "SELECT ?r ?n ?x WHERE { ?r <urn:rating> ?n . ?r <urn:for> ?p FILTER(?n >= 5 && ?n < 8) BIND(2 AS ?x) }".to_string(),
         // an all-constant BGP inside a query with variables keeps the query's width (no zero-width buffer)
         "SELECT ?r WHERE { <urn:r0> <urn:for> <urn:p0> . OPTIONAL { ?r <urn:for> <urn:p0> } }".to_string(),
         // OPTIONAL: the outer BGP is narrow, the inner one gets bound input and keeps the query's width
