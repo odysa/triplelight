@@ -73,8 +73,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // Back into `join_rows`'s order: the (probe, build) positions are distinct, so the order is total.
         let mut order: Vec<usize> = (0..tags.len()).collect();
         order.sort_unstable_by_key(|&i| tags[i]);
-        let mut sorted = IdTable::with_capacity(w, out.len());
-        for i in order { sorted.push(out.row(i)) }
-        sorted
+        out.reorder(order);
+        out
     }
 }
