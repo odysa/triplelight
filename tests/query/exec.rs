@@ -1573,3 +1573,36 @@ fn fractional_and_integral_decimal_function_results() {
     });
     assert_eq!(result, vec![expected.to_vec()]);
 }
+/// A merge step big enough to run in batches (cut 1, #148) filters each batch as it is produced, leaving the
+/// filters pending until the step's last batch: the kept rows are exactly those the filter admits, none twice.
+#[test]
+fn a_batched_merge_step_filters_each_batch_and_keeps_exactly_the_admitted_rows() {
+    use triplelight::exec::{query_with, Options};
+    use triplelight::opt::Stats;
+    let mut nt = String::new();
+    // ~200K subjects: the date step's merge input is far above one batch (MERGE_MORSEL x max(2 x threads, 8) rows).
+    for r in 0..200_000u32 {
+        nt += &format!("<urn:r{r}> <urn:for> <urn:p{}> .\n", (r * 7) % 40);
+        nt += &format!("<urn:r{r}> <urn:date> \"2007-01-{:02}\"^^<http://www.w3.org/2001/XMLSchema#date> .\n", 1 + (r * 11) % 28);
+    }
+    let snap = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+    let stats = Stats::from_snapshot(&snap).unwrap();
+    let q = "SELECT ?r ?p WHERE { ?r <urn:for> ?p . ?r <urn:date> ?dt FILTER(?dt >= \"2007-01-20\"^^<http://www.w3.org/2001/XMLSchema#date> && STR(?p) != \"urn:p3\") }";
+    let opts = Options { stats: Some(&stats), ..Options::default() };
+    let mut got: Vec<(String, String)> = match query_with(&snap, q, &opts).unwrap() {
+        QueryResult::Solutions { rows, vars } => {
+            let (ri, pi) = (vars.iter().position(|v| v.as_str() == "r").unwrap(), vars.iter().position(|v| v.as_str() == "p").unwrap());
+            rows.iter().map(|row| (format!("{}", row[ri].as_ref().unwrap()), format!("{}", row[pi].as_ref().unwrap()))).collect()
+        }
+        r => panic!("{r:?}"),
+    };
+    let mut want: Vec<(String, String)> = (0..200_000u32)
+        .filter(|r| 1 + (r * 11) % 28 >= 20 && (r * 7) % 40 != 3)
+        .map(|r| (format!("<urn:r{r}>"), format!("<urn:p{}>", (r * 7) % 40)))
+        .collect();
+    assert!(want.len() > 10_000, "the filter keeps a real share: {}", want.len());
+    got.sort();
+    want.sort();
+    assert_eq!(got, want, "exactly the admitted rows, each once");
+}
+
