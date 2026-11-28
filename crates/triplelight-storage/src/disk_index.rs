@@ -377,6 +377,16 @@ pub struct DiskIndex<const N: usize = 3> {
     shard_capacity: usize,
     trace_slot: Option<usize>,
 }
+/// Layout control 2 (#143/#144 gates, close calls only): code in the same codegen unit as the next hot function, so
+/// that function moves by this item's size, not by a 64-byte section-alignment step. Never called; kept by `#[used]`.
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn triplelight_layout_pad2_block(x: u64) -> u64 {
+    let y = std::hint::black_box(x).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(17);
+    std::hint::black_box(y ^ (y >> 29)).wrapping_add(0x2545_f491)
+}
+#[used]
+static LAYOUT_PAD2_BLOCK: extern "C" fn(u64) -> u64 = triplelight_layout_pad2_block;
 impl<const N: usize> DiskIndex<N>
 where
     Width<N>: SupportedWidth<N>,

@@ -78,6 +78,16 @@ pub(super) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     Ok(out)
 }
 
+/// Layout control 2 (#143/#144 gates, close calls only): code in the same codegen unit as the next hot function, so
+/// that function moves by this item's size, not by a 64-byte section-alignment step. Never called; kept by `#[used]`.
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn triplelight_layout_pad2_decode(x: u64) -> u64 {
+    let y = std::hint::black_box(x).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(17);
+    std::hint::black_box(y ^ (y >> 29)).wrapping_add(0x2545_f491)
+}
+#[used]
+static LAYOUT_PAD2_DECODE: extern "C" fn(u64) -> u64 = triplelight_layout_pad2_decode;
 /// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.
 pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) -> io::Result<Vec<[TermId; N]>> {
     if count == 0 || count > 256 || data.len() < header_len(N) {

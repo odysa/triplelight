@@ -34,6 +34,16 @@ enum State {
     Best(Option<TermId>),
 }
 
+/// Layout control 2 (#143/#144 gates, close calls only): code in the same codegen unit as the next hot function, so
+/// that function moves by this item's size, not by a 64-byte section-alignment step. Never called; kept by `#[used]`.
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn triplelight_layout_pad2_agg(x: u64) -> u64 {
+    let y = std::hint::black_box(x).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(17);
+    std::hint::black_box(y ^ (y >> 29)).wrapping_add(0x2545_f491)
+}
+#[used]
+static LAYOUT_PAD2_AGG: extern "C" fn(u64) -> u64 = triplelight_layout_pad2_agg;
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Parallelize independent groups while retaining the serial numeric fold within each group.
     /// Evaluate single-variable expressions on the query thread, where the local term dictionary lives.
