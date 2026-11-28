@@ -61,8 +61,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // Sort keys: one decoded term and its cached number per row and key, at most.
         let _keys = self.reserve(keys);
         let idx = order(rows.len(), &desc, limit, |i, k| key_of(rows.row(i), keys_by_column[k]));
-        let mut sorted = IdTable::with_capacity(rows.width(), idx.len());
-        for i in idx { sorted.push(rows.row(i)) }
+        // The rows are put in that order in place: no second table.
+        let mut sorted = rows;
+        sorted.reorder(idx);
         sorted
     }
 
