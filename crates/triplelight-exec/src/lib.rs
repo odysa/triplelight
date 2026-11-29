@@ -324,11 +324,19 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
     let idx: Vec<usize> = vars.iter().map(|v| ctx.var(v)).collect();
     // Keep results as IDs: projected columns in a flat buffer, plus the few computed (scratch) terms.
     let w = idx.len();
-    let mut ids = Vec::with_capacity(rows.len() * w);
-    for r in rows.iter() { for &i in &idx { ids.push(r[i]) } }
+    let n = rows.len();
+    // When the projection is the table's own columns in order, hand its buffer over instead of copying it: a large
+    // scan (LUBM q6: 7.9M rows) would otherwise hold two full copies at the peak.
+    let ids = if w > 0 && w == rows.width() && idx.iter().enumerate().all(|(c, &i)| c == i) {
+        rows.into_flat()
+    } else {
+        let mut ids = Vec::with_capacity(n * w);
+        for r in rows.iter() { for &i in &idx { ids.push(r[i]) } }
+        ids
+    };
     let scratch: HashMap<TermId, Term> = ids.iter().filter(|id| id.0 >> 60 == 0xe)
         .map(|&id| (id, ctx.resolve(id))).collect();
-    let sol = IdSolutions { vars, ids, scratch, rows: rows.len() };
+    let sol = IdSolutions { vars, ids, scratch, rows: n };
     if opts.raw_ids { return Ok(QueryResult::Ids(sol)) }
     Ok(sol.decode(snap))
 }
