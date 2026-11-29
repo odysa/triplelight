@@ -10,7 +10,7 @@ mod count;
 mod flat;
 mod general;
 mod spilled;
-use super::{expr, Ctx, IdTable, Row, UNBOUND};
+use super::{expr, Ctx, IdTable, UNBOUND};
 use crate::model::TermId;
 use crate::storage::Snapshot;
 use expr::Num;
@@ -39,7 +39,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Evaluate single-variable expressions on the query thread, where the local term dictionary lives.
     pub(super) fn try_parallel_expression_group(
         &self,
-        groups: &[(Vec<TermId>, Vec<Row>)],
+        groups: &[(Vec<TermId>, Vec<&[TermId]>)],
         aggs: &[(Variable, AggregateExpression)],
     ) -> Option<(usize, Vec<Option<Num>>)> {
         let [(out, AggregateExpression::FunctionCall { name, expr, distinct: false })] = aggs else {

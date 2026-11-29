@@ -87,8 +87,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // First positions are distinct input positions, so this order is total.
         let mut order: Vec<usize> = (0..firsts_all.len()).collect();
         order.sort_unstable_by_key(|&i| firsts_all[i]);
-        let mut merged = IdTable::with_capacity(out.width(), out.len());
-        for i in order { merged.push(out.row(i)) }
-        merged
+        out.reorder(order);
+        out
     }
 }

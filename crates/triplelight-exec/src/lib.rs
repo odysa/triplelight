@@ -725,7 +725,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 // First occurrence of each solution, in input order (a width-0 bag keeps one empty solution).
                 let rows = self.eval(inner, input);
                 let mut seen: HashSet<&[TermId]> = HashSet::new();
-                let mut out = IdTable::new(rows.width());
+                // At most every input row: sized once, never regrown.
+                let mut out = IdTable::with_capacity(rows.width(), rows.len());
                 for r in rows.iter() { if seen.insert(r) { out.push(r) } }
                 out
             }
@@ -1050,20 +1051,21 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     }
 
     fn group_general(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: IdTable) -> IdTable {
-        // Each group owns its member rows (`aggregate` reads them as `Row`s); the input table is dropped once they are
-        // copied out.
-        let mut groups: Vec<(Vec<TermId>, Vec<Row>)> = Vec::new();
+        // Each group lists its member rows as slices of the input table, which stays alive until the groups are
+        // aggregated; no row is copied.
+        let mut groups: Vec<(Vec<TermId>, Vec<&[TermId]>)> = Vec::new();
         let mut pos: id_hash::FastMap<Vec<TermId>, usize> = id_hash::FastMap::default();
-        // The groups hold every row again, plus a key and a table entry per group.
-        let mut held = self.reserve(rows.len() as u64 * self.row_bytes());
+        // The groups hold one slice per row, plus a key and a table entry per group.
+        let member_bytes = std::mem::size_of::<&[TermId]>() as u64;
+        let mut held = self.reserve(rows.len() as u64 * member_bytes);
         for (n, r) in rows.iter().enumerate() {
-            if n.is_multiple_of(4096) { Self::resize(&mut held, (n as u64 + groups.len() as u64) * self.row_bytes() + groups.len() as u64 * 64) }
+            if n.is_multiple_of(4096) { Self::resize(&mut held, n as u64 * member_bytes + groups.len() as u64 * (self.row_bytes() + 64)) }
             if n.is_multiple_of(4096) { self.check() }
             let k: Vec<TermId> = kidx.iter().map(|&i| r[i]).collect();
             let g = *pos.entry(k.clone()).or_insert_with(|| { groups.push((k, Vec::new())); groups.len() - 1 });
-            groups[g].1.push(r.to_vec());
+            groups[g].1.push(r);
         }
-        drop(rows);
+        drop(pos);
         if groups.is_empty() && keys.is_empty() { groups.push((vec![], vec![])); }
         let parallel = self.try_parallel_expression_group(&groups, aggs);
         let mut grouped = IdTable::with_capacity(self.vars.len(), groups.len());
@@ -1324,7 +1326,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             if seen.insert(k) { let mut x = self.empty_row(); for &i in &key { x[i] = r[i] } reps.push(&x) }
         }
         let hits: id_hash::FastSet<Vec<TermId>> = self.eval(p, reps).iter().map(|r| key.iter().map(|&i| r[i]).collect()).collect();
-        let mut out = IdTable::new(w);
+        let mut out = IdTable::with_capacity(w, rows.len());
         for r in rows.iter() { if hits.contains(&key.iter().map(|&i| r[i]).collect::<Vec<_>>()) != neg { out.push(r) } }
         Some(out)
     }
