@@ -516,9 +516,12 @@ where
             let mut cache = shard
                 .write()
                 .map_err(|_| io::Error::other("index cache lock poisoned"))?;
-            cache.entries.clear();
+            let entries = std::mem::take(&mut cache.entries);
             cache.clock.clear();
             cache.generation += 1;
+            // Freed after the write lock is released (#168).
+            drop(cache);
+            drop(entries);
         }
         #[cfg(test)]
         if let Some(hook) = CLEAR_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
@@ -577,6 +580,10 @@ where
         let r = Arc::new(self.read_block(id)?);
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
+        // Evicted blocks, freed once the write lock is released (declared before the guard, #168): freeing a block
+        // can be the allocator's slow path (a free from another thread than the one that allocated it), and under
+        // the write lock it would stall every reader of the shard.
+        let mut dead: Vec<Arc<Vec<[TermId; N]>>> = Vec::new();
         let mut cache = shard.write().map_err(|_| poisoned())?;
         if let Some((value, referenced)) = cache.entries.get(&id) {
             referenced.store(true, Ordering::Relaxed);
@@ -592,7 +599,7 @@ where
             if entry.1.swap(false, Ordering::Relaxed) {
                 cache.clock.push_back(old);
             } else {
-                cache.entries.remove(&old);
+                if let Some((rows, _)) = cache.entries.remove(&old) { dead.push(rows) }
                 if cache_trace_enabled() && let Some(i) = self.trace_slot {
                     EVICTIONS[i].fetch_add(1, Ordering::Relaxed);
                 }
@@ -600,6 +607,8 @@ where
         }
         cache.entries.insert(id, (Arc::clone(&r), AtomicBool::new(true)));
         cache.clock.push_back(id);
+        drop(cache);
+        drop(dead);
         Ok(r)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
