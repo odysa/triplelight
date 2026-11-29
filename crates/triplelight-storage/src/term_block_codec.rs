@@ -79,6 +79,29 @@ pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u
     }
     Ok(result)
 }
+/// A stored term from its text. The text is the term's canonical serialization (the build wrote it, `verify`
+/// checks it) under the block's checksum, so an IRI `<...>` or a blank node `_:...` is rebuilt without the parser's
+/// IRI validation and unescaping, which the #167 profile put at about a third of LUBM q6's output CPU
+/// (`iri::authority`, `validate_absolute`). Text the fast path can't vouch for (a `\` escape, a `>` inside, a
+/// triple term `<<`, any literal) goes through the full parser. For any text the parser accepts, the result equals
+/// `parse`'s; text it would reject is never stored, and is not re-checked here.
+fn parse_stored(text: &str) -> io::Result<Term> {
+    let b = text.as_bytes();
+    if b.len() >= 2 && b[0] == b'<' && b[1] != b'<' && b[b.len() - 1] == b'>' {
+        let inner = &text[1..text.len() - 1];
+        if !inner.bytes().any(|c| matches!(c, b'>' | b'\\' | b'<' | b' ')) {
+            return Ok(Term::NamedNode(triplelight_rdf::NamedNode::new_unchecked(inner)));
+        }
+    } else if let Some(id) = text.strip_prefix("_:")
+        && !id.is_empty()
+        && !id.starts_with(['-', '.'])
+        && !id.ends_with('.')
+        && id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+    {
+        return Ok(Term::BlankNode(triplelight_rdf::BlankNode::new_unchecked(id)));
+    }
+    text.parse().map_err(|_| bad("invalid RDF term"))
+}
 /// Strictly decode a complete bounded block; no unchecked parsing of disk bytes. `lean` as for `encode`.
 ///
 /// `canonical`: also require every term to re-serialize to exactly its stored text. That re-serializes all 256 terms
@@ -138,7 +161,7 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
         text.extend_from_slice(&previous[..prefix]);
         text.extend_from_slice(&data[header..end]);
         let strval = std::str::from_utf8(&text).map_err(|_| bad("invalid term UTF-8"))?;
-        let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+        let term: Term = if canonical { strval.parse().map_err(|_| bad("invalid RDF term"))? } else { parse_stored(strval)? };
         if canonical && term.to_string() != strval {
             return Err(bad("noncanonical RDF term"));
         }
@@ -191,7 +214,7 @@ pub(super) fn find_lean(data: &[u8], wanted: &[u64], f: &mut dyn FnMut(usize, &T
         }
         if wanted[w] == id {
             let strval = std::str::from_utf8(&text).map_err(|_| bad("invalid term UTF-8"))?;
-            let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+            let term = parse_stored(strval)?;
             while w < wanted.len() && wanted[w] == id {
                 f(w, &term);
                 w += 1;
@@ -235,7 +258,7 @@ pub(super) fn lower_bound_lean(data: &[u8], text: &[u8], strict: bool) -> io::Re
         let below = if strict { stored.as_slice() <= text } else { stored.as_slice() < text };
         if !below {
             let strval = std::str::from_utf8(&stored).map_err(|_| bad("invalid term UTF-8"))?;
-            let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+            let term = parse_stored(strval)?;
             return Ok(Some((TermId(id), term, stored.as_slice() == text)));
         }
     }
@@ -245,6 +268,21 @@ pub(super) fn lower_bound_lean(data: &[u8], text: &[u8], strict: bool) -> io::Re
 mod tests {
     use super::*;
     use triplelight_rdf::{BlankNode, Literal, NamedNode};
+    #[test]
+    fn stored_terms_parse_fast_exactly_as_the_parser_does() {
+        let texts = [
+            "<http://example.org/resource/item000001>", "<urn:x>", "<http://ex.org/a#b?c=d&e>", "<http://ex.org/é>",
+            "<http://ex.org/a\\u0041>", "<<( <urn:s> <urn:p> <urn:o> )>>", "_:b0", "_:node-1.x", "_:a.", "\"lit\"",
+            "\"a\"@en", "\"1\"^^<http://www.w3.org/2001/XMLSchema#integer>", "<>",
+        ];
+        for t in texts {
+            // Text the parser rejects is never stored; for everything it accepts the fast path must agree.
+            if let Ok(full) = t.parse::<Term>() {
+                assert_eq!(parse_stored(t).unwrap(), full, "{t}");
+            }
+        }
+        assert!(matches!(parse_stored("<http://ex.org/x>").unwrap(), Term::NamedNode(_)));
+    }
     #[test]
     fn lower_bound_lean_matches_a_search_of_the_decoded_block() {
         let terms: Vec<(TermId, Term)> = (0..100u64)
