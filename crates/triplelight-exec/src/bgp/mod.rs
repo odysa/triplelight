@@ -287,7 +287,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 for b in self.snap.scan(Perm::Pos, &[p, obj]) { keep(b.unwrap_or_else(|e| storage_failure(e)), true) }
             }
         }
-        let mut out = Vec::with_capacity(matches.len() * (rows.len() / w));
+        // Every match extends every input row, and each output row is `w` IDs: `rows` already counts IDs.
+        let mut out = Vec::with_capacity(matches.len() * rows.len());
         for row in rows.chunks_exact(w) {
             for t in &matches { push_extension(&mut out, row, pat, &order, 1, |k| t[k]) }
         }
