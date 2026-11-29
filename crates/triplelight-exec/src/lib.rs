@@ -723,6 +723,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 for r in projected.iter_mut() {
                     for (i, x) in r.iter_mut().enumerate() { if !keep.contains(&i) { *x = UNBOUND } }
                 }
+                // Joining with the single all-unbound solution (a top-level SELECT) is the identity: hand the table
+                // over instead of copying it. A copy grown by doubling held LUBM q6's 7.9M rows twice (+157 MiB).
+                if input.is_unbound_unit() && input.width() == projected.width() { return projected }
                 phase::join(|| self.join_within_budget(input, projected))
             }
             GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => {
