@@ -1665,3 +1665,43 @@ fn narrow_rows_keep_answers_and_their_order() {
     }
     let _ = std::fs::remove_dir_all(&scratch);
 }
+
+/// A folded GROUP BY (`agg::try_fold_count_group`) may let its join reorder rows (`order_free`, for sort-merge) only
+/// when that cannot change the answer: under ORDER BY on the group key, or with nothing above observing order. Under a
+/// LIMIT, or an ORDER BY with ties left (only on the count), it must keep the general path's row order. The data is
+/// large enough for the merge join to apply (>= 4096 input rows, a predicate with more than twice as many triples).
+#[test]
+fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
+    let mut data = String::new();
+    for r in 0..6000 {
+        let (p, u) = (r * 7 % 50, r * 13 % 900);
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{u}> .\n"));
+    }
+    // Extra `by` triples on other subjects, so the predicate holds well over twice the input rows.
+    for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/by> <http://ex/u{}> .\n", x % 900)) }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { general_group, count_pushdown: false, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let bgp = "?r <http://ex/for> ?p . ?r <http://ex/by> ?u";
+    for q in [
+        // Ties on ?n at the cutoff: the order of equal counts decides which rows the LIMIT keeps.
+        format!("SELECT ?p ?n WHERE {{ {{ SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p }} }} ORDER BY DESC(?n) LIMIT 7"),
+        // A total order on groups: safe to reorder below, same answer.
+        format!("SELECT ?p ?n WHERE {{ {{ SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p }} }} ORDER BY DESC(?n) ?p LIMIT 7"),
+        // An unordered LIMIT over the groups.
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 7"),
+        // No limit: every group, in the general path's order.
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
+    ] {
+        let (general, folded) = (run(&q, true), run(&q, false));
+        assert!(!general.is_empty(), "{q}");
+        if q.contains("LIMIT") { assert_eq!(folded, general, "{q}") } else {
+            let (mut a, mut b) = (folded.clone(), general.clone());
+            a.sort(); b.sort();
+            assert_eq!(a, b, "{q}");
+        }
+    }
+}
