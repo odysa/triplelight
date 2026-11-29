@@ -752,12 +752,12 @@ impl<const N: usize> BlockCache<N> {
     }
     /// Evicts from `cache` (this file's shard, write lock held) until `need` more bytes fit the budget, within two
     /// CLOCK passes: whether anything was evicted.
-    fn evict_local(&self, cache: &mut CacheShard<N>, need: u64) -> bool {
+    fn evict_local(&self, cache: &mut CacheShard<N>, need: u64, dead: &mut Vec<Entry<N>>) -> bool {
         let Some((budget, _)) = &self.shared else { return false };
         let mut evicted = false;
         for _ in 0..=2 * cache.clock.len() {
             if budget.fits(need) { break }
-            match self.step_locked(cache) { Some(true) => evicted = true, Some(false) => {} None => break }
+            match self.step_locked(cache, dead) { Some(true) => evicted = true, Some(false) => {} None => break }
         }
         if evicted && cache_trace_enabled() { ROOM[2].fetch_add(1, Ordering::Relaxed); }
         evicted
@@ -770,6 +770,8 @@ impl<const N: usize> BlockCache<N> {
         let encoded = encoded.filter(|_| self.encoded);
         let bytes = encoded.as_ref().map_or(Self::BLOCK_BYTES, Encoded::charged);
         let local = self.room(bytes);
+        // Declared before the guard, so evicted blocks are freed after the shard lock is released.
+        let mut dead = Vec::new();
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
         if let Some(entry) = cache.entries.get(&id) {
             entry.referenced.store(true, Ordering::Relaxed);
@@ -779,10 +781,10 @@ impl<const N: usize> BlockCache<N> {
         if cache.generation != generation { return Ok(rows) }
         if self.shared.is_none() {
             while cache.entries.len() >= capacity {
-                if self.step_locked(&mut cache).is_none() { break }
+                if self.step_locked(&mut cache, &mut dead).is_none() { break }
             }
         }
-        let evicted = local && self.evict_local(&mut cache, bytes);
+        let evicted = local && self.evict_local(&mut cache, bytes, &mut dead);
         let entry = match encoded {
             Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
             None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
@@ -791,6 +793,7 @@ impl<const N: usize> BlockCache<N> {
         cache.clock.push_back(id);
         self.charge(bytes as i64);
         drop(cache);
+        drop(dead);
         // This shard had nothing to give (empty, or emptied by the pass): take the room globally instead.
         if local && !evicted && let Some((budget, _)) = &self.shared { budget.make_room(0) }
         Ok(rows)
@@ -800,6 +803,9 @@ impl<const N: usize> BlockCache<N> {
     /// its rows, the other's are only returned.
     fn promote(&self, id: u64, rows: &Arc<Vec<[TermId; N]>>) -> io::Result<()> {
         let Some((budget, _)) = &self.shared else { return Ok(()) };
+        // Demoted rows and evicted blocks are freed after the shard lock is released (declared before the guard).
+        let mut demoted: Vec<Arc<Vec<[TermId; N]>>> = Vec::new();
+        let mut dead = Vec::new();
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
         let Some(entry) = cache.entries.get_mut(&id) else { return Ok(()) };
         if entry.rows.is_some() { return Ok(()) }
@@ -815,7 +821,8 @@ impl<const N: usize> BlockCache<N> {
             passes -= 1;
             let Some(old) = cache.decoded.pop_front() else { break };
             if old == id { cache.decoded.push_back(old); continue }
-            if let Some(e) = cache.entries.get_mut(&old) && e.rows.take().is_some() {
+            if let Some(e) = cache.entries.get_mut(&old) && let Some(rows) = e.rows.take() {
+                demoted.push(rows);
                 e.charged -= Self::BLOCK_BYTES;
                 e.touched.store(false, Ordering::Relaxed);
                 self.charge(-(Self::BLOCK_BYTES as i64));
@@ -826,7 +833,7 @@ impl<const N: usize> BlockCache<N> {
         // Making room for the decoded copy: as for an insert.
         if !budget.fits(0) {
             let local = self.room(0);
-            if local { self.evict_local(&mut cache, 0); }
+            if local { self.evict_local(&mut cache, 0, &mut dead); }
         }
         Ok(())
     }
@@ -841,16 +848,21 @@ impl<const N: usize> BlockCache<N> {
             }
             self.charge(-(bytes as i64));
             self.charge_decoded(-(decoded as i64));
-            cache.entries.clear();
+            let entries = std::mem::take(&mut cache.entries);
             cache.clock.clear();
             cache.decoded.clear();
             cache.generation += 1;
+            drop(cache);
+            drop(entries);
         }
         Ok(())
     }
     /// One CLOCK step on `cache` (its write lock held): `Some(true)` evicted (both tiers), `Some(false)` a second
     /// chance.
-    fn step_locked(&self, cache: &mut CacheShard<N>) -> Option<bool> {
+    /// The evicted entry goes to `dead`, for the caller to drop once the lock is released: freeing a block can be the
+    /// slow path of the allocator (a free from another thread than the one that allocated it, #152/#168), and
+    /// under the write lock it would stall every reader of the shard.
+    fn step_locked(&self, cache: &mut CacheShard<N>, dead: &mut Vec<Entry<N>>) -> Option<bool> {
         let old = cache.clock.pop_front()?;
         let referenced = cache.entries.get(&old).is_some_and(|e| e.referenced.swap(false, Ordering::Relaxed));
         if referenced {
@@ -860,6 +872,7 @@ impl<const N: usize> BlockCache<N> {
         if let Some(entry) = cache.entries.remove(&old) {
             self.charge(-(entry.charged as i64));
             if entry.rows.is_some() && entry.encoded.is_some() { self.charge_decoded(-(Self::BLOCK_BYTES as i64)) }
+            dead.push(entry);
         }
         if cache_trace_enabled() && let Some(i) = self.trace_slot { EVICTIONS[i].fetch_add(1, Ordering::Relaxed); }
         Some(true)
@@ -870,9 +883,13 @@ impl<const N: usize> ClockMember for BlockCache<N> {
     fn floor(&self) -> u64 { self.shared.as_ref().map_or(0, |(_, floor)| *floor) }
     fn clock_step(&self) -> Option<u64> {
         let shard = &self.shards[self.hand.fetch_add(1, Ordering::Relaxed) % self.shards.len()];
+        let mut dead = Vec::new();
         let mut cache = shard.try_write().ok()?;
         let before = self.bytes.load(Ordering::Relaxed);
-        self.step_locked(&mut cache).map(|_| before.saturating_sub(self.bytes.load(Ordering::Relaxed)))
+        let stepped = self.step_locked(&mut cache, &mut dead).map(|_| before.saturating_sub(self.bytes.load(Ordering::Relaxed)));
+        drop(cache);
+        drop(dead);
+        stepped
     }
 }
 impl<const N: usize> DiskIndex<N>
