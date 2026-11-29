@@ -768,7 +768,13 @@ impl<const N: usize> BlockCache<N> {
     /// `generation` leaves it uncached. Returns the rows the caller should use.
     fn insert(&self, id: u64, rows: Arc<Vec<[TermId; N]>>, encoded: Option<Encoded<N>>, generation: u64, capacity: usize) -> io::Result<Arc<Vec<[TermId; N]>>> {
         let encoded = encoded.filter(|_| self.encoded);
-        let bytes = encoded.as_ref().map_or(Self::BLOCK_BYTES, Encoded::charged);
+        // D on miss (#144 report): the miss already decoded the rows to validate the block, so while D is under its
+        // cap they are kept as D straight away, with E beside them (inclusive, as after a promotion). Otherwise the
+        // block's first two hits each decode it again (E hit, then the promoting hit), which a fresh server pays on
+        // every block a query touches. Once D is full, misses go to E only, as before.
+        let d_on_miss = encoded.is_some()
+            && self.shared.as_ref().is_some_and(|(b, _)| b.decoded.load(Ordering::Relaxed) + Self::BLOCK_BYTES <= b.decoded_cap);
+        let bytes = encoded.as_ref().map_or(Self::BLOCK_BYTES, Encoded::charged) + if d_on_miss { Self::BLOCK_BYTES } else { 0 };
         let local = self.room(bytes);
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
         if let Some(entry) = cache.entries.get(&id) {
@@ -784,12 +790,18 @@ impl<const N: usize> BlockCache<N> {
         }
         let evicted = local && self.evict_local(&mut cache, bytes);
         let entry = match encoded {
+            Some(e) if d_on_miss => Entry { rows: Some(Arc::clone(&rows)), encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(true) },
             Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
             None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
         };
         cache.entries.insert(id, entry);
         cache.clock.push_back(id);
+        if d_on_miss { cache.decoded.push_back(id) }
         self.charge(bytes as i64);
+        if d_on_miss {
+            self.charge_decoded(Self::BLOCK_BYTES as i64);
+            if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[1][i].fetch_add(1, Ordering::Relaxed); }
+        }
         drop(cache);
         // This shard had nothing to give (empty, or emptied by the pass): take the room globally instead.
         if local && !evicted && let Some((budget, _)) = &self.shared { budget.make_room(0) }
@@ -1572,28 +1584,55 @@ mod tests {
         std::fs::write(dir.join(name), &bytes).unwrap();
         DiskIndex::<3>::open_in_budget(dir.join(name), 2, budget, floor).unwrap()
     }
-    /// Two tiers (#144): a miss caches the block encoded only; the first hit decodes it from memory without
-    /// promoting; the second keeps it decoded too. The answers are the same at every step.
+    /// D on miss (#144 report): while D is under its cap, a miss keeps the rows it decoded as D too, so the block's
+    /// next hits decode nothing. Once D is full, a miss caches E only, as below.
+    #[test]
+    fn a_miss_keeps_its_decoded_rows_while_d_has_room() {
+        let dir = std::env::temp_dir().join(format!("rdf-d-on-miss-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
+        let index = searchable_in_budget(&dir, "spo", 48, &budget, 0);
+        budget.seal();
+        let first = index.block_shared(3).unwrap();
+        assert!(index.cache.holds_decoded(3), "a miss with D room keeps the rows");
+        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
+        assert_eq!(*index.block_shared(3).unwrap(), *first, "a D hit, no decode");
+        // Fill D to its cap: from then on misses are E only.
+        for b in 0..48 { index.block_shared(b).unwrap(); }
+        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap, "D never passes its cap");
+        let e_only = (0..48).filter(|&b| index.cache.cache_holds(b) && !index.cache.holds_decoded(b)).count();
+        assert!(e_only > 0, "misses past the cap are cached E only");
+        index.clear_cache().unwrap();
+        assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// Two tiers (#144): once D is full, a miss caches the block encoded only; the first hit decodes it from memory
+    /// without promoting; the second keeps it decoded too (demoting D's oldest). The answers are the same at every step.
     #[test]
     fn a_searchable_block_is_cached_encoded_and_promoted_on_its_second_hit() {
         let dir = std::env::temp_dir().join(format!("rdf-two-tier-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
-        let index = searchable_in_budget(&dir, "spo", 8, &budget, 0);
+        let index = searchable_in_budget(&dir, "spo", 48, &budget, 0);
         budget.seal();
         assert!(index.cache.encoded, "a searchable file in a shared budget has two tiers");
-        let first = index.block_shared(3).unwrap();
-        assert!(index.cache.cache_holds(3) && !index.cache.holds_decoded(3), "a miss caches E only");
-        let encoded_bytes = index.cache.used();
+        // Fill D first (D on miss), so the next miss goes to E.
+        let mut b = 0;
+        while budget.decoded.load(Ordering::Relaxed) + BlockCache::<3>::BLOCK_BYTES <= budget.decoded_cap { index.block_shared(b).unwrap(); b += 1; }
+        let id = b;
+        let before = index.cache.used();
+        let first = index.block_shared(id).unwrap();
+        assert!(index.cache.cache_holds(id) && !index.cache.holds_decoded(id), "a miss past D's cap caches E only");
+        let encoded_bytes = index.cache.used() - before;
         assert!(encoded_bytes < BlockCache::<3>::BLOCK_BYTES, "an E entry costs less than a decoded block: {encoded_bytes}");
-        assert_eq!(*index.block_shared(3).unwrap(), *first);
-        assert!(!index.cache.holds_decoded(3), "the first hit decodes without promoting");
-        assert_eq!(*index.block_shared(3).unwrap(), *first);
-        assert!(index.cache.holds_decoded(3), "the second hit promotes");
-        assert_eq!(index.cache.used(), encoded_bytes + BlockCache::<3>::BLOCK_BYTES);
-        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
-        assert_eq!(*index.block_shared(3).unwrap(), *first, "a D hit");
+        assert_eq!(*index.block_shared(id).unwrap(), *first);
+        assert!(!index.cache.holds_decoded(id), "the first hit decodes without promoting");
+        assert_eq!(*index.block_shared(id).unwrap(), *first);
+        assert!(index.cache.holds_decoded(id), "the second hit promotes");
+        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap + BlockCache::<3>::BLOCK_BYTES);
+        assert_eq!(*index.block_shared(id).unwrap(), *first, "a D hit");
         index.clear_cache().unwrap();
         assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1622,8 +1661,10 @@ mod tests {
         // One miss per block caches it encoded; a later lookup outside the memo is an E hit.
         let blocks = enc.blocks.len() as u64;
         for b in 0..blocks { enc.block_shared(b).unwrap(); }
-        assert!(matches!(enc.block_ref(5).unwrap(), BlockRef::Encoded(_)), "an E hit is searched in place");
-        assert!(!enc.cache.holds_decoded(5), "and is neither decoded nor promoted");
+        // D on miss keeps the first blocks decoded until D's cap; pick one cached E only.
+        let e = (0..blocks).find(|&b| enc.cache.cache_holds(b) && !enc.cache.holds_decoded(b)).expect("some block past D's cap");
+        assert!(matches!(enc.block_ref(e).unwrap(), BlockRef::Encoded(_)), "an E hit is searched in place");
+        assert!(!enc.cache.holds_decoded(e), "and is neither decoded nor promoted");
         let mut keys: Vec<Vec<TermId>> = vec![vec![], vec![TermId(1)], vec![TermId(u64::MAX)]];
         for r in rows.iter().step_by(37) {
             for k in 1..=3 {
