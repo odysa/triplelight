@@ -155,7 +155,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// A filter-free BGP evaluated from the single all-unbound row, its rows handed to `fold` morsel by morsel
     /// (`Bgp::eval_order_fold`). `false` if the BGP needs a path the fold does not cover (wide tables, leapfrog, no
     /// planned order, triple terms); then nothing was folded and the caller evaluates it as usual.
-    pub(crate) fn eval_bgp_fold(&self, patterns: &[TriplePattern], fold: &mut dyn FnMut(&[TermId])) -> bool {
+    pub(crate) fn eval_bgp_fold(&self, patterns: &[TriplePattern], order_free: bool, fold: &mut dyn FnMut(&[TermId])) -> bool {
         #[cfg(feature = "rdf-12")]
         if patterns.iter().any(crate::triple_term::has_triple_term) { return false }
         let w = self.vars.len();
@@ -173,7 +173,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
-                order_free: true,
+                order_free,
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
