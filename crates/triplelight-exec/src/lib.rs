@@ -807,7 +807,21 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         {
             let l = self.eval(left, input);
             let given: HashSet<usize> = (0..l.width()).filter(|&i| !l.is_empty() && l.iter().all(|r| r[i] != UNBOUND)).collect();
-            let (early, late) = self.pushed_filters_with(expr, right, &given);
+            let (mut early, mut late) = self.pushed_filters_with(expr, right, &given);
+            // A plain [NOT] EXISTS reads only its variables' bindings: it may run inside the BGP once every one of
+            // them the outer rows can bind (the BGP's or the left side's) is bound, which is what its variable list
+            // below waits for. Other impure conjuncts (RAND, BNODE, …) stay after the join.
+            let mut scope: HashSet<usize> = given.clone();
+            { let mut v = Vec::new(); walk_vars(right, &mut v); scope.extend(v.iter().filter_map(|n| self.vars.get(n).copied())); }
+            late.retain(|c| {
+                let plain_exists = matches!(c, Expression::Exists(_))
+                    || matches!(c, Expression::Not(e) if matches!(e.as_ref(), Expression::Exists(_)));
+                if !plain_exists { return true }
+                let vs: Vec<usize> = expr_vars(c).iter().filter_map(|n| self.vars.get(n).copied()).filter(|i| scope.contains(i)).collect();
+                if vs.is_empty() { return true }
+                early.push((*c, vs));
+                false
+            });
             if !early.is_empty() {
                 let bgp_operator = plan_trace::operator(right, l.len());
                 let mut rows = self.eval_bgp_filtered(patterns, l, &early);
