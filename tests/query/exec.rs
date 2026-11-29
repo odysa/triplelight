@@ -120,7 +120,7 @@ fn union_distinct_group_ask() {
 #[test]
 fn leapfrog_matches_bind_join() {
     let q = "SELECT ?a ?b ?c WHERE { ?a <http://ex/knows> ?b . ?b <http://ex/knows> ?c . ?c <http://ex/knows> ?a }";
-    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { stats: None, wcoj, raw_ids: false, general_group: false, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
+    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { stats: None, wcoj, raw_ids: false, general_group: false, fold_reverse_morsels: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
         QueryResult::Solutions { rows, .. } => { let mut v: Vec<String> = rows.iter().map(|r| format!("{r:?}")).collect(); v.sort(); v }
         _ => unreachable!(),
     };
@@ -1589,8 +1589,12 @@ fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
     // Extra `by` triples on other subjects, so the predicate holds well over twice the input rows.
     for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/by> <http://ex/u{}> .\n", x % 900)) }
     let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    // Statistics and a lowered planner threshold (test hook) give this small store's BGP a planned order, which the
+    // fold needs: without one it declines and nothing is folded.
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
     let run = |q: &str, general_group: bool| -> Vec<String> {
-        let opts = triplelight::exec::Options { general_group, count_pushdown: false, ..Default::default() };
+        // The fold visits its morsels in reverse (test hook): wherever the fold may reorder, the rows really move.
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_reverse_morsels: true, ..Default::default() };
         match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
     };
     let bgp = "?r <http://ex/for> ?p . ?r <http://ex/by> ?u";
