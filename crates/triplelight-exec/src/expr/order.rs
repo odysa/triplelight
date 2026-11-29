@@ -21,12 +21,21 @@ fn key_cmp(a: &Key, b: &Key) -> Ordering {
 /// Top-k with more than one key: a row can be among the first `limit` only if its first key is no later than the
 /// `limit`-th smallest first key, so the later keys are asked only for those rows (for an ORDER BY on a value, then on
 /// an IRI, the IRIs of every other row are never decoded).
-pub(crate) fn order(n: usize, desc: &[bool], limit: Option<usize>, mut key: impl FnMut(usize, usize) -> Option<Term>) -> Vec<usize> {
+pub(crate) fn order(n: usize, desc: &[bool], limit: Option<usize>, key: impl FnMut(usize, usize) -> Option<Term>) -> Vec<usize> {
+    order_prefetched(n, desc, limit, key, |_, _| {})
+}
+
+/// `order`, with `prefetch(k, rows)` called once before key `k` is asked of exactly `rows` (ascending row indices), so
+/// a caller can decode those keys in one batch. Every key is prefetched for all rows, except that top-k with more
+/// than one key prefetches the later keys only for the rows at or above the first-key cutoff.
+pub(crate) fn order_prefetched(n: usize, desc: &[bool], limit: Option<usize>, mut key: impl FnMut(usize, usize) -> Option<Term>,
+                               mut prefetch: impl FnMut(usize, &[usize])) -> Vec<usize> {
     let dir = |k: usize, c: Ordering| if desc[k] { c.reverse() } else { c };
     let mut idx: Vec<usize> = (0..n).collect();
     let mut keys: Vec<Vec<Key>> = vec![Vec::new(); n];
     match limit {
         Some(top) if top > 0 && top < n && desc.len() > 1 => {
+            prefetch(0, &idx);
             let first: Vec<Key> = (0..n).map(|i| key_of(key(i, 0))).collect();
             let first_cmp = |a: &Key, b: &Key| dir(0, key_cmp(a, b));
             let mut by_first = idx.clone();
@@ -34,9 +43,13 @@ pub(crate) fn order(n: usize, desc: &[bool], limit: Option<usize>, mut key: impl
             let bound = first[by_first[top - 1]].clone();
             idx.retain(|&i| first_cmp(&first[i], &bound).is_le());
             for (i, f) in first.into_iter().enumerate() { if idx.binary_search(&i).is_ok() { keys[i].push(f) } }
+            for k in 1..desc.len() { prefetch(k, &idx) }
             for &i in &idx { for k in 1..desc.len() { let v = key_of(key(i, k)); keys[i].push(v) } }
         }
-        _ => for (i, row_keys) in keys.iter_mut().enumerate() { *row_keys = (0..desc.len()).map(|k| key_of(key(i, k))).collect() },
+        _ => {
+            for k in 0..desc.len() { prefetch(k, &idx) }
+            for (i, row_keys) in keys.iter_mut().enumerate() { *row_keys = (0..desc.len()).map(|k| key_of(key(i, k))).collect() }
+        }
     }
     let cmp = |a: &usize, b: &usize| -> Ordering {
         for k in 0..desc.len() {

@@ -47,20 +47,33 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return self.sort_spilled(&keys_by_column, &desc, rows);
         }
         // Column keys decode once per distinct ID. Other expressions are evaluated per row.
-        let mut memo: FastMap<TermId, Option<Term>> = FastMap::default();
+        let memo = std::cell::RefCell::new(FastMap::<TermId, Option<Term>>::default());
         let mut computed = 0usize;
         let mut key_of = |r: &[TermId], (e, column): KeyColumn<'_>| -> Option<Term> {
             computed += 1;
             if computed.is_multiple_of(4096) { self.check() }
             match column {
                 Some(i) if r[i] == UNBOUND => None,
-                Some(i) => memo.entry(r[i]).or_insert_with(|| Some(self.resolve(r[i]))).clone(),
+                Some(i) => memo.borrow_mut().entry(r[i]).or_insert_with(|| Some(self.resolve(r[i]))).clone(),
                 None => self.value(e, r),
             }
         };
         // Sort keys: one decoded term and its cached number per row and key, at most.
         let _keys = self.reserve(keys);
-        let idx = order(rows.len(), &desc, limit, |i, k| key_of(rows.row(i), keys_by_column[k]));
+        // Before key `k` is asked of a set of rows, decode that column's distinct stored IDs among them in one batched,
+        // ID-ordered dictionary call: each dictionary block is visited once, not once per single-ID lookup (#167: a lean
+        // block cache pays a block walk per single-ID lookup). Top-k prefetches later keys only above the cutoff.
+        let prefetch = |k: usize, which: &[usize]| {
+            let Some(c) = keys_by_column[k].1 else { return };
+            let mut m = memo.borrow_mut();
+            let mut ids: Vec<TermId> = which.iter().map(|&i| rows.row(i)[c])
+                .filter(|&id| id != UNBOUND && id.0 >> 60 != 0xe && !m.contains_key(&id)).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            if ids.len() < 2 { return }
+            self.snap.with_terms(&ids, &mut |i, t| { m.insert(ids[i], Some(t.into_owned())); }).unwrap_or_else(|e| storage_failure(e));
+        };
+        let idx = super::order::order_prefetched(rows.len(), &desc, limit, |i, k| key_of(rows.row(i), keys_by_column[k]), prefetch);
         // The rows are put in that order in place: no second table.
         let mut sorted = rows;
         sorted.reorder(idx);
