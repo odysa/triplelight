@@ -177,7 +177,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
-            bgp.eval_order_fold(&pats, &order, unit.clone(), &mut *fold)
+            bgp.eval_order_fold(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, &mut *fold)
         });
         true
     }
