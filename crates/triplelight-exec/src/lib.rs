@@ -1898,3 +1898,79 @@ fn rename_var(t: &TriplePattern, from: &Variable, to: &Variable) -> TriplePatter
     let pp = match &t.predicate { NamedNodePattern::Variable(v) if v == from => NamedNodePattern::Variable(to.clone()), p => p.clone() };
     TriplePattern { subject: tp(&t.subject), predicate: pp, object: tp(&t.object) }
 }
+
+#[cfg(test)]
+mod width_zero_tests {
+    //! Solutions without stored columns (no variables, or every variable projected away) are counted, not stored:
+    //! their multiplicity must survive every operator.
+    use super::*;
+    use crate::bgp::sorted_probe_tests::Triples;
+    use crate::model::TripleBatch;
+    use crate::storage::{Dictionary, StorageError};
+    use triplelight_rdf::{NamedNode, TermRef};
+
+    /// `ex:<name>` has ID `1 + position in NAMES`.
+    const NAMES: [&str; 9] = ["a", "p", "b", "c", "d", "x", "q", "y", "z"];
+
+    /// `Triples` behind a dictionary of `NAMES`.
+    struct Named(Triples);
+    fn store() -> Named { Named(Triples::new(&[[1, 2, 3], [1, 2, 4], [1, 2, 5], [6, 7, 8]])) }
+    fn term(id: TermId) -> Result<Term, StorageError> {
+        let name = (id.0 as usize).checked_sub(1).and_then(|i| NAMES.get(i)).ok_or_else(|| StorageError::other("unknown ID"))?;
+        Ok(NamedNode::new_unchecked(format!("http://example/{name}")).into())
+    }
+    impl Dictionary for Named {
+        fn lookup(&self, t: &Term) -> Result<Option<TermId>, StorageError> {
+            let Term::NamedNode(n) = t else { return Ok(None) };
+            let name = n.as_str().strip_prefix("http://example/");
+            Ok(NAMES.iter().position(|x| Some(*x) == name).map(|i| TermId(i as u64 + 1)))
+        }
+        fn resolve(&self, id: TermId) -> Result<Term, StorageError> { term(id) }
+        fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { f(term(id)?.as_ref()); Ok(()) }
+    }
+    impl Snapshot for Named {
+        fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> { self.0.scan(perm, prefix) }
+        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(perm, prefix) }
+        fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(perm, prefix, target) }
+    }
+
+    const EX: &str = "PREFIX ex: <http://example/> ";
+    fn ask(body: &str) -> bool {
+        match query(&store(), &format!("{EX}{body}")).unwrap() { QueryResult::Boolean(b) => b, r => panic!("not a boolean: {r:?}") }
+    }
+    fn select(body: &str) -> IdSolutions {
+        let opts = Options { raw_ids: true, ..Options::default() };
+        match query_with(&store(), &format!("{EX}{body}"), &opts).unwrap() { QueryResult::Ids(s) => s, r => panic!("not ID solutions: {r:?}") }
+    }
+
+    #[test]
+    fn all_constant_ask() {
+        assert!(ask("ASK { ex:a ex:p ex:b }"));
+        assert!(!ask("ASK { ex:a ex:p ex:z }"));
+        // Three empty solutions, each kept by the ground pattern (or none of them).
+        assert!(ask("ASK { VALUES () { () () () } ex:a ex:p ex:b }"));
+        assert!(!ask("ASK { VALUES () { () () () } ex:a ex:p ex:z }"));
+    }
+
+    #[test]
+    fn width_zero_bags_keep_their_multiplicity() {
+        let s = select("SELECT * { VALUES () { () () () } ex:a ex:p ex:b }");
+        assert_eq!((s.width(), s.len(), s.ids.len()), (0, 3, 0));
+        let s = select("SELECT * { { ex:a ex:p ex:b } UNION { ex:x ex:q ex:y } UNION { ex:a ex:p ex:c } }");
+        assert_eq!((s.width(), s.len()), (0, 3));
+        assert_eq!(select("SELECT * { VALUES () { () () () } } OFFSET 1 LIMIT 5").len(), 2);
+        assert_eq!(select("SELECT DISTINCT * { VALUES () { () () () } }").len(), 1);
+        assert_eq!(select("SELECT * { VALUES () { () () () } FILTER(true) }").len(), 3);
+        assert_eq!(select("SELECT * { VALUES () { () () () } MINUS { ex:a ex:p ex:b } }").len(), 3);
+    }
+
+    #[test]
+    fn select_projecting_away_every_variable() {
+        // The blank node is a hidden variable: three matches are three empty solutions.
+        let s = select("SELECT * { ex:a ex:p [] }");
+        assert_eq!((s.width(), s.len(), s.ids.len()), (0, 3, 0));
+        // An unordered LIMIT over one pattern stops its scan early (`first_matches`) and still counts solutions.
+        assert_eq!(select("SELECT * { ex:a ex:p [] } LIMIT 2").len(), 2);
+        assert!(ask("ASK { ex:a ex:p [] }"));
+    }
+}
