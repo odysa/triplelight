@@ -1040,7 +1040,7 @@ where
     }
     /// Decoded rows of block `id` (scans and slices). An E block in the memo is decoded once and kept decoded there.
     fn block(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
-        match self.block_ref(id)? {
+        match self.block_ref_for(id, true)? {
             BlockRef::Rows(rows) => Ok(rows),
             encoded => {
                 let rows = encoded.rows()?;
@@ -1055,9 +1055,13 @@ where
         }
     }
     /// Block `id` for a seek or a single-row read: decoded, or encoded when the cache holds it encoded only.
-    /// Promotion follows shared-cache lookups only: a memo or cursor-hint hit never reaches `lookup`, so a block one
-    /// thread keeps re-seeking stays encoded there, served at view cost (cheaper per seek than decoded rows).
-    fn block_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
+    /// Seeks never promote (#167 profile): an encoded block is searched in place at view cost, cheaper per seek
+    /// than decoded rows, so decoding it for a seek only spends a decode (and, with D capped, a demotion and
+    /// re-promotion of the same blocks under a large seek working set such as LUBM q9). Scans (`block`) promote.
+    fn block_ref(&self, id: u64) -> io::Result<BlockRef<N>> { self.block_ref_for(id, false) }
+    /// `block_ref`; `scan`: the caller will decode the block anyway, so a promoting E hit keeps the rows (D).
+    /// Promotion follows shared-cache lookups only: a memo or cursor-hint hit never reaches `lookup`.
+    fn block_ref_for(&self, id: u64, scan: bool) -> io::Result<BlockRef<N>> {
         // Per-thread memo of recently used blocks: leapfrog seeks and index nested-loop probes hit the same few
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
         // (mutex waits dominated a disk LUBM-1000 Q2 profile). Blocks are immutable for an index instance, so a
@@ -1068,7 +1072,7 @@ where
             if cache_trace_enabled() && let Some(i) = self.trace_slot { MEMO_HITS.with(|c| c[i].fetch_add(1, Ordering::Relaxed)); }
             return Ok(block);
         }
-        let block = self.block_shared_ref(id)?;
+        let block = self.block_shared_ref(id, scan)?;
         memo.with(|m| {
             let mut m = m.borrow_mut();
             let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); MEMO_SLOTS - 1 });
@@ -1076,12 +1080,13 @@ where
         });
         Ok(block)
     }
-    /// `block_shared` without decoding an E hit, unless the hit promotes it (its second touch keeps it decoded).
-    fn block_shared_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
+    /// `block_shared` without decoding an E hit, unless the hit promotes it on a scan (its second touch keeps it
+    /// decoded).
+    fn block_shared_ref(&self, id: u64, scan: bool) -> io::Result<BlockRef<N>> {
         match self.cache.lookup(id)? {
             Ok(Hit::Rows(rows)) => Ok(BlockRef::Rows(rows)),
             Ok(Hit::Encoded(encoded, promote)) => {
-                if !promote { return Ok(BlockRef::Encoded(encoded)) }
+                if !(promote && scan) { return Ok(BlockRef::Encoded(encoded)) }
                 let rows = Arc::new(timed_read(READ_INDEX, || encoded.decode())?);
                 self.cache.promote(id, &rows)?;
                 Ok(BlockRef::Rows(rows))
@@ -1624,6 +1629,16 @@ mod tests {
         for b in 0..blocks { enc.block_shared(b).unwrap(); }
         assert!(matches!(enc.block_ref(5).unwrap(), BlockRef::Encoded(_)), "an E hit is searched in place");
         assert!(!enc.cache.holds_decoded(5), "and is neither decoded nor promoted");
+        // Seeks never promote, however often they touch a block (#167 profile): block 6 is looked up through the
+        // shared cache many times (memo cleared each time) and stays encoded; a scan of it then promotes it.
+        for _ in 0..4 {
+            <Width<3> as SupportedWidth<3>>::memo().with(|m| m.borrow_mut().iter_mut().for_each(|e| *e = None));
+            assert!(matches!(enc.block_ref(6).unwrap(), BlockRef::Encoded(_)), "a seek is served encoded");
+        }
+        assert!(!enc.cache.holds_decoded(6), "repeated seeks don't promote");
+        <Width<3> as SupportedWidth<3>>::memo().with(|m| m.borrow_mut().iter_mut().for_each(|e| *e = None));
+        enc.block(6).unwrap();
+        assert!(enc.cache.holds_decoded(6), "a scan of a touched block promotes it");
         let mut keys: Vec<Vec<TermId>> = vec![vec![], vec![TermId(1)], vec![TermId(u64::MAX)]];
         for r in rows.iter().step_by(37) {
             for k in 1..=3 {
