@@ -33,7 +33,7 @@ mod views;
 use views::{dataset, Views};
 mod path;
 mod pattern;
-mod range;
+use bgp::range;
 mod expr;
 mod support;
 #[cfg(feature = "rdf-12")]
@@ -149,7 +149,7 @@ pub struct Options<'a> {
     /// products of disconnected parts). Turning it off evaluates them by full enumeration with identical answers;
     /// it exists for ablations and differential checks.
     pub count_pushdown: bool,
-    /// Range-filter pushdown (`range.rs`): a pattern `?s <p> ?d` under FILTER bounds on `?d` with `xsd:date`
+    /// Range-filter pushdown (`bgp/range.rs`): a pattern `?s <p> ?d` under FILTER bounds on `?d` with `xsd:date`
     /// constants scans only the object IDs that can pass them, when the store orders literal IDs by text and `<p>`'s
     /// dates are canonical, the range holds at most 15% of `<p>`'s triples, and the BGP's solution order cannot
     /// reach the answers (no SUM/AVG/MIN/MAX/SAMPLE/GROUP_CONCAT above it, no LIMIT/OFFSET over an ORDER BY that may
@@ -465,7 +465,7 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// CSR adjacencies of single-predicate closures for this query and their policy, including `Options::csr_paths`
     /// (`path.rs`).
     csr: RefCell<path::CsrCache>,
-    /// Range pushdown's per-predicate check (`range.rs`), per query, in front of the snapshot's `object_memo`: the
+    /// Range pushdown's per-predicate check (`bgp/range.rs`), per query, in front of the snapshot's `object_memo`: the
     /// stored-literal objects of a predicate if its literals of that datatype are all canonical, else `None`.
     range_checks: RefCell<HashMap<(TermId, &'static str), Option<std::sync::Arc<[TermId]>>>>,
     /// BGPs (by the address of their pattern list in the query) whose solution order cannot change the answers:

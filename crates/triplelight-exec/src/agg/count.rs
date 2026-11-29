@@ -108,7 +108,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     } else if self.wcoj && pats.len()>=3 && pattern::cyclic(&pats) {
                         ((join.count_leapfrog(&pats,self.variable_order(&pats)), 0), "count-leapfrog")
                     } else {
-                        let order = self.planned_order(&pats,input,&crate::range::Ranges::new());
+                        let order = self.planned_order(&pats,input,&crate::bgp::range::Ranges::new());
                         if let (Some(tr), Some(o)) = (tr.as_mut(), order.as_deref()) { tr.planned(o, None) }
                         let strategy = if order.is_some() { "count-binary-planner" } else { "count-binary-greedy" };
                         ((join.count_binary(&pats,order.as_deref()), 0), strategy)
