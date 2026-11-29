@@ -340,8 +340,15 @@ impl DictionaryCache {
     /// Promoted (decoded) rows a shard keeps at most: half its budget, so lean blocks keep the other half.
     fn promote_cap(&self) -> usize { self.shard_budget / 2 }
 }
-/// Dev counters (#167 screen follow-up, Kaiming e5e3e10a): which lookup paths hit lean blocks. Off unless
-/// `TRIPLELIGHT_DICT_COUNTS=<file>`; then a thread rewrites that file every second with the running totals.
+/// Dev counters (#167 screen follow-up, Kaiming e5e3e10a): which lookup paths hit lean blocks. Compiled in only with
+/// the `dict-counts` feature (Kaiming c6750018, Linus ef1208d6); then, with `TRIPLELIGHT_DICT_COUNTS=<file>`, a thread
+/// rewrites that file every second with the running totals. Without the feature `add` is an empty inline function.
+#[cfg(not(feature = "dict-counts"))]
+mod counts {
+    #[inline(always)]
+    pub(super) fn add(_: usize, _: u64) {}
+}
+#[cfg(feature = "dict-counts")]
 mod counts {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::OnceLock;
