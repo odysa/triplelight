@@ -431,6 +431,8 @@ struct Entry<const N: usize> {
     referenced: AtomicBool,
     /// An E entry hit once since it was cached or demoted: the next hit promotes it.
     touched: AtomicBool,
+    /// The thread that inserted it, which allocated its blocks: an eviction elsewhere hands them back there (#168).
+    home: home_free::Home,
 }
 /// A searchable block's verified bytes and its parsed layout, so a hit decodes without a read, a checksum or a
 /// header parse.
@@ -697,12 +699,35 @@ impl<const N: usize> BlockCache<N> {
     }
     /// Counts `bytes` in (> 0) or out, here and in the shared budget.
     fn charge(&self, bytes: i64) {
+        self.charge_member(bytes);
+        if let Some((budget, _)) = &self.shared { budget.charge(bytes) }
+    }
+    /// `charge` without the shared budget: for blocks leaving the cache, whose budget bytes are returned only when
+    /// they are actually freed (`bury`).
+    fn charge_member(&self, bytes: i64) {
         if bytes >= 0 { self.bytes.fetch_add(bytes as u64, Ordering::Relaxed); } else { self.bytes.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
         // A level for the trace only: kept while tracing (fixed per process), so it costs nothing otherwise.
         if cache_trace_enabled() && let Some(i) = self.trace_slot {
             if bytes >= 0 { RESIDENT[i].fetch_add(bytes as u64, Ordering::Relaxed); } else { RESIDENT[i].fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
         }
-        if let Some((budget, _)) = &self.shared { budget.charge(bytes) }
+    }
+    /// Frees blocks that left the cache (shard lock released), each on the thread that allocated it when that is
+    /// another live thread with room in its mailbox, and returns their bytes to the shared budget once freed.
+    /// Until then they count as used: a miss meanwhile may evict a little more than CLOCK alone would, at most
+    /// `home_free::SLOTS`-many mailboxes of `home_free::CAP` blocks, well under 1% of a 0.5 GiB budget.
+    fn bury(&self, dead: Vec<Entry<N>>) {
+        for e in dead {
+            let budget = |bytes: u64| budget_bytes(&self.shared, bytes);
+            match (e.rows, e.encoded) {
+                (Some(rows), Some(enc)) => {
+                    home_free::release(rows, &e.home, budget(Self::BLOCK_BYTES));
+                    home_free::release(enc, &e.home, budget(e.charged - Self::BLOCK_BYTES));
+                }
+                (Some(rows), None) => home_free::release(rows, &e.home, budget(e.charged)),
+                (None, Some(enc)) => home_free::release(enc, &e.home, budget(e.charged)),
+                (None, None) => if let Some((b, _)) = &self.shared { b.charge(-(e.charged as i64)) },
+            }
+        }
     }
     /// Counts decoded bytes of the two-tier cache in or out of the budget's D tier (already in `charge`).
     fn charge_decoded(&self, bytes: i64) {
@@ -769,6 +794,8 @@ impl<const N: usize> BlockCache<N> {
     fn insert(&self, id: u64, rows: Arc<Vec<[TermId; N]>>, encoded: Option<Encoded<N>>, generation: u64, capacity: usize) -> io::Result<Arc<Vec<[TermId; N]>>> {
         let encoded = encoded.filter(|_| self.encoded);
         let bytes = encoded.as_ref().map_or(Self::BLOCK_BYTES, Encoded::charged);
+        // Blocks this thread allocated and another thread evicted are freed here, by their own thread (#168).
+        home_free::drain();
         let local = self.room(bytes);
         // Declared before the guard, so evicted blocks are freed after the shard lock is released.
         let mut dead = Vec::new();
@@ -786,14 +813,14 @@ impl<const N: usize> BlockCache<N> {
         }
         let evicted = local && self.evict_local(&mut cache, bytes, &mut dead);
         let entry = match encoded {
-            Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
-            None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
+            Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false), home: home_free::here() },
+            None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false), home: home_free::here() },
         };
         cache.entries.insert(id, entry);
         cache.clock.push_back(id);
         self.charge(bytes as i64);
         drop(cache);
-        drop(dead);
+        self.bury(dead);
         // This shard had nothing to give (empty, or emptied by the pass): take the room globally instead.
         if local && !evicted && let Some((budget, _)) = &self.shared { budget.make_room(0) }
         Ok(rows)
@@ -804,7 +831,7 @@ impl<const N: usize> BlockCache<N> {
     fn promote(&self, id: u64, rows: &Arc<Vec<[TermId; N]>>) -> io::Result<()> {
         let Some((budget, _)) = &self.shared else { return Ok(()) };
         // Demoted rows and evicted blocks are freed after the shard lock is released (declared before the guard).
-        let mut demoted: Vec<Arc<Vec<[TermId; N]>>> = Vec::new();
+        let mut demoted: Vec<(Arc<Vec<[TermId; N]>>, home_free::Home)> = Vec::new();
         let mut dead = Vec::new();
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
         let Some(entry) = cache.entries.get_mut(&id) else { return Ok(()) };
@@ -822,10 +849,10 @@ impl<const N: usize> BlockCache<N> {
             let Some(old) = cache.decoded.pop_front() else { break };
             if old == id { cache.decoded.push_back(old); continue }
             if let Some(e) = cache.entries.get_mut(&old) && let Some(rows) = e.rows.take() {
-                demoted.push(rows);
+                demoted.push((rows, e.home.clone()));
                 e.charged -= Self::BLOCK_BYTES;
                 e.touched.store(false, Ordering::Relaxed);
-                self.charge(-(Self::BLOCK_BYTES as i64));
+                self.charge_member(-(Self::BLOCK_BYTES as i64));
                 self.charge_decoded(-(Self::BLOCK_BYTES as i64));
                 if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[2][i].fetch_add(1, Ordering::Relaxed); }
             }
@@ -834,6 +861,11 @@ impl<const N: usize> BlockCache<N> {
         if !budget.fits(0) {
             let local = self.room(0);
             if local { self.evict_local(&mut cache, 0, &mut dead); }
+        }
+        drop(cache);
+        self.bury(dead);
+        for (rows, home) in demoted {
+            home_free::release(rows, &home, budget_bytes(&self.shared, Self::BLOCK_BYTES));
         }
         Ok(())
     }
@@ -846,14 +878,14 @@ impl<const N: usize> BlockCache<N> {
                 bytes += entry.charged;
                 if entry.rows.is_some() && entry.encoded.is_some() { decoded += Self::BLOCK_BYTES }
             }
-            self.charge(-(bytes as i64));
+            self.charge_member(-(bytes as i64));
             self.charge_decoded(-(decoded as i64));
             let entries = std::mem::take(&mut cache.entries);
             cache.clock.clear();
             cache.decoded.clear();
             cache.generation += 1;
             drop(cache);
-            drop(entries);
+            self.bury(entries.into_values().collect());
         }
         Ok(())
     }
@@ -870,7 +902,8 @@ impl<const N: usize> BlockCache<N> {
             return Some(false);
         }
         if let Some(entry) = cache.entries.remove(&old) {
-            self.charge(-(entry.charged as i64));
+            // The budget gets these bytes back when `bury` frees the block.
+            self.charge_member(-(entry.charged as i64));
             if entry.rows.is_some() && entry.encoded.is_some() { self.charge_decoded(-(Self::BLOCK_BYTES as i64)) }
             dead.push(entry);
         }
@@ -888,7 +921,7 @@ impl<const N: usize> ClockMember for BlockCache<N> {
         let before = self.bytes.load(Ordering::Relaxed);
         let stepped = self.step_locked(&mut cache, &mut dead).map(|_| before.saturating_sub(self.bytes.load(Ordering::Relaxed)));
         drop(cache);
-        drop(dead);
+        self.bury(dead);
         stepped
     }
 }
@@ -1420,6 +1453,99 @@ fn read_physical_memory_bytes() -> Option<u64> {
     None
 }
 
+/// `bytes` of `shared`'s budget, to return when a block is freed (`home_free::release`).
+fn budget_bytes(shared: &Option<(Arc<SharedBlockBudget>, u64)>, bytes: u64) -> Option<(Arc<SharedBlockBudget>, u64)> {
+    shared.as_ref().map(|(b, _)| (Arc::clone(b), bytes))
+}
+
+/// Evicted cache blocks are freed on the thread that allocated them (#168). A block decoded by one query thread and
+/// evicted by another was freed by the evictor: with mimalloc that is a cross-thread free, and the #152 profile put
+/// 235 of 236 `mi_free_try_collect_mt` frames on exactly that drop. Each thread has a mailbox; an evictor on another
+/// thread puts the block there, and the owner frees it at its next cache insert, a same-thread free. The mailbox is
+/// bounded (`CAP`), never grows past it (so its buffer is the owner's own allocation), and closes when its thread
+/// exits, draining what it holds; a full or closed mailbox means the evictor frees the block itself, as before.
+/// A block still referenced elsewhere (a thread memo, a cursor hint) is freed wherever that last reference drops.
+mod home_free {
+    use super::SharedBlockBudget;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    /// Blocks a mailbox holds at most.
+    pub(super) const CAP: usize = 8;
+
+    pub(super) struct Mailbox {
+        items: Mutex<Vec<Garbage>>,
+        open: AtomicBool,
+    }
+    /// Where a block goes back to: its allocating thread's mailbox (8 bytes per cache entry).
+    pub(super) type Home = Arc<Mailbox>;
+
+    /// One `Arc` handed over as a raw pointer plus its drop, so the mailbox holds blocks of any width without
+    /// boxing them (a box made by the evictor would itself be freed cross-thread). Dropping it frees the block and
+    /// then returns its bytes to the budget, exactly once.
+    struct Garbage {
+        ptr: *const (),
+        drop_arc: unsafe fn(*const ()),
+        budget: Option<(Arc<SharedBlockBudget>, u64)>,
+    }
+    // SAFETY: built only from `Arc<T>` with `T: Send + Sync` (`release`), so dropping it on any thread is sound.
+    unsafe impl Send for Garbage {}
+    impl Drop for Garbage {
+        fn drop(&mut self) {
+            // SAFETY: `ptr` came from `Arc::<T>::into_raw` in `release`, with `drop_arc` = `drop_raw::<T>`, and is
+            // dropped once.
+            unsafe { (self.drop_arc)(self.ptr) };
+            if let Some((budget, bytes)) = self.budget.take() { budget.charge(-(bytes as i64)) }
+        }
+    }
+    unsafe fn drop_raw<T>(ptr: *const ()) {
+        // SAFETY: see `Garbage::drop`.
+        drop(unsafe { Arc::from_raw(ptr as *const T) })
+    }
+
+    /// The thread's own mailbox; closing it on thread exit frees what it holds.
+    struct Own(Home);
+    impl Drop for Own {
+        fn drop(&mut self) {
+            let mut items = self.0.items.lock().unwrap_or_else(|p| p.into_inner());
+            self.0.open.store(false, Ordering::Release);
+            items.clear();
+        }
+    }
+    thread_local! {
+        static OWN: Own = Own(Arc::new(Mailbox { items: Mutex::new(Vec::with_capacity(CAP)), open: AtomicBool::new(true) }));
+    }
+
+    /// This thread's mailbox, for a block it is caching. A thread already exiting gets a closed one, so blocks it
+    /// cached are freed by whoever evicts them.
+    pub(super) fn here() -> Home {
+        OWN.try_with(|o| Arc::clone(&o.0)).unwrap_or_else(|_| Arc::new(Mailbox { items: Mutex::new(Vec::new()), open: AtomicBool::new(false) }))
+    }
+
+    /// Frees the blocks other threads handed back to this one.
+    pub(super) fn drain() {
+        let _ = OWN.try_with(|o| {
+            let Ok(mut items) = o.0.items.try_lock() else { return };
+            // Popping keeps the buffer (allocated by this thread) for the next round.
+            while items.pop().is_some() {}
+        });
+    }
+
+    /// Drops `block` on `home`'s thread if that is another live thread with room, otherwise here; `budget` bytes go
+    /// back to the shared budget when the block is freed.
+    pub(super) fn release<T: Send + Sync>(block: Arc<T>, home: &Home, budget: Option<(Arc<SharedBlockBudget>, u64)>) {
+        let g = Garbage { ptr: Arc::into_raw(block) as *const (), drop_arc: drop_raw::<T>, budget };
+        let mine = OWN.try_with(|o| Arc::ptr_eq(&o.0, home)).unwrap_or(true);
+        if mine || !home.open.load(Ordering::Acquire) { return }
+        let mut items = home.items.lock().unwrap_or_else(|p| p.into_inner());
+        if home.open.load(Ordering::Acquire) && items.len() < CAP { items.push(g); return }
+        drop(items);
+    }
+
+    #[cfg(test)]
+    pub(super) fn pending(home: &Home) -> usize { home.items.lock().unwrap().len() }
+}
+
 #[cfg(test)]
 mod tests {
     /// The cgroup limit is the tightest `memory.max` on the group or an ancestor (v2), or the v1 memory controller's
@@ -1450,6 +1576,60 @@ mod tests {
         assert_eq!(cgroup_memory_limit("garbage\n", &files(&[])), None);
     }
     use super::*;
+    /// #168: a block another thread evicts goes back to the thread that allocated it, and is freed (and its bytes
+    /// returned to the budget) at that thread's next drain; a full or closed mailbox frees it on the evicting
+    /// thread; a thread that exits frees what its mailbox holds.
+    #[test]
+    fn evicted_blocks_are_freed_on_their_own_thread() {
+        use std::sync::mpsc;
+        struct Probe(Arc<AtomicUsize>);
+        impl Drop for Probe { fn drop(&mut self) { self.0.fetch_add(1, Ordering::SeqCst); } }
+        let cap = home_free::CAP;
+        let budget = SharedBlockBudget::new(1 << 20);
+        budget.charge(100 * (cap as i64 + 2));
+        let freed = Arc::new(AtomicUsize::new(0));
+        let (to_owner, owner_rx) = mpsc::channel::<()>();
+        let (to_test, test_rx) = mpsc::channel::<(home_free::Home, Vec<Arc<Probe>>)>();
+        let f = Arc::clone(&freed);
+        let owner = std::thread::spawn(move || {
+            let home = home_free::here();
+            let blocks: Vec<Arc<Probe>> = (0..cap + 1).map(|_| Arc::new(Probe(Arc::clone(&f)))).collect();
+            to_test.send((Arc::clone(&home), blocks)).unwrap();
+            owner_rx.recv().unwrap();
+            // The evictor filled the mailbox; this thread's drain frees those blocks here.
+            assert_eq!(home_free::pending(&home), cap);
+            home_free::drain();
+            assert_eq!(home_free::pending(&home), 0);
+            owner_rx.recv().unwrap();
+        });
+        let (home, blocks) = test_rx.recv().unwrap();
+        for b in blocks { home_free::release(b, &home, Some((Arc::clone(&budget), 100))) }
+        // CAP went to the owner's mailbox, still charged; the one past CAP was freed here at once.
+        assert_eq!(freed.load(Ordering::SeqCst), 1);
+        assert_eq!(budget.used(), 100 * (cap as u64 + 1));
+        to_owner.send(()).unwrap();
+        while freed.load(Ordering::SeqCst) < cap + 1 { std::thread::yield_now() }
+        while budget.used() > 100 { std::thread::yield_now() }
+        // A block for a thread that has exited is freed by the evictor.
+        to_owner.send(()).unwrap();
+        owner.join().unwrap();
+        home_free::release(Arc::new(Probe(Arc::clone(&freed))), &home, Some((Arc::clone(&budget), 100)));
+        assert_eq!(freed.load(Ordering::SeqCst), cap + 2);
+        assert_eq!(budget.used(), 0);
+        // Blocks still in a mailbox when its thread exits are freed then.
+        let (tx, rx) = mpsc::channel::<home_free::Home>();
+        let (go, wait) = mpsc::channel::<()>();
+        let t = std::thread::spawn(move || { tx.send(home_free::here()).unwrap(); wait.recv().unwrap(); });
+        let home = rx.recv().unwrap();
+        home_free::release(Arc::new(Probe(Arc::clone(&freed))), &home, None);
+        assert_eq!(home_free::pending(&home), 1);
+        go.send(()).unwrap();
+        t.join().unwrap();
+        assert_eq!(freed.load(Ordering::SeqCst), cap + 3);
+        // A block released on its own thread is freed at once.
+        home_free::release(Arc::new(Probe(Arc::clone(&freed))), &home_free::here(), None);
+        assert_eq!(freed.load(Ordering::SeqCst), cap + 4);
+    }
     #[test]
     fn fallible_stream_propagates_errors_and_rejects_wrong_count() {
         let row = [TermId(1), TermId(2), TermId(3)];
