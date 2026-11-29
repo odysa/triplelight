@@ -1574,7 +1574,7 @@ fn fractional_and_integral_decimal_function_results() {
     assert_eq!(result, vec![expected.to_vec()]);
 }
 
-/// A folded GROUP BY (`agg::try_fold_count_group`) may let its join reorder rows (`order_free`, for sort-merge) only
+/// A folded GROUP BY (`agg::try_fold_group`) may let its join reorder rows (`order_free`, for sort-merge) only
 /// when that cannot change the answer: under ORDER BY on the group key, or with nothing above observing order. Under a
 /// LIMIT, or an ORDER BY with ties left (only on the count), it must keep the general path's row order. The data is
 /// large enough for the merge join to apply (>= 4096 input rows, a predicate with more than twice as many triples).
@@ -1609,7 +1609,7 @@ fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
         // An unordered LIMIT over the groups.
         format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 7"),
         // Literal group keys under ORDER BY on the key: the two keys tie (equal values, equal counts), so the fold must be
-        // redone keeping row order (`try_fold_count_group`) for LIMIT 1 to return the general path's row.
+        // redone keeping row order (`try_fold_group`) for LIMIT 1 to return the general path's row.
         "SELECT ?s (COUNT(?r) AS ?n) WHERE { ?r <http://ex/for> ?p . ?r <http://ex/score> ?s } GROUP BY ?s ORDER BY DESC(?n) ?s LIMIT 1".to_string(),
         // No limit: every group, in the general path's order.
         format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
@@ -1621,5 +1621,45 @@ fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
             a.sort(); b.sort();
             assert_eq!(a, b, "{q}");
         }
+    }
+}
+
+/// A folded GROUP BY of any shape the ID hash aggregation covers (`fold_fast_group`: several keys or none; SUM, AVG,
+/// MIN, MAX, SAMPLE, COUNT DISTINCT) gives the general path's answer row for row: the join keeps its row order, so a
+/// double SUM adds in the same order, MIN/MAX/SAMPLE meet ties in the same order, and groups appear in the same order.
+/// The fold's morsels are visited in reverse wherever it may reorder (test hook), so a leak of `order_free` shows.
+#[test]
+fn folded_group_of_any_fast_shape_matches_the_general_path_row_for_row() {
+    let mut data = String::new();
+    let int = "http://www.w3.org/2001/XMLSchema#integer";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    for r in 0..6000 {
+        let (p, u) = (r * 7 % 50, r * 13 % 900);
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{u}> .\n"));
+        // Doubles of very different sizes: their sum depends on the order they are added in.
+        let d = if r % 3 == 0 { "1.0E16".to_string() } else { format!("{}.5E0", r % 11) };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n"));
+        // Distinct terms that MIN/MAX compare equal ("1" and "01"): which one wins depends on row order.
+        let k = if r % 2 == 0 { "1" } else { "01" };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/k> \"{k}\"^^<{int}> .\n"));
+    }
+    for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/by> <http://ex/u{}> .\n", x % 900)) }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_reverse_morsels: true, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let bgp = "?r <http://ex/for> ?p . ?r <http://ex/by> ?u . ?r <http://ex/d> ?d . ?r <http://ex/k> ?k";
+    for q in [
+        format!("SELECT ?p (SUM(?d) AS ?s) (AVG(?d) AS ?a) WHERE {{ {bgp} }} GROUP BY ?p"),
+        format!("SELECT ?p ?u (COUNT(DISTINCT ?r) AS ?n) (MIN(?k) AS ?lo) (MAX(?k) AS ?hi) (SAMPLE(?k) AS ?any) WHERE {{ {bgp} }} GROUP BY ?p ?u"),
+        format!("SELECT (COUNT(*) AS ?n) (SUM(?d) AS ?s) (MIN(?k) AS ?lo) WHERE {{ {bgp} }}"),
+        format!("SELECT ?p (MAX(?k) AS ?hi) (COUNT(?d) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 5"),
+    ] {
+        let general = run(&q, true);
+        assert!(!general.is_empty(), "{q}");
+        assert_eq!(run(&q, false), general, "{q}");
     }
 }
