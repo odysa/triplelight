@@ -134,10 +134,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 &mut numeric_memo,
             );
         };
-        let initial = vec![vec![UNBOUND; width]];
         // A partial star is renumbered locally. Its pattern IDs do not match
         // the full BGP trace, so omit per-pattern residual trace in that case.
-        let residual = match self.planned_order_est(patterns, &initial, ranges, whole_bgp && trace.is_some()) {
+        // The residual starts from one all-unbound row.
+        let residual = match self.planned_order_est(patterns, true, ranges, whole_bgp && trace.is_some()) {
             Some((order, estimates)) => {
                 if let Some(trace) = trace.as_deref_mut().filter(|_| whole_bgp) {
                     trace.planned(&order, estimates);
@@ -151,14 +151,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
-    /// `eval_bgp_slots` for a query with at least one variable, as one flat buffer of rows (`vars.len()` IDs each),
-    /// so a consumer that reads the rows once (`agg::flat`) skips building a `Row` per solution.
+    /// `eval_bgp_slots` for a query with at least one variable: the join's flat buffer of rows (`vars.len()` IDs
+    /// each) is the result table as is.
     pub(crate) fn eval_bgp_flat(
         &self,
         patterns: &[TriplePattern],
-        rows: Vec<Row>,
+        rows: IdTable,
         filters: &[(&Expression, Vec<usize>)],
-    ) -> Vec<TermId> {
+    ) -> IdTable {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
         let mut tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, rows.len()));
         // A constant absent from the dictionary can never match.
@@ -170,12 +170,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             if let Some(tr) = tr {
                 tr.finish("empty", 0)
             }
-            return Vec::new();
+            return IdTable::new(self.vars.len());
         }
         let w = self.vars.len();
-        let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
-        let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
-        let flat: Vec<TermId> = rows.concat();
+        let unbound_start = rows.is_unbound_unit();
+        let ranges = self.object_ranges(patterns, &pats, filters, rows.row(0));
+        let flat: Vec<TermId> = rows.into_flat();
         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
         // values for the whole BGP instead of resolving and parsing them again for every predicate.
         let mut numeric_filter_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
@@ -317,7 +317,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         &mut numeric_filter_memo,
                     )
                 };
-                match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
+                match self.planned_order_est(&pats, unbound_start, &ranges, tr.is_some()) {
                     Some((order, est)) => {
                         if let Some(tr) = tr.as_mut() {
                             tr.planned(&order, est)
@@ -341,6 +341,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if let Some(tr) = tr {
             tr.finish(strategy, out.len() / w)
         }
-        out
+        IdTable::from_flat(w, out.len() / w, out)
     }
 }
