@@ -58,6 +58,18 @@ const SCRATCH: u64 = crate::model::id_tag::SCRATCH << 60;
 
 pub type Row = Vec<TermId>;
 
+/// Row-order requirement inherited from enclosing operators (see `Ctx::row_order`).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum RowOrder {
+    /// Nothing above observes the order of these rows.
+    Free,
+    /// A LIMIT/OFFSET above with no ORDER BY in between: which rows survive may depend on order.
+    Sliced,
+    /// An ORDER BY above sorts on these plain variables (plus possibly other keys): ties among rows equal on all of
+    /// them keep input order.
+    OrderedBy(Vec<usize>),
+}
+
 #[derive(Debug)]
 pub enum QueryResult {
     Solutions { vars: Vec<Variable>, rows: Vec<Vec<Option<Term>>> },
@@ -440,6 +452,9 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// Active graph when it is not `snap`: a named graph inside GRAPH, or the FROM default graph. `None` keeps the
     /// monomorphic fast path for ordinary default-graph queries.
     data: std::cell::Cell<Option<&'a dyn Snapshot>>,
+    /// What an enclosing operator needs of row order (`RowOrder`): a folded GROUP BY may let its join reorder rows
+    /// only when nothing above observes the order, or an ORDER BY above sorts on every group key.
+    row_order: std::cell::RefCell<RowOrder>,
     /// Dataset of a dataset-aware query (`query_dataset_with`); `None` for plain snapshot queries.
     dataset: Option<&'a dyn DatasetView>,
     /// Named graphs of the active dataset (catalog, or the FROM NAMED graphs present in it), ascending.
@@ -535,6 +550,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         Self {
             snap,
             data: std::cell::Cell::new(views.default_graph()),
+            row_order: std::cell::RefCell::new(RowOrder::Free),
             dataset,
             named,
             entailed_named: views.named(),
@@ -888,7 +904,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: IdTable) -> IdTable {
         let limit = self.order_limit.take();
         let alias = self.order_alias(inner, expression, &input);
+        let keys: Vec<usize> = expression.iter().filter_map(|k| match k {
+            OrderExpression::Asc(Expression::Variable(v)) | OrderExpression::Desc(Expression::Variable(v)) => self.vars.get(v.as_str()).copied(),
+            _ => None,
+        }).collect();
+        let prev = self.row_order.replace(RowOrder::OrderedBy(keys));
         let rows = self.eval(inner, input);
+        *self.row_order.borrow_mut() = prev;
         phase::sort(|| self.sort_rows(expression, limit, rows, alias))
     }
 
@@ -979,7 +1001,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 return rows.skip_take(*start, usize::MAX);
             }
         }
+        // Which rows survive the slice can depend on their order; an ORDER BY directly below replaces this.
+        let prev = self.row_order.replace(RowOrder::Sliced);
         let rows = self.eval(inner, input);
+        *self.row_order.borrow_mut() = prev;
         self.order_limit.set(None);
         rows.skip_take(*start, length.unwrap_or(usize::MAX))
     }

@@ -131,24 +131,40 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             _ => return None,
         };
         let (w, key_col, out_col) = (self.vars.len(), self.var(key), self.var(out_var));
-        let mut positions: FastMap<TermId, usize> = FastMap::default();
-        let mut groups: Vec<(TermId, i64)> = Vec::new();
-        let mut held = self.reserve(0);
-        let mut seen = 0usize;
-        let folded = self.eval_bgp_fold(patterns, &mut |rows: &[TermId]| {
-            for row in rows.chunks_exact(w) {
-                if seen.is_multiple_of(4096) { self.check() }
-                seen += 1;
-                let k = row[key_col];
-                let index = *positions.entry(k).or_insert_with(|| {
-                    groups.push((k, 0));
-                    if groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 + 32)) }
-                    groups.len() - 1
-                });
-                groups[index].1 += i64::from(value_col.is_none_or(|c| row[c] != UNBOUND));
-            }
-        });
-        if !folded { return None }
+        // The join may reorder its rows only if that cannot change the answer: nothing above observes the group order,
+        // or an ORDER BY above sorts on the group key. Groups have distinct keys, but distinct literals can compare
+        // equal (`1` and `01`), so under ORDER BY that holds only for IRI and blank-node keys: a fold that meets any
+        // other key is redone keeping the row order. (One key and COUNT only: order-dependent aggregates such as
+        // SAMPLE or GROUP_CONCAT never take this path.)
+        let (order_free, needs_total_keys) = match &*self.row_order.borrow() {
+            crate::RowOrder::Free => (true, false),
+            crate::RowOrder::Sliced => (false, false),
+            crate::RowOrder::OrderedBy(keys) => (keys.contains(&key_col), true),
+        };
+        let run = |order_free: bool| -> Option<Vec<(TermId, i64)>> {
+            let mut positions: FastMap<TermId, usize> = FastMap::default();
+            let mut groups: Vec<(TermId, i64)> = Vec::new();
+            let mut held = self.reserve(0);
+            let mut seen = 0usize;
+            let folded = self.eval_bgp_fold(patterns, order_free, &mut |rows: &[TermId]| {
+                for row in rows.chunks_exact(w) {
+                    if seen.is_multiple_of(4096) { self.check() }
+                    seen += 1;
+                    let k = row[key_col];
+                    let index = *positions.entry(k).or_insert_with(|| {
+                        groups.push((k, 0));
+                        if groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 + 32)) }
+                        groups.len() - 1
+                    });
+                    groups[index].1 += i64::from(value_col.is_none_or(|c| row[c] != UNBOUND));
+                }
+            });
+            folded.then_some(groups)
+        };
+        let mut groups = run(order_free)?;
+        let total_keys = |g: &[(TermId, i64)]| g.iter().all(|&(k, _)| k == UNBOUND
+            || matches!(crate::model::id_tag::of(k), crate::model::id_tag::IRI | crate::model::id_tag::BLANK_NODE));
+        if order_free && needs_total_keys && !total_keys(&groups) { groups = run(false)? }
         let mut terms: FastMap<i64, TermId> = FastMap::default();
         let mut grouped = IdTable::with_capacity(w, groups.len());
         for (k, count) in groups {
