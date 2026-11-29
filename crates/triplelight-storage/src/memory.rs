@@ -207,6 +207,14 @@ impl TermArena {
         self.rdf12 = true;
         self.len += 1;
     }
+    /// Whether every stored triple term's parts are stored terms too, as `MemorySnapshot::intern` guarantees and a
+    /// snapshot read from a file must be checked for.
+    #[cfg(feature = "rdf-12")]
+    fn triples_closed(&self) -> bool {
+        self.triples.values().all(|t| {
+            [t.subject.as_ref().into(), t.predicate.as_ref().into(), t.object.as_ref()].into_iter().all(|part| self.find(part).is_some())
+        })
+    }
     fn get(&self, id: TermId) -> Option<triplelight_rdf::TermRef<'_>> {
         let (kind, value, aux) = self.entry_parts(self.entry(id)?);
         Some(match kind {
@@ -503,9 +511,7 @@ impl MemorySnapshot {
             }
         }
         #[cfg(feature = "rdf-12")]
-        if snapshot.arena.triples.values().any(|t| {
-            [t.subject.as_ref().into(), t.predicate.as_ref().into(), t.object.as_ref()].into_iter().any(|part| snapshot.arena.find(part).is_none())
-        }) {
+        if !snapshot.arena.triples_closed() {
             return Err(bad());
         }
         for index in &mut full {
@@ -554,7 +560,7 @@ impl MemorySnapshot {
         // A triple term's parts are interned first, so each part has a lower ID and resolves on its own.
         #[cfg(feature = "rdf-12")]
         if let triplelight_rdf::TermRef::Triple(t) = term {
-            if let Some(&id) = self.arena.triple_ids.get(t) {
+            if let Some(id) = self.arena.find(term) {
                 return id;
             }
             self.intern(t.subject.as_ref().into());
