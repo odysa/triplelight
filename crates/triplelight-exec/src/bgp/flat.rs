@@ -151,6 +151,35 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
+    /// A filter-free BGP evaluated from the single all-unbound row, its rows handed to `fold` morsel by morsel
+    /// (`Bgp::eval_order_fold`). `false` if the BGP needs a path the fold does not cover (wide tables, leapfrog, no
+    /// planned order, triple terms); then nothing was folded and the caller evaluates it as usual.
+    pub(crate) fn eval_bgp_fold(&self, patterns: &[TriplePattern], fold: &mut dyn FnMut(&[TermId])) -> bool {
+        #[cfg(feature = "rdf-12")]
+        if patterns.iter().any(crate::triple_term::has_triple_term) { return false }
+        let w = self.vars.len();
+        if w == 0 || self.force_wide_tables || self.auto_wide_tables { return false }
+        let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
+        // A constant absent from the dictionary can never match: no rows.
+        if pats.iter().any(|p| p.iter().any(|s| matches!(s, Slot::Const(None)))) { return true }
+        if self.wcoj && pats.len() >= 3 && pats.iter().all(pattern::no_repeated_var) && pattern::cyclic(&pats) { return false }
+        let unit = vec![UNBOUND; w];
+        let ranges = self.object_ranges(patterns, &pats, &[], &unit);
+        let Some((order, _)) = self.planned_order_est(&pats, true, &ranges, false) else { return false };
+        on_data!(self, |g| {
+            let bgp = Bgp {
+                snap: g,
+                w,
+                ranges: (!ranges.is_empty()).then_some(&ranges),
+                sorted_probe: self.sorted_probe,
+                interrupt: self.interrupt,
+                budget: self.budget,
+            };
+            bgp.eval_order_fold(&pats, &order, unit.clone(), &mut *fold)
+        });
+        true
+    }
+
     /// `eval_bgp_slots` for a query with at least one variable: the join's flat buffer of rows (`vars.len()` IDs
     /// each) is the result table as is.
     pub(crate) fn eval_bgp_flat(
