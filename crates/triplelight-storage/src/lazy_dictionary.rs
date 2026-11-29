@@ -147,7 +147,16 @@ struct Entry {
     size: usize,
     pos: usize,
     referenced: bool,
+    /// A lean block promoted by repeated single-ID hits: its decoded rows too (inclusive), and their charge, which is
+    /// part of `size`.
+    promoted: Option<(Arc<Vec<(TermId, Term)>>, usize)>,
+    /// Single-ID (`with_id`) hits on the lean bytes since admission or demotion.
+    single_hits: u8,
 }
+/// Single-ID hits after which a lean block is decoded and kept decoded too (#167 screen: an ORDER BY resolving one ID
+/// per comparison over a few hot blocks paid a walk and a parse per call). Batched `with_ids` hits never promote, so
+/// a wide one-shot output (LUBM q9) stays lean.
+const PROMOTE_AFTER: u8 = 4;
 /// One cache shard. Eviction is scan-resistant: a miss into a full shard is admitted only with probability
 /// 1/`ADMIT_ONE_IN`, and room is made by sampling `EVICTION_SAMPLE` residents and evicting an unreferenced one
 /// (clearing the reference bits it passes). FIFO or LRU miss on every access of a repeated pass larger than the
@@ -166,6 +175,9 @@ struct Cache {
     rng: u64,
     ghost: std::collections::HashSet<(usize, usize)>,
     ghost_order: std::collections::VecDeque<(usize, usize)>,
+    /// Bytes of promoted rows in this shard, capped (`DictionaryCache::promote_cap`); oldest promoted demote first.
+    decoded: usize,
+    promoted_order: std::collections::VecDeque<(usize, usize)>,
 }
 /// The ghost set holds at most this many keys per resident block (and at least `GHOST_MIN`).
 const GHOST_PER_RESIDENT: usize = 2;
@@ -177,7 +189,7 @@ impl Cache {
     fn contains(&self, key: (usize, usize)) -> bool { self.entries.contains_key(&key) }
     fn new(shard: usize) -> Self {
         let seed = (0x9e37_79b9_7f4a_7c15 ^ (shard as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)) | 1;
-        Self { entries: HashMap::new(), keys: Vec::new(), used: 0, seed, rng: seed, ghost: Default::default(), ghost_order: Default::default() }
+        Self { entries: HashMap::new(), keys: Vec::new(), used: 0, seed, rng: seed, ghost: Default::default(), ghost_order: Default::default(), decoded: 0, promoted_order: Default::default() }
     }
     /// xorshift64*: cheap, deterministic, and good enough for sampling and admission coin flips.
     fn next(&mut self) -> u64 {
@@ -191,7 +203,56 @@ impl Cache {
     fn get(&mut self, key: (usize, usize)) -> Option<Block> {
         let entry = self.entries.get_mut(&key)?;
         entry.referenced = true;
+        if let Some((rows, _)) = &entry.promoted { return Some(Block::Rows(Arc::clone(rows))) }
         Some(entry.block.clone())
+    }
+    /// `get` for a single-ID lookup: also counts the hit on a lean block, and says when it should be promoted.
+    fn get_single(&mut self, key: (usize, usize)) -> Option<(Block, bool)> {
+        let entry = self.entries.get_mut(&key)?;
+        entry.referenced = true;
+        if let Some((rows, _)) = &entry.promoted { return Some((Block::Rows(Arc::clone(rows)), false)) }
+        let promote = matches!(entry.block, Block::Lean(_)) && {
+            entry.single_hits = entry.single_hits.saturating_add(1);
+            entry.single_hits == PROMOTE_AFTER
+        };
+        Some((entry.block.clone(), promote))
+    }
+    /// Keeps `rows` (decoded from lean entry `key`, charged `size`) as its decoded copy, then demotes the oldest
+    /// promoted entries while promoted bytes exceed `cap` and evicts while the shard exceeds `budget`. Returns what
+    /// left, for the caller to drop after the lock.
+    fn promote(&mut self, key: (usize, usize), rows: Arc<Vec<(TermId, Term)>>, size: usize, budget: usize, cap: usize) -> io::Result<Vec<Block>> {
+        let mut dropped = Vec::new();
+        let Some(entry) = self.entries.get_mut(&key) else { return Ok(dropped) };
+        if entry.promoted.is_some() || size > cap { return Ok(dropped) }
+        entry.promoted = Some((rows, size));
+        entry.size += size;
+        self.used += size;
+        self.decoded += size;
+        self.promoted_order.push_back(key);
+        let mut passes = self.promoted_order.len();
+        while self.decoded > cap && passes > 0 {
+            passes -= 1;
+            let Some(old) = self.promoted_order.pop_front() else { break };
+            if old == key { self.promoted_order.push_back(old); continue }
+            if let Some(e) = self.entries.get_mut(&old) && let Some((r, n)) = e.promoted.take() {
+                e.size -= n;
+                e.single_hits = 0;
+                self.used -= n;
+                self.decoded -= n;
+                dropped.push(Block::Rows(r));
+            }
+        }
+        while self.used > budget && self.keys.len() > 1 {
+            let old = self.evict_one()?;
+            self.used -= old.size;
+            dropped.push(old.block);
+        }
+        // Stale keys (evicted or demoted entries) are dropped from the queue lazily; keep it bounded.
+        if self.promoted_order.len() > 2 * self.entries.len() + 64 {
+            let entries = &self.entries;
+            self.promoted_order.retain(|k| entries.get(k).is_some_and(|e| e.promoted.is_some()));
+        }
+        Ok(dropped)
     }
     // An inconsistent cache is reported as an I/O error, as before B2, rather than panicking under the shard lock
     // (which would poison it and hide the cause behind "lock poisoned").
@@ -200,7 +261,9 @@ impl Cache {
         if let Some(&moved) = self.keys.get(pos) {
             self.entries.get_mut(&moved).ok_or_else(|| bad("dictionary cache invariant"))?.pos = pos;
         }
-        self.entries.remove(&key).ok_or_else(|| bad("dictionary cache invariant"))
+        let entry = self.entries.remove(&key).ok_or_else(|| bad("dictionary cache invariant"))?;
+        if let Some((_, n)) = &entry.promoted { self.decoded -= n }
+        Ok(entry)
     }
     /// Evicts one block chosen by reference-bit sampling; returns it, so the caller frees it after the lock.
     fn evict_one(&mut self) -> io::Result<Entry> {
@@ -252,7 +315,7 @@ impl Cache {
             evicted.push(old.block);
         }
         self.used += size;
-        self.entries.insert(key, Entry { block, size, pos: self.keys.len(), referenced: false });
+        self.entries.insert(key, Entry { block, size, pos: self.keys.len(), referenced: false, promoted: None, single_hits: 0 });
         self.keys.push(key);
         Ok(evicted)
     }
@@ -263,6 +326,8 @@ impl Cache {
         self.rng = self.seed;
         self.ghost.clear();
         self.ghost_order.clear();
+        self.decoded = 0;
+        self.promoted_order.clear();
     }
 }
 pub(super) struct DictionaryCache {
@@ -270,6 +335,31 @@ pub(super) struct DictionaryCache {
     shard_budget: usize,
     /// Raw `RDFDID04` blocks are cached lean (#167). On unless `TRIPLELIGHT_DICT_LEAN=0`, for A/B runs.
     lean: bool,
+}
+impl DictionaryCache {
+    /// Promoted (decoded) rows a shard keeps at most: half its budget, so lean blocks keep the other half.
+    fn promote_cap(&self) -> usize { self.shard_budget / 2 }
+}
+/// Dev counters (#167 screen follow-up, Kaiming e5e3e10a): which lookup paths hit lean blocks. Off unless
+/// `TRIPLELIGHT_DICT_COUNTS=<file>`; then a thread rewrites that file every second with the running totals.
+mod counts {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::OnceLock;
+    pub(super) const NAMES: [&str; 8] = ["single_calls", "single_lean_walks", "single_promotions", "batch_calls", "batch_ids", "batch_lean_walks", "text_lean_walks", "block_lean_decodes"];
+    static C: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+    static ON: OnceLock<bool> = OnceLock::new();
+    fn on() -> bool {
+        *ON.get_or_init(|| {
+            let Some(path) = std::env::var_os("TRIPLELIGHT_DICT_COUNTS") else { return false };
+            std::thread::spawn(move || loop {
+                let line: Vec<String> = NAMES.iter().zip(&C).map(|(n, c)| format!("{n}={}", c.load(Ordering::Relaxed))).collect();
+                let _ = std::fs::write(&path, line.join(" ") + "\n");
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            });
+            true
+        })
+    }
+    pub(super) fn add(i: usize, n: u64) { if on() { C[i].fetch_add(n, Ordering::Relaxed); } }
 }
 fn lean_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -491,20 +581,34 @@ impl LazyIndex {
         match self.cached(index, trace_slot)? {
             Block::Rows(rows) => Ok(rows),
             // Term and range lookups need the rows: decode from memory (no read, no checksum, already validated).
-            Block::Lean(bytes) => Ok(Arc::new(term_block_codec::decode(&bytes, true, false)?)),
+            Block::Lean(bytes) => { counts::add(7, 1); Ok(Arc::new(term_block_codec::decode(&bytes, true, false)?)) }
         }
     }
     /// The cached block `index`, read, checked and admitted on a miss. A raw block of an `RDFDID04` file is cached
     /// lean when the cache allows it; the miss itself returns the rows it decoded to validate the block.
     fn cached(&self, index: usize, trace_slot: usize) -> io::Result<Block> {
+        self.cached_as(index, trace_slot, false)
+    }
+    /// `cached`, for a single-ID lookup when `single`: such hits count toward promoting a lean block, which is then
+    /// decoded once from memory and kept decoded too (`Cache::promote`).
+    fn cached_as(&self, index: usize, trace_slot: usize, single: bool) -> io::Result<Block> {
         let shard = &self.cache.shards[index % self.cache.shards.len()];
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
         let cache_slot = match self.order {
             Order::Term => 6,
             Order::Id | Order::Unified => 7,
         };
-        if let Some(value) = lock()?.get((cache_slot, index)) {
+        let hit = if single { lock()?.get_single((cache_slot, index)) } else { lock()?.get((cache_slot, index)).map(|b| (b, false)) };
+        if let Some((value, promote)) = hit {
             super::disk_index::trace_dictionary(trace_slot, 0, 1);
+            if let (true, Block::Lean(bytes)) = (promote, &value) {
+                counts::add(2, 1);
+                let rows = Arc::new(term_block_codec::decode(bytes, true, false)?);
+                let size = bytes.len().saturating_add(rows.len() * (8 + 128));
+                let dropped = lock()?.promote((cache_slot, index), Arc::clone(&rows), size, self.cache.shard_budget, self.cache.promote_cap())?;
+                drop(dropped);
+                return Ok(Block::Rows(rows));
+            }
             return Ok(value);
         }
         super::disk_index::trace_dictionary(trace_slot, 1, 1);
@@ -712,6 +816,7 @@ impl LazyIndex {
         let rows = match self.cached(i, 6)? {
             Block::Rows(rows) => rows,
             Block::Lean(bytes) => {
+                counts::add(6, 1);
                 return Ok(term_block_codec::lower_bound_lean(&bytes, text, false)?.filter(|m| m.2).map(|(id, t, _)| (id, t)));
             }
         };
@@ -737,6 +842,7 @@ impl LazyIndex {
         let rows = match self.cached(i, 6)? {
             Block::Rows(rows) => rows,
             Block::Lean(bytes) => {
+                counts::add(6, 1);
                 return term_block_codec::lower_bound_lean(&bytes, text, strict)?
                     .map(|(id, _, _)| Some(id))
                     .ok_or_else(|| bad("invalid dictionary block order"));
@@ -765,6 +871,8 @@ impl LazyIndex {
             }
             requests.push((block, position, id));
         }
+        counts::add(3, 1);
+        counts::add(4, ids.len() as u64);
         // By block, then by ID inside a block: a lean block is answered by one forward walk.
         requests.sort_unstable_by_key(|r| (r.0, r.2.0));
         let mut start = 0;
@@ -786,6 +894,7 @@ impl LazyIndex {
                     }
                 }
                 Block::Lean(bytes) => {
+                    counts::add(5, 1);
                     wanted.clear();
                     wanted.extend(group.iter().map(|r| r.2.0));
                     term_block_codec::find_lean(&bytes, &wanted, &mut |i, term| f(group[i].1, term.as_ref()))?;
@@ -810,9 +919,10 @@ impl LazyIndex {
         if i == self.entries.len() {
             return Err(bad("unknown term ID"));
         }
-        let rows = match self.cached(i, 7)? {
+        counts::add(0, 1);
+        let rows = match self.cached_as(i, 7, true)? {
             Block::Rows(rows) => rows,
-            Block::Lean(bytes) => return term_block_codec::find_lean(&bytes, &[id.0], &mut |_, term| f(term.as_ref())),
+            Block::Lean(bytes) => { counts::add(1, 1); return term_block_codec::find_lean(&bytes, &[id.0], &mut |_, term| f(term.as_ref())) }
         };
         let at = rows.partition_point(|(v, _)| v.0 < id.0);
         let term = &rows
@@ -1320,6 +1430,40 @@ mod tests {
         assert!(lean.with_id(gap, &mut |_| ()).is_err());
         assert!(lean.with_ids(&[TermId(rows[0].0), gap], &mut |_, _| ()).is_err());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn repeated_single_id_hits_promote_a_lean_block_within_its_cap() {
+        let lean = |n: u8| Block::Lean(Arc::from(vec![n; 100].into_boxed_slice()));
+        let rows = || Arc::new(vec![(TermId(1), Term::from(triplelight_rdf::NamedNode::new("urn:x").unwrap()))]);
+        let mut c = Cache::new(1);
+        for i in 0..4 { c.insert_block((7, i), lean(i as u8), 100, 10_000).unwrap(); }
+        // Batched hits never promote; single-ID hits do on the PROMOTE_AFTER-th.
+        for _ in 0..10 { c.get((7, 0)); }
+        for n in 1..=PROMOTE_AFTER {
+            let (b, promote) = c.get_single((7, 0)).unwrap();
+            assert!(matches!(b, Block::Lean(_)));
+            assert_eq!(promote, n == PROMOTE_AFTER);
+        }
+        assert!(c.promote((7, 0), rows(), 1_000, 10_000, 1_500).unwrap().is_empty());
+        assert!(matches!(c.get((7, 0)), Some(Block::Rows(_))), "promoted: hits get the rows");
+        assert_eq!((c.used, c.decoded), (1_400, 1_000));
+        // A second promotion over the cap demotes the oldest one, which must earn promotion again.
+        let dropped = c.promote((7, 1), rows(), 1_000, 10_000, 1_500).unwrap();
+        assert_eq!(dropped.len(), 1);
+        assert!(matches!(c.get((7, 0)), Some(Block::Lean(_))) && matches!(c.get((7, 1)), Some(Block::Rows(_))));
+        assert_eq!((c.used, c.decoded), (1_400, 1_000));
+        assert!(!c.get_single((7, 0)).unwrap().1, "the hit count restarted at demotion");
+        // Promotion that pushes the shard over budget evicts, and eviction returns promoted bytes.
+        let dropped = c.promote((7, 2), rows(), 1_000, 1_500, 2_000).unwrap();
+        assert!(!dropped.is_empty());
+        assert!(c.used <= 1_500);
+        let promoted: usize = c.entries.values().filter_map(|e| e.promoted.as_ref().map(|p| p.1)).sum();
+        assert_eq!(c.decoded, promoted);
+        // A block larger than the cap is not promoted.
+        let before = c.used;
+        assert!(c.promote((7, 3), rows(), 5_000, 100_000, 2_000).unwrap().is_empty());
+        assert_eq!(c.used, before);
     }
 
     #[test]
