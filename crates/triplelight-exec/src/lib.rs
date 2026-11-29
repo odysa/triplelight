@@ -159,6 +159,14 @@ pub struct Options<'a> {
     /// with the former process-global `TRIPLELIGHT_LEGACY_GROUP` environment variable this replaces. Answers are
     /// identical; this exists for differential verification (tests, release checks, benchmark controls).
     pub general_group: bool,
+    /// Test hook: a folded GROUP BY (step 3a) visits its morsels in reverse, so a test can prove that row order is
+    /// kept wherever the answer could see it. Never set in production.
+    #[doc(hidden)]
+    pub fold_reverse_morsels: bool,
+    /// Test hook: plan BGPs from this estimated work instead of `MIN_OPTIMIZER_WORK`, so a small test store can
+    /// reach planner-dependent paths (the folded GROUP BY). Never set in production.
+    #[doc(hidden)]
+    pub plan_min_work: Option<f64>,
     /// Answer eligible aggregates by exact index counts (`try_count_group`: index-range counts, last-level counts,
     /// products of disconnected parts). Turning it off evaluates them by full enumeration with identical answers;
     /// it exists for ablations and differential checks.
@@ -200,7 +208,7 @@ pub struct Options<'a> {
     /// The working-memory budget of this query (`MemoryBudget`); `None` is unbounded.
     pub memory_budget: Option<&'a MemoryBudget>,
 }
-impl Default for Options<'_> { fn default() -> Self { Options { stats: None, wcoj: true, raw_ids: false, general_group: false, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
+impl Default for Options<'_> { fn default() -> Self { Options { stats: None, wcoj: true, raw_ids: false, general_group: false, fold_reverse_morsels: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
 
 /// The entailment regime of a query's graph matching.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -472,6 +480,10 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     wcoj: bool,
     /// `Options::general_group`.
     general_group: bool,
+    /// `Options::fold_reverse_morsels`.
+    fold_reverse_morsels: bool,
+    /// `Options::plan_min_work`.
+    plan_min_work: Option<f64>,
     /// `Options::count_pushdown`.
     count_pushdown: bool,
     /// `Options::range_pushdown`.
@@ -562,6 +574,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             stats: opts.stats.map(|stats| (stats, snap as &dyn Snapshot)),
             wcoj: opts.wcoj,
             general_group: opts.general_group,
+            fold_reverse_morsels: opts.fold_reverse_morsels,
+            plan_min_work: opts.plan_min_work,
             count_pushdown: opts.count_pushdown,
             range_pushdown: opts.range_pushdown,
             numeric_range_pushdown: opts.numeric_range_pushdown,
@@ -1253,7 +1267,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let work = opt::planner::estimated_greedy_work(&tps, stats);
         let gate_ns = elapsed(gate_clock);
         if trace { eprintln!("planner_gate work={work:.3} enabled={}", work >= opt::planner::MIN_OPTIMIZER_WORK); }
-        if work < opt::planner::MIN_OPTIMIZER_WORK {
+        if work < self.plan_min_work.unwrap_or(opt::planner::MIN_OPTIMIZER_WORK) {
             if trace { eprintln!("planning_profile clone_ns=0 prefix_ns=0 search_ns=0 gate_ns={gate_ns} total_ns={}", elapsed(total_clock)); }
             return None;
         }
