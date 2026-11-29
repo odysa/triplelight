@@ -611,6 +611,24 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn extend_seq(&self, pat: &[Slot; 3], rows: &[TermId]) -> Vec<TermId> {
         let w = self.w;
         let mut out = Vec::with_capacity(rows.len());
+        // One input row (a leading scan, e.g. LUBM q6's 7.9M-row type scan): the index count for its prefix is exact,
+        // so size the output once. Growing it by doubling holds old and new buffers together, about 3x the result.
+        if w > 0 && rows.len() == w {
+            let fixed: [Option<TermId>; 3] = std::array::from_fn(|i| match pat[i] {
+                Slot::Const(c) => c,
+                Slot::Var(v) => (rows[v] != UNBOUND).then_some(rows[v]),
+            });
+            let (perm, prefix, n) = choose_perm(&fixed);
+            // Exact only with at least one key bound and no repeated variable (`?x p ?x` matches fewer rows than the
+            // count); capped so a huge count never turns into one giant reservation.
+            let vars: Vec<usize> = pat.iter().filter_map(|s| if let Slot::Var(v) = s { Some(*v) } else { None }).collect();
+            let repeated = vars.iter().enumerate().any(|(i, v)| vars[..i].contains(v));
+            let unknown = pat.iter().any(|s| matches!(s, Slot::Const(None)));
+            if (1..3).contains(&n) && !repeated && !unknown {
+                let want = (self.count(perm, &prefix[..n]) as usize).saturating_mul(w);
+                if want <= 1 << 25 { out.reserve(want) }
+            }
+        }
         for (i, row) in rows.chunks_exact(w.max(1)).enumerate() {
             if i.is_multiple_of(CHECK_ROWS) { self.check() }
             self.probe_row(pat, &row[..w], &mut out)
