@@ -804,6 +804,30 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 return rows;
             }
         }
+        // FILTER over a join whose right group is a BGP evaluated sideways (`eval_op`'s Join): the join's result is
+        // exactly the BGP evaluated from the left solutions, so the conjuncts can be pushed into that BGP, where a
+        // variable the left side binds in every row counts as bound from the start (bi100 q4's NOT EXISTS then
+        // drops products before their offers are joined).
+        if let GraphPattern::Join { left, right } = inner
+            && let GraphPattern::Bgp { patterns } = right.as_ref()
+            && scope_safe(right)
+        {
+            let l = self.eval(left, input);
+            let given: HashSet<usize> = (0..l.width()).filter(|&i| !l.is_empty() && l.iter().all(|r| r[i] != UNBOUND)).collect();
+            let (early, late) = self.pushed_filters_with(expr, right, &given);
+            if !early.is_empty() {
+                let bgp_operator = plan_trace::operator(right, l.len());
+                let mut rows = self.eval_bgp_filtered(patterns, l, &early);
+                bgp_operator.finish(rows.len());
+                if late.is_empty() { return rows }
+                phase::filter(|| rows.retain(|r| late.iter().all(|c| self.ebv(c, r))));
+                return rows;
+            }
+            let mut rows = self.eval(right, l);
+            if let Some(out) = self.exists_batch(expr, &rows) { return out }
+            phase::filter(|| rows.retain(|r| self.ebv(expr, r)));
+            return rows;
+        }
         let mut rows = self.eval(inner, input);
         if let Some(out) = self.exists_batch(expr, &rows) { return out }
         // Numeric comparisons (a HAVING over aggregate results, #121) on numbers, each distinct ID decoded once; a row
@@ -821,7 +845,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// The conjuncts of `expr` over `inner`'s BGP split into those applied inside the BGP (`eval_bgp_filtered`), with
     /// their variables, and those left for after it.
     fn pushed_filters<'e>(&self, expr: &'e Expression, inner: &GraphPattern) -> (Vec<(&'e Expression, Vec<usize>)>, Vec<&'e Expression>) {
-        let bgp_vars: HashSet<usize> = { let mut v = Vec::new(); walk_vars(inner, &mut v); v.iter().filter_map(|n| self.vars.get(n).copied()).collect() };
+        self.pushed_filters_with(expr, inner, &HashSet::new())
+    }
+
+    /// `pushed_filters`, where `given` are variables every input row already binds (a join passing its left
+    /// solutions in): a conjunct over the BGP's variables and those is applied inside the BGP too.
+    fn pushed_filters_with<'e>(&self, expr: &'e Expression, inner: &GraphPattern, given: &HashSet<usize>) -> (Vec<(&'e Expression, Vec<usize>)>, Vec<&'e Expression>) {
+        let mut bgp_vars: HashSet<usize> = { let mut v = Vec::new(); walk_vars(inner, &mut v); v.iter().filter_map(|n| self.vars.get(n).copied()).collect() };
+        bgp_vars.extend(given.iter().copied());
         let (early, late): (Vec<&Expression>, Vec<&Expression>) = conjuncts(expr).into_iter().partition(|c| {
             let vs = expr_vars(c);
             !vs.is_empty() && !impure(c) && vs.iter().all(|n| self.vars.get(n).is_some_and(|i| bgp_vars.contains(i)))
