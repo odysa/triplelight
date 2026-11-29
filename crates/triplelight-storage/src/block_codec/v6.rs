@@ -439,7 +439,7 @@ mod tests {
         let mut v: Vec<[TermId; 3]> = (0..len * 2).map(|_| {
             let p = 1 + rng(seed) % preds;
             let o = (p << 40) + rng(seed) % 4096;
-            let o = if p % 3 == 0 { o | (5u64 << 60) } else { o };
+            let o = if p.is_multiple_of(3) { o | (5u64 << 60) } else { o };
             [TermId(1 << 20 | (rng(seed) % subjects)), TermId(p), TermId(o)]
         }).collect();
         v.sort_unstable(); v.dedup(); v.truncate(len); v
