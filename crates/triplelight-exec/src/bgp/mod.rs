@@ -78,6 +78,8 @@ impl ProjectedBgp {
 
 /// Rows per parallel work unit.
 const MORSEL: usize = 1024;
+/// Rows per morsel when a BGP is folded into an aggregate (`eval_order_fold`): large enough for the merge steps.
+const FOLD_MORSEL: usize = 65_536;
 /// Input rows from which a probe join sorts its rows by the probe key first (`Bgp::sorted_probe`).
 const SORTED_PROBE_MIN_ROWS: usize = 16 * 1024;
 /// Cost of one index probe (a seek plus a short range read) in scanned rows, for choosing between one probe per input
@@ -230,6 +232,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
         }
         rows
+    }
+
+    /// `eval_order` for a BGP with no pushed filters, folded: each step's input is cut into morsels of at most
+    /// `FOLD_MORSEL` rows, each morsel is extended through the remaining steps, and the final rows go to `fold`, then
+    /// are dropped. Peak memory is one morsel's chain of outputs, not the whole join (step 3a). The rows `fold` sees
+    /// are the same bag `eval_order` returns. Filters are excluded because their "already applied" state is per BGP.
+    pub fn eval_order_fold(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, fold: &mut dyn FnMut(&[TermId])) {
+        if rows.is_empty() { return }
+        let bound = self.bound_in_every_row(&rows);
+        self.fold_steps(pats, order, &rows, &bound, fold);
+    }
+
+    fn fold_steps(&self, pats: &[[Slot; 3]], order: &[usize], rows: &[TermId], bound: &HashSet<usize>, fold: &mut dyn FnMut(&[TermId])) {
+        let Some((&pi, rest)) = order.split_first() else { fold(rows); return };
+        let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+        for part in rows.chunks(self.w.max(1) * FOLD_MORSEL) {
+            let mut b = bound.clone();
+            let out = self.join_step(&pats[pi], pi, part, &mut b, &mut none, None);
+            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, fold) }
+        }
     }
 
     pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {

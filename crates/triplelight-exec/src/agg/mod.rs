@@ -118,6 +118,48 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         grouped
     }
 
+    /// GROUP BY one key with one non-DISTINCT COUNT over a filter-free BGP, counted while the BGP is joined morsel
+    /// by morsel (step 3a), so the join's rows are never held together. Same groups, counts and group order as
+    /// `count_one_key` over the evaluated rows. `None` when the shape or the BGP's plan isn't covered.
+    pub(crate) fn try_fold_count_group(&self, inner: &crate::sparql::GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: &IdTable) -> Option<IdTable> {
+        if self.general_group || !input.is_unbound_unit() { return None }
+        let crate::sparql::GraphPattern::Bgp { patterns } = inner else { return None };
+        let ([key], [(out_var, agg)]) = (keys, aggs) else { return None };
+        let value_col = match agg {
+            AggregateExpression::CountSolutions { distinct: false } => None,
+            AggregateExpression::FunctionCall { name: AggregateFunction::Count, expr: Expression::Variable(x), distinct: false } => Some(*self.vars.get(x.as_str())?),
+            _ => return None,
+        };
+        let (w, key_col, out_col) = (self.vars.len(), self.var(key), self.var(out_var));
+        let mut positions: FastMap<TermId, usize> = FastMap::default();
+        let mut groups: Vec<(TermId, i64)> = Vec::new();
+        let mut held = self.reserve(0);
+        let mut seen = 0usize;
+        let folded = self.eval_bgp_fold(patterns, &mut |rows: &[TermId]| {
+            for row in rows.chunks_exact(w) {
+                if seen.is_multiple_of(4096) { self.check() }
+                seen += 1;
+                let k = row[key_col];
+                let index = *positions.entry(k).or_insert_with(|| {
+                    groups.push((k, 0));
+                    if groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 + 32)) }
+                    groups.len() - 1
+                });
+                groups[index].1 += i64::from(value_col.is_none_or(|c| row[c] != UNBOUND));
+            }
+        });
+        if !folded { return None }
+        let mut terms: FastMap<i64, TermId> = FastMap::default();
+        let mut grouped = IdTable::with_capacity(w, groups.len());
+        for (k, count) in groups {
+            let mut out = self.empty_row();
+            out[key_col] = k;
+            out[out_col] = *terms.entry(count).or_insert_with(|| self.intern(&Literal::from(count).into()));
+            grouped.push(&out);
+        }
+        Some(grouped)
+    }
+
     /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
     pub(super) fn try_fast_group(&self, rows: &IdTable, kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
         let mut specs = Vec::with_capacity(aggs.len());

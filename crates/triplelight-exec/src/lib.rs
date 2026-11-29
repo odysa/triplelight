@@ -1020,6 +1020,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: IdTable) -> IdTable {
         if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
+        // A filter-free BGP counts while it joins (step 3a); the flat path below still materializes its BGP.
+        if let Some(rows) = phase::group(|| self.try_fold_count_group(inner, keys, aggs, &input)) { return rows }
         let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
         let rows = self.eval(inner, input);
         phase::group(|| self.group_rows(keys, aggs, rows))
