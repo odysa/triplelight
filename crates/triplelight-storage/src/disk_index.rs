@@ -308,8 +308,9 @@ struct BlockMeta<const N: usize> {
     length: usize,
 }
 struct CacheShard<const N: usize> {
-    /// Block id -> (rows, CLOCK referenced bit). The bit is atomic so hits need only the shard's read lock.
-    entries: HashMap<u64, (Arc<Vec<[TermId; N]>>, AtomicBool)>,
+    /// Block id -> (rows, CLOCK referenced bit, the inserting thread's mailbox). The bit is atomic so hits need only
+    /// the shard's read lock; the mailbox is where an eviction on another thread hands the rows back (#168).
+    entries: HashMap<u64, (Arc<Vec<[TermId; N]>>, AtomicBool, home_free::Home)>,
     clock: VecDeque<u64>,
     /// Bumped by `clear_cache`; a block read from disk is inserted only if no clear happened since its lookup began.
     generation: u64,
@@ -519,9 +520,9 @@ where
             let entries = std::mem::take(&mut cache.entries);
             cache.clock.clear();
             cache.generation += 1;
-            // Freed after the write lock is released (#168).
+            // Freed after the write lock is released, each on its own thread when that thread can take it (#168).
             drop(cache);
-            drop(entries);
+            for (_, (rows, _, home)) in entries { home_free::release(rows, &home) }
         }
         #[cfg(test)]
         if let Some(hook) = CLEAR_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
@@ -563,7 +564,7 @@ where
         // Hit: shared read lock only, so concurrent readers of hot blocks don't serialize.
         let generation = {
             let cache = shard.read().map_err(|_| poisoned())?;
-            if let Some((value, referenced)) = cache.entries.get(&id) {
+            if let Some((value, referenced, _)) = cache.entries.get(&id) {
                 if cache_trace_enabled() && let Some(i) = self.trace_slot {
                     HITS[i].fetch_add(1, Ordering::Relaxed);
                 }
@@ -578,14 +579,16 @@ where
         // Miss: read, verify and decode without holding the lock. Concurrent misses on one block may each read and
         // decode it (first insert wins), so decoded blocks can transiently exceed the nominal cache budget.
         let r = Arc::new(self.read_block(id)?);
+        // Blocks this thread allocated and another thread evicted are freed here, by their own thread (#168).
+        home_free::drain();
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
         // Evicted blocks, freed once the write lock is released (declared before the guard, #168): freeing a block
         // can be the allocator's slow path (a free from another thread than the one that allocated it), and under
         // the write lock it would stall every reader of the shard.
-        let mut dead: Vec<Arc<Vec<[TermId; N]>>> = Vec::new();
+        let mut dead: Vec<(Arc<Vec<[TermId; N]>>, home_free::Home)> = Vec::new();
         let mut cache = shard.write().map_err(|_| poisoned())?;
-        if let Some((value, referenced)) = cache.entries.get(&id) {
+        if let Some((value, referenced, _)) = cache.entries.get(&id) {
             referenced.store(true, Ordering::Relaxed);
             return Ok(Arc::clone(value));
         }
@@ -599,16 +602,16 @@ where
             if entry.1.swap(false, Ordering::Relaxed) {
                 cache.clock.push_back(old);
             } else {
-                if let Some((rows, _)) = cache.entries.remove(&old) { dead.push(rows) }
+                if let Some((rows, _, home)) = cache.entries.remove(&old) { dead.push((rows, home)) }
                 if cache_trace_enabled() && let Some(i) = self.trace_slot {
                     EVICTIONS[i].fetch_add(1, Ordering::Relaxed);
                 }
             }
         }
-        cache.entries.insert(id, (Arc::clone(&r), AtomicBool::new(true)));
+        cache.entries.insert(id, (Arc::clone(&r), AtomicBool::new(true), home_free::here()));
         cache.clock.push_back(id);
         drop(cache);
-        drop(dead);
+        for (rows, home) in dead { home_free::release(rows, &home) }
         Ok(r)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
@@ -887,6 +890,88 @@ fn read_physical_memory_bytes() -> Option<u64> {
     None
 }
 
+/// Evicted cache blocks are freed on the thread that allocated them (#168). A block decoded by one query thread and
+/// evicted by another was freed by the evictor: with mimalloc that is a cross-thread free, and the #152 profile put
+/// 235 of 236 `mi_free_try_collect_mt` frames on exactly that drop. Each thread has a bounded mailbox; an evictor on
+/// another thread puts the block there and the owner frees it at its next cache miss, a same-thread free. A full or
+/// closed mailbox (the owner exited) means the evictor frees the block itself, as before. A block still referenced
+/// elsewhere (a thread memo, a cursor) is freed wherever that last reference drops. main's cache has no shared budget,
+/// so a block waiting in a mailbox is outside the cache's count: at most `CAP` decoded blocks (about 48 KB) per thread.
+mod home_free {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    /// Blocks a mailbox holds at most.
+    pub(super) const CAP: usize = 8;
+
+    pub(super) struct Mailbox {
+        items: Mutex<Vec<Garbage>>,
+        open: AtomicBool,
+    }
+    /// Where a block goes back to: its allocating thread's mailbox (8 bytes per cache entry).
+    pub(super) type Home = Arc<Mailbox>;
+
+    /// One `Arc` handed over as a raw pointer plus its drop, so the mailbox holds blocks of any width without boxing
+    /// them (a box made by the evictor would itself be freed cross-thread).
+    struct Garbage {
+        ptr: *const (),
+        drop_arc: unsafe fn(*const ()),
+    }
+    // SAFETY: built only from `Arc<T>` with `T: Send + Sync` (`release`), so dropping it on any thread is sound.
+    unsafe impl Send for Garbage {}
+    impl Drop for Garbage {
+        fn drop(&mut self) {
+            // SAFETY: `ptr` came from `Arc::<T>::into_raw` in `release`, with `drop_arc` = `drop_raw::<T>`, and is
+            // dropped once.
+            unsafe { (self.drop_arc)(self.ptr) }
+        }
+    }
+    unsafe fn drop_raw<T>(ptr: *const ()) {
+        // SAFETY: see `Garbage::drop`.
+        drop(unsafe { Arc::from_raw(ptr as *const T) })
+    }
+
+    /// The thread's own mailbox; closing it on thread exit frees what it holds.
+    struct Own(Home);
+    impl Drop for Own {
+        fn drop(&mut self) {
+            let mut items = self.0.items.lock().unwrap_or_else(|p| p.into_inner());
+            self.0.open.store(false, Ordering::Release);
+            items.clear();
+        }
+    }
+    thread_local! {
+        static OWN: Own = Own(Arc::new(Mailbox { items: Mutex::new(Vec::with_capacity(CAP)), open: AtomicBool::new(true) }));
+    }
+
+    /// This thread's mailbox, for a block it is caching. A thread already exiting gets a closed one.
+    pub(super) fn here() -> Home {
+        OWN.try_with(|o| Arc::clone(&o.0)).unwrap_or_else(|_| Arc::new(Mailbox { items: Mutex::new(Vec::new()), open: AtomicBool::new(false) }))
+    }
+
+    /// Frees the blocks other threads handed back to this one.
+    pub(super) fn drain() {
+        let _ = OWN.try_with(|o| {
+            let Ok(mut items) = o.0.items.try_lock() else { return };
+            // Popping keeps the buffer (allocated by this thread) for the next round.
+            while items.pop().is_some() {}
+        });
+    }
+
+    /// Drops `block` on `home`'s thread if that is another live thread with room, otherwise here.
+    pub(super) fn release<T: Send + Sync>(block: Arc<T>, home: &Home) {
+        let g = Garbage { ptr: Arc::into_raw(block) as *const (), drop_arc: drop_raw::<T> };
+        let mine = OWN.try_with(|o| Arc::ptr_eq(&o.0, home)).unwrap_or(true);
+        if mine || !home.open.load(Ordering::Acquire) { return }
+        let mut items = home.items.lock().unwrap_or_else(|p| p.into_inner());
+        if home.open.load(Ordering::Acquire) && items.len() < CAP { items.push(g); return }
+        drop(items);
+    }
+
+    #[cfg(test)]
+    pub(super) fn pending(home: &Home) -> usize { home.items.lock().unwrap().len() }
+}
+
 #[cfg(test)]
 mod tests {
     /// The cgroup limit is the tightest `memory.max` on the group or an ancestor (v2), or the v1 memory controller's
@@ -917,6 +1002,52 @@ mod tests {
         assert_eq!(cgroup_memory_limit("garbage\n", &files(&[])), None);
     }
     use super::*;
+
+    /// #168: a block another thread evicts goes back to the thread that allocated it and is freed at that thread's
+    /// next drain; a full or closed mailbox frees it on the evicting thread; a thread that exits frees what its
+    /// mailbox holds; a block released on its own thread is freed at once.
+    #[test]
+    fn evicted_blocks_are_freed_on_their_own_thread() {
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::mpsc;
+        struct Probe(Arc<AtomicUsize>);
+        impl Drop for Probe { fn drop(&mut self) { self.0.fetch_add(1, Ordering::SeqCst); } }
+        let cap = home_free::CAP;
+        let freed = Arc::new(AtomicUsize::new(0));
+        let (to_owner, owner_rx) = mpsc::channel::<()>();
+        let (to_test, test_rx) = mpsc::channel::<(home_free::Home, Vec<Arc<Probe>>)>();
+        let f = Arc::clone(&freed);
+        let owner = std::thread::spawn(move || {
+            let home = home_free::here();
+            let blocks: Vec<Arc<Probe>> = (0..cap + 1).map(|_| Arc::new(Probe(Arc::clone(&f)))).collect();
+            to_test.send((Arc::clone(&home), blocks)).unwrap();
+            owner_rx.recv().unwrap();
+            assert_eq!(home_free::pending(&home), cap);
+            home_free::drain();
+            assert_eq!(home_free::pending(&home), 0);
+            owner_rx.recv().unwrap();
+        });
+        let (home, blocks) = test_rx.recv().unwrap();
+        for b in blocks { home_free::release(b, &home) }
+        assert_eq!(freed.load(Ordering::SeqCst), 1, "the one past CAP is freed here at once");
+        to_owner.send(()).unwrap();
+        while freed.load(Ordering::SeqCst) < cap + 1 { std::thread::yield_now() }
+        to_owner.send(()).unwrap();
+        owner.join().unwrap();
+        home_free::release(Arc::new(Probe(Arc::clone(&freed))), &home);
+        assert_eq!(freed.load(Ordering::SeqCst), cap + 2, "a block for an exited thread is freed by the evictor");
+        let (tx, rx) = mpsc::channel::<home_free::Home>();
+        let (go, wait) = mpsc::channel::<()>();
+        let t = std::thread::spawn(move || { tx.send(home_free::here()).unwrap(); wait.recv().unwrap(); });
+        let home = rx.recv().unwrap();
+        home_free::release(Arc::new(Probe(Arc::clone(&freed))), &home, );
+        assert_eq!(home_free::pending(&home), 1);
+        go.send(()).unwrap();
+        t.join().unwrap();
+        assert_eq!(freed.load(Ordering::SeqCst), cap + 3, "a mailbox is emptied when its thread exits");
+        home_free::release(Arc::new(Probe(Arc::clone(&freed))), &home_free::here());
+        assert_eq!(freed.load(Ordering::SeqCst), cap + 4, "a block released on its own thread is freed at once");
+    }
     #[test]
     fn fallible_stream_propagates_errors_and_rejects_wrong_count() {
         let row = [TermId(1), TermId(2), TermId(3)];
