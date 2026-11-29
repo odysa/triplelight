@@ -24,7 +24,9 @@ use crate::id_hash::{FastMap, FastSet};
 #[derive(Clone, Copy)]
 enum Kind { CountAll { distinct: bool }, Count, Sum, Avg, Min, Max, Sample }
 
-struct Spec { kind: Kind, col: usize, distinct: bool, out: usize }
+/// One aggregate of the ID hash aggregation: its kind, the column it reads, and for a folded SUM/AVG over a
+/// one-variable expression (`fast_specs` with `expressions`), that expression of the column's variable.
+struct Spec<'e> { kind: Kind, col: usize, distinct: bool, out: usize, expr: Option<&'e Expression> }
 
 enum State {
     CountAll(u64, Option<FastSet<Vec<TermId>>>),
@@ -192,7 +194,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// depend on the order rows arrive in, so the answer is `try_fast_group`'s over the evaluated rows. Out of budget
     /// where `group_rows` could spill, it gives up (`None`) and the caller evaluates and spills as usual.
     fn fold_fast_group(&self, patterns: &[crate::sparql::TriplePattern], keys: &[Variable], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
-        let specs = self.fast_specs(aggs)?;
+        let specs = self.fast_specs(aggs, true)?;
         let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
         let w = self.vars.len();
         let grouped = self.in_memory_or_spill(!kidx.is_empty(), || self.fast_group_rows(specs, &kidx, |add| {
@@ -208,12 +210,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// The `Spec` of each aggregate for the ID hash aggregation (`try_fast_group`, `fold_fast_group`); `None` if some
     /// aggregate isn't supported there (an expression other than a plain variable, GROUP_CONCAT, a custom aggregate).
-    fn fast_specs(&self, aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Spec>> {
+    fn fast_specs<'e>(&self, aggs: &'e [(Variable, AggregateExpression)], expressions: bool) -> Option<Vec<Spec<'e>>> {
         let mut specs = Vec::with_capacity(aggs.len());
         for (v, a) in aggs {
             let out = self.var(v);
             specs.push(match a {
-                AggregateExpression::CountSolutions { distinct } => Spec { kind: Kind::CountAll { distinct: *distinct }, col: 0, distinct: *distinct, out },
+                AggregateExpression::CountSolutions { distinct } => Spec { kind: Kind::CountAll { distinct: *distinct }, col: 0, distinct: *distinct, out, expr: None },
                 AggregateExpression::FunctionCall { name, expr: Expression::Variable(x), distinct } => {
                     let col = *self.vars.get(x.as_str())?;
                     let kind = match name {
@@ -225,7 +227,16 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         AggregateFunction::Sample => Kind::Sample,
                         _ => return None,
                     };
-                    Spec { kind, col, distinct: *distinct, out }
+                    Spec { kind, col, distinct: *distinct, out, expr: None }
+                }
+                // SUM/AVG of a pure expression of one variable, e.g. `AVG(xsd:float(xsd:string(?price)))`: its value is
+                // a function of that variable's ID, evaluated once per distinct ID (as `try_parallel_expression_group`).
+                AggregateExpression::FunctionCall { name: name @ (AggregateFunction::Sum | AggregateFunction::Avg), expr, distinct: false }
+                    if expressions && !super::impure(expr) => {
+                    let variables = super::expr_vars(expr);
+                    let [var] = variables.as_slice() else { return None };
+                    let kind = if matches!(name, AggregateFunction::Sum) { Kind::Sum } else { Kind::Avg };
+                    Spec { kind, col: *self.vars.get(var)?, distinct: false, out, expr: Some(expr) }
                 }
                 _ => return None,
             });
@@ -235,8 +246,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
     pub(super) fn try_fast_group(&self, rows: &IdTable, kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
-        let specs = self.fast_specs(aggs)?;
-        if let ([key_col], [Spec { kind, col, distinct: false, out }, aliases @ ..]) =
+        let specs = self.fast_specs(aggs, false)?;
+        if let ([key_col], [Spec { kind, col, distinct: false, out, expr: None }, aliases @ ..]) =
             (kidx, specs.as_slice())
             && aggs[1..].iter().all(|(_, aggregate)| aggregate == &aggs[0].1)
             && let Some(value_col) = match kind {
@@ -264,10 +275,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// The ID hash aggregation of `try_fast_group` over the rows `feed` hands to its callback, in that order; `None`
     /// if `feed` returns `false` (it produced no complete input). A folded BGP feeds its rows as it joins them
     /// (`fold_fast_group`), so the same groups come out without the rows ever being held together.
-    fn fast_group_rows(&self, specs: Vec<Spec>, kidx: &[usize], feed: impl FnOnce(&mut dyn FnMut(&[TermId])) -> bool) -> Option<IdTable> {
+    fn fast_group_rows(&self, specs: Vec<Spec<'_>>, kidx: &[usize], feed: impl FnOnce(&mut dyn FnMut(&[TermId])) -> bool) -> Option<IdTable> {
         let nums: RefCell<FastMap<TermId, Option<Num>>> = RefCell::new(FastMap::default());
         let terms: RefCell<FastMap<TermId, Term>> = RefCell::new(FastMap::default());
         let num = |id: TermId| *nums.borrow_mut().entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
+        // A one-variable expression's numeric value per (aggregate, variable ID); past `MEMO_CAP` IDs it is evaluated
+        // without being remembered. An evaluation error is `None`, and poisons the SUM/AVG as in `aggregate`.
+        let mut expr_nums: Vec<FastMap<TermId, Option<Num>>> = specs.iter().map(|_| FastMap::default()).collect();
         let cmp = |a: TermId, b: TermId| -> Ordering {
             let mut t = terms.borrow_mut();
             let ta = t.entry(a).or_insert_with(|| self.resolve(a)).clone();
@@ -314,6 +328,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     continue;
                 }
                 let id = r[s.col];
+                if let (Some(e), State::Sum(acc, n)) = (s.expr, &mut states[i]) {
+                    let memo = &mut expr_nums[i];
+                    let x = match memo.get(&id) {
+                        Some(&x) => x,
+                        None => {
+                            let x = self.value(e, r).as_ref().and_then(expr::term_num);
+                            if memo.len() < super::MEMO_CAP { memo.insert(id, x); }
+                            x
+                        }
+                    };
+                    *n += 1;
+                    *acc = match (*acc, x) { (Some(a), Some(x)) => expr::num_add(a, x), _ => None };
+                    continue;
+                }
                 if id == UNBOUND {
                     // An unbound value is an evaluation error: it poisons SUM/AVG/MIN/MAX (COUNT and SAMPLE skip it).
                     match (&mut states[i], s.kind) {
