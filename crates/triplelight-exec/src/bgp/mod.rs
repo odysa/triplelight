@@ -6,7 +6,8 @@ mod prefetch;
 use super::{storage_failure, UNBOUND};
 use super::plan_trace::Trace;
 use super::pattern::{vars_of, Slot};
-use super::range::{ObjRange, Ranges};
+pub(crate) mod range;
+use range::{ObjRange, Ranges};
 use crate::model::{Perm, TermId, TripleBatch};
 use crate::storage::Snapshot;
 use rayon::prelude::*;
@@ -150,7 +151,7 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     pub snap: &'a S,
     /// Row width (number of query variables).
     pub w: usize,
-    /// Patterns whose object scan is restricted by a pushed-down range filter (`range.rs`), by (predicate, object
+    /// Patterns whose object scan is restricted by a pushed-down range filter (`bgp/range.rs`), by (predicate, object
     /// variable). Used only when the pattern's subject and object are unbound.
     pub ranges: Option<&'a Ranges>,
     /// Sort-then-probe (`Options::sorted_probe`): see `extend_sorted`.

@@ -1,4 +1,4 @@
-//! Compiled triple patterns: the vocabulary shared by the BGP executor (`bgp.rs`), range-filter pushdown (`range.rs`)
+//! Compiled triple patterns: the vocabulary shared by the BGP executor (`bgp.rs`), range-filter pushdown (`bgp::range`)
 //! and the planners that choose between them. A pattern is `[Slot; 3]` (subject, predicate, object), each slot either
 //! a dictionary constant or a row column.
 use crate::model::TermId;
