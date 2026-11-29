@@ -709,7 +709,12 @@ impl LazyIndex {
         if i == hi {
             return Ok(None);
         }
-        let rows = self.block_traced(i, 6)?;
+        let rows = match self.cached(i, 6)? {
+            Block::Rows(rows) => rows,
+            Block::Lean(bytes) => {
+                return Ok(term_block_codec::lower_bound_lean(&bytes, text, false)?.filter(|m| m.2).map(|(id, t, _)| (id, t)));
+            }
+        };
         let at = rows.partition_point(|(_, t)| t.to_string().as_bytes() < text);
         Ok(rows.get(at).filter(|(_, t)| t.to_string().as_bytes() == text).cloned())
     }
@@ -729,7 +734,14 @@ impl LazyIndex {
         if i == hi {
             return Ok(None);
         }
-        let rows = self.block_traced(i, 6)?;
+        let rows = match self.cached(i, 6)? {
+            Block::Rows(rows) => rows,
+            Block::Lean(bytes) => {
+                return term_block_codec::lower_bound_lean(&bytes, text, strict)?
+                    .map(|(id, _, _)| Some(id))
+                    .ok_or_else(|| bad("invalid dictionary block order"));
+            }
+        };
         let at = rows.partition_point(|(_, t)| below(t.to_string().as_bytes()));
         rows.get(at).map(|(id, _)| Some(*id)).ok_or_else(|| bad("invalid dictionary block order"))
     }
