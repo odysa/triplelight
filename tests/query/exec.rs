@@ -1625,7 +1625,7 @@ fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
 }
 
 /// A folded GROUP BY of any shape the ID hash aggregation covers (`fold_fast_group`: several keys or none; SUM, AVG,
-/// MIN, MAX, SAMPLE, COUNT DISTINCT) gives the general path's answer row for row: the join keeps its row order, so a
+/// MIN, MAX, SAMPLE, COUNT DISTINCT, SUM/AVG of a one-variable expression) gives the general path's answer row for row: the join keeps its row order, so a
 /// double SUM adds in the same order, MIN/MAX/SAMPLE meet ties in the same order, and groups appear in the same order.
 /// The fold's morsels are visited in reverse wherever it may reorder (test hook), so a leak of `order_free` shows.
 #[test]
@@ -1657,6 +1657,9 @@ fn folded_group_of_any_fast_shape_matches_the_general_path_row_for_row() {
         format!("SELECT ?p ?u (COUNT(DISTINCT ?r) AS ?n) (MIN(?k) AS ?lo) (MAX(?k) AS ?hi) (SAMPLE(?k) AS ?any) WHERE {{ {bgp} }} GROUP BY ?p ?u"),
         format!("SELECT (COUNT(*) AS ?n) (SUM(?d) AS ?s) (MIN(?k) AS ?lo) WHERE {{ {bgp} }}"),
         format!("SELECT ?p (MAX(?k) AS ?hi) (COUNT(?d) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 5"),
+        // SUM/AVG of a one-variable expression (BI q4's `AVG(xsd:float(xsd:string(?price)))`), one that is an error
+        // on every row (poisons the group), and one whose type depends on the value.
+        format!("SELECT ?p (AVG(<http://www.w3.org/2001/XMLSchema#float>(STR(?d))) AS ?a) (SUM(STRLEN(STR(?u))) AS ?s) (AVG(?d + \"x\") AS ?bad) WHERE {{ {bgp} }} GROUP BY ?p"),
     ] {
         let general = run(&q, true);
         assert!(!general.is_empty(), "{q}");
