@@ -10,7 +10,7 @@ mod count;
 mod flat;
 mod general;
 mod spilled;
-use super::{expr, Ctx, Row, UNBOUND};
+use super::{expr, Ctx, IdTable, Row, UNBOUND};
 use crate::model::TermId;
 use crate::storage::Snapshot;
 use expr::Num;
@@ -87,7 +87,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// GROUP BY one key with one COUNT(*) (`value_col` `None`) or COUNT(?v), over rows given as ID slices.
-    fn count_one_key<'r>(&self, rows: impl IntoIterator<Item = &'r [TermId]>, key_col: usize, value_col: Option<usize>, out_col: usize) -> Vec<Row> {
+    fn count_one_key<'r>(&self, rows: impl IntoIterator<Item = &'r [TermId]>, key_col: usize, value_col: Option<usize>, out_col: usize) -> IdTable {
         let mut positions = FastMap::default();
         let mut groups: Vec<(TermId, i64)> = Vec::new();
         let bytes_per_group = 64 + 8 + 32;
@@ -108,16 +108,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Self::resize(&mut held, groups.len() as u64 * bytes_per_group);
         // Counts repeat across groups (most are small), so each distinct count becomes a term once.
         let mut terms: FastMap<i64, TermId> = FastMap::default();
-        groups.into_iter().map(|(key, count)| {
+        let mut grouped = IdTable::with_capacity(self.vars.len(), groups.len());
+        for (key, count) in groups {
             let mut out = self.empty_row();
             out[key_col] = key;
             out[out_col] = *terms.entry(count).or_insert_with(|| self.intern(&Literal::from(count).into()));
-            out
-        }).collect()
+            grouped.push(&out);
+        }
+        grouped
     }
 
     /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
-    pub(super) fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
+    pub(super) fn try_fast_group(&self, rows: &IdTable, kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
         let mut specs = Vec::with_capacity(aggs.len());
         for (v, a) in aggs {
             let out = self.var(v);
@@ -148,9 +150,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 _ => None,
             }
         {
-            let mut grouped = self.count_one_key(
-                rows.iter().map(Vec::as_slice), *key_col, value_col, *out,
-            );
+            let mut grouped = self.count_one_key(rows.iter(), *key_col, value_col, *out);
             // The input rows and output slots stay intact when HAVING reuses the projected COUNT.
             if !aliases.is_empty() {
                 for (i, row) in grouped.iter_mut().enumerate() {
@@ -206,7 +206,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
                 if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(r.clone()); } None => *n += 1 }
+                    match set { Some(set) => { set.insert(r.to_vec()); } None => *n += 1 }
                     continue;
                 }
                 let id = r[s.col];
@@ -238,7 +238,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             poisoned.extend(std::iter::repeat_n(false, specs.len()));
         }
         let nspec = specs.len();
-        Some(groups.into_iter().enumerate().map(|(gi, (k, states, _))| {
+        let mut grouped = IdTable::with_capacity(self.vars.len(), groups.len());
+        for (gi, (k, states, _)) in groups.into_iter().enumerate() {
             let mut out = self.empty_row();
             for (i, &ki) in kidx.iter().enumerate() { out[ki] = k[i]; }
             for (si, (s, st)) in specs.iter().zip(states).enumerate() {
@@ -257,7 +258,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 };
                 if let Some(v) = v { out[s.out] = v }
             }
-            out
-        }).collect())
+            grouped.push(&out);
+        }
+        Some(grouped)
     }
 }
