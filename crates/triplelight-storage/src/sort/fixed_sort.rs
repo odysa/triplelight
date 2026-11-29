@@ -29,7 +29,7 @@ fn compare<const W: usize>(a: &[u8; W], b: &[u8; W]) -> Ordering {
 }
 
 /// Reads one record. `Ok(false)` at a clean end of input; a partial record is an error.
-pub(super) fn read_fixed<const W: usize>(input: &mut impl Read, record: &mut [u8; W]) -> io::Result<bool> {
+pub(crate) fn read_fixed<const W: usize>(input: &mut impl Read, record: &mut [u8; W]) -> io::Result<bool> {
     let mut filled = 0;
     while filled < W {
         match input.read(&mut record[filled..]) {
@@ -43,7 +43,7 @@ pub(super) fn read_fixed<const W: usize>(input: &mut impl Read, record: &mut [u8
     Ok(true)
 }
 
-pub(super) struct FixedSort<const W: usize> {
+pub(crate) struct FixedSort<const W: usize> {
     dir: PathBuf,
     pending: Vec<[u8; W]>,
     /// Records per run: the memory budget divided by the record width.
@@ -55,7 +55,7 @@ pub(super) struct FixedSort<const W: usize> {
 impl<const W: usize> FixedSort<W> {
     /// `memory_bytes` bounds a run's records and the merge's read buffers (allocator overhead is additional). Scratch
     /// is a private directory under `parent`, removed on drop.
-    pub(super) fn new(parent: &Path, memory_bytes: usize) -> io::Result<Self> {
+    pub(crate) fn new(parent: &Path, memory_bytes: usize) -> io::Result<Self> {
         let capacity = memory_bytes / W;
         let fan_in = (memory_bytes / (BUF + W)).min(FAN_IN);
         if W == 0 || capacity == 0 || fan_in < 2 {
@@ -77,7 +77,7 @@ impl<const W: usize> FixedSort<W> {
         self.next += 1;
         self.dir.join(format!("run-{n}"))
     }
-    pub(super) fn push(&mut self, record: [u8; W]) -> io::Result<()> {
+    pub(crate) fn push(&mut self, record: [u8; W]) -> io::Result<()> {
         if self.pending.len() == self.capacity { self.flush()? }
         if self.pending.capacity() == 0 { self.pending.reserve_exact(self.capacity) }
         self.pending.push(record);
@@ -97,7 +97,7 @@ impl<const W: usize> FixedSort<W> {
     }
     /// Sorts everything pushed and returns a private scratch file of the records in order, valid until this sorter is
     /// dropped.
-    pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
+    pub(crate) fn finish(&mut self) -> io::Result<PathBuf> {
         self.flush()?;
         if self.runs.is_empty() {
             let path = self.path();
@@ -150,7 +150,7 @@ fn merge<const W: usize>(paths: &[PathBuf], dest: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::external_sort::{ExternalSort, read_record};
+    use crate::sort::external_sort::{ExternalSort, read_record};
 
     /// `run` records per run (to force many runs and merge rounds in a small test), at a 1 MiB budget otherwise.
     fn sorted_by_fixed<const W: usize>(records: &[[u8; W]], run: Option<usize>) -> Vec<[u8; W]> {

@@ -17,25 +17,15 @@ mod memory;
 pub use memory::MemorySnapshot;
 
 #[cfg(unix)]
-pub mod disk_index;
+mod index;
+#[cfg(unix)]
+pub use index::disk_index;
 
 #[cfg(unix)]
-mod base_format;
+mod sort;
 
 #[cfg(unix)]
-mod block_codec;
-
-#[cfg(unix)]
-mod term_block_codec;
-
-#[cfg(unix)]
-mod lazy_dictionary;
-
-#[cfg(unix)]
-mod external_sort;
-
-#[cfg(unix)]
-mod fixed_sort;
+mod dictionary;
 
 #[cfg(unix)]
 pub mod external_build;
@@ -43,13 +33,11 @@ pub mod external_build;
 mod external_build_tests;
 
 #[cfg(unix)]
-mod derived_order;
-#[cfg(unix)]
-pub use derived_order::trace as derived_trace;
+pub use disk_snapshot::derived_order::trace as derived_trace;
 
 #[cfg(unix)]
 mod disk_snapshot;
 #[cfg(unix)]
-pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};
+pub use index::base_format::{ALL_ORDERS, REQUIRED_ORDERS};
 #[cfg(unix)]
 pub use disk_snapshot::{DiskBase, DiskGraph, DiskSnapshot, build_disk_snapshot, build_disk_snapshot_with_workers, write_disk_dataset, write_disk_snapshot};

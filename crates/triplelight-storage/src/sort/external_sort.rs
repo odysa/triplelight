@@ -15,7 +15,7 @@ fn bad(msg: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg)
 }
 
-pub(super) struct ExternalSort {
+pub(crate) struct ExternalSort {
     dir: PathBuf,
     pending: Vec<Vec<u8>>,
     used: usize,
@@ -32,7 +32,7 @@ pub(super) struct ExternalSort {
 impl ExternalSort {
     /// `memory_bytes` bounds run payloads and merge heads (file buffers and
     /// allocator overhead are additional). Scratch is private and removed on drop.
-    pub(super) fn new(parent: &Path, memory_bytes: usize, max_record: usize) -> io::Result<Self> {
+    pub(crate) fn new(parent: &Path, memory_bytes: usize, max_record: usize) -> io::Result<Self> {
         if max_record == 0 || max_record > u32::MAX as usize {
             return Err(bad("invalid maximum record size"));
         }
@@ -66,7 +66,7 @@ impl ExternalSort {
         })
     }
     /// Private scratch directory shared with the consumer of the sorted stream.
-    pub(super) fn scratch_dir(&self) -> &Path {
+    pub(crate) fn scratch_dir(&self) -> &Path {
         &self.dir
     }
 
@@ -75,7 +75,7 @@ impl ExternalSort {
         self.next += 1;
         self.dir.join(format!("run-{n}"))
     }
-    pub(super) fn push(&mut self, record: Vec<u8>) -> io::Result<()> {
+    pub(crate) fn push(&mut self, record: Vec<u8>) -> io::Result<()> {
         if record.len() > self.max_record {
             return Err(bad("sort record exceeds configured maximum"));
         }
@@ -120,7 +120,7 @@ impl ExternalSort {
     /// Adopt sorted files from other private sorters on the same filesystem.
     /// Each successful rename transfers cleanup ownership to this sorter.
     /// `observed_max` is the largest record in those files (their sorter's `observed_max()`).
-    pub(super) fn import_sorted(&mut self, paths: &[PathBuf], observed_max: usize) -> io::Result<()> {
+    pub(crate) fn import_sorted(&mut self, paths: &[PathBuf], observed_max: usize) -> io::Result<()> {
         if !self.pending.is_empty() || !self.runs.is_empty() { return Err(bad("import requires an empty sorter")); }
         for source in paths {
             let path = self.path();
@@ -130,7 +130,7 @@ impl ExternalSort {
         self.observed_max = self.observed_max.max(observed_max);
         Ok(())
     }
-    pub(super) fn observed_max(&self) -> usize {
+    pub(crate) fn observed_max(&self) -> usize {
         self.observed_max
     }
     /// Merge width: heads are sized for the largest record actually seen, never narrower than the construction-time
@@ -167,7 +167,7 @@ impl ExternalSort {
         }
         Ok(())
     }
-    pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
+    pub(crate) fn finish(&mut self) -> io::Result<PathBuf> {
         self.flush()?;
         if self.runs.is_empty() {
             let path = self.path();
@@ -179,7 +179,7 @@ impl ExternalSort {
     }
     /// Like `finish`, but the last merge is not written out: the returned stream yields the sorted records straight
     /// from at most one merge width of runs. The stream borrows the sorter, so the scratch directory outlives it.
-    pub(super) fn finish_stream(&mut self) -> io::Result<SortedStream<'_>> {
+    pub(crate) fn finish_stream(&mut self) -> io::Result<SortedStream<'_>> {
         self.flush()?;
         let width = self.merge_width();
         self.reduce_runs(width)?;
@@ -200,13 +200,13 @@ impl ExternalSort {
 }
 /// Sorted records read lazily from the final runs. Records equal as bytes are indistinguishable, so the order is the
 /// same as that of the file `finish` would write.
-pub(super) struct SortedStream<'a> {
+pub(crate) struct SortedStream<'a> {
     sort: &'a mut ExternalSort,
     readers: Vec<BufReader<File>>,
     heap: BinaryHeap<Reverse<(Vec<u8>, usize)>>,
 }
 impl SortedStream<'_> {
-    pub(super) fn next_record(&mut self) -> io::Result<Option<Vec<u8>>> {
+    pub(crate) fn next_record(&mut self) -> io::Result<Option<Vec<u8>>> {
         let Some(Reverse((record, i))) = self.heap.pop() else { return Ok(None) };
         if let Some(next) = read_record(&mut self.readers[i], self.sort.max_record)? {
             self.heap.push(Reverse((next, i)));
@@ -214,7 +214,7 @@ impl SortedStream<'_> {
         Ok(Some(record))
     }
     /// Remove the run files once the stream has been fully consumed.
-    pub(super) fn discard(self) -> io::Result<()> {
+    pub(crate) fn discard(self) -> io::Result<()> {
         let SortedStream { sort, readers, .. } = self;
         drop(readers);
         for path in std::mem::take(&mut sort.runs) {
@@ -233,7 +233,7 @@ fn write_record(out: &mut impl Write, record: &[u8]) -> io::Result<()> {
     out.write_all(&n.to_le_bytes())?;
     out.write_all(record)
 }
-pub(super) fn read_record(input: &mut impl Read, max: usize) -> io::Result<Option<Vec<u8>>> {
+pub(crate) fn read_record(input: &mut impl Read, max: usize) -> io::Result<Option<Vec<u8>>> {
     let mut head = [0u8; 4];
     loop {
         match input.read(&mut head[..1]) {

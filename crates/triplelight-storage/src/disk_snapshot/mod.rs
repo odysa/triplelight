@@ -2,7 +2,8 @@
 //! Snapshot files must remain immutable while open.
 mod text_index;
 
-use super::disk_index::{DiskIndex, write_index};
+pub(crate) mod derived_order;
+use crate::index::disk_index::{DiskIndex, write_index};
 use super::{Dictionary, MemorySnapshot, Snapshot, StorageError};
 use crate::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::Term;
@@ -12,7 +13,7 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::Path;
 
-use super::base_format::{ALL_ORDERS, CATALOG_FILE, FILES, QUAD_FILES, REQUIRED_ORDERS};
+use crate::index::base_format::{ALL_ORDERS, CATALOG_FILE, FILES, QUAD_FILES, REQUIRED_ORDERS};
 fn bad(s: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, s)
 }
@@ -200,11 +201,11 @@ enum DictionaryBackend {
         reverse: HashMap<TermId, Term>,
     },
     Lazy {
-        by_term: super::lazy_dictionary::LazyIndex,
-        by_id: super::lazy_dictionary::LazyIndex,
+        by_term: crate::dictionary::lazy_dictionary::LazyIndex,
+        by_id: crate::dictionary::lazy_dictionary::LazyIndex,
     },
     /// One file in ID order serving both lookups (manifest `RDFSNAP4`).
-    Unified(super::lazy_dictionary::LazyIndex),
+    Unified(crate::dictionary::lazy_dictionary::LazyIndex),
 }
 pub struct DiskSnapshot {
     /// The base directory: derived-order regrouping spills large groups into scratch here (on the store's device,
@@ -219,7 +220,7 @@ pub struct DiskSnapshot {
     /// Named graphs (`RDFSNAP5` only): the six graph-first quad orders and the catalog `(graph ID, triples)`,
     /// ascending by ID.
     named: Option<NamedBase>,
-    seek_memo: super::derived_order::SeekMemo,
+    seek_memo: derived_order::SeekMemo,
     /// `Snapshot::object_memo`: a base never changes, so the memo lives as long as it.
     object_memo: triplelight_core::storage::ObjectMemo,
     /// The base holds an RDF 1.2 term (manifest `RDFSNAP7`).
@@ -229,7 +230,7 @@ pub struct DiskSnapshot {
     triple_terms: Option<DiskIndex<4>>,
 }
 /// File name of the triple-term parts table of an `RDFSNAP7` base.
-use super::base_format::TRIPLE_TERMS_FILE;
+use crate::index::base_format::TRIPLE_TERMS_FILE;
 struct NamedBase {
     /// The graph-first quad orders, in `Perm::ALL` order of their triple part; `None` as for `indexes`.
     quads: Vec<Option<DiskIndex<4>>>,
@@ -241,7 +242,7 @@ impl DiskSnapshot {
         let dir = dir.as_ref();
         fs::create_dir(dir)?;
         write_dictionary(source, &dir.join(FILES[0]))?;
-        let (term_identity, id_identity) = super::lazy_dictionary::convert_legacy(dir)?;
+        let (term_identity, id_identity) = crate::dictionary::lazy_dictionary::convert_legacy(dir)?;
         let mut identities = vec![term_identity, id_identity];
         for (i, name) in FILES[1..].iter().enumerate() {
             let file = File::create(dir.join(name))?;
@@ -329,14 +330,14 @@ impl DiskSnapshot {
         }
         let manifest_sha = manifest.hash.finalize().into();
         let (dictionary, index_offset) = if version >= 4 {
-            use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order, UNIFIED_FILE};
+            use crate::dictionary::lazy_dictionary::{DictionaryCache, LazyIndex, Order, UNIFIED_FILE};
             let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, DictionaryCache::with_shares(shares))?;
             if unified.identity() != expected[0] {
                 return Err(bad("dictionary directory checksum mismatch"));
             }
             (DictionaryBackend::Unified(unified), 1)
         } else if version == 3 {
-            use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order};
+            use crate::dictionary::lazy_dictionary::{DictionaryCache, LazyIndex, Order};
             let cache = DictionaryCache::new();
             let by_term = LazyIndex::open_shared(&dir.join("dictionary.term"), Order::Term, std::sync::Arc::clone(&cache))?;
             let by_id = LazyIndex::open_shared(&dir.join("dictionary.id"), Order::Id, cache)?;
@@ -691,7 +692,7 @@ impl Snapshot for DiskSnapshot {
     }
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> { Some(&self.object_memo) }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
-        super::derived_order::scan(self, perm, prefix)
+        derived_order::scan(self, perm, prefix)
     }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_> {
         let index = self.index(Perm::Spo);
@@ -726,9 +727,9 @@ impl Snapshot for DiskSnapshot {
         let kept = match perm { Perm::Spo | Perm::Sop => Perm::Spo, Perm::Pso | Perm::Pos => Perm::Pso, Perm::Osp | Perm::Ops => Perm::Osp };
         self.index(kept).first_keys()
     }
-    fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { super::derived_order::count(self, perm, prefix) }
+    fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { derived_order::count(self, perm, prefix) }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
-        super::derived_order::seek(self, perm, prefix, target)
+        derived_order::seek(self, perm, prefix, target)
     }
     /// A kept order resumes each search from the previous probe's block; a derived order answers as `count` / `seek`.
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
@@ -744,14 +745,14 @@ impl triplelight_core::storage::Probe for Derived<'_> {
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }
-impl triplelight_core::storage::Probe for super::disk_index::Cursor<'_, 3> {
-    fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { super::disk_index::Cursor::count(self, prefix) }
+impl triplelight_core::storage::Probe for crate::index::disk_index::Cursor<'_, 3> {
+    fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { crate::index::disk_index::Cursor::count(self, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.seek_value(prefix, target) }
 }
-impl super::derived_order::KeptOrders for DiskSnapshot {
+impl derived_order::KeptOrders for DiskSnapshot {
     fn scratch_dir(&self) -> &std::path::Path { &self.dir }
     fn has(&self, perm: Perm) -> bool { self.kept(perm).is_some() }
-    fn seek_memo(&self) -> &super::derived_order::SeekMemo { &self.seek_memo }
+    fn seek_memo(&self) -> &derived_order::SeekMemo { &self.seek_memo }
     fn scan_kept<'a>(
         &'a self,
         perm: Perm,
@@ -805,7 +806,7 @@ fn scan_positions(index: &DiskIndex, range: std::ops::Range<u64>) -> Box<dyn Ite
 pub struct DiskGraph {
     snap: std::sync::Arc<DiskSnapshot>,
     g: TermId,
-    seek_memo: super::derived_order::SeekMemo,
+    seek_memo: derived_order::SeekMemo,
 }
 impl DiskGraph {
     fn kept(&self, perm: Perm) -> Option<&DiskIndex<4>> {
@@ -832,17 +833,17 @@ impl Dictionary for DiskGraph {
 }
 impl Snapshot for DiskGraph {
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
-        super::derived_order::scan(self, perm, prefix)
+        derived_order::scan(self, perm, prefix)
     }
-    fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { super::derived_order::count(self, perm, prefix) }
+    fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { derived_order::count(self, perm, prefix) }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
-        super::derived_order::seek(self, perm, prefix, target)
+        derived_order::seek(self, perm, prefix, target)
     }
 }
-impl super::derived_order::KeptOrders for DiskGraph {
+impl derived_order::KeptOrders for DiskGraph {
     fn scratch_dir(&self) -> &std::path::Path { &self.snap.dir }
     fn has(&self, perm: Perm) -> bool { self.kept(perm).is_some() }
-    fn seek_memo(&self) -> &super::derived_order::SeekMemo { &self.seek_memo }
+    fn seek_memo(&self) -> &derived_order::SeekMemo { &self.seek_memo }
     fn scan_kept<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         let index = self.index(perm);
         match index.range(&self.key(prefix)) {
@@ -954,9 +955,9 @@ mod tests {
         let _ = fs::remove_dir_all(&parent);
         fs::create_dir(&parent).unwrap();
         let (older, current) = (parent.join("older"), parent.join("current"));
-        super::super::disk_index::write_older_format_on_this_thread(true);
+        crate::index::disk_index::write_older_format_on_this_thread(true);
         let written = write_disk_snapshot(&older, &source);
-        super::super::disk_index::write_older_format_on_this_thread(false);
+        crate::index::disk_index::write_older_format_on_this_thread(false);
         written.unwrap();
         write_disk_snapshot(&current, &source).unwrap();
         assert_eq!(&fs::read(older.join("spo")).unwrap()[..8], b"RDFIDX03");
@@ -1047,7 +1048,7 @@ mod tests {
         }
         // Cache shares follow the kept files: 3 + 6 + 6 = 15 for the six-order dataset base, 3 + 4 + 4 = 11 for the
         // four-order one, so each kept index of the smaller base gets a larger share.
-        let capacity = |shares: usize| (crate::disk_index::cache_budget_mb() * 1024 * 1024 / (shares * 16 * 256 * 24)).max(1);
+        let capacity = |shares: usize| (crate::index::disk_index::cache_budget_mb() * 1024 * 1024 / (shares * 16 * 256 * 24)).max(1);
         assert_eq!(full.index(Perm::Spo).shard_capacity(), capacity(15));
         assert_eq!(derived.index(Perm::Spo).shard_capacity(), capacity(11));
         let rows = |view: &dyn Snapshot, perm: Perm, prefix: &[TermId]| -> Vec<[TermId; 3]> {
@@ -1087,14 +1088,14 @@ mod tests {
         let scratch = parent.join("spill");
         fs::create_dir(&scratch).unwrap();
         for limit in [1usize, 7, 300] {
-            crate::derived_order::spill_on_this_thread(Some(limit), Some(scratch.clone()));
+            derived_order::spill_on_this_thread(Some(limit), Some(scratch.clone()));
             check(&*full, &*derived, &format!("spill above {limit}"));
             assert_eq!(fs::read_dir(&scratch).unwrap().count(), 0, "scratch left after spill above {limit}");
         }
         {
             // Dropped after one batch, mid-way through a spilled group (the 5,000-row `sink` group): its scratch goes
             // with it.
-            crate::derived_order::spill_on_this_thread(Some(1), Some(scratch.clone()));
+            derived_order::spill_on_this_thread(Some(1), Some(scratch.clone()));
             let sink = derived.lookup(&iri("sink").into()).unwrap().unwrap();
             let g1 = derived.graph_view(derived.lookup(&iri("g1").into()).unwrap().unwrap()).unwrap();
             let mut it = g1.scan(Perm::Ops, &[sink]);
@@ -1104,13 +1105,13 @@ mod tests {
         assert_eq!(fs::read_dir(&scratch).unwrap().count(), 0, "scratch left after an abandoned scan");
         // Without an override, a base opened on its own (no CURRENT beside it) spills to the fallback, and the base
         // directory itself is never written to.
-        crate::derived_order::spill_on_this_thread(Some(1), None);
+        derived_order::spill_on_this_thread(Some(1), None);
         let before: Vec<_> = fs::read_dir(&four).unwrap().map(|e| e.unwrap().file_name()).collect();
         check(&*full, &*derived, "spill above 1, default location");
         let after: Vec<_> = fs::read_dir(&four).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert_eq!(after, before, "the base directory is left as it was");
         derived.verify().unwrap();
-        crate::derived_order::spill_on_this_thread(None, None);
+        derived_order::spill_on_this_thread(None, None);
         for g in full.graph_names() {
             let (f, d) = (full.graph_view(g).unwrap(), derived.graph_view(g).unwrap());
             if rows(&f, Perm::Spo, &[]).len() > 4096 { check(&f, &d, "g1") }
@@ -1233,7 +1234,7 @@ mod tests {
         rows.sort();
         rows.dedup();
         let mut out = Vec::new();
-        crate::disk_index::write_index(&mut out, rows.into_iter()).unwrap();
+        crate::index::disk_index::write_index(&mut out, rows.into_iter()).unwrap();
         fs::write(dir.join("gpos"), &out).unwrap();
         // Keep the manifest's identity in step, so only verify can notice.
         let mut manifest = fs::read(dir.join("MANIFEST")).unwrap();
@@ -1525,7 +1526,7 @@ mod tests {
     fn verify_rejects_a_term_index_that_disagrees_with_the_id_index() {
         let dir = std::env::temp_dir().join(format!("rdf-verify-dict-swap-{}", std::process::id()));
         three_triple_snapshot(&dir);
-        let by_term = super::super::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term).unwrap();
+        let by_term = crate::dictionary::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), crate::dictionary::lazy_dictionary::Order::Term).unwrap();
         let mut rows = Vec::new();
         by_term.for_each(&mut |id, term| { rows.push((id, term.clone())); Ok(()) }).unwrap();
         drop(by_term);
@@ -1535,8 +1536,8 @@ mod tests {
         rows[1].0 = a;
         rows.sort_by(|x, y| x.1.to_string().cmp(&y.1.to_string()).then(x.0.cmp(&y.0)));
         fs::remove_file(dir.join("dictionary.term")).unwrap();
-        super::super::lazy_dictionary::write_index(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term, rows.into_iter().map(Ok)).unwrap();
-        let identity = super::super::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term).unwrap().identity();
+        crate::dictionary::lazy_dictionary::write_index(&dir.join("dictionary.term"), crate::dictionary::lazy_dictionary::Order::Term, rows.into_iter().map(Ok)).unwrap();
+        let identity = crate::dictionary::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), crate::dictionary::lazy_dictionary::Order::Term).unwrap().identity();
         replace_manifest_identity(&dir, 0, identity);
         assert!(verify_error(&dir).contains("dictionary index disagreement"));
     }
@@ -1546,14 +1547,14 @@ mod tests {
         // increasing keys, so a repeated term is unrepresentable; `verify` keeps an explicit guard as well.
         let dir = std::env::temp_dir().join(format!("rdf-verify-dict-dup-{}", std::process::id()));
         three_triple_snapshot(&dir);
-        let by_term = super::super::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term).unwrap();
+        let by_term = crate::dictionary::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), crate::dictionary::lazy_dictionary::Order::Term).unwrap();
         let mut rows = Vec::new();
         by_term.for_each(&mut |id, term| { rows.push((id, term.clone())); Ok(()) }).unwrap();
         drop(by_term);
         rows[1].1 = rows[0].1.clone();
         rows.sort_by(|x, y| x.1.to_string().cmp(&y.1.to_string()).then(x.0.cmp(&y.0)));
         let path = dir.join("dictionary.term.dup");
-        let err = super::super::lazy_dictionary::write_index(&path, super::super::lazy_dictionary::Order::Term, rows.into_iter().map(Ok)).unwrap_err();
+        let err = crate::dictionary::lazy_dictionary::write_index(&path, crate::dictionary::lazy_dictionary::Order::Term, rows.into_iter().map(Ok)).unwrap_err();
         assert!(err.to_string().contains("not unique"), "{err}");
         fs::remove_dir_all(dir).unwrap();
     }
@@ -1640,7 +1641,7 @@ mod tests {
     #[test]
     fn unified_verify_rejects_broken_text_order_that_open_and_id_lookups_accept() {
         crate::external_build::keep_orders_on_this_thread(crate::ALL_ORDERS); // this test checks the six-order layout
-        use super::super::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE, write_unified_without_text_check};
+        use crate::dictionary::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE, write_unified_without_text_check};
         let dir = std::env::temp_dir().join(format!("rdf-verify4-order-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         unified_snapshot(&dir);

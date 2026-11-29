@@ -1876,7 +1876,7 @@ mod dataset_wal_tests {
     #[cfg(unix)]
     #[test]
     fn oversized_terms_are_refused_at_commit() {
-        let limit = crate::base_format::MAX_TERM;
+        let limit = crate::index::base_format::MAX_TERM;
         let dir = Dir::new("term-limit");
         let open = || Store::open_with(&dir.0, None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
         let store = open();
@@ -1924,11 +1924,11 @@ mod dataset_wal_tests {
             let changes: Vec<_> = (0..3000).map(|i| (Change::Insert, Triple::new(iri(format!("s{i}")), iri(format!("p{}", i % 3)), iri("o".into())))).collect();
             store.commit(&changes).unwrap();
             store.compact().unwrap();
-            crate::derived_order::spill_on_this_thread(Some(1), None);
+            crate::disk_snapshot::derived_order::spill_on_this_thread(Some(1), None);
             let snap = store.snapshot();
             let o = snap.lookup(&iri("o".into()).into()).unwrap().unwrap();
             let rows: usize = snap.base().scan(Perm::Ops, &[o]).map(|b| b.unwrap().len()).sum();
-            crate::derived_order::spill_on_this_thread(None, None);
+            crate::disk_snapshot::derived_order::spill_on_this_thread(None, None);
             assert_eq!(rows, 3000);
             let scratch = dir.join(SCRATCH_DIR);
             assert!(scratch.is_dir(), "the spill used the store's scratch directory");

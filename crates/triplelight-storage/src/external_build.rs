@@ -1,11 +1,7 @@
 //! External construction of compressed snapshots; bounded run buffers, with scratch on disk.
-use super::{
-    Snapshot,
-    disk_index::{DiskIndex, write_index_stream},
-    base_format::{CATALOG_FILE, FILES, QUAD_FILES},
-    external_sort::ExternalSort,
-    fixed_sort::{FixedSort, read_fixed},
-};
+use super::Snapshot;
+use crate::index::{base_format::{CATALOG_FILE, FILES, QUAD_FILES}, disk_index::{DiskIndex, write_index_stream}};
+use crate::sort::{external_sort::ExternalSort, fixed_sort::{FixedSort, read_fixed}};
 use crate::model::{Perm, TermId};
 use triplelight_rdf::{Term, Triple};
 use std::{
@@ -14,7 +10,7 @@ use std::{
     path::Path,
 };
 const MEMORY: usize = 128 * 1024 * 1024;
-use super::base_format::MAX_TERM;
+use crate::index::base_format::MAX_TERM;
 /// Row ID and position of a term record that belongs to no row (an RDF 1.2 triple-term part, `Builder::push_parts`).
 /// Real row IDs are far smaller (at most `8 << 56` in a sharded build), so these assignments sort after every row.
 #[cfg_attr(not(feature = "rdf-12"), allow(dead_code))]
@@ -27,7 +23,7 @@ const TERM_SORT_RECORD_MAX: usize = MAX_TERM + 10;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 static BUILD_BUDGET_MB: AtomicUsize = AtomicUsize::new(0);
 static FORCE_EXTERNAL: AtomicBool = AtomicBool::new(false);
-static KEPT_ORDERS: AtomicU8 = AtomicU8::new(super::base_format::REQUIRED_ORDERS);
+static KEPT_ORDERS: AtomicU8 = AtomicU8::new(crate::index::base_format::REQUIRED_ORDERS);
 #[cfg(test)]
 thread_local! { static TEST_ORDERS: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) }; }
 /// Tests run in parallel, so a test that needs another order set than the default sets it for its own thread.
@@ -43,7 +39,7 @@ fn kept_orders_setting() -> u8 {
 /// six-order `RDFSNAP4`/`RDFSNAP5` layout byte for byte, which older binaries can open. Compaction keeps the order set
 /// of the base it replaces instead. The set must contain `REQUIRED_ORDERS`.
 pub fn set_kept_orders(orders: u8) -> io::Result<()> {
-    use super::base_format::{ALL_ORDERS, REQUIRED_ORDERS};
+    use crate::index::base_format::{ALL_ORDERS, REQUIRED_ORDERS};
     if orders & !ALL_ORDERS != 0 || orders & REQUIRED_ORDERS != REQUIRED_ORDERS {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "an order set must keep SPO, PSO, POS and OSP"));
     }
@@ -69,7 +65,7 @@ fn budget_mb() -> usize {
     if n != 0 {
         return n;
     }
-    super::disk_index::physical_memory_bytes().map_or(256, |n| usize::try_from(n / 2 / 1_048_576).unwrap_or(256).max(1))
+    crate::index::disk_index::physical_memory_bytes().map_or(256, |n| usize::try_from(n / 2 / 1_048_576).unwrap_or(256).max(1))
 }
 /// Whether `adaptive` (in `disk_snapshot`) may build `path` in memory: six orders are kept, the external path is not
 /// forced, and three times the input fits the build budget. The decision itself is the caller's; this crate's external
@@ -78,7 +74,7 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
     let bytes = fs::metadata(path)?.len();
     let budget = (budget_mb() as u128) * 1_048_576;
     // The in-memory path writes all six orders (RDFSNAP3), so any smaller order set takes the external builder.
-    let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
+    let six = kept_orders_setting() == crate::index::base_format::ALL_ORDERS;
     Ok(six && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
 }
 fn build_permutation(dir: &Path, raw: &Path, triples: u64, name: &str, perm: Perm, run_budget: usize) -> io::Result<[u8; 32]> {
@@ -100,7 +96,7 @@ fn build_quad_permutation(dir: &Path, raw: &Path, quads: u64, name: &str, perm: 
 /// as index `name`.
 fn build_index<const N: usize, const W: usize>(dir: &Path, raw: &Path, count: u64, name: &str, run_budget: usize, key_of: &(dyn Fn(&[u8], &mut [u8; W]) + Sync)) -> io::Result<[u8; 32]>
 where
-    super::disk_index::Width<N>: super::disk_index::SupportedWidth<N>,
+    crate::index::disk_index::Width<N>: crate::index::disk_index::SupportedWidth<N>,
 {
     const { assert!(W == 8 * N) };
     let mut sorter = FixedSort::<W>::new(dir, run_budget)?;
@@ -394,7 +390,7 @@ impl Builder {
         drop(input);
         fs::remove_file(&assignments)?;
         checkpoint(2)?;
-        let dictionary_identity = super::lazy_dictionary::convert_unified(dir)?;
+        let dictionary_identity = crate::dictionary::lazy_dictionary::convert_unified(dir)?;
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
@@ -406,8 +402,8 @@ impl Builder {
             let results = std::thread::scope(|scope| {
                 let handles: Vec<_> = batch.iter().map(|&(name, perm)| {
                     let raw = &raw; let triples = self.triples;
-                    let format = super::disk_index::index_format_of_this_thread();
-                    scope.spawn(move || { super::disk_index::set_index_format_of_this_thread(format); build_permutation(dir, raw, triples, name, perm, run_budget) })
+                    let format = crate::index::disk_index::index_format_of_this_thread();
+                    scope.spawn(move || { crate::index::disk_index::set_index_format_of_this_thread(format); build_permutation(dir, raw, triples, name, perm, run_budget) })
                 }).collect();
                 handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io::Error::other("permutation build worker panicked")))).collect::<Vec<_>>()
             });
@@ -424,8 +420,8 @@ impl Builder {
                 let results = std::thread::scope(|scope| {
                     let handles: Vec<_> = batch.iter().map(|&(name, perm)| {
                         let raw = &quad_raw; let quads = self.quads;
-                        let format = super::disk_index::index_format_of_this_thread();
-                        scope.spawn(move || { super::disk_index::set_index_format_of_this_thread(format); build_quad_permutation(dir, raw, quads, name, perm, run_budget) })
+                        let format = crate::index::disk_index::index_format_of_this_thread();
+                        scope.spawn(move || { crate::index::disk_index::set_index_format_of_this_thread(format); build_quad_permutation(dir, raw, quads, name, perm, run_budget) })
                     }).collect();
                     handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io::Error::other("permutation build worker panicked")))).collect::<Vec<_>>()
                 });
@@ -453,7 +449,7 @@ impl Builder {
         if rdf12 {
             manifest.write_all(b"RDFSNAP7")?;
             manifest.write_all(&[orders, u8::from(named)])?;
-        } else if orders == super::base_format::ALL_ORDERS {
+        } else if orders == crate::index::base_format::ALL_ORDERS {
             manifest.write_all(if named { b"RDFSNAP5" } else { b"RDFSNAP4" })?;
         } else {
             manifest.write_all(b"RDFSNAP6")?;
@@ -676,7 +672,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
 /// (`Builder::push_parts`). Kind-4 IDs ascend with the dictionary's ID order, so rows come out sorted.
 #[cfg(feature = "rdf-12")]
 fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
-    use super::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE};
+    use crate::dictionary::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE};
     let dictionary = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified)?;
     let id_of = |term: Term| -> io::Result<TermId> {
         dictionary.find_term(term.to_string().as_bytes())?.map(|v| v.0).ok_or_else(|| bad("triple-term part missing from the dictionary"))
@@ -688,13 +684,13 @@ fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
         rows.push([id, id_of(t.subject.into())?, id_of(t.predicate.into())?, id_of(t.object)?]);
         Ok(())
     })?;
-    let path = dir.join(super::base_format::TRIPLE_TERMS_FILE);
+    let path = dir.join(crate::index::base_format::TRIPLE_TERMS_FILE);
     let mut out = BufWriter::new(OpenOptions::new().write(true).create_new(true).open(&path)?);
-    super::disk_index::write_index::<4>(&mut out, rows.into_iter())?;
+    crate::index::disk_index::write_index::<4>(&mut out, rows.into_iter())?;
     out.flush()?;
     out.get_ref().sync_all()?;
     drop(out);
-    let index = super::disk_index::DiskIndex::<4>::open(&path)?;
+    let index = crate::index::disk_index::DiskIndex::<4>::open(&path)?;
     index.validate()?;
     Ok(index.identity())
 }

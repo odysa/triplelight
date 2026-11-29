@@ -112,13 +112,13 @@ fn a_read_only_store_spills_outside_its_root_even_when_a_writer_left_scratch_beh
     let set = |mode| for p in [dir.0.join(SCRATCH_DIR), dir.0.clone()] { std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).unwrap() };
     set(0o555);
     let reader = Store::open_read_only(&dir.0, 1).unwrap();
-    let spill = crate::derived_order::spill_dir_for_test(&dir.0.join("base-0"));
+    let spill = crate::disk_snapshot::derived_order::spill_dir_for_test(&dir.0.join("base-0"));
     set(0o755);
     assert!(!spill.starts_with(&dir.0), "a read-only store must not spill under its root, got {}", spill.display());
     assert!(spill.is_dir() || !spill.exists(), "the spill location is a directory the process can use (the system temp directory or TRIPLELIGHT_SCRATCH_DIR)");
     drop(reader);
     // Once the reader is gone, the same base spills into the store's own scratch directory again.
-    assert!(crate::derived_order::spill_dir_for_test(&dir.0.join("base-0")).starts_with(&dir.0));
+    assert!(crate::disk_snapshot::derived_order::spill_dir_for_test(&dir.0.join("base-0")).starts_with(&dir.0));
 }
 
 #[test]

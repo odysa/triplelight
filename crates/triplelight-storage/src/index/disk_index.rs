@@ -38,7 +38,7 @@ static EVICTIONS: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE
 pub fn cache_trace_enabled() -> bool {
     *TRACE_ENABLED.get_or_init(|| std::env::var_os("TRIPLELIGHT_TRACE_BLOCK_CACHE").is_some())
 }
-pub(super) fn trace_dictionary(slot: usize, metric: usize, value: u64) {
+pub(crate) fn trace_dictionary(slot: usize, metric: usize, value: u64) {
     if !cache_trace_enabled() {
         return;
     }
@@ -102,7 +102,7 @@ pub fn set_cache_budget_mb(value: usize) -> io::Result<()> {
     CACHE_MB_OVERRIDE.store(value, Ordering::Relaxed);
     Ok(())
 }
-pub(super) fn cache_budget_mb() -> usize {
+pub(crate) fn cache_budget_mb() -> usize {
     let value = CACHE_MB_OVERRIDE.load(Ordering::Relaxed);
     if value != 0 {
         return value;
@@ -229,16 +229,16 @@ thread_local! {
 }
 /// Tests: every index this thread writes uses the previous format (`RDFIDX03`/`RDFQIX01`), as an older binary would.
 #[cfg(test)]
-pub(super) fn write_older_format_on_this_thread(on: bool) { WRITE_OLDER_ON_THIS_THREAD.with(|c| c.set(on)) }
+pub(crate) fn write_older_format_on_this_thread(on: bool) { WRITE_OLDER_ON_THIS_THREAD.with(|c| c.set(on)) }
 /// The test-only format switch of this thread, carried by the build into its worker threads (always `false`
 /// outside tests).
-pub(super) fn index_format_of_this_thread() -> bool {
+pub(crate) fn index_format_of_this_thread() -> bool {
     #[cfg(test)]
     return WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get());
     #[cfg(not(test))]
     false
 }
-pub(super) fn set_index_format_of_this_thread(_older: bool) {
+pub(crate) fn set_index_format_of_this_thread(_older: bool) {
     #[cfg(test)]
     WRITE_OLDER_ON_THIS_THREAD.with(|c| c.set(_older));
 }
@@ -267,7 +267,7 @@ where
             if block.is_empty() {
                 return Ok(());
             }
-            let bytes = super::block_codec::encode(block, rotate)?;
+            let bytes = crate::index::block_codec::encode(block, rotate)?;
             for id in block.last().unwrap() {
                 meta.extend_from_slice(&id.0.to_le_bytes());
             }
@@ -386,7 +386,7 @@ where
     }
     /// Blocks one cache shard holds (tests check the share a snapshot gave this index).
     #[cfg(test)]
-    pub(super) fn shard_capacity(&self) -> usize { self.shard_capacity }
+    pub(crate) fn shard_capacity(&self) -> usize { self.shard_capacity }
     /// Opens with a block cache of `1 / shares` of the snapshot budget (the dictionary takes three shares; a
     /// triple-only snapshot's six orders one each, so 9; with the six quad orders of a named-graph base, 15).
     pub fn open_with_share(path: impl AsRef<Path>, shares: usize) -> io::Result<Self> {
@@ -463,7 +463,7 @@ where
             } else {
                 (rows - (i as u64) * BLOCK_ROWS).min(BLOCK_ROWS) * ROW
             };
-            let codec_header = super::block_codec::header_len(N) as u64;
+            let codec_header = crate::index::block_codec::header_len(N) as u64;
             if compressed && !(codec_header..=codec_header + BLOCK_ROWS * row_bytes(N)).contains(&len) {
                 return Err(invalid("invalid compressed block length"));
             }
@@ -624,7 +624,7 @@ where
             return Err(invalid("index block checksum mismatch"));
         }
         let rows: Vec<_> = if self.compressed {
-            super::block_codec::decode::<N>(&bytes, n, self.rotated)?
+            crate::index::block_codec::decode::<N>(&bytes, n, self.rotated)?
         } else {
             bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>).collect()
         };

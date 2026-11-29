@@ -2,7 +2,7 @@
 
 A disk base maps term IDs to RDF terms, and back, through a dictionary that is read lazily: `open` reads only its
 block directory, and blocks are read, checked and decoded on demand through a bounded cache. The code is
-`crates/triplelight-storage/src/lazy_dictionary.rs` and `term_block_codec.rs`. Formats and the other base files are
+`crates/triplelight-storage/src/dictionary/lazy_dictionary.rs` and `term_block_codec.rs`. Formats and the other base files are
 in [persistence.md](persistence.md).
 
 ## Files

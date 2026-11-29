@@ -38,7 +38,7 @@ pub mod trace {
 }
 
 /// The orders a base serves directly. A base implements this; the free functions answer every order from it.
-pub(super) trait KeptOrders {
+pub(crate) trait KeptOrders {
     fn has(&self, perm: Perm) -> bool;
     fn scan_kept<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>;
     fn count_kept(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError>;
@@ -58,7 +58,7 @@ pub(super) trait KeptOrders {
 /// instead of once per probe. Bounded in total rows by `spill_rows()` (the in-memory sort limit); a larger group is
 /// never cached and regroups (and spills) as before.
 #[derive(Default)]
-pub(super) struct SeekMemo(
+pub(crate) struct SeekMemo(
     std::sync::Mutex<Option<(Perm, TermId, std::sync::Arc<Vec<TermId>>)>>,
     std::sync::Mutex<std::collections::VecDeque<(Perm, TermId, std::sync::Arc<Vec<[TermId; 3]>>)>>,
 );
@@ -142,7 +142,7 @@ fn swapped(prefix: &[TermId], a: usize, b: usize) -> Vec<TermId> {
     key
 }
 
-pub(super) fn scan<'a, O: KeptOrders>(o: &'a O, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
+pub(crate) fn scan<'a, O: KeptOrders>(o: &'a O, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
     if o.has(perm) { return o.scan_kept(perm, prefix) }
     let (twin, sibling) = route(perm);
     if prefix.len() >= 2 {
@@ -165,13 +165,13 @@ pub(super) fn scan<'a, O: KeptOrders>(o: &'a O, perm: Perm, prefix: &[TermId]) -
     Box::new(Regroup::new(o.scan_kept(sibling, prefix), spill_dir(o.scratch_dir())))
 }
 
-pub(super) fn count<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+pub(crate) fn count<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
     if o.has(perm) { return o.count_kept(perm, prefix) }
     let (twin, sibling) = route(perm);
     if prefix.len() >= 2 { trace::add(&trace::REMAP_CALLS, 1); o.count_kept(twin, &swapped(prefix, 0, 1)) } else { o.count_kept(sibling, prefix) }
 }
 
-pub(super) fn seek<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
+pub(crate) fn seek<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
     if o.has(perm) { return o.seek_kept(perm, prefix, target) }
     let (twin, sibling) = route(perm);
     match prefix.len() {
@@ -232,7 +232,7 @@ struct Regroup<'a> {
     key: Option<TermId>,
     group: Vec<[TermId; 3]>,
     /// The current group once it outgrew `spill_limit` rows: its rows go to the external sorter instead of `group`.
-    spill: Option<(super::fixed_sort::FixedSort<24>, u64)>,
+    spill: Option<(crate::sort::fixed_sort::FixedSort<24>, u64)>,
     spill_limit: usize,
     spill_dir: std::path::PathBuf,
     done: bool,
@@ -241,7 +241,7 @@ struct Regroup<'a> {
 /// sorter owns the scratch, removed when the segment is dropped).
 enum Segment {
     Mem(Vec<[TermId; 3]>, usize),
-    Spilled(#[allow(dead_code)] super::fixed_sort::FixedSort<24>, std::io::BufReader<std::fs::File>), // the sorter is kept for its scratch
+    Spilled(#[allow(dead_code)] crate::sort::fixed_sort::FixedSort<24>, std::io::BufReader<std::fs::File>), // the sorter is kept for its scratch
 }
 /// The external sorter's own budget for one spilled group.
 const SPILL_SORT_BYTES: usize = 64 * 1024 * 1024;
@@ -254,7 +254,7 @@ thread_local! {
 }
 /// Tests: spill every group of more than `rows` rows that regroups on this thread, into `dir` (default: TMPDIR).
 #[cfg(test)]
-pub(super) fn spill_on_this_thread(rows: Option<usize>, dir: Option<std::path::PathBuf>) {
+pub(crate) fn spill_on_this_thread(rows: Option<usize>, dir: Option<std::path::PathBuf>) {
     SPILL_ROWS_ON_THIS_THREAD.with(|c| c.set(rows));
     SPILL_DIR_ON_THIS_THREAD.with(|c| *c.borrow_mut() = dir);
 }
@@ -285,7 +285,7 @@ fn spill_rows() -> usize {
     if let Some(rows) = SPILL_ROWS_ON_THIS_THREAD.with(|c| c.get()) { return rows }
     // Measurement override: `TRIPLELIGHT_REGROUP_SPILL_ROWS=n` (e.g. a huge n to compare with no spill at the same budget).
     if let Some(n) = std::env::var("TRIPLELIGHT_REGROUP_SPILL_ROWS").ok().and_then(|v| v.parse().ok()) { return n }
-    let budget = super::disk_index::cache_budget_mb().saturating_mul(1 << 20);
+    let budget = crate::index::disk_index::cache_budget_mb().saturating_mul(1 << 20);
     (budget / 4 / 24).max(SPILL_FLOOR_ROWS)
 }
 fn encode(row: [TermId; 3]) -> [u8; 24] {
@@ -306,7 +306,7 @@ impl<'a> Regroup<'a> {
         self.group.push(row);
         if self.group.len() > self.spill_limit {
             // Outgrew memory: move what is buffered to the external sorter and keep pushing there.
-            let mut sort = super::fixed_sort::FixedSort::<24>::new(&self.spill_dir, SPILL_SORT_BYTES)?;
+            let mut sort = crate::sort::fixed_sort::FixedSort::<24>::new(&self.spill_dir, SPILL_SORT_BYTES)?;
             let n = self.group.len() as u64;
             for row in self.group.drain(..) { sort.push(encode(row))? }
             self.group = Vec::new();
@@ -361,7 +361,7 @@ impl<'a> Regroup<'a> {
                 }
                 Segment::Spilled(_, reader) => {
                     let mut r = [0u8; 24];
-                    while batch.len() < 4096 && super::fixed_sort::read_fixed(reader, &mut r)? {
+                    while batch.len() < 4096 && crate::sort::fixed_sort::read_fixed(reader, &mut r)? {
                         for (col, v) in batch.cols.iter_mut().zip(decode(&r)) { col.push(v) }
                     }
                     if batch.is_empty() { self.out.pop_front(); continue } // drops the sorter and its scratch

@@ -1,6 +1,6 @@
 //! Explicit, disposable literal postings bound to an immutable base generation.
 use super::DiskSnapshot;
-use crate::{external_sort::ExternalSort, model::TermId, store::{Store, text_postings::{HEADER_BYTES, MAGIC, MAX_ANALYZED_BYTES, OVERSIZED}}};
+use crate::{model::TermId, sort::external_sort::ExternalSort, store::{Store, text_postings::{HEADER_BYTES, MAGIC, MAX_ANALYZED_BYTES, OVERSIZED}}};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},

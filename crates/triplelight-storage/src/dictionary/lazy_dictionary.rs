@@ -1,6 +1,6 @@
 //! Immutable on-disk dictionary indexes: the unified dictionary of current bases and the two-file layout of RDFSNAP3 (see docs/lazy-dictionary-design.md).
-use super::base_format::MAX_TERM;
-use super::term_block_codec;
+use crate::index::base_format::MAX_TERM;
+use crate::dictionary::term_block_codec;
 use crate::model::{id_tag, TermId};
 use triplelight_rdf::Term;
 use sha2::{Digest, Sha256};
@@ -55,7 +55,7 @@ impl BlockFormat {
     }
 }
 /// File name of the unified dictionary inside a snapshot directory.
-pub(super) const UNIFIED_FILE: &str = "dictionary.unified";
+pub(crate) const UNIFIED_FILE: &str = "dictionary.unified";
 /// Largest encoded block, and the byte budget a block is filled to: one maximum-length term plus its codec overhead.
 const LIMIT: usize = MAX_TERM + 8192;
 /// Longest sort record of each dictionary order: the term text plus its 8-byte ID, and for the term order also the
@@ -68,7 +68,7 @@ fn bad(s: &'static str) -> io::Error {
     io::Error::new(ErrorKind::InvalidData, s)
 }
 #[derive(Clone, Copy)]
-pub(super) enum Order {
+pub(crate) enum Order {
     Term,
     Id,
     Unified,
@@ -87,7 +87,7 @@ impl Order {
         #[cfg(test)]
         if let (Self::Unified, Some(f)) = (self, FORMAT_OVERRIDE.with(|c| c.get())) { return f }
         match self {
-            Self::Unified if !super::disk_index::index_format_of_this_thread() => BlockFormat::Tagged,
+            Self::Unified if !crate::index::disk_index::index_format_of_this_thread() => BlockFormat::Tagged,
             _ => BlockFormat::Fixed,
         }
     }
@@ -248,21 +248,21 @@ impl Cache {
         self.ghost_order.clear();
     }
 }
-pub(super) struct DictionaryCache {
+pub(crate) struct DictionaryCache {
     shards: Vec<Mutex<Cache>>,
     shard_budget: usize,
 }
 impl DictionaryCache {
-    pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES) }
+    pub(crate) fn new() -> Arc<Self> { Self::with_shares(crate::index::disk_index::DEFAULT_SHARES) }
     /// The dictionary's three of `shares` budget shares (see `DiskIndex::open_with_share`).
-    pub(super) fn with_shares(shares: usize) -> Arc<Self> {
+    pub(crate) fn with_shares(shares: usize) -> Arc<Self> {
         Arc::new(Self {
-            shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
+            shard_budget: crate::index::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
         })
     }
 }
-pub(super) struct LazyIndex {
+pub(crate) struct LazyIndex {
     file: File,
     order: Order,
     entries: Vec<Meta>,
@@ -282,7 +282,7 @@ fn exact_traced(
 ) -> io::Result<()> {
     while !bytes.is_empty() {
         if let Some(slot) = slot {
-            super::disk_index::trace_dictionary(slot, 2, 1);
+            crate::index::disk_index::trace_dictionary(slot, 2, 1);
         }
         match file.read_at(bytes, offset) {
             Ok(0) => {
@@ -293,7 +293,7 @@ fn exact_traced(
             }
             Ok(n) => {
                 if let Some(slot) = slot {
-                    super::disk_index::trace_dictionary(slot, 3, n as u64);
+                    crate::index::disk_index::trace_dictionary(slot, 3, n as u64);
                 }
                 offset += n as u64;
                 bytes = &mut bytes[n..];
@@ -305,10 +305,10 @@ fn exact_traced(
     Ok(())
 }
 impl LazyIndex {
-    pub(super) fn open(path: &Path, order: Order) -> io::Result<Self> {
+    pub(crate) fn open(path: &Path, order: Order) -> io::Result<Self> {
         Self::open_shared(path, order, DictionaryCache::new())
     }
-    pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
+    pub(crate) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
         let file = File::open(path)?;
         let len = file.metadata()?.len();
         if len < 52 {
@@ -434,7 +434,7 @@ impl LazyIndex {
             cache,
         })
     }
-    pub(super) fn identity(&self) -> [u8; 32] {
+    pub(crate) fn identity(&self) -> [u8; 32] {
         self.identity
     }
     fn block(&self, index: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
@@ -453,10 +453,10 @@ impl LazyIndex {
             Order::Id | Order::Unified => 7,
         };
         if let Some(value) = lock()?.get((cache_slot, index)) {
-            super::disk_index::trace_dictionary(trace_slot, 0, 1);
+            crate::index::disk_index::trace_dictionary(trace_slot, 0, 1);
             return Ok(value);
         }
-        super::disk_index::trace_dictionary(trace_slot, 1, 1);
+        crate::index::disk_index::trace_dictionary(trace_slot, 1, 1);
         // A miss reads, checks and decodes without the shard lock (#105), so parallel output decoding does not queue
         // behind one shard's disk read and decode. Two threads missing the same block may both decode it; blocks are
         // immutable, the first insert wins, and the other's rows are returned without being cached.
@@ -468,13 +468,13 @@ impl LazyIndex {
         }
         let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.shard_budget)?;
         if evicted > 0 {
-            super::disk_index::trace_dictionary(trace_slot, 4, evicted);
+            crate::index::disk_index::trace_dictionary(trace_slot, 4, evicted);
         }
         Ok(rows)
     }
     /// Reads one verified block without admitting it to the query cache.
     fn read_block(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
-        super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_block_untimed(index, trace_slot))
+        crate::index::disk_index::timed_read(crate::index::disk_index::READ_DICTIONARY, || self.read_block_untimed(index, trace_slot))
     }
     fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
         let meta = self
@@ -505,7 +505,7 @@ impl LazyIndex {
     }
 
     /// Walks unified literal blocks without evicting cached query data.
-    pub(super) fn for_each_literal_uncached(&self, f: &mut dyn FnMut(TermId, &triplelight_rdf::Literal) -> io::Result<()>) -> io::Result<()> {
+    pub(crate) fn for_each_literal_uncached(&self, f: &mut dyn FnMut(TermId, &triplelight_rdf::Literal) -> io::Result<()>) -> io::Result<()> {
         let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
         let first = self.entries.partition_point(|entry| kind_of(entry) < id_tag::LITERAL);
         let end = self.entries.partition_point(|entry| kind_of(entry) <= id_tag::LITERAL);
@@ -551,7 +551,7 @@ impl LazyIndex {
     }
     /// Unified order only: every term's text must be strictly greater than the previous term's of the same kind and
     /// start with that kind's byte. Together with the per-load checks this makes `find_term` exact.
-    pub(super) fn check_text_order(&self) -> io::Result<u64> {
+    pub(crate) fn check_text_order(&self) -> io::Result<u64> {
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
@@ -585,7 +585,7 @@ impl LazyIndex {
         })?;
         Ok(count)
     }
-    pub(super) fn clear_cache(&self) -> io::Result<()> {
+    pub(crate) fn clear_cache(&self) -> io::Result<()> {
         for shard in &self.cache.shards {
             let mut cache = shard
                 .lock()
@@ -594,7 +594,7 @@ impl LazyIndex {
         }
         Ok(())
     }
-    pub(super) fn for_each(
+    pub(crate) fn for_each(
         &self,
         f: &mut dyn FnMut(TermId, &Term) -> io::Result<()>,
     ) -> io::Result<()> {
@@ -609,7 +609,7 @@ impl LazyIndex {
     /// Unified order only: every entry of `kind`, in ID order. A kind's blocks are one contiguous run, so only those
     /// blocks are read.
     #[cfg(feature = "rdf-12")]
-    pub(super) fn for_each_of_kind(&self, kind: u64, f: &mut dyn FnMut(TermId, &Term) -> io::Result<()>) -> io::Result<()> {
+    pub(crate) fn for_each_of_kind(&self, kind: u64, f: &mut dyn FnMut(TermId, &Term) -> io::Result<()>) -> io::Result<()> {
         let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
         let lo = self.entries.partition_point(|e| kind_of(e) < kind);
         let hi = self.entries.partition_point(|e| kind_of(e) <= kind);
@@ -620,7 +620,7 @@ impl LazyIndex {
         }
         Ok(())
     }
-    pub(super) fn find(&self, key: &[u8]) -> io::Result<Option<(TermId, Term)>> {
+    pub(crate) fn find(&self, key: &[u8]) -> io::Result<Option<(TermId, Term)>> {
         let i = self.entries.partition_point(|e| e.last.as_slice() < key);
         if i == self.entries.len() {
             return Ok(None);
@@ -634,7 +634,7 @@ impl LazyIndex {
     }
     /// Unified order only: look a term up by its N-Triples text. The first byte gives the kind, whose blocks are a
     /// contiguous run; inside it ID order is text order, so the per-block last text locates the one block to read.
-    pub(super) fn find_term(&self, text: &[u8]) -> io::Result<Option<(TermId, Term)>> {
+    pub(crate) fn find_term(&self, text: &[u8]) -> io::Result<Option<(TermId, Term)>> {
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
@@ -653,7 +653,7 @@ impl LazyIndex {
     /// Unified order only: the smallest ID of `kind` whose term text is `>= text` (`> text` if `strict`), or `None`
     /// when every term of that kind is smaller. Inside a kind, ID order is text order, so this is the same block
     /// search as `find_term`, returning the position instead of requiring an exact match.
-    pub(super) fn text_lower_bound(&self, kind: u64, text: &[u8], strict: bool) -> io::Result<Option<TermId>> {
+    pub(crate) fn text_lower_bound(&self, kind: u64, text: &[u8], strict: bool) -> io::Result<Option<TermId>> {
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
@@ -671,7 +671,7 @@ impl LazyIndex {
         rows.get(at).map(|(id, _)| Some(*id)).ok_or_else(|| bad("invalid dictionary block order"))
     }
     /// Group requests by on-disk block. Callback positions are original input indices.
-    pub(super) fn with_ids(
+    pub(crate) fn with_ids(
         &self,
         ids: &[TermId],
         f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
@@ -709,7 +709,7 @@ impl LazyIndex {
         }
         Ok(())
     }
-    pub(super) fn with_id(
+    pub(crate) fn with_id(
         &self,
         id: TermId,
         f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>),
@@ -736,7 +736,7 @@ impl LazyIndex {
     }
 }
 /// Write a new ordered index. Does not fsync or publish a manifest; caller owns durability.
-pub(super) fn write_index(
+pub(crate) fn write_index(
     path: &Path,
     order: Order,
     rows: impl Iterator<Item = io::Result<(TermId, Term)>>,
@@ -861,7 +861,7 @@ fn write_index_checked(
 
 /// Test-only: writes a unified dictionary without checking the text order inside a kind.
 #[cfg(test)]
-pub(super) fn write_unified_without_text_check(path: &Path, rows: impl Iterator<Item = io::Result<(TermId, Term)>>) -> io::Result<()> {
+pub(crate) fn write_unified_without_text_check(path: &Path, rows: impl Iterator<Item = io::Result<(TermId, Term)>>) -> io::Result<()> {
     write_index_checked(path, Order::Unified, rows, false)
 }
 /// Sorted-run reader that decodes `(id, term)` rows from an external sorter's output.
@@ -876,7 +876,7 @@ impl Iterator for Rows {
         if self.done {
             return None;
         }
-        let value = match super::external_sort::read_record(&mut self.input, TERM_RECORD_MAX) {
+        let value = match crate::sort::external_sort::read_record(&mut self.input, TERM_RECORD_MAX) {
             Ok(Some(v)) => v,
             Ok(None) => {
                 self.done = true;
@@ -971,7 +971,7 @@ fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, 
 /// contiguous run of the file. The unified file wants ID order, which is kind 1, 2, 3 and, inside a kind, the same
 /// text order: the runs are read back in that order. No sort is involved; `write_index` rejects any term that
 /// breaks the order or its kind.
-pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
+pub(crate) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
     use std::io::{BufReader, Read, Seek, SeekFrom};
     let legacy = dir.join("dictionary");
     let (mut input, count) = open_legacy(&legacy)?;
@@ -1041,8 +1041,8 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
 
 /// Convert a freshly written legacy dictionary into two immutable indexes.
 /// Caller owns manifest publication and scratch directory durability.
-pub(super) fn convert_legacy(dir: &Path) -> io::Result<([u8; 32], [u8; 32])> {
-    use super::external_sort::ExternalSort;
+pub(crate) fn convert_legacy(dir: &Path) -> io::Result<([u8; 32], [u8; 32])> {
+    use crate::sort::external_sort::ExternalSort;
     use std::io::Read;
     let (mut input, count) = open_legacy(&dir.join("dictionary"))?;
     let mut by_term = ExternalSort::new(dir, 128 * 1024 * 1024, TERM_RECORD_MAX)?;
@@ -1322,9 +1322,9 @@ mod tests {
         // Blocks read and bytes read per cold by-ID pass (needs TRIPLELIGHT_TRACE_BLOCK_CACHE=1); slot 7 serves both.
         for (name, ix) in [("two-file", &old_id), ("unified", &unified)] {
             ix.clear_cache().unwrap();
-            let before = super::super::disk_index::cache_trace_snapshot()[7];
+            let before = crate::index::disk_index::cache_trace_snapshot()[7];
             for chunk in ids.chunks(4096) { ix.with_ids(chunk, &mut |_, t| { std::hint::black_box(t); }).unwrap(); }
-            let after = super::super::disk_index::cache_trace_snapshot()[7];
+            let after = crate::index::disk_index::cache_trace_snapshot()[7];
             eprintln!("cold by-ID pass, {name}: block misses {}, bytes read {} (trace slot 7)", after[1] - before[1], after[3] - before[3]);
         }
         let mut rows: Vec<(&str, Vec<f64>, Vec<f64>)> = vec![("by ID cold", vec![], vec![]), ("by ID warm", vec![], vec![]), ("by term cold", vec![], vec![]), ("by term warm", vec![], vec![])];

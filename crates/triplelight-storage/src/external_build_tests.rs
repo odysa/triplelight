@@ -4,7 +4,7 @@ use super::external_build::*;
 use super::disk_snapshot::adaptive;
 use std::fs;
 use std::path::Path;
-use super::base_format::FILES;
+use crate::index::base_format::FILES;
 use crate::{
     exec::{QueryResult, query},
     storage::DiskSnapshot,
