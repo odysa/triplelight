@@ -1585,6 +1585,9 @@ fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
         let (p, u) = (r * 7 % 50, r * 13 % 900);
         data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
         data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{u}> .\n"));
+        // Literal keys that ORDER BY compares equal although they are different terms ("1" and "01" as integers).
+        let score = if r % 2 == 0 { "1" } else { "01" };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/score> \"{score}\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"));
     }
     // Extra `by` triples on other subjects, so the predicate holds well over twice the input rows.
     for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/by> <http://ex/u{}> .\n", x % 900)) }
@@ -1605,6 +1608,9 @@ fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
         format!("SELECT ?p ?n WHERE {{ {{ SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p }} }} ORDER BY DESC(?n) ?p LIMIT 7"),
         // An unordered LIMIT over the groups.
         format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 7"),
+        // Literal group keys under ORDER BY on the key: the two keys tie (equal values, equal counts), so the fold must be
+        // redone keeping row order (`try_fold_count_group`) for LIMIT 1 to return the general path's row.
+        "SELECT ?s (COUNT(?r) AS ?n) WHERE { ?r <http://ex/for> ?p . ?r <http://ex/score> ?s } GROUP BY ?s ORDER BY DESC(?n) ?s LIMIT 1".to_string(),
         // No limit: every group, in the general path's order.
         format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
     ] {

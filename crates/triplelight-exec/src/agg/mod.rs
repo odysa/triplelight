@@ -164,7 +164,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut groups = run(order_free)?;
         let total_keys = |g: &[(TermId, i64)]| g.iter().all(|&(k, _)| k == UNBOUND
             || matches!(crate::model::id_tag::of(k), crate::model::id_tag::IRI | crate::model::id_tag::BLANK_NODE));
-        if order_free && needs_total_keys && !total_keys(&groups) { groups = run(false)? }
+        let redone = order_free && needs_total_keys && !total_keys(&groups);
+        if redone { groups = run(false)? }
+        // `/explain` shows the fold and whether it ran order-free, kept order, or was redone keeping order (the cost of
+        // a literal-key GROUP BY under ORDER BY: two joins instead of one).
+        if crate::plan_trace::enabled() {
+            let mut tr = crate::plan_trace::Trace::new(patterns, 1);
+            tr.note("order", if redone { "redone-kept" } else if order_free { "free" } else { "kept" });
+            tr.finish("fold-count", groups.len());
+        }
         let mut terms: FastMap<i64, TermId> = FastMap::default();
         let mut grouped = IdTable::with_capacity(w, groups.len());
         for (k, count) in groups {
