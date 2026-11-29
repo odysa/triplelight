@@ -158,6 +158,7 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
 /// text buffer and stops at the last wanted ID, so a hit costs about half a block of varint steps and suffix
 /// copies plus one term parse per distinct ID, instead of 256 term parses.
 pub(super) fn find_lean(data: &[u8], wanted: &[u64], f: &mut dyn FnMut(usize, &Term)) -> io::Result<()> {
+    debug_assert!(wanted.is_sorted(), "find_lean needs ascending IDs");
     if wanted.is_empty() {
         return Ok(());
     }
@@ -166,7 +167,7 @@ pub(super) fn find_lean(data: &[u8], wanted: &[u64], f: &mut dyn FnMut(usize, &T
     }
     let count = u16::from_le_bytes(data[..2].try_into().unwrap()) as usize;
     let mut pos = 2usize;
-    let mut text: Vec<u8> = Vec::new();
+    let mut text: Vec<u8> = Vec::with_capacity(256);
     let mut previous_id: Option<u64> = None;
     let mut w = 0usize;
     for _ in 0..count {
@@ -202,10 +203,65 @@ pub(super) fn find_lean(data: &[u8], wanted: &[u64], f: &mut dyn FnMut(usize, &T
     }
     Err(bad("unknown term ID"))
 }
+/// The first entry of a lean block whose stored text is `>= text` (`> text` if `strict`), with its parsed term and
+/// whether its text equals `text`; `None` when every entry is below. One forward walk, one term parse (#167): the
+/// text lookups (`find_term`, `text_lower_bound`) on a lean-cached block, which would otherwise decode all of it.
+/// Stored text is the canonical serialization (the build writes it, `verify` checks it), so comparing bytes here is
+/// the comparison the decoded path makes on `Term::to_string`.
+pub(super) fn lower_bound_lean(data: &[u8], text: &[u8], strict: bool) -> io::Result<Option<(TermId, Term, bool)>> {
+    if data.len() < 2 {
+        return Err(bad("truncated term block"));
+    }
+    let count = u16::from_le_bytes(data[..2].try_into().unwrap()) as usize;
+    let mut pos = 2usize;
+    let mut stored: Vec<u8> = Vec::with_capacity(256);
+    let mut previous_id: Option<u64> = None;
+    for _ in 0..count {
+        let delta = get_varint(data, &mut pos)?;
+        let id = match previous_id {
+            None => delta,
+            Some(prev) => prev.checked_add(delta).filter(|_| delta > 0).ok_or_else(|| bad("invalid term block prefix or ID"))?,
+        };
+        let prefix = usize::try_from(get_varint(data, &mut pos)?).map_err(|_| bad("term too large"))?;
+        let suffix = usize::try_from(get_varint(data, &mut pos)?).map_err(|_| bad("term too large"))?;
+        let end = pos.checked_add(suffix).filter(|v| *v <= data.len()).ok_or_else(|| bad("truncated term suffix"))?;
+        if prefix > stored.len() || prefix.saturating_add(suffix) > MAX_TERM {
+            return Err(bad("invalid term block prefix or ID"));
+        }
+        stored.truncate(prefix);
+        stored.extend_from_slice(&data[pos..end]);
+        pos = end;
+        previous_id = Some(id);
+        let below = if strict { stored.as_slice() <= text } else { stored.as_slice() < text };
+        if !below {
+            let strval = std::str::from_utf8(&stored).map_err(|_| bad("invalid term UTF-8"))?;
+            let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+            return Ok(Some((TermId(id), term, stored.as_slice() == text)));
+        }
+    }
+    Ok(None)
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     use triplelight_rdf::{BlankNode, Literal, NamedNode};
+    #[test]
+    fn lower_bound_lean_matches_a_search_of_the_decoded_block() {
+        let terms: Vec<(TermId, Term)> = (0..100u64)
+            .map(|i| (TermId((1 << 60) | (i * 2 + 1)), NamedNode::new(format!("urn:t{:04}", i * 3)).unwrap().into()))
+            .collect();
+        let lean = encode(&terms, true).unwrap();
+        let texts: Vec<String> = terms.iter().map(|(_, t)| t.to_string()).collect();
+        let mut probes: Vec<String> = texts.clone();
+        probes.extend(["", "<", "<urn:t0001>", "<urn:t0298>", "<urn:t0297>x", "<urn:t9999>", "~"].map(String::from));
+        for probe in &probes {
+            for strict in [false, true] {
+                let at = texts.partition_point(|t| if strict { t.as_bytes() <= probe.as_bytes() } else { t.as_bytes() < probe.as_bytes() });
+                let want = terms.get(at).map(|(id, t)| (*id, t.clone(), texts[at] == *probe));
+                assert_eq!(lower_bound_lean(&lean, probe.as_bytes(), strict).unwrap(), want, "{probe:?} strict={strict}");
+            }
+        }
+    }
     #[test]
     fn find_lean_matches_the_full_decode_for_any_sorted_request() {
         let iri = |i: u64| -> Term { NamedNode::new(format!("http://example.org/resource/item{i:06}")).unwrap().into() };
