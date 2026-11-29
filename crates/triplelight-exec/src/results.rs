@@ -1,9 +1,11 @@
-//! SPARQL 1.1 Query Results JSON and N-Triples output.
-use super::{IdSolutions, QueryResult, UNBOUND};
-use crate::model::TermId;
-use crate::storage::Dictionary;
+//! SPARQL 1.1 Query Results JSON and N-Triples output, and the ASK, CONSTRUCT and DESCRIBE result forms.
+use super::{Ctx, IdSolutions, QueryError, QueryResult, UNBOUND};
+use crate::model::{Perm, TermId};
+use crate::sparql::{GraphPattern, NamedNodePattern, TermPattern, TriplePattern};
+use crate::storage::{Dictionary, Snapshot};
+use std::collections::HashSet;
 use triplelight_rdf::TermRef;
-use triplelight_rdf::{Term, Variable};
+use triplelight_rdf::{BlankNode, Term, Variable};
 use std::fmt::Write;
 
 /// True if `b` must be escaped in a JSON string: `"`, `\` or a C0 control. Each is one ASCII byte, never part of a
@@ -428,6 +430,103 @@ pub fn serialize_csv(r: &QueryResult) -> Option<(&'static str, String)> {
         out.push_str("\r\n");
     }
     Some(("text/csv; charset=utf-8", out))
+}
+
+// ASK, CONSTRUCT and DESCRIBE: the result forms that are not a solution table.
+pub(super) fn run_ask<S: Snapshot>(ctx: &mut Ctx<'_, S>, pattern: &GraphPattern) -> Result<QueryResult, QueryError> {
+    ctx.register_all(pattern);
+    let rows = ctx.eval(&GraphPattern::Slice { inner: Box::new(pattern.clone()), start: 0, length: Some(1) }, ctx.unit());
+    Ok(QueryResult::Boolean(!rows.is_empty()))
+}
+
+pub(super) fn run_construct<S: Snapshot>(ctx: &mut Ctx<'_, S>, template: &[TriplePattern], pattern: &GraphPattern) -> Result<QueryResult, QueryError> {
+    ctx.register_all(pattern);
+    for t in template { ctx.register_triple(t); }
+    let rows = ctx.eval(pattern, ctx.unit());
+    // Template blank nodes get a fresh node per solution, labelled `<template label>r<row>`. Those labels must not
+    // collide with a blank node from the data that a solution binds (e.g. an input `_:tr0`), or one output node could
+    // stand for two different nodes. Collect the labels of every blank node the solutions bind, stored or computed.
+    // A template without blank nodes generates no labels, so there is nothing to reserve.
+    #[cfg(not(feature = "rdf-12"))]
+    let has_template_blanks = template.iter().any(|t| matches!(t.subject, TermPattern::BlankNode(_)) || matches!(t.object, TermPattern::BlankNode(_)));
+    // Blank nodes nested in template triple terms are fresh per solution too.
+    #[cfg(feature = "rdf-12")]
+    let has_template_blanks = template.iter().any(|t| crate::triple_term::has_blank(&t.subject) || crate::triple_term::has_blank(&t.object));
+    let mut bound_ids = HashSet::new();
+    if has_template_blanks {
+        #[cfg(not(feature = "rdf-12"))]
+        for r in rows.iter() { for &id in r { if id != UNBOUND && matches!(id.0 >> 60, 2 | 0xe) { bound_ids.insert(id); } } }
+        // Triple terms (tag 4) can carry blank nodes too; overlay delta IDs (tag 0xd) can be either.
+        #[cfg(feature = "rdf-12")]
+        for r in rows.iter() { for &id in r { if id != UNBOUND && matches!(id.0 >> 60, 2 | 4 | 0xd | 0xe) { bound_ids.insert(id); } } }
+    }
+    #[cfg(not(feature = "rdf-12"))]
+    let input_labels: HashSet<String> = bound_ids.into_iter()
+        .filter_map(|id| match ctx.resolve(id) { Term::BlankNode(b) => Some(b.as_str().to_string()), _ => None })
+        .collect();
+    #[cfg(feature = "rdf-12")]
+    let input_labels: HashSet<String> = {
+        let mut labels = HashSet::new();
+        for id in bound_ids { crate::triple_term::blank_labels(&ctx.resolve(id), &mut labels) }
+        labels
+    };
+    // A deterministic label per (template label, row). The text after the last `r` is the row number, so base labels
+    // are distinct from one another; on a collision, `_<k>` (no `r`, not all digits) keeps it distinct from every
+    // base label and from other suffixed ones.
+    let fresh = |tpl: &str, n: usize| -> String {
+        let base = format!("{tpl}r{n}");
+        if !input_labels.contains(&base) { return base }
+        (1..).map(|k| format!("{base}_{k}")).find(|l| !input_labels.contains(l)).expect("finite input set")
+    };
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for (n, r) in rows.iter().enumerate() {
+        for t in template {
+            let inst = |tp: &TermPattern| -> Option<Term> {
+                match tp {
+                    TermPattern::BlankNode(b) => Some(BlankNode::new_unchecked(fresh(b.as_str(), n)).into()),
+                    // A template triple term `<<( s p o )>>` emits a triple term (SPARQL 1.2).
+                    #[cfg(feature = "rdf-12")]
+                    TermPattern::Triple(t) => ctx.instantiate_triple(t, r, &|b: &BlankNode| -> Term { BlankNode::new_unchecked(fresh(b.as_str(), n)).into() }),
+                    tp => ctx.term_slot(tp, r).and_then(|id| (id != UNBOUND).then(|| ctx.resolve(id))),
+                }
+            };
+            let (Some(s), Some(o)) = (inst(&t.subject), inst(&t.object)) else { continue };
+            let p = match &t.predicate {
+                NamedNodePattern::NamedNode(n) => Some(Term::NamedNode(n.clone())),
+                NamedNodePattern::Variable(v) => { let id = r[ctx.var(v)]; (id != UNBOUND).then(|| ctx.resolve(id)) }
+            };
+            let (Some(Term::NamedNode(p)), Ok(s)) = (p, triplelight_rdf::NamedOrBlankNode::try_from(s)) else { continue };
+            let tr = triplelight_rdf::Triple::new(s, p, o);
+            if seen.insert(tr.clone()) { out.push(tr); }
+        }
+    }
+    Ok(QueryResult::Graph(out))
+}
+
+pub(super) fn run_describe<S: Snapshot>(ctx: &mut Ctx<'_, S>, pattern: &GraphPattern) -> Result<QueryResult, QueryError> {
+    // SPARQL leaves the description implementation-defined. TripleLight's policy: every triple whose subject is
+    // a described resource (an IRI listed in the query, or a value of a projected variable), plus, recursively,
+    // the triples of blank nodes reached as objects, so a description never ends in a dangling blank node.
+    // Incoming triples are not included.
+    ctx.register_all(pattern);
+    let rows = ctx.eval(pattern, ctx.unit());
+    let mut queue: Vec<TermId> = Vec::new();
+    let mut seen = HashSet::new();
+    for r in rows.iter() { for &id in r { if id != UNBOUND && id.0 >> 60 != 0xe && seen.insert(id) { queue.push(id) } } }
+    let mut out = Vec::new();
+    while let Some(s) = queue.pop() {
+        let Ok(subject) = triplelight_rdf::NamedOrBlankNode::try_from(ctx.resolve(s)) else { continue };
+        let mut triples = Vec::new();
+        ctx.scan_each(Perm::Spo, &[s], |_, p, o| triples.push((p, o)));
+        for (p, o) in triples {
+            let Term::NamedNode(p) = ctx.resolve(p) else { continue };
+            let object = ctx.resolve(o);
+            if matches!(object, Term::BlankNode(_)) && seen.insert(o) { queue.push(o) }
+            out.push(triplelight_rdf::Triple::new(subject.clone(), p, object));
+        }
+    }
+    Ok(QueryResult::Graph(out))
 }
 
 #[cfg(test)]
