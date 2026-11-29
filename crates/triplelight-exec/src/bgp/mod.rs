@@ -80,7 +80,7 @@ impl ProjectedBgp {
 /// Rows per parallel work unit.
 const MORSEL: usize = 1024;
 /// Rows per morsel when a BGP is folded into an aggregate (`eval_order_fold`): large enough for the merge steps.
-const FOLD_MORSEL: usize = 65_536;
+const FOLD_MORSEL: usize = 1 << 18;
 /// Input rows from which a probe join sorts its rows by the probe key first (`Bgp::sorted_probe`).
 const SORTED_PROBE_MIN_ROWS: usize = 16 * 1024;
 /// Cost of one index probe (a seek plus a short range read) in scanned rows, for choosing between one probe per input
@@ -160,6 +160,9 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     pub ranges: Option<&'a Ranges>,
     /// Sort-then-probe (`Options::sorted_probe`): see `extend_sorted`.
     pub sorted_probe: bool,
+    /// The consumer does not depend on row order (a folded GROUP BY): join steps may reorder their output, as with a
+    /// pushed range (`sort_merge_applies`'s `order_free`).
+    pub order_free: bool,
     /// Checked every `CHECK_ROWS` input rows of a probe or merge join (`Options::interrupt`).
     pub interrupt: Option<&'a super::Interrupt>,
     /// The query's working-memory budget: a join step's input and output rows must fit in what is left of it.
@@ -470,13 +473,13 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if w == 0 { return None }
         let n = rows.len() / w;
         // Cheap exits first: the full check below needs a scan of every row and an index count.
-        if !sort_merge_applies(self.ranges.is_some(), n as u64, PROBE_ROWS * n as u64) { return None }
+        if !sort_merge_applies(self.ranges.is_some() || self.order_free, n as u64, PROBE_ROWS * n as u64) { return None }
         let first = rows.get(..w)?;
         let (cpos, kpos, fpos) = sort_merge_shape(pat, |v| first[v] != UNBOUND)?;
         let (Slot::Const(Some(c)), Slot::Var(kv), Slot::Var(fv)) = (pat[cpos], pat[kpos], pat[fpos]) else { return None };
         if rows.chunks_exact(w).any(|r| r[kv] == UNBOUND || r[fv] != UNBOUND) { return None }
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
-        if !sort_merge_applies(self.ranges.is_some(), n as u64, self.count(perm, &[c])) { return None }
+        if !sort_merge_applies(self.ranges.is_some() || self.order_free, n as u64, self.count(perm, &[c])) { return None }
         let mut order: Vec<u32> = (0..n as u32).collect();
         order.par_sort_unstable_by_key(|&i| rows[i as usize * w + kv]);
         let mut sorted = Vec::with_capacity(rows.len());
@@ -546,7 +549,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // where today's plan would have scanned both patterns): when one probe per row would cost more than one
         // scan of the constant's range, scan it once and keep only the keys some row has. Memory is the kept
         // entries, so the 2^24 cap of the whole-range table does not apply.
-        let semi = !whole && self.ranges.is_some() && total <= PROBE_ROWS * n_rows as u64 && total <= u64::from(u32::MAX);
+        let semi = !whole && (self.ranges.is_some() || self.order_free) && total <= PROBE_ROWS * n_rows as u64 && total <= u64::from(u32::MAX);
         if !whole && !semi { return None }
         let keys: Option<crate::id_hash::FastSet<TermId>> = semi.then(|| rows.chunks_exact(w).map(|r| r[kv]).collect());
         let mut vals: Vec<TermId> = Vec::with_capacity(if semi { n_rows } else { total as usize });
@@ -1151,8 +1154,8 @@ pub(crate) mod sorted_probe_tests {
         }
         rows[2] = UNBOUND; // the first row decides the key: only ?0 bound
         rows[w] = rows[0]; // a duplicate key next to it
-        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, interrupt: None, budget: None };
-        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, order_free: false, interrupt: None, budget: None };
+        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
         let patterns = [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], // key as subject
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)], // key as object
@@ -1195,7 +1198,7 @@ pub(crate) mod sorted_probe_tests {
         let mut keys: Vec<u64> = (0..2 * batch_rows as u64 + 4321).map(|i| 1 + (i * 2654435761) % 64).collect();
         keys.sort_unstable();
         let rows: Vec<TermId> = keys.iter().flat_map(|&k| [TermId(k), UNBOUND, TermId(9)]).collect();
-        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
         let pat = [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)];
         let keep = |v: &mut Vec<TermId>| { *v = v.chunks_exact(w).filter(|r| r[1].0 % 2 == 1).flatten().copied().collect() };
         let (whole, made_whole, batched_whole) = b.extend_merge(&pat, &rows, &mut |_| {}).expect("sorted keys, dense enough");
@@ -1223,7 +1226,7 @@ pub(crate) mod sorted_probe_tests {
         let mut keys: Vec<u64> = (0..MERGE_MORSEL as u64 * 2 + 777).map(|i| 1 + (i * 2654435761) % 470).collect();
         keys.sort_unstable();
         let rows: Vec<TermId> = keys.iter().flat_map(|&k| [TermId(k), UNBOUND, TermId(9)]).collect();
-        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
         for pat in [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)],
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)],
