@@ -151,10 +151,91 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
     }
     Ok(result)
 }
+/// Looks IDs up in a lean block (`decode`'s input with `lean`) with one forward walk, parsing only the terms asked
+/// for (#167). The block was checked when it was cached (checksum, full decode, order), so this only re-runs the
+/// cheap bounds checks of the framing. `wanted` ascends (repeats allowed); `f(i, term)` is called once for each
+/// `wanted[i]`, in order. An ID that is not in the block is an error, as in the decoded lookup. The walk keeps one
+/// text buffer and stops at the last wanted ID, so a hit costs about half a block of varint steps and suffix
+/// copies plus one term parse per distinct ID, instead of 256 term parses.
+pub(super) fn find_lean(data: &[u8], wanted: &[u64], f: &mut dyn FnMut(usize, &Term)) -> io::Result<()> {
+    if wanted.is_empty() {
+        return Ok(());
+    }
+    if data.len() < 2 {
+        return Err(bad("truncated term block"));
+    }
+    let count = u16::from_le_bytes(data[..2].try_into().unwrap()) as usize;
+    let mut pos = 2usize;
+    let mut text: Vec<u8> = Vec::new();
+    let mut previous_id: Option<u64> = None;
+    let mut w = 0usize;
+    for _ in 0..count {
+        let delta = get_varint(data, &mut pos)?;
+        let id = match previous_id {
+            None => delta,
+            Some(prev) => prev.checked_add(delta).filter(|_| delta > 0).ok_or_else(|| bad("invalid term block prefix or ID"))?,
+        };
+        let prefix = usize::try_from(get_varint(data, &mut pos)?).map_err(|_| bad("term too large"))?;
+        let suffix = usize::try_from(get_varint(data, &mut pos)?).map_err(|_| bad("term too large"))?;
+        let end = pos.checked_add(suffix).filter(|v| *v <= data.len()).ok_or_else(|| bad("truncated term suffix"))?;
+        if prefix > text.len() || prefix.saturating_add(suffix) > MAX_TERM {
+            return Err(bad("invalid term block prefix or ID"));
+        }
+        text.truncate(prefix);
+        text.extend_from_slice(&data[pos..end]);
+        pos = end;
+        previous_id = Some(id);
+        if wanted[w] < id {
+            return Err(bad("unknown term ID"));
+        }
+        if wanted[w] == id {
+            let strval = std::str::from_utf8(&text).map_err(|_| bad("invalid term UTF-8"))?;
+            let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+            while w < wanted.len() && wanted[w] == id {
+                f(w, &term);
+                w += 1;
+            }
+            if w == wanted.len() {
+                return Ok(());
+            }
+        }
+    }
+    Err(bad("unknown term ID"))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     use triplelight_rdf::{BlankNode, Literal, NamedNode};
+    #[test]
+    fn find_lean_matches_the_full_decode_for_any_sorted_request() {
+        let iri = |i: u64| -> Term { NamedNode::new(format!("http://example.org/resource/item{i:06}")).unwrap().into() };
+        // Consecutive IDs, a gap, a literal and the largest ID: the first, last and a nonconsecutive entry.
+        let mut terms: Vec<(TermId, Term)> = (0..200u64).map(|i| (TermId((1 << 60) | (i + 1)), iri(i))).collect();
+        terms.push((TermId((1 << 60) | 10_000), iri(10_000)));
+        terms.push((TermId(u64::MAX), Literal::new_language_tagged_literal("é tail", "en").unwrap().into()));
+        let lean = encode(&terms, true).unwrap();
+        let ids: Vec<u64> = terms.iter().map(|(id, _)| id.0).collect();
+        let check = |wanted: &[u64]| {
+            let mut got = Vec::new();
+            find_lean(&lean, wanted, &mut |i, t| got.push((i, t.clone()))).unwrap();
+            let want: Vec<(usize, Term)> = wanted.iter().enumerate()
+                .map(|(i, id)| (i, terms.iter().find(|(t, _)| t.0 == *id).unwrap().1.clone())).collect();
+            assert_eq!(got, want, "{wanted:?}");
+        };
+        check(&[ids[0]]);
+        check(&[*ids.last().unwrap()]);
+        check(&[ids[0], ids[0], ids[5], ids[199], ids[200], ids[200], ids[201]]);
+        check(&ids);
+        check(&[]);
+        // An ID between two entries, below the first or past the last is unknown.
+        for absent in [[ids[3], (1 << 60) | 5_000], [0, ids[1]], [ids[1], u64::MAX - 1]] {
+            assert!(find_lean(&lean, &absent, &mut |_, _| {}).is_err(), "{absent:?}");
+        }
+        assert!(find_lean(&lean, &[u64::MAX - 1], &mut |_, _| {}).is_err());
+        for n in 0..lean.len() - 1 {
+            assert!(find_lean(&lean[..n], &[u64::MAX], &mut |_, _| {}).is_err(), "truncated at {n}");
+        }
+    }
     #[test]
     fn terms_roundtrip_and_malformed_blocks_fail() {
         let terms = vec![

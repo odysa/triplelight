@@ -130,10 +130,20 @@ struct Meta {
     length: usize,
     hash: [u8; 32],
 }
-/// One cached decoded block: its rows, its charged size, its position in `Cache::keys`, and a reference bit set by
+/// A cached block: decoded rows, or (#167) the verified lean bytes of a raw `RDFDID04` block, after its codec tag.
+/// A lean block costs its encoded size (about 1.5 KB) instead of about 36 KB decoded; an ID lookup on it walks the
+/// bytes (`term_block_codec::find_lean`) and parses only the terms asked for.
+#[derive(Clone)]
+enum Block {
+    Rows(Arc<Vec<(TermId, Term)>>),
+    Lean(Arc<[u8]>),
+}
+/// What a lean entry is charged beyond its bytes: the `Arc` header, the map slot, its `keys` slot and the entry.
+const LEAN_OVERHEAD: usize = 128;
+/// One cached block: its rows or bytes, its charged size, its position in `Cache::keys`, and a reference bit set by
 /// hits and cleared by eviction sampling.
 struct Entry {
-    rows: Arc<Vec<(TermId, Term)>>,
+    block: Block,
     size: usize,
     pos: usize,
     referenced: bool,
@@ -178,22 +188,22 @@ impl Cache {
         self.rng = x;
         x.wrapping_mul(0x2545_f491_4f6c_dd1d)
     }
-    fn get(&mut self, key: (usize, usize)) -> Option<Arc<Vec<(TermId, Term)>>> {
+    fn get(&mut self, key: (usize, usize)) -> Option<Block> {
         let entry = self.entries.get_mut(&key)?;
         entry.referenced = true;
-        Some(Arc::clone(&entry.rows))
+        Some(entry.block.clone())
     }
     // An inconsistent cache is reported as an I/O error, as before B2, rather than panicking under the shard lock
     // (which would poison it and hide the cause behind "lock poisoned").
-    fn remove_at(&mut self, pos: usize) -> io::Result<usize> {
+    fn remove_at(&mut self, pos: usize) -> io::Result<Entry> {
         let key = self.keys.swap_remove(pos);
         if let Some(&moved) = self.keys.get(pos) {
             self.entries.get_mut(&moved).ok_or_else(|| bad("dictionary cache invariant"))?.pos = pos;
         }
-        Ok(self.entries.remove(&key).ok_or_else(|| bad("dictionary cache invariant"))?.size)
+        self.entries.remove(&key).ok_or_else(|| bad("dictionary cache invariant"))
     }
-    /// Evicts one block chosen by reference-bit sampling; returns its charged size.
-    fn evict_one(&mut self) -> io::Result<usize> {
+    /// Evicts one block chosen by reference-bit sampling; returns it, so the caller frees it after the lock.
+    fn evict_one(&mut self) -> io::Result<Entry> {
         let mut victim = None;
         let mut last = 0;
         // A block whose bit this sweep cleared is not eligible again in the same sweep: one sweep costs a referenced
@@ -212,10 +222,16 @@ impl Cache {
         }
         self.remove_at(victim.unwrap_or(last))
     }
-    /// Caches `rows` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
+    /// Caches decoded `rows` if admitted; returns the number of evicted blocks (tests).
+    #[cfg(test)]
     fn insert(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
+        Ok(self.insert_block(key, Block::Rows(Arc::clone(rows)), size, budget)?.len() as u64)
+    }
+    /// Caches `block` if admitted. Never exceeds `budget`. Returns the evicted blocks: the caller drops them after
+    /// releasing the shard lock, so freeing up to a few hundred decoded terms doesn't hold it (#168 step 1).
+    fn insert_block(&mut self, key: (usize, usize), block: Block, size: usize, budget: usize) -> io::Result<Vec<Block>> {
         if size > budget || self.entries.contains_key(&key) {
-            return Ok(0);
+            return Ok(Vec::new());
         }
         if self.used + size > budget && !self.ghost.remove(&key) && !self.next().is_multiple_of(ADMIT_ONE_IN) {
             // Rejected: remember the key, so its next miss is admitted.
@@ -226,16 +242,17 @@ impl Cache {
             while self.ghost.len() > cap || self.ghost_order.len() > 2 * cap {
                 match self.ghost_order.pop_front() { Some(old) => { self.ghost.remove(&old); } None => break }
             }
-            return Ok(0);
+            return Ok(Vec::new());
         }
-        let mut evicted = 0;
+        let mut evicted = Vec::new();
         while self.used + size > budget {
             if self.keys.is_empty() { return Err(bad("dictionary cache invariant")); }
-            self.used -= self.evict_one()?;
-            evicted += 1;
+            let old = self.evict_one()?;
+            self.used -= old.size;
+            evicted.push(old.block);
         }
         self.used += size;
-        self.entries.insert(key, Entry { rows: Arc::clone(rows), size, pos: self.keys.len(), referenced: false });
+        self.entries.insert(key, Entry { block, size, pos: self.keys.len(), referenced: false });
         self.keys.push(key);
         Ok(evicted)
     }
@@ -251,6 +268,12 @@ impl Cache {
 pub(super) struct DictionaryCache {
     shards: Vec<Mutex<Cache>>,
     shard_budget: usize,
+    /// Raw `RDFDID04` blocks are cached lean (#167). On unless `TRIPLELIGHT_DICT_LEAN=0`, for A/B runs.
+    lean: bool,
+}
+fn lean_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_DICT_LEAN").map_or(true, |v| v != "0"))
 }
 impl DictionaryCache {
     pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES) }
@@ -259,7 +282,26 @@ impl DictionaryCache {
         Arc::new(Self {
             shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
+            lean: lean_enabled(),
         })
+    }
+    /// Tests: a cache that does or doesn't keep raw blocks lean, whatever the environment says.
+    #[cfg(test)]
+    fn with_lean(lean: bool) -> Arc<Self> {
+        let mut cache = Arc::into_inner(Self::new()).unwrap();
+        cache.lean = lean;
+        Arc::new(cache)
+    }
+    /// Tests: how many cached blocks are lean and how many decoded.
+    #[cfg(test)]
+    fn kinds(&self) -> (usize, usize) {
+        let mut n = (0, 0);
+        for shard in &self.shards {
+            for e in shard.lock().unwrap().entries.values() {
+                match e.block { Block::Lean(_) => n.0 += 1, Block::Rows(_) => n.1 += 1 }
+            }
+        }
+        n
     }
 }
 pub(super) struct LazyIndex {
@@ -446,6 +488,15 @@ impl LazyIndex {
     /// `trace_slot` only labels the counters (6 = looked up by term, 7 = by ID). Both lookup paths of a unified
     /// dictionary read the same blocks, so they share one cache entry.
     fn block_traced(&self, index: usize, trace_slot: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
+        match self.cached(index, trace_slot)? {
+            Block::Rows(rows) => Ok(rows),
+            // Term and range lookups need the rows: decode from memory (no read, no checksum, already validated).
+            Block::Lean(bytes) => Ok(Arc::new(term_block_codec::decode(&bytes, true, false)?)),
+        }
+    }
+    /// The cached block `index`, read, checked and admitted on a miss. A raw block of an `RDFDID04` file is cached
+    /// lean when the cache allows it; the miss itself returns the rows it decoded to validate the block.
+    fn cached(&self, index: usize, trace_slot: usize) -> io::Result<Block> {
         let shard = &self.cache.shards[index % self.cache.shards.len()];
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
         let cache_slot = match self.order {
@@ -460,23 +511,35 @@ impl LazyIndex {
         // A miss reads, checks and decodes without the shard lock (#105), so parallel output decoding does not queue
         // behind one shard's disk read and decode. Two threads missing the same block may both decode it; blocks are
         // immutable, the first insert wins, and the other's rows are returned without being cached.
-        let (rows, size) = self.read_block(index, Some(trace_slot))?;
+        let (rows, size, bytes) = self.read_block(index, Some(trace_slot))?;
         let rows = Arc::new(rows);
+        let lean = self.cache.lean
+            && self.format == BlockFormat::Tagged
+            && !matches!(self.order, Order::Term)
+            && bytes.first() == Some(&term_block_codec::RAW);
+        let (block, size) = if lean {
+            (Block::Lean(Arc::from(&bytes[1..])), bytes.len() + LEAN_OVERHEAD)
+        } else {
+            (Block::Rows(Arc::clone(&rows)), size)
+        };
+        drop(bytes);
         let mut cache = lock()?;
         if let Some(value) = cache.get((cache_slot, index)) {
             return Ok(value);
         }
-        let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.shard_budget)?;
-        if evicted > 0 {
-            super::disk_index::trace_dictionary(trace_slot, 4, evicted);
+        let evicted = cache.insert_block((cache_slot, index), block, size, self.cache.shard_budget)?;
+        drop(cache);
+        if !evicted.is_empty() {
+            super::disk_index::trace_dictionary(trace_slot, 4, evicted.len() as u64);
         }
-        Ok(rows)
+        drop(evicted);
+        Ok(Block::Rows(rows))
     }
     /// Reads one verified block without admitting it to the query cache.
-    fn read_block(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+    fn read_block(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize, Vec<u8>)> {
         super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_block_untimed(index, trace_slot))
     }
-    fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+    fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize, Vec<u8>)> {
         let meta = self
             .entries
             .get(index)
@@ -501,7 +564,7 @@ impl LazyIndex {
             .len()
             .saturating_add(keys.iter().map(Vec::len).sum::<usize>())
             .saturating_add(rows.len() * 128);
-        Ok((rows, size))
+        Ok((rows, size, bytes))
     }
 
     /// Walks unified literal blocks without evicting cached query data.
@@ -690,20 +753,31 @@ impl LazyIndex {
             }
             requests.push((block, position, id));
         }
-        requests.sort_unstable_by_key(|r| r.0);
+        // By block, then by ID inside a block: a lean block is answered by one forward walk.
+        requests.sort_unstable_by_key(|r| (r.0, r.2.0));
         let mut start = 0;
+        let mut wanted = Vec::new();
         while start < requests.len() {
             let block_id = requests[start].0;
             let end = start + requests[start..].partition_point(|r| r.0 == block_id);
-            let block = self.block(block_id)?;
-            for &(_, position, id) in &requests[start..end] {
-                let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
-                let term = &block
-                    .get(at)
-                    .filter(|(candidate, _)| *candidate == id)
-                    .ok_or_else(|| bad("unknown term ID"))?
-                    .1;
-                f(position, term.as_ref());
+            let group = &requests[start..end];
+            match self.cached(block_id, 7)? {
+                Block::Rows(block) => {
+                    for &(_, position, id) in group {
+                        let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
+                        let term = &block
+                            .get(at)
+                            .filter(|(candidate, _)| *candidate == id)
+                            .ok_or_else(|| bad("unknown term ID"))?
+                            .1;
+                        f(position, term.as_ref());
+                    }
+                }
+                Block::Lean(bytes) => {
+                    wanted.clear();
+                    wanted.extend(group.iter().map(|r| r.2.0));
+                    term_block_codec::find_lean(&bytes, &wanted, &mut |i, term| f(group[i].1, term.as_ref()))?;
+                }
             }
             start = end;
         }
@@ -724,7 +798,10 @@ impl LazyIndex {
         if i == self.entries.len() {
             return Err(bad("unknown term ID"));
         }
-        let rows = self.block(i)?;
+        let rows = match self.cached(i, 7)? {
+            Block::Rows(rows) => rows,
+            Block::Lean(bytes) => return term_block_codec::find_lean(&bytes, &[id.0], &mut |_, term| f(term.as_ref())),
+        };
         let at = rows.partition_point(|(v, _)| v.0 < id.0);
         let term = &rows
             .get(at)
@@ -1187,6 +1264,53 @@ mod tests {
     }
 
     #[test]
+    fn lean_cached_blocks_answer_every_lookup_like_decoded_ones() {
+        let root = std::env::temp_dir().join(format!("rdf-unified-lean-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let rows = sample_terms();
+        let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+        legacy_dictionary(&root, &entries);
+        convert_unified(&root).unwrap();
+        let path = root.join(UNIFIED_FILE);
+        let (lean_cache, rows_cache) = (DictionaryCache::with_lean(true), DictionaryCache::with_lean(false));
+        let lean = LazyIndex::open_shared(&path, Order::Unified, Arc::clone(&lean_cache)).unwrap();
+        let decoded = LazyIndex::open_shared(&path, Order::Unified, Arc::clone(&rows_cache)).unwrap();
+        assert_eq!(lean.format, BlockFormat::Tagged);
+        // Scrambled, with repeats; the first round misses, the second hits.
+        let mut ids: Vec<TermId> = rows.iter().rev().step_by(3).map(|(i, _)| TermId(*i)).collect();
+        ids.extend(rows.iter().step_by(11).map(|(i, _)| TermId(*i)));
+        for round in 0..2 {
+            let (mut got, mut want) = (vec![None; ids.len()], vec![None; ids.len()]);
+            lean.with_ids(&ids, &mut |i, t| got[i] = Some(t.into_owned())).unwrap();
+            decoded.with_ids(&ids, &mut |i, t| want[i] = Some(t.into_owned())).unwrap();
+            assert_eq!(got, want, "round {round}");
+            assert!(got.iter().all(Option::is_some));
+        }
+        // Raw blocks are held lean (a zstd literal block, if any, stays decoded).
+        let (l, r) = lean_cache.kinds();
+        assert!(l > 0, "some blocks are lean: {l} lean, {r} decoded");
+        assert_eq!(rows_cache.kinds().0, 0, "lean off keeps every block decoded");
+        // Single lookups, term lookups and range lookups on lean-cached blocks.
+        for (id, text) in &rows {
+            let (mut u, mut p) = (None, None);
+            lean.with_id(TermId(*id), &mut |t| u = Some(t.into_owned())).unwrap();
+            decoded.with_id(TermId(*id), &mut |t| p = Some(t.into_owned())).unwrap();
+            assert_eq!(u, p, "{text}");
+            assert_eq!(lean.find_term(text.as_bytes()).unwrap(), decoded.find_term(text.as_bytes()).unwrap(), "{text}");
+            let kind = id >> 60;
+            for strict in [false, true] {
+                assert_eq!(lean.text_lower_bound(kind, text.as_bytes(), strict).unwrap(), decoded.text_lower_bound(kind, text.as_bytes(), strict).unwrap());
+            }
+        }
+        // Unknown IDs inside a lean block's range, and a batch holding one, are errors as before.
+        let gap = TermId(rows[0].0 + 100_000);
+        assert!(lean.with_id(gap, &mut |_| ()).is_err());
+        assert!(lean.with_ids(&[TermId(rows[0].0), gap], &mut |_, _| ()).is_err());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn unified_dictionary_with_a_missing_kind_still_finds_the_others() {
         let dir = std::env::temp_dir().join(format!("rdf-unified-missing-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1467,7 +1591,7 @@ mod admission_cache_tests {
             let mut d = Cache::new(trial);
             for i in 0..8 { d.insert((7, i), &r, 10, 80).unwrap(); }
             d.get((7, 0));
-            d.used -= d.evict_one().unwrap();
+            d.used -= d.evict_one().unwrap().size;
             survived += u32::from(d.entries.contains_key(&(7, 0)));
         }
         assert!(survived >= 199, "referenced block evicted in {} of 200 sweeps", 200 - survived);
@@ -1530,8 +1654,8 @@ mod b2_hit_bench {
             for which in if round % 2 == 0 { [0, 1] } else { [1, 0] } {
                 let t = std::time::Instant::now();
                 for &k in &keys {
-                    let v = if which == 0 { old.get(k) } else { new.get(k) };
-                    sink = sink.wrapping_add(v.map_or(0, |r| Arc::strong_count(&r)));
+                    let v = if which == 0 { old.get(k).map(Block::Rows) } else { new.get(k) };
+                    sink = sink.wrapping_add(v.map_or(0, |r| match r { Block::Rows(r) => Arc::strong_count(&r), Block::Lean(b) => b.len() }));
                 }
                 let ns = t.elapsed().as_nanos() as f64 / LOOKUPS as f64;
                 if which == 0 { times.0.push(ns) } else { times.1.push(ns) }
