@@ -145,6 +145,33 @@ impl<'a, const N: usize> View<'a, N> {
     fn other(&self, c: usize, i: usize) -> u64 { self.cols[c].get(self.bytes, i) }
     fn run_start(&self, starts: &Col, j: usize, n: usize) -> usize { if j < n { starts.get(self.bytes, j) as usize } else { self.rows } }
 
+    /// Rows `from..to` appended to `out`, column-at-a-time straight from the encoded bytes (#144: a scan of a cached
+    /// encoded block reads only the rows it needs and allocates nothing but its output, where a decode built the
+    /// whole block first). The block was fully checked when it was cached, so this only reads (`to <= rows`).
+    pub(crate) fn rows_into(&self, from: usize, to: usize, out: &mut Vec<[TermId; N]>) {
+        debug_assert!(from <= to && to <= self.rows);
+        let base = out.len();
+        out.resize(base + (to - from), [TermId(0); N]);
+        let dst = &mut out[base..];
+        match &self.runs {
+            None => for (k, r) in dst.iter_mut().enumerate() { r[0] = TermId(self.other(0, from + k)) },
+            Some((vals, starts, n)) => {
+                // The run holding row `from`, then forward run by run.
+                let (mut lo, mut hi) = (0usize, *n);
+                while hi - lo > 1 { let m = (lo + hi) / 2; if self.run_start(starts, m, *n) <= from { lo = m } else { hi = m } }
+                let (mut j, mut i) = (lo, from);
+                while i < to {
+                    let end = self.run_start(starts, j + 1, *n).min(to);
+                    let v = TermId(vals.get(self.bytes, j));
+                    for r in &mut dst[i - from..end - from] { r[0] = v }
+                    i = end;
+                    j += 1;
+                }
+            }
+        }
+        for c in 1..N { for (k, r) in dst.iter_mut().enumerate() { r[c] = TermId(self.other(c, from + k)) } }
+    }
+
     /// Row `i`.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn row(&self, i: usize) -> [TermId; N] {
@@ -320,6 +347,12 @@ mod tests {
         keys.push(vec![TermId(1)]);
         keys.push(vec![TermId(u64::MAX)]);
         for k in &keys { assert_eq!(view.lower_bound(k), rows.partition_point(|r| r[..k.len()] < k[..]), "{k:?}") }
+        // Any slice read in place equals the same slice of the decoded rows (#144).
+        for (from, to) in [(0, rows.len()), (0, 1), (rows.len() - 1, rows.len()), (rows.len() / 3, rows.len() / 2), (5.min(rows.len()), rows.len()), (rows.len(), rows.len())] {
+            let mut got = vec![[TermId(7); N]];
+            view.rows_into(from, to, &mut got);
+            assert_eq!(&got[1..], &rows[from..to], "{from}..{to}");
+        }
         bytes[0]
     }
 

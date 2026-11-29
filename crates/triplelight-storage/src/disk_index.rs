@@ -1223,10 +1223,19 @@ where
         if start >= end || end > self.rows {
             return Err(invalid("invalid block slice"));
         }
-        let rows = self.block(start / BLOCK_ROWS)?;
         let from = (start % BLOCK_ROWS) as usize;
         let count = (end - start).min(BLOCK_ROWS - start % BLOCK_ROWS) as usize;
-        Ok(rows[from..from + count].to_vec())
+        // A cached encoded block is read in place, only the rows asked for, with no decode of the whole block and no
+        // promotion (#144: the storage gate's timed runs decoded ~400 E blocks per watdiv query this way).
+        match self.block_ref(start / BLOCK_ROWS)? {
+            BlockRef::Rows(rows) => Ok(rows[from..from + count].to_vec()),
+            BlockRef::Encoded(e) => {
+                if from + count > e.layout.rows() { return Err(invalid("index block shorter than its directory")) }
+                let mut out = Vec::with_capacity(count);
+                e.layout.view(&e.bytes).rows_into(from, from + count, &mut out);
+                Ok(out)
+            }
+        }
     }
     /// Read a full-scan block without populating the shared query cache.
     pub fn block_slice_uncached(&self, start: u64, end: u64) -> io::Result<Vec<[TermId; N]>> {
