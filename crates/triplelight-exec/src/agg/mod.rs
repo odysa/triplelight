@@ -126,14 +126,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// as aggregating the evaluated rows. `None` when the shape or the BGP's plan isn't covered.
     pub(crate) fn try_fold_group(&self, inner: &crate::sparql::GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: &IdTable) -> Option<IdTable> {
         if self.general_group || !input.is_unbound_unit() { return None }
-        let crate::sparql::GraphPattern::Bgp { patterns } = inner else { return None };
+        let patterns = match inner {
+            crate::sparql::GraphPattern::Bgp { patterns } => patterns,
+            _ => return self.fold_join_group(inner, keys, aggs),
+        };
         let one_count = match (keys, aggs) {
             ([key], [(out_var, AggregateExpression::CountSolutions { distinct: false })]) => Some((key, out_var, None)),
             ([key], [(out_var, AggregateExpression::FunctionCall { name: AggregateFunction::Count, expr: Expression::Variable(x), distinct: false })]) =>
                 Some((key, out_var, Some(*self.vars.get(x.as_str())?))),
             _ => None,
         };
-        let Some((key, out_var, value_col)) = one_count else { return self.fold_fast_group(patterns, keys, aggs) };
+        let Some((key, out_var, value_col)) = one_count else {
+            let w = self.vars.len();
+            return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold(patterns, false, &mut |rows: &[TermId]| for row in rows.chunks_exact(w) { add(row) }));
+        };
         let (w, key_col, out_col) = (self.vars.len(), self.var(key), self.var(out_var));
         // The join may reorder its rows only if that cannot change the answer: nothing above observes the group order,
         // or an ORDER BY above sorts on the group key. Groups have distinct keys, but distinct literals can compare
@@ -193,19 +199,37 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// row order: SUM and AVG over doubles, the MIN/MAX/SAMPLE tie rules and the groups' first-appearance order all
     /// depend on the order rows arrive in, so the answer is `try_fast_group`'s over the evaluated rows. Out of budget
     /// where `group_rows` could spill, it gives up (`None`) and the caller evaluates and spills as usual.
-    fn fold_fast_group(&self, patterns: &[crate::sparql::TriplePattern], keys: &[Variable], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
+    fn fold_fast_group(&self, patterns: &[crate::sparql::TriplePattern], keys: &[Variable], aggs: &[(Variable, AggregateExpression)],
+                       run: impl FnOnce(&mut dyn FnMut(&[TermId])) -> bool) -> Option<IdTable> {
         let specs = self.fast_specs(aggs, true)?;
         let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
-        let w = self.vars.len();
-        let grouped = self.in_memory_or_spill(!kidx.is_empty(), || self.fast_group_rows(specs, &kidx, |add| {
-            self.eval_bgp_fold(patterns, false, &mut |rows: &[TermId]| for row in rows.chunks_exact(w) { add(row) })
-        }))??;
+        let grouped = self.in_memory_or_spill(!kidx.is_empty(), || self.fast_group_rows(specs, &kidx, run))??;
         if crate::plan_trace::enabled() {
             let mut tr = crate::plan_trace::Trace::new(patterns, 1);
             tr.note("order", "kept");
             tr.finish("fold-group", grouped.len());
         }
         Some(grouped)
+    }
+
+    /// GROUP BY over `[FILTER](Join(left, BGP))`, such as BI q4's NOT EXISTS subquery. `left` is evaluated, then the
+    /// BGP is joined sideways from its rows morsel by morsel in the order `eval_bgp_flat` would take for them
+    /// (`eval_bgp_fold_rows`), as `eval_op`'s Join does. Each morsel is filtered as `eval_filter` filters a join's
+    /// rows (`filter_evaluated`) and aggregated (`fold_fast_group`). Row order is kept, so the answer is the general
+    /// path's. `None` (the caller evaluates as usual, `left` once more) when the shape or the BGP's path isn't covered.
+    fn fold_join_group(&self, inner: &crate::sparql::GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
+        use crate::sparql::GraphPattern;
+        let (filter, join) = match inner { GraphPattern::Filter { expr, inner } => (Some(expr), &**inner), p => (None, p) };
+        let GraphPattern::Join { left, right } = join else { return None };
+        let GraphPattern::Bgp { patterns } = &**right else { return None };
+        // The shape check first, so nothing is evaluated for a GROUP BY the fold can't take.
+        self.fast_specs(aggs, true)?;
+        let left_rows = self.eval(left, self.unit());
+        let w = self.vars.len();
+        self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold_rows(patterns, left_rows, &mut |rows: &[TermId]| match filter {
+            None => for row in rows.chunks_exact(w) { add(row) },
+            Some(e) => for row in self.filter_evaluated(e, IdTable::from_flat(w, rows.len() / w, rows.to_vec())).iter() { add(row) },
+        }))
     }
 
     /// The `Spec` of each aggregate for the ID hash aggregation (`try_fast_group`, `fold_fast_group`); `None` if some

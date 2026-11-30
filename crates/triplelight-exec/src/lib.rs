@@ -730,7 +730,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 return rows;
             }
         }
-        let mut rows = self.eval(inner, input);
+        let rows = self.eval(inner, input);
+        self.filter_evaluated(expr, rows)
+    }
+
+    /// `FILTER(expr)` over rows already evaluated: a batched [NOT] EXISTS, else the numeric fast path, else `ebv`. Also
+    /// filters each morsel of a folded GROUP BY's join (`fold_join_group`), which keeps exactly the same rows.
+    pub(crate) fn filter_evaluated(&self, expr: &Expression, mut rows: IdTable) -> IdTable {
         if let Some(out) = self.exists_batch(expr, &rows) { return out }
         // Numeric comparisons (a HAVING over aggregate results, #121) on numbers, each distinct ID decoded once; a row
         // the numeric path cannot evaluate takes `ebv`.
