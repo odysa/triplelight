@@ -293,9 +293,11 @@ impl<'a, const N: usize> View<'a, N> {
         if let Some(d) = &self.dict {
             let n = d.n as usize;
             // Column-at-a-time (#143 round 4): the dictionary and the per-entry bases unpacked once, then column 1 is
-            // one table lookup per row and column 2 one add per row.
-            let vals: Vec<u64> = (0..n).map(|k| d.vals.get(self.bytes, k)).collect();
-            let bases: Vec<u64> = (0..n).map(|k| d.bases.get(self.bytes, k)).collect();
+            // one table lookup per row and column 2 one add per row. Round 5 (#177): both tables live on the stack
+            // (a block has at most MAX_ROWS rows, so at most MAX_ROWS entries), so a hit allocates nothing for them.
+            if n > MAX_ROWS { return Err(invalid("v6 block: dictionary larger than the block")) }
+            let (mut vals, mut bases) = ([0u64; MAX_ROWS], [0u64; MAX_ROWS]);
+            for k in 0..n { vals[k] = d.vals.get(self.bytes, k); bases[k] = d.bases.get(self.bytes, k) }
             let (idx, off) = (self.cols[1], self.cols[2]);
             for (i, row) in out.iter_mut().enumerate() {
                 let k = idx.raw(self.bytes, i) as usize;
@@ -413,17 +415,27 @@ fn encode_dict<const N: usize>(rows: &[[TermId; N]], frames: &[(u64, u8, bool); 
 /// Encodes 1-256 sorted, unique rows, keeping the smallest of the three layouts (`rotate`: columns after the first
 /// may be tag-rotated).
 pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::Result<Vec<u8>> {
+    let [f, r, d] = encode_each(rows, rotate)?;
+    let f = f.expect("TAG_FOR always encodes");
+    // Ties keep the earlier layout (FOR, then runs, then dictionary), as before.
+    Ok([r, d].into_iter().flatten().fold(f, |best, x| if x.len() < best.len() { x } else { best }))
+}
+
+/// Every layout `rows` can be written in: `[TAG_FOR, TAG_RUNS if column 0 has a repeat, TAG_DICT if N >= 3]`.
+/// `encode` keeps the smallest; the round 5 microbenchmark (#177, `bench` feature) times each one.
+pub(crate) fn encode_each<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::Result<[Option<Vec<u8>>; 3]> {
     if rows.is_empty() || rows.len() > MAX_ROWS { return Err(invalid("invalid block row count")) }
     if !rows.windows(2).all(|w| w[0] < w[1]) { return Err(invalid("unsorted block")) }
     let col = |c: usize| rows.iter().map(move |r| r[c].0);
     let frames: [(u64, u8, bool); N] = std::array::from_fn(|c| frame(col(c), c > 0 && rotate));
-    let mut best = vec![TAG_FOR];
-    for f in frames { header(&mut best, f) }
-    for (c, f) in frames.iter().enumerate() { packed(&mut best, col(c).map(|v| stored(*f, v)), f.1) }
+    let mut plain = vec![TAG_FOR];
+    for f in frames { header(&mut plain, f) }
+    for (c, f) in frames.iter().enumerate() { packed(&mut plain, col(c).map(|v| stored(*f, v)), f.1) }
 
     let mut run_vals = Vec::new();
     let mut run_starts = Vec::new();
     for (i, r) in rows.iter().enumerate() { if i == 0 || r[0] != rows[i - 1][0] { run_vals.push(r[0].0); run_starts.push(i as u64) } }
+    let mut out = [Some(plain), None, None];
     if run_vals.len() < rows.len() {
         let vf = frame(run_vals.iter().copied(), false);
         let sw = bit_width(*run_starts.last().unwrap());
@@ -435,13 +447,10 @@ pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
         packed(&mut runs, run_vals.iter().map(|&v| v - vf.0), vf.1);
         packed(&mut runs, run_starts.iter().copied(), sw);
         for (c, f) in frames.iter().enumerate().skip(1) { packed(&mut runs, col(c).map(|v| stored(*f, v)), f.1) }
-        if runs.len() < best.len() { best = runs }
+        out[1] = Some(runs);
     }
-    if N >= 3 {
-        let dict = encode_dict(rows, &frames, &run_vals, &run_starts, rotate);
-        if dict.len() < best.len() { best = dict }
-    }
-    Ok(best)
+    if N >= 3 { out[2] = Some(encode_dict(rows, &frames, &run_vals, &run_starts, rotate)) }
+    Ok(out)
 }
 
 #[cfg(test)]

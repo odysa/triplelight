@@ -13,6 +13,8 @@ categories.workspace = true
 [features]
 # RDF 1.2 terms in the stores (task #101, docs/rdf12-storage-design.md).
 rdf-12 = ["triplelight-core/rdf-12", "triplelight-rdf/rdf-12"]
+# Exposes the v6 block codec to the #177 round 5 microbenchmark (`bench_v6`). Not a public API.
+bench = []
 
 [dependencies]
 triplelight-core.workspace = true

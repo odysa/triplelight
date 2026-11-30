@@ -208,6 +208,31 @@ mod base_format;
 #[cfg(unix)]
 mod block_codec;
 
+/// The v6 block codec's own encode, parse, decode and seek, for the #177 round 5 microbenchmark
+/// (`rdf-faults/blockproto`): it times the code the product runs, not a copy. Off by default; not a public API.
+#[cfg(all(unix, feature = "bench"))]
+pub mod bench_v6 {
+    use crate::model::TermId;
+    use crate::block_codec::v6;
+    /// One encoded block with its parsed layout, as the block cache keeps it.
+    pub struct Block { pub bytes: Vec<u8>, layout: v6::Layout<3> }
+    impl Block {
+        /// The block's tag: 0 FOR, 1 runs, 2 dictionary.
+        pub fn tag(&self) -> u8 { self.bytes[0] }
+        /// Every row, fully checked (the product's `View::decode`).
+        pub fn decode(&self) -> Vec<[TermId; 3]> { self.layout.view(&self.bytes).decode().expect("bench block decodes") }
+        /// The first row `>= key` (the product's `View::lower_bound`).
+        pub fn lower_bound(&self, key: &[TermId]) -> usize { self.layout.view(&self.bytes).lower_bound(key) }
+    }
+    /// Every layout of `rows` (sorted, unique, 1-256 rows), tag-rotated as the writer does: `[FOR, runs, dictionary]`.
+    pub fn encode_each(rows: &[[TermId; 3]]) -> [Option<Block>; 3] {
+        v6::encode_each(rows, true).expect("bench rows encode").map(|b| b.map(|bytes| {
+            let layout = v6::Layout::parse(&bytes, rows.len()).expect("bench block parses");
+            Block { bytes, layout }
+        }))
+    }
+}
+
 #[cfg(unix)]
 mod term_block_codec;
 
