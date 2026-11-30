@@ -1666,3 +1666,37 @@ fn folded_group_of_any_fast_shape_matches_the_general_path_row_for_row() {
         assert_eq!(run(&q, false), general, "{q}");
     }
 }
+
+/// A folded GROUP BY over a filtered sideways join (`fold_join_group`, BI q4's NOT EXISTS subquery) gives the general
+/// path's answer row for row. Without statistics the BGP takes the greedy strategy, whose step order the fold must
+/// reproduce (`Bgp::greedy_order`): another order would add the doubles, whose sum depends on order, differently.
+#[test]
+fn folded_group_over_a_filtered_sideways_join_matches_the_general_path_row_for_row() {
+    let mut data = String::new();
+    let int = "http://www.w3.org/2001/XMLSchema#integer";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    for r in 0..3000 {
+        let (p, u) = (r * 7 % 40, r * 13 % 300);
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{u}> .\n"));
+        // Two `by` values and three `d` values per subject, so a subject's rows come out in an order that depends on
+        // the join's step order. The doubles cancel (±1.0E16) around a 1.0 that survives only if added while the sum
+        // is small, so the sum depends on that order too.
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{}> .\n", (u + 1) % 300));
+        for d in ["-1.0E16", "1.0E16", "1.0E0"] { data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n")) }
+        if r % 5 == 0 { data.push_str(&format!("<http://ex/r{r}> <http://ex/k> \"1\"^^<{int}> .\n")) }
+    }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { general_group, count_pushdown: false, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    for q in [
+        "SELECT ?p (AVG(?d) AS ?a) (SUM(?d) AS ?s) (COUNT(*) AS ?n) WHERE { { SELECT DISTINCT ?p { ?x <http://ex/for> ?p } } ?r <http://ex/for> ?p . ?r <http://ex/by> ?u . ?r <http://ex/d> ?d FILTER NOT EXISTS { ?r <http://ex/k> ?k } } GROUP BY ?p",
+        "SELECT ?p ?u (MIN(?d) AS ?lo) WHERE { { SELECT DISTINCT ?p { ?x <http://ex/for> ?p } } ?r <http://ex/for> ?p . ?r <http://ex/by> ?u . ?r <http://ex/d> ?d } GROUP BY ?p ?u",
+    ] {
+        let general = run(q, true);
+        assert!(!general.is_empty(), "{q}");
+        assert_eq!(run(q, false), general, "{q}");
+    }
+}
