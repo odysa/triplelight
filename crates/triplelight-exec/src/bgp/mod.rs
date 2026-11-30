@@ -238,6 +238,48 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         rows
     }
 
+    /// The pattern order `eval_greedy` picks for `rows` (no leaves), found without running the join. Greedy picks each
+    /// step from the first row it holds, and join steps keep input order, so that row is the first depth-first
+    /// extension of the input under the steps chosen so far (`first_extension`). `Ok(None)`: the join is empty.
+    /// `Err(())`: finding the order would visit more than `budget` rows.
+    pub fn greedy_order(&self, pats: &[[Slot; 3]], rows: &[TermId], mut budget: usize) -> Result<Option<Vec<usize>>, ()> {
+        let w = self.w;
+        if rows.is_empty() || w == 0 { return Ok(None) }
+        let mut remaining: Vec<usize> = (0..pats.len()).collect();
+        let mut bound = self.bound_in_every_row(rows);
+        let mut order = Vec::with_capacity(pats.len());
+        let mut sample = rows[..w].to_vec();
+        while !remaining.is_empty() {
+            // As `eval_greedy`: the smallest estimate, the first one on ties.
+            let (k, _) = remaining.iter().enumerate()
+                .map(|(k, &pi)| (k, self.estimate(&pats[pi], &bound, &sample)))
+                .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).unwrap();
+            let pi = remaining.remove(k);
+            for s in &pats[pi] { if let Slot::Var(v) = s { bound.insert(*v); } }
+            order.push(pi);
+            if remaining.is_empty() { break }
+            match self.first_extension(pats, &order, rows, &mut budget)? {
+                Some(row) => sample = row,
+                None => return Ok(None),
+            }
+        }
+        Ok(Some(order))
+    }
+
+    /// The first row `eval_order(order)` would produce from `rows`, found depth first: each input row in order, its
+    /// matches for the first step in order, and so on. `Err(())` once more than `budget` rows have been produced.
+    fn first_extension(&self, pats: &[[Slot; 3]], order: &[usize], rows: &[TermId], budget: &mut usize) -> Result<Option<Vec<TermId>>, ()> {
+        let w = self.w;
+        let Some((&pi, rest)) = order.split_first() else { return Ok(Some(rows[..w].to_vec())) };
+        for row in rows.chunks_exact(w) {
+            let (out, _) = self.extend_via(&pats[pi], row);
+            *budget = budget.checked_sub(out.len() / w + 1).ok_or(())?;
+            if out.is_empty() { continue }
+            if let Some(first) = self.first_extension(pats, rest, &out, budget)? { return Ok(Some(first)) }
+        }
+        Ok(None)
+    }
+
     /// `eval_order` for a BGP with no pushed filters, folded: each step's input is cut into morsels of at most
     /// `FOLD_MORSEL` rows, each morsel is extended through the remaining steps, and the final rows go to `fold`, then
     /// are dropped. Peak memory is one morsel's chain of outputs, not the whole join (step 3a). The rows `fold` sees
