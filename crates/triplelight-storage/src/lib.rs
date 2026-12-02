@@ -16,14 +16,13 @@ mod rdf12_tests;
 mod memory;
 pub use memory::MemorySnapshot;
 
-pub mod typed_date;
-pub mod typed_term;
+mod format;
+pub use format::{typed_date, typed_term};
+#[cfg(unix)]
+pub(crate) use format::{base_format, manifest_v8};
 
 #[cfg(unix)]
 pub mod disk_index;
-
-#[cfg(unix)]
-mod base_format;
 
 #[cfg(unix)]
 mod block_codec;

@@ -154,7 +154,7 @@ pub(super) fn kept_orders(dir: &Path) -> io::Result<u8> {
     let mut head = [0u8; 9];
     let mut manifest = File::open(dir.join("MANIFEST"))?;
     manifest.read_exact(&mut head[..8])?;
-    if &head[..8] != b"RDFSNAP6" && &head[..8] != b"RDFSNAP7" { return Ok(ALL_ORDERS) }
+    if !matches!(&head[..8], b"RDFSNAP6" | b"RDFSNAP7" | b"RDFSNAP8") { return Ok(ALL_ORDERS) }
     manifest.read_exact(&mut head[8..])?;
     Ok(head[8])
 }
@@ -222,8 +222,11 @@ pub struct DiskSnapshot {
     seek_memo: super::derived_order::SeekMemo,
     /// `Snapshot::object_memo`: a base never changes, so the memo lives as long as it.
     object_memo: triplelight_core::storage::ObjectMemo,
-    /// The base holds an RDF 1.2 term (manifest `RDFSNAP7`).
+    /// The base holds an RDF 1.2 term (manifest `RDFSNAP7`, or `RDFSNAP8` with its feature bit).
     rdf12: bool,
+    /// The base's IDs may be typed (manifest `RDFSNAP8`, feature bit 0): tag-5 IDs are inline values, not dictionary
+    /// entries.
+    typed_ids: bool,
     /// `RDFSNAP7` only: rows `(triple term, s, p, o)` sorted by term ID (`Dictionary::triple_term_parts`).
     #[cfg_attr(not(feature = "rdf-12"), allow(dead_code))] // only RDF 1.2 builds open RDFSNAP7
     triple_terms: Option<DiskIndex<4>>,
@@ -273,6 +276,8 @@ impl DiskSnapshot {
     }
     /// Checks the dictionary, index lengths and checksummed block directories. Data blocks are checked on cache miss.
     /// Files must remain immutable after opening; previously cached blocks are not re-read automatically.
+    /// Whether this base carries typed IDs (`RDFSNAP8` with the typed-ID feature): a reader decodes tag-5 IDs inline.
+    pub fn typed_ids(&self) -> bool { self.typed_ids }
     pub fn open(dir: impl AsRef<Path>) -> io::Result<Self> {
         let dir = dir.as_ref();
         let mut manifest = ManifestReader {
@@ -291,11 +296,19 @@ impl DiskSnapshot {
             // RDFSNAP7 (task #101): RDFSNAP6's layout, for a base holding RDF 1.2 terms.
             b"RDFSNAP7" if cfg!(feature = "rdf-12") => 7,
             b"RDFSNAP7" => return Err(io::Error::new(io::ErrorKind::Unsupported, "this store holds RDF 1.2 terms; open it with a build that has the rdf-12 feature")),
+            // RDFSNAP8 (next-gen N1, #182 STAGE1_PROTOCOL): RDFSNAP6's layout after three bytes (order set, required
+            // features, minimum index reader), checked before anything else is read (`manifest_v8`).
+            b"RDFSNAP8" => 8,
             _ => return Err(bad("bad snapshot manifest or version")),
         };
         // RDFSNAP6 (task #73): a byte of kept orders (bit i = `Perm::ALL[i]`, at least `REQUIRED_ORDERS`), a byte that
         // is 1 when the base holds named graphs (else 0), then the RDFSNAP4/5 identities of only the kept orders.
-        let (orders, named_graphs) = if version >= 6 {
+        let mut features = 0u8;
+        let (orders, named_graphs) = if version == 8 {
+            let h = super::manifest_v8::Header8::read(&mut manifest, ALL_ORDERS, REQUIRED_ORDERS)?;
+            features = h.features;
+            (h.orders, h.features & super::manifest_v8::NAMED_GRAPHS != 0)
+        } else if version >= 6 {
             let mut flags = [0u8; 2];
             manifest.read_exact(&mut flags)?;
             if flags[0] & !ALL_ORDERS != 0 || flags[0] & REQUIRED_ORDERS != REQUIRED_ORDERS || flags[1] > 1 {
@@ -305,13 +318,16 @@ impl DiskSnapshot {
         } else {
             (ALL_ORDERS, version == 5)
         };
+        // RDF 1.2 parts table: RDFSNAP7, or RDFSNAP8 with its feature bit. Typed IDs: RDFSNAP8's bit 0.
+        let rdf12 = version == 7 || features & super::manifest_v8::RDF12 != 0;
+        let typed_ids = features & super::manifest_v8::TYPED_IDS != 0;
         let kept = |slot: usize| orders & (1 << slot) != 0;
         let order_count = orders.count_ones() as usize;
         // Cache shares: three for the dictionary and one per kept order file (9, or 15 with the six quad orders, for
         // a six-order base), so a base that keeps fewer orders gives the rest more cache instead of leaving it unused.
         let shares = 3 + order_count + if named_graphs { order_count } else { 0 };
         // RDFSNAP5: the RDFSNAP4 identities, then six quad orders and the catalog.
-        let mut expected = vec![[0u8; 32]; if version == 3 { 2 } else { 1 } + order_count + if named_graphs { order_count + 1 } else { 0 } + usize::from(version == 7)];
+        let mut expected = vec![[0u8; 32]; if version == 3 { 2 } else { 1 } + order_count + if named_graphs { order_count + 1 } else { 0 } + usize::from(rdf12)];
         let last = expected.len() - 1;
         for (i, item) in expected.iter_mut().enumerate() {
             match manifest.read_exact(item) {
@@ -386,7 +402,7 @@ impl DiskSnapshot {
             None
         };
         // RDFSNAP7: the triple-term parts table, the last identity.
-        let triple_terms = if version == 7 {
+        let triple_terms = if rdf12 {
             let index = DiskIndex::<4>::open(dir.join(TRIPLE_TERMS_FILE))?;
             if Some(&index.identity()) != identities.next() {
                 return Err(bad("triple-term table checksum mismatch"));
@@ -404,7 +420,8 @@ impl DiskSnapshot {
             seek_memo: Default::default(),
             object_memo: Default::default(),
             dir: dir.to_path_buf(),
-            rdf12: version == 7,
+            rdf12,
+            typed_ids,
             triple_terms,
         })
     }
@@ -618,6 +635,9 @@ impl Dictionary for DiskSnapshot {
         Ok(Some([s, p, o]))
     }
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
+        if self.typed_ids && let Some(id) = crate::typed_term::inline_typed_term(term) {
+            return Ok(Some(id));
+        }
         match &self.dictionary {
             DictionaryBackend::Legacy { forward, .. } => Ok(forward.get(term).copied()),
             DictionaryBackend::Lazy { by_term, .. } => {

@@ -28,6 +28,21 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 static BUILD_BUDGET_MB: AtomicUsize = AtomicUsize::new(0);
 static FORCE_EXTERNAL: AtomicBool = AtomicBool::new(false);
 static KEPT_ORDERS: AtomicU8 = AtomicU8::new(super::base_format::REQUIRED_ORDERS);
+static TYPED_IDS: AtomicBool = AtomicBool::new(false);
+#[cfg(test)]
+thread_local! { static TEST_TYPED_IDS: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) }; }
+/// Tests run in parallel, so a test that builds a typed-ID base sets it for its own thread.
+#[cfg(test)]
+pub(crate) fn typed_ids_on_this_thread(on: bool) { TEST_TYPED_IDS.with(|c| c.set(Some(on))) }
+fn typed_ids_setting() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_TYPED_IDS.with(|c| c.get()) { return on }
+    TYPED_IDS.load(Ordering::Relaxed)
+}
+/// Whether this process's new bases carry typed IDs (next-gen L1, #182/#186): off by default, and then every base is
+/// written exactly as before (`RDFSNAP4`-`RDFSNAP7`). On, the base is published as `RDFSNAP8` with the typed-ID
+/// feature bit (`manifest_v8`), which older binaries refuse before reading anything else.
+pub fn set_typed_ids(on: bool) { TYPED_IDS.store(on, Ordering::Relaxed) }
 #[cfg(test)]
 thread_local! { static TEST_ORDERS: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) }; }
 /// Tests run in parallel, so a test that needs another order set than the default sets it for its own thread.
@@ -151,8 +166,7 @@ pub(super) struct Builder {
     index_workers: usize,
     /// The orders `finish` writes (bits of `Perm::ALL` positions), from `KEPT_ORDERS` at construction.
     orders: u8,
-    /// Enabled only when the output manifest declares typed IDs. Legacy builds
-    /// must keep their dictionary IDs even for eligible dates.
+    /// Publish as `RDFSNAP8` with the typed-ID feature (from `set_typed_ids` at construction).
     typed_ids: bool,
     /// Deduplicating parse (task #91): per shard, the file of triples as local term IDs, its count of local IDs and its
     /// triple count. When set, the term sort holds each shard's distinct terms, not every occurrence, and `finish` maps
@@ -205,7 +219,7 @@ impl Builder {
             graph_names: 0,
             index_workers: 1,
             orders: kept_orders_setting(),
-            typed_ids: false,
+            typed_ids: typed_ids_setting(),
             dedup_rows: None,
         })
     }
@@ -444,7 +458,7 @@ impl Builder {
         }
         // RDFSNAP7: the triple-term parts table is the last identity.
         #[cfg(feature = "rdf-12")]
-        if rdf12 { identities.push(write_triple_terms(dir)?) }
+        if rdf12 { identities.push(write_triple_terms(dir, self.typed_ids)?) }
         // Finish and remove all scratch before publishing the manifest.
         drop(mapping);
         drop(self.terms);
@@ -458,7 +472,11 @@ impl Builder {
         // with only the kept orders, after the order set and the named-graph flag.
         // RDFSNAP7 (task #101): the RDFSNAP6 layout for any order set, for a base holding RDF 1.2 terms. A base without
         // one is written exactly as before.
-        if rdf12 {
+        if self.typed_ids {
+            use super::manifest_v8::{Header8, NAMED_GRAPHS, RDF12, TYPED_IDS};
+            let features = TYPED_IDS | if named { NAMED_GRAPHS } else { 0 } | if rdf12 { RDF12 } else { 0 };
+            Header8 { orders, features, min_index_reader: super::manifest_v8::INDEX_GENERATION }.write(&mut manifest)?;
+        } else if rdf12 {
             manifest.write_all(b"RDFSNAP7")?;
             manifest.write_all(&[orders, u8::from(named)])?;
         } else if orders == super::base_format::ALL_ORDERS {
@@ -683,10 +701,15 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
 /// term in ID order, so `Dictionary::triple_term_parts` is one block read. Every part is a dictionary term
 /// (`Builder::push_parts`). Kind-4 IDs ascend with the dictionary's ID order, so rows come out sorted.
 #[cfg(feature = "rdf-12")]
-fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
+fn write_triple_terms(dir: &Path, typed_ids: bool) -> io::Result<[u8; 32]> {
     use super::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE};
     let dictionary = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified)?;
     let id_of = |term: Term| -> io::Result<TermId> {
+        if typed_ids {
+            if let Some(id) = crate::typed_term::inline_typed_term(&term) {
+                return Ok(id);
+            }
+        }
         dictionary.find_term(term.to_string().as_bytes())?.map(|v| v.0).ok_or_else(|| bad("triple-term part missing from the dictionary"))
     };
     let mut rows: Vec<[TermId; 4]> = Vec::new();
