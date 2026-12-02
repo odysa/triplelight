@@ -48,6 +48,8 @@ mod derived_order;
 pub use derived_order::trace as derived_trace;
 
 #[cfg(unix)]
+mod manifest_v8;
+#[cfg(unix)]
 mod disk_snapshot;
 #[cfg(unix)]
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};

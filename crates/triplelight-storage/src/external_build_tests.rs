@@ -241,3 +241,38 @@ fn invalid_input_does_not_publish_a_manifest() {
     assert!(!out.join("MANIFEST").exists());
     fs::remove_dir_all(parent).unwrap();
 }
+
+/// Next-gen N1 (#182 STAGE1_PROTOCOL, #186): with typed IDs on, a base is published as `RDFSNAP8` (order set, feature
+/// bit 0, index generation 6) and opens with the typed-ID flag; off, the same input still writes `RDFSNAP6`. A base
+/// that needs an unknown feature or a newer index reader is refused as `Unsupported` before any other file is read.
+#[test]
+fn typed_id_bases_publish_rdfsnap8_and_newer_needs_are_refused() {
+    let dir = std::env::temp_dir().join(format!("rdf-ext-v8-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let input = small_input(&dir);
+    let (plain, typed) = (dir.join("plain"), dir.join("typed"));
+    from_nt(&plain, Some(&input)).unwrap();
+    crate::external_build::typed_ids_on_this_thread(true);
+    let built = from_nt(&typed, Some(&input));
+    crate::external_build::typed_ids_on_this_thread(false);
+    built.unwrap();
+    let (m6, m8) = (fs::read(plain.join("MANIFEST")).unwrap(), fs::read(typed.join("MANIFEST")).unwrap());
+    assert_eq!(&m6[..10], b"RDFSNAP6\x1d\x00");
+    assert_eq!(&m8[..11], b"RDFSNAP8\x1d\x01\x06");
+    assert_eq!(m8.len(), m6.len() + 1, "same identities, one more header byte");
+    assert!(!DiskSnapshot::open(&plain).unwrap().typed_ids());
+    let snap = DiskSnapshot::open(&typed).unwrap();
+    assert!(snap.typed_ids());
+    snap.verify().unwrap();
+    drop(snap);
+    for (at, byte, kind) in [(9, 0x09u8, std::io::ErrorKind::Unsupported), (9, 0x81, std::io::ErrorKind::Unsupported), (10, 7, std::io::ErrorKind::Unsupported), (10, 5, std::io::ErrorKind::InvalidData), (8, 0x01, std::io::ErrorKind::InvalidData)] {
+        let mut bad = m8.clone();
+        bad[at] = byte;
+        fs::write(typed.join("MANIFEST"), &bad).unwrap();
+        assert_eq!(DiskSnapshot::open(&typed).err().map(|e| e.kind()), Some(kind), "byte {at} = {byte:#x}");
+    }
+    fs::write(typed.join("MANIFEST"), &m8).unwrap();
+    DiskSnapshot::open(&typed).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+}
