@@ -47,7 +47,9 @@
 //! over newer changes. Formats whose bases cannot hold named graphs are refused (their compaction carries the graphs
 //! into the reset log after the switch, and a crash in between recovers from the old log's whole history). Since no
 //! commit fences CURRENT, compaction writes the fences the new base needs (named graphs, RDF 1.2 terms).
-use crate::model::{DatasetChange, GraphScope, GraphTarget, Perm, TermId, TripleBatch};
+use crate::model::{DatasetChange, GraphTarget, Perm, TermId, TripleBatch};
+#[cfg(test)]
+use crate::model::GraphScope;
 use crate::storage::{Dictionary, MemorySnapshot, Snapshot, StorageError};
 use triplelight_rdf::{Term, TermRef, Triple};
 use std::collections::HashMap;
@@ -59,6 +61,7 @@ use std::sync::{Arc, Mutex, RwLock};
 mod group_commit;
 mod wal_backend;
 pub use wal_backend::{FileWal, NoWal, WalBackend};
+use wal_backend::{batch, parse_wal, push_record};
 #[cfg(any(test, feature = "wal-conformance"))]
 pub use wal_backend::conformance as wal_conformance;
 pub mod wide_tables;
@@ -693,7 +696,12 @@ impl Store {
         let wal_path = dir.join("wal.log");
         // Damage before a valid batch is `InvalidData` here as for a writer, and nothing is truncated: a bad final batch is a torn tail that only a
         // writer cuts off, so this open ignores it and leaves the file as it is.
-        let (records, _valid_len) = read_wal(&wal_path)?;
+        let bytes = match std::fs::read(&wal_path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        let (records, _valid_len) = parse_wal(&bytes, &wal_path.display().to_string())?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
         let overlay = Arc::new(overlay);
         READ_ONLY_ROOTS.lock().unwrap().push(std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone()));      // registered only once the open succeeded: the Store's Drop removes it
@@ -1090,27 +1098,6 @@ impl Overlay {
 }
 
 
-/// One WAL line for a triple change, in the default graph (`graph == None`) or a named graph.
-fn push_quad(buf: &mut String, c: Change, t: &Triple, graph: Option<&triplelight_rdf::NamedNode>) {
-    use std::fmt::Write as _;
-    buf.push_str(if c == Change::Insert { "+ " } else { "- " });
-    let _ = match graph { Some(g) => writeln!(buf, "{t} {g} ."), None => writeln!(buf, "{t} .") };
-}
-
-/// A net dataset record (from `apply_dataset`) as WAL lines, with its commit line.
-fn push_record(buf: &mut String, rec: &[DatasetChange]) {
-    for change in rec {
-        match change {
-            DatasetChange::Quad(GraphTarget::Default, c, t) => push_quad(buf, *c, t, None),
-            DatasetChange::Quad(GraphTarget::Named(g), c, t) => push_quad(buf, *c, t, Some(g)),
-            DatasetChange::Create { graph, .. } => { buf.push_str("G+ "); buf.push_str(&graph.to_string()); buf.push('\n') }
-            DatasetChange::Drop { target: GraphScope::Graph(graph), .. } => { buf.push_str("G- "); buf.push_str(&graph.to_string()); buf.push('\n') }
-            other => unreachable!("not a net record step: {other:?}"),
-        }
-    }
-    buf.push_str("C\n");
-}
-
 /// Whether a record needs the RDF 1.2 fence: it holds a triple term or a directional literal. Both occur only as
 /// objects (a directional literal inside a triple term makes the object a triple term).
 #[cfg(feature = "rdf-12")]
@@ -1132,298 +1119,9 @@ fn needs_fence(rec: &[DatasetChange]) -> bool {
     rec.iter().any(|c| !matches!(c, DatasetChange::Quad(GraphTarget::Default, ..)))
 }
 
-/// One WAL line as a replayable step, or `None` if it is not a valid change line (a torn tail).
-fn parse_line(line: &str) -> Option<DatasetChange> {
-    let graph = |rest: &str| rest.strip_prefix('<')?.strip_suffix('>').and_then(|iri| triplelight_rdf::NamedNode::new(iri).ok());
-    if let Some(rest) = line.strip_prefix("G+ ") { return Some(DatasetChange::Create { graph: graph(rest)?, silent: true }) }
-    if let Some(rest) = line.strip_prefix("G- ") {
-        return Some(DatasetChange::Drop { target: GraphScope::Graph(graph(rest)?), silent: true });
-    }
-    let (c, rest) = match line.split_at_checked(2) {
-        Some(("+ ", r)) => (Change::Insert, r),
-        Some(("- ", r)) => (Change::Delete, r),
-        _ => return None,
-    };
-    let quad = triplelight_core::ntriples::parse_nquads_line(rest)?;
-    let target = match quad.graph_name {
-        triplelight_rdf::GraphName::DefaultGraph => GraphTarget::Default,
-        triplelight_rdf::GraphName::NamedNode(g) => GraphTarget::Named(g),
-        triplelight_rdf::GraphName::BlankNode(_) => return None,
-    };
-    Some(DatasetChange::Quad(target, c, Triple::new(quad.subject, quad.predicate, quad.object)))
-}
-
-/// `records` (WAL lines, each record ending in `C`) as one batch: `B <len> <hash>`, then the records (module docs).
-fn batch(records: &str) -> Vec<u8> {
-    let mut out = format!("B {} {}\n", records.len(), batch_hash(records.as_bytes())).into_bytes();
-    out.extend_from_slice(records.as_bytes());
-    out
-}
-fn batch_hash(payload: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    Sha256::digest(payload)[..8].iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// The records of a batch that starts at `bytes[0]` (its `B` line), and the batch's length; `None` if the batch is
-/// incomplete, fails its hash, or holds anything but complete records.
-fn read_batch(bytes: &[u8]) -> Option<(Vec<Vec<DatasetChange>>, usize)> {
-    // A header is short; anything longer is not one (and is not scanned to the end of a large log).
-    let eol = bytes.iter().take(64).position(|&b| b == b'\n')?;
-    let header = std::str::from_utf8(&bytes[..eol]).ok()?;
-    let mut fields = header.strip_prefix("B ")?.split(' ');
-    let (len, hash) = (fields.next()?, fields.next()?);
-    if fields.next().is_some() || len.is_empty() || !len.bytes().all(|b| b.is_ascii_digit()) { return None }
-    // The length comes from disk: bounded by what is there before any arithmetic, so a corrupt one cannot overflow.
-    let len: usize = len.parse().ok().filter(|&n| n <= bytes.len())?;
-    let end = (eol + 1).checked_add(len)?;
-    let payload = bytes.get(eol + 1..end)?;
-    if batch_hash(payload) != hash { return None }
-    let text = std::str::from_utf8(payload).ok()?;
-    let (mut records, mut cur) = (Vec::new(), Vec::new());
-    for line in text.strip_suffix('\n')?.split('\n') {
-        if line == "C" { records.push(std::mem::take(&mut cur)) } else { cur.push(parse_line(line)?) }
-    }
-    cur.is_empty().then_some((records, end))
-}
-
-/// Complete records in the WAL, and the byte length they span (everything after is a torn tail). Records written
-/// before the batch fence are lines ending in `C`; later ones come in batches (module docs). Where reading stops, a
-/// valid batch further on means the log is damaged, not torn: that is an error, and nothing is truncated.
-fn read_wal(path: &Path) -> std::io::Result<(Vec<Vec<DatasetChange>>, u64)> {
-    let bytes = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), 0)),
-        Err(e) => return Err(e),
-    };
-    parse_wal(&bytes, &path.display().to_string())
-}
-
-/// `read_wal` on the bytes a `WalBackend` replayed; `label` names the log in errors.
-fn parse_wal(bytes: &[u8], label: &str) -> std::io::Result<(Vec<Vec<DatasetChange>>, u64)> {
-    let (mut records, mut cur, mut pos, mut valid, mut batched) = (Vec::new(), Vec::new(), 0usize, 0usize, false);
-    while pos < bytes.len() {
-        if bytes[pos..].starts_with(b"B ") {
-            let Some((batch, len)) = read_batch(&bytes[pos..]) else { break };
-            records.extend(batch);
-            pos += len;
-            valid = pos;
-            batched = true;
-            continue;
-        }
-        // Once batches start, nothing else is ever written: a line that is not one ends the log.
-        if batched { break }
-        // A line without its newline is the torn end of an append, even if it reads as a complete change or `C`.
-        let Some(eol) = bytes[pos..].iter().position(|&b| b == b'\n') else { break };
-        let Ok(text) = std::str::from_utf8(&bytes[pos..pos + eol]) else { break };
-        pos += eol + 1;
-        if text == "C" { records.push(std::mem::take(&mut cur)); valid = pos; continue }
-        match parse_line(text) { Some(change) => cur.push(change), None => break }
-    }
-    // Torn or damaged? Damage leaves a valid batch after the point where reading stopped.
-    let rest = &bytes[valid..];
-    let later = (1..rest.len()).filter(|&i| rest[i - 1] == b'\n' && rest[i..].starts_with(b"B ")).find(|&i| read_batch(&rest[i..]).is_some());
-    if let Some(i) = later {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
-            "{} is damaged at byte {valid}: a valid batch follows at byte {}, so this is not a torn tail; nothing was \
-             truncated (restore from a backup, or move the WAL aside to open the store without these changes)",
-            label, valid + i)));
-    }
-    Ok((records, valid as u64))
-}
 
 #[cfg(test)]
-mod wal_batch_tests {
-    //! Task #114: WAL batches tell a torn last append from damage in the middle of the log.
-    use super::*;
-    use triplelight_rdf::NamedNode;
-    fn t(k: u32) -> Triple { Triple::new(NamedNode::new(format!("urn:s{k}")).unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap()) }
-    fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rdf-walbatch-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        d
-    }
-    fn triples(store: &Store) -> u64 { store.snapshot().count(Perm::Spo, &[]).unwrap() }
-    /// Three commits, three batches; returns the WAL bytes and the offset where each batch starts.
-    fn three_batches(d: &Path) -> (Vec<u8>, Vec<usize>) {
-        let store = Store::open(d, None, 1).unwrap();
-        for k in 0..3 { store.commit(&[(Change::Insert, t(k))]).unwrap() ; }
-        drop(store);
-        let wal = std::fs::read(d.join("wal.log")).unwrap();
-        let starts = (0..wal.len()).filter(|&i| (i == 0 || wal[i - 1] == b'\n') && wal[i..].starts_with(b"B ")).collect::<Vec<_>>();
-        assert_eq!(starts.len(), 3, "one batch per commit");
-        (wal, starts)
-    }
-
-    #[test]
-    fn records_from_before_the_fence_replay_and_batches_follow() {
-        let d = dir("legacy");
-        drop(Store::open(&d, None, 1).unwrap());
-        assert_eq!(std::fs::read_to_string(d.join("CURRENT")).unwrap(), "base-0\n", "no fence before the first write");
-        // A log as the previous binary wrote it: bare records, each ending in `C`.
-        std::fs::write(d.join("wal.log"), format!("+ {} .\nC\n+ {} .\nC\n", t(0), t(1))).unwrap();
-        let store = Store::open(&d, None, 1).unwrap();
-        assert_eq!(triples(&store), 2, "old records replay");
-        store.commit(&[(Change::Insert, t(2))]).unwrap();
-        assert!(std::fs::read_to_string(d.join("CURRENT")).unwrap().starts_with("walcrc-1 "), "the fence precedes the first batch");
-        drop(store);
-        let wal = std::fs::read_to_string(d.join("wal.log")).unwrap();
-        assert!(wal.starts_with("+ ") && wal.contains("\nC\nB "), "old records, then a batch: {wal:?}");
-        assert_eq!(triples(&Store::open(&d, None, 1).unwrap()), 3);
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    #[test]
-    fn damage_before_a_valid_batch_refuses_the_store_and_changes_nothing() {
-        let d = dir("damage");
-        let (mut wal, starts) = three_batches(&d);
-        wal[starts[1] + 20] ^= 0x20; // inside the second batch's records
-        std::fs::write(d.join("wal.log"), &wal).unwrap();
-        let err = Store::open(&d, None, 1).err().expect("damage is not a torn tail");
-        assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
-        assert!(err.to_string().contains(&format!("damaged at byte {}", starts[1])), "{err}");
-        assert_eq!(std::fs::read(d.join("wal.log")).unwrap(), wal, "nothing truncated");
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    #[test]
-    fn a_torn_last_batch_is_dropped_at_every_byte() {
-        let d = dir("torn");
-        let (wal, starts) = three_batches(&d);
-        for cut in starts[2]..wal.len() {
-            std::fs::write(d.join("wal.log"), &wal[..cut]).unwrap();
-            let store = Store::open(&d, None, 1).unwrap_or_else(|e| panic!("cut at {cut}: {e}"));
-            assert_eq!(triples(&store), 2, "cut at {cut}");
-            drop(store);
-            assert_eq!(std::fs::metadata(d.join("wal.log")).unwrap().len(), starts[2] as u64, "cut at {cut}");
-        }
-        // Zeroed bytes inside the last batch (power loss on an unsynced block) are a torn tail too.
-        let mut zeroed = wal.clone();
-        for b in &mut zeroed[starts[2] + 10..starts[2] + 30] { *b = 0 }
-        std::fs::write(d.join("wal.log"), &zeroed).unwrap();
-        assert_eq!(triples(&Store::open(&d, None, 1).unwrap()), 2);
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    /// The steps of the updates in `deliverables/wal-fixture/make.sh`, which wrote `fixtures/wal-main.log` with the
-    /// binary before #114 (main 5c74061d): two default inserts, CREATE <g1>, an insert into <g1> and one into <g2>, a
-    /// default delete, DROP <g2>, a typed default insert.
-    fn fixture_steps() -> Vec<Vec<DatasetChange>> {
-        use triplelight_rdf::Literal;
-        let n = |s: &str| NamedNode::new(s).unwrap();
-        let tr = |s: &str, p: &str, o: Term| Triple::new(n(s), n(p), o);
-        let b2 = tr("urn:b", "urn:p", Literal::new_language_tagged_literal("2", "en").unwrap().into());
-        let def = |c, t| DatasetChange::Quad(GraphTarget::Default, c, t);
-        vec![
-            vec![def(Change::Insert, tr("urn:a", "urn:p", Literal::new_simple_literal("1").into())), def(Change::Insert, b2.clone())],
-            vec![DatasetChange::Create { graph: n("urn:g1"), silent: false }],
-            vec![DatasetChange::Quad(GraphTarget::Named(n("urn:g1")), Change::Insert, tr("urn:a", "urn:q", n("urn:b").into())),
-                 DatasetChange::Quad(GraphTarget::Named(n("urn:g2")), Change::Insert, tr("urn:c", "urn:q", Literal::new_simple_literal("x").into()))],
-            vec![def(Change::Delete, b2)],
-            vec![DatasetChange::Drop { target: GraphScope::Graph(n("urn:g2")), silent: false }],
-            vec![def(Change::Insert, tr("urn:d", "urn:p", Literal::new_typed_literal("3", n("http://www.w3.org/2001/XMLSchema#integer")).into()))],
-        ]
-    }
-
-    /// Condition 1 of #114: a log written by the previous binary, with named-graph and catalog records and a torn tail,
-    /// replays to the state the same updates give today; then new batches follow it and survive a reopen.
-    #[test]
-    fn a_log_written_by_the_previous_binary_replays() {
-        let d = dir("fixture");
-        drop(Store::open(&d, None, 1).unwrap());
-        std::fs::write(d.join("CURRENT"), include_str!("store/fixtures/CURRENT-main")).unwrap();
-        let mut wal = include_bytes!("store/fixtures/wal-main.log").to_vec();
-        wal.extend_from_slice(b"+ <urn:torn> <urn:p> \"cut"); // the previous binary's torn tail: no newline
-        std::fs::write(d.join("wal.log"), &wal).unwrap();
-        let reference = dir("fixture-reference");
-        let fresh = Store::open(&reference, None, 1).unwrap();
-        for steps in fixture_steps() { fresh.commit_dataset(&steps).unwrap(); }
-        let want = super::dataset_wal_tests::state(&fresh.snapshot());
-        let store = Store::open(&d, None, 1).unwrap();
-        assert_eq!(super::dataset_wal_tests::state(&store.snapshot()), want, "the old log replays");
-        store.commit(&[(Change::Insert, t(9))]).unwrap();
-        drop(store);
-        let store = Store::open(&d, None, 1).unwrap();
-        assert_eq!(triples(&store), triples(&fresh) + 1, "old records, then a batch, after a reopen");
-        drop((store, fresh));
-        std::fs::remove_dir_all(d).unwrap();
-        std::fs::remove_dir_all(reference).unwrap();
-    }
-
-    /// Damage in the middle of the log, in each place a batch can break, refuses the store and changes nothing.
-    #[test]
-    fn mid_log_damage_of_any_kind_refuses_the_store() {
-        let cases: [(&str, fn(&mut Vec<u8>, usize)); 3] = [
-            // The second batch's length grows past the end of the log (same width, so later offsets hold).
-            ("length past EOF", |wal, at| { wal[at + 2] = b'9'; }),
-            // Its header is no longer a batch header.
-            ("damaged header", |wal, at| { wal[at] = b'X'; }),
-            // Its hash no longer matches.
-            ("damaged hash", |wal, at| { let eol = at + wal[at..].iter().position(|&b| b == b'\n').unwrap(); wal[eol - 1] ^= 1; }),
-        ];
-        for (name, damage) in cases {
-            let d = dir(&format!("mid-{}", name.replace(' ', "-")));
-            let (mut wal, starts) = three_batches(&d);
-            damage(&mut wal, starts[1]);
-            std::fs::write(d.join("wal.log"), &wal).unwrap();
-            let err = Store::open(&d, None, 1).err().unwrap_or_else(|| panic!("{name}: opened"));
-            assert_eq!(err.kind(), std::io::ErrorKind::InvalidData, "{name}");
-            assert_eq!(std::fs::read(d.join("wal.log")).unwrap(), wal, "{name}: nothing truncated");
-            std::fs::remove_dir_all(d).unwrap();
-        }
-    }
-
-    /// Damage among records written before the fence is refused once batches follow it (stricter than before #114,
-    /// which truncated there); with nothing after it, it is still a torn tail.
-    #[test]
-    fn damage_among_old_records_before_batches_is_refused() {
-        let d = dir("legacy-damage");
-        drop(Store::open(&d, None, 1).unwrap());
-        std::fs::write(d.join("wal.log"), format!("+ {} .\nC\n+ {} .\nC\n", t(0), t(1))).unwrap();
-        let store = Store::open(&d, None, 1).unwrap();
-        store.commit(&[(Change::Insert, t(2))]).unwrap();
-        drop(store);
-        let mut wal = std::fs::read(d.join("wal.log")).unwrap();
-        let second = wal.windows(2).position(|w| w == b"C\n").unwrap() + 2;
-        wal[second] = b'?'; // the second old record's change line no longer parses
-        std::fs::write(d.join("wal.log"), &wal).unwrap();
-        assert_eq!(Store::open(&d, None, 1).err().expect("a batch follows the damage").kind(), std::io::ErrorKind::InvalidData);
-        // Without the batch, the same damage is a torn tail, as it always was.
-        let batch = wal.windows(3).position(|w| w == b"\nB ").unwrap() + 1;
-        std::fs::write(d.join("wal.log"), &wal[..batch]).unwrap();
-        assert_eq!(triples(&Store::open(&d, None, 1).unwrap()), 1);
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    #[test]
-    fn a_corrupt_batch_length_is_rejected_without_overflow() {
-        for header in ["B 18446744073709551615 0000000000000000\n", "B +12 0000000000000000\n", "B  0000000000000000\n", "B 99999999999999999999999 00\n"] {
-            assert!(read_batch(format!("{header}+ <urn:a> <urn:p> <urn:o> .\nC\n").as_bytes()).is_none(), "{header:?}");
-        }
-    }
-
-    /// The pre-#114 `parse_current`, verbatim: what an older binary does with a fenced CURRENT.
-    fn previous_parse_current(s: &str) -> Option<(u64, bool, bool)> {
-        let s = s.trim();
-        let (rdf12, s) = match s.strip_prefix("rdf12-1 ") { Some(rest) => (true, rest), None => (false, s) };
-        let (fenced, base) = match s.strip_prefix("dataset-1 ") { Some(rest) => (true, rest), None => (false, s) };
-        let n = base.strip_prefix("base-")?;
-        if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) { return None }
-        n.parse().ok().map(|n| (n, fenced, rdf12))
-    }
-
-    #[test]
-    fn an_older_binary_refuses_a_fenced_store_before_reading_its_wal() {
-        let d = dir("old-reader");
-        let store = Store::open(&d, None, 1).unwrap();
-        store.commit(&[(Change::Insert, t(0))]).unwrap();
-        drop(store);
-        let current = std::fs::read_to_string(d.join("CURRENT")).unwrap();
-        // The older open maps `None` to "corrupt CURRENT" right after taking the lock, before recovery or cleanup.
-        assert_eq!(previous_parse_current(&current), None, "{current:?}");
-        assert_eq!(previous_parse_current("base-3"), Some((3, false, false)), "the copy still reads an unfenced store");
-        std::fs::remove_dir_all(d).unwrap();
-    }
-}
+mod wal_batch_tests;
 
 #[cfg(test)]
 mod writer_serialization_tests {
@@ -1927,7 +1625,7 @@ mod dataset_wal_tests {
         for line in wal.lines() {
             if let Some(rest) = line.strip_prefix("+ ").or_else(|| line.strip_prefix("- ")) {
                 assert_eq!(triplelight_core::ntriples::parse_nquads_line(rest).map(|q| q.to_string()), oxttl_line(rest), "{line:?}");
-                assert!(parse_line(line).is_some(), "{line:?}");
+                assert_eq!(parse_wal(format!("{line}\nC\n").as_bytes(), "test").unwrap().0.len(), 1, "{line:?}");
                 quad_lines += 1;
             }
         }
@@ -1936,7 +1634,7 @@ mod dataset_wal_tests {
         for bad in ["<http://a> <http://b> <http://c>", "<http://a> <http://b> \"x", "<http://a> <http://b> <http://c> . extra", "_:a <http://b> <http://c> _:g ."] {
             let ours = triplelight_core::ntriples::parse_nquads_line(bad);
             assert_eq!(ours.as_ref().map(|q| q.to_string()), oxttl_line(bad), "{bad:?}");
-            if bad.ends_with("_:g .") { assert!(parse_line(&format!("+ {bad}")).is_none()) } else { assert!(ours.is_none(), "{bad:?}") }
+            if bad.ends_with("_:g .") { assert!(parse_wal(format!("+ {bad}\nC\n").as_bytes(), "test").unwrap().0.is_empty()) } else { assert!(ours.is_none(), "{bad:?}") }
         }
     }
 
@@ -2067,207 +1765,7 @@ mod dataset_wal_tests {
 }
 
 #[cfg(all(test, unix))]
-mod wal_off_tests {
-    //! `NoWal` (disk bases only): commits are published without writing the WAL; only
-    //! compaction persists them.
-    use super::*;
-    use super::dataset_wal_tests::state;
-    use super::fault::{self, Mode};
-    use triplelight_rdf::{Literal, NamedNode};
-
-    fn iri(s: &str) -> NamedNode { NamedNode::new(format!("http://ex/{s}")).unwrap() }
-    fn t(k: u64) -> Triple { Triple::new(iri(&format!("s{k}")), iri("p"), Literal::new_simple_literal(k.to_string())) }
-    fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rdf-wal-off-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        d
-    }
-    fn try_open(d: &Path, wal: bool) -> std::io::Result<Store> {
-        let wal: Box<dyn WalBackend> = if wal { Box::new(FileWal::new()) } else { Box::new(NoWal::new()) };
-        Store::open_with_options(d, None, Box::new(crate::DiskBase { workers: 1 }), StoreOptions { wal })
-    }
-    fn open(d: &Path, wal: bool) -> Store { try_open(d, wal).unwrap() }
-    fn wal_bytes(d: &Path) -> Vec<u8> { std::fs::read(d.join("wal.log")).unwrap_or_default() }
-    fn current(d: &Path) -> String { std::fs::read_to_string(d.join("CURRENT")).unwrap() }
-    fn triples(store: &Store) -> u64 { store.snapshot().count(Perm::Spo, &[]).unwrap() }
-    fn insert(k: u64) -> [(Change, Triple); 1] { [(Change::Insert, t(k))] }
-
-    /// N-Triples bases cannot hold named graphs, so compaction would carry them through a new WAL: refused.
-    #[test]
-    fn a_format_without_named_graphs_is_refused() {
-        let d = dir("refused");
-        let err = Store::open_with_options(&d, None, Box::new(NTriplesBase { workers: 1 }), StoreOptions { wal: Box::new(NoWal::new()) }).err().expect("refused");
-        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
-        assert!(err.to_string().contains("requires a disk base"), "{err}");
-        assert!(!d.exists(), "refused before touching the directory");
-    }
-
-    #[test]
-    fn commits_are_visible_and_the_wal_does_not_grow() {
-        let d = dir("visible");
-        let store = open(&d, false);
-        assert!(!store.wal_enabled());
-        let fences = current(&d);
-        for k in 0..5 { assert_eq!(store.commit(&insert(k)).unwrap(), 1); }
-        assert_eq!(store.commit(&insert(0)).unwrap(), 0, "a no-op still returns");
-        store.commit_dataset(&[DatasetChange::Quad(GraphTarget::Named(iri("g")), Change::Insert, t(9))]).unwrap();
-        assert_eq!(triples(&store), 5);
-        assert!(store.snapshot().has_named_graphs());
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "nothing reached the WAL");
-        assert_eq!(current(&d), fences, "and no commit fenced CURRENT");
-        drop(store);
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    #[test]
-    fn compaction_persists_what_the_wal_did_not() {
-        let d = dir("compact");
-        let store = open(&d, false);
-        store.commit(&[(Change::Insert, t(0)), (Change::Insert, t(1))]).unwrap();
-        store.commit(&[(Change::Delete, t(0))]).unwrap();
-        store.compact().unwrap();
-        let want = state(&store.snapshot());
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
-        drop(store);
-        let reopened = open(&d, true);
-        assert_eq!(state(&reopened.snapshot()), want);
-        assert_eq!(triples(&reopened), 1);
-        drop(reopened);
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    /// The trade, documented: a change made with the WAL off and never compacted is gone after a close.
-    #[test]
-    fn uncompacted_changes_are_lost_on_close() {
-        let d = dir("lost");
-        let store = open(&d, false);
-        store.commit(&insert(0)).unwrap();
-        store.compact().unwrap();
-        store.commit(&insert(1)).unwrap();
-        assert_eq!(triples(&store), 2);
-        drop(store);
-        let reopened = open(&d, true);
-        assert_eq!(triples(&reopened), 1, "only the compacted change survives");
-        assert_eq!(reopened.snapshot().lookup(&iri("s1").into()).unwrap(), None);
-        drop(reopened);
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    /// Records written with the WAL on replay when the store is reopened with it off, and open folds them into a new
-    /// base and empties the log (a torn tail too) before any commit.
-    #[test]
-    fn an_existing_wal_replays_and_is_compacted_at_open() {
-        let d = dir("replay");
-        let store = open(&d, true);
-        store.commit(&insert(0)).unwrap();
-        store.commit(&insert(1)).unwrap();
-        drop(store);
-        let mut wal = wal_bytes(&d);
-        assert!(!wal.is_empty());
-        wal.extend_from_slice(b"B 99 0000000000000000\n+ <http://ex/torn>"); // a torn last batch
-        std::fs::write(d.join("wal.log"), &wal).unwrap();
-        let store = open(&d, false);
-        assert_eq!(triples(&store), 2, "the log replays");
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "and is emptied at open");
-        assert!(current(&d).trim().ends_with("base-1"), "into a new base: {}", current(&d));
-        store.commit(&insert(2)).unwrap();
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "a commit writes nothing");
-        store.compact().unwrap();
-        drop(store);
-        assert_eq!(triples(&open(&d, true)), 3);
-        // A log whose records cancel out: compaction has nothing to do, and the log is emptied all the same.
-        drop(open(&d, true));
-        std::fs::write(d.join("wal.log"), b"+ <http://ex/a> <http://ex/p> <http://ex/o> .\nC\n- <http://ex/a> <http://ex/p> <http://ex/o> .\nC\n").unwrap();
-        let store = open(&d, false);
-        assert_eq!(triples(&store), 3);
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
-        drop(store);
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    /// Crash windows between a compaction's CURRENT switch and its log truncation, injected with the fault points:
-    /// first in the compaction open runs over a log written with the WAL on, then in a later compaction after a
-    /// WAL-off commit. Reopening must never replay the old log over the newer base.
-    #[test]
-    fn a_crash_after_the_switch_never_replays_a_stale_log() {
-        let d = dir("crash");
-        let store = open(&d, true);
-        store.commit(&[(Change::Insert, t(0)), (Change::Insert, t(1))]).unwrap();
-        drop(store);
-        let old_wal = wal_bytes(&d);
-        // The compaction at open fails right after CURRENT switched, as a crash there would leave it.
-        fault::arm("after-current", Mode::NoSpace);
-        let failed = try_open(&d, false);
-        fault::disarm();
-        assert!(failed.is_err(), "the injected failure reaches open");
-        drop(failed);
-        assert!(current(&d).trim().ends_with("base-1"), "CURRENT switched: {}", current(&d));
-        assert_eq!(wal_bytes(&d), old_wal, "the log was not emptied");
-        // Base + log was the whole state, so the log re-applies idempotently; open compacts it away again.
-        let store = open(&d, false);
-        assert_eq!(triples(&store), 2);
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
-        // Now a WAL-off change the old log would undo, then the same window in an ordinary compaction.
-        store.commit(&[(Change::Delete, t(0))]).unwrap();
-        *store.fail_at.lock().unwrap() = Some("after-current".to_string());
-        assert!(store.compact().is_err());
-        drop(store);
-        for wal in [true, false] {
-            let reopened = open(&d, wal);
-            assert_eq!(triples(&reopened), 1, "wal={wal}: the deletion holds");
-            assert_eq!(reopened.snapshot().lookup(&iri("s0").into()).unwrap(), None, "wal={wal}: no stale replay of the insert");
-        }
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    /// Mirrors the group-commit writers of `fault_tests::child_process`: concurrent commits all return, with a
-    /// compaction running among them, and no waiter sleeps to the safety timeout.
-    #[test]
-    fn concurrent_commits_all_return() {
-        let d = dir("concurrent");
-        let store = open(&d, false);
-        std::thread::scope(|scope| {
-            for writer in 0..8u64 {
-                let store = &store;
-                scope.spawn(move || for i in 0..200 {
-                    store.commit_dataset(&[DatasetChange::Quad(GraphTarget::Default, Change::Insert, t(writer * 1_000_000 + i))]).unwrap();
-                });
-            }
-            let store = &store;
-            scope.spawn(move || for _ in 0..3 { store.compact().unwrap() });
-        });
-        assert_eq!(triples(&store), 8 * 200);
-        assert_eq!(store.timeout_wakes.load(std::sync::atomic::Ordering::SeqCst), 0);
-        store.compact().unwrap();
-        drop(store);
-        assert_eq!(triples(&open(&d, true)), 8 * 200);
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
-        std::fs::remove_dir_all(d).unwrap();
-    }
-
-    /// No commit fenced CURRENT, so compaction writes the fences itself: named graphs (held in the disk base) and
-    /// RDF 1.2 terms survive a reopen.
-    #[test]
-    fn compaction_writes_the_fences_no_commit_did() {
-        let d = dir("fences");
-        let store = open(&d, false);
-        store.commit_dataset(&[DatasetChange::Quad(GraphTarget::Named(iri("g")), Change::Insert, t(1)),
-                               DatasetChange::Create { graph: iri("empty"), silent: false }]).unwrap();
-        #[cfg(feature = "rdf-12")]
-        store.commit(&[(Change::Insert, Triple::new(iri("s"), iri("p"), Term::Triple(Box::new(t(2)))))]).unwrap();
-        assert!(!current(&d).contains("dataset-1 "), "no commit fenced CURRENT");
-        store.compact().unwrap();
-        assert!(current(&d).contains("dataset-1 "), "{}", current(&d));
-        #[cfg(feature = "rdf-12")]
-        assert!(current(&d).contains("rdf12-1 "), "{}", current(&d));
-        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "the graphs went into the base");
-        let want = state(&store.snapshot());
-        assert_eq!(want.1.len(), 2);
-        drop(store);
-        for wal in [true, false] { assert_eq!(state(&open(&d, wal).snapshot()), want, "reopened with wal={wal}") }
-        std::fs::remove_dir_all(d).unwrap();
-    }
-}
+mod wal_off_tests;
 
 #[cfg(test)]
 mod read_only_tests;
