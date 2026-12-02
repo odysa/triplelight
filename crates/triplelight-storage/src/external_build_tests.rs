@@ -241,3 +241,97 @@ fn invalid_input_does_not_publish_a_manifest() {
     assert!(!out.join("MANIFEST").exists());
     fs::remove_dir_all(parent).unwrap();
 }
+
+/// Next-gen N1 (#182 STAGE1_PROTOCOL, #186): with typed IDs on, a base is published as `RDFSNAP8` (order set, feature
+/// bit 0, index generation 6) and opens with the typed-ID flag; off, the same input still writes `RDFSNAP6`. A base
+/// that needs an unknown feature or a newer index reader is refused as `Unsupported` before any other file is read.
+#[test]
+fn typed_id_bases_publish_rdfsnap8_and_newer_needs_are_refused() {
+    let dir = std::env::temp_dir().join(format!("rdf-ext-v8-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let input = small_input(&dir);
+    let (plain, typed) = (dir.join("plain"), dir.join("typed"));
+    from_nt(&plain, Some(&input)).unwrap();
+    crate::external_build::typed_ids_on_this_thread(true);
+    let built = from_nt(&typed, Some(&input));
+    crate::external_build::typed_ids_on_this_thread(false);
+    built.unwrap();
+    let (m6, m8) = (fs::read(plain.join("MANIFEST")).unwrap(), fs::read(typed.join("MANIFEST")).unwrap());
+    assert_eq!(&m6[..10], b"RDFSNAP6\x1d\x00");
+    assert_eq!(&m8[..11], b"RDFSNAP8\x1d\x01\x06");
+    assert_eq!(m8.len(), m6.len() + 1, "same identities, one more header byte");
+    assert!(!DiskSnapshot::open(&plain).unwrap().typed_ids());
+    let snap = DiskSnapshot::open(&typed).unwrap();
+    assert!(snap.typed_ids());
+    snap.verify().unwrap();
+    drop(snap);
+    for (at, byte, kind) in [(9, 0x09u8, std::io::ErrorKind::Unsupported), (9, 0x81, std::io::ErrorKind::Unsupported), (10, 7, std::io::ErrorKind::Unsupported), (10, 5, std::io::ErrorKind::InvalidData), (8, 0x01, std::io::ErrorKind::InvalidData)] {
+        let mut bad = m8.clone();
+        bad[at] = byte;
+        fs::write(typed.join("MANIFEST"), &bad).unwrap();
+        assert_eq!(DiskSnapshot::open(&typed).err().map(|e| e.kind()), Some(kind), "byte {at} = {byte:#x}");
+    }
+    fs::write(typed.join("MANIFEST"), &m8).unwrap();
+    DiskSnapshot::open(&typed).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn typed_date_build_and_lookup_use_the_same_id() {
+    use triplelight_core::model::{Perm, id_tag};
+    use triplelight_core::storage::{Dictionary, Snapshot};
+    use triplelight_rdf::Term;
+
+    let dir = std::env::temp_dir().join(format!("rdf-ext-v8-date-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let input = dir.join("dates.nt");
+    let datatype = "http://www.w3.org/2001/XMLSchema#date";
+    fs::write(&input, format!("<urn:s> <urn:p> \"2007-01-01\"^^<{datatype}> .\n<urn:s> <urn:p> \"1900-02-29\"^^<{datatype}> .\n")).unwrap();
+    let plain = dir.join("plain");
+    let typed = dir.join("typed");
+    from_nt(&plain, Some(&input)).unwrap();
+    crate::external_build::typed_ids_on_this_thread(true);
+    let result = from_nt(&typed, Some(&input));
+    crate::external_build::typed_ids_on_this_thread(false);
+    result.unwrap();
+
+    let canonical: Term = format!("\"2007-01-01\"^^<{datatype}>").parse().unwrap();
+    let invalid: Term = format!("\"1900-02-29\"^^<{datatype}>").parse().unwrap();
+    let old = DiskSnapshot::open(&plain).unwrap();
+    assert_eq!(id_tag::of(old.lookup(&canonical).unwrap().unwrap()), id_tag::LITERAL);
+    let new = DiskSnapshot::open(&typed).unwrap();
+    let date = new.lookup(&canonical).unwrap().unwrap();
+    assert_eq!(date.0, crate::typed_date::date_id(b"2007-01-01").unwrap());
+    assert_eq!(id_tag::of(new.lookup(&invalid).unwrap().unwrap()), id_tag::LITERAL);
+    let predicate: Term = "<urn:p>".parse().unwrap();
+    let p = new.lookup(&predicate).unwrap().unwrap();
+    assert_eq!(new.count(Perm::Pos, &[p, date]).unwrap(), 1);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(feature = "rdf-12")]
+#[test]
+fn typed_date_inside_triple_term_has_the_same_part_id() {
+    use triplelight_core::storage::Dictionary;
+    use triplelight_rdf::Term;
+
+    let dir = std::env::temp_dir().join(format!("rdf-ext-v8-date-part-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let input = dir.join("parts.nt");
+    let date_text = "\"2007-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>";
+    let triple_text = format!("<<( <urn:a> <urn:q> {date_text} )>>");
+    fs::write(&input, format!("<urn:s> <urn:p> {triple_text} .\n")).unwrap();
+    crate::external_build::typed_ids_on_this_thread(true);
+    let result = from_nt(&dir.join("typed"), Some(&input));
+    crate::external_build::typed_ids_on_this_thread(false);
+    result.unwrap();
+    let snap = DiskSnapshot::open(dir.join("typed")).unwrap();
+    let triple: Term = triple_text.parse().unwrap();
+    let id = snap.lookup(&triple).unwrap().unwrap();
+    let parts = snap.triple_term_parts(id).unwrap().unwrap();
+    assert_eq!(parts[2].0, crate::typed_date::date_id(b"2007-01-01").unwrap());
+    fs::remove_dir_all(dir).unwrap();
+}
