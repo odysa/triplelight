@@ -4,7 +4,7 @@
 //! keeps bulk loading, lookup, expressions, and updates on one lexical path.
 
 use crate::model::TermId;
-use crate::typed_date::date_id;
+use crate::typed_date::{XSD_DATE, date_id};
 use triplelight_rdf::Term;
 
 const DATE_SUFFIX: &[u8] = b"\"^^<http://www.w3.org/2001/XMLSchema#date>";
@@ -26,6 +26,10 @@ pub fn inline_typed_bytes(term: &[u8]) -> Option<TermId> {
 /// The parsed-term route through the same byte classifier used by bulk load.
 /// Serializing first also makes escaped input syntax equivalent to its term.
 pub fn inline_typed_term(term: &Term) -> Option<TermId> {
+    let Term::Literal(literal) = term else { return None };
+    if literal.datatype().as_str() != XSD_DATE || literal.value().len() != 10 {
+        return None;
+    }
     inline_typed_bytes(term.to_string().as_bytes())
 }
 

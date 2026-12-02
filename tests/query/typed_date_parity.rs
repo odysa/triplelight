@@ -68,6 +68,25 @@ fn canonical_dates_match_with_default_index_and_forced_table() {
         expected
     );
 
+    // The same RDF term must get one ID whether it came from storage, VALUES,
+    // or a constructor in BIND. These joins use term identity, not value equality.
+    for join in [
+        "VALUES ?d { \"2007-10-12\"^^xsd:date } ?r <urn:date> ?d",
+        "BIND(xsd:date(\"2007-10-12\") AS ?d) ?r <urn:date> ?d",
+    ] {
+        let query = format!(
+            "PREFIX xsd: <{date}> SELECT ?r ?d WHERE {{ {join} }}",
+            date = "http://www.w3.org/2001/XMLSchema#"
+        );
+        let plain_rows = bag(query_with(&plain, &query, &Options::default()).unwrap());
+        assert_eq!(plain_rows.len(), 1, "{join}");
+        assert_eq!(
+            bag(query_with(&typed, &query, &Options::default()).unwrap()),
+            plain_rows,
+            "{join}"
+        );
+    }
+
     let wide = WithTables::build(
         DiskSnapshot::open(dir.join("typed")).unwrap(),
         BuildOptions {
