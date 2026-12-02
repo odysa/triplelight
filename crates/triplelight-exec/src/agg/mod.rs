@@ -140,13 +140,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             _ => return self.fold_join_group(inner, keys, aggs),
         };
+        // Further aggregates equal to the first are aliases of its count, such as the COUNT that HAVING repeats
+        // (BI q3's `HAVING (count(?review) > 0)`), as `try_fast_group` treats them.
         let one_count = match (keys, aggs) {
-            ([key], [(out_var, AggregateExpression::CountSolutions { distinct: false })]) => Some((key, out_var, None)),
-            ([key], [(out_var, AggregateExpression::FunctionCall { name: AggregateFunction::Count, expr: Expression::Variable(x), distinct: false })]) =>
-                Some((key, out_var, Some(*self.vars.get(x.as_str())?))),
+            ([key], [(out_var, first), aliases @ ..]) if aliases.iter().all(|(_, a)| a == first) => match first {
+                AggregateExpression::CountSolutions { distinct: false } => Some((key, out_var, None, aliases)),
+                AggregateExpression::FunctionCall { name: AggregateFunction::Count, expr: Expression::Variable(x), distinct: false } =>
+                    Some((key, out_var, Some(*self.vars.get(x.as_str())?), aliases)),
+                _ => None,
+            },
             _ => None,
         };
-        let Some((key, out_var, value_col)) = one_count else {
+        let Some((key, out_var, value_col, aliases)) = one_count else {
             let w = self.vars.len();
             return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold_filtered(patterns, &filters, false, &mut |rows: &[TermId]| add(rows, rows.len() / w)));
         };
@@ -193,12 +198,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             tr.note("order", if redone { "redone-kept" } else if order_free { "free" } else { "kept" });
             tr.finish("fold-count", groups.len());
         }
+        let alias_cols: Vec<usize> = aliases.iter().map(|(v, _)| self.var(v)).collect();
         let mut terms: FastMap<i64, TermId> = FastMap::default();
         let mut grouped = IdTable::with_capacity(w, groups.len());
         for (k, count) in groups {
             let mut out = self.empty_row();
             out[key_col] = k;
             out[out_col] = *terms.entry(count).or_insert_with(|| self.intern(&Literal::from(count).into()));
+            for &c in &alias_cols { out[c] = out[out_col] }
             grouped.push(&out);
         }
         Some(grouped)

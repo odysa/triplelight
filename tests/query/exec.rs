@@ -1726,6 +1726,8 @@ fn folded_group_over_a_filtered_bgp_matches_the_general_path() {
     for q in [
         format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p"),
         format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p ORDER BY DESC(?n) LIMIT 5"),
+        // HAVING repeats the COUNT (BI q3's second subquery): an alias of the one count, still folded as a count.
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p HAVING (COUNT(?r) > 40)"),
         format!("SELECT ?p (SUM(?d) AS ?s) (COUNT(*) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t . ?r <http://ex/d> ?d {f} }} GROUP BY ?p"),
     ] {
         let general = run(&q, true);
