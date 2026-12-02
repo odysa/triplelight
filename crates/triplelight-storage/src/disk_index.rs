@@ -1076,7 +1076,7 @@ where
         // memo entry keyed by (instance, block) never goes stale.
         let epoch = self.epoch.load(Ordering::Acquire);
         let memo = <Width<N> as SupportedWidth<N>>::memo();
-        if let Some(block) = memo.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| e.3.clone())) {
+        if let Some(block) = self.memoized(id, epoch) {
             if cache_trace_enabled() && let Some(i) = self.trace_slot { MEMO_HITS.with(|c| c[i].fetch_add(1, Ordering::Relaxed)); }
             return Ok(block);
         }
@@ -1087,6 +1087,10 @@ where
             m[slot] = Some((self.instance, epoch, id, block.clone()));
         });
         Ok(block)
+    }
+    /// This thread's memo entry for block `id` at `epoch`, if any.
+    fn memoized(&self, id: u64, epoch: u64) -> Option<BlockRef<N>> {
+        <Width<N> as SupportedWidth<N>>::memo().with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| e.3.clone()))
     }
     /// `block_shared` without decoding an E hit, unless the hit promotes it (its second touch keeps it decoded).
     fn block_shared_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
@@ -1290,6 +1294,12 @@ where
     /// Read-ahead planning (#187): whether block `block` is in the shared cache, in either tier. A peek: unlike a
     /// read, it marks nothing referenced and promotes nothing. (A thread's own block memo is not consulted.)
     pub fn is_cached(&self, block: u64) -> bool { self.cache.cache_holds(block) }
+    /// Read-ahead planning (#187): whether a read of `block` on **this thread** would be served from memory, by the
+    /// shared cache or by this thread's block memo (which can still hold a block the cache has evicted). A peek, as
+    /// `is_cached`; call it on the thread that will consume the block, since every thread has its own memo.
+    pub fn is_cached_here(&self, block: u64) -> bool {
+        self.cache.cache_holds(block) || self.memoized(block, self.epoch.load(Ordering::Acquire)).is_some()
+    }
     /// The distinct first-column values, ascending: every block is read, verified and decoded as by a scan, in
     /// parallel and without populating the shared cache (like `block_slice_uncached`).
     pub fn first_keys(&self) -> io::Result<Vec<TermId>> {
@@ -1653,6 +1663,26 @@ mod tests {
         assert!(!index.cache.holds_decoded(id), "peeks did not count as the first hit");
         index.block_shared(id).unwrap();
         assert!(index.cache.holds_decoded(id), "the second real hit still promotes");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// #187: a block this thread memoized stays readable from memory after the shared cache drops it: `is_cached`
+    /// says no, `is_cached_here` says yes on this thread and no on another; `clear_cache` ends it.
+    #[test]
+    fn is_cached_here_sees_this_threads_memo_after_eviction() {
+        let dir = std::env::temp_dir().join(format!("rdf-peek-memo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
+        let index = searchable_in_budget(&dir, "spo", 48, &budget, 0);
+        budget.seal();
+        index.block_ref(5).unwrap();
+        assert!(index.is_cached(5) && index.is_cached_here(5));
+        index.cache.shard(5).write().unwrap().entries.remove(&5);   // as a CLOCK eviction would
+        assert!(!index.is_cached(5), "gone from the shared cache");
+        assert!(index.is_cached_here(5), "still in this thread's memo");
+        std::thread::scope(|s| s.spawn(|| assert!(!index.is_cached_here(5), "another thread has its own memo")).join().unwrap());
+        index.clear_cache().unwrap();
+        assert!(!index.is_cached_here(5), "clear_cache retires the memo");
         let _ = std::fs::remove_dir_all(&dir);
     }
     /// Two tiers (#144): once D is full, a miss caches the block encoded only; the first hit decodes it from memory
