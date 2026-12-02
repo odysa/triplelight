@@ -178,10 +178,12 @@ pub(super) struct Builder {
 struct DedupShard { rows: std::path::PathBuf, locals: u64, triples: u64 }
 impl Builder {
     fn new(dir: &Path) -> io::Result<Self> { Self::with_budget(dir, MEMORY) }
-    /// A builder that writes only `orders` (bits of `Perm::ALL` positions) instead of the process setting.
-    fn keeping(dir: &Path, orders: u8) -> io::Result<Self> {
+    /// A builder that writes only `orders` (bits of `Perm::ALL` positions), with typed IDs on or off, instead of the
+    /// process settings (compaction keeps the base it replaces).
+    fn keeping(dir: &Path, orders: u8, typed_ids: bool) -> io::Result<Self> {
         let mut b = Self::new(dir)?;
         b.orders = orders;
+        b.typed_ids = typed_ids;
         Ok(b)
     }
     /// An error once this shard holds as many triples as a row ID's low 56 bits can number.
@@ -851,14 +853,15 @@ pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
 /// A base of the default graph and every named graph of `source` (task #36): `RDFSNAP5` if it has named graphs,
 /// otherwise exactly `from_snapshot` of its default graph.
 pub(super) fn from_dataset(dir: &Path, source: &dyn triplelight_core::storage::DatasetView) -> io::Result<()> {
-    from_dataset_keeping(dir, source, kept_orders_setting())
+    from_dataset_keeping(dir, source, kept_orders_setting(), typed_ids_setting())
 }
-/// `from_dataset` writing the orders `orders` (bits of `Perm::ALL` positions) instead of the process setting.
-pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::storage::DatasetView, orders: u8) -> io::Result<()> {
+/// `from_dataset` writing the orders `orders` (bits of `Perm::ALL` positions) and typed IDs `typed_ids` instead of
+/// the process settings.
+pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::storage::DatasetView, orders: u8, typed_ids: bool) -> io::Result<()> {
     let names = source.graph_names()?;
-    if names.is_empty() { return from_snapshot_keeping(dir, source.default_graph(), orders) }
+    if names.is_empty() { return from_snapshot_keeping(dir, source.default_graph(), orders, typed_ids) }
     fs::create_dir(dir)?;
-    let mut builder = Builder::keeping(dir, orders)?;
+    let mut builder = Builder::keeping(dir, orders, typed_ids)?;
     let text = |view: &dyn Snapshot, id: TermId| -> io::Result<String> {
         let mut out = String::new();
         view.with_term(id, &mut |v| out = v.to_string())?;
@@ -885,11 +888,11 @@ pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::st
     builder.finish(dir)
 }
 pub(super) fn from_snapshot(dir: &Path, source: &dyn Snapshot) -> io::Result<()> {
-    from_snapshot_keeping(dir, source, kept_orders_setting())
+    from_snapshot_keeping(dir, source, kept_orders_setting(), typed_ids_setting())
 }
-pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u8) -> io::Result<()> {
+pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u8, typed_ids: bool) -> io::Result<()> {
     fs::create_dir(dir)?;
-    let mut builder = Builder::keeping(dir, orders)?;
+    let mut builder = Builder::keeping(dir, orders, typed_ids)?;
     for batch in source.scan(Perm::Spo, &[]) {
         let batch = batch?;
         if batch.cols.iter().any(|c| c.len() != batch.len()) {

@@ -159,6 +159,16 @@ pub(super) fn kept_orders(dir: &Path) -> io::Result<u8> {
     manifest.read_exact(&mut head[8..])?;
     Ok(head[8])
 }
+/// Whether the base in `dir` carries typed IDs (`RDFSNAP8` with the typed-ID feature bit). Compaction keeps it, as it
+/// keeps the order set: a typed store's next base must be typed too, or CURRENT's `typedid-1 ` fence refuses it.
+pub(super) fn typed_ids_of(dir: &Path) -> io::Result<bool> {
+    let mut head = [0u8; 10];
+    let mut manifest = File::open(dir.join("MANIFEST"))?;
+    manifest.read_exact(&mut head[..8])?;
+    if &head[..8] != b"RDFSNAP8" { return Ok(false) }
+    manifest.read_exact(&mut head[8..])?;
+    Ok(head[9] & super::manifest_v8::TYPED_IDS != 0)
+}
 /// Persistent Store base format backed by immutable checksummed disk indexes.
 pub struct DiskBase {
     pub workers: usize,
@@ -178,12 +188,12 @@ impl crate::store::BaseFormat for DiskBase {
         write_disk_dataset(dir, src)
     }
     fn rewrite(&self, previous: &Path, dir: &Path, src: &crate::store::Overlay, dataset: bool) -> io::Result<()> {
-        // The new base keeps the previous base's orders, whatever this process's build setting.
-        let orders = kept_orders(previous)?;
+        // The new base keeps the previous base's orders and typed IDs, whatever this process's build settings.
+        let (orders, typed) = (kept_orders(previous)?, typed_ids_of(previous)?);
         if dataset {
-            super::external_build::from_dataset_keeping(dir, src, orders)
+            super::external_build::from_dataset_keeping(dir, src, orders, typed)
         } else {
-            super::external_build::from_snapshot_keeping(dir, src, orders)
+            super::external_build::from_snapshot_keeping(dir, src, orders, typed)
         }
     }
     fn open_dataset(&self, dir: &Path) -> io::Result<(std::sync::Arc<dyn Snapshot>, Vec<(TermId, std::sync::Arc<dyn Snapshot>)>)> {
@@ -950,6 +960,45 @@ pub(super) fn adaptive(dir: &Path, source: Option<&Path>, workers: usize) -> io:
 mod tests {
     use super::*;
     use triplelight_rdf::{Literal, NamedNode, Triple};
+    /// #186: compaction of a typed store keeps typed IDs: the new base is `RDFSNAP8` with the typed-ID bit (so CURRENT's
+    /// `typedid-1 ` fence still agrees), a canonical date keeps its tag-5 ID across two compactions, and a dataset
+    /// compaction keeps it too. An untyped store still compacts to `RDFSNAP6`.
+    #[test]
+    fn compaction_keeps_typed_ids() {
+        use crate::model::{Change, DatasetChange, GraphTarget};
+        use crate::store::{Overlay, Store};
+        let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+        let date = Literal::new_typed_literal("2007-03-14", NamedNode::new("http://www.w3.org/2001/XMLSchema#date").unwrap());
+        let want = crate::format::typed_date::date_id(b"2007-03-14").unwrap();
+        for typed in [true, false] {
+            let dir = std::env::temp_dir().join(format!("rdf-compact-typed-{typed}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir(&dir).unwrap();
+            let empty = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([])));
+            crate::external_build::from_dataset_keeping(&dir.join("base-0"), &empty, REQUIRED_ORDERS, typed).unwrap();
+            fs::write(dir.join("CURRENT"), if typed { "typedid-1 base-0\n" } else { "base-0\n" }).unwrap();
+            let store = Store::open_with(&dir, None, Box::new(DiskBase { workers: 1 })).unwrap();
+            store.commit(&[(Change::Insert, Triple::new(iri("a"), iri("p"), date.clone()))]).unwrap();
+            store.compact().unwrap();
+            store.commit_dataset(&[DatasetChange::Quad(GraphTarget::Named(iri("g")), Change::Insert, Triple::new(iri("b"), iri("p"), date.clone()))]).unwrap();
+            store.compact().unwrap();
+            for base in ["base-1", "base-2"] {
+                let manifest = fs::read(dir.join(base).join("MANIFEST")).unwrap();
+                assert_eq!(typed_ids_of(&dir.join(base)).unwrap(), typed, "{base}");
+                assert_eq!(&manifest[..8], if typed { b"RDFSNAP8" } else { b"RDFSNAP6" }, "{base}");
+                let snap = DiskSnapshot::open(dir.join(base)).unwrap();
+                snap.verify().unwrap();
+                let objects: Vec<u64> = snap.scan(Perm::Spo, &[]).flat_map(|b| b.unwrap().cols[2].clone()).map(|t| t.0).collect();
+                assert_eq!(objects.len(), 1, "{base}: the default graph's one triple");
+                assert_eq!(objects[0] == want, typed, "{base}: the date's ID is tag 5 exactly when typed");
+            }
+            drop(store);
+            let reopened = Store::open_with(&dir, None, Box::new(DiskBase { workers: 1 })).unwrap();
+            assert_eq!(reopened.snapshot().count(Perm::Spo, &[]).unwrap(), 1);
+            drop(reopened);
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
     /// bases alike, whatever this process's build setting.
     #[test]
@@ -962,7 +1011,7 @@ mod tests {
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir(&dir).unwrap();
             let empty = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([])));
-            crate::external_build::from_dataset_keeping(&dir.join("base-0"), &empty, orders).unwrap();
+            crate::external_build::from_dataset_keeping(&dir.join("base-0"), &empty, orders, false).unwrap();
             fs::write(dir.join("CURRENT"), "base-0\n").unwrap();
             let store = Store::open_with(&dir, None, Box::new(DiskBase { workers: 1 })).unwrap();
             let t = |s: &str| Triple::new(iri(s), iri("p"), iri("o"));
@@ -1060,7 +1109,7 @@ mod tests {
         fs::create_dir(&parent).unwrap();
         let (six, four) = (parent.join("six"), parent.join("four"));
         write_disk_dataset(&six, &source).unwrap();
-        crate::external_build::from_dataset_keeping(&four, &source, REQUIRED_ORDERS).unwrap();
+        crate::external_build::from_dataset_keeping(&four, &source, REQUIRED_ORDERS, false).unwrap();
         // The four-order base is RDFSNAP6 and has no SOP/OPS files; everything it keeps is byte-identical.
         let manifest = fs::read(four.join("MANIFEST")).unwrap();
         assert_eq!(&manifest[..10], b"RDFSNAP6\x1d\x01");
@@ -1169,7 +1218,7 @@ mod tests {
         }
         // A default-graph-only base keeps the same layout without the quad orders and catalog.
         let plain = parent.join("plain");
-        crate::external_build::from_dataset_keeping(&plain, &crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([Triple::new(iri("a"), iri("b"), iri("c"))]))), REQUIRED_ORDERS).unwrap();
+        crate::external_build::from_dataset_keeping(&plain, &crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([Triple::new(iri("a"), iri("b"), iri("c"))]))), REQUIRED_ORDERS, false).unwrap();
         let manifest = fs::read(plain.join("MANIFEST")).unwrap();
         assert_eq!((&manifest[..10], manifest.len()), (&b"RDFSNAP6\x1d\x00"[..], 10 + 32 * 5));
         let plain = DiskSnapshot::open(&plain).unwrap();
