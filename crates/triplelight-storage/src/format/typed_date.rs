@@ -102,6 +102,23 @@ pub fn write_date(id: u64, out: &mut Vec<u8>) -> bool {
     true
 }
 
+/// The term of a tag-5 ID, decoded without the dictionary: calls `f` with the canonical `YYYY-MM-DD` typed
+/// `xsd:date` and returns true, or returns false if `id` is not a valid tag-5 ID. No allocation (the output paths call
+/// this per row).
+pub fn with_date_term(id: u64, f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>)) -> bool {
+    let Some((y, m, d)) = date_parts(id) else { return false };
+    let mut lex = *b"0000-00-00";
+    for (range, mut v) in [(0..4, y as u32), (5..7, m as u32), (8..10, d as u32)] {
+        for c in lex[range].iter_mut().rev() {
+            *c = b'0' + (v % 10) as u8;
+            v /= 10;
+        }
+    }
+    let lex = std::str::from_utf8(&lex).expect("ASCII digits");
+    f(triplelight_rdf::LiteralRef::new_typed_literal(lex, triplelight_rdf::vocab::xsd::DATE).into());
+    true
+}
+
 /// Splits CURRENT's contents into (uses typed IDs, rest without the fence). Without the fence the classifier stays
 /// off for this store, so a `.v4` store keeps its dictionary IDs and no term gets two IDs.
 pub fn strip_fence(current: &str) -> (bool, &str) {
@@ -158,6 +175,15 @@ mod tests {
     fn other_tags_and_out_of_range_payloads_do_not_decode() {
         assert_eq!(date_parts(3 << 60), None);
         assert_eq!(date_parts((TAG_DATE << 60) | (MAX_DAYS + 1)), None);
+    }
+
+    #[test]
+    fn terms_decode_without_the_dictionary() {
+        let id = date_id(b"2007-01-31").unwrap();
+        let mut seen = None;
+        assert!(with_date_term(id, &mut |t| seen = Some(t.to_string())));
+        assert_eq!(seen.as_deref(), Some("\"2007-01-31\"^^<http://www.w3.org/2001/XMLSchema#date>"));
+        assert!(!with_date_term(3 << 60, &mut |_| panic!("not a date")));
     }
 
     #[test]

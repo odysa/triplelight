@@ -4,6 +4,7 @@ mod text_index;
 
 use super::disk_index::{DiskIndex, write_index};
 use super::{Dictionary, MemorySnapshot, Snapshot, StorageError};
+use crate::typed_date;
 use crate::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::Term;
 use sha2::{Digest, Sha256};
@@ -667,6 +668,10 @@ impl Dictionary for DiskSnapshot {
         id: TermId,
         f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>),
     ) -> Result<(), StorageError> {
+        // Typed IDs (L1, tag 5) are never in the dictionary: decode them first.
+        if self.typed_ids && typed_date::is_date_id(id.0) {
+            return if typed_date::with_date_term(id.0, f) { Ok(()) } else { Err(bad("unknown term ID")) };
+        }
         match &self.dictionary {
             DictionaryBackend::Legacy { reverse, .. } => {
                 f(reverse
@@ -680,6 +685,30 @@ impl Dictionary for DiskSnapshot {
         }
     }
     fn with_terms(
+        &self,
+        ids: &[TermId],
+        f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
+    ) -> Result<(), StorageError> {
+        // Typed IDs (L1, tag 5) are decoded here; the dictionary gets the rest with their positions mapped back.
+        if self.typed_ids && ids.iter().any(|id| typed_date::is_date_id(id.0)) {
+            let (mut rest, mut at) = (Vec::with_capacity(ids.len()), Vec::with_capacity(ids.len()));
+            for (i, id) in ids.iter().enumerate() {
+                if !typed_date::is_date_id(id.0) {
+                    rest.push(*id);
+                    at.push(i);
+                } else if !typed_date::with_date_term(id.0, &mut |t| f(i, t)) {
+                    return Err(bad("unknown term ID"));
+                }
+            }
+            return self.dictionary_terms(&rest, &mut |j, t| f(at[j], t));
+        }
+        self.dictionary_terms(ids, f)
+    }
+}
+
+impl DiskSnapshot {
+    /// `with_terms` for IDs the dictionary holds.
+    fn dictionary_terms(
         &self,
         ids: &[TermId],
         f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
