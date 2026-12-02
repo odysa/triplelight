@@ -323,6 +323,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // Per group and aggregate: the distinct values already folded (only for DISTINCT aggregates over a variable).
         let mut groups: Vec<(Vec<TermId>, Vec<State>, Vec<Option<FastSet<TermId>>>)> = Vec::new();
         let mut pos: FastMap<Vec<TermId>, usize> = FastMap::default();
+        // One group key (the common case): hash the `TermId` itself, with no per-row key vector.
+        let mut pos_one: FastMap<TermId, usize> = FastMap::default();
+        let one_key = (kidx.len() == 1).then(|| kidx[0]);
         let mut key: Vec<TermId> = Vec::with_capacity(kidx.len());
         // MIN/MAX per (group, aggregate) that met an error.
         let mut poisoned: Vec<bool> = Vec::new();
@@ -331,12 +334,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut add_row = |r: &[TermId]| {
             if n.is_multiple_of(4096) { self.check() }
             n += 1;
-            key.clear();
-            key.extend(kidx.iter().map(|&i| r[i]));
-            let g = match pos.get(key.as_slice()) {
-                Some(&g) => g,
+            let found = match one_key {
+                Some(k) => pos_one.get(&r[k]).copied(),
                 None => {
-                    pos.insert(key.clone(), groups.len());
+                    key.clear();
+                    key.extend(kidx.iter().map(|&i| r[i]));
+                    pos.get(key.as_slice()).copied()
+                }
+            };
+            let g = match found {
+                Some(g) => g,
+                None => {
+                    if let Some(k) = one_key {
+                        key.clear();
+                        key.push(r[k]);
+                        pos_one.insert(r[k], groups.len());
+                    } else {
+                        pos.insert(key.clone(), groups.len());
+                    }
                     let seen = specs.iter().map(|s| (s.distinct && !matches!(s.kind, Kind::CountAll { .. })).then(FastSet::default)).collect();
                     groups.push((key.clone(), fresh(), seen));
                     // A key, its aggregate states and a table entry per group, charged every 4096 groups.
