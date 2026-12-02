@@ -714,8 +714,8 @@ impl<const N: usize> BlockCache<N> {
         }
     }
     fn shard(&self, id: u64) -> &RwLock<CacheShard<N>> { &self.shards[(id as usize) % self.shards.len()] }
-    /// Whether block `id` is cached, in either tier (tests).
-    #[cfg(test)]
+    /// Whether block `id` is cached, in either tier: a read-locked peek that sets no CLOCK or promotion bit, so a
+    /// read-ahead planner (#187) can ask without changing what is evicted or promoted.
     fn cache_holds(&self, id: u64) -> bool { self.shard(id).read().unwrap().entries.contains_key(&id) }
     /// Whether block `id` is cached decoded (tests).
     #[cfg(test)]
@@ -1281,6 +1281,15 @@ where
     pub fn get(&self, i: u64) -> io::Result<[TermId; N]> {
         self.row(i)
     }
+    /// Read-ahead planning (#187, L3b): block `block`'s byte range in the file, `(offset, length)`, from the resident
+    /// directory, without reading or caching anything; `None` past the last block. Blocks are laid out in order, so
+    /// adjacent blocks whose ranges touch can be read with one `pread`.
+    pub fn block_span(&self, block: u64) -> Option<(u64, usize)> {
+        self.blocks.get(usize::try_from(block).ok()?).map(|b| (b.offset, b.length))
+    }
+    /// Read-ahead planning (#187): whether block `block` is in the shared cache, in either tier. A peek: unlike a
+    /// read, it marks nothing referenced and promotes nothing. (A thread's own block memo is not consulted.)
+    pub fn is_cached(&self, block: u64) -> bool { self.cache.cache_holds(block) }
     /// The distinct first-column values, ascending: every block is read, verified and decoded as by a scan, in
     /// parallel and without populating the shared cache (like `block_slice_uncached`).
     pub fn first_keys(&self) -> io::Result<Vec<TermId>> {
@@ -1615,6 +1624,36 @@ mod tests {
         index.clear_cache().unwrap();
         assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// #187: `block_span` gives each block's contiguous byte range (and `None` past the end); `is_cached` is a peek
+    /// that never counts as a hit: any number of peeks between a miss and the first hit leave promotion at the second.
+    #[test]
+    fn read_ahead_peeks_neither_touch_nor_promote_and_spans_are_contiguous() {
+        let dir = std::env::temp_dir().join(format!("rdf-peek-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
+        let index = searchable_in_budget(&dir, "spo", 48, &budget, 0);
+        budget.seal();
+        let n = index.blocks.len() as u64;
+        for b in 0..n - 1 {
+            let (o, l) = index.block_span(b).unwrap();
+            assert_eq!(o + l as u64, index.block_span(b + 1).unwrap().0, "block {b} ends where {} starts", b + 1);
+        }
+        assert_eq!(index.block_span(n), None);
+        assert_eq!(index.block_span(u64::MAX), None);
+        let mut b = 0;
+        while budget.decoded.load(Ordering::Relaxed) + BlockCache::<3>::BLOCK_BYTES <= budget.decoded_cap { index.block_shared(b).unwrap(); b += 1; }
+        let id = b;
+        assert!(!index.is_cached(id));
+        index.block_shared(id).unwrap();
+        assert!(index.cache.cache_holds(id) && !index.cache.holds_decoded(id), "E only after the miss");
+        for _ in 0..5 { assert!(index.is_cached(id)) }
+        index.block_shared(id).unwrap();
+        assert!(!index.cache.holds_decoded(id), "peeks did not count as the first hit");
+        index.block_shared(id).unwrap();
+        assert!(index.cache.holds_decoded(id), "the second real hit still promotes");
+        let _ = std::fs::remove_dir_all(&dir);
     }
     /// Two tiers (#144): once D is full, a miss caches the block encoded only; the first hit decodes it from memory
     /// without promoting; the second keeps it decoded too (demoting D's oldest). The answers are the same at every step.
