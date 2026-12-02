@@ -51,6 +51,54 @@ fn minio_wal_backend_conformance() {
     });
 }
 
+#[test]
+#[ignore = "requires an isolated MinIO bucket and a named untimed machine slot"]
+fn minio_store_commit_reopen_and_compact() {
+    use triplelight_core::model::{DatasetChange, GraphTarget, Perm};
+    use triplelight_core::storage::{DatasetView, Snapshot};
+    use triplelight_rdf::{Literal, NamedNode, Triple};
+    use triplelight_storage::store::{Change, NTriplesBase, Store, StoreOptions};
+
+    let config = config();
+    let prefix = prefix("store");
+    let dir = std::env::temp_dir().join(format!("rdf-s3-minio-{}-{prefix}", std::process::id()));
+    let open = || {
+        let wal = S3Wal::new(builder(&config), &prefix).unwrap();
+        Store::open_with_options(
+            &dir,
+            None,
+            Box::new(NTriplesBase { workers: 1 }),
+            StoreOptions { wal: Box::new(wal) },
+        )
+        .unwrap()
+    };
+    let iri = |name: &str| NamedNode::new(format!("urn:s3:{name}")).unwrap();
+    let triple = Triple::new(
+        iri("subject"),
+        iri("predicate"),
+        Literal::new_simple_literal("value"),
+    );
+
+    let store = open();
+    store
+        .commit_dataset(&[
+            DatasetChange::Quad(GraphTarget::Default, Change::Insert, triple.clone()),
+            DatasetChange::Quad(GraphTarget::Named(iri("graph")), Change::Insert, triple),
+        ])
+        .unwrap();
+    drop(store);
+    let store = open();
+    assert_eq!(store.snapshot().count(Perm::Spo, &[]).unwrap(), 1);
+    assert_eq!(store.snapshot().graph_names().unwrap().len(), 1);
+    store.compact().unwrap();
+    drop(store);
+    let store = open();
+    assert_eq!(store.snapshot().count(Perm::Spo, &[]).unwrap(), 1);
+    assert_eq!(store.snapshot().graph_names().unwrap().len(), 1);
+    drop(store);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// Run this test twice with the same prefix, restarting MinIO between the
 /// `write` and `replay` stages. It checks replay after the object server exits.
 #[test]
