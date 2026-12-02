@@ -69,6 +69,11 @@ default-run = "triplelight"
 name = "triplelight"
 path = "src/bin/triplelight.rs"
 
+# Separate process: this test toggles the process-wide typed-ID build mode.
+[[test]]
+name = "typed_date_parity"
+path = "tests/query/typed_date_parity.rs"
+
 [lints]
 workspace = true
 
