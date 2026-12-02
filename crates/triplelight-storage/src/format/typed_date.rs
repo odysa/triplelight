@@ -5,7 +5,7 @@
 //! datatype IRI exactly; the dictionary output paths call `date_text` to decode before any block lookup.
 
 /// Kind tag for canonical `xsd:date` IDs (top 4 bits of a `TermId`).
-pub const TAG_DATE: u64 = 5;
+pub const TAG_DATE: u64 = triplelight_core::model::id_tag::DATE;
 const TAG_SHIFT: u32 = 60;
 const PAYLOAD_MASK: u64 = (1 << TAG_SHIFT) - 1;
 /// Days from 0001-01-01 to 9999-12-31.

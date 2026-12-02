@@ -75,12 +75,15 @@ const FIRST_LITERAL: TermId = TermId(id_tag::LITERAL << 60);
 const END_LITERAL: TermId = TermId((id_tag::LITERAL + 1) << 60);
 /// The largest share of a predicate's triples a pushed range may hold (the selectivity gate in `object_range`).
 const MAX_FRACTION: f64 = 0.15;
+/// Typed dates (`id_tag::DATE`) on a typed base: the payload is the day count, so ID order is date order.
+const FIRST_DATE: TermId = TermId(id_tag::DATE << 60);
+const END_DATE: TermId = TermId((id_tag::DATE + 1) << 60);
 /// IDs from here up (delta, scratch, inline) are not in base dictionary order.
 const FIRST_UNORDERED: TermId = TermId(id_tag::DELTA << 60);
 const NUMERIC_MARKER: &str = "ordered integer/decimal objects";
 
-/// The objects a ranged pattern scans (ascending: the literal ID interval, then every unordered ID) and the number of
-/// its triples with those objects.
+/// The objects a ranged pattern scans (ascending: the literal ID interval, the typed-date interval, then every
+/// unordered ID) and the number of its triples with those objects.
 pub(super) struct ObjRange {
     pub objects: Vec<TermId>,
     pub rows: u64,
@@ -101,10 +104,27 @@ fn canonical_date(v: &str) -> bool {
     b.len() == 10 && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
 }
 
-/// The constant's datatype if `l` is a supported literal in canonical form.
+/// The typed-date ID interval `[lo, hi)` the bounds allow on a typed base; `None` unless every bound is a date
+/// constant with a date ID (a base that keeps dates in its dictionary). Day counts sort as dates, so it is exact.
+fn date_interval(bounds: &[Bound]) -> Option<(TermId, TermId)> {
+    let (mut lo, mut hi) = (FIRST_DATE, END_DATE);
+    for b in bounds {
+        let id = b.typed?;
+        let next = TermId(id.0 + 1);
+        match b.side {
+            Side::Lower { strict } => lo = lo.max(if strict { next } else { id }),
+            Side::Upper { inclusive } => hi = hi.min(if inclusive { next } else { id }),
+        }
+    }
+    Some((lo, hi))
+}
+
+/// The constant's datatype if `l` is a supported literal in canonical form. A date bound must also lie in years
+/// 0001 to 9999, the dates a typed base encodes in the ID: then every date bound of a query has a date ID on a typed
+/// base and none on any other, so `date_interval` never mixes the two.
 fn ordered_constant(l: &Literal, allow_numeric: bool) -> Option<&'static str> {
     let dt = xsd::DATE.as_str();
-    if l.datatype().as_str() == dt && canonical(dt, l.value()) { return Some(dt) }
+    if l.datatype().as_str() == dt && canonical(dt, l.value()) && !l.value().starts_with("0000") { return Some(dt) }
     allow_numeric.then(|| expr::range_decimal(l.as_ref())).flatten().map(|_| NUMERIC_MARKER)
 }
 
@@ -253,6 +273,8 @@ struct Bound {
     datatype: &'static str,
     text: String,
     numeric: Option<Decimal>,
+    /// A date constant's own ID when the base encodes canonical dates in the ID (`id_tag::DATE`), else `None`.
+    typed: Option<TermId>,
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -281,7 +303,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let datatype = ordered_constant(l, allow_numeric)?;
         let col = *self.vars.get(v.as_str())?;
         let numeric = (datatype == NUMERIC_MARKER).then(|| expr::range_decimal(l.as_ref())).flatten();
-        Some((col, Bound { side, datatype, text: triplelight_rdf::Term::from(l.clone()).to_string(), numeric }))
+        let term = triplelight_rdf::Term::from(l.clone());
+        // A typed base classifies a canonical date before its dictionary, so the lookup answers its date ID whether
+        // or not it is stored; any other base answers a dictionary ID or nothing.
+        let typed = (datatype != NUMERIC_MARKER).then(|| self.snap.lookup(&term).unwrap_or_else(|e| storage_failure(e)))
+            .flatten().filter(|&id| id_tag::of(id) == id_tag::DATE);
+        Some((col, Bound { side, datatype, text: term.to_string(), numeric, typed }))
     }
 
     /// The ranged patterns of a BGP: `?s <p> ?d` where some pushed conjuncts bound `?d`, and the
@@ -329,12 +356,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         for (i, &(p, object)) in columns.iter().enumerate() {
             let Slot::Var(slot) = object else { continue };
             let Some(bs) = bounds.get(&slot) else { continue };
-            let Some((lo, hi, _)) = self.literal_interval(p, bs) else { continue };
+            let Some((lo, hi, literals)) = self.literal_interval(p, bs) else { continue };
             // Delta, scratch and inline terms do not follow the base literal text order. The table scanner has
             // one interval per column, so it cannot include them in a separate unrestricted pass.
-            if self.snap.seek(Perm::Pos, &[p], FIRST_UNORDERED).unwrap_or_else(|e| storage_failure(e)).is_none() {
-                out[i] = Some((lo, hi));
-            }
+            if self.snap.seek(Perm::Pos, &[p], FIRST_UNORDERED).unwrap_or_else(|e| storage_failure(e)).is_some() { continue }
+            // A typed base holds canonical dates outside the literal tag: one interval covers either the literal
+            // objects or the dates, so it is the dates' only when `p` has no stored literal object at all.
+            out[i] = match date_interval(bs) {
+                None => Some((lo, hi)),
+                Some(dates) if literals.is_empty() => Some(dates),
+                Some(_) => None,
+            };
         }
         out
     }
@@ -346,6 +378,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let b = literals.partition_point(|&x| x < hi);
             literals[a..b].to_vec()
         } else { Vec::new() };
+        // Canonical dates of a typed base are not dictionary literals: their own interval, exact, in date order.
+        if let Some((dlo, dhi)) = date_interval(bounds) && dlo < dhi { self.objects_until(p, dlo, Some(dhi), usize::MAX, &mut objects); }
         self.objects_until(p, FIRST_UNORDERED, None, usize::MAX, &mut objects);
         // Selectivity gate: a range holding more than `MAX_FRACTION` of the predicate's triples is not pushed, so the
         // pattern keeps exactly the unranged plan (reading most of a predicate object by object, then joining in
@@ -490,6 +524,24 @@ mod tests {
         for bad in ["2007-10-10Z", " 2007-10-10", "2007-10-10 ", "-2007-10-10", "12007-10-10", "2007-1-10", "2007/10/10", "2007-10-10+01:00", ""] {
             assert!(!canonical_date(bad), "{bad:?}")
         }
+    }
+
+    /// A typed base's date bounds give the exact day-count interval: `>=` and `<` keep their constant's ID as the
+    /// end, `>` and `<=` step past it, and one bound without a date ID (a base that keeps dates in its dictionary)
+    /// gives none. Year 0000 is never a date bound, so a typed base cannot meet a date bound without a date ID.
+    #[test]
+    fn date_bounds_give_the_day_interval() {
+        let day = |n: u64| TermId(FIRST_DATE.0 + n);
+        let bound = |side, typed| Bound { side, datatype: "", text: String::new(), numeric: None, typed };
+        let (ge, gt) = (Side::Lower { strict: false }, Side::Lower { strict: true });
+        let (lt, le) = (Side::Upper { inclusive: false }, Side::Upper { inclusive: true });
+        assert_eq!(date_interval(&[bound(ge, Some(day(10))), bound(lt, Some(day(20)))]), Some((day(10), day(20))));
+        assert_eq!(date_interval(&[bound(gt, Some(day(10))), bound(le, Some(day(20)))]), Some((day(11), day(21))));
+        assert_eq!(date_interval(&[bound(ge, Some(day(10)))]), Some((day(10), END_DATE)));
+        assert_eq!(date_interval(&[bound(lt, Some(day(20))), bound(ge, None)]), None);
+        let date = |v: &str| Literal::new_typed_literal(v, xsd::DATE);
+        assert!(ordered_constant(&date("0001-01-01"), false).is_some());
+        assert!(ordered_constant(&date("0000-12-31"), false).is_none());
     }
 
     /// The ordering argument of the module documentation, checked on the texts themselves: for canonical dates,

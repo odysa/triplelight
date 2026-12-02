@@ -11,6 +11,10 @@ pub mod id_tag {
     pub const LITERAL: u64 = 3;
     /// An RDF 1.2 triple term in a stored dictionary.
     pub const TRIPLE_TERM: u64 = 4;
+    /// A canonical `xsd:date` (`YYYY-MM-DD`, years 0001 to 9999, no timezone) encoded in the ID itself on a typed
+    /// (`RDFSNAP8` bit 0) base: the payload is the day count from 0001-01-01, so these IDs sort as their dates do.
+    /// Other dates stay dictionary or delta literals.
+    pub const DATE: u64 = 5;
     /// A term first seen in a write-ahead-log delta; it can be of any kind.
     pub const DELTA: u64 = 0xd;
     /// A term computed during one query (the executor's scratch table); it can be of any kind.
@@ -18,8 +22,8 @@ pub mod id_tag {
     /// A short string literal encoded in the ID itself (in-memory store).
     pub const INLINE: u64 = 0xf;
     /// Every tag in use, with its name.
-    pub const ALL: [(u64, &str); 7] = [(IRI, "iri"), (BLANK_NODE, "blank node"), (LITERAL, "literal"),
-        (TRIPLE_TERM, "triple term"), (DELTA, "delta"), (SCRATCH, "scratch"), (INLINE, "inline")];
+    pub const ALL: [(u64, &str); 8] = [(IRI, "iri"), (BLANK_NODE, "blank node"), (LITERAL, "literal"),
+        (TRIPLE_TERM, "triple term"), (DATE, "date"), (DELTA, "delta"), (SCRATCH, "scratch"), (INLINE, "inline")];
     /// The tag of `id`.
     pub const fn of(id: super::TermId) -> u64 { id.0 >> 60 }
 
