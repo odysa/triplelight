@@ -559,8 +559,10 @@ impl Store {
                 if base0.exists() { std::fs::remove_dir_all(&base0)?; }
                 format.import(&base0, initial)?;
                 fault::hit("init-after-import")?;
-                set_current(&dir, 0, Fences::default())?;
-                (0, Fences::default())
+                // A base built with typed IDs (L1) is fenced from the start, so older binaries never open it.
+                let fences = Fences { typed: base_typed_ids(&base0)?, ..Fences::default() };
+                set_current(&dir, 0, fences)?;
+                (0, fences)
             }
             Err(e) => return Err(e),
         };
@@ -571,6 +573,7 @@ impl Store {
             let name = entry?.file_name().to_string_lossy().into_owned();
             if name.starts_with("base-") && name != format!("base-{generation}") { std::fs::remove_dir_all(dir.join(&name))?; }
         }
+        check_typed_fence(&dir.join(format!("base-{generation}")), fences)?;
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
         let mut overlay = Overlay::from_dataset_base(base, named);
         let wal_path = dir.join("wal.log");
@@ -625,6 +628,7 @@ impl Store {
         // `parse_current` reads the fences (batch checksums, RDF 1.2, datasets) and refuses a store this build cannot read, as a writer's open does.
         let (generation, fences) = parse_current(&std::fs::read_to_string(dir.join("CURRENT"))?)?
             .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt CURRENT"))?;
+        check_typed_fence(&dir.join(format!("base-{generation}")), fences)?;
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
         let mut overlay = Overlay::from_dataset_base(base, named);
         let wal_path = dir.join("wal.log");
@@ -784,7 +788,7 @@ impl Store {
         // `pending` first, which serializes them, so the two orders never run at once.
         let mut fences = self.fences.lock().unwrap();
         // Every record from now on reaches the WAL inside a batch, so the batch fence goes first too.
-        let needed = Fences { dataset: fences.dataset || needs_fence(&rec), rdf12: fences.rdf12 || needs_rdf12_fence(&rec), walcrc: true };
+        let needed = Fences { dataset: fences.dataset || needs_fence(&rec), rdf12: fences.rdf12 || needs_rdf12_fence(&rec), walcrc: true, typed: fences.typed };
         if needed != *fences {
             // Durable before any named-graph or RDF 1.2 line, or any batch, can reach the WAL.
             let generation = self.generation.lock().unwrap();
@@ -826,6 +830,9 @@ impl Store {
         // in-memory state all still describe the old base.
         let (base, named) = self.format.open_dataset(&new_dir)?;
         let fences = *self.fences.lock().unwrap();
+        // A compaction keeps the store's ID encoding: a typed store's new base must be typed too, and an untyped one's
+        // untyped, or the WAL and every cached ID would change meaning across the switch.
+        check_typed_fence(&new_dir, fences)?;
         let mut fresh = Overlay::from_dataset_base(base, named);
         if cur.has_named_graphs() && !into_base {
             // Bases do not hold named graphs yet, so they move into the new WAL as its first record. That WAL is
@@ -897,6 +904,7 @@ impl Store {
 /// build without the `rdf-12` feature.
 fn parse_current(s: &str) -> std::io::Result<Option<(u64, Fences)>> {
     let s = s.trim();
+    let (typed, s) = match s.strip_prefix("typedid-1 ") { Some(rest) => (true, rest), None => (false, s) };
     let (walcrc, s) = match s.strip_prefix("walcrc-1 ") { Some(rest) => (true, rest), None => (false, s) };
     let (rdf12, s) = match s.strip_prefix("rdf12-1 ") { Some(rest) => (true, rest), None => (false, s) };
     if rdf12 && !cfg!(feature = "rdf-12") {
@@ -905,13 +913,38 @@ fn parse_current(s: &str) -> std::io::Result<Option<(u64, Fences)>> {
     let (fenced, base) = match s.strip_prefix("dataset-1 ") { Some(rest) => (true, rest), None => (false, s) };
     let Some(n) = base.strip_prefix("base-") else { return Ok(None) };
     if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) { return Ok(None) }
-    Ok(n.parse().ok().map(|n| (n, Fences { dataset: fenced, rdf12, walcrc })))
+    Ok(n.parse().ok().map(|n| (n, Fences { dataset: fenced, rdf12, walcrc, typed })))
 }
 
-/// The one-way format fences CURRENT can carry, in the order they are written: `walcrc-1 ` (WAL batches), `rdf12-1 `
-/// (RDF 1.2 terms), `dataset-1 ` (named graphs). Each makes binaries that predate it refuse the directory.
+/// The one-way format fences CURRENT can carry, in the order they are written: `typedid-1 ` (typed IDs, L1),
+/// `walcrc-1 ` (WAL batches), `rdf12-1 ` (RDF 1.2 terms), `dataset-1 ` (named graphs). Each makes binaries that
+/// predate it refuse the directory. `typedid-1 ` is set when the store is created and must always agree with the
+/// base's `RDFSNAP8` typed-IDs bit (`check_typed_fence`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Fences { dataset: bool, rdf12: bool, walcrc: bool }
+struct Fences { dataset: bool, rdf12: bool, walcrc: bool, typed: bool }
+
+/// Whether the base in `base_dir` holds typed IDs (L1): an `RDFSNAP8` MANIFEST with the typed-IDs feature bit. Bases
+/// without a MANIFEST (N-Triples) or with an older one never do; the base's open checks the rest of the header.
+fn base_typed_ids(base_dir: &Path) -> std::io::Result<bool> {
+    use crate::format::manifest_v8::{MAGIC8, TYPED_IDS};
+    match std::fs::read(base_dir.join("MANIFEST")) {
+        Ok(bytes) => Ok(bytes.len() >= 10 && bytes[..8] == MAGIC8[..] && bytes[9] & TYPED_IDS != 0),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Refuses a base whose typed-IDs bit disagrees with CURRENT's `typedid-1 ` fence: its IDs would not mean what the
+/// WAL and the store's deltas assume.
+fn check_typed_fence(base_dir: &Path, fences: Fences) -> std::io::Result<()> {
+    let typed = base_typed_ids(base_dir)?;
+    if typed != fences.typed {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
+            "{} {} typed IDs but CURRENT says it {}; the store is inconsistent",
+            base_dir.display(), if typed { "holds" } else { "has no" }, if fences.typed { "does" } else { "does not" })));
+    }
+    Ok(())
+}
 
 /// Atomically points CURRENT at `base-<n>`, with `fences`.
 fn set_current(dir: &Path, n: u64, fences: Fences) -> std::io::Result<()> {
@@ -919,7 +952,7 @@ fn set_current(dir: &Path, n: u64, fences: Fences) -> std::io::Result<()> {
     fault::hit("current-before-write")?;
     let mut f = File::create(&tmp)?;
     let tag = |on: bool, t: &'static str| if on { t } else { "" };
-    writeln!(f, "{}{}{}base-{n}", tag(fences.walcrc, "walcrc-1 "), tag(fences.rdf12, "rdf12-1 "), tag(fences.dataset, "dataset-1 "))?;
+    writeln!(f, "{}{}{}{}base-{n}", tag(fences.typed, "typedid-1 "), tag(fences.walcrc, "walcrc-1 "), tag(fences.rdf12, "rdf12-1 "), tag(fences.dataset, "dataset-1 "))?;
     f.sync_all()?;
     fault::hit("current-after-tmp")?;
     std::fs::rename(&tmp, dir.join("CURRENT"))?;
@@ -1370,104 +1403,7 @@ mod bare_base_tests {
 }
 
 #[cfg(test)]
-mod borrowed_overlay_tests {
-    use super::*;
-    use triplelight_rdf::{NamedNode, Triple};
-
-    #[test]
-    fn borrowed_rows_only_bypass_an_empty_delta() {
-        let a = Triple::new(NamedNode::new("urn:a").unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
-        let b = Triple::new(NamedNode::new("urn:b").unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
-        let base = Arc::new(MemorySnapshot::from_triples([a.clone()]));
-        let p = base.lookup(&a.predicate.clone().into()).unwrap().unwrap();
-        let original = Overlay::from_base(base);
-        assert_eq!(original.matching_tail(Perm::Pso, &[p]).unwrap().len(), 1);
-        assert!(original.matching_tail(Perm::Pso, &[]).is_none(), "an empty prefix has no tail view");
-        let (added, _) = original.with_changes(&[(Change::Insert, b.clone())]).unwrap();
-        assert!(added.matching_tail(Perm::Pso, &[p]).is_none());
-        assert_eq!(added.count(Perm::Spo, &[]).unwrap(), 2);
-        let (deleted, _) = original.with_changes(&[(Change::Delete, a)]).unwrap();
-        assert!(deleted.matching_tail(Perm::Pso, &[p]).is_none());
-        assert_eq!(deleted.count(Perm::Spo, &[]).unwrap(), 0);
-        let (restored, _) = added.with_changes(&[(Change::Delete, b)]).unwrap();
-        assert_eq!(restored.matching_tail(Perm::Pso, &[p]).unwrap().len(), 1);
-    }
-
-    /// #111: a range the delta doesn't touch takes the base's direct paths; every answer still equals the merged
-    /// view's. Checked against the full merged scan for every order and every prefix of length 0 to 2, built from base
-    /// IDs, IDs first seen in the delta (a query constant that exists only in the delta) and an ID nothing uses.
-    #[test]
-    fn untouched_ranges_answer_like_the_merged_view() {
-        let iri = |s: String| NamedNode::new(format!("urn:{s}")).unwrap();
-        let tr = |s: u32, p: u32, o: u32| Triple::new(iri(format!("s{s}")), iri(format!("p{p}")), iri(format!("o{o}")));
-        let base = Arc::new(MemorySnapshot::from_triples((0..40).flat_map(|s| (0..3).map(move |p| tr(s, p, (s * 7 + p) % 11)))));
-        let original = Overlay::from_base(base);
-        // Changes touch subjects 3 and 4, predicate 2 of subject 5, and a brand-new subject, predicate and object.
-        let changes = vec![(Change::Delete, tr(3, 0, 21 % 11)), (Change::Insert, tr(4, 1, 99)), (Change::Delete, tr(5, 2, 37 % 11)),
-                           (Change::Insert, tr(500, 77, 3))];
-        let (o, _) = original.with_changes(&changes).unwrap();
-        let rows_in = |perm: Perm| {
-            let mut rows: Vec<[TermId; 3]> = o.scan(Perm::Spo, &[]).flat_map(|b| { let b = b.unwrap(); (0..b.len()).map(move |i| key(perm, [b.cols[0][i], b.cols[1][i], b.cols[2][i]])).collect::<Vec<_>>() }).collect();
-            rows.sort();
-            rows
-        };
-        let mut ids: Vec<TermId> = rows_in(Perm::Spo).iter().flat_map(|r| r.iter().copied()).collect();
-        ids.push(TermId(123_456)); // an ID nothing uses
-        ids.sort(); ids.dedup();
-        for perm in Perm::ALL {
-            let all = rows_in(perm);
-            let mut prefixes: Vec<Vec<TermId>> = vec![vec![]];
-            prefixes.extend(ids.iter().map(|&a| vec![a]));
-            prefixes.extend(all.iter().map(|r| vec![r[0], r[1]]));
-            prefixes.push(vec![TermId(123_456), ids[0]]);
-            for prefix in prefixes {
-                let want: Vec<[TermId; 3]> = all.iter().filter(|r| r[..prefix.len()] == prefix[..]).copied().collect();
-                let got: Vec<[TermId; 3]> = o.scan(perm, &prefix).flat_map(|b| { let b = b.unwrap(); (0..b.len()).map(move |i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]).collect::<Vec<_>>() }).collect();
-                let label = format!("{perm:?} {prefix:?}");
-                assert_eq!(got, want, "scan {label}"); // batches are in key order
-                assert_eq!(o.count(perm, &prefix).unwrap(), want.len() as u64, "count {label}");
-                if let Some(rows) = o.matching_rows(perm, &prefix) { assert_eq!(rows, &want[..], "rows {label}") }
-                if let (Some(tail), false) = (o.matching_tail(perm, &prefix), prefix.is_empty()) {
-                    assert_eq!(tail.iter().map(|t| [prefix[0], t[0], t[1]]).collect::<Vec<_>>(), want, "tail {label}");
-                }
-                if prefix.len() < 3 {
-                    let next: Vec<TermId> = want.iter().map(|r| r[prefix.len()]).collect();
-                    for target in [TermId(0), ids[ids.len() / 2], TermId(u64::MAX)] {
-                        assert_eq!(o.seek(perm, &prefix, target).unwrap(), next.iter().copied().find(|&v| v >= target), "seek {label} {target:?}");
-                        let from: Vec<[TermId; 3]> = o.scan_from(perm, &prefix, target).flat_map(|b| { let b = b.unwrap(); (0..b.len()).map(move |i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]).collect::<Vec<_>>() }).collect();
-                        let want_from: Vec<[TermId; 3]> = want.iter().filter(|r| r[prefix.len()] >= target).copied().collect();
-                        assert_eq!(from, want_from, "scan_from {label} {target:?}");
-                    }
-                }
-            }
-        }
-        // The point of the change: an untouched range keeps the base's borrowed view; a touched one doesn't.
-        let p0 = o.lookup(&iri("p0".into()).into()).unwrap().unwrap();
-        let s3 = o.lookup(&iri("s3".into()).into()).unwrap().unwrap();
-        let s10 = o.lookup(&iri("s10".into()).into()).unwrap().unwrap();
-        assert!(o.matching_rows(Perm::Spo, &[s10]).is_some() || original.matching_rows(Perm::Spo, &[s10]).is_none());
-        assert!(o.matching_rows(Perm::Spo, &[s3]).is_none());
-        assert!(o.matching_tail(Perm::Pso, &[p0]).is_none(), "p0 lost a triple");
-    }
-
-    #[test]
-    fn first_keys_follow_the_delta() {
-        let t = |s: &str, o: &str| Triple::new(NamedNode::new(s).unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new(o).unwrap());
-        let base = Arc::new(MemorySnapshot::from_triples([t("urn:a", "urn:x"), t("urn:b", "urn:x")]));
-        let original = Overlay::from_base(base);
-        let id = |o: &Overlay, s: &str| o.lookup(&NamedNode::new(s).unwrap().into()).unwrap().unwrap();
-        assert_eq!(original.first_keys(Perm::Spo).unwrap(), vec![id(&original, "urn:a"), id(&original, "urn:b")]);
-        // Deleting a's only triple removes it as a subject; inserting c adds a subject and an object.
-        let (changed, _) = original.with_changes(&[(Change::Delete, t("urn:a", "urn:x")), (Change::Insert, t("urn:c", "urn:y"))]).unwrap();
-        let mut subjects = vec![id(&changed, "urn:b"), id(&changed, "urn:c")];
-        subjects.sort();
-        assert_eq!(changed.first_keys(Perm::Spo).unwrap(), subjects);
-        assert_eq!(changed.first_keys(Perm::Sop).unwrap(), subjects);
-        let mut objects = vec![id(&changed, "urn:x"), id(&changed, "urn:y")];
-        objects.sort();
-        assert_eq!(changed.first_keys(Perm::Osp).unwrap(), objects);
-    }
-}
+mod borrowed_overlay_tests;
 
 #[cfg(test)]
 mod directory_lock_tests {
@@ -1943,13 +1879,16 @@ mod dataset_wal_tests {
     }
     #[test]
     fn current_parsing() {
-        let f = |dataset, rdf12, walcrc| Fences { dataset, rdf12, walcrc };
+        let f = |dataset, rdf12, walcrc| Fences { dataset, rdf12, walcrc, typed: false };
         assert_eq!(parse_current("base-7\n").unwrap(), Some((7, f(false, false, false))));
         assert_eq!(parse_current("dataset-1 base-12\n").unwrap(), Some((12, f(true, false, false))));
         assert_eq!(parse_current("walcrc-1 dataset-1 base-5\n").unwrap(), Some((5, f(true, false, true))));
         for bad in ["", "base-", "base-+1", "dataset-2 base-1", "dataset-1base-1", "dataset-1 ", "base-1 extra", "dataset-1 rdf12-1 base-1", "rdf12-1base-1", "dataset-1 walcrc-1 base-1", "walcrc-1base-1"] {
             assert_eq!(parse_current(bad).unwrap(), None, "{bad:?}");
         }
+        // The typed-IDs fence (L1) comes first; anywhere else it is not CURRENT.
+        assert_eq!(parse_current("typedid-1 walcrc-1 base-8").unwrap(), Some((8, Fences { walcrc: true, typed: true, ..Fences::default() })));
+        assert_eq!(parse_current("walcrc-1 typedid-1 base-8").unwrap(), None);
         // The RDF 1.2 fence (task #101): read by an rdf-12 build, refused with a clear error by any other.
         for (text, expect) in [("rdf12-1 base-3", (3, f(false, true, false))), ("rdf12-1 dataset-1 base-4", (4, f(true, true, false))),
                                ("walcrc-1 rdf12-1 base-6", (6, f(false, true, true)))] {

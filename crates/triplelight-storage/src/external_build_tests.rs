@@ -339,6 +339,41 @@ fn typed_date_build_and_lookup_use_the_same_id() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+#[test]
+fn a_store_opens_a_typed_base_only_under_the_typedid_fence() {
+    use triplelight_core::storage::Dictionary;
+    let dir = std::env::temp_dir().join(format!("rdf-ext-v8-fence-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let input = dir.join("dates.nt");
+    fs::write(&input, "<urn:s> <urn:p> \"2007-01-01\"^^<http://www.w3.org/2001/XMLSchema#date> .\n").unwrap();
+    let store = dir.join("store");
+    fs::create_dir(&store).unwrap();
+    crate::external_build::typed_ids_on_this_thread(true);
+    let built = from_nt(&store.join("base-0"), Some(&input));
+    crate::external_build::typed_ids_on_this_thread(false);
+    built.unwrap();
+    let open = || crate::store::Store::open_with(&store, None, Box::new(crate::DiskBase { workers: 1 }));
+    // Without the fence, CURRENT and the base disagree: refused before the WAL is read.
+    fs::write(store.join("CURRENT"), "base-0\n").unwrap();
+    assert_eq!(open().err().expect("refused").kind(), std::io::ErrorKind::InvalidData);
+    // With it, the store opens and its date decodes from the tag-5 ID.
+    fs::write(store.join("CURRENT"), "typedid-1 base-0\n").unwrap();
+    let s = open().unwrap();
+    let date = crate::typed_date::date_id(b"2007-01-01").unwrap();
+    let term = s.snapshot().resolve(triplelight_core::model::TermId(date)).unwrap();
+    assert_eq!(term.to_string(), "\"2007-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>");
+    drop(s);
+    // The fence on an untyped base is refused too.
+    let plain = dir.join("plain");
+    fs::create_dir(&plain).unwrap();
+    from_nt(&plain.join("base-0"), Some(&input)).unwrap();
+    fs::write(plain.join("CURRENT"), "typedid-1 base-0\n").unwrap();
+    let err = crate::store::Store::open_with(&plain, None, Box::new(crate::DiskBase { workers: 1 })).err().expect("refused");
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+    fs::remove_dir_all(dir).unwrap();
+}
+
 #[cfg(feature = "rdf-12")]
 #[test]
 fn typed_date_inside_triple_term_has_the_same_part_id() {
