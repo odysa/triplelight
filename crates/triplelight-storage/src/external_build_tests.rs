@@ -308,6 +308,14 @@ fn typed_date_build_and_lookup_use_the_same_id() {
     let predicate: Term = "<urn:p>".parse().unwrap();
     let p = new.lookup(&predicate).unwrap().unwrap();
     assert_eq!(new.count(Perm::Pos, &[p, date]).unwrap(), 1);
+    // Output decodes tag 5 without the dictionary, alone and mixed with dictionary IDs in one batch.
+    assert_eq!(new.resolve(date).unwrap(), canonical);
+    let invalid_id = new.lookup(&invalid).unwrap().unwrap();
+    let mut got = vec![None; 3];
+    new.with_terms(&[invalid_id, date, p], &mut |i, t| got[i] = Some(t.into_owned())).unwrap();
+    assert_eq!(got, vec![Some(invalid.clone()), Some(canonical.clone()), Some(predicate.clone())]);
+    assert!(new.resolve(triplelight_core::model::TermId((5 << 60) | (crate::typed_date::MAX_DAYS + 1))).is_err());
+    assert!(new.verify().is_ok(), "{:?}", new.verify());
     fs::remove_dir_all(dir).unwrap();
 }
 
