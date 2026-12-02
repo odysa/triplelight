@@ -509,12 +509,12 @@ fn a_departed_writer_costs_one_capped_gather_at_most() {
     store.commit_dataset(&record(Kind::Default, 0)).unwrap();
     {
         let mut w = store.wal.lock().unwrap();
-        (w.last_batch, w.last_sync) = (4, std::time::Duration::from_secs(1));
+        w.set_last_batch(4, std::time::Duration::from_secs(1));
     }
     let t = std::time::Instant::now();
     store.commit_dataset(&record(Kind::Default, 1)).unwrap();
     assert!(t.elapsed() < std::time::Duration::from_millis(500), "the gather waited {:?}", t.elapsed());
-    assert_eq!(store.wal.lock().unwrap().last_batch, 1, "a batch of one ends the gather");
+    assert_eq!(store.wal.lock().unwrap().last_batch().0, 1, "a batch of one ends the gather");
     drop(store);
     let _ = std::fs::remove_dir_all(&dir);
 }

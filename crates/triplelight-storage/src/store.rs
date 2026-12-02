@@ -33,8 +33,8 @@
 //! before (it used to truncate there); damage among them with nothing after still reads as a torn tail. Bit rot in the
 //! last acknowledged batch looks like a torn tail too and is dropped: telling them apart would need a trailer after it.
 //!
-//! WAL backends: the store owns the record format, the batches, group commit, the fences and compaction's crash order;
-//! a `WalBackend` (`store/wal_backend.rs`) only keeps the bytes. `FileWal`, the default, is `wal.log` as described
+//! WAL backends: `Wal` (`store/wal_backend.rs`) owns the record format, the batches and replay; the store keeps group
+//! commit, the fences and compaction's crash order; a `WalBackend` only keeps the bytes. `FileWal`, the default, is `wal.log` as described
 //! above. Compaction resets the backend only after CURRENT names the new base durably, and carries named graphs of a
 //! format that cannot hold them with `reset_with`, which is all-or-nothing.
 //!
@@ -61,7 +61,10 @@ use std::sync::{Arc, Mutex, RwLock};
 mod group_commit;
 mod wal_backend;
 pub use wal_backend::{FileWal, NoWal, WalBackend};
-use wal_backend::{batch, parse_wal, push_record};
+use wal_backend::format::push_record;
+#[cfg(test)]
+use wal_backend::format::parse_wal;
+use wal_backend::Wal;
 #[cfg(any(test, feature = "wal-conformance"))]
 pub use wal_backend::conformance as wal_conformance;
 pub mod wide_tables;
@@ -552,8 +555,6 @@ pub struct Store {
 
 /// `records`: how many records `buf` holds; `leading`: a leader is flushing (`group_commit`).
 struct Pending { latest: Arc<Overlay>, buf: String, seq: u64, records: usize, leading: bool }
-/// `last_batch`: records in the last batch written; `last_sync`: how long its write and fsync took.
-struct Wal { backend: Box<dyn WalBackend>, last_batch: usize, last_sync: std::time::Duration }
 
 /// How `Store::open_with_options` opens a store for writing.
 pub struct StoreOptions {
@@ -563,14 +564,9 @@ pub struct StoreOptions {
     /// with `InvalidInput`. Its existing log is replayed, compacted and reset at open.
     pub wal: Box<dyn WalBackend>,
 }
-impl Default for StoreOptions { fn default() -> Self { StoreOptions { wal: Box::new(FileWal::new()) } } }
+impl Default for StoreOptions { fn default() -> Self { StoreOptions { wal: Box::new(FileWal::default()) } } }
 impl std::fmt::Debug for StoreOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("StoreOptions").field("wal", &self.wal.name()).finish() }
-}
-
-/// How messages name the log: its path for `FileWal`, else the backend's name.
-fn wal_label(dir: &Path, backend: &dyn WalBackend) -> String {
-    if backend.name() == "file" { dir.join(wal_backend::WAL_FILE).display().to_string() } else { format!("the {} WAL", backend.name()) }
 }
 
 impl Store {
@@ -586,7 +582,7 @@ impl Store {
     /// `open_with`, with `options` (where the WAL lives, if anywhere).
     pub fn open_with_options(dir: impl AsRef<Path>, initial: Option<&Path>, format: Box<dyn BaseFormat>, options: StoreOptions) -> std::io::Result<Self> {
         let dir = dir.as_ref().to_path_buf();
-        let mut backend = options.wal;
+        let backend = options.wal;
         let durable = backend.durable();
         // A format whose bases cannot hold named graphs makes compaction carry them into the reset WAL after CURRENT
         // switches; a crash in between recovers from the old log's whole history, which a non-durable WAL lacks.
@@ -628,14 +624,10 @@ impl Store {
         }
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
         let mut overlay = Overlay::from_dataset_base(base, named);
-        backend.open(&dir)?;
-        let bytes = backend.replay()?;
-        let (records, valid_len) = parse_wal(&bytes, &wal_label(&dir, &*backend))?;
-        for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
-        // Drop a torn tail before anything is appended. A non-durable backend is never appended to; its whole log is
+        // A durable log loses its torn tail here. A non-durable backend is never appended to; its whole log is
         // compacted and reset below.
-        if durable { backend.truncate(valid_len)?; }
-        let stale_log = !durable && !bytes.is_empty();
+        let (wal, records, stale_log) = Wal::open(backend, &dir)?;
+        for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
         let overlay = Arc::new(overlay);
         #[cfg(unix)]
         text_postings::sweep(&dir, generation);
@@ -644,7 +636,7 @@ impl Store {
             current: RwLock::new(overlay.clone()),
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
-            wal: Mutex::new(Wal { backend, last_batch: 0, last_sync: std::time::Duration::ZERO }),
+            wal: Mutex::new(wal),
             durable: std::sync::atomic::AtomicU64::new(0),
             flushed: std::sync::Condvar::new(),
             writer: Mutex::new(()),
@@ -664,7 +656,7 @@ impl Store {
             // the same crash window here re-applies the log idempotently, as with the WAL on. Compaction returns early
             // when the log's net effect is nothing; the state is then the base alone, so the log is reset anyway.
             store.compact()?;
-            store.wal.lock().unwrap().backend.reset()?;
+            store.wal.lock().unwrap().reset(None)?;
         }
         Ok(store)
     }
@@ -693,17 +685,11 @@ impl Store {
             .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt CURRENT"))?;
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
         let mut overlay = Overlay::from_dataset_base(base, named);
-        let wal_path = dir.join("wal.log");
         // Damage before a valid batch is `InvalidData` here as for a writer, and nothing is truncated: a bad final batch is a torn tail that only a
         // writer cuts off, so this open ignores it and leaves the file as it is.
-        let bytes = match std::fs::read(&wal_path) {
-            Ok(b) => b,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => return Err(e),
-        };
-        let (records, _valid_len) = parse_wal(&bytes, &wal_path.display().to_string())?;
-        for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
+        for rec in Wal::read_only_records(&dir)? { overlay = overlay.with_dataset_changes(&rec)?.0; }
         let overlay = Arc::new(overlay);
+        let wal = Wal::unopened(&dir);
         READ_ONLY_ROOTS.lock().unwrap().push(std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone()));      // registered only once the open succeeded: the Store's Drop removes it
         Ok(Store {
             dir, format, generation: Mutex::new(generation), fences: Mutex::new(fences),
@@ -711,7 +697,7 @@ impl Store {
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
             // Never opened or called: no write path reaches it (`check_poisoned` refuses first).
-            wal: Mutex::new(Wal { backend: Box::new(NoWal::new()), last_batch: 0, last_sync: std::time::Duration::ZERO }),
+            wal: Mutex::new(wal),
             durable: std::sync::atomic::AtomicU64::new(0),
             flushed: std::sync::Condvar::new(),
             writer: Mutex::new(()),
@@ -902,7 +888,7 @@ impl Store {
             // base: a compaction that failed after CURRENT switched leaves the whole old log behind, and it replays
             // to the base. CURRENT names that base durably, so emptying the log now loses nothing; otherwise it
             // would only ever shrink at the next real change.
-            return w.backend.reset();
+            return w.reset(None);
         }
         let mut generation = self.generation.lock().unwrap();
         let next = *generation + 1;
@@ -931,12 +917,9 @@ impl Store {
             // re-applies idempotently on the new base. Only durable backends get here (`open_with_options`).
             let carried = cur.named_graph_changes()?;
             let (moved, _, rec) = fresh.apply_dataset(&carried, true)?;
-            let mut buf = String::new();
-            push_record(&mut buf, &rec);
-            let first = if fences.walcrc { batch(&buf) } else { buf.into_bytes() };
             self.publish(|| {
                 set_current(&self.dir, next, fences)?;
-                w.backend.reset_with(&first)?;
+                w.reset(Some((&rec, fences.walcrc)))?;
                 self.injected("after-wal-rename")
             })?;
             fresh = moved;
@@ -945,7 +928,7 @@ impl Store {
                 set_current(&self.dir, next, fences)?;
                 self.fail_point("after-current")?;
                 // The new base is durable and current; only now drop the log.
-                w.backend.reset()
+                w.reset(None)
             })?;
         }
         let fresh = Arc::new(fresh);

@@ -105,8 +105,8 @@ impl DatabaseOptions {
     fn wal(&self) -> Box<dyn WalBackend> {
         match &self.wal_backend {
             Some(make) => (make.0)(),
-            None if self.wal => Box::new(FileWal::new()),
-            None => Box::new(NoWal::new()),
+            None if self.wal => Box::new(FileWal::default()),
+            None => Box::new(NoWal::default()),
         }
     }
 }

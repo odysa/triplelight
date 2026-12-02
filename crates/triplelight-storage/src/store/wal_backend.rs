@@ -1,8 +1,8 @@
-//! The write-ahead log: its record format and batch framing (store module docs, task #114), and where its bytes live
-//! (`WalBackend`). The store keeps group commit, the CURRENT fences and the crash ordering of compaction, and calls
-//! `push_record`/`batch` to write and `parse_wal`/`read_wal` to replay. A backend only stores opaque byte batches.
-//! `FileWal` (the default) is `wal.log` in the store directory, byte for byte as before backends existed; `NoWal` is
-//! the WAL turned off.
+//! The write-ahead log (`Wal`): its record format and batch framing (store module docs, task #114), replay and torn
+//! tails, and the backend that keeps its bytes (`WalBackend`). The store encodes records (`format::push_record`) and
+//! keeps group commit, the CURRENT fences and the crash ordering of compaction; it never calls a backend itself. A
+//! backend only stores opaque byte batches. `FileWal` (the default) is `wal.log` in the store directory, byte for byte
+//! as before backends existed; `NoWal` is the WAL turned off.
 use super::{empty_if_present, fault, sync_dir};
 use crate::model::{DatasetChange, GraphScope, GraphTarget};
 use super::Change;
@@ -11,119 +11,201 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-/// One WAL line for a triple change, in the default graph (`graph == None`) or a named graph.
-fn push_quad(buf: &mut String, c: Change, t: &Triple, graph: Option<&triplelight_rdf::NamedNode>) {
-    use std::fmt::Write as _;
-    buf.push_str(if c == Change::Insert { "+ " } else { "- " });
-    let _ = match graph { Some(g) => writeln!(buf, "{t} {g} ."), None => writeln!(buf, "{t} .") };
-}
+/// The record format: what the store writes and replays. Visible to the store only.
+pub(super) mod format {
+    use super::*;
 
-/// A net dataset record (from `apply_dataset`) as WAL lines, with its commit line.
-pub(super) fn push_record(buf: &mut String, rec: &[DatasetChange]) {
-    for change in rec {
-        match change {
-            DatasetChange::Quad(GraphTarget::Default, c, t) => push_quad(buf, *c, t, None),
-            DatasetChange::Quad(GraphTarget::Named(g), c, t) => push_quad(buf, *c, t, Some(g)),
-            DatasetChange::Create { graph, .. } => { buf.push_str("G+ "); buf.push_str(&graph.to_string()); buf.push('\n') }
-            DatasetChange::Drop { target: GraphScope::Graph(graph), .. } => { buf.push_str("G- "); buf.push_str(&graph.to_string()); buf.push('\n') }
-            other => unreachable!("not a net record step: {other:?}"),
+    /// One WAL line for a triple change, in the default graph (`graph == None`) or a named graph.
+    fn push_quad(buf: &mut String, c: Change, t: &Triple, graph: Option<&triplelight_rdf::NamedNode>) {
+        use std::fmt::Write as _;
+        buf.push_str(if c == Change::Insert { "+ " } else { "- " });
+        let _ = match graph { Some(g) => writeln!(buf, "{t} {g} ."), None => writeln!(buf, "{t} .") };
+    }
+
+    /// A net dataset record (from `apply_dataset`) as WAL lines, with its commit line.
+    pub(in crate::store) fn push_record(buf: &mut String, rec: &[DatasetChange]) {
+        for change in rec {
+            match change {
+                DatasetChange::Quad(GraphTarget::Default, c, t) => push_quad(buf, *c, t, None),
+                DatasetChange::Quad(GraphTarget::Named(g), c, t) => push_quad(buf, *c, t, Some(g)),
+                DatasetChange::Create { graph, .. } => { buf.push_str("G+ "); buf.push_str(&graph.to_string()); buf.push('\n') }
+                DatasetChange::Drop { target: GraphScope::Graph(graph), .. } => { buf.push_str("G- "); buf.push_str(&graph.to_string()); buf.push('\n') }
+                other => unreachable!("not a net record step: {other:?}"),
+            }
         }
+        buf.push_str("C\n");
     }
-    buf.push_str("C\n");
-}
 
-/// One WAL line as a replayable step, or `None` if it is not a valid change line (a torn tail).
-fn parse_line(line: &str) -> Option<DatasetChange> {
-    let graph = |rest: &str| rest.strip_prefix('<')?.strip_suffix('>').and_then(|iri| triplelight_rdf::NamedNode::new(iri).ok());
-    if let Some(rest) = line.strip_prefix("G+ ") { return Some(DatasetChange::Create { graph: graph(rest)?, silent: true }) }
-    if let Some(rest) = line.strip_prefix("G- ") {
-        return Some(DatasetChange::Drop { target: GraphScope::Graph(graph(rest)?), silent: true });
-    }
-    let (c, rest) = match line.split_at_checked(2) {
-        Some(("+ ", r)) => (Change::Insert, r),
-        Some(("- ", r)) => (Change::Delete, r),
-        _ => return None,
-    };
-    let quad = triplelight_core::ntriples::parse_nquads_line(rest)?;
-    let target = match quad.graph_name {
-        triplelight_rdf::GraphName::DefaultGraph => GraphTarget::Default,
-        triplelight_rdf::GraphName::NamedNode(g) => GraphTarget::Named(g),
-        triplelight_rdf::GraphName::BlankNode(_) => return None,
-    };
-    Some(DatasetChange::Quad(target, c, Triple::new(quad.subject, quad.predicate, quad.object)))
-}
-
-/// `records` (WAL lines, each record ending in `C`) as one batch: `B <len> <hash>`, then the records (store module docs).
-pub(super) fn batch(records: &str) -> Vec<u8> {
-    let mut out = format!("B {} {}\n", records.len(), batch_hash(records.as_bytes())).into_bytes();
-    out.extend_from_slice(records.as_bytes());
-    out
-}
-fn batch_hash(payload: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    Sha256::digest(payload)[..8].iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// The records of a batch that starts at `bytes[0]` (its `B` line), and the batch's length; `None` if the batch is
-/// incomplete, fails its hash, or holds anything but complete records.
-fn read_batch(bytes: &[u8]) -> Option<(Vec<Vec<DatasetChange>>, usize)> {
-    // A header is short; anything longer is not one (and is not scanned to the end of a large log).
-    let eol = bytes.iter().take(64).position(|&b| b == b'\n')?;
-    let header = std::str::from_utf8(&bytes[..eol]).ok()?;
-    let mut fields = header.strip_prefix("B ")?.split(' ');
-    let (len, hash) = (fields.next()?, fields.next()?);
-    if fields.next().is_some() || len.is_empty() || !len.bytes().all(|b| b.is_ascii_digit()) { return None }
-    // The length comes from disk: bounded by what is there before any arithmetic, so a corrupt one cannot overflow.
-    let len: usize = len.parse().ok().filter(|&n| n <= bytes.len())?;
-    let end = (eol + 1).checked_add(len)?;
-    let payload = bytes.get(eol + 1..end)?;
-    if batch_hash(payload) != hash { return None }
-    let text = std::str::from_utf8(payload).ok()?;
-    let (mut records, mut cur) = (Vec::new(), Vec::new());
-    for line in text.strip_suffix('\n')?.split('\n') {
-        if line == "C" { records.push(std::mem::take(&mut cur)) } else { cur.push(parse_line(line)?) }
-    }
-    cur.is_empty().then_some((records, end))
-}
-
-/// Complete records in the log's bytes (what a `WalBackend` replayed), and the byte length they span (everything after
-/// is a torn tail). Records written before the batch fence are lines ending in `C`; later ones come in batches (store
-/// module docs). Where reading stops, a valid batch further on means the log is damaged, not torn: that is an error,
-/// and nothing is truncated. `label` names the log in errors.
-pub(super) fn parse_wal(bytes: &[u8], label: &str) -> std::io::Result<(Vec<Vec<DatasetChange>>, u64)> {
-    let (mut records, mut cur, mut pos, mut valid, mut batched) = (Vec::new(), Vec::new(), 0usize, 0usize, false);
-    while pos < bytes.len() {
-        if bytes[pos..].starts_with(b"B ") {
-            let Some((batch, len)) = read_batch(&bytes[pos..]) else { break };
-            records.extend(batch);
-            pos += len;
-            valid = pos;
-            batched = true;
-            continue;
+    /// One WAL line as a replayable step, or `None` if it is not a valid change line (a torn tail).
+    fn parse_line(line: &str) -> Option<DatasetChange> {
+        let graph = |rest: &str| rest.strip_prefix('<')?.strip_suffix('>').and_then(|iri| triplelight_rdf::NamedNode::new(iri).ok());
+        if let Some(rest) = line.strip_prefix("G+ ") { return Some(DatasetChange::Create { graph: graph(rest)?, silent: true }) }
+        if let Some(rest) = line.strip_prefix("G- ") {
+            return Some(DatasetChange::Drop { target: GraphScope::Graph(graph(rest)?), silent: true });
         }
-        // Once batches start, nothing else is ever written: a line that is not one ends the log.
-        if batched { break }
-        // A line without its newline is the torn end of an append, even if it reads as a complete change or `C`.
-        let Some(eol) = bytes[pos..].iter().position(|&b| b == b'\n') else { break };
-        let Ok(text) = std::str::from_utf8(&bytes[pos..pos + eol]) else { break };
-        pos += eol + 1;
-        if text == "C" { records.push(std::mem::take(&mut cur)); valid = pos; continue }
-        match parse_line(text) { Some(change) => cur.push(change), None => break }
+        let (c, rest) = match line.split_at_checked(2) {
+            Some(("+ ", r)) => (Change::Insert, r),
+            Some(("- ", r)) => (Change::Delete, r),
+            _ => return None,
+        };
+        let quad = triplelight_core::ntriples::parse_nquads_line(rest)?;
+        let target = match quad.graph_name {
+            triplelight_rdf::GraphName::DefaultGraph => GraphTarget::Default,
+            triplelight_rdf::GraphName::NamedNode(g) => GraphTarget::Named(g),
+            triplelight_rdf::GraphName::BlankNode(_) => return None,
+        };
+        Some(DatasetChange::Quad(target, c, Triple::new(quad.subject, quad.predicate, quad.object)))
     }
-    // Torn or damaged? Damage leaves a valid batch after the point where reading stopped.
-    let rest = &bytes[valid..];
-    let later = (1..rest.len()).filter(|&i| rest[i - 1] == b'\n' && rest[i..].starts_with(b"B ")).find(|&i| read_batch(&rest[i..]).is_some());
-    if let Some(i) = later {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
-            "{} is damaged at byte {valid}: a valid batch follows at byte {}, so this is not a torn tail; nothing was \
-             truncated (restore from a backup, or move the WAL aside to open the store without these changes)",
-            label, valid + i)));
+
+    /// `records` (WAL lines, each record ending in `C`) as one batch: `B <len> <hash>`, then the records (store module docs).
+    pub(super) fn batch(records: &str) -> Vec<u8> {
+        let mut out = format!("B {} {}\n", records.len(), batch_hash(records.as_bytes())).into_bytes();
+        out.extend_from_slice(records.as_bytes());
+        out
     }
-    Ok((records, valid as u64))
+    fn batch_hash(payload: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(payload)[..8].iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// The records of a batch that starts at `bytes[0]` (its `B` line), and the batch's length; `None` if the batch is
+    /// incomplete, fails its hash, or holds anything but complete records.
+    fn read_batch(bytes: &[u8]) -> Option<(Vec<Vec<DatasetChange>>, usize)> {
+        // A header is short; anything longer is not one (and is not scanned to the end of a large log).
+        let eol = bytes.iter().take(64).position(|&b| b == b'\n')?;
+        let header = std::str::from_utf8(&bytes[..eol]).ok()?;
+        let mut fields = header.strip_prefix("B ")?.split(' ');
+        let (len, hash) = (fields.next()?, fields.next()?);
+        if fields.next().is_some() || len.is_empty() || !len.bytes().all(|b| b.is_ascii_digit()) { return None }
+        // The length comes from disk: bounded by what is there before any arithmetic, so a corrupt one cannot overflow.
+        let len: usize = len.parse().ok().filter(|&n| n <= bytes.len())?;
+        let end = (eol + 1).checked_add(len)?;
+        let payload = bytes.get(eol + 1..end)?;
+        if batch_hash(payload) != hash { return None }
+        let text = std::str::from_utf8(payload).ok()?;
+        let (mut records, mut cur) = (Vec::new(), Vec::new());
+        for line in text.strip_suffix('\n')?.split('\n') {
+            if line == "C" { records.push(std::mem::take(&mut cur)) } else { cur.push(parse_line(line)?) }
+        }
+        cur.is_empty().then_some((records, end))
+    }
+
+    /// Complete records in the log's bytes (what a `WalBackend` replayed), and the byte length they span (everything after
+    /// is a torn tail). Records written before the batch fence are lines ending in `C`; later ones come in batches (store
+    /// module docs). Where reading stops, a valid batch further on means the log is damaged, not torn: that is an error,
+    /// and nothing is truncated. `label` names the log in errors.
+    pub(in crate::store) fn parse_wal(bytes: &[u8], label: &str) -> std::io::Result<(Vec<Vec<DatasetChange>>, u64)> {
+        let (mut records, mut cur, mut pos, mut valid, mut batched) = (Vec::new(), Vec::new(), 0usize, 0usize, false);
+        while pos < bytes.len() {
+            if bytes[pos..].starts_with(b"B ") {
+                let Some((batch, len)) = read_batch(&bytes[pos..]) else { break };
+                records.extend(batch);
+                pos += len;
+                valid = pos;
+                batched = true;
+                continue;
+            }
+            // Once batches start, nothing else is ever written: a line that is not one ends the log.
+            if batched { break }
+            // A line without its newline is the torn end of an append, even if it reads as a complete change or `C`.
+            let Some(eol) = bytes[pos..].iter().position(|&b| b == b'\n') else { break };
+            let Ok(text) = std::str::from_utf8(&bytes[pos..pos + eol]) else { break };
+            pos += eol + 1;
+            if text == "C" { records.push(std::mem::take(&mut cur)); valid = pos; continue }
+            match parse_line(text) { Some(change) => cur.push(change), None => break }
+        }
+        // Torn or damaged? Damage leaves a valid batch after the point where reading stopped.
+        let rest = &bytes[valid..];
+        let later = (1..rest.len()).filter(|&i| rest[i - 1] == b'\n' && rest[i..].starts_with(b"B ")).find(|&i| read_batch(&rest[i..]).is_some());
+        if let Some(i) = later {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
+                "{} is damaged at byte {valid}: a valid batch follows at byte {}, so this is not a torn tail; nothing was \
+                 truncated (restore from a backup, or move the WAL aside to open the store without these changes)",
+                label, valid + i)));
+        }
+        Ok((records, valid as u64))
+    }
 }
 
 /// The log file of `FileWal` and `NoWal`, in the store directory.
 pub(super) const WAL_FILE: &str = "wal.log";
+
+/// The store's write-ahead log: the record format and the backend that keeps its bytes. The store only hands it
+/// records and tells it when compaction made the log redundant; framing, replay, torn tails and the backend calls
+/// stay here. `last_batch`/`last_sync` feed group commit's adaptive gather.
+pub(super) struct Wal { backend: Box<dyn WalBackend>, dir: PathBuf, last_batch: usize, last_sync: std::time::Duration }
+
+impl Wal {
+    /// Opens `backend` in `dir` (the store holds the lock) and replays it. Returns the log, its complete records, and
+    /// whether a backend that is not durable replayed anything (the store must then compact and `reset` before any
+    /// commit). A durable log loses its torn tail here, before anything is appended.
+    pub(super) fn open(mut backend: Box<dyn WalBackend>, dir: &Path) -> std::io::Result<(Wal, Vec<Vec<DatasetChange>>, bool)> {
+        backend.open(dir)?;
+        let bytes = backend.replay()?;
+        let mut wal = Wal { backend, dir: dir.to_path_buf(), last_batch: 0, last_sync: std::time::Duration::ZERO };
+        let (records, valid_len) = format::parse_wal(&bytes, &wal.label())?;
+        let durable = wal.backend.durable();
+        if durable { wal.backend.truncate(valid_len)?; }
+        Ok((wal, records, !durable && !bytes.is_empty()))
+    }
+
+    /// A log for a read-only store: never opened or written (no write path reaches it).
+    pub(super) fn unopened(dir: &Path) -> Wal {
+        Wal { backend: Box::new(NoWal::default()), dir: dir.to_path_buf(), last_batch: 0, last_sync: std::time::Duration::ZERO }
+    }
+
+    /// The complete records in `dir/wal.log`, read without changing anything: a torn tail is ignored and left in place
+    /// (read-only open). Damage before a valid batch is `InvalidData`, as for a writer.
+    pub(super) fn read_only_records(dir: &Path) -> std::io::Result<Vec<Vec<DatasetChange>>> {
+        let path = dir.join(WAL_FILE);
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        Ok(format::parse_wal(&bytes, &path.display().to_string())?.0)
+    }
+
+    /// Records in the last batch written and how long its write and fsync took (group commit's gather target).
+    pub(super) fn last_batch(&self) -> (usize, std::time::Duration) { (self.last_batch, self.last_sync) }
+    #[cfg(test)]
+    pub(super) fn set_last_batch(&mut self, records: usize, took: std::time::Duration) { (self.last_batch, self.last_sync) = (records, took) }
+
+    /// Writes `buf` (`records` records, from `format::push_record`) as one batch and makes it durable. On error the
+    /// batch may or may not be durable; the message says so and names the log.
+    pub(super) fn write(&mut self, buf: &str, records: usize) -> std::io::Result<()> {
+        let started = std::time::Instant::now();
+        let batch = format::batch(buf);
+        let written = fault::hit("wal-before-write")
+            .and_then(|_| self.backend.append(&batch))
+            .and_then(|_| fault::hit("wal-after-write"))
+            .and_then(|_| self.backend.sync())
+            .and_then(|_| fault::hit("wal-after-sync"));
+        if let Err(e) = written {
+            return Err(std::io::Error::new(e.kind(), format!(
+                "appending to {} failed: {e}; the update is not acknowledged and may or may not be durable, and the \
+                 store refuses writes until it is reopened", self.label())));
+        }
+        (self.last_batch, self.last_sync) = (records, started.elapsed());
+        Ok(())
+    }
+
+    /// Compaction, after CURRENT names the new base durably: empties the log, or replaces it all-or-nothing with the
+    /// one record `carried` (named graphs a base cannot hold), framed as a batch when the batch fence is up.
+    pub(super) fn reset(&mut self, carried: Option<(&[DatasetChange], bool)>) -> std::io::Result<()> {
+        let Some((rec, framed)) = carried else { return self.backend.reset() };
+        let mut buf = String::new();
+        format::push_record(&mut buf, rec);
+        let first = if framed { format::batch(&buf) } else { buf.into_bytes() };
+        self.backend.reset_with(&first)
+    }
+
+    /// How messages name the log: its path for `FileWal`, else the backend's name.
+    fn label(&self) -> String {
+        let name = self.backend.name();
+        if name == "file" { self.dir.join(WAL_FILE).display().to_string() } else { format!("the {name} WAL") }
+    }
+}
 
 /// Storage for the write-ahead log's bytes.
 ///
@@ -161,7 +243,6 @@ pub trait WalBackend: Send + Sync {
 pub struct FileWal { dir: PathBuf, file: Option<File> }
 
 impl FileWal {
-    pub fn new() -> Self { Self::default() }
     fn file(&mut self) -> std::io::Result<&mut File> {
         self.file.as_mut().ok_or_else(|| std::io::Error::other("FileWal used before open"))
     }
@@ -208,9 +289,6 @@ impl WalBackend for FileWal {
 #[derive(Default)]
 pub struct NoWal { dir: PathBuf }
 
-impl NoWal {
-    pub fn new() -> Self { Self::default() }
-}
 
 impl WalBackend for NoWal {
     fn open(&mut self, dir: &Path) -> std::io::Result<()> { self.dir = dir.to_path_buf(); Ok(()) }
@@ -373,7 +451,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn file_wal_conforms() { wal_backend_conformance(|| -> Box<dyn WalBackend> { Box::new(FileWal::new()) }) }
+    fn file_wal_conforms() { wal_backend_conformance(|| -> Box<dyn WalBackend> { Box::new(FileWal::default()) }) }
 
     #[test]
     fn the_in_memory_wal_conforms() {
@@ -383,7 +461,7 @@ pub(crate) mod tests {
 
     #[test]
     fn no_wal_is_not_durable_and_never_appends() {
-        let mut b = NoWal::new();
+        let mut b = NoWal::default();
         assert!(!b.durable());
         assert!(b.append(b"x").is_err());
     }

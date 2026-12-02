@@ -316,7 +316,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
         std::process::exit(2)
     }
     let backend: Box<dyn triplelight::store::WalBackend> =
-        if wal { Box::new(triplelight::store::FileWal::new()) } else { Box::new(triplelight::store::NoWal::new()) };
+        if wal { Box::new(triplelight::store::FileWal::default()) } else { Box::new(triplelight::store::NoWal::default()) };
     let options = triplelight::store::StoreOptions { wal: backend };
     let store = if read_only {
         // `--read-only` serves the store without writing to it: a shared lock (any number of readers, no writer), no recovery, no truncation,

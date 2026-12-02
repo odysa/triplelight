@@ -13,7 +13,7 @@ fn dir(name: &str) -> PathBuf {
     d
 }
 fn try_open(d: &Path, wal: bool) -> std::io::Result<Store> {
-    let wal: Box<dyn WalBackend> = if wal { Box::new(FileWal::new()) } else { Box::new(NoWal::new()) };
+    let wal: Box<dyn WalBackend> = if wal { Box::new(FileWal::default()) } else { Box::new(NoWal::default()) };
     Store::open_with_options(d, None, Box::new(crate::DiskBase { workers: 1 }), StoreOptions { wal })
 }
 fn open(d: &Path, wal: bool) -> Store { try_open(d, wal).unwrap() }
@@ -26,7 +26,7 @@ fn insert(k: u64) -> [(Change, Triple); 1] { [(Change::Insert, t(k))] }
 #[test]
 fn a_format_without_named_graphs_is_refused() {
     let d = dir("refused");
-    let err = Store::open_with_options(&d, None, Box::new(NTriplesBase { workers: 1 }), StoreOptions { wal: Box::new(NoWal::new()) }).err().expect("refused");
+    let err = Store::open_with_options(&d, None, Box::new(NTriplesBase { workers: 1 }), StoreOptions { wal: Box::new(NoWal::default()) }).err().expect("refused");
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
     assert!(err.to_string().contains("requires a disk base"), "{err}");
     assert!(!d.exists(), "refused before touching the directory");

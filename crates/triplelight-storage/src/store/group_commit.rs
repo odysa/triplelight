@@ -1,7 +1,7 @@
 //! Group commit (#105): how a commit's record becomes durable. Whoever takes the WAL lock leads: it writes and fsyncs
 //! every pending record as one batch. The others wait for `Store::durable` to reach their record on `flushed`, not
 //! on the WAL lock.
-use super::{batch, fault, wal_label, Arc, Overlay, Store, Wal};
+use super::{Arc, Overlay, Store, Wal};
 
 impl Store {
     /// Makes everything up to `seq` durable and visible (group commit, #105). Whoever takes the WAL lock is the
@@ -58,9 +58,10 @@ impl Store {
             // acknowledged are about to enqueue again. Waiting for as many records as that batch held (never longer
             // than a tenth of its fsync) lets one fsync carry them all. After a batch of one, as with a lone writer,
             // the leader never waits.
-            if w.last_batch > 1 && p.records < w.last_batch {
-                let deadline = std::time::Instant::now() + (w.last_sync / 10).min(std::time::Duration::from_millis(2));
-                while p.records < w.last_batch {
+            let (last_batch, last_sync) = w.last_batch();
+            if last_batch > 1 && p.records < last_batch {
+                let deadline = std::time::Instant::now() + (last_sync / 10).min(std::time::Duration::from_millis(2));
+                while p.records < last_batch {
                     let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) else { break };
                     p = self.enqueued.wait_timeout(p, left).unwrap().0;
                 }
@@ -74,21 +75,11 @@ impl Store {
             return Ok(())
         }
         // Every record reaches the WAL after the batch fence (`append`), so the whole flush is one batch.
-        let started = std::time::Instant::now();
-        let batch = batch(&buf);
-        let written = fault::hit("wal-before-write")
-            .and_then(|_| w.backend.append(&batch))
-            .and_then(|_| fault::hit("wal-after-write"))
-            .and_then(|_| w.backend.sync())
-            .and_then(|_| fault::hit("wal-after-sync"));
-        if let Err(e) = written {
+        if let Err(e) = w.write(&buf, records) {
             // `end_leading` wakes the waiters; they see the poison and fail too.
             self.poisoned.store(true, std::sync::atomic::Ordering::SeqCst);
-            return Err(std::io::Error::new(e.kind(), format!(
-                "appending to {} failed: {e}; the update is not acknowledged and may or may not be durable, and the \
-                 store refuses writes until it is reopened", wal_label(&self.dir, &*w.backend))));
+            return Err(e);
         }
-        (w.last_batch, w.last_sync) = (records, started.elapsed());
         self.publish_durable(upto, overlay);
         Ok(())
     }
