@@ -33,6 +33,7 @@ triplelight-plan = { path = "crates/triplelight-plan", version = "0.1.0" }
 triplelight-exec = { path = "crates/triplelight-exec", version = "0.1.0" }
 triplelight-rdfs = { path = "crates/triplelight-rdfs", version = "0.1.0" }
 triplelight-shacl = { path = "crates/triplelight-shacl", version = "0.1.0" }
+triplelight-wal-s3 = { path = "crates/triplelight-wal-s3", version = "0.1.0" }
 oxrdf = "0.3.5"
 oxttl = "0.2.5"
 oxiri = "0.2.11"
@@ -89,6 +90,8 @@ rdf-12 = ["triplelight-rdf/rdf-12", "triplelight-core/rdf-12", "triplelight-stor
 # SPARQL 1.2 queries and updates (#103) come with `rdf-12` (RDF 1.2 terms need SPARQL 1.2 handling everywhere a term
 # is matched); `sparql-12` is an alias.
 sparql-12 = ["rdf-12"]
+# Optional OpenDAL S3 WAL backend (#181).
+wal-s3 = ["dep:triplelight-wal-s3"]
 
 [dependencies]
 triplelight-core.workspace = true
@@ -97,6 +100,7 @@ triplelight-sparql.workspace = true
 triplelight-plan.workspace = true
 triplelight-exec.workspace = true
 triplelight-rdf.workspace = true
+triplelight-wal-s3 = { workspace = true, optional = true }
 sha2.workspace = true
 triplelight-rdfs = { workspace = true, optional = true }
 triplelight-shacl = { workspace = true, optional = true }

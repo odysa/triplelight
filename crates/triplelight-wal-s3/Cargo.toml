@@ -1,0 +1,29 @@
+[package]
+name = "triplelight-wal-s3"
+description = "Optional OpenDAL S3 WAL backend for TripleLight"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+# Test-only failure boundaries; keep disabled in deployed builds.
+wal-fault-injection = []
+
+[dependencies]
+triplelight-storage.workspace = true
+opendal = { version = "=0.58.2", default-features = true, features = ["blocking", "services-s3"] }
+tokio = { version = "1.52", features = ["rt-multi-thread", "time"] }
+getrandom.workspace = true
+
+[dev-dependencies]
+triplelight-storage = { workspace = true, features = ["wal-conformance"] }
+triplelight-core.workspace = true
+triplelight-rdf.workspace = true
+
+[lints]
+workspace = true

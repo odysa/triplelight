@@ -8,6 +8,8 @@ pub use triplelight_plan as opt;
 pub use triplelight_sparql as sparql;
 #[cfg(feature = "shacl")]
 pub use triplelight_shacl as shacl;
+#[cfg(feature = "wal-s3")]
+pub use triplelight_wal_s3 as wal_s3;
 
 /// Storage traits and implementations.
 pub mod storage {
