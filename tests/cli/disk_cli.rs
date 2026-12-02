@@ -123,3 +123,41 @@ fn disk_build_help_explains_advisory_memory_and_worker_controls() {
     assert!(text.contains("--build-memory-mb=N"));
     assert!(text.contains("not a process RSS limit"));
 }
+
+/// #186: `build-disk --typed-ids` publishes `RDFSNAP8` with the typed-ID bit and answers like the default build;
+/// without the flag the base is byte-identical to before (`RDFSNAP6`); Turtle input refuses the flag.
+#[test]
+fn build_disk_typed_ids_flag_writes_rdfsnap8_and_default_is_unchanged() {
+    let root = std::env::temp_dir().join(format!("triplelight-typed-cli-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir(&root).unwrap();
+    let nt = root.join("input.nt");
+    std::fs::write(&nt, "<urn:s> <urn:d> \"2007-03-14\"^^<http://www.w3.org/2001/XMLSchema#date> .\n<urn:s2> <urn:d> \"2008-04-26\"^^<http://www.w3.org/2001/XMLSchema#date> .\n<urn:s> <urn:p> \"hello\" .\n").unwrap();
+    let exe = env!("CARGO_BIN_EXE_triplelight");
+    let build = |dir: &std::path::Path, typed: bool| {
+        let mut c = Command::new(exe);
+        c.arg("build-disk").arg(&nt).arg(dir).arg("--parallel-load=1");
+        if typed { c.arg("--typed-ids"); }
+        let out = c.output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        std::fs::read(dir.join("MANIFEST")).unwrap()
+    };
+    let (plain, plain2, typed) = (root.join("plain"), root.join("plain2"), root.join("typed"));
+    let (m, m2, t) = (build(&plain, false), build(&plain2, false), build(&typed, true));
+    assert_eq!(&m[..10], b"RDFSNAP6\x1d\x00", "default stays RDFSNAP6");
+    assert_eq!(m, m2, "default output is deterministic");
+    assert_eq!(&t[..11], b"RDFSNAP8\x1d\x01\x06", "typed: order set, typed-ID bit, index generation 6");
+    for dir in [&plain, &typed] {
+        let v = Command::new(exe).arg("verify").arg(dir).output().unwrap();
+        assert!(v.status.success(), "{}", String::from_utf8_lossy(&v.stderr));
+    }
+    let query = "SELECT ?s ?d WHERE { ?s <urn:d> ?d FILTER(?d >= \"2008-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>) }";
+    let ask = |dir: &std::path::Path| Command::new(exe).arg("query").arg(dir).arg(query).arg("--disk").output().unwrap().stdout;
+    assert_eq!(ask(&typed), ask(&plain), "typed and default bases answer alike");
+    assert!(String::from_utf8_lossy(&ask(&typed)).contains("2008-04-26"));
+    let ttl = root.join("input.ttl");
+    std::fs::write(&ttl, "<urn:s> <urn:p> \"x\" .\n").unwrap();
+    let refused = Command::new(exe).arg("build-disk").arg(&ttl).arg(root.join("ttl")).arg("--typed-ids").output().unwrap();
+    assert!(!refused.status.success(), "Turtle refuses --typed-ids");
+    std::fs::remove_dir_all(&root).unwrap();
+}

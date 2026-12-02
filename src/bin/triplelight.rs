@@ -92,6 +92,13 @@ fn main() {
             external_build::set_kept_orders(orders).expect("order set");
             if orders != ALL_ORDERS { external_build::force_external_build() }
         }
+        // #186 (next-gen L1): `--typed-ids` builds a typed-ID base (canonical xsd:date literals as inline tag-5 IDs),
+        // published as `RDFSNAP8`, which older binaries refuse. Off by default: without it every base is byte-identical
+        // to before. External N-Triples builder only.
+        if arg == "--typed-ids" {
+            triplelight::storage::external_build::set_typed_ids(true);
+            triplelight::storage::external_build::force_external_build();
+        }
         let value=arg.strip_prefix("--build-memory-mb=").or_else(|| (arg == "--build-memory-mb").then(|| args.get(i+1).map(String::as_str)).flatten());
         if arg == "--build-memory-mb" && value.is_none() { eprintln!("--build-memory-mb requires a positive integer"); std::process::exit(2); }
         if let Some(value)=value { let n=value.parse::<usize>().ok().filter(|n|*n>0).unwrap_or_else(|| { eprintln!("--build-memory-mb requires a positive integer"); std::process::exit(2) }); triplelight::storage::external_build::set_build_budget_mb(n).expect("build budget"); }
@@ -119,14 +126,16 @@ fn main() {
         }
         Some("build-disk") => {
             if args.iter().skip(2).any(|arg| arg == "--help" || arg == "-h") {
-                println!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N] [--build-memory-mb=N] [--build-external] [--orders=4|6]\n\
+                println!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N] [--build-memory-mb=N] [--build-external] [--orders=4|6] [--typed-ids]\n\
                     --parallel-load=N  Ingestion workers; defaults to available cores, 1 forces serial.\n\
                     External N-Triples parsing uses at most 8 workers and 3 index builders.\n\
                     --build-memory-mb=N  Advisory strategy/run-buffer target, not a process RSS limit.\n\
                     Temporary files, caches, allocator overhead and concurrent work add memory.\n\
                     --build-external  Force the scratch-backed N-Triples builder.\n\
                     --orders=4|6  Index orders to build. 4 (default, N-Triples only) keeps SPO, PSO, POS and OSP and serves\n\
-                    SOP and OPS from them; 6 keeps all six, a layout older versions can open. Turtle always builds six.");
+                    SOP and OPS from them; 6 keeps all six, a layout older versions can open. Turtle always builds six.\n\
+                    --typed-ids  Store canonical xsd:date literals as inline typed IDs (an RDFSNAP8 base, N-Triples only;\n\
+                    older versions refuse it). Off by default.");
                 return;
             }
             if args.len() < 4 || args.iter().any(|a| a == "--disk") {
@@ -137,6 +146,10 @@ fn main() {
                 // Turtle takes the in-memory path, which writes all six orders, so a smaller order set can't be honoured.
                 if args.iter().any(|a| a.starts_with("--orders=") && a != "--orders=6") {
                     eprintln!("--orders=4 needs N-Triples input; Turtle builds keep all six orders");
+                    std::process::exit(2);
+                }
+                if args.iter().any(|a| a == "--typed-ids") {
+                    eprintln!("--typed-ids needs N-Triples input");
                     std::process::exit(2);
                 }
                 let Backend::Memory(source) = load(&args[2], &args) else { unreachable!() };
