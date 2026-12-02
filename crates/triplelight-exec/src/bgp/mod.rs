@@ -160,6 +160,9 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     /// The consumer does not depend on row order (a folded GROUP BY): join steps may reorder their output, as with a
     /// pushed range (`sort_merge_applies`'s `order_free`).
     pub order_free: bool,
+    /// When set (non-zero), the row count a merge step's density check uses instead of its own input's: a folded BGP
+    /// (`fold_steps`) joins morsels of a larger step input, and merging stays right whenever it is for the whole input.
+    pub density_rows: std::sync::atomic::AtomicUsize,
     /// Checked every `CHECK_ROWS` input rows of a probe or merge join (`Options::interrupt`).
     pub interrupt: Option<&'a super::Interrupt>,
     /// The query's working-memory budget: a join step's input and output rows must fit in what is left of it.
@@ -304,9 +307,12 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                   post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool), fold: &mut dyn FnMut(&[TermId])) {
         let Some((&pi, rest)) = order.split_first() else { fold(rows); return };
         let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+        let total = rows.len() / self.w.max(1);
         let mut step = |part: &[TermId]| {
             let mut b = bound.clone();
+            self.density_rows.store(total, std::sync::atomic::Ordering::Relaxed);
             let mut out = self.join_step(&pats[pi], pi, part, &mut b, &mut none, None);
+            self.density_rows.store(0, std::sync::atomic::Ordering::Relaxed);
             post(&mut out, bound, &b, first);
             if reverse && rest.is_empty() { let w = self.w.max(1); let rows: Vec<&[TermId]> = out.chunks(w).rev().collect(); out = rows.concat(); }
             if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, &mut *post, fold) }
@@ -425,7 +431,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.chunks_exact(w).any(|r| r[kv] == UNBOUND || r[fv] != UNBOUND) { return None }
         if !rows.chunks_exact(w).map(|r| r[kv]).is_sorted() { return None }
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
-        if self.count(perm, &[c]) > PROBE_ROWS * n as u64 { return None }
+        let n_density = n.max(self.density_rows.load(std::sync::atomic::Ordering::Relaxed));
+        if self.count(perm, &[c]) > PROBE_ROWS * n_density as u64 { return None }
         let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).map(|chunk| {
             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
             let mut out = Vec::with_capacity(chunk.len());
@@ -1158,8 +1165,8 @@ pub(crate) mod sorted_probe_tests {
         }
         rows[2] = UNBOUND; // the first row decides the key: only ?0 bound
         rows[w] = rows[0]; // a duplicate key next to it
-        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, order_free: false, interrupt: None, budget: None };
-        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
+        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
         let patterns = [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], // key as subject
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)], // key as object
@@ -1203,7 +1210,7 @@ pub(crate) mod sorted_probe_tests {
         let mut keys: Vec<u64> = (0..MERGE_MORSEL as u64 * 2 + 777).map(|i| 1 + (i * 2654435761) % 470).collect();
         keys.sort_unstable();
         let rows: Vec<TermId> = keys.iter().flat_map(|&k| [TermId(k), UNBOUND, TermId(9)]).collect();
-        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
+        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
         for pat in [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)],
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)],

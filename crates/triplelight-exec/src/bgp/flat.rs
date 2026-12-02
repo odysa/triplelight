@@ -109,7 +109,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             w: width,
             ranges: (!ranges.is_empty()).then_some(ranges),
             sorted_probe: self.sorted_probe,
-            order_free: false,
+            order_free: false, density_rows: Default::default(),
             interrupt: self.interrupt,
             budget: self.budget,
         };
@@ -192,6 +192,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
                 order_free,
+                density_rows: Default::default(),
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
@@ -221,7 +222,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
-                order_free: false,
+                order_free: false, density_rows: Default::default(),
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
@@ -274,7 +275,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
-                order_free: false,
+                order_free: false, density_rows: Default::default(),
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
