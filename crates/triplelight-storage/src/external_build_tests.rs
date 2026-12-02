@@ -279,9 +279,10 @@ fn typed_id_bases_publish_rdfsnap8_and_newer_needs_are_refused() {
 
 #[test]
 fn typed_date_build_and_lookup_use_the_same_id() {
-    use triplelight_core::model::{Perm, id_tag};
-    use triplelight_core::storage::{Dictionary, Snapshot};
-    use triplelight_rdf::Term;
+    use triplelight_core::model::{DatasetChange, GraphTarget, Perm, id_tag};
+    use triplelight_core::storage::{DatasetView, Dictionary, Snapshot};
+    use triplelight_rdf::{NamedNode, Term, Triple};
+    use std::sync::Arc;
 
     let dir = std::env::temp_dir().join(format!("rdf-ext-v8-date-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -316,6 +317,25 @@ fn typed_date_build_and_lookup_use_the_same_id() {
     assert_eq!(got, vec![Some(invalid.clone()), Some(canonical.clone()), Some(predicate.clone())]);
     assert!(new.resolve(triplelight_core::model::TermId((5 << 60) | (crate::typed_date::MAX_DAYS + 1))).is_err());
     assert!(new.verify().is_ok(), "{:?}", new.verify());
+
+    let inserted: Term = format!("\"2007-01-02\"^^<{datatype}>").parse().unwrap();
+    let triple = Triple::new(NamedNode::new("urn:new").unwrap(), NamedNode::new("urn:p").unwrap(), inserted.clone());
+    let (updated, _) = crate::store::Overlay::from_base(Arc::new(new))
+        .with_changes(&[(crate::store::Change::Insert, triple.clone())]).unwrap();
+    let inserted_id = updated.lookup(&inserted).unwrap().unwrap();
+    assert_eq!(inserted_id.0, crate::typed_date::date_id(b"2007-01-02").unwrap());
+    assert_eq!(updated.count(Perm::Pos, &[p, inserted_id]).unwrap(), 1);
+
+    let graph = NamedNode::new("urn:g").unwrap();
+    let (named, _) = updated.with_dataset_changes(&[DatasetChange::Quad(
+        GraphTarget::Named(graph.clone()), crate::store::Change::Insert, triple.clone(),
+    )]).unwrap();
+    let graph_id = named.lookup(&graph.into()).unwrap().unwrap();
+    assert_eq!(named.graph(graph_id).unwrap().unwrap().count(Perm::Pos, &[p, inserted_id]).unwrap(), 1);
+
+    let (legacy, _) = crate::store::Overlay::from_base(Arc::new(old))
+        .with_changes(&[(crate::store::Change::Insert, triple)]).unwrap();
+    assert_eq!(id_tag::of(legacy.lookup(&inserted).unwrap().unwrap()), id_tag::DELTA);
     fs::remove_dir_all(dir).unwrap();
 }
 
