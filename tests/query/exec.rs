@@ -1700,3 +1700,39 @@ fn folded_group_over_a_filtered_sideways_join_matches_the_general_path_row_for_r
         assert_eq!(run(q, false), general, "{q}");
     }
 }
+
+/// A folded GROUP BY over `FILTER(BGP)` (BI q3's dated counts, step 3c) applies each pushed filter per morsel right
+/// after the step that binds its variables, so it keeps exactly the general path's rows: counts, double sums whose
+/// value depends on row order, and group order all match. The fold's morsels go in reverse where it may reorder.
+#[test]
+fn folded_group_over_a_filtered_bgp_matches_the_general_path() {
+    let mut data = String::new();
+    let date = "http://www.w3.org/2001/XMLSchema#date";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    for r in 0..6000 {
+        let p = r * 7 % 50;
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/date> \"2008-{:02}-{:02}\"^^<{date}> .\n", 1 + r % 12, 1 + r % 28));
+        for d in ["-1.0E16", "1.0E16", "1.0E0"] { data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n")) }
+    }
+    for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/date> \"2009-01-01\"^^<{date}> .\n")) }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_reverse_morsels: true, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let f = format!("FILTER(?t >= \"2008-03-15\"^^<{date}> && ?t < \"2008-09-01\"^^<{date}>)");
+    for q in [
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p"),
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p ORDER BY DESC(?n) LIMIT 5"),
+        format!("SELECT ?p (SUM(?d) AS ?s) (COUNT(*) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t . ?r <http://ex/d> ?d {f} }} GROUP BY ?p"),
+    ] {
+        let general = run(&q, true);
+        assert!(!general.is_empty(), "{q}");
+        let folded = run(&q, false);
+        if q.contains("LIMIT") || q.contains("SUM") { assert_eq!(folded, general, "{q}") } else {
+            let (mut a, mut b) = (folded, general); a.sort(); b.sort(); assert_eq!(a, b, "{q}");
+        }
+    }
+}
