@@ -16,6 +16,9 @@ mod rdf12_tests;
 mod memory;
 pub use memory::MemorySnapshot;
 
+pub mod typed_date;
+pub mod typed_term;
+
 #[cfg(unix)]
 pub mod disk_index;
 
