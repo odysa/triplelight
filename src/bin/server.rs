@@ -3,7 +3,7 @@
 use crate::load;
 use std::io::Read;
 use std::time::Instant;
-use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
+use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_csv, serialize_tsv, IdsJsonStream}};
 use triplelight::opt::stats::Stats;
 use triplelight::store::StoreUpdate;
 
@@ -115,6 +115,62 @@ struct JsonBody<'a, S: triplelight::storage::Snapshot> {
     snap: &'a S,
     buf: Vec<u8>,
     pos: usize,
+    /// The request's traces, written when the body is dropped: after its last byte is sent, or when the client goes away.
+    trace: Option<RequestTrace>,
+}
+
+impl<S: triplelight::storage::Snapshot> Drop for JsonBody<'_, S> {
+    fn drop(&mut self) { if let Some(t) = self.trace.take() { t.emit() } }
+}
+
+/// The per-request traces (`TRIPLELIGHT_TRACE_BLOCK_CACHE`, `_PHASES`, `_DERIVED`), started at request entry and written
+/// once the answer is complete. A streamed answer completes when its last piece is sent, so its output time covers the
+/// whole body and a trace never switches the answer to the whole-string path it would then be measuring.
+struct RequestTrace {
+    before: Option<[[u64; 5]; triplelight::storage::disk_index::TRACE_SLOTS]>,
+    phases: Option<Instant>,
+    derived: Option<Instant>,
+    exec_done: Option<Instant>,
+    shape: (usize, usize),
+    head: String,
+}
+
+impl RequestTrace {
+    fn start(q: &str) -> Option<Self> {
+        let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
+        let phases = triplelight::exec::phase::enabled().then(|| { triplelight::exec::phase::take(); triplelight::exec::phase::take_ranges(); Instant::now() });
+        let derived = triplelight::storage::derived_trace::enabled().then(|| { triplelight::storage::derived_trace::take(); Instant::now() });
+        let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+        (before.is_some() || phases.is_some() || derived.is_some()).then_some(Self { before, phases, derived, exec_done: None, shape: (0, 0), head })
+    }
+
+    fn emit(self) {
+        let RequestTrace { before, phases, derived, exec_done, shape, head } = self;
+        if let Some(before) = before {
+            let after = triplelight::storage::disk_index::cache_trace_snapshot();
+            for (i,name) in ["spo","sop","pso","pos","osp","ops","dictionary.term","dictionary.id","quads"].iter().enumerate() {
+                let d: Vec<u64> = (0..5).map(|j|after[i][j].saturating_sub(before[i][j])).collect();
+                eprintln!("block_cache {name} hits={} misses={} pread_calls={} pread_bytes={} evictions={}",d[0],d[1],d[2],d[3],d[4]);
+            }
+            // Process-wide counters, reset at request entry: exact for one request at a time, like the cache lines above.
+            let [same, gallop, full] = triplelight::storage::disk_index::take_probe_trace();
+            eprintln!("probe_trace same_block={same} gallop={gallop} full={full}");
+        }
+        if let Some(t0) = phases {
+            let end = Instant::now();
+            let [parse, bgp, group, count, sort, filter, extend, join] = triplelight::exec::phase::take();
+            let ranges = triplelight::exec::phase::take_ranges();
+            let [index_read, dict_read] = triplelight::storage::disk_index::take_read_share();
+            let spilled = triplelight::exec::phase::take_spilled();
+            let exec_us = exec_done.map_or(0, |e| (e - t0).as_micros());
+            let output_us = exec_done.map_or(0, |e| (end - e).as_micros());
+            let (rows, cols) = shape;
+            eprintln!("phase_trace total_us={} parse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} index_read_us={index_read} dict_read_us={dict_read} filter_us={filter} extend_us={extend} join_us={join} spill_bytes={spilled} exec_us={exec_us} output_us={output_us} rows={rows} cols={cols} range_pushdown={ranges} query={head:?}", (end - t0).as_micros());
+        }
+        if let Some(t) = derived {
+            eprintln!("derived_trace ms={:.3} {} query={head:?}", t.elapsed().as_secs_f64() * 1e3, triplelight::storage::derived_trace::take());
+        }
+    }
 }
 
 impl<S: triplelight::storage::Snapshot> Read for JsonBody<'_, S> {
@@ -168,20 +224,16 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
 /// One SPARQL query against a snapshot, as an HTTP response. Errors: 400 (bad query), 501 (unsupported), 500 (storage);
 /// never an empty result in place of a failure.
 fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Options<'_>, fmt: Format) -> Reply<'a> {
-    let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
-    let phases = triplelight::exec::phase::enabled().then(|| { triplelight::exec::phase::take(); triplelight::exec::phase::take_ranges(); Instant::now() });
-    let exec_done = std::cell::Cell::new(None::<Instant>);
-    let shape = std::cell::Cell::new((0usize, 0usize));
-    let derived = triplelight::storage::derived_trace::enabled().then(|| { triplelight::storage::derived_trace::take(); Instant::now() });
+    let trace = std::cell::RefCell::new(RequestTrace::start(q));
     let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| query_with(snap, q, opts))) {
         Ok(Ok(r)) => {
-            exec_done.set(Some(Instant::now()));
-            if let QueryResult::Ids(sol) = &r { shape.set((sol.rows, sol.vars.len())) }
-            // SPARQL JSON over id rows streams, unless a trace is on: the traces time the whole output, which a stream
-            // spreads over the socket writes.
-            let streaming = before.is_none() && phases.is_none() && derived.is_none();
+            if let Some(t) = trace.borrow_mut().as_mut() {
+                t.exec_done = Some(Instant::now());
+                if let QueryResult::Ids(sol) = &r { t.shape = (sol.rows, sol.vars.len()) }
+            }
+            // SPARQL JSON over id rows always streams; a trace rides on the body and is written after its last piece.
             let (ct, b) = match r {
-                QueryResult::Ids(sol) if streaming => {
+                QueryResult::Ids(sol) => {
                     // The head and the first window are produced before the status line, so a dictionary failure there
                     // still answers 500. A failure after that ends the body early (see `JsonBody`).
                     let mut stream = IdsJsonStream::new(sol, snap.has_rdf12_terms());
@@ -193,14 +245,10 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
                             Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
                         }
                     }
-                    let body: Box<dyn Read + 'a> = Box::new(JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 });
+                    let body: Box<dyn Read + 'a> = Box::new(JsonBody { stream, snap, buf: first.into_bytes(), pos: 0, trace: trace.borrow_mut().take() });
                     let header = tiny_http::Header::from_bytes("Content-Type", "application/sparql-results+json").unwrap();
                     return Reply::Stream(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], body, None, None));
                 }
-                QueryResult::Ids(sol) => match serialize_ids_v(&sol, snap, snap.has_rdf12_terms()) {
-                    Ok(b) => ("application/sparql-results+json", b),
-                    Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
-                },
                 r => match fmt {
                     Format::Tsv => serialize_tsv(&r).unwrap_or_else(|| serialize(&r)),
                     Format::Csv => serialize_csv(&r).unwrap_or_else(|| serialize(&r)),
@@ -216,32 +264,7 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
             Reply::Whole(tiny_http::Response::from_string(msg).with_status_code(code))
         }
     } })();
-    if let Some(before) = before {
-        let after = triplelight::storage::disk_index::cache_trace_snapshot();
-        for (i,name) in ["spo","sop","pso","pos","osp","ops","dictionary.term","dictionary.id","quads"].iter().enumerate() {
-            let d: Vec<u64> = (0..5).map(|j|after[i][j].saturating_sub(before[i][j])).collect();
-            eprintln!("block_cache {name} hits={} misses={} pread_calls={} pread_bytes={} evictions={}",d[0],d[1],d[2],d[3],d[4]);
-        }
-        // Process-wide counters, reset at request entry: exact for one request at a time, like the cache lines above.
-        let [same, gallop, full] = triplelight::storage::disk_index::take_probe_trace();
-        eprintln!("probe_trace same_block={same} gallop={gallop} full={full}");
-    }
-    if let Some(t0) = phases {
-        let end = Instant::now();
-        let [parse, bgp, group, count, sort, filter, extend, join] = triplelight::exec::phase::take();
-        let ranges = triplelight::exec::phase::take_ranges();
-        let [index_read, dict_read] = triplelight::storage::disk_index::take_read_share();
-        let spilled = triplelight::exec::phase::take_spilled();
-        let exec_us = exec_done.get().map_or(0, |e| (e - t0).as_micros());
-        let output_us = exec_done.get().map_or(0, |e| (end - e).as_micros());
-        let (rows, cols) = shape.get();
-        let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-        eprintln!("phase_trace total_us={} parse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} index_read_us={index_read} dict_read_us={dict_read} filter_us={filter} extend_us={extend} join_us={join} spill_bytes={spilled} exec_us={exec_us} output_us={output_us} rows={rows} cols={cols} range_pushdown={ranges} query={head:?}", (end - t0).as_micros());
-    }
-    if let Some(t) = derived {
-        let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-        eprintln!("derived_trace ms={:.3} {} query={head:?}", t.elapsed().as_secs_f64() * 1e3, triplelight::storage::derived_trace::take());
-    }
+    if let Some(t) = trace.borrow_mut().take() { t.emit() }
     response
 }
 
