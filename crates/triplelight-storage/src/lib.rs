@@ -49,6 +49,8 @@ pub use derived_order::trace as derived_trace;
 
 #[cfg(unix)]
 mod disk_snapshot;
+/// One memory budget for caches and query work (next-gen L3).
+pub use triplelight_core::memory as memory_manager;
 #[cfg(unix)]
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};
 #[cfg(unix)]

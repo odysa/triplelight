@@ -583,6 +583,8 @@ pub(crate) struct SharedBlockBudget {
     /// Decoded bytes of two-tier caches (part of `used`), and their cap (`decoded_share_percent` of `capacity`).
     decoded: AtomicU64,
     decoded_cap: u64,
+    /// The memory budget (L3) the caches charge, with read-ahead and other query work.
+    memory: Arc<crate::memory_manager::MemoryManager>,
 }
 /// A cache that `SharedBlockBudget` can take room from.
 trait ClockMember: Send + Sync {
@@ -594,7 +596,10 @@ trait ClockMember: Send + Sync {
     fn clock_step(&self) -> Option<u64>;
 }
 impl SharedBlockBudget {
-    pub(crate) fn new(capacity: u64) -> Arc<Self> {
+    #[cfg(test)]
+    pub(crate) fn new(capacity: u64) -> Arc<Self> { Self::in_memory(capacity, crate::memory_manager::MemoryManager::new(capacity as usize)) }
+    /// `capacity` cache bytes, charged to `memory` too, so the caches leave room for what it grants elsewhere (L3).
+    pub(crate) fn in_memory(capacity: u64, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
         Arc::new(SharedBlockBudget {
             capacity,
             used: AtomicU64::new(0),
@@ -603,11 +608,14 @@ impl SharedBlockBudget {
             hand: AtomicUsize::new(0),
             decoded: AtomicU64::new(0),
             decoded_cap: capacity / 100 * decoded_share_percent(),
+            memory,
         })
     }
     /// Counts `bytes` in (positive) or out.
     fn charge(&self, bytes: i64) {
-        if bytes >= 0 { self.used.fetch_add(bytes as u64, Ordering::Relaxed); } else { self.used.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
+        let n = bytes.unsigned_abs();
+        if bytes >= 0 { self.used.fetch_add(n, Ordering::Relaxed); self.memory.charge_cache_admitted(n as usize) }
+        else { self.used.fetch_sub(n, Ordering::Relaxed); self.memory.uncharge_cache(n as usize) }
     }
     /// Bytes charged now.
     #[cfg(test)]
@@ -642,7 +650,8 @@ impl SharedBlockBudget {
     }
     /// Whether `need` more bytes fit now. Before `seal` everything fits (no room-making while the base opens).
     fn fits(&self, need: u64) -> bool {
-        self.sealed.get().is_none() || self.used.load(Ordering::Relaxed) + need <= self.capacity
+        self.sealed.get().is_none()
+            || (self.used.load(Ordering::Relaxed) + need <= self.capacity && self.memory.total() + need as usize <= self.memory.limit())
     }
 }
 /// Shards per index cache.

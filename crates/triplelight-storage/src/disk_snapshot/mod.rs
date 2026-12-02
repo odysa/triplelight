@@ -227,6 +227,8 @@ pub struct DiskSnapshot {
     /// `RDFSNAP7` only: rows `(triple term, s, p, o)` sorted by term ID (`Dictionary::triple_term_parts`).
     #[cfg_attr(not(feature = "rdf-12"), allow(dead_code))] // only RDF 1.2 builds open RDFSNAP7
     triple_terms: Option<DiskIndex<4>>,
+    /// The memory budget (L3) the index caches charge; scans reserve read-ahead buffers from it.
+    memory: std::sync::Arc<crate::memory_manager::MemoryManager>,
 }
 /// File name of the triple-term parts table of an `RDFSNAP7` base.
 use super::base_format::TRIPLE_TERMS_FILE;
@@ -356,7 +358,8 @@ impl DiskSnapshot {
         // The index files share their shares as one byte budget (#105), each keeping half of its own as a floor.
         let index_files = order_count + if named_graphs { order_count } else { 0 };
         let share = crate::disk_index::cache_budget_mb() as u64 * 1024 * 1024 / shares.max(1) as u64;
-        let budget = crate::disk_index::SharedBlockBudget::new(share * index_files as u64);
+        let memory = crate::memory_manager::MemoryManager::new((share * index_files as u64) as usize);
+        let budget = crate::disk_index::SharedBlockBudget::in_memory(share * index_files as u64, std::sync::Arc::clone(&memory));
         let mut identities = expected[index_offset..].iter();
         for (i, name) in FILES[1..].iter().enumerate() {
             if !kept(i) { indexes.push(None); continue }
@@ -412,8 +415,12 @@ impl DiskSnapshot {
             dir: dir.to_path_buf(),
             rdf12: version == 7,
             triple_terms,
+            memory,
         })
     }
+    /// The memory budget (L3) this base's index caches charge: a scan takes its read-ahead buffers from it with
+    /// `try_reserve(Pool::Pipeline, ..)`, which the caches then leave free, and never displaces a cached block.
+    pub fn memory(&self) -> &std::sync::Arc<crate::memory_manager::MemoryManager> { &self.memory }
     /// Exhaustive, exact verification. The phases run in this order because the later ones rely on the earlier:
     /// 1. Dictionary: every term-order entry `(id, term)` must equal `by_id[id]`, adjacent term-order terms must
     ///    differ, and both indexes must hold the same number of entries. The term index is strictly sorted, so its
@@ -909,6 +916,51 @@ mod tests {
     use triplelight_rdf::{Literal, NamedNode, Triple};
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
     /// bases alike, whatever this process's build setting.
+    /// L3 step 1: an index file's cache charges the base's memory manager, so bytes it grants elsewhere (a scan's
+    /// read-ahead buffer) are room the cache leaves free, and the cache never pushes such a reservation out.
+    #[test]
+    fn index_caches_leave_room_a_memory_reservation_holds() {
+        use crate::disk_index::{DiskIndex, SharedBlockBudget, write_index};
+        use crate::memory_manager::{MemoryManager, Pool};
+        use crate::model::TermId;
+        use std::sync::Arc;
+        let dir = std::env::temp_dir().join(format!("rdf-l3-budget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let rows: Vec<[TermId; 3]> = (1..=40 * 256).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+        let mut bytes = Vec::new();
+        write_index(&mut bytes, rows.into_iter()).unwrap();
+        std::fs::write(dir.join("f"), &bytes).unwrap();
+        // One block's charge, measured: open a probe file in a large budget and read one block.
+        let probe_memory = MemoryManager::new(1 << 30);
+        let probe = SharedBlockBudget::in_memory(1 << 30, Arc::clone(&probe_memory));
+        let p = DiskIndex::<3>::open_in_budget(dir.join("f"), 1, &probe, 0).unwrap();
+        probe.seal();
+        p.get(0).unwrap();
+        let block = probe_memory.used(Pool::Cache);
+        drop(p);
+        let memory = MemoryManager::new(20 * block);
+        let budget = SharedBlockBudget::in_memory((20 * block) as u64, Arc::clone(&memory));
+        let index = DiskIndex::<3>::open_in_budget(dir.join("f"), 1, &budget, (2 * block) as u64).unwrap();
+        budget.seal();
+        // A read-ahead buffer of 8 blocks is granted from free memory before the scan fills the cache.
+        let readahead = memory.try_reserve(Pool::Pipeline, 8 * block).expect("free at first");
+        let scan = || for _ in 0..3 { for i in 0..20 { index.get(i * 256).unwrap(); } };
+        scan();
+        let cached = memory.used(Pool::Cache) / block;
+        assert!(cached <= 12 + 1, "the cache left the reservation's room: {cached} blocks");
+        assert!(memory.total() <= 21 * block);
+        // Once the buffer is released, the cache may use that room again.
+        drop(readahead);
+        scan();
+        assert!(memory.used(Pool::Cache) / block > 13, "room came back: {} blocks", memory.used(Pool::Cache) / block);
+        // With the cache full, a speculative reservation is refused rather than evicting.
+        let before = memory.used(Pool::Cache);
+        assert!(memory.try_reserve(Pool::Pipeline, 4 * block).is_none());
+        assert_eq!(memory.used(Pool::Cache), before);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn compaction_keeps_the_order_set() {
         use crate::model::{Change, DatasetChange, GraphTarget};

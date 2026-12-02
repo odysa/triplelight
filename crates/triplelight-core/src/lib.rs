@@ -2,6 +2,7 @@
 //! the planner and executor are written against. Storage implementations live in `triplelight-storage`.
 pub use triplelight_rdf::langtag;
 pub mod error;
+pub mod memory;
 pub mod model;
 pub mod ntriples;
 pub mod rdf;

@@ -1,0 +1,290 @@
+//! One memory budget for the whole process (next-gen L3, `deliverables/nextgen/L3-buffer-manager.md`).
+//!
+//! Everything live at once is charged to one `MemoryManager`: caches (evictable), store-lifetime residents (block
+//! directories, statistics), the update overlay, build/import work, and query operators and pipelines. A query can
+//! never push the charged total past the limit: a reservation that does not fit first asks the evictable consumers
+//! (caches) to give memory back, and only then fails with `NeedSpill`, which the operator handles where it stands
+//! (spill, or shrink its batch). Nothing here ever blocks; waiting happens only at query admission, outside this type.
+//!
+//! Accounting is per pool and per query, never per row: callers reserve per morsel batch or per pipeline.
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, Weak};
+
+/// What a reservation is for. Reported separately in `/stats` and EXPLAIN ANALYZE.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Pool {
+    /// Block and dictionary caches: evictable, registered as `Evictable`.
+    Cache,
+    /// Directories and statistics: charged at store open, held for the store's life.
+    Resident,
+    /// The update delta (L4); crossing its share triggers compaction.
+    Overlay,
+    /// Bulk load, import and compaction (L7/L8/L4b).
+    Build,
+    /// Operator state: hash tables, sort buffers, aggregate state.
+    Operator,
+    /// Batches in flight in one pipeline, and its prefetch buffers (L3b).
+    Pipeline,
+    /// Result buffers being written to the client.
+    Output,
+}
+
+const POOLS: [Pool; 7] = [Pool::Cache, Pool::Resident, Pool::Overlay, Pool::Build, Pool::Operator, Pool::Pipeline, Pool::Output];
+fn slot(p: Pool) -> usize { POOLS.iter().position(|&q| q == p).unwrap() }
+
+/// Returned when a reservation cannot be granted even after the caches gave back what they could.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NeedSpill { pub requested: usize, pub available: usize }
+
+/// A consumer that can give memory back under pressure (the caches). `release` frees at least as much as it can up to
+/// `target` bytes and returns what it freed; it must not call back into the manager while holding its own locks in a
+/// way that could reserve.
+pub trait Evictable: Send + Sync {
+    fn release(&self, target_bytes: usize) -> usize;
+    fn held(&self) -> usize;
+}
+
+pub struct MemoryManager {
+    limit: usize,
+    /// Eviction never takes the caches below this, so a large query cannot evict every block (default limit / 10).
+    cache_floor: usize,
+    /// Every pool's bytes, caches included: the one counter all admission claims against, by compare-and-swap, so a
+    /// cache insert and a reservation can never both take the same free bytes (#187).
+    total: AtomicUsize,
+    used: [AtomicUsize; 7],
+    evictable: Mutex<Vec<Weak<dyn Evictable>>>,
+}
+
+/// Bytes held from one pool; released on drop. `Send`, so a worker can grow a reservation the query thread created.
+#[derive(Debug)]
+pub struct Reservation {
+    mm: Arc<MemoryManager>,
+    pool: Pool,
+    bytes: usize,
+}
+
+impl MemoryManager {
+    pub fn new(limit: usize) -> Arc<Self> {
+        Arc::new(MemoryManager {
+            limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
+        })
+    }
+    pub fn limit(&self) -> usize { self.limit }
+    pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
+    pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
+
+    /// Takes `bytes` from the shared total if it stays within the limit; the only way any pool gains bytes.
+    fn claim(&self, pool: Pool, bytes: usize) -> bool {
+        let mut cur = self.total.load(Ordering::Acquire);
+        loop {
+            let Some(next) = cur.checked_add(bytes).filter(|&n| n <= self.limit) else { return false };
+            match self.total.compare_exchange_weak(cur, next, Ordering::AcqRel, Ordering::Acquire) {
+                Ok(_) => { self.used[slot(pool)].fetch_add(bytes, Ordering::AcqRel); return true }
+                Err(seen) => cur = seen,
+            }
+        }
+    }
+    fn release(&self, pool: Pool, bytes: usize) {
+        self.used[slot(pool)].fetch_sub(bytes, Ordering::AcqRel);
+        self.total.fetch_sub(bytes, Ordering::AcqRel);
+    }
+
+    /// Registers a cache. Caches charge their own bytes to `Pool::Cache` through `charge_cache`/`uncharge_cache`.
+    pub fn register(&self, e: &Arc<dyn Evictable>) { self.evictable.lock().unwrap().push(Arc::downgrade(e)); }
+
+    /// Reserves `bytes` from `pool`, evicting cache memory if needed. Never blocks.
+    pub fn reserve(self: &Arc<Self>, pool: Pool, bytes: usize) -> Result<Reservation, NeedSpill> {
+        self.charge(pool, bytes)?;
+        Ok(Reservation { mm: Arc::clone(self), pool, bytes })
+    }
+
+    /// Reserves `bytes` only if they are free now: never evicts a cache entry. For speculative work (L3b read-ahead)
+    /// that should fall back to the demand path under pressure rather than displace blocks a scan may still use.
+    pub fn try_reserve(self: &Arc<Self>, pool: Pool, bytes: usize) -> Option<Reservation> {
+        debug_assert!(pool != Pool::Cache, "caches use charge_cache");
+        self.claim(pool, bytes).then(|| Reservation { mm: Arc::clone(self), pool, bytes })
+    }
+
+    /// Caches account for their own entries (they are freed by eviction, not by a guard). Fails if the bytes are not
+    /// free: the cache then evicts within itself (`cache_room` says how much it may hold).
+    pub fn charge_cache(&self, bytes: usize) -> Result<(), NeedSpill> {
+        if self.claim(Pool::Cache, bytes) { return Ok(()) }
+        Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
+    }
+    pub fn uncharge_cache(&self, bytes: usize) { self.release(Pool::Cache, bytes) }
+    /// Records cache bytes already admitted by a cache's own budget check (`free() >= need` just before). Such a
+    /// cache allows a bounded overshoot of one block per concurrent miss, so this adds without the cap; every other
+    /// claimant still goes through `claim`, which counts these bytes.
+    pub fn charge_cache_admitted(&self, bytes: usize) {
+        self.used[slot(Pool::Cache)].fetch_add(bytes, Ordering::AcqRel);
+        self.total.fetch_add(bytes, Ordering::AcqRel);
+    }
+    /// Bytes not charged to any pool now.
+    pub fn free(&self) -> usize { self.limit.saturating_sub(self.total()) }
+
+    /// How many bytes the caches may hold right now: what they hold plus what is free.
+    pub fn cache_room(&self) -> usize {
+        self.limit.saturating_sub(self.total()) + self.used(Pool::Cache)
+    }
+
+    fn charge(&self, pool: Pool, bytes: usize) -> Result<(), NeedSpill> {
+        debug_assert!(pool != Pool::Cache, "caches use charge_cache");
+        if self.claim(pool, bytes) { return Ok(()) }
+        // Not free: ask the caches for the shortfall, then claim again (another claimant may have taken the room).
+        self.evict((self.total() + bytes).saturating_sub(self.limit));
+        if self.claim(pool, bytes) { return Ok(()) }
+        Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
+    }
+
+    /// Asks the caches to give back up to `target` bytes, never below the cache floor. Returns what they freed.
+    fn evict(&self, target: usize) -> usize {
+        let above_floor = self.used(Pool::Cache).saturating_sub(self.cache_floor);
+        let mut want = target.min(above_floor);
+        let mut freed = 0;
+        let caches: Vec<Arc<dyn Evictable>> = {
+            let mut list = self.evictable.lock().unwrap();
+            list.retain(|w| w.strong_count() > 0);
+            list.iter().filter_map(Weak::upgrade).collect()
+        };
+        for c in caches {
+            if want == 0 { break }
+            let f = c.release(want);
+            freed += f;
+            want = want.saturating_sub(f);
+        }
+        freed
+    }
+}
+
+impl std::fmt::Debug for MemoryManager {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MemoryManager").field("limit", &self.limit).field("total", &self.total()).finish()
+    }
+}
+
+impl Reservation {
+    pub fn bytes(&self) -> usize { self.bytes }
+    pub fn pool(&self) -> Pool { self.pool }
+    /// Grows the reservation by `more`; never blocks. On `NeedSpill` the reservation is unchanged.
+    pub fn try_grow(&mut self, more: usize) -> Result<(), NeedSpill> {
+        self.mm.charge(self.pool, more)?;
+        self.bytes += more;
+        Ok(())
+    }
+    /// Gives back `less` bytes (for example after an operator spilled a partition).
+    pub fn shrink(&mut self, less: usize) {
+        let less = less.min(self.bytes);
+        self.mm.release(self.pool, less);
+        self.bytes -= less;
+    }
+}
+
+impl Drop for Reservation {
+    fn drop(&mut self) { self.mm.release(self.pool, self.bytes) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct FakeCache { mm: Arc<MemoryManager>, held: AtomicUsize }
+    impl Evictable for FakeCache {
+        fn release(&self, target: usize) -> usize {
+            let h = self.held.load(Ordering::Acquire);
+            let f = target.min(h);
+            self.held.fetch_sub(f, Ordering::AcqRel);
+            self.mm.uncharge_cache(f);
+            f
+        }
+        fn held(&self) -> usize { self.held.load(Ordering::Acquire) }
+    }
+
+    #[test]
+    fn reservations_never_exceed_the_limit() {
+        let mm = MemoryManager::new(1000);
+        let a = mm.reserve(Pool::Operator, 600).unwrap();
+        assert!(mm.reserve(Pool::Operator, 500).is_err());
+        let mut b = mm.reserve(Pool::Pipeline, 400).unwrap();
+        assert_eq!(mm.total(), 1000);
+        assert!(b.try_grow(1).is_err());
+        assert_eq!(b.bytes(), 400, "a failed grow leaves the reservation unchanged");
+        drop(a);
+        b.try_grow(500).unwrap();
+        assert_eq!(mm.total(), 900);
+        b.shrink(900);
+        assert_eq!(mm.total(), 0);
+    }
+
+    #[test]
+    fn operators_evict_caches_down_to_the_floor_then_spill() {
+        let mm = MemoryManager::new(1000);
+        let cache = Arc::new(FakeCache { mm: Arc::clone(&mm), held: AtomicUsize::new(0) });
+        mm.charge_cache(800).unwrap();
+        cache.held.store(800, Ordering::Release);
+        let e: Arc<dyn Evictable> = cache.clone();
+        mm.register(&e);
+        // 500 bytes need 300 back from the cache.
+        let r = mm.reserve(Pool::Operator, 500).unwrap();
+        assert_eq!(cache.held(), 500);
+        assert_eq!(mm.total(), 1000);
+        // The floor (100) stops the cache from going lower, so 450 more cannot be granted.
+        let err = mm.reserve(Pool::Operator, 450).unwrap_err();
+        assert_eq!(err.requested, 450);
+        assert_eq!(cache.held(), 100, "the cache gave back down to its floor");
+        drop(r);
+    }
+
+    #[test]
+    fn try_reserve_never_evicts() {
+        let mm = MemoryManager::new(1000);
+        let cache = Arc::new(FakeCache { mm: Arc::clone(&mm), held: AtomicUsize::new(0) });
+        mm.charge_cache(800).unwrap();
+        cache.held.store(800, Ordering::Release);
+        let e: Arc<dyn Evictable> = cache.clone();
+        mm.register(&e);
+        assert!(mm.try_reserve(Pool::Pipeline, 300).is_none(), "would need eviction: refused");
+        assert_eq!(cache.held(), 800, "the cache was not touched");
+        let r = mm.try_reserve(Pool::Pipeline, 200).expect("fits in free budget");
+        assert_eq!(mm.total(), 1000);
+        drop(r);
+        assert_eq!(mm.total(), 800);
+    }
+
+    #[test]
+    fn caches_and_reservations_never_share_free_bytes() {
+        // Racing cache inserts and read-ahead reservations against one cap (#187): the total never passes it.
+        let mm = MemoryManager::new(100);
+        let peak = Arc::new(AtomicUsize::new(0));
+        let workers: Vec<_> = (0..8).map(|t| {
+            let (mm, peak) = (Arc::clone(&mm), Arc::clone(&peak));
+            std::thread::spawn(move || {
+                let mut held = Vec::new();
+                for i in 0..20_000 {
+                    if t % 2 == 0 {
+                        if mm.charge_cache(7).is_ok() {
+                            peak.fetch_max(mm.total(), Ordering::AcqRel);
+                            mm.uncharge_cache(7)
+                        }
+                    } else if let Some(r) = mm.try_reserve(Pool::Pipeline, 13) {
+                        held.push(r);
+                        if held.len() > 3 || i % 7 == 0 { held.clear() }
+                    }
+                    peak.fetch_max(mm.total(), Ordering::AcqRel);
+                }
+            })
+        }).collect();
+        for w in workers { w.join().unwrap() }
+        assert!(peak.load(Ordering::Acquire) <= 100, "peak {}", peak.load(Ordering::Acquire));
+        assert_eq!(mm.total(), 0);
+        assert_eq!(mm.used(Pool::Cache) + mm.used(Pool::Pipeline), 0);
+    }
+
+    #[test]
+    fn cache_room_respects_other_pools_and_the_floor() {
+        let mm = MemoryManager::new(1000);
+        let _r = mm.reserve(Pool::Resident, 950).unwrap();
+        assert_eq!(mm.cache_room(), 50, "what the other pools leave");
+        assert!(mm.charge_cache(50).is_ok());
+        assert!(mm.charge_cache(1).is_err(), "the cap holds for caches too");
+    }
+}
