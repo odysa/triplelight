@@ -1716,7 +1716,7 @@ mod tests {
             assert_eq!(enc.range(key).unwrap(), plain.range(key).unwrap(), "range {key:?}");
             assert_eq!(ce.count(key).unwrap(), cp.count(key).unwrap(), "cursor count {key:?}");
             if let Some((target, prefix)) = key.split_last() {
-                for t in [*target, TermId(target.0 + 1)] {
+                for t in [Some(*target), target.0.checked_add(1).map(TermId)].into_iter().flatten() {
                     assert_eq!(enc.seek_value(prefix, t).unwrap(), plain.seek_value(prefix, t).unwrap(), "seek {prefix:?} {t:?}");
                     assert_eq!(ce.seek_value(prefix, t).unwrap(), cp.seek_value(prefix, t).unwrap(), "cursor seek {prefix:?} {t:?}");
                 }
