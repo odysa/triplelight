@@ -707,10 +707,8 @@ fn write_triple_terms(dir: &Path, typed_ids: bool) -> io::Result<[u8; 32]> {
     use super::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE};
     let dictionary = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified)?;
     let id_of = |term: Term| -> io::Result<TermId> {
-        if typed_ids {
-            if let Some(id) = crate::typed_term::inline_typed_term(&term) {
-                return Ok(id);
-            }
+        if typed_ids && let Some(id) = crate::typed_term::inline_typed_term(&term) {
+            return Ok(id);
         }
         dictionary.find_term(term.to_string().as_bytes())?.map(|v| v.0).ok_or_else(|| bad("triple-term part missing from the dictionary"))
     };
