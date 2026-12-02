@@ -126,8 +126,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// as aggregating the evaluated rows. `None` when the shape or the BGP's plan isn't covered.
     pub(crate) fn try_fold_group(&self, inner: &crate::sparql::GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: &IdTable) -> Option<IdTable> {
         if self.general_group || !input.is_unbound_unit() { return None }
-        let patterns = match inner {
-            crate::sparql::GraphPattern::Bgp { patterns } => patterns,
+        use crate::sparql::GraphPattern;
+        // A filter-free BGP, or `FILTER(BGP)` whose conjuncts all push into the BGP (BI q3's dated counts, step 3c).
+        // Unifiable equalities and conjuncts left for after the BGP keep `eval_filter`'s general path.
+        let (patterns, filters) = match inner {
+            GraphPattern::Bgp { patterns } => (patterns, Vec::new()),
+            GraphPattern::Filter { expr, inner: bgp } if matches!(&**bgp, GraphPattern::Bgp { .. }) => {
+                let GraphPattern::Bgp { patterns } = &**bgp else { return None };
+                if crate::conjuncts(expr).iter().any(|c| self.unifiable_equality(c, patterns).is_some()) { return None }
+                let (early, late) = self.pushed_filters(expr, bgp);
+                if !late.is_empty() { return None }
+                (patterns, early)
+            }
             _ => return self.fold_join_group(inner, keys, aggs),
         };
         let one_count = match (keys, aggs) {
@@ -138,7 +148,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let Some((key, out_var, value_col)) = one_count else {
             let w = self.vars.len();
-            return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold(patterns, false, &mut |rows: &[TermId]| add(rows, rows.len() / w)));
+            return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold_filtered(patterns, &filters, false, &mut |rows: &[TermId]| add(rows, rows.len() / w)));
         };
         let (w, key_col, out_col) = (self.vars.len(), self.var(key), self.var(out_var));
         // The join may reorder its rows only if that cannot change the answer: nothing above observes the group order,
@@ -156,7 +166,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let mut groups: Vec<(TermId, i64)> = Vec::new();
             let mut held = self.reserve(0);
             let mut seen = 0usize;
-            let folded = self.eval_bgp_fold(patterns, order_free, &mut |rows: &[TermId]| {
+            let folded = self.eval_bgp_fold_filtered(patterns, &filters, order_free, &mut |rows: &[TermId]| {
                 for row in rows.chunks_exact(w) {
                     if seen.is_multiple_of(4096) { self.check() }
                     seen += 1;
