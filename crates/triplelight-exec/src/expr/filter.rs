@@ -1,13 +1,43 @@
 //! Pushed FILTER conjuncts over a BGP's flat rows (`eval_bgp_flat`): each one runs as soon as its variables are
 //! bound, through an ID comparison where the conjunct allows one and the memoized evaluator otherwise.
 use crate::{expr, id_hash, impure, phase, Ctx, UNBOUND};
-use crate::model::TermId;
+use crate::model::{id_tag, TermId};
 use crate::sparql::Expression;
 use crate::storage::Snapshot;
 use std::collections::HashSet;
 use triplelight_rdf::Term;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// For a conjunct `?v op c` (or `c op ?v`) whose constant is a canonical `xsd:date` on a typed base, the column of
+    /// `?v` and a test deciding the conjunct for a tag-5 ID by comparing IDs: a typed base's date IDs are day counts, in
+    /// date order, and `lookup` answers a canonical date's ID whether or not it is stored. `None` on any other base or
+    /// conjunct. Other values (dictionary or delta literals, any non-date term) are the caller's to evaluate.
+    fn typed_date_test(&self, e: &Expression) -> Option<(usize, impl Fn(TermId) -> bool + use<S>)> {
+        let (a, b, greater, or_equal) = match e {
+            Expression::Greater(a, b) => (a, b, true, false),
+            Expression::GreaterOrEqual(a, b) => (a, b, true, true),
+            Expression::Less(a, b) => (a, b, false, false),
+            Expression::LessOrEqual(a, b) => (a, b, false, true),
+            _ => return None,
+        };
+        // Normalize to `?v op c`: a mirrored comparison flips the direction.
+        let (v, l, greater) = match (a.as_ref(), b.as_ref()) {
+            (Expression::Variable(v), Expression::Literal(l)) => (v, l, greater),
+            (Expression::Literal(l), Expression::Variable(v)) => (v, l, !greater),
+            _ => return None,
+        };
+        if l.datatype() != triplelight_rdf::vocab::xsd::DATE { return None }
+        let col = *self.vars.get(v.as_str())?;
+        let c = self.snap.lookup(&Term::from(l.clone())).ok()??;
+        if id_tag::of(c) != id_tag::DATE { return None }
+        Some((col, move |x: TermId| match (greater, or_equal) {
+            (true, true) => x >= c,
+            (true, false) => x > c,
+            (false, true) => x <= c,
+            (false, false) => x < c,
+        }))
+    }
+
     /// Applies each not-yet-applied filter whose variables are all bound, keeping rows whose filter is true.
     pub(crate) fn apply_filters(&self, rows: &mut Vec<TermId>, w: usize, filters: &[(&Expression, Vec<usize>)], bound: &HashSet<usize>, applied: &mut [bool], numeric_memo: &mut id_hash::IdMap<Option<expr::Num>>) {
         phase::filter(|| for (k, (e, vs)) in filters.iter().enumerate() {
@@ -26,6 +56,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     if x == UNBOUND { false } else if x.0 >> 60 == 0xe {
                         self.ebv(e, r)
                     } else { (Some(x) == c) == eq }
+                });
+                continue;
+            }
+            // A date bound on a typed base: canonical dates are tag-5 IDs in date order, so they are decided by one
+            // integer comparison, with no term decoded. Any other value takes the general path below.
+            if let Some((col, holds)) = self.typed_date_test(e) {
+                retain_rows(rows, w, |r| {
+                    let x = r[col];
+                    if id_tag::of(x) == id_tag::DATE { holds(x) } else { x != UNBOUND && self.ebv(e, r) }
                 });
                 continue;
             }
