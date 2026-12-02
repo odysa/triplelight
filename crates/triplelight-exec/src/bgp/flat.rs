@@ -155,10 +155,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
-    /// A filter-free BGP evaluated from the single all-unbound row, its rows handed to `fold` morsel by morsel
-    /// (`Bgp::eval_order_fold`). `false` if the BGP needs a path the fold does not cover (wide tables, leapfrog, no
-    /// planned order, triple terms); then nothing was folded and the caller evaluates it as usual.
-    pub(crate) fn eval_bgp_fold(&self, patterns: &[TriplePattern], order_free: bool, fold: &mut dyn FnMut(&[TermId])) -> bool {
+    /// A BGP evaluated from the single all-unbound row, its rows handed to `fold` morsel by morsel
+    /// (`Bgp::eval_order_fold_filtered`). `filters` are the FILTER conjuncts `eval_filter` would push into it
+    /// (`pushed_filters`'s early list, empty for a filter-free BGP): the same ranges and planned order as
+    /// `eval_bgp_flat` with them, each applied per morsel right after the step that binds its last variable, as
+    /// `eval_bgp_flat`'s `post` does (step 3c). `false` if the BGP needs a path the fold does not cover (wide tables,
+    /// leapfrog, no planned order, triple terms); then nothing was folded and the caller evaluates it as usual.
+    pub(crate) fn eval_bgp_fold_filtered(&self, patterns: &[TriplePattern], filters: &[(&Expression, Vec<usize>)], order_free: bool, fold: &mut dyn FnMut(&[TermId])) -> bool {
         #[cfg(feature = "rdf-12")]
         if patterns.iter().any(crate::triple_term::has_triple_term) { return false }
         let w = self.vars.len();
@@ -168,8 +171,20 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if pats.iter().any(|p| p.iter().any(|s| matches!(s, Slot::Const(None)))) { return true }
         if self.wcoj && pats.len() >= 3 && pats.iter().all(pattern::no_repeated_var) && pattern::cyclic(&pats) { return false }
         let unit = vec![UNBOUND; w];
-        let ranges = self.object_ranges(patterns, &pats, &[], &unit);
+        let ranges = self.object_ranges(patterns, &pats, filters, &unit);
         let Some((order, _)) = self.planned_order_est(&pats, true, &ranges, false) else { return false };
+        let mut numeric_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
+        // Per morsel and step: the filters whose variables this step completed (or, at the first step, every filter
+        // already evaluable), which is where `apply_filters` under `eval_bgp_flat`'s `post` applies them.
+        let mut post = |rows: &mut Vec<TermId>, before: &HashSet<usize>, after: &HashSet<usize>, first: bool| {
+            if filters.is_empty() || rows.is_empty() { return }
+            let mut applied: Vec<bool> = filters.iter().map(|(_, vs)| {
+                let now = vs.iter().all(|v| after.contains(v));
+                let earlier = !first && vs.iter().all(|v| before.contains(v));
+                !now || earlier
+            }).collect();
+            self.apply_filters(rows, w, filters, after, &mut applied, &mut numeric_memo);
+        };
         on_data!(self, |g| {
             let bgp = Bgp {
                 snap: g,
@@ -180,12 +195,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
-            bgp.eval_order_fold(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, &mut *fold)
+            bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, &mut post, &mut *fold)
         });
         true
     }
 
-    /// `eval_bgp_fold` from the rows of a sideways join (`fold_join_group`), keeping row order. The order is the one
+    /// `eval_bgp_fold_filtered` from the rows of a sideways join (`fold_join_group`), keeping row order. The order is the one
     /// `eval_bgp_flat` takes for these rows: planned, else greedy's (`Bgp::greedy_order`, found without the join).
     /// `false` if the BGP needs a path the fold does not cover, or finding greedy's order would cost too much.
     pub(crate) fn eval_bgp_fold_rows(&self, patterns: &[TriplePattern], rows: IdTable, fold: &mut dyn FnMut(&[TermId])) -> bool {

@@ -286,19 +286,31 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// are dropped. Peak memory is one morsel's chain of outputs, not the whole join (step 3a). The rows `fold` sees
     /// are the same bag `eval_order` returns. Filters are excluded because their "already applied" state is per BGP.
     pub fn eval_order_fold(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, reverse: bool, fold: &mut dyn FnMut(&[TermId])) {
-        if rows.is_empty() { return }
-        let bound = self.bound_in_every_row(&rows);
-        self.fold_steps(pats, order, &rows, &bound, reverse, fold);
+        self.eval_order_fold_filtered(pats, order, rows, reverse, &mut |_, _, _, _| {}, fold)
     }
 
-    fn fold_steps(&self, pats: &[[Slot; 3]], order: &[usize], rows: &[TermId], bound: &HashSet<usize>, reverse: bool, fold: &mut dyn FnMut(&[TermId])) {
+    /// `eval_order_fold` with pushed filters: after each step, `post(rows, bound_before, bound_after, first)` keeps the
+    /// rows that pass the filters whose variables that step completed, exactly where `eval_order`'s `post` would
+    /// apply them, so each morsel's surviving rows and their order equal `eval_order`'s (step 3c).
+    pub fn eval_order_fold_filtered(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, reverse: bool,
+                                    post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool),
+                                    fold: &mut dyn FnMut(&[TermId])) {
+        if rows.is_empty() { return }
+        let bound = self.bound_in_every_row(&rows);
+        self.fold_steps(pats, order, &rows, &bound, reverse, true, post, fold);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn fold_steps(&self, pats: &[[Slot; 3]], order: &[usize], rows: &[TermId], bound: &HashSet<usize>, reverse: bool, first: bool,
+                  post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool), fold: &mut dyn FnMut(&[TermId])) {
         let Some((&pi, rest)) = order.split_first() else { fold(rows); return };
         let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
         let mut step = |part: &[TermId]| {
             let mut b = bound.clone();
             let mut out = self.join_step(&pats[pi], pi, part, &mut b, &mut none, None);
+            post(&mut out, bound, &b, first);
             if reverse && rest.is_empty() { let w = self.w.max(1); let rows: Vec<&[TermId]> = out.chunks(w).rev().collect(); out = rows.concat(); }
-            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, fold) }
+            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, &mut *post, fold) }
         };
         let morsel = if reverse { self.w.max(1) * 64 } else { self.w.max(1) * FOLD_MORSEL };
         if reverse { for part in rows.chunks(morsel).rev() { step(part) } } else { for part in rows.chunks(morsel) { step(part) } }
