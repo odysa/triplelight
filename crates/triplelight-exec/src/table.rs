@@ -138,6 +138,8 @@ impl IdTable {
     }
 
     /// The ID buffer, row after row.
+    /// The rows as one flat slice (`len() * width()` IDs).
+    pub(crate) fn flat(&self) -> &[TermId] { &self.ids }
     pub(crate) fn into_flat(self) -> Vec<TermId> { self.ids }
 }
 

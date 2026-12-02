@@ -138,7 +138,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let Some((key, out_var, value_col)) = one_count else {
             let w = self.vars.len();
-            return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold(patterns, false, &mut |rows: &[TermId]| for row in rows.chunks_exact(w) { add(row) }));
+            return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold(patterns, false, &mut |rows: &[TermId]| add(rows, rows.len() / w)));
         };
         let (w, key_col, out_col) = (self.vars.len(), self.var(key), self.var(out_var));
         // The join may reorder its rows only if that cannot change the answer: nothing above observes the group order,
@@ -200,7 +200,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// depend on the order rows arrive in, so the answer is `try_fast_group`'s over the evaluated rows. Out of budget
     /// where `group_rows` could spill, it gives up (`None`) and the caller evaluates and spills as usual.
     fn fold_fast_group(&self, patterns: &[crate::sparql::TriplePattern], keys: &[Variable], aggs: &[(Variable, AggregateExpression)],
-                       run: impl FnOnce(&mut dyn FnMut(&[TermId])) -> bool) -> Option<IdTable> {
+                       run: impl FnOnce(&mut dyn FnMut(&[TermId], usize)) -> bool) -> Option<IdTable> {
         let specs = self.fast_specs(aggs, true)?;
         let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
         let grouped = self.in_memory_or_spill(!kidx.is_empty(), || self.fast_group_rows(specs, &kidx, run))??;
@@ -227,8 +227,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let left_rows = self.eval(left, self.unit());
         let w = self.vars.len();
         self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold_rows(patterns, left_rows, &mut |rows: &[TermId]| match filter {
-            None => for row in rows.chunks_exact(w) { add(row) },
-            Some(e) => for row in self.filter_evaluated(e, IdTable::from_flat(w, rows.len() / w, rows.to_vec())).iter() { add(row) },
+            None => add(rows, rows.len() / w),
+            Some(e) => { let kept = self.filter_evaluated(e, IdTable::from_flat(w, rows.len() / w, rows.to_vec())); add(kept.flat(), kept.len()) }
         }))
     }
 
@@ -293,13 +293,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             return Some(grouped);
         }
-        self.fast_group_rows(specs, kidx, |add| { for r in rows.iter() { add(r) } true })
+        self.fast_group_rows(specs, kidx, |add| { add(rows.flat(), rows.len()); true })
     }
 
     /// The ID hash aggregation of `try_fast_group` over the rows `feed` hands to its callback, in that order; `None`
     /// if `feed` returns `false` (it produced no complete input). A folded BGP feeds its rows as it joins them
     /// (`fold_fast_group`), so the same groups come out without the rows ever being held together.
-    fn fast_group_rows(&self, specs: Vec<Spec<'_>>, kidx: &[usize], feed: impl FnOnce(&mut dyn FnMut(&[TermId])) -> bool) -> Option<IdTable> {
+    fn fast_group_rows(&self, specs: Vec<Spec<'_>>, kidx: &[usize], feed: impl FnOnce(&mut dyn FnMut(&[TermId], usize)) -> bool) -> Option<IdTable> {
         let nums: RefCell<FastMap<TermId, Option<Num>>> = RefCell::new(FastMap::default());
         let terms: RefCell<FastMap<TermId, Term>> = RefCell::new(FastMap::default());
         let num = |id: TermId| *nums.borrow_mut().entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
@@ -328,7 +328,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut poisoned: Vec<bool> = Vec::new();
         let mut held = self.reserve(0);
         let mut n = 0usize;
-        let mut add = |r: &[TermId]| {
+        let mut add_row = |r: &[TermId]| {
             if n.is_multiple_of(4096) { self.check() }
             n += 1;
             key.clear();
@@ -388,6 +388,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     _ => {}
                 }
             }
+        };
+        // `feed` hands over whole batches (`n` rows, flat): one dynamic call per batch, the per-row loop inlined. The
+        // row width comes from the batch, and width-0 rows (no stored columns) are counted.
+        let mut add = |flat: &[TermId], n: usize| {
+            let rw = flat.len().checked_div(n).unwrap_or(0);
+            if rw == 0 { for _ in 0..n { add_row(&[]) } } else { for r in flat.chunks_exact(rw) { add_row(r) } }
         };
         if !feed(&mut add) { return None }
         if groups.is_empty() && kidx.is_empty() {
