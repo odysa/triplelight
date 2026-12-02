@@ -18,6 +18,8 @@ triplelight query ./snapshot 'SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }' --disk
 triplelight verify ./snapshot
 # Serve a durable store: a base plus a write-ahead log (needs `--features server`).
 triplelight serve-store ./store 7878 --disk --init data.nt
+# The same without the write-ahead log (disk bases only): updates persist only at compaction or graceful shutdown.
+triplelight serve-store ./store 7878 --disk --wal=off
 ```
 
 ## The store directory
@@ -36,6 +38,15 @@ snapshot. Concurrent commits share one fsync (group commit). Readers hold a cons
 changes up to some commit), which later commits never change. A commit refuses to insert a term larger than 16 MiB
 (the parsers' token limit); removals are always accepted, so a term that an older binary let in can still be deleted.
 
+**WAL off.** `serve-store --disk --wal=off`, or `DatabaseOptions { wal: false, .. }` in the embedded API (the `NoWal`
+backend, below), skips the WAL: a commit is published to readers without a write or an fsync, so updates are cheaper, but a crash (or, in the
+embedded API, closing the database) loses every change since the last compaction. Compaction is the only way they
+persist: the server compacts after a million pending changes and at a graceful shutdown (SIGINT or SIGTERM; a second
+signal exits at once without compacting), the embedded API only when `compact` is called. It needs a disk base
+(N-Triples bases are refused): their compaction moves named graphs through a new WAL, which needs the log's history.
+Opening with the WAL off replays an existing `wal.log`, then compacts and empties it before accepting a commit, so a
+log never outlives the changes it describes. The server's startup line reports `wal: on` or `wal: off`.
+
 **WAL records.** One line per change, then a line `C`. A change is `+ <triple> .` or `- <triple> .` (the default
 graph, N-Triples), `+ <triple> <graph> .` or `- <triple> <graph> .` (a named graph, N-Quads), `G+ <graph>` (a graph
 joins the catalog) or `G- <graph>` (it leaves, with its triples). A record holds the net effect of one update, so
@@ -52,6 +63,33 @@ change is one-way.
 the old base with the full WAL or the new base with a WAL whose records re-apply as no-ops. Base directories that
 `CURRENT` does not name are deleted at open. Readers that still hold the old base keep it until they drop it, so old
 and new bases can exist on disk at the same time. Compaction keeps the order set of the base it replaces.
+
+## WAL backends
+
+Where the WAL's bytes live is pluggable: `StoreOptions { wal: Box<dyn WalBackend> }` (`Store::open_with_options`), or
+`DatabaseOptions::default().wal_backend(|| Box::new(MyWal::new()))` in the embedded API. The store keeps the record
+format, the batch framing and its hashes, group commit, the `CURRENT` fences and compaction's crash order; a backend
+only stores opaque bytes. `FileWal` (the default) is `wal.log`, byte for byte as without backends; `NoWal` is the WAL
+turned off.
+
+A backend implements `open(dir)` (optional; called once, with the directory lock held), `append`, `sync`, `replay`,
+`truncate`, `reset`, `reset_with`, `name` and `durable` (default true). The contract:
+
+- `replay` returns every byte made durable by `sync` (or written by `reset_with`) since the last reset, in order. It
+  may include unsynced bytes or a torn tail: at open the store reads up to the last complete batch and calls
+  `truncate(len)` with that length, which must keep exactly that prefix, durably, before any `append`.
+- `append` adds bytes at the end; they need not be durable until `sync` returns. Group commit calls `append` once per
+  batch, then `sync`.
+- `reset` empties the log and `reset_with(first)` replaces its contents with `first`. Both are all-or-nothing under a
+  crash: until the call returns, `replay` yields all previously synced bytes; afterwards nothing, or exactly `first`.
+  The store calls them only after `CURRENT` names the new base durably. `reset_with` carries named graphs at the
+  compaction of a base format that cannot hold them (N-Triples bases); `FileWal` writes `wal.log.tmp`, fsyncs it,
+  renames it over `wal.log` and fsyncs the directory.
+- `durable() == false` means commits never reach the backend and persist only at compaction (WAL off). Such a backend
+  needs a disk base, and at open the store replays its log, compacts and resets it before accepting a commit.
+
+`wal_backend_conformance` in `store/wal_backend.rs` checks a backend against this contract (it is run on `FileWal` and
+on an in-memory test backend, which also runs the store's crash windows).
 
 ## Base formats
 

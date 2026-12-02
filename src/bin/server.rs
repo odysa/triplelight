@@ -245,9 +245,58 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
     response
 }
 
+/// `--wal=on|off` (default on) for a writable `serve-store`: the `FileWal` or `NoWal` backend.
+fn wal_arg(args: &[String]) -> bool {
+    match args.iter().find_map(|a| a.strip_prefix("--wal=")) {
+        None | Some("on") => true,
+        Some("off") => false,
+        Some(other) => { eprintln!("--wal must be on or off, not {other:?}"); std::process::exit(2) }
+    }
+}
+
+/// Set by SIGINT or SIGTERM once `on_shutdown_signals` ran (`serve-store --wal=off`).
+static SHUTDOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Makes SIGINT and SIGTERM request a graceful shutdown (`SHUTDOWN`) instead of ending the process; a second one
+/// ends it at once, without compacting.
+#[cfg(unix)]
+fn on_shutdown_signals() {
+    unsafe extern "C" {
+        // `sighandler_t` taken as the function pointer type; the previous handler is returned as an address.
+        fn signal(signum: i32, handler: extern "C" fn(i32)) -> usize;
+        fn _exit(status: i32) -> !;
+    }
+    // Swapping an atomic and `_exit` are async-signal-safe.
+    extern "C" fn stop(_: i32) {
+        if SHUTDOWN.swap(true, std::sync::atomic::Ordering::SeqCst) { unsafe { _exit(130) } }
+    }
+    // SIGINT and SIGTERM are 2 and 15 on Linux and macOS.
+    unsafe { signal(2, stop); signal(15, stop); }
+}
+#[cfg(not(unix))]
+fn on_shutdown_signals() {}
+
+/// The next request, as `incoming_requests` yields it. With `graceful`, `None` once a shutdown was requested
+/// (`SHUTDOWN`, checked every 100 ms), so each worker returns after the request it is answering.
+fn next_request(server: &tiny_http::Server, graceful: bool) -> Option<tiny_http::Request> {
+    if !graceful { return server.recv().ok() }
+    while !SHUTDOWN.load(std::sync::atomic::Ordering::SeqCst) {
+        match server.recv_timeout(std::time::Duration::from_millis(100)) {
+            Ok(Some(req)) => return Some(req),
+            Ok(None) => {}
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
 /// `triplelight serve-store <dir> [port] [--init data.nt]`: persistent store. Queries at /sparql, updates at /update
 /// (SPARQL 1.1 protocol: `update=` form field or `application/sparql-update` body). An update is acknowledged only
 /// after its WAL record is fsynced.
+///
+/// `--wal=off` (with `--disk` only) acknowledges updates without writing or fsyncing the WAL: they persist only when
+/// the store compacts (after a million pending changes, or at a graceful shutdown on SIGINT or SIGTERM, which then
+/// compacts if anything changed; a second signal exits at once). A crash loses every update since the last compaction.
 ///
 /// `--read-only` serves an existing store without writing to it (shared lock, no recovery or cleanup; several such servers can share one store,
 /// and a writer is refused while they are up). A path that is not a store is an error, not a new empty store, and `--init` is refused.
@@ -260,7 +309,16 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     if memory.is_some() { sweep_stale_spills() }
     let t = Instant::now();
     let disk = args.iter().any(|a| a == "--disk");
-    let store = if args.iter().any(|a| a == "--read-only") {
+    let read_only = args.iter().any(|a| a == "--read-only");
+    let wal = wal_arg(args);
+    if !wal && !disk && !read_only {
+        eprintln!("--wal=off requires a disk base: add --disk");
+        std::process::exit(2)
+    }
+    let backend: Box<dyn triplelight::store::WalBackend> =
+        if wal { Box::new(triplelight::store::FileWal::new()) } else { Box::new(triplelight::store::NoWal::new()) };
+    let options = triplelight::store::StoreOptions { wal: backend };
+    let store = if read_only {
         // `--read-only` serves the store without writing to it: a shared lock (any number of readers, no writer), no recovery, no truncation,
         // no cleanup. Several processes can serve one store this way, each with its own cache.
         if init.is_some() { eprintln!("--read-only cannot be combined with --init: a read-only server creates nothing"); std::process::exit(2) }
@@ -268,11 +326,20 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                      else { triplelight::store::Store::open_read_only(&args[2], workers) };
         Ok(opened.unwrap_or_else(|e| { eprintln!("cannot open {} read-only: {e}", args[2]); std::process::exit(1) }))
     } else if disk {
-        triplelight::store::Store::open_with(&args[2], init.as_deref(), Box::new(triplelight::storage::DiskBase { workers }))
+        triplelight::store::Store::open_with_options(&args[2], init.as_deref(), Box::new(triplelight::storage::DiskBase { workers }), options)
     } else {
-        triplelight::store::Store::open(&args[2], init.as_deref(), workers)
+        triplelight::store::Store::open_with_options(&args[2], init.as_deref(), Box::new(triplelight::store::NTriplesBase { workers }), options)
     }.expect("open store");
-    eprintln!("opened {} in {:.2}s ({} pending changes replayed)", args[2], t.elapsed().as_secs_f64(), store.snapshot().delta_len());
+    let wal_note = if read_only { "" } else if store.wal_enabled() { ", wal: on" } else { ", wal: off" };
+    eprintln!("opened {} in {:.2}s ({} pending changes replayed{wal_note})", args[2], t.elapsed().as_secs_f64(), store.snapshot().delta_len());
+    // Without a WAL, SIGINT and SIGTERM stop the server gracefully, and it compacts on the way out.
+    let graceful = !read_only && !store.wal_enabled();
+    if graceful {
+        on_shutdown_signals();
+        eprintln!("wal=off: updates are not durable until compaction; they persist only at compaction or graceful shutdown \
+                   (SIGINT/SIGTERM; a second signal aborts without compacting), and a crash loses every update since the \
+                   last compaction");
+    }
     // Statistics describe the base; they plan while the pending changes stay small (`statistics_cover`, #111), and
     // compaction rebuilds them.
     let stats: std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>> = std::sync::RwLock::new(None);
@@ -288,7 +355,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
     let (server, store, stats, refresh) = (&server, &store, &stats, &refresh);
     std::thread::scope(|scope| for _ in 0..workers { scope.spawn(move || {
-        for mut req in server.incoming_requests() {
+        while let Some(mut req) = next_request(server, graceful) {
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
             if path == "/explain" {
@@ -359,6 +426,15 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
             let _ = req.respond(resp);
         }
     }); });
+    // Only a graceful shutdown ends the workers (`next_request`); compaction is a no-op if nothing changed.
+    if graceful {
+        eprintln!("shutting down: compacting (wal=off)");
+        if let Err(e) = store.compact() {
+            eprintln!("compaction at shutdown failed: {e}; updates since the last compaction are lost");
+            std::process::exit(1)
+        }
+        eprintln!("compacted; updates persisted");
+    }
 }
 
 /// Requests answered before their body was read (#123): an unauthorized update, or a declared body over the limit.

@@ -69,7 +69,7 @@ fn lock_child() {
 fn zero_workers_rejected_before_store_creation() {
     let dir = temp("workers");
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(Database::open_with(&dir, DatabaseOptions { initial: None, import_workers: 0 }).is_err());
+    assert!(Database::open_with(&dir, DatabaseOptions { initial: None, import_workers: 0, ..Default::default() }).is_err());
     assert!(!dir.exists());
 }
 

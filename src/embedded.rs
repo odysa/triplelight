@@ -9,7 +9,7 @@ use crate::opt::stats::Stats;
 use crate::extension::{AggregateFunction, Extension, ExtensionError, ExtensionInfo, ExtensionRegistry, FunctionOptions, Registry, ScalarFunction, Validation};
 use crate::exec::{self, QueryError, QueryResult, udf::QueryExtensions};
 use crate::rdf::{NamedNode, Triple};
-use crate::store::{Change, Overlay, Store};
+use crate::store::{Change, FileWal, NoWal, Overlay, Store, StoreOptions, WalBackend};
 use crate::storage::{Dictionary, DiskBase, MemorySnapshot, Snapshot};
 use crate::model::Perm;
 
@@ -83,15 +83,44 @@ pub struct DatabaseOptions {
     pub initial: Option<PathBuf>,
     /// Number of workers used when initially importing a database.
     pub import_workers: usize,
+    /// Write-ahead log (default `true`). With `false`, updates are acknowledged without writing or fsyncing the log:
+    /// they persist only when `Database::compact` runs (closing the database does not compact), and a crash or a
+    /// close loses every update since the last compaction. Records already in the log are still replayed at open.
+    /// `true` is the `FileWal` backend, `false` `NoWal`; `wal_backend` overrides both.
+    pub wal: bool,
+    /// A custom WAL backend (`WalBackend`), made once per open; see `DatabaseOptions::wal_backend`.
+    pub wal_backend: Option<WalBackendFactory>,
 }
 impl Default for DatabaseOptions {
     fn default() -> Self {
-        Self { initial: None, import_workers: std::thread::available_parallelism().map_or(1, |n| n.get()) }
+        Self { initial: None, import_workers: std::thread::available_parallelism().map_or(1, |n| n.get()), wal: true, wal_backend: None }
+    }
+}
+impl DatabaseOptions {
+    /// Stores the write-ahead log in a custom backend, made by `make` at each open (contract: `WalBackend`).
+    pub fn wal_backend(mut self, make: impl Fn() -> Box<dyn WalBackend> + Send + Sync + 'static) -> Self {
+        self.wal_backend = Some(WalBackendFactory(Arc::new(make)));
+        self
+    }
+    fn wal(&self) -> Box<dyn WalBackend> {
+        match &self.wal_backend {
+            Some(make) => (make.0)(),
+            None if self.wal => Box::new(FileWal::new()),
+            None => Box::new(NoWal::new()),
+        }
     }
 }
 
+/// Makes the WAL backend of `DatabaseOptions::wal_backend`.
+#[derive(Clone)]
+pub struct WalBackendFactory(pub Arc<dyn Fn() -> Box<dyn WalBackend> + Send + Sync>);
+impl std::fmt::Debug for WalBackendFactory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("WalBackendFactory") }
+}
+
 /// An embedded RDF database. Each operation observes a consistent snapshot.
-/// Persistent updates are acknowledged after the write-ahead log is synchronized; in-memory updates are not durable.
+/// Persistent updates are acknowledged after the write-ahead log is synchronized, unless it is off
+/// (`DatabaseOptions::wal`), when only `compact` persists them; in-memory updates are not durable.
 #[derive(Clone)]
 pub struct Database {
     // Declared first so it drops first: closing waits for an in-flight statistics write, then the Store (and its
@@ -137,7 +166,7 @@ impl Database {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "import_workers must be positive").into());
         }
         let format = DiskBase { workers: options.import_workers };
-        let store = Arc::new(Store::open_with(dir, options.initial.as_deref(), Box::new(format))?);
+        let store = Arc::new(Store::open_with_options(dir, options.initial.as_deref(), Box::new(format), StoreOptions { wal: options.wal() })?);
         let db = Self { closer: Arc::new(CloseGate(Arc::new(Mutex::new(false)))), store: Backend::Disk(store), stats: Arc::new(RwLock::new(None)), origin: Arc::new(Mutex::new(None)), extensions: ExtensionRegistry::default() };
         if !db.load_persisted_stats()? { db.refresh_stats(); }
         Ok(db)
@@ -238,6 +267,10 @@ impl Database {
     pub fn stats_ready(&self) -> bool {
         let snap = self.snapshot();
         self.stats.read().unwrap().as_ref().is_some_and(|(base, st)| statistics_cover(base.base_id(), st, &snap))
+    }
+    /// Whether updates are written to the write-ahead log (`DatabaseOptions::wal`); always false in memory.
+    pub fn wal_enabled(&self) -> bool {
+        match &self.store { Backend::Disk(store) => store.wal_enabled(), Backend::Memory(_) => false }
     }
 
     /// Executes a supported SPARQL query, returning owned RDF terms.
@@ -508,7 +541,8 @@ impl Database {
         }
     }
 
-    /// Writes the current state into a new immutable base; existing readers retain their snapshot.
+    /// Writes the current state into a new immutable base; existing readers retain their snapshot. With the WAL off
+    /// (`DatabaseOptions::wal`) this is the only way to persist updates.
     pub fn compact(&self) -> Result<(), DatabaseError> {
         match &self.store {
             Backend::Disk(store) => store.compact()?,

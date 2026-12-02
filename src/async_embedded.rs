@@ -164,6 +164,9 @@ impl Database {
 
     /// Where the current base's planner statistics came from (no I/O; returns at once).
     pub fn stats_origin(&self) -> Option<StatsOrigin> { self.db.stats_origin() }
+
+    /// Whether updates are written to the write-ahead log (`DatabaseOptions::wal`; no I/O; returns at once).
+    pub fn wal_enabled(&self) -> bool { self.db.wal_enabled() }
 }
 
 /// An immutable view of the database at the moment [`Database::read`] was called. It keeps its database open.

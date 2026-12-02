@@ -1,0 +1,328 @@
+//! Where the WAL's bytes live (`WalBackend`). The store keeps everything else: the record format, the batch framing
+//! and its hashes, group commit, the CURRENT fences and the crash ordering of compaction. A backend only stores opaque
+//! byte batches. `FileWal` (the default) is `wal.log` in the store directory, byte for byte as before backends
+//! existed; `NoWal` is the WAL turned off.
+use super::{empty_if_present, fault, sync_dir};
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+
+/// The log file of `FileWal` and `NoWal`, in the store directory.
+pub(super) const WAL_FILE: &str = "wal.log";
+
+/// Storage for the write-ahead log's bytes.
+///
+/// Contract (`tests::wal_backend_conformance` checks it):
+/// - `open` is called once, after the store holds its directory lock and before any other call.
+/// - `replay` returns every byte made durable by `sync` (or written by `reset_with`) since the last reset, in order. It
+///   may also return bytes appended but never synced, or a torn tail: the store reads up to the last complete batch
+///   and then calls `truncate` with that length before any `append`.
+/// - `append` adds bytes after the current end; they need not be durable until `sync` returns.
+/// - `truncate(len)` keeps the first `len` bytes `replay` returned, drops the rest and makes that durable.
+/// - `reset` empties the log; `reset_with(first)` replaces its whole contents with `first`. Both are all-or-nothing
+///   under a crash: until one returns, `replay` yields all previously synced bytes; once it returns, it yields nothing,
+///   or exactly `first`. The store calls them only after CURRENT names the new base durably (compaction).
+/// - `durable` false means the store never calls `append` or `sync`: commits are published without the log and
+///   persist only at compaction. Such a backend needs a base format that holds named graphs (a disk base); the store
+///   still replays what `replay` returns at open, then compacts and resets it before accepting a commit.
+pub trait WalBackend: Send + Sync {
+    /// Binds the backend to the store directory `dir` (the lock is held). Backends that keep their bytes elsewhere
+    /// can ignore it.
+    fn open(&mut self, dir: &Path) -> std::io::Result<()> { let _ = dir; Ok(()) }
+    fn append(&mut self, batch: &[u8]) -> std::io::Result<()>;
+    fn sync(&mut self) -> std::io::Result<()>;
+    fn replay(&mut self) -> std::io::Result<Vec<u8>>;
+    fn truncate(&mut self, len: u64) -> std::io::Result<()>;
+    fn reset(&mut self) -> std::io::Result<()>;
+    fn reset_with(&mut self, first: &[u8]) -> std::io::Result<()>;
+    /// A short name for messages and reports (`file`, `off`).
+    fn name(&self) -> &str;
+    /// Whether an acknowledged commit is durable; see the contract above.
+    fn durable(&self) -> bool { true }
+}
+
+/// The default WAL: `wal.log` in the store directory, appended and fsynced (`sync_data`) per group commit.
+#[derive(Default)]
+pub struct FileWal { dir: PathBuf, file: Option<File> }
+
+impl FileWal {
+    pub fn new() -> Self { Self::default() }
+    fn file(&mut self) -> std::io::Result<&mut File> {
+        self.file.as_mut().ok_or_else(|| std::io::Error::other("FileWal used before open"))
+    }
+}
+
+impl WalBackend for FileWal {
+    fn open(&mut self, dir: &Path) -> std::io::Result<()> {
+        self.dir = dir.to_path_buf();
+        self.file = Some(OpenOptions::new().create(true).truncate(false).read(true).write(true).open(dir.join(WAL_FILE))?);
+        Ok(())
+    }
+    fn append(&mut self, batch: &[u8]) -> std::io::Result<()> { self.file()?.write_all(batch) }
+    fn sync(&mut self) -> std::io::Result<()> { self.file()?.sync_data() }
+    fn replay(&mut self) -> std::io::Result<Vec<u8>> {
+        let file = self.file()?;
+        file.seek(SeekFrom::Start(0))?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+    fn truncate(&mut self, len: u64) -> std::io::Result<()> {
+        let file = self.file()?;
+        file.set_len(len)?;
+        file.sync_all()?;
+        file.seek(SeekFrom::End(0)).map(|_| ())
+    }
+    fn reset(&mut self) -> std::io::Result<()> {
+        let file = self.file()?;
+        file.set_len(0)?;
+        file.sync_all()?;
+        fault::hit("compact-after-truncate")?;
+        file.seek(SeekFrom::Start(0)).map(|_| ())
+    }
+    fn reset_with(&mut self, first: &[u8]) -> std::io::Result<()> {
+        // This handle, positioned at its end, becomes the live log: after the rename it is `wal.log`.
+        self.file = Some(replace_file(&self.dir, first)?);
+        Ok(())
+    }
+    fn name(&self) -> &str { "file" }
+}
+
+/// The WAL turned off: commits never reach it (`durable` is false). At open it still replays an existing `wal.log`,
+/// which the store then compacts and empties; it never creates the file.
+#[derive(Default)]
+pub struct NoWal { dir: PathBuf }
+
+impl NoWal {
+    pub fn new() -> Self { Self::default() }
+}
+
+impl WalBackend for NoWal {
+    fn open(&mut self, dir: &Path) -> std::io::Result<()> { self.dir = dir.to_path_buf(); Ok(()) }
+    fn append(&mut self, _batch: &[u8]) -> std::io::Result<()> {
+        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "the WAL is off"))
+    }
+    fn sync(&mut self) -> std::io::Result<()> { Ok(()) }
+    fn replay(&mut self) -> std::io::Result<Vec<u8>> {
+        match std::fs::read(self.dir.join(WAL_FILE)) {
+            Ok(bytes) => Ok(bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
+    }
+    /// Never called (the store truncates only durable logs); open empties the whole log instead.
+    fn truncate(&mut self, _len: u64) -> std::io::Result<()> { Ok(()) }
+    fn reset(&mut self) -> std::io::Result<()> { empty_if_present(&self.dir.join(WAL_FILE)) }
+    fn reset_with(&mut self, first: &[u8]) -> std::io::Result<()> { replace_file(&self.dir, first).map(|_| ()) }
+    fn name(&self) -> &str { "off" }
+    fn durable(&self) -> bool { false }
+}
+
+/// Atomically replaces `dir/wal.log` with `first`: write and fsync `wal.log.tmp`, rename it over the log, fsync the
+/// directory. Returns the new log's handle, positioned at its end.
+fn replace_file(dir: &Path, first: &[u8]) -> std::io::Result<File> {
+    let tmp = dir.join("wal.log.tmp");
+    let mut f = File::create(&tmp)?;
+    f.write_all(first)?;
+    f.sync_all()?;
+    fault::hit("compact-after-wal-tmp")?;
+    std::fs::rename(&tmp, dir.join(WAL_FILE))?;
+    fault::hit("after-wal-rename")?;
+    sync_dir(dir)?;
+    Ok(f)
+}
+
+/// The shared `WalBackend` conformance suite, for backends in other crates (feature `wal-conformance`): call
+/// `wal_backend_conformance` from a test with a closure that opens a fresh handle on the same log, as a reopen would.
+#[cfg(any(test, feature = "wal-conformance"))]
+pub mod conformance {
+    use super::WalBackend;
+    #[cfg(test)]
+    use super::super::fault::{self, Mode};
+
+    /// The `WalBackend` contract for a durable backend. `make` returns a fresh handle on the same log each time, as
+    /// a reopen would.
+    pub fn wal_backend_conformance(make: impl Fn() -> Box<dyn WalBackend>) {
+        let name = make().name().to_string();
+        assert!(!name.is_empty());
+        let dir = std::env::temp_dir().join(format!("rdf-wal-conformance-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let reopen = || { let mut b = make(); b.open(&dir).unwrap(); b };
+        let replayed = || reopen().replay().unwrap();
+
+        let mut b = reopen();
+        assert!(b.durable(), "{name}");
+        assert_eq!(b.replay().unwrap(), b"", "{name}: a new log is empty");
+        // Appended and synced bytes replay, in order, from a new handle.
+        b.append(b"one").unwrap();
+        b.append(b"two").unwrap();
+        b.sync().unwrap();
+        drop(b);
+        assert_eq!(replayed(), b"onetwo", "{name}");
+        // `truncate` keeps a prefix of what `replay` returned; appends continue after it.
+        let mut b = reopen();
+        assert_eq!(b.replay().unwrap(), b"onetwo");
+        b.truncate(3).unwrap();
+        b.append(b"three").unwrap();
+        b.sync().unwrap();
+        drop(b);
+        assert_eq!(replayed(), b"onethree", "{name}: truncate then append");
+        // A truncate to the full length (what every open does) changes nothing.
+        let mut b = reopen();
+        let len = b.replay().unwrap().len() as u64;
+        b.truncate(len).unwrap();
+        drop(b);
+        assert_eq!(replayed(), b"onethree", "{name}");
+        // `reset_with` is all-or-nothing under a failure inside it; only this crate's tests can inject one (FileWal's
+        // fault points).
+        #[cfg(test)]
+        {
+        // `reset_with` is all-or-nothing: a failure inside it (at FileWal's fault points; a backend without them
+            // just succeeds) leaves either the old log or exactly `first`, never a mix.
+            for point in ["compact-after-wal-tmp", "after-wal-rename"] {
+                let mut b = reopen();
+                b.replay().unwrap();
+                fault::arm(point, Mode::NoSpace);
+                let done = b.reset_with(b"first");
+                fault::disarm();
+                drop(b);
+                let got = replayed();
+                if done.is_ok() { assert_eq!(got, b"first", "{name} {point}") } else {
+                    assert!(got == b"onethree" || got == b"first", "{name} {point}: {got:?}");
+                }
+                let mut b = reopen();
+                b.replay().unwrap();
+                b.reset_with(b"onethree").unwrap();
+            }
+        }
+        // Before `reset` returns (here: never called) the log is whole; once it returns, it is empty.
+        assert_eq!(replayed(), b"onethree", "{name}");
+        let mut b = reopen();
+        b.replay().unwrap();
+        b.reset().unwrap();
+        drop(b);
+        assert_eq!(replayed(), b"", "{name}: reset empties");
+        // After `reset_with`, exactly `first`, and appends follow it.
+        let mut b = reopen();
+        b.replay().unwrap();
+        b.reset_with(b"first").unwrap();
+        b.append(b"x").unwrap();
+        b.sync().unwrap();
+        drop(b);
+        assert_eq!(replayed(), b"firstx", "{name}: reset_with then append");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::super::dataset_wal_tests::state;
+    use super::conformance::wal_backend_conformance;
+    use super::super::fault::{self, Mode};
+    use super::super::{Change, NTriplesBase, Store, StoreOptions};
+    use super::*;
+    use crate::model::{DatasetChange, GraphTarget, Perm};
+    use crate::storage::Snapshot;
+    use std::sync::{Arc, Mutex};
+    use triplelight_rdf::{Literal, NamedNode, Triple};
+
+    /// An in-memory durable WAL: clones share one log, so a store dropped and reopened with a clone sees what the
+    /// first one synced. A reopen (`replay`) loses bytes appended but never synced, as a crash would.
+    #[derive(Clone, Default)]
+    pub(crate) struct MemWal(Arc<Mutex<MemLog>>);
+    #[derive(Default)]
+    pub(crate) struct MemLog { bytes: Vec<u8>, synced: usize }
+
+    impl WalBackend for MemWal {
+        fn append(&mut self, batch: &[u8]) -> std::io::Result<()> { self.0.lock().unwrap().bytes.extend_from_slice(batch); Ok(()) }
+        fn sync(&mut self) -> std::io::Result<()> { let mut l = self.0.lock().unwrap(); l.synced = l.bytes.len(); Ok(()) }
+        fn replay(&mut self) -> std::io::Result<Vec<u8>> {
+            let mut l = self.0.lock().unwrap();
+            let synced = l.synced;
+            l.bytes.truncate(synced);
+            Ok(l.bytes.clone())
+        }
+        fn truncate(&mut self, len: u64) -> std::io::Result<()> {
+            let mut l = self.0.lock().unwrap();
+            l.bytes.truncate(len as usize);
+            l.synced = l.bytes.len();
+            Ok(())
+        }
+        fn reset(&mut self) -> std::io::Result<()> { *self.0.lock().unwrap() = MemLog::default(); Ok(()) }
+        fn reset_with(&mut self, first: &[u8]) -> std::io::Result<()> {
+            *self.0.lock().unwrap() = MemLog { bytes: first.to_vec(), synced: first.len() };
+            Ok(())
+        }
+        fn name(&self) -> &str { "memory" }
+    }
+
+    #[test]
+    fn file_wal_conforms() { wal_backend_conformance(|| -> Box<dyn WalBackend> { Box::new(FileWal::new()) }) }
+
+    #[test]
+    fn the_in_memory_wal_conforms() {
+        let log = MemWal::default();
+        wal_backend_conformance(move || -> Box<dyn WalBackend> { Box::new(log.clone()) });
+    }
+
+    #[test]
+    fn no_wal_is_not_durable_and_never_appends() {
+        let mut b = NoWal::new();
+        assert!(!b.durable());
+        assert!(b.append(b"x").is_err());
+    }
+
+    fn iri(s: &str) -> NamedNode { NamedNode::new(format!("http://ex/{s}")).unwrap() }
+    fn t(k: u64) -> Triple { Triple::new(iri(&format!("s{k}")), iri("p"), Literal::new_simple_literal(k.to_string())) }
+
+    /// The store's recovery and compaction crash windows on the in-memory durable backend, over an N-Triples base
+    /// (so compaction carries named graphs through `reset_with`).
+    #[test]
+    fn store_crash_windows_on_an_in_memory_wal() {
+        let named = |k: u64| DatasetChange::Quad(GraphTarget::Named(iri("g")), Change::Insert, t(k));
+        for (case, carried) in [("default", false), ("named", true)] {
+            let dir = std::env::temp_dir().join(format!("rdf-memwal-store-{case}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let log = MemWal::default();
+            let open = || Store::open_with_options(&dir, None, Box::new(NTriplesBase { workers: 1 }), StoreOptions { wal: Box::new(log.clone()) }).unwrap();
+            let store = open();
+            store.commit(&[(Change::Insert, t(0)), (Change::Insert, t(1))]).unwrap();
+            if carried { store.commit_dataset(&[named(2)]).unwrap(); }
+            store.commit(&[(Change::Delete, t(0))]).unwrap();
+            let want = state(&store.snapshot());
+            drop(store);
+            assert_eq!(state(&open().snapshot()), want, "{case}: commits replay");
+            // A torn last batch and bytes never synced are dropped, and the log is cut back to its last batch.
+            let len = log.0.lock().unwrap().bytes.len();
+            { let mut l = log.0.lock().unwrap(); l.bytes.extend_from_slice(b"B 99 0000000000000000\n+ <x"); l.synced = l.bytes.len(); l.bytes.extend_from_slice(b"unsynced"); }
+            assert_eq!(state(&open().snapshot()), want, "{case}: torn tail");
+            assert_eq!(log.0.lock().unwrap().bytes.len(), len, "{case}: cut back");
+            // Compaction fails after CURRENT switched but before the log is reset: the whole old log re-applies on
+            // the new base.
+            let store = open();
+            fault::arm("current-after-rename", Mode::NoSpace);
+            assert!(store.compact().is_err(), "{case}");
+            fault::disarm();
+            drop(store);
+            assert_eq!(state(&open().snapshot()), want, "{case}: switched, old log");
+            // With named graphs, fails right after `reset_with`: the new base and the carried record. Without, the
+            // compaction succeeds and the log is empty.
+            let store = open();
+            if carried {
+                *store.fail_at.lock().unwrap() = Some("after-wal-rename".to_string());
+                assert!(store.compact().is_err(), "{case}");
+            } else {
+                store.compact().unwrap();
+                assert!(log.0.lock().unwrap().bytes.is_empty(), "{case}: reset");
+            }
+            drop(store);
+            let store = open();
+            assert_eq!(state(&store.snapshot()), want, "{case}: after the reset");
+            store.commit(&[(Change::Insert, t(9))]).unwrap();
+            assert_eq!(store.snapshot().count(Perm::Spo, &[]).unwrap(), 2, "{case}");
+            drop(store);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+}

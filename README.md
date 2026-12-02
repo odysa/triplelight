@@ -99,6 +99,11 @@ TLS-terminating proxy.
 
 A query body declared over 16 MiB is refused with 413 before any of it is read.
 
+`serve-store --disk --wal=off` acknowledges updates without a write-ahead log fsync per update (it needs `--disk`).
+The trade: they persist only at compaction or a graceful shutdown (SIGINT or SIGTERM; a second signal exits without
+compacting), and a crash loses every update since the last compaction. The default, `--wal=on`, makes each
+acknowledged update durable.
+
 Query the server with any SPARQL client, for example:
 
 ```sh

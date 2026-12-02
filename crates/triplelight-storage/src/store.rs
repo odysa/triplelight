@@ -32,6 +32,21 @@
 //! still replay. Damage among those followed by batches is refused like damage before a batch, which is stricter than
 //! before (it used to truncate there); damage among them with nothing after still reads as a torn tail. Bit rot in the
 //! last acknowledged batch looks like a torn tail too and is dropped: telling them apart would need a trailer after it.
+//!
+//! WAL backends: the store owns the record format, the batches, group commit, the fences and compaction's crash order;
+//! a `WalBackend` (`store/wal_backend.rs`) only keeps the bytes. `FileWal`, the default, is `wal.log` as described
+//! above. Compaction resets the backend only after CURRENT names the new base durably, and carries named graphs of a
+//! format that cannot hold them with `reset_with`, which is all-or-nothing.
+//!
+//! WAL off (`NoWal`, or any backend that is not durable; disk bases only): a commit publishes its overlay under
+//! `pending`, the lock that orders commits, and marks it durable at once; it writes nothing, fsyncs nothing and never
+//! takes the WAL lock. The trade: no fsync per commit, and a crash or a close without compaction loses every change
+//! since the last compaction, which is the only thing that persists them. Open still replays an existing log, then
+//! compacts and resets it before accepting a commit: once commits bypass it, a log left behind would no longer be the
+//! whole history since the base, and a crash between a later compaction's CURRENT switch and its reset would replay it
+//! over newer changes. Formats whose bases cannot hold named graphs are refused (their compaction carries the graphs
+//! into the reset log after the switch, and a crash in between recovers from the old log's whole history). Since no
+//! commit fences CURRENT, compaction writes the fences the new base needs (named graphs, RDF 1.2 terms).
 use crate::model::{DatasetChange, GraphScope, GraphTarget, Perm, TermId, TripleBatch};
 use crate::storage::{Dictionary, MemorySnapshot, Snapshot, StorageError};
 use triplelight_rdf::{Term, TermRef, Triple};
@@ -42,6 +57,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
 mod group_commit;
+mod wal_backend;
+pub use wal_backend::{FileWal, NoWal, WalBackend};
+#[cfg(any(test, feature = "wal-conformance"))]
+pub use wal_backend::conformance as wal_conformance;
 pub mod wide_tables;
 mod packed_ids;
 mod named;
@@ -517,6 +536,8 @@ pub struct Store {
     poisoned: std::sync::atomic::AtomicBool,
     /// Opened by `open_read_only`: the directory lock is shared, nothing was written at open, and every write is refused.
     read_only: bool,
+    /// `WalBackend::durable` of `StoreOptions::wal`: if false, commits never write the WAL (module docs).
+    wal_enabled: bool,
     /// Held until the other store state is dropped; the persistent file must never be removed on close.
     _directory_lock: File,
     #[cfg(test)]
@@ -529,7 +550,25 @@ pub struct Store {
 /// `records`: how many records `buf` holds; `leading`: a leader is flushing (`group_commit`).
 struct Pending { latest: Arc<Overlay>, buf: String, seq: u64, records: usize, leading: bool }
 /// `last_batch`: records in the last batch written; `last_sync`: how long its write and fsync took.
-struct Wal { file: File, last_batch: usize, last_sync: std::time::Duration }
+struct Wal { backend: Box<dyn WalBackend>, last_batch: usize, last_sync: std::time::Duration }
+
+/// How `Store::open_with_options` opens a store for writing.
+pub struct StoreOptions {
+    /// Where the write-ahead log lives (`WalBackend`); default `FileWal` (`wal.log`). `NoWal` turns it off: commits
+    /// are not written or fsynced and are lost on a crash or close unless `compact` ran after them (module docs). A
+    /// backend that is not durable needs a format whose bases hold named graphs (the disk base); others are refused
+    /// with `InvalidInput`. Its existing log is replayed, compacted and reset at open.
+    pub wal: Box<dyn WalBackend>,
+}
+impl Default for StoreOptions { fn default() -> Self { StoreOptions { wal: Box::new(FileWal::new()) } } }
+impl std::fmt::Debug for StoreOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("StoreOptions").field("wal", &self.wal.name()).finish() }
+}
+
+/// How messages name the log: its path for `FileWal`, else the backend's name.
+fn wal_label(dir: &Path, backend: &dyn WalBackend) -> String {
+    if backend.name() == "file" { dir.join(wal_backend::WAL_FILE).display().to_string() } else { format!("the {} WAL", backend.name()) }
+}
 
 impl Store {
     /// Opens `dir` with N-Triples bases, creating it from `initial` if it has no base yet; replays the WAL.
@@ -538,7 +577,20 @@ impl Store {
     }
 
     pub fn open_with(dir: impl AsRef<Path>, initial: Option<&Path>, format: Box<dyn BaseFormat>) -> std::io::Result<Self> {
+        Self::open_with_options(dir, initial, format, StoreOptions::default())
+    }
+
+    /// `open_with`, with `options` (where the WAL lives, if anywhere).
+    pub fn open_with_options(dir: impl AsRef<Path>, initial: Option<&Path>, format: Box<dyn BaseFormat>, options: StoreOptions) -> std::io::Result<Self> {
         let dir = dir.as_ref().to_path_buf();
+        let mut backend = options.wal;
+        let durable = backend.durable();
+        // A format whose bases cannot hold named graphs makes compaction carry them into the reset WAL after CURRENT
+        // switches; a crash in between recovers from the old log's whole history, which a non-durable WAL lacks.
+        if !durable && !format.holds_named_graphs() {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!(
+                "the {} WAL is not durable (wal=off), which requires a disk base", backend.name())));
+        }
         // A bare base (what `build-disk` writes: MANIFEST and order files, no CURRENT) is not a store. Opening it as
         // one would write an empty `base-0` and serve no triples, so refuse before touching the directory.
         if dir.join("MANIFEST").is_file() && !dir.join("CURRENT").exists() {
@@ -573,34 +625,45 @@ impl Store {
         }
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
         let mut overlay = Overlay::from_dataset_base(base, named);
-        let wal_path = dir.join("wal.log");
-        let (records, valid_len) = read_wal(&wal_path)?;
+        backend.open(&dir)?;
+        let bytes = backend.replay()?;
+        let (records, valid_len) = parse_wal(&bytes, &wal_label(&dir, &*backend))?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
-        let mut wal = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(&wal_path)?;
-        wal.set_len(valid_len)?; // drop a torn tail
-        wal.sync_all()?;
-        use std::io::Seek;
-        wal.seek(std::io::SeekFrom::End(0))?;
+        // Drop a torn tail before anything is appended. A non-durable backend is never appended to; its whole log is
+        // compacted and reset below.
+        if durable { backend.truncate(valid_len)?; }
+        let stale_log = !durable && !bytes.is_empty();
         let overlay = Arc::new(overlay);
         #[cfg(unix)]
         text_postings::sweep(&dir, generation);
-        Ok(Store {
+        let store = Store {
             dir, format, generation: Mutex::new(generation), fences: Mutex::new(fences),
             current: RwLock::new(overlay.clone()),
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
-            wal: Mutex::new(Wal { file: wal, last_batch: 0, last_sync: std::time::Duration::ZERO }),
+            wal: Mutex::new(Wal { backend, last_batch: 0, last_sync: std::time::Duration::ZERO }),
             durable: std::sync::atomic::AtomicU64::new(0),
             flushed: std::sync::Condvar::new(),
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: false,
+            wal_enabled: durable,
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
             #[cfg(test)]
             timeout_wakes: std::sync::atomic::AtomicU64::new(0),
-        })
+        };
+        if stale_log {
+            // WAL off: the log would stop being the full history since the base once a commit lands, and a crash
+            // between a later compaction's CURRENT switch and its truncation would replay it over a base that already
+            // holds newer changes. So fold it in now, before any commit: right now base + log is the whole state, so
+            // the same crash window here re-applies the log idempotently, as with the WAL on. Compaction returns early
+            // when the log's net effect is nothing; the state is then the base alone, so the log is reset anyway.
+            store.compact()?;
+            store.wal.lock().unwrap().backend.reset()?;
+        }
+        Ok(store)
     }
 
     /// Opens an existing store for reading only: a shared lock on the directory (many readers, or one writer), and nothing
@@ -632,8 +695,6 @@ impl Store {
         // writer cuts off, so this open ignores it and leaves the file as it is.
         let (records, _valid_len) = read_wal(&wal_path)?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
-        // A placeholder: no write path reaches it (`check_poisoned` refuses first).
-        let wal = File::open(&wal_path).or_else(|_| File::open(dir.join("CURRENT")))?;
         let overlay = Arc::new(overlay);
         READ_ONLY_ROOTS.lock().unwrap().push(std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone()));      // registered only once the open succeeded: the Store's Drop removes it
         Ok(Store {
@@ -641,12 +702,14 @@ impl Store {
             current: RwLock::new(overlay.clone()),
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
-            wal: Mutex::new(Wal { file: wal, last_batch: 0, last_sync: std::time::Duration::ZERO }),
+            // Never opened or called: no write path reaches it (`check_poisoned` refuses first).
+            wal: Mutex::new(Wal { backend: Box::new(NoWal::new()), last_batch: 0, last_sync: std::time::Duration::ZERO }),
             durable: std::sync::atomic::AtomicU64::new(0),
             flushed: std::sync::Condvar::new(),
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: true,
+            wal_enabled: true,
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -657,6 +720,9 @@ impl Store {
 
     /// The current read snapshot.
     pub fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().clone() }
+
+    /// Whether commits write a durable WAL (`WalBackend::durable`); if not, only `compact` persists them.
+    pub fn wal_enabled(&self) -> bool { self.wal_enabled }
 
     /// The active base generation and a snapshot of it, read consistently (compaction switches both while holding
     /// the generation lock).
@@ -675,6 +741,7 @@ impl Store {
 
     /// Durably commits a change set; returns once it is fsynced and visible to new readers. Concurrent commits
     /// share one fsync (group commit). No-op changes (inserting a present triple, deleting an absent one) are dropped.
+    /// With the WAL off it returns once the change set is visible, and it is durable only after the next `compact`.
     pub fn commit(&self, changes: &[(Change, Triple)]) -> std::io::Result<usize> {
         self.submit(|_| self.enqueue_triples(changes), &|e| e)
     }
@@ -780,6 +847,16 @@ impl Store {
         let n = match count { Count::Net => rec.len(), Count::Steps => steps };
         // Even a no-op must wait for earlier accepted changes it may have observed.
         if rec.is_empty() { return Ok((p.seq, n)) }
+        if !self.wal_enabled {
+            // WAL off: publish under `pending`, which orders commits, and mark the record durable at once, so
+            // `flush_until` returns without the WAL lock. Nothing reaches the log, so nothing needs a fence (`compact`).
+            let next = Arc::new(next);
+            p.latest = next.clone();
+            p.seq += 1;
+            *self.current.write().unwrap() = next;
+            self.durable.store(p.seq, std::sync::atomic::Ordering::SeqCst);
+            return Ok((p.seq, n))
+        }
         // Lock order: `append` takes `fences` then `generation`, `compact` takes `generation` then `fences`. Both hold
         // `pending` first, which serializes them, so the two orders never run at once.
         let mut fences = self.fences.lock().unwrap();
@@ -812,7 +889,13 @@ impl Store {
         let mut w = self.wal.lock().unwrap();
         let mut p = self.pending.lock().unwrap(); // no new commits while we switch
         let cur = p.latest.clone();
-        if cur.matches_base() { return Ok(()) }
+        if cur.matches_base() {
+            // Nothing to fold into a new base, but the log may still hold records whose net effect is already in the
+            // base: a compaction that failed after CURRENT switched leaves the whole old log behind, and it replays
+            // to the base. CURRENT names that base durably, so emptying the log now loses nothing; otherwise it
+            // would only ever shrink at the next real change.
+            return w.backend.reset();
+        }
         let mut generation = self.generation.lock().unwrap();
         let next = *generation + 1;
         let new_dir = self.dir.join(format!("base-{next}"));
@@ -825,46 +908,45 @@ impl Store {
         // Open (and so validate) the new base before committing to it: if this fails, CURRENT, the WAL and the
         // in-memory state all still describe the old base.
         let (base, named) = self.format.open_dataset(&new_dir)?;
-        let fences = *self.fences.lock().unwrap();
+        let mut fences = *self.fences.lock().unwrap();
+        if !self.wal_enabled {
+            // No commit fenced CURRENT (`append`), so the fences come from what the new base and the record carried
+            // below hold, as a WAL-on store would have them by now.
+            fences.dataset |= cur.has_named_graphs();
+            #[cfg(feature = "rdf-12")]
+            { fences.rdf12 |= cur.has_rdf12_terms(); }
+        }
         let mut fresh = Overlay::from_dataset_base(base, named);
         if cur.has_named_graphs() && !into_base {
-            // Bases do not hold named graphs yet, so they move into the new WAL as its first record. That WAL is
-            // durable before CURRENT switches; a crash before the rename leaves the old WAL, whose full history
-            // re-applies idempotently on the new base.
+            // Bases do not hold named graphs yet, so they move into the new WAL as its only record (`reset_with`, after
+            // CURRENT is durable, all-or-nothing). A crash before it completes leaves the old WAL, whose full history
+            // re-applies idempotently on the new base. Only durable backends get here (`open_with_options`).
             let carried = cur.named_graph_changes()?;
             let (moved, _, rec) = fresh.apply_dataset(&carried, true)?;
             let mut buf = String::new();
             push_record(&mut buf, &rec);
-            let tmp = self.dir.join("wal.log.tmp");
-            // This handle (positioned at its end) becomes the live WAL: after the rename it is `wal.log`.
-            let mut f = File::create(&tmp)?;
-            f.write_all(&if fences.walcrc { batch(&buf) } else { buf.into_bytes() })?;
-            f.sync_all()?;
-            fault::hit("compact-after-wal-tmp")?;
+            let first = if fences.walcrc { batch(&buf) } else { buf.into_bytes() };
             self.publish(|| {
                 set_current(&self.dir, next, fences)?;
-                std::fs::rename(&tmp, self.dir.join("wal.log"))?;
-                self.fail_point("after-wal-rename")?;
-                sync_dir(&self.dir)
+                w.backend.reset_with(&first)?;
+                self.injected("after-wal-rename")
             })?;
-            w.file = f;
             fresh = moved;
         } else {
             self.publish(|| {
                 set_current(&self.dir, next, fences)?;
                 self.fail_point("after-current")?;
                 // The new base is durable and current; only now drop the log.
-                w.file.set_len(0)?;
-                w.file.sync_all()?;
-                fault::hit("compact-after-truncate")?;
-                use std::io::Seek;
-                w.file.seek(std::io::SeekFrom::Start(0)).map(|_| ())
+                w.backend.reset()
             })?;
         }
         let fresh = Arc::new(fresh);
         p.latest = fresh.clone();
         *self.current.write().unwrap() = fresh;
         *generation = next;
+        // With the WAL on this stores the value read above unchanged: only `append` changes fences then, and it holds
+        // `pending`, which this holds too. With it off it records the fences just written to CURRENT.
+        *self.fences.lock().unwrap() = fences;
         #[cfg(unix)]
         text_postings::sweep(&self.dir, next);
         Ok(())
@@ -880,9 +962,17 @@ impl Store {
     /// Test-only fault injection: fails at the named point when a test armed it.
     #[cfg(test)]
     fn fail_point(&self, point: &str) -> std::io::Result<()> {
-        if *self.fail_at.lock().unwrap() == Some(point.to_string()) { return Err(std::io::Error::other(format!("injected failure at {point}"))) }
+        self.injected(point)?;
         fault::hit(point)
     }
+    /// `fail_point` without `fault::hit`, for a point whose fault is hit inside a WAL backend (`FileWal`).
+    #[cfg(test)]
+    fn injected(&self, point: &str) -> std::io::Result<()> {
+        if *self.fail_at.lock().unwrap() == Some(point.to_string()) { return Err(std::io::Error::other(format!("injected failure at {point}"))) }
+        Ok(())
+    }
+    #[cfg(not(test))]
+    fn injected(&self, _point: &str) -> std::io::Result<()> { Ok(()) }
     #[cfg(not(test))]
     fn fail_point(&self, _point: &str) -> std::io::Result<()> { Ok(()) }
 }
@@ -928,6 +1018,15 @@ fn set_current(dir: &Path, n: u64, fences: Fences) -> std::io::Result<()> {
 }
 
 fn sync_dir(dir: &Path) -> std::io::Result<()> { File::open(dir)?.sync_all() }
+
+/// Empties the file at `path` and syncs it; nothing to do if there is none.
+fn empty_if_present(path: &Path) -> std::io::Result<()> {
+    match OpenOptions::new().write(true).open(path) {
+        Ok(f) => { f.set_len(0)?; f.sync_all() }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
 
 /// Refuses a term whose N-Triples text (what the WAL writes and a base stores) is longer than a base can hold.
 /// Without this, the commit would be acknowledged, but no compaction could ever write the store's next base.
@@ -1096,6 +1195,11 @@ fn read_wal(path: &Path) -> std::io::Result<(Vec<Vec<DatasetChange>>, u64)> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), 0)),
         Err(e) => return Err(e),
     };
+    parse_wal(&bytes, &path.display().to_string())
+}
+
+/// `read_wal` on the bytes a `WalBackend` replayed; `label` names the log in errors.
+fn parse_wal(bytes: &[u8], label: &str) -> std::io::Result<(Vec<Vec<DatasetChange>>, u64)> {
     let (mut records, mut cur, mut pos, mut valid, mut batched) = (Vec::new(), Vec::new(), 0usize, 0usize, false);
     while pos < bytes.len() {
         if bytes[pos..].starts_with(b"B ") {
@@ -1122,7 +1226,7 @@ fn read_wal(path: &Path) -> std::io::Result<(Vec<Vec<DatasetChange>>, u64)> {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
             "{} is damaged at byte {valid}: a valid batch follows at byte {}, so this is not a torn tail; nothing was \
              truncated (restore from a backup, or move the WAL aside to open the store without these changes)",
-            path.display(), valid + i)));
+            label, valid + i)));
     }
     Ok((records, valid as u64))
 }
@@ -1959,6 +2063,209 @@ mod dataset_wal_tests {
                 assert_eq!(parse_current(text).unwrap_err().kind(), std::io::ErrorKind::Unsupported);
             }
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod wal_off_tests {
+    //! `NoWal` (disk bases only): commits are published without writing the WAL; only
+    //! compaction persists them.
+    use super::*;
+    use super::dataset_wal_tests::state;
+    use super::fault::{self, Mode};
+    use triplelight_rdf::{Literal, NamedNode};
+
+    fn iri(s: &str) -> NamedNode { NamedNode::new(format!("http://ex/{s}")).unwrap() }
+    fn t(k: u64) -> Triple { Triple::new(iri(&format!("s{k}")), iri("p"), Literal::new_simple_literal(k.to_string())) }
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("rdf-wal-off-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+    fn try_open(d: &Path, wal: bool) -> std::io::Result<Store> {
+        let wal: Box<dyn WalBackend> = if wal { Box::new(FileWal::new()) } else { Box::new(NoWal::new()) };
+        Store::open_with_options(d, None, Box::new(crate::DiskBase { workers: 1 }), StoreOptions { wal })
+    }
+    fn open(d: &Path, wal: bool) -> Store { try_open(d, wal).unwrap() }
+    fn wal_bytes(d: &Path) -> Vec<u8> { std::fs::read(d.join("wal.log")).unwrap_or_default() }
+    fn current(d: &Path) -> String { std::fs::read_to_string(d.join("CURRENT")).unwrap() }
+    fn triples(store: &Store) -> u64 { store.snapshot().count(Perm::Spo, &[]).unwrap() }
+    fn insert(k: u64) -> [(Change, Triple); 1] { [(Change::Insert, t(k))] }
+
+    /// N-Triples bases cannot hold named graphs, so compaction would carry them through a new WAL: refused.
+    #[test]
+    fn a_format_without_named_graphs_is_refused() {
+        let d = dir("refused");
+        let err = Store::open_with_options(&d, None, Box::new(NTriplesBase { workers: 1 }), StoreOptions { wal: Box::new(NoWal::new()) }).err().expect("refused");
+        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
+        assert!(err.to_string().contains("requires a disk base"), "{err}");
+        assert!(!d.exists(), "refused before touching the directory");
+    }
+
+    #[test]
+    fn commits_are_visible_and_the_wal_does_not_grow() {
+        let d = dir("visible");
+        let store = open(&d, false);
+        assert!(!store.wal_enabled());
+        let fences = current(&d);
+        for k in 0..5 { assert_eq!(store.commit(&insert(k)).unwrap(), 1); }
+        assert_eq!(store.commit(&insert(0)).unwrap(), 0, "a no-op still returns");
+        store.commit_dataset(&[DatasetChange::Quad(GraphTarget::Named(iri("g")), Change::Insert, t(9))]).unwrap();
+        assert_eq!(triples(&store), 5);
+        assert!(store.snapshot().has_named_graphs());
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "nothing reached the WAL");
+        assert_eq!(current(&d), fences, "and no commit fenced CURRENT");
+        drop(store);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn compaction_persists_what_the_wal_did_not() {
+        let d = dir("compact");
+        let store = open(&d, false);
+        store.commit(&[(Change::Insert, t(0)), (Change::Insert, t(1))]).unwrap();
+        store.commit(&[(Change::Delete, t(0))]).unwrap();
+        store.compact().unwrap();
+        let want = state(&store.snapshot());
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
+        drop(store);
+        let reopened = open(&d, true);
+        assert_eq!(state(&reopened.snapshot()), want);
+        assert_eq!(triples(&reopened), 1);
+        drop(reopened);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// The trade, documented: a change made with the WAL off and never compacted is gone after a close.
+    #[test]
+    fn uncompacted_changes_are_lost_on_close() {
+        let d = dir("lost");
+        let store = open(&d, false);
+        store.commit(&insert(0)).unwrap();
+        store.compact().unwrap();
+        store.commit(&insert(1)).unwrap();
+        assert_eq!(triples(&store), 2);
+        drop(store);
+        let reopened = open(&d, true);
+        assert_eq!(triples(&reopened), 1, "only the compacted change survives");
+        assert_eq!(reopened.snapshot().lookup(&iri("s1").into()).unwrap(), None);
+        drop(reopened);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Records written with the WAL on replay when the store is reopened with it off, and open folds them into a new
+    /// base and empties the log (a torn tail too) before any commit.
+    #[test]
+    fn an_existing_wal_replays_and_is_compacted_at_open() {
+        let d = dir("replay");
+        let store = open(&d, true);
+        store.commit(&insert(0)).unwrap();
+        store.commit(&insert(1)).unwrap();
+        drop(store);
+        let mut wal = wal_bytes(&d);
+        assert!(!wal.is_empty());
+        wal.extend_from_slice(b"B 99 0000000000000000\n+ <http://ex/torn>"); // a torn last batch
+        std::fs::write(d.join("wal.log"), &wal).unwrap();
+        let store = open(&d, false);
+        assert_eq!(triples(&store), 2, "the log replays");
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "and is emptied at open");
+        assert!(current(&d).trim().ends_with("base-1"), "into a new base: {}", current(&d));
+        store.commit(&insert(2)).unwrap();
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "a commit writes nothing");
+        store.compact().unwrap();
+        drop(store);
+        assert_eq!(triples(&open(&d, true)), 3);
+        // A log whose records cancel out: compaction has nothing to do, and the log is emptied all the same.
+        drop(open(&d, true));
+        std::fs::write(d.join("wal.log"), b"+ <http://ex/a> <http://ex/p> <http://ex/o> .\nC\n- <http://ex/a> <http://ex/p> <http://ex/o> .\nC\n").unwrap();
+        let store = open(&d, false);
+        assert_eq!(triples(&store), 3);
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
+        drop(store);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Crash windows between a compaction's CURRENT switch and its log truncation, injected with the fault points:
+    /// first in the compaction open runs over a log written with the WAL on, then in a later compaction after a
+    /// WAL-off commit. Reopening must never replay the old log over the newer base.
+    #[test]
+    fn a_crash_after_the_switch_never_replays_a_stale_log() {
+        let d = dir("crash");
+        let store = open(&d, true);
+        store.commit(&[(Change::Insert, t(0)), (Change::Insert, t(1))]).unwrap();
+        drop(store);
+        let old_wal = wal_bytes(&d);
+        // The compaction at open fails right after CURRENT switched, as a crash there would leave it.
+        fault::arm("after-current", Mode::NoSpace);
+        let failed = try_open(&d, false);
+        fault::disarm();
+        assert!(failed.is_err(), "the injected failure reaches open");
+        drop(failed);
+        assert!(current(&d).trim().ends_with("base-1"), "CURRENT switched: {}", current(&d));
+        assert_eq!(wal_bytes(&d), old_wal, "the log was not emptied");
+        // Base + log was the whole state, so the log re-applies idempotently; open compacts it away again.
+        let store = open(&d, false);
+        assert_eq!(triples(&store), 2);
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
+        // Now a WAL-off change the old log would undo, then the same window in an ordinary compaction.
+        store.commit(&[(Change::Delete, t(0))]).unwrap();
+        *store.fail_at.lock().unwrap() = Some("after-current".to_string());
+        assert!(store.compact().is_err());
+        drop(store);
+        for wal in [true, false] {
+            let reopened = open(&d, wal);
+            assert_eq!(triples(&reopened), 1, "wal={wal}: the deletion holds");
+            assert_eq!(reopened.snapshot().lookup(&iri("s0").into()).unwrap(), None, "wal={wal}: no stale replay of the insert");
+        }
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Mirrors the group-commit writers of `fault_tests::child_process`: concurrent commits all return, with a
+    /// compaction running among them, and no waiter sleeps to the safety timeout.
+    #[test]
+    fn concurrent_commits_all_return() {
+        let d = dir("concurrent");
+        let store = open(&d, false);
+        std::thread::scope(|scope| {
+            for writer in 0..8u64 {
+                let store = &store;
+                scope.spawn(move || for i in 0..200 {
+                    store.commit_dataset(&[DatasetChange::Quad(GraphTarget::Default, Change::Insert, t(writer * 1_000_000 + i))]).unwrap();
+                });
+            }
+            let store = &store;
+            scope.spawn(move || for _ in 0..3 { store.compact().unwrap() });
+        });
+        assert_eq!(triples(&store), 8 * 200);
+        assert_eq!(store.timeout_wakes.load(std::sync::atomic::Ordering::SeqCst), 0);
+        store.compact().unwrap();
+        drop(store);
+        assert_eq!(triples(&open(&d, true)), 8 * 200);
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// No commit fenced CURRENT, so compaction writes the fences itself: named graphs (held in the disk base) and
+    /// RDF 1.2 terms survive a reopen.
+    #[test]
+    fn compaction_writes_the_fences_no_commit_did() {
+        let d = dir("fences");
+        let store = open(&d, false);
+        store.commit_dataset(&[DatasetChange::Quad(GraphTarget::Named(iri("g")), Change::Insert, t(1)),
+                               DatasetChange::Create { graph: iri("empty"), silent: false }]).unwrap();
+        #[cfg(feature = "rdf-12")]
+        store.commit(&[(Change::Insert, Triple::new(iri("s"), iri("p"), Term::Triple(Box::new(t(2)))))]).unwrap();
+        assert!(!current(&d).contains("dataset-1 "), "no commit fenced CURRENT");
+        store.compact().unwrap();
+        assert!(current(&d).contains("dataset-1 "), "{}", current(&d));
+        #[cfg(feature = "rdf-12")]
+        assert!(current(&d).contains("rdf12-1 "), "{}", current(&d));
+        assert_eq!(wal_bytes(&d), Vec::<u8>::new(), "the graphs went into the base");
+        let want = state(&store.snapshot());
+        assert_eq!(want.1.len(), 2);
+        drop(store);
+        for wal in [true, false] { assert_eq!(state(&open(&d, wal).snapshot()), want, "reopened with wal={wal}") }
+        std::fs::remove_dir_all(d).unwrap();
     }
 }
 

@@ -1,8 +1,7 @@
 //! Group commit (#105): how a commit's record becomes durable. Whoever takes the WAL lock leads: it writes and fsyncs
 //! every pending record as one batch. The others wait for `Store::durable` to reach their record on `flushed`, not
 //! on the WAL lock.
-use super::{batch, fault, Arc, Overlay, Store, Wal};
-use std::io::Write;
+use super::{batch, fault, wal_label, Arc, Overlay, Store, Wal};
 
 impl Store {
     /// Makes everything up to `seq` durable and visible (group commit, #105). Whoever takes the WAL lock is the
@@ -78,16 +77,16 @@ impl Store {
         let started = std::time::Instant::now();
         let batch = batch(&buf);
         let written = fault::hit("wal-before-write")
-            .and_then(|_| w.file.write_all(&batch))
+            .and_then(|_| w.backend.append(&batch))
             .and_then(|_| fault::hit("wal-after-write"))
-            .and_then(|_| w.file.sync_data())
+            .and_then(|_| w.backend.sync())
             .and_then(|_| fault::hit("wal-after-sync"));
         if let Err(e) = written {
             // `end_leading` wakes the waiters; they see the poison and fail too.
             self.poisoned.store(true, std::sync::atomic::Ordering::SeqCst);
             return Err(std::io::Error::new(e.kind(), format!(
                 "appending to {} failed: {e}; the update is not acknowledged and may or may not be durable, and the \
-                 store refuses writes until it is reopened", self.dir.join("wal.log").display())));
+                 store refuses writes until it is reopened", wal_label(&self.dir, &*w.backend))));
         }
         (w.last_batch, w.last_sync) = (records, started.elapsed());
         self.publish_durable(upto, overlay);
