@@ -240,7 +240,13 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
     }
     if let Some(t) = derived {
         let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-        eprintln!("derived_trace ms={:.3} {} query={head:?}", t.elapsed().as_secs_f64() * 1e3, triplelight::storage::derived_trace::take());
+        // #167: the base's object memo (`Snapshot::object_memo`) lives as long as the base with no bound, so its size
+        // is logged per query beside RSS: entries, and the IDs they hold (8 bytes each).
+        let (keys, ids) = snap.object_memo().map_or((0, 0), |m| {
+            let m = m.0.lock().unwrap();
+            (m.len(), m.values().flatten().map(|v| v.len()).sum::<usize>())
+        });
+        eprintln!("derived_trace ms={:.3} {} object_memo_keys={keys} object_memo_ids={ids} query={head:?}", t.elapsed().as_secs_f64() * 1e3, triplelight::storage::derived_trace::take());
     }
     response
 }
