@@ -151,6 +151,9 @@ pub(super) struct Builder {
     index_workers: usize,
     /// The orders `finish` writes (bits of `Perm::ALL` positions), from `KEPT_ORDERS` at construction.
     orders: u8,
+    /// Enabled only when the output manifest declares typed IDs. Legacy builds
+    /// must keep their dictionary IDs even for eligible dates.
+    typed_ids: bool,
     /// Deduplicating parse (task #91): per shard, the file of triples as local term IDs, its count of local IDs and its
     /// triple count. When set, the term sort holds each shard's distinct terms, not every occurrence, and `finish` maps
     /// the rows to global IDs by array lookup instead of sorting one record per occurrence.
@@ -202,6 +205,7 @@ impl Builder {
             graph_names: 0,
             index_workers: 1,
             orders: kept_orders_setting(),
+            typed_ids: false,
             dedup_rows: None,
         })
     }
@@ -294,27 +298,31 @@ impl Builder {
             }
             let text = &r[..r.len() - 10];
             if current.0 == 0 || previous != text {
-                let term: Term = std::str::from_utf8(text)
-                    .map_err(|_| bad("invalid UTF-8 term"))?
-                    .parse()
-                    .map_err(|_| bad("invalid RDF term"))?;
-                if unique >= (1u64 << 60) {
-                    return Err(bad("too many RDF terms"));
-                }
-                #[cfg(feature = "rdf-12")]
-                if matches!(&term, Term::Triple(_)) || matches!(&term, Term::Literal(l) if l.direction().is_some()) { rdf12 = true }
-                let kind = match term {
-                    Term::NamedNode(_) => crate::model::id_tag::IRI,
-                    Term::BlankNode(_) => crate::model::id_tag::BLANK_NODE,
-                    Term::Literal(_) => crate::model::id_tag::LITERAL,
+                if let Some(id) = self.typed_ids.then(|| crate::typed_term::inline_typed_bytes(text)).flatten() {
+                    current = id;
+                } else {
+                    let term: Term = std::str::from_utf8(text)
+                        .map_err(|_| bad("invalid UTF-8 term"))?
+                        .parse()
+                        .map_err(|_| bad("invalid RDF term"))?;
+                    if unique >= (1u64 << 60) {
+                        return Err(bad("too many RDF terms"));
+                    }
                     #[cfg(feature = "rdf-12")]
-                    Term::Triple(_) => crate::model::id_tag::TRIPLE_TERM,
-                };
-                current = TermId((kind << 60) | unique);
-                unique += 1;
-                dict.write_all(&current.0.to_le_bytes())?;
-                dict.write_all(&(text.len() as u64).to_le_bytes())?;
-                dict.write_all(text)?;
+                    if matches!(&term, Term::Triple(_)) || matches!(&term, Term::Literal(l) if l.direction().is_some()) { rdf12 = true }
+                    let kind = match term {
+                        Term::NamedNode(_) => crate::model::id_tag::IRI,
+                        Term::BlankNode(_) => crate::model::id_tag::BLANK_NODE,
+                        Term::Literal(_) => crate::model::id_tag::LITERAL,
+                        #[cfg(feature = "rdf-12")]
+                        Term::Triple(_) => crate::model::id_tag::TRIPLE_TERM,
+                    };
+                    current = TermId((kind << 60) | unique);
+                    unique += 1;
+                    dict.write_all(&current.0.to_le_bytes())?;
+                    dict.write_all(&(text.len() as u64).to_le_bytes())?;
+                    dict.write_all(text)?;
+                }
                 previous.clear();
                 previous.extend_from_slice(text);
             }
