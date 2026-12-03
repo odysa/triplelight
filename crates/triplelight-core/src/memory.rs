@@ -98,6 +98,18 @@ impl MemoryManager {
         Ok(Reservation { mm: Arc::clone(self), pool, bytes })
     }
 
+    /// Holds memory a store cannot open without (index and dictionary directories) in `Pool::Resident`, for as long
+    /// as the returned guard lives. Always succeeds: the caches give back what they can, and the rest is counted even
+    /// over the limit, so `free()` and `cache_room()` shrink by exactly these bytes and the caches fit around them.
+    pub fn hold_resident(self: &Arc<Self>, bytes: usize) -> Reservation {
+        if !self.claim(Pool::Resident, bytes) {
+            self.evict((self.total() + bytes).saturating_sub(self.limit));
+            self.used[slot(Pool::Resident)].fetch_add(bytes, Ordering::AcqRel);
+            self.total.fetch_add(bytes, Ordering::AcqRel);
+        }
+        Reservation { mm: Arc::clone(self), pool: Pool::Resident, bytes }
+    }
+
     /// Reserves `bytes` only if they are free now: never evicts a cache entry. For speculative work (L3b read-ahead)
     /// that should fall back to the demand path under pressure rather than displace blocks a scan may still use.
     pub fn try_reserve(self: &Arc<Self>, pool: Pool, bytes: usize) -> Option<Reservation> {
@@ -286,5 +298,24 @@ mod tests {
         assert_eq!(mm.cache_room(), 50, "what the other pools leave");
         assert!(mm.charge_cache(50).is_ok());
         assert!(mm.charge_cache(1).is_err(), "the cap holds for caches too");
+    }
+
+    #[test]
+    fn resident_holds_always_succeed_and_shrink_the_cache() {
+        let mm = MemoryManager::new(1000);
+        let cache = Arc::new(FakeCache { mm: Arc::clone(&mm), held: AtomicUsize::new(0) });
+        mm.charge_cache(800).unwrap();
+        cache.held.store(800, Ordering::Release);
+        let e: Arc<dyn Evictable> = cache.clone();
+        mm.register(&e);
+        // 400 resident bytes take 200 back from the cache.
+        let dirs = mm.hold_resident(400);
+        assert_eq!((cache.held(), mm.used(Pool::Resident), mm.total()), (600, 400, 1000));
+        // Past what the cache can give (floor 100), the hold still succeeds and is counted over the limit.
+        let more = mm.hold_resident(700);
+        assert_eq!((cache.held(), mm.total()), (100, 1200));
+        assert_eq!((mm.free(), mm.cache_room()), (0, 100), "nothing new is admitted while over");
+        drop((dirs, more));
+        assert_eq!((mm.used(Pool::Resident), mm.total()), (0, 100));
     }
 }
