@@ -229,6 +229,9 @@ pub struct DiskSnapshot {
     triple_terms: Option<DiskIndex<4>>,
     /// The memory budget (L3) the index caches charge; scans reserve read-ahead buffers from it.
     memory: std::sync::Arc<crate::memory_manager::MemoryManager>,
+    /// The resident directory bytes (index files and dictionary), held in `memory` for this base's whole life
+    /// (#177/L3); released when the snapshot drops. `None` only while `open` is still building the snapshot.
+    resident: Option<crate::memory_manager::Reservation>,
 }
 /// File name of the triple-term parts table of an `RDFSNAP7` base.
 use super::base_format::TRIPLE_TERMS_FILE;
@@ -429,8 +432,34 @@ impl DiskSnapshot {
             rdf12: version == 7,
             triple_terms,
             memory,
-        })
+            resident: None,
+        }.hold_directories())
     }
+    /// Holds the base's resident directory bytes in its memory budget (always succeeds: the caches shrink around
+    /// them), and warns once when they pass limit/8, where the L2 design switches to a two-level directory.
+    fn hold_directories(mut self) -> Self {
+        let (index, dictionary) = self.directory_bytes();
+        let held = index + dictionary;
+        if self.resident_over_threshold() {
+            eprintln!(
+                "warning: resident directories {held} bytes (index {index}, dictionary {dictionary}) exceed limit/8 of the \
+                 memory budget ({} bytes): two-level directory threshold crossed",
+                self.memory.limit()
+            );
+        }
+        self.resident = Some(self.memory.hold_resident(held));
+        self
+    }
+    /// Whether this base's resident directory bytes exceed limit/8 of its memory budget (the two-level directory
+    /// threshold of the L2 design), for gate runs to record.
+    pub fn resident_over_threshold(&self) -> bool {
+        let (index, dictionary) = self.directory_bytes();
+        exceeds_two_level_threshold(index + dictionary, self.memory.limit())
+    }
+}
+/// The L2 design's two-level directory threshold: resident directory bytes above limit/8 of the memory budget.
+fn exceeds_two_level_threshold(bytes: usize, limit: usize) -> bool { bytes.saturating_mul(8) > limit }
+impl DiskSnapshot {
     /// The memory budget (L3) this base's index caches charge: a scan takes its read-ahead buffers from it with
     /// `try_reserve(Pool::Pipeline, ..)`, which the caches then leave free, and never displaces a cached block.
     pub fn memory(&self) -> &std::sync::Arc<crate::memory_manager::MemoryManager> { &self.memory }
@@ -927,6 +956,29 @@ pub(super) fn adaptive(dir: &Path, source: Option<&Path>, workers: usize) -> io:
 mod tests {
     use super::*;
     use triplelight_rdf::{Literal, NamedNode, Triple};
+    /// #177/L3: an open base holds its resident directory bytes in its memory budget for its whole life, and the
+    /// two-level directory threshold is limit/8.
+    #[test]
+    fn open_holds_the_resident_directories_in_the_memory_budget() {
+        assert!(!exceeds_two_level_threshold(100, 800));
+        assert!(exceeds_two_level_threshold(101, 800));
+        assert!(exceeds_two_level_threshold(usize::MAX, 800), "no overflow");
+        use crate::store::Overlay;
+        let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+        let dir = std::env::temp_dir().join(format!("rdf-resident-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir(&dir).unwrap();
+        let triples: Vec<Triple> = (0..2000).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 97)))).collect();
+        let src = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+        crate::external_build::from_dataset_keeping(&dir.join("base"), &src, REQUIRED_ORDERS).unwrap();
+        let snap = DiskSnapshot::open(dir.join("base")).unwrap();
+        let (index, dictionary) = snap.directory_bytes();
+        assert!(index > 0 && dictionary > 0, "{index} {dictionary}");
+        assert!(snap.memory().total() >= index + dictionary, "held: total {} < {}", snap.memory().total(), index + dictionary);
+        assert_eq!(snap.resident_over_threshold(), exceeds_two_level_threshold(index + dictionary, snap.memory().limit()));
+        drop(snap);
+        fs::remove_dir_all(&dir).unwrap();
+    }
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
     /// bases alike, whatever this process's build setting.
     /// L3 step 1: an index file's cache charges the base's memory manager, so bytes it grants elsewhere (a scan's
