@@ -24,6 +24,31 @@ const FREE_POS: u8 = 0xff;
 const _: () = assert!(MAX_TERM == 16 * 1024 * 1024, "the base limit is oxttl's 16 MiB token limit");
 /// Longest record of the term sort: the term text plus its flag and ID bytes.
 const TERM_SORT_RECORD_MAX: usize = MAX_TERM + 10;
+/// Kind tag of a canonical term text (the bytes a shard wrote after parsing and re-serializing the term), and whether
+/// it is an RDF 1.2 term (a triple term or a directional literal). One byte test per term instead of a full parse:
+/// `<<` opens a triple term, `<` an IRI, `_:` a blank node and `"` a literal; a directional literal ends in
+/// `"@language--direction`.
+fn classify_term_bytes(text: &[u8]) -> io::Result<(u64, bool)> {
+    use crate::model::id_tag;
+    match text {
+        [b'<', b'<', ..] => {
+            #[cfg(feature = "rdf-12")]
+            return Ok((id_tag::TRIPLE_TERM, true));
+            #[cfg(not(feature = "rdf-12"))]
+            return Err(bad("invalid RDF term"));
+        }
+        [b'<', ..] => Ok((id_tag::IRI, false)),
+        [b'_', b':', ..] => Ok((id_tag::BLANK_NODE, false)),
+        [b'"', ..] => {
+            let directional = text.iter().rposition(|&b| b == b'"').is_some_and(|q| {
+                let tail = &text[q + 1..];
+                tail.first() == Some(&b'@') && tail.windows(2).any(|w| w == b"--")
+            });
+            Ok((id_tag::LITERAL, directional))
+        }
+        _ => Err(bad("invalid RDF term")),
+    }
+}
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 static BUILD_BUDGET_MB: AtomicUsize = AtomicUsize::new(0);
 static FORCE_EXTERNAL: AtomicBool = AtomicBool::new(false);
@@ -84,23 +109,25 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
 fn build_permutation(dir: &Path, raw: &Path, triples: u64, name: &str, perm: Perm, run_budget: usize) -> io::Result<[u8; 32]> {
     // Triple rows are (s, p, o); the key is the order's permutation of them.
     let order = perm.order();
-    build_index::<3, 24>(dir, raw, triples, name, Some(perm), run_budget, &|row: &[u8], key: &mut [u8; 24]| {
+    build_index::<3, 24, _>(dir, raw, triples, name, Some(perm), run_budget, &|row: &[u8], key: &mut [u8; 24]| {
         for (k, i) in order.into_iter().enumerate() { key[k * 8..k * 8 + 8].copy_from_slice(&row[i * 8..i * 8 + 8]) }
     })
 }
 /// One graph-first quad order (task #36): raw rows are (g, s, p, o) and the key is g followed by the triple order.
 fn build_quad_permutation(dir: &Path, raw: &Path, quads: u64, name: &str, perm: Perm, run_budget: usize) -> io::Result<[u8; 32]> {
     let order = perm.order();
-    build_index::<4, 32>(dir, raw, quads, name, None, run_budget, &|row: &[u8], key: &mut [u8; 32]| {
+    build_index::<4, 32, _>(dir, raw, quads, name, None, run_budget, &|row: &[u8], key: &mut [u8; 32]| {
         key[..8].copy_from_slice(&row[..8]);
         for (k, i) in order.into_iter().enumerate() { key[8 + k * 8..16 + k * 8].copy_from_slice(&row[8 + i * 8..16 + i * 8]) }
     })
 }
 /// Sorts `count` raw rows of `N` big-endian IDs (`W` = `8 * N` bytes) by `key_of`, drops duplicates and writes them
 /// as index `name` (of triple order `order`, which picks the generation-7 block layouts).
-fn build_index<const N: usize, const W: usize>(dir: &Path, raw: &Path, count: u64, name: &str, order: Option<Perm>, run_budget: usize, key_of: &(dyn Fn(&[u8], &mut [u8; W]) + Sync)) -> io::Result<[u8; 32]>
+/// Generic over the key function (task #176), so the per-row key copy inlines instead of an indirect call per row.
+fn build_index<const N: usize, const W: usize, K>(dir: &Path, raw: &Path, count: u64, name: &str, order: Option<Perm>, run_budget: usize, key_of: &K) -> io::Result<[u8; 32]>
 where
     super::disk_index::Width<N>: super::disk_index::SupportedWidth<N>,
+    K: Fn(&[u8], &mut [u8; W]) + Sync + ?Sized,
 {
     const { assert!(W == 8 * N) };
     let mut sorter = FixedSort::<W>::new(dir, run_budget)?;
@@ -113,14 +140,17 @@ where
         sorter.push(key)?;
     }
     let sorted = sorter.finish()?;
+    trace(&format!("index {name}: sorted"));
     let mut reader = UniqueRows::<N, W>::open(&sorted)?;
     let mut unique = 0u64;
     while reader.next().transpose()?.is_some() { unique += 1; }
+    trace(&format!("index {name}: counted"));
     let rows = UniqueRows::<N, W>::open(&sorted)?;
     let path = dir.join(name);
     let mut output = BufWriter::new(OpenOptions::new().write(true).create_new(true).open(&path)?);
     super::disk_index::write_index_order(&mut output, unique, rows, order)?;
     output.flush()?; output.get_ref().sync_all()?; drop(output);
+    trace(&format!("index {name}: written"));
     Ok(DiskIndex::<N>::open(path)?.identity())
 }
 // Test-only failure injection: `checkpoint(n)` fails when the test selected phase `n`. Compiled out in normal builds.
@@ -136,6 +166,16 @@ fn checkpoint(n: usize) -> io::Result<()> {
 #[cfg(not(test))]
 #[inline(always)]
 fn checkpoint(_n: usize) -> io::Result<()> { Ok(()) }
+
+/// Phase trace for build profiling (task #176): with `TRIPLELIGHT_BUILD_TRACE` set, each call prints the seconds since
+/// the first call and the phase name to stderr. Off by default; it changes no output file.
+fn trace(phase: &str) {
+    use std::{sync::OnceLock, time::Instant};
+    static START: OnceLock<Option<Instant>> = OnceLock::new();
+    if let Some(start) = START.get_or_init(|| std::env::var_os("TRIPLELIGHT_BUILD_TRACE").map(|_| Instant::now())) {
+        eprintln!("[build-trace] {:>10.3}s {phase}", start.elapsed().as_secs_f64());
+    }
+}
 
 fn bad(s: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, s)
@@ -270,7 +310,9 @@ impl Builder {
     }
     fn finish(mut self, dir: &Path) -> io::Result<()> {
         // The last merge is not written out: records stream straight from the runs into the dictionary pass.
+        trace("finish: start");
         let mut stream = self.terms.finish_stream()?;
+        trace("finish: term runs merged to stream");
         let mut mapping = FixedSort::<17>::new(dir, MEMORY)?;
         let mut dict = BufWriter::new(
             OpenOptions::new()
@@ -294,22 +336,28 @@ impl Builder {
             }
             let text = &r[..r.len() - 10];
             if current.0 == 0 || previous != text {
-                let term: Term = std::str::from_utf8(text)
-                    .map_err(|_| bad("invalid UTF-8 term"))?
-                    .parse()
-                    .map_err(|_| bad("invalid RDF term"))?;
                 if unique >= (1u64 << 60) {
                     return Err(bad("too many RDF terms"));
                 }
+                // The kind comes from the first bytes: every term in a run was parsed and re-serialized when its
+                // shard was written, so the text is canonical and a full `Term` parse here only recovered the kind.
+                let (kind, is_rdf12) = classify_term_bytes(text)?;
                 #[cfg(feature = "rdf-12")]
-                if matches!(&term, Term::Triple(_)) || matches!(&term, Term::Literal(l) if l.direction().is_some()) { rdf12 = true }
-                let kind = match term {
-                    Term::NamedNode(_) => crate::model::id_tag::IRI,
-                    Term::BlankNode(_) => crate::model::id_tag::BLANK_NODE,
-                    Term::Literal(_) => crate::model::id_tag::LITERAL,
-                    #[cfg(feature = "rdf-12")]
-                    Term::Triple(_) => crate::model::id_tag::TRIPLE_TERM,
-                };
+                if is_rdf12 { rdf12 = true }
+                #[cfg(not(feature = "rdf-12"))]
+                let _ = is_rdf12;
+                #[cfg(debug_assertions)]
+                {
+                    let term: Term = std::str::from_utf8(text).map_err(|_| bad("invalid UTF-8 term"))?.parse().map_err(|_| bad("invalid RDF term"))?;
+                    let expected = match term {
+                        Term::NamedNode(_) => crate::model::id_tag::IRI,
+                        Term::BlankNode(_) => crate::model::id_tag::BLANK_NODE,
+                        Term::Literal(_) => crate::model::id_tag::LITERAL,
+                        #[cfg(feature = "rdf-12")]
+                        Term::Triple(_) => crate::model::id_tag::TRIPLE_TERM,
+                    };
+                    debug_assert_eq!(kind, expected, "byte classifier disagrees with the parser on {:?}", String::from_utf8_lossy(text));
+                }
                 current = TermId((kind << 60) | unique);
                 unique += 1;
                 dict.write_all(&current.0.to_le_bytes())?;
@@ -332,8 +380,10 @@ impl Builder {
         drop(dict);
         // The term runs have been fully consumed; free them before the mapping sort and index builds.
         stream.discard()?;
+        trace("finish: dictionary pass");
         checkpoint(1)?;
         let assignments = mapping.finish()?;
+        trace("finish: mapping sorted");
         let mut input = BufReader::new(File::open(&assignments)?);
         let raw = dir.join(".triples.raw");
         let quad_raw = dir.join(".quads.raw");
@@ -393,8 +443,10 @@ impl Builder {
         drop(triples);
         drop(input);
         fs::remove_file(&assignments)?;
+        trace("finish: rows remapped");
         checkpoint(2)?;
         let dictionary_identity = super::lazy_dictionary::convert_unified(dir)?;
+        trace("finish: dictionary converted");
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
@@ -415,6 +467,7 @@ impl Builder {
             for result in results { identities.push(result?); }
         }
         fs::remove_file(raw)?;
+        trace("finish: orders built");
         // Named graphs: six graph-first quad orders and the catalog, only when the dataset has named graphs, so a
         // default-only base stays byte-identical to an RDFSNAP4 base.
         let named = self.quads + self.graph_names > 0;
@@ -498,6 +551,7 @@ impl Builder {
         manifest.get_ref().sync_all()?;
         drop(manifest);
         File::open(dir)?.sync_all()?;
+        trace("finish: manifest published");
         File::open(
             dir.parent()
                 .filter(|p| !p.as_os_str().is_empty())
@@ -638,6 +692,7 @@ const DEDUP_MAP_MAX: usize = 256 * 1024 * 1024;
 const DEDUP_MAP_MIN: usize = 1024 * 1024;
 pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: usize, dedup: Dedup) -> io::Result<()> {
     let Some(path) = path else { return from_nt(dir, None); };
+    trace("parallel parse: start");
     // A worker's merge must hold at least two maximum-length records and file buffers.
     // The global limit is an advisory allocation target, not an RSS guarantee.
     let budget = budget_mb().saturating_mul(1_048_576);
@@ -683,6 +738,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         }
         handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io::Error::other("N-Triples worker panicked")))).collect::<Vec<_>>()
     });
+    trace(&format!("parallel parse: {shards} shards done"));
     let mut builders = Vec::new();
     let mut dedup_rows = Vec::new();
     for r in results {
@@ -699,6 +755,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         observed = observed.max(*max);
     }
     let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3))?;
+    trace("parallel parse: runs imported");
     drop(builders);
     combined.finish(dir)
 }
