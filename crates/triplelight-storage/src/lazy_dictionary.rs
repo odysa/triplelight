@@ -251,16 +251,42 @@ impl Cache {
 pub(super) struct DictionaryCache {
     shards: Vec<Mutex<Cache>>,
     shard_budget: usize,
+    /// The process's one memory budget (L3): every cached block is charged to it, and a shard admits a block only
+    /// into what it holds plus what the budget has free, so the dictionary never takes bytes another pool holds.
+    memory: Arc<crate::memory_manager::MemoryManager>,
 }
 impl DictionaryCache {
-    pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES) }
-    /// The dictionary's three of `shares` budget shares (see `DiskIndex::open_with_share`).
-    pub(super) fn with_shares(shares: usize) -> Arc<Self> {
+    pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES, crate::process_memory()) }
+    /// The dictionary's three of `shares` budget shares (see `DiskIndex::open_with_share`), charged to `memory`.
+    pub(super) fn with_shares(shares: usize, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
         Arc::new(Self {
             shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
+            memory,
         })
     }
+    /// What a shard holding `used` bytes may hold now: its share, capped by what the shared budget leaves it.
+    fn budget(&self, used: usize) -> usize { self.shard_budget.min(used + self.memory.free()) }
+    /// The shard that caches block `index`.
+    fn shard(&self, index: usize) -> &Mutex<Cache> { &self.shards[index % self.shards.len()] }
+    /// Empties every shard and gives their bytes back to the shared budget.
+    fn clear(&self) -> io::Result<()> {
+        for shard in &self.shards {
+            let mut cache = shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"))?;
+            self.charge(cache.used, 0);
+            cache.clear();
+        }
+        Ok(())
+    }
+    /// Bytes the shards hold now.
+    fn held(&self) -> usize { self.shards.iter().map(|s| s.lock().map_or(0, |c| c.used)).sum() }
+    /// Mirrors a shard's change in held bytes into the shared budget.
+    fn charge(&self, before: usize, after: usize) {
+        if after > before { self.memory.charge_cache_admitted(after - before) } else { self.memory.uncharge_cache(before - after) }
+    }
+}
+impl Drop for DictionaryCache {
+    fn drop(&mut self) { self.memory.uncharge_cache(self.held()) }
 }
 pub(super) struct LazyIndex {
     file: File,
@@ -452,7 +478,7 @@ impl LazyIndex {
     /// `trace_slot` only labels the counters (6 = looked up by term, 7 = by ID). Both lookup paths of a unified
     /// dictionary read the same blocks, so they share one cache entry.
     fn block_traced(&self, index: usize, trace_slot: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
-        let shard = &self.cache.shards[index % self.cache.shards.len()];
+        let shard = self.cache.shard(index);
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
         let cache_slot = match self.order {
             Order::Term => 6,
@@ -472,7 +498,10 @@ impl LazyIndex {
         if let Some(value) = cache.get((cache_slot, index)) {
             return Ok(value);
         }
-        let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.shard_budget)?;
+        let before = cache.used;
+        let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.budget(before))?;
+        self.cache.charge(before, cache.used);
+        drop(cache);
         if evicted > 0 {
             super::disk_index::trace_dictionary(trace_slot, 4, evicted);
         }
@@ -592,13 +621,7 @@ impl LazyIndex {
         Ok(count)
     }
     pub(super) fn clear_cache(&self) -> io::Result<()> {
-        for shard in &self.cache.shards {
-            let mut cache = shard
-                .lock()
-                .map_err(|_| io::Error::other("dictionary cache lock poisoned"))?;
-            cache.clear();
-        }
-        Ok(())
+        self.cache.clear()
     }
     pub(super) fn for_each(
         &self,
@@ -1353,6 +1376,36 @@ mod tests {
             n.sort_by(f64::total_cmp);
             eprintln!("{name}: ns per lookup, median of 5 interleaved: two-file {:.0}, unified {:.0}, ratio {:.3}", o[2], n[2], n[2] / o[2]);
         }
+    }
+
+    #[test]
+    fn dictionary_blocks_are_charged_to_the_shared_budget_and_fit_what_it_leaves() {
+        use crate::memory_manager::{MemoryManager, Pool};
+        let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-mm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let entries: Vec<(TermId, Term)> = (0..2000).map(|i| (TermId(1 + i), NamedNode::new(format!("urn:t{i:05}")).unwrap().into())).collect();
+        let path = dir.join("id");
+        write_index(&path, Order::Id, entries.clone().into_iter().map(Ok)).unwrap();
+        let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
+        let mm = MemoryManager::new(1 << 30);
+        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(3, Arc::clone(&mm))).unwrap();
+        index.with_ids(&ids, &mut |_, _| {}).unwrap();
+        let held = |i: &LazyIndex| i.cache.held();
+        assert!(held(&index) > 0);
+        assert_eq!(mm.used(Pool::Cache), held(&index), "every cached byte is charged");
+        index.clear_cache().unwrap();
+        assert_eq!(mm.total(), 0);
+        // Another pool holds all but 1 KiB: the dictionary admits only what is left.
+        index.with_ids(&ids, &mut |_, _| {}).unwrap();
+        let full = held(&index);
+        index.clear_cache().unwrap();
+        let _other = mm.reserve(Pool::Operator, (1 << 30) - 1024).unwrap();
+        index.with_ids(&ids, &mut |_, _| {}).unwrap();
+        assert!(held(&index) <= 1024 && held(&index) < full, "admitted {} of {full}", held(&index));
+        assert!(mm.total() <= mm.limit());
+        drop(index);
+        assert_eq!(mm.used(Pool::Cache), 0, "a dropped cache gives its bytes back");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

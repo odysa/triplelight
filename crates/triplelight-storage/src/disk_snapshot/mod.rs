@@ -292,14 +292,14 @@ impl DiskSnapshot {
     /// Checks the dictionary, index lengths and checksummed block directories. Data blocks are checked on cache miss.
     /// Files must remain immutable after opening; previously cached blocks are not re-read automatically.
     pub fn open(dir: impl AsRef<Path>) -> io::Result<Self> {
-        Self::open_in(dir.as_ref(), None)
+        Self::open_in(dir.as_ref(), crate::process_memory())
     }
     /// `open` charging the given memory budget (L3) instead of a manager of its own, so a server can hand every
     /// store one shared manager. The base's resident directory bytes are held in it for the snapshot's whole life.
     pub fn open_with_memory(dir: impl AsRef<Path>, memory: std::sync::Arc<crate::memory_manager::MemoryManager>) -> io::Result<Self> {
-        Self::open_in(dir.as_ref(), Some(memory))
+        Self::open_in(dir.as_ref(), memory)
     }
-    fn open_in(dir: &Path, memory: Option<std::sync::Arc<crate::memory_manager::MemoryManager>>) -> io::Result<Self> {
+    fn open_in(dir: &Path, memory: std::sync::Arc<crate::memory_manager::MemoryManager>) -> io::Result<Self> {
         let mut manifest = ManifestReader {
             input: BufReader::new(File::open(dir.join("MANIFEST"))?),
             hash: Sha256::new(),
@@ -355,14 +355,14 @@ impl DiskSnapshot {
         let manifest_sha = manifest.hash.finalize().into();
         let (dictionary, index_offset) = if version >= 4 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order, UNIFIED_FILE};
-            let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, DictionaryCache::with_shares(shares))?;
+            let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, DictionaryCache::with_shares(shares, std::sync::Arc::clone(&memory)))?;
             if unified.identity() != expected[0] {
                 return Err(bad("dictionary directory checksum mismatch"));
             }
             (DictionaryBackend::Unified(unified), 1)
         } else if version == 3 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order};
-            let cache = DictionaryCache::new();
+            let cache = DictionaryCache::with_shares(crate::disk_index::DEFAULT_SHARES, std::sync::Arc::clone(&memory));
             let by_term = LazyIndex::open_shared(&dir.join("dictionary.term"), Order::Term, std::sync::Arc::clone(&cache))?;
             let by_id = LazyIndex::open_shared(&dir.join("dictionary.id"), Order::Id, cache)?;
             if by_term.identity() != expected[0] || by_id.identity() != expected[1] {
@@ -381,7 +381,6 @@ impl DiskSnapshot {
         // The index files share their shares as one byte budget (#105), each keeping half of its own as a floor.
         let index_files = order_count + if named_graphs { order_count } else { 0 };
         let share = crate::disk_index::cache_budget_mb() as u64 * 1024 * 1024 / shares.max(1) as u64;
-        let memory = memory.unwrap_or_else(|| crate::memory_manager::MemoryManager::new((share * index_files as u64) as usize));
         let budget = crate::disk_index::SharedBlockBudget::in_memory(share * index_files as u64, std::sync::Arc::clone(&memory));
         let mut identities = expected[index_offset..].iter();
         for (i, name) in FILES[1..].iter().enumerate() {

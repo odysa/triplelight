@@ -51,6 +51,13 @@ pub use derived_order::trace as derived_trace;
 mod disk_snapshot;
 /// One memory budget for caches and query work (next-gen L3).
 pub use triplelight_core::memory as memory_manager;
+/// The process's one memory budget (L3), sized by the cache budget when first used: every store opened with
+/// `DiskSnapshot::open` holds its directories and charges its index and dictionary caches here, so the caches of
+/// several open stores share one limit instead of one each. Set `set_cache_budget_mb` before the first open.
+pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {
+    static MEMORY: std::sync::OnceLock<std::sync::Arc<crate::memory_manager::MemoryManager>> = std::sync::OnceLock::new();
+    std::sync::Arc::clone(MEMORY.get_or_init(|| crate::memory_manager::MemoryManager::new(disk_index::cache_budget_mb().saturating_mul(1024 * 1024))))
+}
 #[cfg(unix)]
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};
 #[cfg(unix)]
