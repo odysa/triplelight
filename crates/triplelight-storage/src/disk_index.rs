@@ -607,8 +607,9 @@ impl SharedBlockBudget {
     #[cfg(test)]
     pub(crate) fn new(capacity: u64) -> Arc<Self> { Self::in_memory(capacity, crate::memory_manager::MemoryManager::new(capacity as usize)) }
     /// `capacity` cache bytes, charged to `memory` too, so the caches leave room for what it grants elsewhere (L3).
+    /// It registers with `memory`, so a reservation that finds no free bytes can take index blocks back.
     pub(crate) fn in_memory(capacity: u64, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
-        Arc::new(SharedBlockBudget {
+        let budget = Arc::new(SharedBlockBudget {
             capacity,
             used: AtomicU64::new(0),
             members: Default::default(),
@@ -617,7 +618,10 @@ impl SharedBlockBudget {
             decoded: AtomicU64::new(0),
             decoded_cap: capacity / 100 * decoded_share_percent(),
             memory,
-        })
+        });
+        let evictable: Arc<dyn crate::memory_manager::Evictable> = budget.clone();
+        budget.memory.register(&evictable);
+        budget
     }
     /// Counts `bytes` in (positive) or out.
     fn charge(&self, bytes: i64) {
@@ -661,6 +665,22 @@ impl SharedBlockBudget {
         self.sealed.get().is_none()
             || (self.used.load(Ordering::Relaxed) + need <= self.capacity && self.memory.total() + need as usize <= self.memory.limit())
     }
+}
+/// Under pressure, the index caches give back blocks through the shared CLOCK hand (the same walk as `make_room`,
+/// files above their floors only) until `target` bytes are freed or two passes find nothing more.
+impl crate::memory_manager::Evictable for SharedBlockBudget {
+    fn release(&self, target: usize) -> usize {
+        let before = self.used.load(Ordering::Relaxed);
+        let goal = before.saturating_sub(target as u64);
+        let Some(members) = self.sealed.get().filter(|m| !m.is_empty()) else { return 0 };
+        for _ in 0..members.len() * CACHE_SHARDS * 2 * 64 {
+            if self.used.load(Ordering::Relaxed) <= goal { break }
+            let Some(m) = members[self.hand.fetch_add(1, Ordering::Relaxed) % members.len()].upgrade() else { continue };
+            if m.used() > m.floor() { m.clock_step(); }
+        }
+        before.saturating_sub(self.used.load(Ordering::Relaxed)) as usize
+    }
+    fn held(&self) -> usize { self.used.load(Ordering::Relaxed) as usize }
 }
 /// Shards per index cache.
 const CACHE_SHARDS: usize = 16;

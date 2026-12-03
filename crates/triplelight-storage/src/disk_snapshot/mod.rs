@@ -1041,6 +1041,11 @@ mod tests {
         let before = memory.used(Pool::Cache);
         assert!(memory.try_reserve(Pool::Pipeline, 4 * block).is_none());
         assert_eq!(memory.used(Pool::Cache), before);
+        // A demand reservation takes index blocks back instead (step 3): the cache shrinks by what it needed.
+        let operator = memory.reserve(Pool::Operator, 6 * block).expect("the index cache gives blocks back");
+        assert!(memory.used(Pool::Cache) <= before - 5 * block, "cache {} of {before}", memory.used(Pool::Cache));
+        assert!(memory.total() <= memory.limit() + block);
+        drop(operator);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
