@@ -135,6 +135,8 @@ struct Meta {
 struct Entry {
     rows: Arc<Vec<(TermId, Term)>>,
     size: usize,
+    /// #162 counters: the rows' estimated real heap bytes.
+    heap: usize,
     pos: usize,
     referenced: bool,
 }
@@ -190,7 +192,9 @@ impl Cache {
         if let Some(&moved) = self.keys.get(pos) {
             self.entries.get_mut(&moved).ok_or_else(|| bad("dictionary cache invariant"))?.pos = pos;
         }
-        Ok(self.entries.remove(&key).ok_or_else(|| bad("dictionary cache invariant"))?.size)
+        let e = self.entries.remove(&key).ok_or_else(|| bad("dictionary cache invariant"))?;
+        uncount(e.size, e.heap);
+        Ok(e.size)
     }
     /// Evicts one block chosen by reference-bit sampling; returns its charged size.
     fn evict_one(&mut self) -> io::Result<usize> {
@@ -235,11 +239,17 @@ impl Cache {
             evicted += 1;
         }
         self.used += size;
-        self.entries.insert(key, Entry { rows: Arc::clone(rows), size, pos: self.keys.len(), referenced: false });
+        let heap = heap_estimate(rows);
+        use std::sync::atomic::Ordering::Relaxed;
+        super::disk_index::DICT_CACHE_BLOCKS.fetch_add(1, Relaxed);
+        super::disk_index::DICT_CACHE_CHARGED.fetch_add(size as u64, Relaxed);
+        super::disk_index::DICT_CACHE_HEAP.fetch_add(heap as u64, Relaxed);
+        self.entries.insert(key, Entry { rows: Arc::clone(rows), size, heap, pos: self.keys.len(), referenced: false });
         self.keys.push(key);
         Ok(evicted)
     }
     fn clear(&mut self) {
+        for e in self.entries.values() { uncount(e.size, e.heap) }
         self.entries.clear();
         self.keys.clear();
         self.used = 0;
@@ -247,6 +257,20 @@ impl Cache {
         self.ghost.clear();
         self.ghost_order.clear();
     }
+}
+/// #162 counters: a held block's estimated real heap: per row its ID, the `Term` value, its text bytes, and an
+/// allocator header per heap string (IRI, literal value, datatype or language tag).
+fn heap_estimate(rows: &[(TermId, Term)]) -> usize {
+    rows.iter().map(|(_, t)| {
+        let text = t.to_string().len();
+        8 + std::mem::size_of::<Term>() + text + 32
+    }).sum::<usize>() + 32
+}
+fn uncount(size: usize, heap: usize) {
+    use std::sync::atomic::Ordering::Relaxed;
+    super::disk_index::DICT_CACHE_BLOCKS.fetch_sub(1, Relaxed);
+    super::disk_index::DICT_CACHE_CHARGED.fetch_sub(size as u64, Relaxed);
+    super::disk_index::DICT_CACHE_HEAP.fetch_sub(heap as u64, Relaxed);
 }
 pub(super) struct DictionaryCache {
     shards: Vec<Mutex<Cache>>,
@@ -256,6 +280,7 @@ impl DictionaryCache {
     pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES) }
     /// The dictionary's three of `shares` budget shares (see `DiskIndex::open_with_share`).
     pub(super) fn with_shares(shares: usize) -> Arc<Self> {
+        super::disk_index::start_mem_counters();
         Arc::new(Self {
             shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
