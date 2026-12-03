@@ -1053,6 +1053,11 @@ where
         self.epoch.fetch_add(1, Ordering::AcqRel);
         Ok(())
     }
+    /// Bytes this index keeps resident for its whole life outside the block cache budget: its block directory, one
+    /// `BlockMeta` per block (#162 memory breakdown, #177). Nothing in the cache budget counts them.
+    pub fn directory_bytes(&self) -> usize {
+        self.blocks.capacity() * std::mem::size_of::<BlockMeta<N>>()
+    }
     pub fn len(&self) -> u64 {
         self.rows
     }
@@ -1490,6 +1495,21 @@ mod tests {
         let cut = index.blocks[2].offset as usize + index.blocks[2].length / 2;
         std::fs::write(&path, &bytes[..cut]).unwrap();
         assert!(index.get(699).is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+    /// #162: `directory_bytes` is the resident block directory, one `BlockMeta` per block, and grows with the file.
+    #[test]
+    fn directory_bytes_count_one_entry_per_block() {
+        let path = std::env::temp_dir().join(format!("rdf-dir-bytes-{}", std::process::id()));
+        for rows in [1u64, 256, 257, 5_000] {
+            let data: Vec<[TermId; 3]> = (1..=rows).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+            let mut bytes = Vec::new();
+            write_index(&mut bytes, data.into_iter()).unwrap();
+            std::fs::write(&path, &bytes).unwrap();
+            let index = DiskIndex::<3>::open(&path).unwrap();
+            assert_eq!(index.blocks.len() as u64, rows.div_ceil(BLOCK_ROWS));
+            assert!(index.directory_bytes() >= index.blocks.len() * std::mem::size_of::<BlockMeta<3>>(), "{rows} rows");
+        }
         std::fs::remove_file(path).unwrap();
     }
     #[test]
