@@ -35,6 +35,31 @@ static MISSES: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SL
 static READS: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SLOTS];
 static BYTES: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SLOTS];
 static EVICTIONS: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SLOTS];
+/// #162 memory counters: bytes held by the index block caches and the dictionary cache, process-wide. Updated on every
+/// insert and eviction (relaxed adds); sampled to `TRIPLELIGHT_MEM_COUNTERS=<file>` every 100 ms when set.
+pub(crate) static INDEX_CACHE_BYTES: AtomicU64 = AtomicU64::new(0);
+pub(crate) static INDEX_CACHE_BLOCKS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static DICT_CACHE_CHARGED: AtomicU64 = AtomicU64::new(0);
+pub(crate) static DICT_CACHE_HEAP: AtomicU64 = AtomicU64::new(0);
+pub(crate) static DICT_CACHE_BLOCKS: AtomicU64 = AtomicU64::new(0);
+/// Starts the sampler once, if `TRIPLELIGHT_MEM_COUNTERS` is set (called when an index or dictionary opens).
+pub(crate) fn start_mem_counters() {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    STARTED.get_or_init(|| {
+        let Some(path) = std::env::var_os("TRIPLELIGHT_MEM_COUNTERS") else { return };
+        let t0 = std::time::Instant::now();
+        std::thread::spawn(move || {
+            use std::io::Write as _;
+            let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) else { return };
+            loop {
+                let l = |c: &AtomicU64| c.load(Ordering::Relaxed);
+                let _ = writeln!(f, "t_ms={} index_cache_bytes={} index_cache_blocks={} dict_cache_charged={} dict_cache_heap={} dict_cache_blocks={}",
+                    t0.elapsed().as_millis(), l(&INDEX_CACHE_BYTES), l(&INDEX_CACHE_BLOCKS), l(&DICT_CACHE_CHARGED), l(&DICT_CACHE_HEAP), l(&DICT_CACHE_BLOCKS));
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        });
+    });
+}
 pub fn cache_trace_enabled() -> bool {
     *TRACE_ENABLED.get_or_init(|| std::env::var_os("TRIPLELIGHT_TRACE_BLOCK_CACHE").is_some())
 }
@@ -401,6 +426,7 @@ where
             Some("gspo" | "gsop" | "gpso" | "gpos" | "gosp" | "gops") => Some(QUAD_TRACE_SLOT),
             _ => None,
         };
+        start_mem_counters();
         let file = File::open(path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
@@ -516,6 +542,10 @@ where
             let mut cache = shard
                 .write()
                 .map_err(|_| io::Error::other("index cache lock poisoned"))?;
+            for (rows, _) in cache.entries.values() {
+                INDEX_CACHE_BLOCKS.fetch_sub(1, Ordering::Relaxed);
+                INDEX_CACHE_BYTES.fetch_sub((rows.len() * std::mem::size_of::<[TermId; N]>()) as u64, Ordering::Relaxed);
+            }
             cache.entries.clear();
             cache.clock.clear();
             cache.generation += 1;
@@ -592,7 +622,10 @@ where
             if entry.1.swap(false, Ordering::Relaxed) {
                 cache.clock.push_back(old);
             } else {
-                cache.entries.remove(&old);
+                if let Some((rows, _)) = cache.entries.remove(&old) {
+                    INDEX_CACHE_BLOCKS.fetch_sub(1, Ordering::Relaxed);
+                    INDEX_CACHE_BYTES.fetch_sub((rows.len() * std::mem::size_of::<[TermId; N]>()) as u64, Ordering::Relaxed);
+                }
                 if cache_trace_enabled() && let Some(i) = self.trace_slot {
                     EVICTIONS[i].fetch_add(1, Ordering::Relaxed);
                 }
@@ -600,6 +633,8 @@ where
         }
         cache.entries.insert(id, (Arc::clone(&r), AtomicBool::new(true)));
         cache.clock.push_back(id);
+        INDEX_CACHE_BLOCKS.fetch_add(1, Ordering::Relaxed);
+        INDEX_CACHE_BYTES.fetch_add((r.len() * std::mem::size_of::<[TermId; N]>()) as u64, Ordering::Relaxed);
         Ok(r)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
