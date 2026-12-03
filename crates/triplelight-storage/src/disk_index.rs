@@ -407,10 +407,14 @@ where
 #[derive(Clone, Copy)]
 struct BlockMeta<const N: usize> {
     last: [TermId; N],
-    checksum: [u8; 32],
+    /// CRC-32C of the block (`RDFIDX05`/`RDFQIX03` and later); zero for SHA-256 formats, whose digests are kept in
+    /// `DiskIndex::sha` so the resident entry stays 40 bytes for N = 3 (#162).
+    crc: [u8; 4],
     /// Where the block starts; it ends where the next block starts (blocks are contiguous), or at `data_end`.
     offset: u64,
 }
+/// The resident directory entry stays 40 bytes for triples (#162): last row 24, CRC 4, offset 8 (+4 padding).
+const _: () = assert!(std::mem::size_of::<BlockMeta<3>>() == 40);
 struct CacheShard<const N: usize> {
     /// Block id -> its cached tiers and CLOCK bits. The bits are atomic so hits need only the shard's read lock.
     entries: HashMap<u64, Entry<N>>,
@@ -550,6 +554,8 @@ pub struct DiskIndex<const N: usize = 3> {
     rows: u64,
     identity: [u8; 32],
     blocks: Vec<BlockMeta<N>>,
+    /// SHA-256 formats only: each block's digest (empty for CRC formats, whose 4-byte CRC sits in `BlockMeta`).
+    sha: Vec<[u8; 32]>,
     /// Where the block data ends (the directory's start): the last block's end.
     data_end: u64,
     compressed: bool,
@@ -974,13 +980,16 @@ where
             return Err(invalid("index header/directory checksum mismatch"));
         }
         // Exact capacity: the directory is resident for the index's whole life (#162), so no growth slack.
-        let mut entries = Vec::with_capacity(usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?);
+        let capacity = usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?;
+        let mut entries = Vec::with_capacity(capacity);
+        // SHA-256 formats only: one digest per block, outside the entries.
+        let mut sha: Vec<[u8; 32]> = Vec::with_capacity(if crc { 0 } else { capacity });
         let mut data_pos = HEADER;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;
             let last = decode_row::<N>(&item[..w]);
-            let mut checksum = [0u8; 32];
-            checksum[..sum_len].copy_from_slice(&item[w..w + sum_len]);
+            let mut crc_bytes = [0u8; 4];
+            if crc { crc_bytes.copy_from_slice(&item[w..w + 4]) } else { sha.push(item[w..w + 32].try_into().unwrap()) }
             if last.iter().any(|x| x.0 == 0)
                 || entries.last().is_some_and(|b: &BlockMeta<N>| b.last >= last)
             {
@@ -1003,7 +1012,7 @@ where
                 .ok_or_else(|| invalid("block offset out of range"))?;
             entries.push(BlockMeta {
                 last,
-                checksum,
+                crc: crc_bytes,
                 offset: data_pos,
             });
             data_pos = next;
@@ -1019,6 +1028,7 @@ where
             trace_slot,
             identity: footer,
             blocks: entries,
+            sha,
             data_end: offset,
             compressed,
             rotated,
@@ -1055,7 +1065,7 @@ where
         (end - self.blocks[id].offset) as usize
     }
     pub fn directory_bytes(&self) -> usize {
-        self.blocks.capacity() * std::mem::size_of::<BlockMeta<N>>()
+        self.blocks.capacity() * std::mem::size_of::<BlockMeta<N>>() + self.sha.capacity() * 32
     }
     pub fn len(&self) -> u64 {
         self.rows
@@ -1157,7 +1167,7 @@ where
             .ok_or_else(|| invalid("missing block directory entry"))?;
         let mut bytes = vec![0; self.block_len(id as usize)];
         read_exact_at_traced(&self.file, &mut bytes, meta.offset, self.trace_slot)?;
-        let intact = if self.crc { super::block_codec::crc32c::crc32c(&bytes).to_le_bytes() == meta.checksum[..4] } else { Sha256::digest(&bytes).as_slice() == meta.checksum };
+        let intact = if self.crc { super::block_codec::crc32c::crc32c(&bytes).to_le_bytes() == meta.crc } else { Sha256::digest(&bytes).as_slice() == self.sha[id as usize] };
         if !intact {
             return Err(invalid("index block checksum mismatch"));
         }
@@ -1865,14 +1875,14 @@ mod tests {
             assert_eq!(index.blocks.len(), rows.len().div_ceil(BLOCK_ROWS as usize), "{format:?}");
             // The directory sits before the 32-byte footer: one entry per block, of this format's size.
             let directory = bytes.len() - 32 - index.blocks.len() * entry;
-            assert_eq!(directory as u64, index.blocks.last().map(|b| b.offset + b.length as u64).unwrap(), "{format:?} entry size");
+            assert_eq!(directory as u64, index.data_end, "{format:?} entry size");
             index.validate().unwrap();
             assert_eq!((0..index.len()).map(|i| index.get(i).unwrap()).collect::<Vec<_>>(), rows, "{format:?}");
             // Flip one byte in the middle of block 2's encoded bytes: reading that block fails, the others still read.
-            let meta = index.blocks[2];
+            let (meta, len) = (index.blocks[2], index.block_len(2));
             drop(index);
             let mut bad = bytes.clone();
-            bad[(meta.offset as usize) + meta.length / 2] ^= 0x10;
+            bad[(meta.offset as usize) + len / 2] ^= 0x10;
             std::fs::write(&path, &bad).unwrap();
             let index = DiskIndex::<3>::open(&path).unwrap();
             let err = index.get(2 * BLOCK_ROWS).unwrap_err();
