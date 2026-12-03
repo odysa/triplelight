@@ -434,6 +434,12 @@ impl LazyIndex {
             cache,
         })
     }
+    /// Bytes this dictionary index keeps resident outside its cache: its block directory, each entry plus the heap
+    /// buffers holding the block's last key and last term text (#162).
+    pub(super) fn directory_bytes(&self) -> usize {
+        self.entries.capacity() * std::mem::size_of::<Meta>()
+            + self.entries.iter().map(|m| m.last.capacity() + m.last_text.capacity()).sum::<usize>()
+    }
     pub(super) fn identity(&self) -> [u8; 32] {
         self.identity
     }
