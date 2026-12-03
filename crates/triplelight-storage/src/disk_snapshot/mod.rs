@@ -271,6 +271,19 @@ impl DiskSnapshot {
         .sync_all()?;
         Ok(())
     }
+    /// Resident directory bytes of the whole base, `(index files, dictionary)` (#162 memory breakdown): what it keeps
+    /// outside the cache budget for its whole life. A legacy in-memory dictionary (RDFSNAP2) reports 0 here.
+    pub fn directory_bytes(&self) -> (usize, usize) {
+        let index = self.indexes.iter().flatten().map(DiskIndex::directory_bytes).sum::<usize>()
+            + self.named.as_ref().map_or(0, |n| n.quads.iter().flatten().map(|q| q.directory_bytes()).sum::<usize>())
+            + self.triple_terms.as_ref().map_or(0, |t| t.directory_bytes());
+        let dictionary = match &self.dictionary {
+            DictionaryBackend::Unified(u) => u.directory_bytes(),
+            DictionaryBackend::Lazy { by_term, by_id } => by_term.directory_bytes() + by_id.directory_bytes(),
+            DictionaryBackend::Legacy { .. } => 0,
+        };
+        (index, dictionary)
+    }
     /// Checks the dictionary, index lengths and checksummed block directories. Data blocks are checked on cache miss.
     /// Files must remain immutable after opening; previously cached blocks are not re-read automatically.
     pub fn open(dir: impl AsRef<Path>) -> io::Result<Self> {
