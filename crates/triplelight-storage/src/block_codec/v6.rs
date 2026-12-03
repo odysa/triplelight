@@ -412,11 +412,28 @@ fn encode_dict<const N: usize>(rows: &[[TermId; N]], frames: &[(u64, u8, bool); 
     out
 }
 
-/// Encodes 1-256 sorted, unique rows, keeping the smallest of the three layouts (`rotate`: columns after the first
+/// The layouts a writer may choose beyond `TAG_FOR` and `TAG_RUNS`, which every searchable file may hold. An
+/// `RDFIDX06`/`RDFQIX04` file holds only those two, so readers of that format can read it; the generation-7 index
+/// (`RDFIDX07`, next-gen L2 #177) adds the dictionary layout where the L2 gate's rulings put it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Layouts { dict: bool }
+impl Layouts {
+    /// `RDFIDX06`/`RDFQIX04`: `TAG_FOR` and `TAG_RUNS` only.
+    pub(crate) const V6: Layouts = Layouts { dict: false };
+    /// Every layout (tests).
+    #[cfg(test)]
+    pub(crate) const ALL: Layouts = Layouts { dict: true };
+    /// Generation 7's choice for one triple order (L2 gate arm D): `TAG_DICT` on spo only (round 5: 4.11/4.23 B/t);
+    /// the other orders keep the v6 layouts.
+    pub(crate) fn generation7(order: crate::model::Perm) -> Layouts { Layouts { dict: order == crate::model::Perm::Spo } }
+}
+
+/// Encodes 1-256 sorted, unique rows, keeping the smallest layout `layouts` allows (`rotate`: columns after the first
 /// may be tag-rotated).
-pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::Result<Vec<u8>> {
+pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool, layouts: Layouts) -> io::Result<Vec<u8>> {
     let [f, r, d] = encode_each(rows, rotate)?;
     let f = f.expect("TAG_FOR always encodes");
+    let d = d.filter(|_| layouts.dict);
     // Ties keep the earlier layout (FOR, then runs, then dictionary), as before.
     Ok([r, d].into_iter().flatten().fold(f, |best, x| if x.len() < best.len() { x } else { best }))
 }
@@ -482,7 +499,7 @@ mod tests {
     }
 
     fn check<const N: usize>(rows: &[[TermId; N]]) -> u8 {
-        let bytes = encode(rows, true).unwrap();
+        let bytes = encode(rows, true, Layouts::ALL).unwrap();
         // A cache keeps the owned layout beside the bytes and builds a view per hit (#144).
         let layout = Layout::<N>::parse(&bytes, rows.len()).unwrap();
         assert!(std::mem::size_of::<Layout<N>>() <= 200, "layout stays small: {}", std::mem::size_of::<Layout<N>>());
@@ -527,7 +544,7 @@ mod tests {
     fn dictionary_layout_is_smallest_on_spo_shaped_blocks() {
         let mut seed = 11;
         let rows = spo_block(&mut seed, 256, 8, 10);
-        let bytes = encode(&rows, true).unwrap();
+        let bytes = encode(&rows, true, Layouts::ALL).unwrap();
         assert_eq!(bytes[0], TAG_DICT, "{} bytes", bytes.len());
         assert!(bytes.len() * 2 < 256 * 9, "well under half of a FOR-all block: {} bytes", bytes.len());
     }
@@ -539,7 +556,7 @@ mod tests {
         let mut seed = 7;
         let spo = spo_block(&mut seed, 256, 4, 6);
         for rows in [block::<3>(&mut seed, 256, 3, 50_000), block::<3>(&mut seed, 256, 256, 1 << 30), spo] {
-            let bytes = encode(&rows, true).unwrap();
+            let bytes = encode(&rows, true, Layouts::ALL).unwrap();
             assert!(View::<3>::parse(&bytes[..bytes.len() - 1], rows.len()).is_err(), "truncated");
             assert!(View::<3>::parse(&bytes, rows.len() + 1).is_err(), "wrong row count");
             let mut bad_tag = bytes.clone(); bad_tag[0] = 9;
@@ -549,6 +566,6 @@ mod tests {
                 if let Ok(v) = View::<3>::parse(&b, rows.len()) && let Ok(got) = v.decode() { assert_ne!(got, rows, "byte {at} changed but decoded the same rows") }
             }
         }
-        assert!(encode::<3>(&[[TermId(2), TermId(1), TermId(1)], [TermId(1), TermId(1), TermId(1)]], true).is_err(), "unsorted");
+        assert!(encode::<3>(&[[TermId(2), TermId(1), TermId(1)], [TermId(1), TermId(1), TermId(1)]], true, Layouts::ALL).is_err(), "unsorted");
     }
 }

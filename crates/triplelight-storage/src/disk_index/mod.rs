@@ -36,6 +36,10 @@ const MAGIC_V6: &[u8; 8] = b"RDFIDX06";
 /// `RDFIDX06` with a SHA-256 per block instead of CRC-32C: written only with `TRIPLELIGHT_INDEX_FORMAT=6sha`, so the
 /// IDX06 gate can judge CRC-32C as its own arm (#362 could not resolve it on this machine). Read always.
 const MAGIC_V6_SHA: &[u8; 8] = b"RDFIDX6S";
+/// Generation 7 (next-gen L2, #177): `RDFIDX06` whose blocks may also use the layouts the L2 gate's rulings place per
+/// order (`v6::Layouts::generation7`), so `RDFIDX06` readers, which know only `TAG_FOR`/`TAG_RUNS`, refuse it by
+/// magic. Read always; written only when `TRIPLELIGHT_INDEX_FORMAT=7` until its gate passes. Triple orders only.
+const MAGIC_V7: &[u8; 8] = b"RDFIDX07";
 /// Graph-first quad indexes (task #36): four IDs per row, otherwise the `RDFIDX03` layout.
 const MAGIC_QUAD_V1: &[u8; 8] = b"RDFQIX01";
 /// `RDFQIX01` plus tag-rotated columns, as `RDFIDX04` is to `RDFIDX03`.
@@ -197,6 +201,9 @@ pub trait SupportedWidth<const N: usize> {
     /// Searchable blocks with per-block SHA-256 (the IDX06 gate's CRC arm). Read always, written behind a flag.
     #[doc(hidden)]
     const SEARCHABLE_SHA: &'static [u8; 8];
+    /// Generation 7 (`RDFIDX07`), for widths that have it: searchable blocks with per-order layouts, CRC-32C.
+    #[doc(hidden)]
+    const GENERATION7: Option<&'static [u8; 8]>;
     /// The previous format: tag-rotated columns allowed, per-block SHA-256. Still read.
     #[doc(hidden)]
     const SHA_ROTATED: &'static [u8; 8];
@@ -210,6 +217,7 @@ impl SupportedWidth<3> for Width<3> {
     const MAGIC: &'static [u8; 8] = MAGIC_V5;
     const SEARCHABLE: &'static [u8; 8] = MAGIC_V6;
     const SEARCHABLE_SHA: &'static [u8; 8] = MAGIC_V6_SHA;
+    const GENERATION7: Option<&'static [u8; 8]> = Some(MAGIC_V7);
     const SHA_ROTATED: &'static [u8; 8] = MAGIC_V4;
     const OLDER: &'static [u8; 8] = MAGIC_V3;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<3>; MEMO_SLOTS]>> { &BLOCK_MEMO }
@@ -218,6 +226,7 @@ impl SupportedWidth<4> for Width<4> {
     const MAGIC: &'static [u8; 8] = MAGIC_QUAD_V3;
     const SEARCHABLE: &'static [u8; 8] = MAGIC_QUAD_V4;
     const SEARCHABLE_SHA: &'static [u8; 8] = MAGIC_QUAD_V4_SHA;
+    const GENERATION7: Option<&'static [u8; 8]> = None;
     const SHA_ROTATED: &'static [u8; 8] = MAGIC_QUAD_V2;
     const OLDER: &'static [u8; 8] = MAGIC_QUAD_V1;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]>> { &BLOCK_MEMO_QUAD }
@@ -299,9 +308,22 @@ pub fn write_index_stream<const N: usize>(
 where
     Width<N>: SupportedWidth<N>,
 {
+    write_index_order(out, count, rows, None)
+}
+/// `write_index_stream` for the index of triple order `order` (`None`: a quad order or no order), which picks the
+/// per-order block layouts of the generation-7 format when that is the format written.
+pub(crate) fn write_index_order<const N: usize>(
+    out: impl Write,
+    count: u64,
+    rows: impl Iterator<Item = io::Result<[TermId; N]>>,
+    order: Option<crate::model::Perm>,
+) -> io::Result<()>
+where
+    Width<N>: SupportedWidth<N>,
+{
     #[cfg(test)]
-    if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_format(out, count, rows, Format::Older) }
-    write_index_format(out, count, rows, written_format())
+    if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_format(out, count, rows, Format::Older, None) }
+    write_index_format(out, count, rows, written_format(), order)
 }
 /// Reads `(index, block)` pairs `depth` at a time through each index's normal cache path: the caller plus persistent
 /// reader threads (`probe_pool`), so a call per leapfrog morsel pays no thread setup, and the caller's wait is a plain
@@ -317,18 +339,19 @@ where
     });
 }
 /// The format new indexes are written in, from `TRIPLELIGHT_INDEX_FORMAT` (read once): `6` writes `RDFIDX06`/`RDFQIX04`
-/// and `6sha` their SHA-256 variant, the flags the searchable blocks sit behind until their gate passes. Any other
-/// value, or none, writes the current format.
+/// and `6sha` their SHA-256 variant, the flags the searchable blocks sit behind until their gate passes; `7` writes
+/// generation 7 (`RDFIDX07` triple orders, quads as `6`). Any other value, or none, writes the current format.
 fn written_format() -> Format {
     static FORMAT: std::sync::OnceLock<Format> = std::sync::OnceLock::new();
     *FORMAT.get_or_init(|| match std::env::var("TRIPLELIGHT_INDEX_FORMAT").as_deref() {
         Ok("6") => Format::Searchable,
         Ok("6sha") => Format::SearchableSha,
+        Ok("7") => Format::Generation7,
         _ => Format::Current,
     })
 }
 /// Whether new indexes are written with searchable blocks (`written_format`).
-pub fn searchable_writes() -> bool { matches!(written_format(), Format::Searchable | Format::SearchableSha) }
+pub fn searchable_writes() -> bool { matches!(written_format(), Format::Searchable | Format::SearchableSha | Format::Generation7) }
 
 #[cfg(test)]
 thread_local! {
@@ -359,6 +382,9 @@ enum Format {
     Searchable,
     /// `SupportedWidth::SEARCHABLE_SHA`: `block_codec::v6` blocks, per-block SHA-256.
     SearchableSha,
+    /// `SupportedWidth::GENERATION7`: searchable blocks with the per-order layouts, per-block CRC-32C; a width without
+    /// it (quads) writes `Searchable`.
+    Generation7,
     /// `SupportedWidth::SHA_ROTATED`: tag-rotated columns, per-block SHA-256.
     #[cfg_attr(not(test), allow(dead_code))]
     ShaRotated,
@@ -371,16 +397,24 @@ fn write_index_format<const N: usize>(
     count: u64,
     rows: impl Iterator<Item = io::Result<[TermId; N]>>,
     format: Format,
+    order: Option<crate::model::Perm>,
 ) -> io::Result<()>
 where
     Width<N>: SupportedWidth<N>,
 {
-    let (rotate, crc, searchable) = (format != Format::Older, matches!(format, Format::Current | Format::Searchable), matches!(format, Format::Searchable | Format::SearchableSha));
+    let generation7 = <Width<N> as SupportedWidth<N>>::GENERATION7;
+    let format = if format == Format::Generation7 && generation7.is_none() { Format::Searchable } else { format };
+    let layouts = match (format, order) {
+        (Format::Generation7, Some(order)) => super::block_codec::v6::Layouts::generation7(order),
+        _ => super::block_codec::v6::Layouts::V6,
+    };
+    let (rotate, crc, searchable) = (format != Format::Older, matches!(format, Format::Current | Format::Searchable | Format::Generation7), matches!(format, Format::Searchable | Format::SearchableSha | Format::Generation7));
     let mut header = [0u8; 24];
     header[..8].copy_from_slice(match format {
         Format::Current => <Width<N> as SupportedWidth<N>>::MAGIC,
         Format::Searchable => <Width<N> as SupportedWidth<N>>::SEARCHABLE,
         Format::SearchableSha => <Width<N> as SupportedWidth<N>>::SEARCHABLE_SHA,
+        Format::Generation7 => generation7.expect("quads write Searchable"),
         Format::ShaRotated => <Width<N> as SupportedWidth<N>>::SHA_ROTATED,
         Format::Older => <Width<N> as SupportedWidth<N>>::OLDER,
     });
@@ -396,7 +430,7 @@ where
             if block.is_empty() {
                 return Ok(());
             }
-            let bytes = if searchable { super::block_codec::v6::encode(block, rotate)? } else { super::block_codec::encode(block, rotate)? };
+            let bytes = if searchable { super::block_codec::v6::encode(block, rotate, layouts)? } else { super::block_codec::encode(block, rotate)? };
             for id in block.last().unwrap() {
                 meta.extend_from_slice(&id.0.to_le_bytes());
             }
@@ -1022,6 +1056,7 @@ where
             m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (true, true, true, false),
             m if m == <Width<N> as SupportedWidth<N>>::SEARCHABLE => (true, true, true, true),
             m if m == <Width<N> as SupportedWidth<N>>::SEARCHABLE_SHA => (true, true, false, true),
+            m if Some(m) == <Width<N> as SupportedWidth<N>>::GENERATION7.map(|g| &g[..]) => (true, true, true, true),
             _ => return Err(invalid("bad index magic or version")),
         };
         // Directory entry: last row, the block checksum (4 bytes of CRC-32C or 32 of SHA-256), the block's length.

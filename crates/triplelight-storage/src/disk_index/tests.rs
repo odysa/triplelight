@@ -154,7 +154,7 @@ fn a_file_below_its_floor_takes_room_from_a_hot_file_that_evicts_locally() {
 fn searchable_in_budget(dir: &Path, name: &str, n: u64, budget: &Arc<SharedBlockBudget>, floor: u64) -> DiskIndex<3> {
     let rows: Vec<[TermId; 3]> = (1..=n * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
     let mut bytes = Vec::new();
-    write_index_format(&mut bytes, rows.len() as u64, rows.into_iter().map(Ok), Format::Searchable).unwrap();
+    write_index_format(&mut bytes, rows.len() as u64, rows.into_iter().map(Ok), Format::Searchable, None).unwrap();
     std::fs::write(dir.join(name), &bytes).unwrap();
     DiskIndex::<3>::open_in_budget(dir.join(name), 2, budget, floor).unwrap()
 }
@@ -275,7 +275,7 @@ fn seeks_on_encoded_blocks_answer_as_decoded_blocks_do() {
     rows.dedup();
     let path = dir.join("spo");
     let mut bytes = Vec::new();
-    write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable).unwrap();
+    write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable, None).unwrap();
     std::fs::write(&path, &bytes).unwrap();
     let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
     let enc = DiskIndex::<3>::open_in_budget(&path, 2, &budget, 0).unwrap();
@@ -417,12 +417,12 @@ fn older_and_current_formats_read_the_same_rows_and_mixed_tags_shrink() {
         .map(|i| [tag(1, 10 + i / 6), tag(1, 3 + i % 6), tag([1, 3, 0xf][(i % 3) as usize], 1 + i * 37)])
         .collect();
     let (mut current, mut older) = (Vec::new(), Vec::new());
-    write_index_format(&mut current, rows.len() as u64, rows.iter().copied().map(Ok), Format::Current).unwrap();
-    write_index_format(&mut older, rows.len() as u64, rows.iter().copied().map(Ok), Format::Older).unwrap();
+    write_index_format(&mut current, rows.len() as u64, rows.iter().copied().map(Ok), Format::Current, None).unwrap();
+    write_index_format(&mut older, rows.len() as u64, rows.iter().copied().map(Ok), Format::Older, None).unwrap();
     assert_eq!(&current[..8], MAGIC_V5);
     assert_eq!(&older[..8], MAGIC_V3);
     let mut searchable = Vec::new();
-    write_index_format(&mut searchable, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable).unwrap();
+    write_index_format(&mut searchable, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable, None).unwrap();
     assert_eq!(&searchable[..8], MAGIC_V6);
     assert!(current.len() * 3 < older.len() * 2, "rotated object columns: {} against {} bytes", current.len(), older.len());
     for (name, bytes) in [("current", &current), ("older", &older), ("searchable", &searchable)] {
@@ -436,6 +436,49 @@ fn older_and_current_formats_read_the_same_rows_and_mixed_tags_shrink() {
         std::fs::remove_file(&path).unwrap();
     }
 }
+/// Generation 7 (#177 L2 arm D): an spo index is `RDFIDX07` and uses the dictionary layout where it is smallest,
+/// another triple order keeps the v6 layouts, an `RDFIDX06` file never holds a dictionary block, and quads write
+/// `RDFQIX04`. Every file reads back the same rows.
+#[test]
+fn generation7_puts_the_dictionary_layout_on_spo_only() {
+    use crate::model::Perm;
+    // spo-shaped: 16 rows per subject, four predicates, each predicate's objects narrow but far apart.
+    let rows: Vec<[TermId; 3]> = (0..2000u64).map(|i| {
+        let (s, j) = (10 + i / 16, i % 16);
+        let p = 100 * (1 + j / 4);
+        [TermId(s), TermId(p), TermId((p << 40) | (j % 4 + 1))]
+    }).collect();
+    let write = |format, order| {
+        let mut out = Vec::new();
+        write_index_format(&mut out, rows.len() as u64, rows.iter().copied().map(Ok), format, order).unwrap();
+        out
+    };
+    // The first block starts right after the 24-byte header; its first byte is the layout tag.
+    let first_tag = |bytes: &[u8]| bytes[HEADER as usize];
+    let spo = write(Format::Generation7, Some(Perm::Spo));
+    assert_eq!(&spo[..8], MAGIC_V7);
+    assert_eq!(first_tag(&spo), super::super::block_codec::v6::TAG_DICT);
+    let pos = write(Format::Generation7, Some(Perm::Pos));
+    assert_eq!(&pos[..8], MAGIC_V7);
+    assert_ne!(first_tag(&pos), super::super::block_codec::v6::TAG_DICT);
+    let v6 = write(Format::Searchable, Some(Perm::Spo));
+    assert_eq!(&v6[..8], MAGIC_V6);
+    assert_ne!(first_tag(&v6), super::super::block_codec::v6::TAG_DICT);
+    assert!(spo.len() < v6.len(), "dictionary blocks: {} against {} bytes", spo.len(), v6.len());
+    for (name, bytes) in [("spo", &spo), ("pos", &pos), ("v6", &v6)] {
+        let path = std::env::temp_dir().join(format!("rdf-index-gen7-{name}-{}", std::process::id()));
+        std::fs::write(&path, bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+        index.validate().unwrap();
+        let got: Vec<[TermId; 3]> = (0..index.len()).map(|i| index.get(i).unwrap()).collect();
+        assert_eq!(got, rows, "{name}");
+        std::fs::remove_file(&path).unwrap();
+    }
+    let quads: Vec<[TermId; 4]> = rows.iter().map(|r| [TermId(1), r[0], r[1], r[2]]).collect();
+    let mut out = Vec::new();
+    write_index_format(&mut out, quads.len() as u64, quads.iter().copied().map(Ok), Format::Generation7, None).unwrap();
+    assert_eq!(&out[..8], MAGIC_QUAD_V4);
+}
 /// Each readable format (`RDFIDX03`, `RDFIDX04` with SHA-256, `RDFIDX05` with CRC-32C, `RDFIDX06` searchable) reads
 /// back the same rows, and
 /// in each one a single flipped byte in a block is caught when that block is read (#143).
@@ -444,7 +487,7 @@ fn every_format_reads_the_same_rows_and_rejects_a_flipped_block_byte() {
     let rows: Vec<[TermId; 3]> = (0..1500u64).map(|i| [TermId(1 + i / 5), TermId(2 + i % 5), TermId(7 + i * 3)]).collect();
     for (format, magic, entry) in [(Format::Older, MAGIC_V3, 24 + 40), (Format::ShaRotated, MAGIC_V4, 24 + 40), (Format::Current, MAGIC_V5, 24 + 12), (Format::Searchable, MAGIC_V6, 24 + 12), (Format::SearchableSha, MAGIC_V6_SHA, 24 + 40)] {
         let mut bytes = Vec::new();
-        write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), format).unwrap();
+        write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), format, None).unwrap();
         assert_eq!(&bytes[..8], magic, "{format:?}");
         let path = std::env::temp_dir().join(format!("rdf-index-flip-{format:?}-{}", std::process::id()));
         std::fs::write(&path, &bytes).unwrap();
