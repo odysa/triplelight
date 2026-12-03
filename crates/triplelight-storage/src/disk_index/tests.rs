@@ -266,16 +266,25 @@ fn a_searchable_block_is_cached_encoded_and_promoted_on_its_second_hit() {
 /// rows, and an E hit stays encoded (no decode, no promotion) until its second touch.
 #[test]
 fn seeks_on_encoded_blocks_answer_as_decoded_blocks_do() {
-    let dir = std::env::temp_dir().join(format!("rdf-view-seeks-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
     // Runs of equal subjects and predicates (the run-table layout) and spread objects (frame of reference).
     let mut rows: Vec<[TermId; 3]> = (0..40 * BLOCK_ROWS).map(|i| [TermId(1 + i / 7), TermId(1 + (i * 13) % 5), TermId(1 + (i * 7919) % 100_000)]).collect();
     rows.sort_unstable();
     rows.dedup();
+    seeks_on_encoded_blocks_match(Format::Searchable, None, &rows, super::super::block_codec::v6::TAG_RUNS);
+    // pso-shaped (dense subjects and objects inside each predicate): generation 7 writes delta blocks.
+    let pso: Vec<[TermId; 3]> = (0..40 * BLOCK_ROWS).map(|i| [TermId(1 + i / 500), TermId(1000 + i / 2), TermId(5000 + i)]).collect();
+    seeks_on_encoded_blocks_match(Format::Generation7, Some(crate::model::Perm::Pso), &pso, super::super::block_codec::v6::TAG_DELTA);
+}
+/// Range, count, seek and slice answers from a two-tier (encoded) file equal a decoded file's, for a file written
+/// as `format` for `order` whose first block has layout `tag`.
+fn seeks_on_encoded_blocks_match(format: Format, order: Option<crate::model::Perm>, rows: &[[TermId; 3]], tag: u8) {
+    let dir = std::env::temp_dir().join(format!("rdf-view-seeks-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("spo");
     let mut bytes = Vec::new();
-    write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable, None).unwrap();
+    write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), format, order).unwrap();
+    assert_eq!(bytes[HEADER as usize], tag, "first block's layout");
     std::fs::write(&path, &bytes).unwrap();
     let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
     let enc = DiskIndex::<3>::open_in_budget(&path, 2, &budget, 0).unwrap();
@@ -436,11 +445,11 @@ fn older_and_current_formats_read_the_same_rows_and_mixed_tags_shrink() {
         std::fs::remove_file(&path).unwrap();
     }
 }
-/// Generation 7 (#177 L2 arm D): an spo index is `RDFIDX07` and uses the dictionary layout where it is smallest,
-/// another triple order keeps the v6 layouts, an `RDFIDX06` file never holds a dictionary block, and quads write
+/// Generation 7 (#177 L2 arms D and DE): an spo index is `RDFIDX07` and uses the dictionary layout where it is
+/// smallest, pso and osp the delta layout, pos neither; an `RDFIDX06` file holds neither, and quads write
 /// `RDFQIX04`. Every file reads back the same rows.
 #[test]
-fn generation7_puts_the_dictionary_layout_on_spo_only() {
+fn generation7_puts_the_dictionary_layout_on_spo_and_delta_on_pso_and_osp() {
     use crate::model::Perm;
     // spo-shaped: 16 rows per subject, four predicates, each predicate's objects narrow but far apart.
     let rows: Vec<[TermId; 3]> = (0..2000u64).map(|i| {
@@ -474,6 +483,19 @@ fn generation7_puts_the_dictionary_layout_on_spo_only() {
         assert_eq!(got, rows, "{name}");
         std::fs::remove_file(&path).unwrap();
     }
+    // Dense inside each first value: delta is the smallest layout, and only pso and osp may use it.
+    let dense: Vec<[TermId; 3]> = (0..2000u64).map(|i| [TermId(1 + i / 500), TermId(1000 + i / 2), TermId(5000 + i)]).collect();
+    let tag_of = |format, order| {
+        let mut out = Vec::new();
+        write_index_format(&mut out, dense.len() as u64, dense.iter().copied().map(Ok), format, Some(order)).unwrap();
+        first_tag(&out)
+    };
+    let delta = super::super::block_codec::v6::TAG_DELTA;
+    assert_eq!(tag_of(Format::Generation7, Perm::Pso), delta);
+    assert_eq!(tag_of(Format::Generation7, Perm::Osp), delta);
+    assert_ne!(tag_of(Format::Generation7, Perm::Pos), delta);
+    assert_ne!(tag_of(Format::Generation7, Perm::Spo), delta);
+    assert_ne!(tag_of(Format::Searchable, Perm::Pso), delta);
     let quads: Vec<[TermId; 4]> = rows.iter().map(|r| [TermId(1), r[0], r[1], r[2]]).collect();
     let mut out = Vec::new();
     write_index_format(&mut out, quads.len() as u64, quads.iter().copied().map(Ok), Format::Generation7, None).unwrap();
