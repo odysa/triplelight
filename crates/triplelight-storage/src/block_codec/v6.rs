@@ -28,6 +28,7 @@ use std::io::{self, ErrorKind};
 pub(crate) const TAG_FOR: u8 = 0;
 pub(crate) const TAG_RUNS: u8 = 1;
 pub(crate) const TAG_DICT: u8 = 2;
+pub(crate) use super::delta::TAG_DELTA;
 const ROTATED: u8 = 0x80;
 const TAG_BITS: u32 = 4;
 const MAX_ROWS: usize = 256;
@@ -82,10 +83,73 @@ struct Runs { vals: Col, starts: Col, n: u16 }
 #[derive(Clone, Copy, Debug)]
 struct Dict { vals: Col, bases: Col, n: u16 }
 
-/// Where each column of one `RDFIDX06` block lives: parsed once from the block's headers, owned and `Copy` (under
-/// 200 bytes), so a cache can keep it beside the block's bytes and build a `View` per hit for free (`Layout::view`).
+/// Where each column of one block lives: parsed once from the block's headers, owned and `Copy` (under 200 bytes), so
+/// a cache can keep it beside the block's bytes and build a `View` per hit for free (`Layout::view`). A block is one
+/// of the fixed-position layouts (`TAG_FOR`, `TAG_RUNS`, `TAG_DICT`) or, in a generation-7 triple index, `TAG_DELTA`.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Layout<const N: usize> {
+pub(crate) enum Layout<const N: usize> {
+    Packed(PackedLayout<N>),
+    Delta(super::delta::Layout),
+}
+
+impl<const N: usize> Layout<N> {
+    /// Parses the headers of a block of `rows` rows and checks that its sections exactly fill it. Values are not
+    /// checked here; `View::decode` checks every one.
+    pub(crate) fn parse(bytes: &[u8], rows: usize) -> io::Result<Self> {
+        if bytes.first() == Some(&TAG_DELTA) {
+            if N != 3 { return Err(invalid("v6 block: the delta layout holds triples only")) }
+            return Ok(Layout::Delta(super::delta::Layout::parse(bytes, rows)?));
+        }
+        Ok(Layout::Packed(PackedLayout::parse(bytes, rows)?))
+    }
+    /// Rows in the block.
+    pub(crate) fn rows(&self) -> usize {
+        match self { Layout::Packed(l) => l.rows(), Layout::Delta(l) => l.rows() }
+    }
+    /// A view of `bytes`, which must be the block this layout was parsed from.
+    pub(crate) fn view<'a>(&self, bytes: &'a [u8]) -> View<'a, N> {
+        match self { Layout::Packed(l) => View::Packed(l.view(bytes)), Layout::Delta(l) => View::Delta(l.view(bytes)) }
+    }
+}
+
+/// A parsed block: its bytes plus where each column lives.
+pub(crate) enum View<'a, const N: usize> {
+    Packed(PackedView<'a, N>),
+    Delta(super::delta::View<'a>),
+}
+
+/// A delta row (always three columns) as an `N`-column row; only built when `N` is 3 (`Layout::parse`).
+fn triple<const N: usize>(r: [u64; 3]) -> [TermId; N] { std::array::from_fn(|c| TermId(r[c])) }
+
+impl<'a, const N: usize> View<'a, N> {
+    /// `Layout::parse` then `Layout::view`.
+    #[cfg(test)]
+    pub(crate) fn parse(bytes: &'a [u8], rows: usize) -> io::Result<Self> { Ok(Layout::<N>::parse(bytes, rows)?.view(bytes)) }
+    /// Row `i`.
+    pub(crate) fn row(&self, i: usize) -> [TermId; N] {
+        match self { View::Packed(v) => v.row(i), View::Delta(v) => triple(v.row(i)) }
+    }
+    /// The first row whose first `key.len()` columns are `>= key` (`key.len() <= N`), as `partition_point`.
+    pub(crate) fn lower_bound(&self, key: &[TermId]) -> usize {
+        match self {
+            View::Packed(v) => v.lower_bound(key),
+            View::Delta(v) => {
+                let mut k = [0u64; 3];
+                for (d, id) in k.iter_mut().zip(key) { *d = id.0 }
+                v.lower_bound(&k[..key.len().min(3)])
+            }
+        }
+    }
+    /// Every row, fully checked.
+    pub(crate) fn decode(&self) -> io::Result<Vec<[TermId; N]>> {
+        match self { View::Packed(v) => v.decode(), View::Delta(v) => Ok(v.decode()?.into_iter().map(triple).collect()) }
+    }
+}
+
+/// The fixed-position layouts: every row of every column at a fixed bit position.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PackedLayout<const N: usize> {
+
     rows: u16,
     /// The block's byte length, checked again when a view is built.
     len: u32,
@@ -95,10 +159,10 @@ pub(crate) struct Layout<const N: usize> {
     cols: [Col; N],
 }
 
-impl<const N: usize> Layout<N> {
+impl<const N: usize> PackedLayout<N> {
     /// Parses the headers of a block of `rows` rows and checks that the packed columns exactly fill it. Values are not
     /// checked here; `decode` checks every one.
-    pub(crate) fn parse(bytes: &[u8], rows: usize) -> io::Result<Self> {
+    fn parse(bytes: &[u8], rows: usize) -> io::Result<Self> {
         if rows == 0 || rows > MAX_ROWS { return Err(invalid("v6 block: invalid row count")) }
         if bytes.len() > u32::MAX as usize { return Err(invalid("v6 block: too large")) }
         let tag = *bytes.first().ok_or_else(|| invalid("v6 block: empty"))?;
@@ -160,21 +224,19 @@ impl<const N: usize> Layout<N> {
         };
         for c in cols.iter_mut().skip(first) { c.place(&mut at, rows) }
         if at != bytes.len() { return Err(invalid("v6 block: columns do not fill the block")) }
-        Ok(Layout { rows: rows as u16, len: bytes.len() as u32, runs, dict, cols })
+        Ok(PackedLayout { rows: rows as u16, len: bytes.len() as u32, runs, dict, cols })
     }
 
-    /// Rows in the block.
-    pub(crate) fn rows(&self) -> usize { self.rows as usize }
-    /// A view of `bytes`, which must be the block this layout was parsed from.
-    pub(crate) fn view<'a>(&self, bytes: &'a [u8]) -> View<'a, N> {
+    fn rows(&self) -> usize { self.rows as usize }
+    fn view<'a>(&self, bytes: &'a [u8]) -> PackedView<'a, N> {
         assert_eq!(bytes.len(), self.len as usize, "v6 layout used with another block");
-        View { bytes, rows: self.rows as usize, runs: self.runs, dict: self.dict, cols: self.cols }
+        PackedView { bytes, rows: self.rows as usize, runs: self.runs, dict: self.dict, cols: self.cols }
     }
 }
 
-/// A parsed `RDFIDX06` block: the bytes plus where each column lives.
+/// A parsed fixed-position block: the bytes plus where each column lives.
 #[derive(Clone, Debug)]
-pub(crate) struct View<'a, const N: usize> {
+pub(crate) struct PackedView<'a, const N: usize> {
     bytes: &'a [u8],
     rows: usize,
     runs: Option<Runs>,
@@ -182,10 +244,7 @@ pub(crate) struct View<'a, const N: usize> {
     cols: [Col; N],
 }
 
-impl<'a, const N: usize> View<'a, N> {
-    /// `Layout::parse` then `Layout::view`.
-    #[cfg(test)]
-    pub(crate) fn parse(bytes: &'a [u8], rows: usize) -> io::Result<Self> { Ok(Layout::<N>::parse(bytes, rows)?.view(bytes)) }
+impl<const N: usize> PackedView<'_, N> {
 
     /// Column `c` (`c >= 1`) of row `i`. Column 0 under a run table needs the run index: use `row`.
     #[inline(always)]
@@ -387,18 +446,22 @@ fn encode_dict<const N: usize>(rows: &[[TermId; N]], frames: &[(u64, u8, bool); 
 
 /// The layouts a writer may choose beyond `TAG_FOR` and `TAG_RUNS`, which every searchable file may hold. An
 /// `RDFIDX06`/`RDFQIX04` file holds only those two, so readers of that format can read it; the generation-7 index
-/// (`RDFIDX07`, next-gen L2 #177) adds the dictionary layout where the L2 gate's rulings put it.
+/// (`RDFIDX07`, next-gen L2 #177) adds the dictionary and delta layouts where the L2 gate's rulings put them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Layouts { dict: bool }
+pub(crate) struct Layouts { dict: bool, delta: bool }
 impl Layouts {
     /// `RDFIDX06`/`RDFQIX04`: `TAG_FOR` and `TAG_RUNS` only.
-    pub(crate) const V6: Layouts = Layouts { dict: false };
+    pub(crate) const V6: Layouts = Layouts { dict: false, delta: false };
     /// Every layout (tests).
     #[cfg(test)]
-    pub(crate) const ALL: Layouts = Layouts { dict: true };
-    /// Generation 7's choice for one triple order (L2 gate arm D): `TAG_DICT` on spo only (round 5: 4.11/4.23 B/t);
-    /// the other orders keep the v6 layouts.
-    pub(crate) fn generation7(order: crate::model::Perm) -> Layouts { Layouts { dict: order == crate::model::Perm::Spo } }
+    pub(crate) const ALL: Layouts = Layouts { dict: true, delta: true };
+    /// Generation 7's choice for one triple order: `TAG_DICT` on spo (arm D; round 5: 4.11/4.23 B/t) and `TAG_DELTA`
+    /// on pso and osp (arm DE; round 6: pso+osp 23-26% smaller, its seeks guarded by the gate); pos keeps the v6
+    /// layouts (round 6 failed it on scan time).
+    pub(crate) fn generation7(order: crate::model::Perm) -> Layouts {
+        use crate::model::Perm;
+        Layouts { dict: order == Perm::Spo, delta: matches!(order, Perm::Pso | Perm::Osp) }
+    }
 }
 
 /// Encodes 1-256 sorted, unique rows, keeping the smallest layout `layouts` allows (`rotate`: columns after the first
@@ -407,8 +470,9 @@ pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool, layouts
     let [f, r, d] = encode_each(rows, rotate)?;
     let f = f.expect("TAG_FOR always encodes");
     let d = d.filter(|_| layouts.dict);
-    // Ties keep the earlier layout (FOR, then runs, then dictionary), as before.
-    Ok([r, d].into_iter().flatten().fold(f, |best, x| if x.len() < best.len() { x } else { best }))
+    let e = if layouts.delta && N == 3 { Some(super::delta::encode(&rows.iter().map(|r| [r[0].0, r[1].0, r[2].0]).collect::<Vec<_>>())?) } else { None };
+    // Ties keep the earlier layout (FOR, then runs, then dictionary, then delta), as before.
+    Ok([r, d, e].into_iter().flatten().fold(f, |best, x| if x.len() < best.len() { x } else { best }))
 }
 
 /// Every layout `rows` can be written in: `[TAG_FOR, TAG_RUNS if column 0 has a repeat, TAG_DICT if N >= 3]`.
@@ -495,7 +559,7 @@ mod tests {
     #[test]
     fn blocks_round_trip_and_seek_like_partition_point() {
         let mut seed = 0x9e37_79b9_7f4a_7c15;
-        let mut tags = [0usize; 3];
+        let mut tags = [0usize; 4];
         for (len, runs, spread) in [(256, 3, 50_000), (256, 40, 1 << 40), (256, 256, 300), (1, 1, 10), (37, 5, 9), (200, 1, 1 << 20)] {
             tags[check::<3>(&block::<3>(&mut seed, len, runs, spread)) as usize] += 1;
             tags[check::<4>(&block::<4>(&mut seed, len, runs, spread)) as usize] += 1;

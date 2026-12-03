@@ -6,6 +6,8 @@
 pub(crate) mod view;
 /// `RDFIDX06`/`RDFQIX04` blocks, searchable in place (#143 round 2). `View`'s seek is for the encoded cache (#144).
 pub(crate) mod v6;
+/// `TAG_DELTA` blocks (next-gen L2): `v6::Layout` dispatches to them by tag.
+mod delta;
 use crate::model::TermId;
 use std::io::{self, ErrorKind};
 
