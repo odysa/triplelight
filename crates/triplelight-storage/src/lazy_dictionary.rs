@@ -239,6 +239,16 @@ impl Cache {
         self.keys.push(key);
         Ok(evicted)
     }
+    /// Evicts sampled blocks until at least `want` bytes are freed or the shard is empty; returns the bytes freed.
+    fn release(&mut self, want: usize) -> usize {
+        let mut freed = 0;
+        while freed < want && !self.keys.is_empty() {
+            let Ok(size) = self.evict_one() else { break };
+            self.used -= size;
+            freed += size;
+        }
+        freed
+    }
     fn clear(&mut self) {
         self.entries.clear();
         self.keys.clear();
@@ -258,12 +268,16 @@ pub(super) struct DictionaryCache {
 impl DictionaryCache {
     pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES, crate::process_memory()) }
     /// The dictionary's three of `shares` budget shares (see `DiskIndex::open_with_share`), charged to `memory`.
+    /// It registers with `memory`, so a reservation that finds no free bytes can take dictionary blocks back.
     pub(super) fn with_shares(shares: usize, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
-        Arc::new(Self {
+        let cache = Arc::new(Self {
             shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
             memory,
-        })
+        });
+        let evictable: Arc<dyn crate::memory_manager::Evictable> = cache.clone();
+        cache.memory.register(&evictable);
+        cache
     }
     /// What a shard holding `used` bytes may hold now: its share, capped by what the shared budget leaves it.
     fn budget(&self, used: usize) -> usize { self.shard_budget.min(used + self.memory.free()) }
@@ -284,6 +298,23 @@ impl DictionaryCache {
     fn charge(&self, before: usize, after: usize) {
         if after > before { self.memory.charge_cache_admitted(after - before) } else { self.memory.uncharge_cache(before - after) }
     }
+}
+/// Under pressure (an operator or another store's reservation), the dictionary gives back blocks chosen by each
+/// shard's own eviction sampling, shard by shard, until `target` bytes are freed or it is empty. The manager keeps
+/// the caches above their floor.
+impl crate::memory_manager::Evictable for DictionaryCache {
+    fn release(&self, target: usize) -> usize {
+        let mut freed = 0;
+        for shard in &self.shards {
+            if freed >= target { break }
+            let Ok(mut cache) = shard.lock() else { continue };
+            let given = cache.release(target - freed);
+            self.memory.uncharge_cache(given);
+            freed += given;
+        }
+        freed
+    }
+    fn held(&self) -> usize { DictionaryCache::held(self) }
 }
 impl Drop for DictionaryCache {
     fn drop(&mut self) { self.memory.uncharge_cache(self.held()) }
@@ -1405,6 +1436,35 @@ mod tests {
         assert!(mm.total() <= mm.limit());
         drop(index);
         assert_eq!(mm.used(Pool::Cache), 0, "a dropped cache gives its bytes back");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_reservation_takes_dictionary_blocks_back_down_to_the_floor() {
+        use crate::memory_manager::{MemoryManager, Pool};
+        let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-evict-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let entries: Vec<(TermId, Term)> = (0..40_000).map(|i| (TermId(1 + i), NamedNode::new(format!("urn:t{i:05}")).unwrap().into())).collect();
+        let path = dir.join("id");
+        write_index(&path, Order::Id, entries.clone().into_iter().map(Ok)).unwrap();
+        let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
+        // Size the budget so the whole dictionary just fits, then ask for most of it for an operator.
+        let probe = MemoryManager::new(1 << 30);
+        let full = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(3, Arc::clone(&probe))).unwrap(); i.with_ids(&ids, &mut |_, _| {}).unwrap(); i.cache.held() };
+        let mm = MemoryManager::new(full);
+        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(3, Arc::clone(&mm))).unwrap();
+        index.with_ids(&ids, &mut |_, _| {}).unwrap();
+        assert_eq!(index.cache.held(), full);
+        let want = full / 2;
+        let r = mm.reserve(Pool::Operator, want).expect("the dictionary gives blocks back");
+        assert!(index.cache.held() <= full - want, "held {} of {full}", index.cache.held());
+        assert_eq!(mm.used(Pool::Cache), index.cache.held(), "evicted bytes are uncharged");
+        assert!(mm.total() <= mm.limit());
+        // Past the floor (limit / 10) the cache keeps its blocks and the reservation spills instead (eviction frees
+        // whole blocks, so it may end up to one block under the floor).
+        assert!(mm.reserve(Pool::Operator, full - want).is_err());
+        assert!(index.cache.held() * 20 >= full, "kept about its floor: {} of {full}", index.cache.held());
+        drop(r);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
