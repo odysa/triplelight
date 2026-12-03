@@ -442,25 +442,25 @@ impl DiskSnapshot {
         }.hold_directories())
     }
     /// Holds the base's resident directory bytes in its memory budget (always succeeds: the caches shrink around
-    /// them), and warns once when they pass limit/8, where the L2 design switches to a two-level directory.
+    /// them), and warns when the resident bytes of every store sharing the budget then pass limit/8, where the L2
+    /// design switches to a two-level directory.
     fn hold_directories(mut self) -> Self {
         let (index, dictionary) = self.directory_bytes();
-        let held = index + dictionary;
+        self.resident = Some(self.memory.hold_resident(index + dictionary));
         if self.resident_over_threshold() {
             eprintln!(
-                "warning: resident directories {held} bytes (index {index}, dictionary {dictionary}) exceed limit/8 of the \
-                 memory budget ({} bytes): two-level directory threshold crossed",
+                "warning: resident bytes of all open stores ({}; this store's directories: index {index}, dictionary \
+                 {dictionary}) exceed limit/8 of the memory budget ({} bytes): two-level directory threshold crossed",
+                self.memory.used(crate::memory_manager::Pool::Resident),
                 self.memory.limit()
             );
         }
-        self.resident = Some(self.memory.hold_resident(held));
         self
     }
-    /// Whether this base's resident directory bytes exceed limit/8 of its memory budget (the two-level directory
-    /// threshold of the L2 design), for gate runs to record.
+    /// Whether the resident bytes held in this base's memory budget, by every store sharing it, exceed limit/8 (the
+    /// two-level directory threshold of the L2 design), for gate runs to record.
     pub fn resident_over_threshold(&self) -> bool {
-        let (index, dictionary) = self.directory_bytes();
-        exceeds_two_level_threshold(index + dictionary, self.memory.limit())
+        exceeds_two_level_threshold(self.memory.used(crate::memory_manager::Pool::Resident), self.memory.limit())
     }
 }
 /// The L2 design's two-level directory threshold: resident directory bytes above limit/8 of the memory budget.
@@ -981,7 +981,10 @@ mod tests {
         let (index, dictionary) = snap.directory_bytes();
         assert!(index > 0 && dictionary > 0, "{index} {dictionary}");
         assert!(snap.memory().total() >= index + dictionary, "held: total {} < {}", snap.memory().total(), index + dictionary);
-        assert_eq!(snap.resident_over_threshold(), exceeds_two_level_threshold(index + dictionary, snap.memory().limit()));
+        // The process budget is shared with other tests' stores: its resident total is at least this store's.
+        if exceeds_two_level_threshold(index + dictionary, snap.memory().limit()) {
+            assert!(snap.resident_over_threshold());
+        }
         drop(snap);
         // A given manager: a limit of 8x the directories is at the threshold, one byte less crosses it, and the
         // hold is released when the snapshot drops.
@@ -995,6 +998,16 @@ mod tests {
             drop(snap);
             assert_eq!(memory.total(), 0, "released on drop");
         }
+        // Two stores on one budget: each alone is under limit/8 (12x its directories), together they cross it, and
+        // the threshold falls back when one closes.
+        let memory = crate::memory_manager::MemoryManager::new(held * 12);
+        let first = DiskSnapshot::open_with_memory(dir.join("base"), std::sync::Arc::clone(&memory)).unwrap();
+        assert!(!first.resident_over_threshold());
+        let second = DiskSnapshot::open_with_memory(dir.join("base"), std::sync::Arc::clone(&memory)).unwrap();
+        assert!(first.resident_over_threshold() && second.resident_over_threshold());
+        drop(second);
+        assert!(!first.resident_over_threshold());
+        drop(first);
         fs::remove_dir_all(&dir).unwrap();
     }
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
