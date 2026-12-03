@@ -1,7 +1,7 @@
 //! External construction of compressed snapshots; bounded run buffers, with scratch on disk.
 use super::{
     Snapshot,
-    disk_index::{DiskIndex, write_index_stream},
+    disk_index::DiskIndex,
     base_format::{CATALOG_FILE, FILES, QUAD_FILES},
     external_sort::ExternalSort,
     fixed_sort::{FixedSort, read_fixed},
@@ -84,21 +84,21 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
 fn build_permutation(dir: &Path, raw: &Path, triples: u64, name: &str, perm: Perm, run_budget: usize) -> io::Result<[u8; 32]> {
     // Triple rows are (s, p, o); the key is the order's permutation of them.
     let order = perm.order();
-    build_index::<3, 24>(dir, raw, triples, name, run_budget, &|row: &[u8], key: &mut [u8; 24]| {
+    build_index::<3, 24>(dir, raw, triples, name, Some(perm), run_budget, &|row: &[u8], key: &mut [u8; 24]| {
         for (k, i) in order.into_iter().enumerate() { key[k * 8..k * 8 + 8].copy_from_slice(&row[i * 8..i * 8 + 8]) }
     })
 }
 /// One graph-first quad order (task #36): raw rows are (g, s, p, o) and the key is g followed by the triple order.
 fn build_quad_permutation(dir: &Path, raw: &Path, quads: u64, name: &str, perm: Perm, run_budget: usize) -> io::Result<[u8; 32]> {
     let order = perm.order();
-    build_index::<4, 32>(dir, raw, quads, name, run_budget, &|row: &[u8], key: &mut [u8; 32]| {
+    build_index::<4, 32>(dir, raw, quads, name, None, run_budget, &|row: &[u8], key: &mut [u8; 32]| {
         key[..8].copy_from_slice(&row[..8]);
         for (k, i) in order.into_iter().enumerate() { key[8 + k * 8..16 + k * 8].copy_from_slice(&row[8 + i * 8..16 + i * 8]) }
     })
 }
 /// Sorts `count` raw rows of `N` big-endian IDs (`W` = `8 * N` bytes) by `key_of`, drops duplicates and writes them
-/// as index `name`.
-fn build_index<const N: usize, const W: usize>(dir: &Path, raw: &Path, count: u64, name: &str, run_budget: usize, key_of: &(dyn Fn(&[u8], &mut [u8; W]) + Sync)) -> io::Result<[u8; 32]>
+/// as index `name` (of triple order `order`, which picks the generation-7 block layouts).
+fn build_index<const N: usize, const W: usize>(dir: &Path, raw: &Path, count: u64, name: &str, order: Option<Perm>, run_budget: usize, key_of: &(dyn Fn(&[u8], &mut [u8; W]) + Sync)) -> io::Result<[u8; 32]>
 where
     super::disk_index::Width<N>: super::disk_index::SupportedWidth<N>,
 {
@@ -119,7 +119,7 @@ where
     let rows = UniqueRows::<N, W>::open(&sorted)?;
     let path = dir.join(name);
     let mut output = BufWriter::new(OpenOptions::new().write(true).create_new(true).open(&path)?);
-    write_index_stream(&mut output, unique, rows)?;
+    super::disk_index::write_index_order(&mut output, unique, rows, order)?;
     output.flush()?; output.get_ref().sync_all()?; drop(output);
     Ok(DiskIndex::<N>::open(path)?.identity())
 }
