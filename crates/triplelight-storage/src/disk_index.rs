@@ -304,8 +304,8 @@ where
 struct BlockMeta<const N: usize> {
     last: [TermId; N],
     checksum: [u8; 32],
+    /// Where the block starts; it ends where the next block starts (blocks are contiguous), or at `data_end`.
     offset: u64,
-    length: usize,
 }
 struct CacheShard<const N: usize> {
     /// Block id -> (rows, CLOCK referenced bit). The bit is atomic so hits need only the shard's read lock.
@@ -370,6 +370,8 @@ pub struct DiskIndex<const N: usize = 3> {
     rows: u64,
     identity: [u8; 32],
     blocks: Vec<BlockMeta<N>>,
+    /// Where the block data ends (the directory's start): the last block's end.
+    data_end: u64,
     compressed: bool,
     /// The format allows tag-rotated block columns (`RDFIDX04`/`RDFQIX02`).
     rotated: bool,
@@ -447,7 +449,8 @@ where
         if check.finalize().as_slice() != footer {
             return Err(invalid("index header/directory checksum mismatch"));
         }
-        let mut entries = Vec::new();
+        // Exact capacity: the directory is resident for the index's whole life (#162), so no growth slack.
+        let mut entries = Vec::with_capacity(usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?);
         let mut data_pos = HEADER;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;
@@ -475,7 +478,6 @@ where
                 last,
                 checksum,
                 offset: data_pos,
-                length: usize::try_from(len).map_err(|_| invalid("block too large"))?,
             });
             data_pos = next;
         }
@@ -490,6 +492,7 @@ where
             trace_slot,
             identity: footer,
             blocks: entries,
+            data_end: offset,
             compressed,
             rotated,
             cache: (0..16)
@@ -532,6 +535,11 @@ where
     }
     /// Bytes this index keeps resident for its whole life outside the block cache budget: its block directory, one
     /// `BlockMeta` per block (#162 memory breakdown, #177). Nothing in the cache budget counts them.
+    /// Block `id`'s byte length: to the next block's start, or to the end of the data for the last block.
+    fn block_len(&self, id: usize) -> usize {
+        let end = self.blocks.get(id + 1).map_or(self.data_end, |b| b.offset);
+        (end - self.blocks[id].offset) as usize
+    }
     pub fn directory_bytes(&self) -> usize {
         self.blocks.capacity() * std::mem::size_of::<BlockMeta<N>>()
     }
@@ -623,7 +631,7 @@ where
             .blocks
             .get(id as usize)
             .ok_or_else(|| invalid("missing block directory entry"))?;
-        let mut bytes = vec![0; meta.length];
+        let mut bytes = vec![0; self.block_len(id as usize)];
         read_exact_at_traced(&self.file, &mut bytes, meta.offset, self.trace_slot)?;
         if Sha256::digest(&bytes).as_slice() != meta.checksum {
             return Err(invalid("index block checksum mismatch"));
@@ -942,7 +950,7 @@ mod tests {
         drop(index);
         std::fs::write(&path, &bytes).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
-        let cut = index.blocks[2].offset as usize + index.blocks[2].length / 2;
+        let cut = index.blocks[2].offset as usize + index.block_len(2) / 2;
         std::fs::write(&path, &bytes[..cut]).unwrap();
         assert!(index.get(699).is_err());
         std::fs::remove_file(path).unwrap();
