@@ -177,6 +177,10 @@ impl std::fmt::Debug for MemoryManager {
 impl Reservation {
     pub fn bytes(&self) -> usize { self.bytes }
     pub fn pool(&self) -> Pool { self.pool }
+    /// How many more bytes `try_grow` could get now: what is free, plus what the caches hold above their floor.
+    pub fn grow_room(&self) -> usize {
+        self.mm.free() + self.mm.used(Pool::Cache).saturating_sub(self.mm.cache_floor)
+    }
     /// Grows the reservation by `more`; never blocks. On `NeedSpill` the reservation is unchanged.
     pub fn try_grow(&mut self, more: usize) -> Result<(), NeedSpill> {
         self.mm.charge(self.pool, more)?;
