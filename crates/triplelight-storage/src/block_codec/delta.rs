@@ -57,6 +57,17 @@ impl Packed {
     }
     #[inline(always)]
     fn get(&self, b: &[u8], i: usize) -> u64 { self.base.wrapping_add(self.raw(b, i)) }
+    /// `raw` for a width of 1-56 bits, from one 8-byte load (the common gap widths; #177 cheaper delta decode).
+    #[inline(always)]
+    fn raw_narrow(&self, b: &[u8], i: usize) -> u64 {
+        let bit = i * self.width as usize;
+        let at = self.at as usize + bit / 8;
+        let v = match b.get(at..at + 8) {
+            Some(w) => u64::from_le_bytes(w.try_into().unwrap()),
+            None => { let tail = b.get(at..).unwrap_or(&[]); let mut buf = [0u8; 8]; buf[..tail.len()].copy_from_slice(tail); u64::from_le_bytes(buf) }
+        } >> (bit % 8);
+        v & (u64::MAX >> (64 - self.width))
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -170,8 +181,9 @@ impl View<'_> {
                 // First exception at or after s (exception rows are strictly increasing; checked by `decode`).
                 let mut k = (0..exc as usize).find(|&k| self.exc_row(exc_rows, k) >= s).unwrap_or(exc as usize);
                 let mut v = 0u64;
+                let narrow = gaps.width > 0 && gaps.width <= 56;
                 for i in s..e {
-                    let mut gap = gaps.raw(self.b, i);
+                    let mut gap = if narrow { gaps.raw_narrow(self.b, i) } else { gaps.raw(self.b, i) };
                     if k < exc as usize && self.exc_row(exc_rows, k) == i {
                         if gap != 0 { return Err(invalid("delta block: nonzero slot under an exception")) }
                         gap = self.exc_val(exc_vals, k);
@@ -192,7 +204,7 @@ impl View<'_> {
         Ok(())
     }
 
-    /// Every row, fully checked: run table well formed, every group's firsts used exactly, exceptions in order and
+    /// Every row, fully checked: run table well formed, a first for every group, exceptions in order and
     /// never at a group start, no overflow, rows nonzero and strictly increasing.
     pub(crate) fn decode(&self) -> io::Result<Vec<[u64; 3]>> {
         let n = self.l.rows as usize;
@@ -219,10 +231,10 @@ impl View<'_> {
         }
         self.col_range(1, 0, n, 0, |i| out[i][0] != out[i - 1][0] || out[i][1] != out[i - 1][1], &mut buf)?;
         for i in 0..n { out[i][2] = buf[i] }
+        // A delta column's firsts past its last group are never read, so they cannot change a row: no check (a
+        // corrupted block is the block checksum's to catch). Fewer firsts than groups fails in `col_range`.
         for c in 0..2 {
-            if let Column::Delta { groups, exc, exc_rows, .. } = self.l.cols[c] {
-                let used = 1 + (1..n).filter(|&i| out[i][0] != out[i - 1][0] || (c == 1 && out[i][1] != out[i - 1][1])).count();
-                if used != groups as usize { return Err(invalid("delta block: unused firsts")) }
+            if let Column::Delta { exc, exc_rows, .. } = self.l.cols[c] {
                 if (1..exc as usize).any(|k| self.exc_row(exc_rows, k - 1) >= self.exc_row(exc_rows, k)) { return Err(invalid("delta block: exceptions out of order")) }
                 if exc > 0 && self.exc_row(exc_rows, exc as usize - 1) >= n { return Err(invalid("delta block: exception past the block")) }
             }
