@@ -62,7 +62,7 @@ mod fault_tests;
 pub(crate) mod fault {
     use std::cell::RefCell;
     #[derive(Clone, Copy, Debug)]
-    pub enum Mode { NoSpace, Exit }
+    pub enum Mode { NoSpace, Exit, OutOfMemory }
     thread_local! { static ARMED: RefCell<Option<(String, Mode)>> = const { RefCell::new(None) }; }
     pub fn arm(point: &str, mode: Mode) { ARMED.with(|a| *a.borrow_mut() = Some((point.to_string(), mode))) }
     pub fn disarm() { ARMED.with(|a| *a.borrow_mut() = None) }
@@ -77,6 +77,8 @@ pub(crate) mod fault {
             }
             // ENOSPC is 28 on Linux and macOS alike.
             Some((p, Mode::NoSpace)) if p == point => Err(std::io::Error::from_raw_os_error(28)),
+            // As a new base whose directories do not fit the memory budget is refused at open (#192).
+            Some((p, Mode::OutOfMemory)) if p == point => Err(std::io::Error::new(std::io::ErrorKind::OutOfMemory, "fault: out of memory")),
             _ => Ok(()),
         }
     }
@@ -86,6 +88,12 @@ mod fault {
     #[inline(always)]
     pub fn hit(_point: &str) -> std::io::Result<()> { Ok(()) }
 }
+
+/// Compactions refused because the new base did not fit the memory budget beside the old one (#192): the old base
+/// keeps serving and writes stay in the overlay, so each refusal is counted and the first logged, never silent.
+static MERGE_REFUSED_OOM: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Compactions refused for memory since the process started, for the server's stats.
+pub fn merge_refused_oom() -> u64 { MERGE_REFUSED_OOM.load(std::sync::atomic::Ordering::Relaxed) }
 
 /// IDs for terms first seen in the delta.
 const DELTA_TAG: u64 = crate::model::id_tag::DELTA;
@@ -824,7 +832,16 @@ impl Store {
         fault::hit("compact-after-base")?;
         // Open (and so validate) the new base before committing to it: if this fails, CURRENT, the WAL and the
         // in-memory state all still describe the old base.
-        let (base, named) = self.format.open_dataset(&new_dir)?;
+        let opened = fault::hit("compact-open-base").and_then(|()| self.format.open_dataset(&new_dir));
+        let (base, named) = match opened {
+            Ok(opened) => opened,
+            Err(e) => {
+                if e.kind() == std::io::ErrorKind::OutOfMemory && MERGE_REFUSED_OOM.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+                    eprintln!("warning: compaction refused, the new base does not fit the memory budget ({e}); the current base keeps serving and writes stay in the overlay");
+                }
+                return Err(e);
+            }
+        };
         let fences = *self.fences.lock().unwrap();
         let mut fresh = Overlay::from_dataset_base(base, named);
         if cur.has_named_graphs() && !into_base {
@@ -1611,6 +1628,21 @@ mod dataset_wal_tests {
         s.commit_dataset(&[ins("g", t("a", "1"))]).unwrap();
         drop(s);
         assert_eq!(state(&fresh.open().snapshot()).1.len(), 1);
+    }
+
+    /// #192: a compaction refused for memory is counted; the old base, the overlay and later writes carry on.
+    #[test]
+    fn a_compaction_refused_for_memory_keeps_the_old_base_and_is_counted() {
+        let (dir, before) = (Dir::new("refused-oom"), merge_refused_oom());
+        let store = dir.open();
+        store.commit_dataset(&sample()).unwrap();
+        let want = state(&store.snapshot());
+        fault::arm("compact-open-base", fault::Mode::OutOfMemory);
+        assert_eq!(store.compact().unwrap_err().kind(), std::io::ErrorKind::OutOfMemory);
+        fault::disarm();
+        assert!(merge_refused_oom() > before && state(&store.snapshot()) == want, "counted; the old base keeps serving");
+        store.commit_dataset(&[ins_default(t("z", "9"))]).unwrap();
+        store.compact().unwrap();
     }
 
     #[test]

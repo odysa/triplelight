@@ -342,7 +342,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         Ok(n) => {
                             let snap = store.snapshot();
                             if snap.delta_len() > 1_000_000 {
-                                if let Err(e) = store.compact() { eprintln!("compaction failed: {e}") } else { refresh(stats, &store.snapshot()) }
+                                if let Err(e) = store.compact() { eprintln!("compaction failed: {e} (merge_refused_oom={})", triplelight::store::merge_refused_oom()) } else { refresh(stats, &store.snapshot()) }
                             }
                             tiny_http::Response::from_string(format!("{n} triples changed"))
                         }
