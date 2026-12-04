@@ -106,6 +106,11 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// The distinct values of `perm`'s first key column, ascending (every subject for `Spo`, every object for `Osp`).
     /// The default is one full scan; backends may answer it from their block layout instead.
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> { first_keys_by_scan(self, perm) }
+    /// Batched probes (#192): a hint that the caller is about to probe each `(perm, prefix)` in `probes`, so a disk
+    /// backend can read their blocks `depth` at a time first and the probes then hit memory. Purely a hint: the probes
+    /// that follow stay authoritative for answers and errors. Returns how many blocks were read; the default is a
+    /// no-op for in-memory views.
+    fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize { let _ = (probes, depth); 0 }
     /// The rows of `scan(perm, prefix)` from the first whose key column `prefix.len()` is `>= from`, in key order; the
     /// consumer may stop early. The default scans and skips; backends that can position a scan should.
     fn scan_from<'a>(

@@ -366,7 +366,7 @@ impl LazyIndex {
         Self::open_shared(path, order, DictionaryCache::new())
     }
     pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
-        let file = File::open(path)?;
+        let file = super::disk_index::open_data_file(path)?;
         let len = file.metadata()?.len();
         if len < 52 {
             return Err(bad("truncated dictionary index"));
@@ -1746,5 +1746,47 @@ mod format_tests {
         }
         assert!(sizes[1] < sizes[0] && sizes[2] < sizes[1], "each format is smaller than the last: {sizes:?}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+/// #192 measurement, run by hand: what one dictionary block miss costs, split into its parts, on a real store.
+///   TRIPLELIGHT_DICT_SPLIT=<store dir> cargo test --release -p triplelight-storage miss_split -- --ignored --nocapture
+/// Reads every 50th block of the unified dictionary directly (no cache) and times the `pread`, the SHA-256 check, a
+/// CRC-32C over the same bytes (what `RDFDID05` would cost), and the full decode, separately for raw and zstd blocks.
+#[cfg(test)]
+mod miss_split {
+    use super::*;
+    use std::time::Instant;
+    #[test]
+    #[ignore]
+    fn miss_split() {
+        let Some(dir) = std::env::var_os("TRIPLELIGHT_DICT_SPLIT") else { return };
+        let index = LazyIndex::open(&Path::new(&dir).join(UNIFIED_FILE), Order::Unified).unwrap();
+        // [blocks, bytes, pread ns, sha ns, crc ns, decode ns, terms] per tag (raw, zstd)
+        let mut sums = [[0u128; 7]; 2];
+        for meta in index.entries.iter().step_by(50) {
+            let mut bytes = vec![0; meta.length];
+            let t = Instant::now();
+            exact(&index.file, &mut bytes, meta.offset).unwrap();
+            let pread = t.elapsed().as_nanos();
+            let t = Instant::now();
+            let sha = Sha256::digest(&bytes);
+            let sha_ns = t.elapsed().as_nanos();
+            assert_eq!(sha.as_slice(), meta.hash);
+            let t = Instant::now();
+            std::hint::black_box(crate::block_codec::crc32c::crc32c(&bytes));
+            let crc_ns = t.elapsed().as_nanos();
+            let t = Instant::now();
+            let rows = index.format.decode(&bytes, false).unwrap();
+            let decode_ns = t.elapsed().as_nanos();
+            let s = &mut sums[usize::from(bytes[0] == term_block_codec::ZSTD)];
+            for (slot, v) in s.iter_mut().zip([1, bytes.len() as u128, pread, sha_ns, crc_ns, decode_ns, rows.len() as u128]) { *slot += v }
+        }
+        for (tag, s) in ["raw", "zstd"].iter().zip(sums) {
+            let n = s[0].max(1);
+            println!("{tag}: blocks={} avg_bytes={} pread_us={:.1} sha256_us={:.1} crc32c_us={:.2} decode_us={:.1} terms={}",
+                s[0], s[1] / n, s[2] as f64 / n as f64 / 1e3, s[3] as f64 / n as f64 / 1e3, s[4] as f64 / n as f64 / 1e3,
+                s[5] as f64 / n as f64 / 1e3, s[6] / n);
+        }
     }
 }

@@ -225,6 +225,8 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    /// The overlay's probes read the base's blocks (its changes are in memory), so the hint goes to the base.
+    fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize { self.base.prefetch(probes, depth) }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
     /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives

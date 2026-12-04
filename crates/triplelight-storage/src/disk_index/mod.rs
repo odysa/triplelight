@@ -2,6 +2,13 @@
 //! Checksums detect accidental corruption; the manifest is not authenticated.
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
+mod io_pool;
+mod pending_read;
+mod read_ahead;
+mod read_window;
+mod scan_prefetch;
+pub(crate) use scan_prefetch::ScanPrefetch;
+
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::{self, ErrorKind, Write};
@@ -291,6 +298,26 @@ where
     if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_format(out, count, rows, Format::Older) }
     write_index_format(out, count, rows, written_format())
 }
+/// Reads `(index, block)` pairs `depth` at a time through each index's normal cache path, on a persistent pool of
+/// I/O threads (built once, 64 threads that mostly wait on the device), so a call per leapfrog morsel pays no thread
+/// setup. An empty batch returns at once, so a warm probe batch costs only its cache checks. A read that fails here is
+/// left to the probe that needs the block, which reports it.
+pub(crate) fn read_blocks_parallel<const N: usize>(work: &[(&DiskIndex<N>, u64)], depth: usize)
+where
+    Width<N>: SupportedWidth<N>,
+{
+    if work.is_empty() { return }
+    static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
+    let Some(pool) = POOL.get_or_init(|| rayon::ThreadPoolBuilder::new().num_threads(64).thread_name(|i| format!("triplelight-prefetch-{i}")).build().ok()) else { return };
+    let next = AtomicUsize::new(0);
+    pool.scope(|s| {
+        for _ in 0..depth.clamp(1, 64).min(work.len()) {
+            s.spawn(|_| while let Some(&(index, id)) = work.get(next.fetch_add(1, Ordering::Relaxed)) {
+                let _ = index.block_ref(id);
+            });
+        }
+    });
+}
 /// The format new indexes are written in, from `TRIPLELIGHT_INDEX_FORMAT` (read once): `6` writes `RDFIDX06`/`RDFQIX04`
 /// and `6sha` their SHA-256 variant, the flags the searchable blocks sit behind until their gate passes. Any other
 /// value, or none, writes the current format.
@@ -550,7 +577,7 @@ pub struct DiskIndex<const N: usize = 3> {
     instance: u64,
     /// Bumped by `clear_cache`; memo entries from an older epoch are ignored, so verification re-reads from disk.
     epoch: AtomicU64,
-    file: File,
+    file: Arc<File>,
     rows: u64,
     identity: [u8; 32],
     blocks: Vec<BlockMeta<N>>,
@@ -723,6 +750,8 @@ enum Hit<const N: usize> {
     Encoded(Arc<Encoded<N>>, bool),
 }
 impl<const N: usize> BlockCache<N> {
+    /// The shared budget this cache draws on, in bytes, when it is in one.
+    fn budget_bytes(&self) -> Option<u64> { self.shared.as_ref().map(|(budget, _)| budget.capacity) }
     /// Bytes one decoded block is charged.
     const BLOCK_BYTES: u64 = BLOCK_ROWS * row_bytes(N);
     fn new(shared: Option<(Arc<SharedBlockBudget>, u64)>, encoded: bool, trace_slot: Option<usize>) -> Self {
@@ -755,8 +784,8 @@ impl<const N: usize> BlockCache<N> {
         }
     }
     fn shard(&self, id: u64) -> &RwLock<CacheShard<N>> { &self.shards[(id as usize) % self.shards.len()] }
-    /// Whether block `id` is cached, in either tier (tests).
-    #[cfg(test)]
+    /// Whether block `id` is cached, in either tier: a read-locked peek that sets no CLOCK or promotion bit, so a
+    /// read-ahead planner (#187) can ask without changing what is evicted or promoted.
     fn cache_holds(&self, id: u64) -> bool { self.shard(id).read().unwrap().entries.contains_key(&id) }
     /// Whether block `id` is cached decoded (tests).
     #[cfg(test)]
@@ -961,7 +990,7 @@ where
             Some("gspo" | "gsop" | "gpso" | "gpos" | "gosp" | "gops") => Some(QUAD_TRACE_SLOT),
             _ => None,
         };
-        let file = File::open(path)?;
+        let file = open_data_file(path.as_ref())?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
         let (compressed, rotated, crc, searchable) = match &header[..8] {
@@ -1056,7 +1085,7 @@ where
         Ok(Self {
             instance: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
             epoch: AtomicU64::new(0),
-            file,
+            file: Arc::new(file),
             rows,
             trace_slot,
             identity: footer,
@@ -1126,17 +1155,24 @@ where
     /// Promotion follows shared-cache lookups only: a memo or cursor-hint hit never reaches `lookup`, so a block one
     /// thread keeps re-seeking stays encoded there, served at view cost (cheaper per seek than decoded rows).
     fn block_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
+        self.block_ref_with(id, None)
+    }
+
+    fn block_ref_with(
+        &self, id: u64, prefetched: Option<(u64, &[u8])>,
+    ) -> io::Result<BlockRef<N>> {
         // Per-thread memo of recently used blocks: leapfrog seeks and index nested-loop probes hit the same few
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
         // (mutex waits dominated a disk LUBM-1000 Q2 profile). Blocks are immutable for an index instance, so a
         // memo entry keyed by (instance, block) never goes stale.
         let epoch = self.epoch.load(Ordering::Acquire);
         let memo = <Width<N> as SupportedWidth<N>>::memo();
-        if let Some(block) = memo.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| e.3.clone())) {
+        if let Some(block) = self.memoized(id, epoch) {
             if cache_trace_enabled() && let Some(i) = self.trace_slot { MEMO_HITS.with(|c| c[i].fetch_add(1, Ordering::Relaxed)); }
             return Ok(block);
         }
-        let block = self.block_shared_ref(id)?;
+        let bytes = prefetched.filter(|(read_epoch, _)| *read_epoch == epoch).map(|(_, bytes)| bytes);
+        let block = self.block_shared_ref(id, bytes)?;
         memo.with(|m| {
             let mut m = m.borrow_mut();
             let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); MEMO_SLOTS - 1 });
@@ -1144,8 +1180,12 @@ where
         });
         Ok(block)
     }
+    /// This thread's memo entry for block `id` at `epoch`, if any.
+    fn memoized(&self, id: u64, epoch: u64) -> Option<BlockRef<N>> {
+        <Width<N> as SupportedWidth<N>>::memo().with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| e.3.clone()))
+    }
     /// `block_shared` without decoding an E hit, unless the hit promotes it (its second touch keeps it decoded).
-    fn block_shared_ref(&self, id: u64) -> io::Result<BlockRef<N>> {
+    fn block_shared_ref(&self, id: u64, prefetched: Option<&[u8]>) -> io::Result<BlockRef<N>> {
         match self.cache.lookup(id)? {
             Ok(Hit::Rows(rows)) => Ok(BlockRef::Rows(rows)),
             Ok(Hit::Encoded(encoded, promote)) => {
@@ -1154,7 +1194,7 @@ where
                 self.cache.promote(id, &rows)?;
                 Ok(BlockRef::Rows(rows))
             }
-            Err(generation) => Ok(BlockRef::Rows(self.block_miss(id, generation)?)),
+            Err(generation) => Ok(BlockRef::Rows(self.block_miss(id, generation, prefetched)?)),
         }
     }
     #[cfg(test)]
@@ -1169,12 +1209,16 @@ where
             }
             Err(generation) => generation,
         };
-        self.block_miss(id, generation)
+        self.block_miss(id, generation, None)
     }
     /// A miss: read, verify and decode without holding the lock. Concurrent misses on one block may each read and
     /// decode it (first insert wins), so decoded blocks can transiently exceed the nominal cache budget.
-    fn block_miss(&self, id: u64, generation: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
-        let (rows, encoded) = timed_read(READ_INDEX, || self.read_block_parts(id, self.cache.encoded))?;
+    fn block_miss(
+        &self, id: u64, generation: u64, prefetched: Option<&[u8]>,
+    ) -> io::Result<Arc<Vec<[TermId; N]>>> {
+        let (rows, encoded) = timed_read(READ_INDEX, || {
+            self.read_block_parts(id, self.cache.encoded, prefetched)
+        })?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
         self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity)
@@ -1183,10 +1227,12 @@ where
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
         timed_read(READ_INDEX, || self.read_block_untimed(id))
     }
-    fn read_block_untimed(&self, id: u64) -> io::Result<Vec<[TermId; N]>> { Ok(self.read_block_parts(id, false)?.0) }
+    fn read_block_untimed(&self, id: u64) -> io::Result<Vec<[TermId; N]>> { Ok(self.read_block_parts(id, false, None)?.0) }
     /// `read_block`, also keeping a searchable block's verified bytes and layout when `keep` (a two-tier cache's E
     /// entry).
-    fn read_block_parts(&self, id: u64, keep: bool) -> io::Result<(Vec<[TermId; N]>, Option<Encoded<N>>)> {
+    fn read_block_parts(
+        &self, id: u64, keep: bool, prefetched: Option<&[u8]>,
+    ) -> io::Result<(Vec<[TermId; N]>, Option<Encoded<N>>)> {
         let start = id
             .checked_mul(BLOCK_ROWS)
             .ok_or_else(|| invalid("block overflow"))?;
@@ -1198,21 +1244,39 @@ where
             .blocks
             .get(id as usize)
             .ok_or_else(|| invalid("missing block directory entry"))?;
+        if let Some(bytes) = prefetched
+            && let Ok((rows, layout)) = self.decode_block_bytes(id, n, meta, bytes)
+        {
+            let encoded = layout.filter(|_| keep).map(|layout| Encoded { bytes: bytes.into(), layout });
+            return Ok((rows, encoded));
+        }
         let mut bytes = vec![0; self.block_len(id as usize)];
         read_exact_at_traced(&self.file, &mut bytes, meta.offset, self.trace_slot)?;
-        let intact = if self.crc { super::block_codec::crc32c::crc32c(&bytes).to_le_bytes() == meta.crc } else { Sha256::digest(&bytes).as_slice() == self.sha[id as usize] };
+        let (rows, layout) = self.decode_block_bytes(id, n, meta, &bytes)?;
+        let encoded = layout.filter(|_| keep).map(|layout| Encoded { bytes: bytes.into_boxed_slice(), layout });
+        Ok((rows, encoded))
+    }
+
+    /// Verify and decode an exact directory span from demand or read-ahead.
+    fn decode_block_bytes(
+        &self, id: u64, n: usize, meta: &BlockMeta<N>, bytes: &[u8],
+    ) -> io::Result<(Vec<[TermId; N]>, Option<super::block_codec::v6::Layout<N>>)> {
+        if bytes.len() != self.block_len(id as usize) {
+            return Err(invalid("index block length mismatch"));
+        }
+        let intact = if self.crc { super::block_codec::crc32c::crc32c(bytes).to_le_bytes() == meta.crc } else { Sha256::digest(bytes).as_slice() == self.sha[id as usize] };
         if !intact {
             return Err(invalid("index block checksum mismatch"));
         }
         let mut layout = None;
         let rows: Vec<_> = if self.compressed {
             if self.searchable {
-                let l = super::block_codec::v6::Layout::<N>::parse(&bytes, n)?;
-                let rows = l.view(&bytes).decode()?;
+                let l = super::block_codec::v6::Layout::<N>::parse(bytes, n)?;
+                let rows = l.view(bytes).decode()?;
                 layout = Some(l);
                 rows
             } else {
-                super::block_codec::decode::<N>(&bytes, n, self.rotated)?
+                super::block_codec::decode::<N>(bytes, n, self.rotated)?
             }
         } else {
             bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>).collect()
@@ -1224,8 +1288,7 @@ where
         {
             return Err(invalid("invalid index block ordering"));
         }
-        let encoded = layout.filter(|_| keep).map(|layout| Encoded { bytes: bytes.into_boxed_slice(), layout });
-        Ok((rows, encoded))
+        Ok((rows, layout))
     }
     fn row(&self, i: u64) -> io::Result<[TermId; N]> {
         if i >= self.rows {
@@ -1288,6 +1351,12 @@ where
     pub fn cursor(&self) -> Cursor<'_, N> { Cursor { index: self, hint: Hint { keep: true, ..Hint::default() } } }
     /// Copies at most one decoded block from the given position.
     pub fn block_slice(&self, start: u64, end: u64) -> io::Result<Vec<[TermId; N]>> {
+        self.block_slice_with(start, end, None)
+    }
+
+    fn block_slice_with(
+        &self, start: u64, end: u64, prefetched: Option<(u64, &[u8])>,
+    ) -> io::Result<Vec<[TermId; N]>> {
         if start >= end || end > self.rows {
             return Err(invalid("invalid block slice"));
         }
@@ -1295,7 +1364,7 @@ where
         let count = (end - start).min(BLOCK_ROWS - start % BLOCK_ROWS) as usize;
         // A cached encoded block is read in place, only the rows asked for, with no decode of the whole block and no
         // promotion (#144: the storage gate's timed runs decoded ~400 E blocks per watdiv query this way).
-        match self.block_ref(start / BLOCK_ROWS)? {
+        match self.block_ref_with(start / BLOCK_ROWS, prefetched)? {
             BlockRef::Rows(rows) => Ok(rows[from..from + count].to_vec()),
             BlockRef::Encoded(e) => {
                 if from + count > e.layout.rows() { return Err(invalid("index block shorter than its directory")) }
@@ -1337,6 +1406,52 @@ where
     pub fn get(&self, i: u64) -> io::Result<[TermId; N]> {
         self.row(i)
     }
+    /// Read-ahead planning (#187, L3b): block `block`'s byte range in the file, `(offset, length)`, from the resident
+    /// directory, without reading or caching anything; `None` past the last block. Blocks are laid out in order, so
+    /// adjacent blocks whose ranges touch can be read with one `pread`.
+    pub fn block_span(&self, block: u64) -> Option<(u64, usize)> {
+        let id = usize::try_from(block).ok()?;
+        self.blocks.get(id).map(|b| (b.offset, self.block_len(id)))
+    }
+    /// Read-ahead planning (#187): whether block `block` is in the shared cache, in either tier. A peek: unlike a
+    /// read, it marks nothing referenced and promotes nothing. (A thread's own block memo is not consulted.)
+    pub fn is_cached(&self, block: u64) -> bool { self.cache.cache_holds(block) }
+    /// Read-ahead planning (#187): whether a read of `block` on **this thread** would be served from memory, by the
+    /// shared cache or by this thread's block memo (which can still hold a block the cache has evicted). A peek, as
+    /// `is_cached`; call it on the thread that will consume the block, since every thread has its own memo.
+    pub fn is_cached_here(&self, block: u64) -> bool {
+        self.cache.cache_holds(block) || self.memoized(block, self.epoch.load(Ordering::Acquire)).is_some()
+    }
+    /// The most blocks one `prefetch_prefixes` batch may read: half the budget this index's cache draws on.
+    fn prefetch_cap_blocks(&self) -> usize {
+        let block = BlockCache::<N>::BLOCK_BYTES;
+        let budget = self.cache.budget_bytes().unwrap_or((self.shard_capacity * CACHE_SHARDS) as u64 * block);
+        usize::try_from(budget / 2 / block).unwrap_or(usize::MAX).max(1)
+    }
+    /// Batched probes (#192): the distinct blocks that `prefixes` start in and the shared cache doesn't hold, at most
+    /// half this index's cache budget (`prefetch_cap_blocks`), so one large morsel can't flush the hot set.
+    pub fn prefetch_plan(&self, prefixes: &[&[TermId]]) -> Vec<u64> {
+        let mut ids: Vec<u64> = prefixes.iter().filter_map(|p| {
+            let mut key = [TermId(0); N];
+            key[..p.len().min(N)].copy_from_slice(&p[..p.len().min(N)]);
+            let b = self.blocks.partition_point(|m| m.last < key);
+            (b < self.blocks.len()).then_some(b as u64)
+        }).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.retain(|&id| !self.is_cached(id));
+        ids.truncate(self.prefetch_cap_blocks());
+        ids
+    }
+    /// `prefetch_plan`, then those blocks read `depth` at a time. On a store larger than the cache each probe's block
+    /// is a random device read (about 110 us on this machine's SSD); a join's probes issued as one batch overlap those
+    /// reads instead of paying them one by one. Returns how many blocks were read.
+    pub fn prefetch_prefixes(&self, prefixes: &[&[TermId]], depth: usize) -> usize {
+        let ids = self.prefetch_plan(prefixes);
+        let work: Vec<(&Self, u64)> = ids.iter().map(|&id| (self, id)).collect();
+        read_blocks_parallel(&work, depth);
+        ids.len()
+    }
     /// The distinct first-column values, ascending: every block is read, verified and decoded as by a scan, in
     /// parallel and without populating the shared cache (like `block_slice_uncached`).
     pub fn first_keys(&self) -> io::Result<Vec<TermId>> {
@@ -1366,6 +1481,29 @@ where
         }
         Ok(())
     }
+}
+/// Opens a store data file (an index or the dictionary) for reading. With `TRIPLELIGHT_COLD_READS=1` (measurement only,
+/// #192), reads bypass the OS page cache on macOS (`F_NOCACHE`), so every block read reaches the device as it would
+/// for a store far larger than RAM, without root and without touching other processes' cache. The application's own
+/// caches are unaffected. Other systems ignore the variable (the Linux harness caps the page cache with a cgroup).
+pub(crate) fn open_data_file(path: &Path) -> io::Result<File> {
+    let file = File::open(path)?;
+    #[cfg(target_os = "macos")]
+    if cold_reads() {
+        use std::os::fd::AsRawFd;
+        const F_NOCACHE: std::ffi::c_int = 48;
+        unsafe extern "C" { fn fcntl(fd: std::ffi::c_int, cmd: std::ffi::c_int, ...) -> std::ffi::c_int; }
+        // SAFETY: an fcntl flag on a descriptor this function owns.
+        if unsafe { fcntl(file.as_raw_fd(), F_NOCACHE, 1 as std::ffi::c_int) } == -1 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(file)
+}
+/// Whether `TRIPLELIGHT_COLD_READS=1` is set (read once).
+pub fn cold_reads() -> bool {
+    static COLD: OnceLock<bool> = OnceLock::new();
+    *COLD.get_or_init(|| std::env::var_os("TRIPLELIGHT_COLD_READS").is_some_and(|v| v == "1"))
 }
 fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
     read_exact_at_traced(file, buf, offset, None)
@@ -1476,604 +1614,4 @@ fn read_physical_memory_bytes() -> Option<u64> {
 }
 
 #[cfg(test)]
-mod tests {
-    /// The cgroup limit is the tightest `memory.max` on the group or an ancestor (v2), or the v1 memory controller's
-    /// limit; `max` or a missing file means no limit.
-    #[test]
-    fn cgroup_memory_limit_takes_the_tightest_limit() {
-        let files = |entries: &'static [(&'static str, &'static str)]| move |path: &str| {
-            entries.iter().find(|(p, _)| *p == path).map(|(_, v)| v.to_string())
-        };
-        let v2 = files(&[
-            ("/sys/fs/cgroup/system.slice/bench.scope/memory.max", "8589934592\n"),
-            ("/sys/fs/cgroup/system.slice/memory.max", "max\n"),
-            ("/sys/fs/cgroup/memory.max", "max\n"),
-        ]);
-        assert_eq!(cgroup_memory_limit("0::/system.slice/bench.scope\n", &v2), Some(8 << 30));
-        let parent = files(&[("/sys/fs/cgroup/a/memory.max", "4294967296"), ("/sys/fs/cgroup/a/b/memory.max", "max")]);
-        assert_eq!(cgroup_memory_limit("0::/a/b", &parent), Some(4 << 30), "an ancestor's limit applies");
-        let nested = files(&[("/sys/fs/cgroup/a/memory.max", "4294967296"), ("/sys/fs/cgroup/a/b/memory.max", "8589934592")]);
-        assert_eq!(cgroup_memory_limit("0::/a/b", &nested), Some(4 << 30), "the tightest of several limits wins");
-        let docker = files(&[("/sys/fs/cgroup/memory.max", "17179869184")]);
-        assert_eq!(cgroup_memory_limit("0::/\n", &docker), Some(16 << 30), "a container sees its group as the root");
-        assert_eq!(cgroup_memory_limit("0::/x", &files(&[("/sys/fs/cgroup/x/memory.max", "max")])), None);
-        let v1 = files(&[("/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes", "2147483648")]);
-        assert_eq!(cgroup_memory_limit("12:cpu,cpuacct:/docker/abc\n11:memory:/docker/abc\n", &v1), Some(2 << 30));
-        let v1_container = files(&[("/sys/fs/cgroup/memory/memory.limit_in_bytes", "1073741824")]);
-        assert_eq!(cgroup_memory_limit("11:memory:/docker/abc\n", &v1_container), Some(1 << 30), "a v1 container sees its group at the mount root");
-        assert_eq!(cgroup_memory_limit("", &files(&[])), None);
-        assert_eq!(cgroup_memory_limit("garbage\n", &files(&[])), None);
-    }
-    use super::*;
-    #[test]
-    fn fallible_stream_propagates_errors_and_rejects_wrong_count() {
-        let row = [TermId(1), TermId(2), TermId(3)];
-        let input = vec![Ok(row), Err(io::Error::other("source failed"))];
-        let err = write_index_stream(Vec::new(), 2, input.into_iter()).unwrap_err();
-        assert!(err.to_string().contains("source failed"));
-        assert!(write_index_stream(Vec::new(), 2, [Ok(row)].into_iter()).is_err());
-    }
-    #[test]
-    fn block_boundaries_cache_and_late_short_read() {
-        let path = std::env::temp_dir().join(format!("rdf-cache-{}", std::process::id()));
-        let rows: Vec<_> = (1..=700)
-            .map(|i| [TermId(i), TermId(1), TermId(2)])
-            .collect();
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        for n in [1, 255, 256, 257, 512, 513, 700, 701] {
-            let start = (n - 1).min(700);
-            assert_eq!(
-                index.range(&[TermId(n)]).unwrap(),
-                start..(start + u64::from(n <= 700))
-            );
-        }
-        // Cached blocks remain usable by design; a miss after external truncation reports an error.
-        drop(index);
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        let cut = index.blocks[2].offset as usize + index.block_len(2) / 2;
-        std::fs::write(&path, &bytes[..cut]).unwrap();
-        assert!(index.get(699).is_err());
-        std::fs::remove_file(path).unwrap();
-    }
-    /// #162: `directory_bytes` is the resident block directory, one `BlockMeta` per block, and grows with the file.
-    #[test]
-    fn directory_bytes_count_one_entry_per_block() {
-        let path = std::env::temp_dir().join(format!("rdf-dir-bytes-{}", std::process::id()));
-        for rows in [1u64, 256, 257, 5_000] {
-            let data: Vec<[TermId; 3]> = (1..=rows).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-            let mut bytes = Vec::new();
-            write_index(&mut bytes, data.into_iter()).unwrap();
-            std::fs::write(&path, &bytes).unwrap();
-            let index = DiskIndex::<3>::open(&path).unwrap();
-            assert_eq!(index.blocks.len() as u64, rows.div_ceil(BLOCK_ROWS));
-            assert!(index.directory_bytes() >= index.blocks.len() * std::mem::size_of::<BlockMeta<3>>(), "{rows} rows");
-        }
-        std::fs::remove_file(path).unwrap();
-    }
-    #[test]
-    fn first_keys_match_a_scan_across_block_boundaries_and_check_corruption() {
-        let path = std::env::temp_dir().join(format!("rdf-first-keys-{}", std::process::id()));
-        // Runs of 1..=300 rows per key, so keys span block boundaries (256 rows) in every way: a key ending a block,
-        // starting the next, and one covering whole blocks.
-        let rows: Vec<[TermId; 3]> = (1..=200u64)
-            .flat_map(|k| (1..=(k * 37) % 301 + 1).map(move |j| [TermId(k * 3), TermId(1), TermId(j)]))
-            .collect();
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        assert!(index.blocks.len() > 64, "enough blocks to split across threads");
-        let mut expected: Vec<TermId> = rows.iter().map(|r| r[0]).collect();
-        expected.dedup();
-        assert_eq!(index.first_keys().unwrap(), expected);
-        // Every block is verified, as by a scan.
-        drop(index);
-        let mut bad = bytes.clone();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        let at = index.blocks[70].offset as usize + 3;
-        bad[at] ^= 0xff;
-        std::fs::write(&path, &bad).unwrap();
-        assert!(index.first_keys().is_err());
-        std::fs::remove_file(path).unwrap();
-    }
-    #[test]
-    fn uncached_stats_blocks_do_not_pollute_cache_and_check_corruption() {
-        let path = std::env::temp_dir().join(format!("rdf-stats-uncached-{}", std::process::id()));
-        let rows: Vec<_> = (1..=700).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        assert_eq!(index.block_slice_uncached(256, 512).unwrap(), rows[256..512]);
-        assert_eq!(index.cache.used(), 0);
-        let mut bad = bytes;
-        bad[index.blocks[1].offset as usize + 3] ^= 0xff;
-        std::fs::write(&path, bad).unwrap();
-        assert!(index.block_slice_uncached(256, 512).is_err());
-        std::fs::remove_file(path).unwrap();
-    }
-    /// Two index files in one shared budget: the one being read grows past half the budget (its old fixed share)
-    /// by taking the idle file's cold blocks, the idle one keeps its floor, and the total stays within the budget.
-    #[test]
-    fn a_shared_budget_gives_a_hot_file_the_idle_files_room_down_to_its_floor() {
-        let dir = std::env::temp_dir().join(format!("rdf-shared-budget-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let rows: Vec<[TermId; 3]> = (1..=40 * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let block = BlockCache::<3>::BLOCK_BYTES;
-        // room for 20 blocks in all; each file's old share would be 10, its floor is 4
-        let budget = SharedBlockBudget::new(20 * block);
-        let open = |name: &str| {
-            let mut bytes = Vec::new();
-            write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-            std::fs::write(dir.join(name), &bytes).unwrap();
-            DiskIndex::<3>::open_in_budget(dir.join(name), 2, &budget, 4 * block).unwrap()
-        };
-        let (hot, idle) = (open("hot"), open("idle"));
-        budget.seal();
-        // the idle file is read once, end to end: it fills its half
-        for i in 0..10 { idle.get(i * BLOCK_ROWS).unwrap(); }
-        // the hot file reads 16 blocks over and over (more than its old share of 10)
-        for _ in 0..4 { for i in 0..16 { hot.block_shared(i).unwrap(); } }
-        let (h, d) = (hot.cache.used() / block, idle.cache.used() / block);
-        assert!(h >= 15, "the hot file grew past its old share: {h} blocks (idle {d})");
-        assert!(d >= 4, "the idle file kept its floor: {d} blocks");
-        assert!(h + d <= 20 + 1, "the budget holds: {h} + {d}");
-        // clearing a file returns its bytes to the budget
-        hot.clear_cache().unwrap();
-        assert_eq!(budget.used(), idle.cache.used());
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    /// A hot file above its floor evicts mostly its own blocks, but a file below its floor still gets its floor back
-    /// from it: the budget stays shared (#144).
-    #[test]
-    fn a_file_below_its_floor_takes_room_from_a_hot_file_that_evicts_locally() {
-        let dir = std::env::temp_dir().join(format!("rdf-shared-floor-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let rows: Vec<[TermId; 3]> = (1..=40 * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let block = BlockCache::<3>::BLOCK_BYTES;
-        let budget = SharedBlockBudget::new(20 * block);
-        let open = |name: &str| {
-            let mut bytes = Vec::new();
-            write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-            std::fs::write(dir.join(name), &bytes).unwrap();
-            DiskIndex::<3>::open_in_budget(dir.join(name), 2, &budget, 4 * block).unwrap()
-        };
-        let (hot, late) = (open("hot"), open("late"));
-        budget.seal();
-        // the hot file fills the whole budget and churns over 40 blocks
-        for _ in 0..3 { for i in 0..40 { hot.block_shared(i).unwrap(); } }
-        assert!(late.cache.used() == 0 && hot.cache.used() >= 19 * block);
-        // the late file reads 6 blocks twice: below its floor it takes room from the hot file every miss
-        for _ in 0..2 { for i in 0..6 { late.block_shared(i).unwrap(); } }
-        let (h, l) = (hot.cache.used() / block, late.cache.used() / block);
-        assert!(l >= 4, "the late file reached its floor: {l} blocks (hot {h})");
-        assert!(h + l <= 20 + 1, "the budget holds: {h} + {l}");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    /// A searchable file in a shared budget, as a base opens it: `n` blocks of 256 rows.
-    fn searchable_in_budget(dir: &Path, name: &str, n: u64, budget: &Arc<SharedBlockBudget>, floor: u64) -> DiskIndex<3> {
-        let rows: Vec<[TermId; 3]> = (1..=n * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let mut bytes = Vec::new();
-        write_index_format(&mut bytes, rows.len() as u64, rows.into_iter().map(Ok), Format::Searchable).unwrap();
-        std::fs::write(dir.join(name), &bytes).unwrap();
-        DiskIndex::<3>::open_in_budget(dir.join(name), 2, budget, floor).unwrap()
-    }
-    /// A dropped base returns its index caches' bytes to the process's memory budget (L3): without this, every
-    /// reopen (a server reloading its base) left the old caches charged, and later caches evicted early.
-    #[test]
-    fn dropping_a_base_uncharges_its_block_caches() {
-        let dir = std::env::temp_dir().join(format!("rdf-budget-drop-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let memory = crate::memory_manager::MemoryManager::new(1 << 30);
-        let budget = SharedBlockBudget::in_memory(64 * BlockCache::<3>::BLOCK_BYTES, Arc::clone(&memory));
-        let index = searchable_in_budget(&dir, "spo", 16, &budget, 0);
-        budget.seal();
-        for b in 0..16 { index.block_shared(b).unwrap(); }
-        assert!(memory.total() > 0, "cached blocks are charged");
-        drop(index);
-        drop(budget);
-        assert_eq!(memory.total(), 0, "nothing stays charged once the base is gone");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    /// D on miss (#144 report): while D is under its cap, a miss keeps the rows it decoded as D too, so the block's
-    /// next hits decode nothing. Once D is full, a miss caches E only, as below.
-    #[test]
-    fn a_miss_keeps_its_decoded_rows_while_d_has_room() {
-        let dir = std::env::temp_dir().join(format!("rdf-d-on-miss-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
-        let index = searchable_in_budget(&dir, "spo", 48, &budget, 0);
-        budget.seal();
-        let first = index.block_shared(3).unwrap();
-        assert!(index.cache.holds_decoded(3), "a miss with D room keeps the rows");
-        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
-        assert_eq!(*index.block_shared(3).unwrap(), *first, "a D hit, no decode");
-        // Fill D to its cap: from then on misses are E only.
-        for b in 0..48 { index.block_shared(b).unwrap(); }
-        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap, "D never passes its cap");
-        let e_only = (0..48).filter(|&b| index.cache.cache_holds(b) && !index.cache.holds_decoded(b)).count();
-        assert!(e_only > 0, "misses past the cap are cached E only");
-        index.clear_cache().unwrap();
-        assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    /// Two tiers (#144): once D is full, a miss caches the block encoded only; the first hit decodes it from memory
-    /// without promoting; the second keeps it decoded too (demoting D's oldest). The answers are the same at every step.
-    #[test]
-    fn a_searchable_block_is_cached_encoded_and_promoted_on_its_second_hit() {
-        let dir = std::env::temp_dir().join(format!("rdf-two-tier-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
-        let index = searchable_in_budget(&dir, "spo", 48, &budget, 0);
-        budget.seal();
-        assert!(index.cache.encoded, "a searchable file in a shared budget has two tiers");
-        // Fill D first (D on miss), so the next miss goes to E.
-        let mut b = 0;
-        while budget.decoded.load(Ordering::Relaxed) + BlockCache::<3>::BLOCK_BYTES <= budget.decoded_cap { index.block_shared(b).unwrap(); b += 1; }
-        let id = b;
-        let before = index.cache.used();
-        let first = index.block_shared(id).unwrap();
-        assert!(index.cache.cache_holds(id) && !index.cache.holds_decoded(id), "a miss past D's cap caches E only");
-        let encoded_bytes = index.cache.used() - before;
-        assert!(encoded_bytes < BlockCache::<3>::BLOCK_BYTES, "an E entry costs less than a decoded block: {encoded_bytes}");
-        assert_eq!(*index.block_shared(id).unwrap(), *first);
-        assert!(!index.cache.holds_decoded(id), "the first hit decodes without promoting");
-        assert_eq!(*index.block_shared(id).unwrap(), *first);
-        assert!(index.cache.holds_decoded(id), "the second hit promotes");
-        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap + BlockCache::<3>::BLOCK_BYTES);
-        assert_eq!(*index.block_shared(id).unwrap(), *first, "a D hit");
-        index.clear_cache().unwrap();
-        assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    /// The reader paths search an E block in place (#143/#144): `get`, `range`, `seek_value` and a cursor give the
-    /// same answers on encoded blocks as on decoded rows, for every prefix length and for keys on, between and past
-    /// rows, and an E hit stays encoded (no decode, no promotion) until its second touch.
-    #[test]
-    fn seeks_on_encoded_blocks_answer_as_decoded_blocks_do() {
-        let dir = std::env::temp_dir().join(format!("rdf-view-seeks-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        // Runs of equal subjects and predicates (the run-table layout) and spread objects (frame of reference).
-        let mut rows: Vec<[TermId; 3]> = (0..40 * BLOCK_ROWS).map(|i| [TermId(1 + i / 7), TermId(1 + (i * 13) % 5), TermId(1 + (i * 7919) % 100_000)]).collect();
-        rows.sort_unstable();
-        rows.dedup();
-        let path = dir.join("spo");
-        let mut bytes = Vec::new();
-        write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
-        let enc = DiskIndex::<3>::open_in_budget(&path, 2, &budget, 0).unwrap();
-        budget.seal();
-        let plain = DiskIndex::<3>::open(&path).unwrap();
-        assert!(enc.cache.encoded && !plain.cache.encoded);
-        // One miss per block caches it encoded; a later lookup outside the memo is an E hit.
-        let blocks = enc.blocks.len() as u64;
-        for b in 0..blocks { enc.block_shared(b).unwrap(); }
-        // D on miss keeps the first blocks decoded until D's cap; pick one cached E only.
-        let e = (0..blocks).find(|&b| enc.cache.cache_holds(b) && !enc.cache.holds_decoded(b)).expect("some block past D's cap");
-        assert!(matches!(enc.block_ref(e).unwrap(), BlockRef::Encoded(_)), "an E hit is searched in place");
-        assert!(!enc.cache.holds_decoded(e), "and is neither decoded nor promoted");
-        let mut keys: Vec<Vec<TermId>> = vec![vec![], vec![TermId(1)], vec![TermId(u64::MAX)]];
-        for r in rows.iter().step_by(37) {
-            for k in 1..=3 {
-                keys.push(r[..k].to_vec());
-                let mut next = r[..k].to_vec();
-                next[k - 1] = TermId(next[k - 1].0 + 1);
-                keys.push(next);
-            }
-        }
-        let (mut ce, mut cp) = (enc.cursor(), plain.cursor());
-        for key in &keys {
-            assert_eq!(enc.range(key).unwrap(), plain.range(key).unwrap(), "range {key:?}");
-            assert_eq!(ce.count(key).unwrap(), cp.count(key).unwrap(), "cursor count {key:?}");
-            if let Some((target, prefix)) = key.split_last() {
-                for t in [Some(*target), target.0.checked_add(1).map(TermId)].into_iter().flatten() {
-                    assert_eq!(enc.seek_value(prefix, t).unwrap(), plain.seek_value(prefix, t).unwrap(), "seek {prefix:?} {t:?}");
-                    assert_eq!(ce.seek_value(prefix, t).unwrap(), cp.seek_value(prefix, t).unwrap(), "cursor seek {prefix:?} {t:?}");
-                }
-            }
-        }
-        for i in (0..rows.len() as u64).step_by(53) { assert_eq!(enc.get(i).unwrap(), plain.get(i).unwrap(), "get {i}") }
-        assert_eq!(enc.block_slice(256, 300).unwrap(), rows[256..300], "a slice decodes");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    /// The decoded tier stays near its share of the budget: promotions past it demote the shard's oldest decoded
-    /// blocks, which stay cached encoded, and the total stays within the budget.
-    #[test]
-    fn promotions_past_the_decoded_share_demote_and_keep_the_block_encoded() {
-        let dir = std::env::temp_dir().join(format!("rdf-two-tier-cap-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let block = BlockCache::<3>::BLOCK_BYTES;
-        let budget = SharedBlockBudget::new(320 * block);
-        let cap = budget.decoded_cap;
-        let index = searchable_in_budget(&dir, "spo", 160, &budget, 0);
-        budget.seal();
-        let want: Vec<_> = (0..160).map(|i| index.read_block(i).unwrap()).collect();
-        for _ in 0..3 { for i in 0..160 { assert_eq!(*index.block_shared(i).unwrap(), want[i as usize]); } }
-        let decoded = budget.decoded.load(Ordering::Relaxed);
-        assert!(decoded <= cap + CACHE_SHARDS as u64 * block, "D {decoded} stays near its cap {cap}");
-        assert!((0..160).all(|i| index.cache.cache_holds(i)), "every block stays cached, demoted ones encoded");
-        assert!(budget.used() <= budget.capacity + block, "the budget holds: {} of {}", budget.used(), budget.capacity);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    /// Two threads promoting one block at once charge its decoded rows once.
-    #[test]
-    fn concurrent_promotions_of_one_block_charge_it_once() {
-        let dir = std::env::temp_dir().join(format!("rdf-two-tier-race-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
-        let index = searchable_in_budget(&dir, "spo", 4, &budget, 0);
-        budget.seal();
-        index.block_shared(1).unwrap();
-        index.block_shared(1).unwrap();
-        let rows = Arc::new(index.read_block(1).unwrap());
-        std::thread::scope(|s| { for _ in 0..8 { s.spawn(|| index.cache.promote(1, &rows).unwrap()); } });
-        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-    #[test]
-    fn clear_cache_invalidates_thread_memo() {
-        // Warm a block on this thread, corrupt it on disk, clear caches: the next read must hit disk and fail.
-        let path = std::env::temp_dir().join(format!("rdf-memo-{}", std::process::id()));
-        let rows: Vec<_> = (1..=700).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.into_iter()).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        assert!(index.get(300).is_ok());
-        let mut bad = bytes.clone();
-        let pos = index.blocks[1].offset as usize + 3;
-        bad[pos] ^= 0xff;
-        std::fs::write(&path, &bad).unwrap();
-        assert!(index.get(300).is_ok(), "memoized/cached read before invalidation");
-        index.clear_cache().unwrap();
-        assert!(index.get(300).is_err(), "corruption must be detected after clear_cache");
-        std::fs::remove_file(path).unwrap();
-    }
-    #[test]
-    fn read_between_shard_clear_and_epoch_bump_leaves_no_usable_memo() {
-        // The race window: a reader runs after the shards are emptied but before the epoch bump, while the file is
-        // already corrupt. Whatever it gets, nothing it memoizes may survive the bump.
-        let path = std::env::temp_dir().join(format!("rdf-memo-race-{}", std::process::id()));
-        let rows: Vec<_> = (1..=700).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.into_iter()).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        assert!(index.get(300).is_ok());
-        let mut bad = bytes.clone();
-        bad[index.blocks[1].offset as usize + 3] ^= 0xff;
-        std::fs::write(&path, &bad).unwrap();
-        CLEAR_HOOK.with(|h| *h.borrow_mut() = Some(Box::new(|ix: &dyn std::any::Any| {
-            let ix = ix.downcast_ref::<DiskIndex>().unwrap();
-            let _ = ix.get(300); // old-epoch reader inside the window (may be served from its old memo)
-            let _ = ix.get(301);
-        })));
-        index.clear_cache().unwrap();
-        assert!(index.get(300).is_err(), "a block memoized inside the clear window must not survive the epoch bump");
-        std::fs::remove_file(path).unwrap();
-    }
-    #[test]
-    fn clear_during_inflight_miss_does_not_repopulate_shard() {
-        // A miss reads a block, then (before inserting) a clear_cache runs: the cleared shard must stay empty.
-        let path = std::env::temp_dir().join(format!("rdf-miss-race-{}", std::process::id()));
-        let rows: Vec<_> = (1..=700).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.into_iter()).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        MISS_HOOK.with(|h| *h.borrow_mut() = Some(Box::new(|ix: &dyn std::any::Any| ix.downcast_ref::<DiskIndex>().unwrap().clear_cache().unwrap())));
-        assert!(index.block_shared(1).is_ok());
-        assert!(!index.cache.cache_holds(1), "pre-clear read must not repopulate the cleared shard");
-        // Without a concurrent clear, a miss is cached as usual.
-        assert!(index.block_shared(2).is_ok());
-        assert!(index.cache.cache_holds(2));
-        std::fs::remove_file(path).unwrap();
-    }
-    /// `RDFIDX03` files (no rotated columns) stay readable, and `RDFIDX04` stores mixed-tag columns in less space.
-    #[test]
-    fn older_and_current_formats_read_the_same_rows_and_mixed_tags_shrink() {
-        // Objects mix IRIs (tag 1), literals (tag 3) and inline numbers (tag 0xf), as in an SPO order.
-        let tag = |t: u64, rank: u64| TermId((t << 60) | rank);
-        let rows: Vec<[TermId; 3]> = (0..2000u64)
-            .map(|i| [tag(1, 10 + i / 6), tag(1, 3 + i % 6), tag([1, 3, 0xf][(i % 3) as usize], 1 + i * 37)])
-            .collect();
-        let (mut current, mut older) = (Vec::new(), Vec::new());
-        write_index_format(&mut current, rows.len() as u64, rows.iter().copied().map(Ok), Format::Current).unwrap();
-        write_index_format(&mut older, rows.len() as u64, rows.iter().copied().map(Ok), Format::Older).unwrap();
-        assert_eq!(&current[..8], MAGIC_V5);
-        assert_eq!(&older[..8], MAGIC_V3);
-        let mut searchable = Vec::new();
-        write_index_format(&mut searchable, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable).unwrap();
-        assert_eq!(&searchable[..8], MAGIC_V6);
-        assert!(current.len() * 3 < older.len() * 2, "rotated object columns: {} against {} bytes", current.len(), older.len());
-        for (name, bytes) in [("current", &current), ("older", &older), ("searchable", &searchable)] {
-            let path = std::env::temp_dir().join(format!("rdf-index-format-{name}-{}", std::process::id()));
-            std::fs::write(&path, bytes).unwrap();
-            let index = DiskIndex::<3>::open(&path).unwrap();
-            index.validate().unwrap();
-            let got: Vec<[TermId; 3]> = (0..index.len()).map(|i| index.get(i).unwrap()).collect();
-            assert_eq!(got, rows, "{name}");
-            let r = index.range(&[rows[700][0]]).unwrap(); assert_eq!(r.end - r.start, 6, "{name}");
-            std::fs::remove_file(&path).unwrap();
-        }
-    }
-    /// Each readable format (`RDFIDX03`, `RDFIDX04` with SHA-256, `RDFIDX05` with CRC-32C, `RDFIDX06` searchable) reads
-    /// back the same rows, and
-    /// in each one a single flipped byte in a block is caught when that block is read (#143).
-    #[test]
-    fn every_format_reads_the_same_rows_and_rejects_a_flipped_block_byte() {
-        let rows: Vec<[TermId; 3]> = (0..1500u64).map(|i| [TermId(1 + i / 5), TermId(2 + i % 5), TermId(7 + i * 3)]).collect();
-        for (format, magic, entry) in [(Format::Older, MAGIC_V3, 24 + 40), (Format::ShaRotated, MAGIC_V4, 24 + 40), (Format::Current, MAGIC_V5, 24 + 12), (Format::Searchable, MAGIC_V6, 24 + 12), (Format::SearchableSha, MAGIC_V6_SHA, 24 + 40)] {
-            let mut bytes = Vec::new();
-            write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), format).unwrap();
-            assert_eq!(&bytes[..8], magic, "{format:?}");
-            let path = std::env::temp_dir().join(format!("rdf-index-flip-{format:?}-{}", std::process::id()));
-            std::fs::write(&path, &bytes).unwrap();
-            let index = DiskIndex::<3>::open(&path).unwrap();
-            assert_eq!(index.blocks.len(), rows.len().div_ceil(BLOCK_ROWS as usize), "{format:?}");
-            // The directory sits before the 32-byte footer: one entry per block, of this format's size.
-            let directory = bytes.len() - 32 - index.blocks.len() * entry;
-            assert_eq!(directory as u64, index.data_end, "{format:?} entry size");
-            index.validate().unwrap();
-            assert_eq!((0..index.len()).map(|i| index.get(i).unwrap()).collect::<Vec<_>>(), rows, "{format:?}");
-            // Flip one byte in the middle of block 2's encoded bytes: reading that block fails, the others still read.
-            let (meta, len) = (index.blocks[2], index.block_len(2));
-            drop(index);
-            let mut bad = bytes.clone();
-            bad[(meta.offset as usize) + len / 2] ^= 0x10;
-            std::fs::write(&path, &bad).unwrap();
-            let index = DiskIndex::<3>::open(&path).unwrap();
-            let err = index.get(2 * BLOCK_ROWS).unwrap_err();
-            assert!(err.to_string().contains("checksum mismatch"), "{format:?}: {err}");
-            assert_eq!(index.get(0).unwrap(), rows[0], "{format:?}: block 0 is intact");
-            std::fs::remove_file(&path).unwrap();
-        }
-    }
-    /// A cursor answers every count and seek as a sorted-row model does (and as the stateless `range`), for probe sequences
-    /// that mostly ascend (landing in the same block, galloping ahead across many blocks) and sometimes jump back.
-    #[test]
-    fn a_cursor_answers_like_the_stateless_searches() {
-        let path = std::env::temp_dir().join(format!("rdf-index-cursor-{}", std::process::id()));
-        // Three predicates, subjects with 0-4 objects each: groups straddle block boundaries.
-        let mut rows: Vec<[TermId; 3]> = Vec::new();
-        for p in 1..=3u64 {
-            for s in 1..=900u64 {
-                for o in 0..(s * p) % 5 { rows.push([TermId(p), TermId(s * 2), TermId(o + 1)]) }
-            }
-        }
-        assert!(rows.len() > 20 * BLOCK_ROWS as usize, "spans many blocks: {}", rows.len());
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        let mut cursor = index.cursor();
-        // An oracle independent of the block search: the sorted rows themselves.
-        let model_count = |prefix: &[TermId]| rows.iter().filter(|r| r[..prefix.len()] == *prefix).count() as u64;
-        let model_seek = |prefix: &[TermId], target: TermId| {
-            rows.iter().filter(|r| r[..prefix.len()] == *prefix && r[prefix.len()] >= target).map(|r| r[prefix.len()]).min()
-        };
-        let mut state = 0x9e37_79b9_7f4a_7c15u64;
-        let mut next = |m: u64| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (state >> 33) % m };
-        let (mut p, mut s) = (1u64, 0u64);
-        for _ in 0..20_000 {
-            match next(100) {
-                0 => { p = 1 + next(3); s = next(1900) }      // jump anywhere, often backwards
-                1..=4 => s += 50 + next(400),                    // far ahead: gallops over several blocks
-                _ => s += next(4),                               // the next few subjects: usually the same block
-            }
-            if s > 1900 { p = p % 3 + 1; s = next(10) }
-            let (pid, sid) = (TermId(p), TermId(s));
-            for prefix in [vec![pid], vec![pid, sid], vec![pid, sid, TermId(1 + next(4))]] {
-                let want = index.range(&prefix).unwrap();
-                assert_eq!(want.end - want.start, model_count(&prefix), "stateless count {prefix:?}");
-                assert_eq!(cursor.count(&prefix).unwrap(), want.end - want.start, "count {prefix:?}");
-            }
-            assert_eq!(cursor.seek_value(&[pid], sid).unwrap(), model_seek(&[pid], sid), "seek {p} {s}");
-            let target = TermId(next(6));
-            assert_eq!(cursor.seek_value(&[pid, sid], target).unwrap(), model_seek(&[pid, sid], target), "seek {p} {s} {target:?}");
-        }
-        std::fs::remove_file(&path).unwrap();
-    }
-    /// A graph-first quad index answers `range`, `seek_value`, `get` and block reads like a sorted row model, across
-    /// block boundaries, and each width refuses the other's files.
-    #[test]
-    fn quad_index_matches_a_row_model_and_widths_do_not_mix() {
-        let path = std::env::temp_dir().join(format!("rdf-quad-index-{}", std::process::id()));
-        let mut rows: Vec<[TermId; 4]> = Vec::new();
-        for g in 1..=4u64 {
-            for s in 1..=12u64 {
-                for p in 1..=4u64 {
-                    for o in 1..=(1 + (g * s + p) % 5) { rows.push([TermId(g * 10), TermId(s), TermId(p), TermId(o * 7)]) }
-                }
-            }
-        }
-        assert!(rows.len() > 2 * BLOCK_ROWS as usize, "spans several blocks: {}", rows.len());
-        let mut bytes = Vec::new();
-        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-        assert_eq!(&bytes[..8], MAGIC_QUAD_V3);
-        std::fs::write(&path, &bytes).unwrap();
-        let index = DiskIndex::<4>::open(&path).unwrap();
-        index.validate().unwrap();
-        assert_eq!(index.len(), rows.len() as u64);
-        let mut prefixes: Vec<Vec<TermId>> = vec![vec![], vec![TermId(5)], vec![TermId(20), TermId(100)], vec![TermId(u64::MAX)]];
-        for r in rows.iter().step_by(13) { for k in 1..=4 { prefixes.push(r[..k].to_vec()) } }
-        for prefix in &prefixes {
-            let want: Vec<usize> = (0..rows.len()).filter(|&i| rows[i][..prefix.len()] == prefix[..]).collect();
-            let range = index.range(prefix).unwrap();
-            match (want.first(), want.last()) {
-                (Some(&a), Some(&b)) => assert_eq!(range, a as u64..b as u64 + 1, "{prefix:?}"),
-                _ => assert!(range.is_empty(), "{prefix:?}"),
-            }
-            if prefix.len() < 4 {
-                for target in [TermId(0), TermId(3), TermId(7), TermId(30), TermId(u64::MAX)] {
-                    let expect = want.iter().map(|&i| rows[i][prefix.len()]).filter(|&v| v >= target).min();
-                    assert_eq!(index.seek_value(prefix, target).unwrap(), expect, "{prefix:?} {target:?}");
-                }
-            }
-        }
-        for i in [0, 255, 256, rows.len() - 1] { assert_eq!(index.get(i as u64).unwrap(), rows[i]) }
-        assert_eq!(index.block_slice(250, 260).unwrap(), rows[250..256]);
-        assert!(index.range(&[TermId(1); 5]).is_err());
-        // Widths do not mix: a quad file is not a triple index and vice versa.
-        assert!(DiskIndex::<3>::open(&path).is_err());
-        let triples: Vec<[TermId; 3]> = (1..=10).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
-        let mut tbytes = Vec::new();
-        write_index(&mut tbytes, triples.into_iter()).unwrap();
-        std::fs::write(&path, &tbytes).unwrap();
-        assert!(DiskIndex::<4>::open(&path).is_err());
-        // Block corruption is detected on read.
-        let mut bad = bytes.clone();
-        bad[index.blocks[1].offset as usize + 5] ^= 0xff;
-        std::fs::write(&path, &bad).unwrap();
-        let corrupt = DiskIndex::<4>::open(&path).unwrap();
-        assert!(corrupt.validate().is_err());
-        std::fs::remove_file(path).unwrap();
-    }
-    #[test]
-    fn range_and_corruption() {
-        let rows = vec![
-            [TermId(1), TermId(2), TermId(3)],
-            [TermId(1), TermId(3), TermId(4)],
-            [TermId(2), TermId(1), TermId(5)],
-        ];
-        let path = std::env::temp_dir().join(format!(
-            "rdf-index-{}-{}",
-            std::process::id(),
-            std::thread::current().name().unwrap_or("test")
-        ));
-        let mut data = Vec::new();
-        write_index_v2(&mut data, rows.clone().into_iter()).unwrap();
-        std::fs::write(&path, &data).unwrap();
-        let index = DiskIndex::<3>::open(&path).unwrap();
-        index.validate().unwrap();
-        assert_eq!(index.range(&[]).unwrap(), 0..3);
-        assert_eq!(index.range(&[TermId(1)]).unwrap(), 0..2);
-        assert_eq!(index.range(&[TermId(1), TermId(3)]).unwrap(), 1..2);
-        assert_eq!(
-            index.range(&[TermId(1), TermId(3), TermId(4)]).unwrap(),
-            1..2
-        );
-        assert_eq!(index.range(&[TermId(3)]).unwrap(), 3..3);
-        assert_eq!(index.get(1).unwrap(), rows[1]);
-        assert!(index.range(&[TermId(1); 4]).is_err());
-        drop(index);
-        std::fs::write(&path, &data[..data.len() - 1]).unwrap();
-        assert!(DiskIndex::<3>::open(&path).is_err());
-        std::fs::remove_file(path).unwrap();
-        assert!(write_index(Vec::new(), [rows[0], rows[0]].into_iter()).is_err());
-    }
-}
-
+mod tests;

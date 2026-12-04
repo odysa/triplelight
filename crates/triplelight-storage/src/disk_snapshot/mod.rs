@@ -2,7 +2,8 @@
 //! Snapshot files must remain immutable while open.
 mod text_index;
 
-use super::disk_index::{DiskIndex, write_index};
+use super::disk_index::{DiskIndex, ScanPrefetch, write_index};
+use crate::memory_manager::MemoryManager;
 use super::{Dictionary, MemorySnapshot, Snapshot, StorageError};
 use crate::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::Term;
@@ -11,6 +12,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::Path;
+use std::sync::Arc;
 
 use super::base_format::{ALL_ORDERS, CATALOG_FILE, FILES, QUAD_FILES, REQUIRED_ORDERS};
 fn bad(s: &'static str) -> io::Error {
@@ -216,6 +218,7 @@ pub struct DiskSnapshot {
     /// The six triple orders in `Perm::ALL` order; `None` for an order this base does not keep (SOP and OPS are then
     /// served from the others, see `derived_order`).
     indexes: Vec<Option<DiskIndex>>,
+    read_ahead: bool,
     /// Named graphs (`RDFSNAP5` only): the six graph-first quad orders and the catalog `(graph ID, triples)`,
     /// ascending by ID.
     named: Option<NamedBase>,
@@ -431,6 +434,7 @@ impl DiskSnapshot {
             text_index: Default::default(),
             manifest_sha,
             indexes,
+            read_ahead: matches!(std::env::var("TRIPLELIGHT_SCAN_READ_AHEAD").as_deref(), Ok("1")),
             named,
             seek_memo: Default::default(),
             object_memo: Default::default(),
@@ -759,6 +763,16 @@ impl Dictionary for DiskSnapshot {
 }
 
 impl Snapshot for DiskSnapshot {
+    /// Batched probes (#192): each kept index's planned blocks (`prefetch_plan`), read `depth` at a time in one pool.
+    fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize {
+        let work: Vec<(&DiskIndex, u64)> = Perm::ALL.iter().filter_map(|&perm| self.kept(perm).map(|index| (perm, index)))
+            .flat_map(|(perm, index)| {
+                let prefixes: Vec<&[TermId]> = probes.iter().filter(|(p, _)| *p == perm).map(|(_, k)| *k).collect();
+                index.prefetch_plan(&prefixes).into_iter().map(move |id| (index, id))
+            }).collect();
+        crate::disk_index::read_blocks_parallel(&work, depth);
+        work.len()
+    }
     fn has_rdf12_terms(&self) -> bool { self.rdf12 }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> {
         self.text_index.get_or_init(|| crate::store::text_postings::TextIndex::open(&self.dir, &self.manifest_sha).ok())
@@ -792,7 +806,7 @@ impl Snapshot for DiskSnapshot {
         let mut at = prefix.to_vec();
         at.push(from);
         match (index.range(&at), index.range(prefix)) {
-            (Ok(a), Ok(r)) => scan_positions(index, a.start.max(r.start)..r.end),
+            (Ok(a), Ok(r)) => scan_positions(index, a.start.max(r.start)..r.end, None),
             (Err(e), _) | (_, Err(e)) => Box::new(std::iter::once(Err(e))),
         }
     }
@@ -835,7 +849,7 @@ impl super::derived_order::KeptOrders for DiskSnapshot {
         let index = self.index(perm);
         match index.range(prefix) {
             Err(e) => Box::new(std::iter::once(Err(e))),
-            Ok(range) => scan_positions(index, range),
+            Ok(range) => scan_positions(index, range, self.read_ahead.then_some(self.memory())),
         }
     }
     fn count_kept(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
@@ -848,8 +862,13 @@ impl super::derived_order::KeptOrders for DiskSnapshot {
 }
 
 /// Rows `range` (positions) of `index` as 4096-row batches.
-fn scan_positions(index: &DiskIndex, range: std::ops::Range<u64>) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_> {
+fn scan_positions<'a>(
+    index: &'a DiskIndex,
+    range: std::ops::Range<u64>,
+    read_ahead: Option<&'a Arc<MemoryManager>>,
+) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
     let mut pos = range.start;
+    let mut prefetch = read_ahead.and_then(|budget| ScanPrefetch::new(index, &range, budget));
     Box::new(std::iter::from_fn(move || {
         if pos >= range.end {
             return None;
@@ -857,7 +876,11 @@ fn scan_positions(index: &DiskIndex, range: std::ops::Range<u64>) -> Box<dyn Ite
         let end = pos.saturating_add(4096).min(range.end);
         let mut batch = TripleBatch::default();
         while pos < end {
-            match index.block_slice(pos, end) {
+            let rows = match &mut prefetch {
+                Some(scan) => scan.block_slice(pos, end),
+                None => index.block_slice(pos, end),
+            };
+            match rows {
                 Ok(rows) => {
                     pos += rows.len() as u64;
                     for row in rows {
@@ -867,10 +890,14 @@ fn scan_positions(index: &DiskIndex, range: std::ops::Range<u64>) -> Box<dyn Ite
                     }
                 }
                 Err(e) => {
+                    prefetch = None;
                     pos = range.end;
                     return Some(Err(e));
                 }
             }
+        }
+        if pos == range.end {
+            prefetch = None;
         }
         Some(Ok(batch))
     }))
@@ -1030,6 +1057,7 @@ mod tests {
         assert_eq!(memory.total(), 0, "a refused open holds nothing");
         fs::remove_dir_all(&dir).unwrap();
     }
+
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
     /// bases alike, whatever this process's build setting.
     /// L3 step 1: an index file's cache charges the base's memory manager, so bytes it grants elsewhere (a scan's
@@ -1988,4 +2016,5 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 }
-
+#[cfg(test)]
+mod read_ahead_tests;
