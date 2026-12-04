@@ -426,7 +426,7 @@ impl DiskSnapshot {
         } else {
             None
         };
-        Ok(Self {
+        Self {
             dictionary,
             text_index: Default::default(),
             manifest_sha,
@@ -439,14 +439,27 @@ impl DiskSnapshot {
             triple_terms,
             memory,
             resident: None,
-        }.hold_directories())
+        }.hold_directories()
     }
     /// Holds the base's resident directory bytes in its memory budget (always succeeds: the caches shrink around
     /// them), and warns when the resident bytes of every store sharing the budget then pass limit/8, where the L2
     /// design switches to a two-level directory.
-    fn hold_directories(mut self) -> Self {
+    ///
+    /// Opening refuses (`ErrorKind::OutOfMemory`, naming the bytes) when the directories, beside what the budget
+    /// already holds resident, exceed its limit: a store that cannot fit its own directories fails cleanly at open
+    /// instead of being killed later (#192, the 480 MiB startup run).
+    fn hold_directories(mut self) -> io::Result<Self> {
         let (index, dictionary) = self.directory_bytes();
-        self.resident = Some(self.memory.hold_resident(index + dictionary));
+        let held = index + dictionary;
+        let already = self.memory.used(crate::memory_manager::Pool::Resident);
+        if already.saturating_add(held) > self.memory.limit() {
+            return Err(io::Error::new(io::ErrorKind::OutOfMemory, format!(
+                "store directories need {held} bytes (index {index}, dictionary {dictionary}) beside {already} already \
+                 resident, over the memory budget of {} bytes: open refused",
+                self.memory.limit()
+            )));
+        }
+        self.resident = Some(self.memory.hold_resident(held));
         if self.resident_over_threshold() {
             eprintln!(
                 "warning: resident bytes of all open stores ({}; this store's directories: index {index}, dictionary \
@@ -455,7 +468,7 @@ impl DiskSnapshot {
                 self.memory.limit()
             );
         }
-        self
+        Ok(self)
     }
     /// Whether the resident bytes held in this base's memory budget, by every store sharing it, exceed limit/8 (the
     /// two-level directory threshold of the L2 design), for gate runs to record.
@@ -1008,6 +1021,12 @@ mod tests {
         drop(second);
         assert!(!first.resident_over_threshold());
         drop(first);
+        // Over budget: open refuses with an error naming the bytes, and holds nothing.
+        let memory = crate::memory_manager::MemoryManager::new(held - 1);
+        let err = DiskSnapshot::open_with_memory(dir.join("base"), std::sync::Arc::clone(&memory)).err().expect("over budget");
+        assert_eq!(err.kind(), std::io::ErrorKind::OutOfMemory);
+        assert!(err.to_string().contains(&held.to_string()), "{err}");
+        assert_eq!(memory.total(), 0, "a refused open holds nothing");
         fs::remove_dir_all(&dir).unwrap();
     }
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
