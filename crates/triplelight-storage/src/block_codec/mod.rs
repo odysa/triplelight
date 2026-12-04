@@ -8,6 +8,8 @@ pub(crate) mod view;
 pub(crate) mod v6;
 /// `TAG_DELTA` blocks (next-gen L2): `v6::Layout` dispatches to them by tag.
 mod delta;
+/// Column-at-a-time bit unpacking shared by the layouts' full decodes (#192).
+mod bits;
 use crate::model::TermId;
 use std::io::{self, ErrorKind};
 

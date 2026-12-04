@@ -70,6 +70,13 @@ impl Col {
     }
     #[inline(always)]
     fn get(&self, bytes: &[u8], i: usize) -> u64 { unrot(self.base.wrapping_add(self.raw(bytes, i)), self.rotated) }
+    /// The first `n` values into `out[..n]`, each `base + packed` and untagged when rotated (`unpack_bits`).
+    #[inline]
+    fn unpack(&self, bytes: &[u8], n: usize, out: &mut [u64; MAX_ROWS]) -> io::Result<()> {
+        super::bits::unpack_bits(bytes, self.at as usize, self.width, self.base, n, out)?;
+        if self.rotated { for v in &mut out[..n] { *v = v.rotate_right(TAG_BITS) } }
+        Ok(())
+    }
     /// Places the column at `*at` (for `values` values) and advances `*at` past it.
     fn place(&mut self, at: &mut usize, values: usize) { self.at = *at as u32; *at += self.packed_len(values) }
 }
@@ -307,59 +314,83 @@ impl<const N: usize> PackedView<'_, N> {
     /// Every row, fully checked: IDs nonzero and in range, rows strictly increasing, run starts well formed,
     /// dictionary indexes in range, padding zero.
     pub(crate) fn decode(&self) -> io::Result<Vec<[TermId; N]>> {
-        let mut out = vec![[TermId(0); N]; self.rows];
+        let rows = self.rows;
+        // Column at a time (#192): every column unpacked once into a stack array (`Col::unpack`, which also checks
+        // that no value overflows its base), the row order checked on those arrays, then the rows emitted once.
+        let mut c = [[0u64; MAX_ROWS]; N];
+        let mut tmp = [0u64; MAX_ROWS];
+        let mut packed: [(Col, usize); 8] = [(Col::EMPTY, 0); 8];
+        let mut np = 0;
+        let mut note = |col: Col, values: usize| { packed[np] = (col, values); np += 1 };
         match &self.runs {
-            None => for (i, r) in out.iter_mut().enumerate() { r[0] = TermId(self.cols[0].get(self.bytes, i)) },
+            None => {
+                self.cols[0].unpack(self.bytes, rows, &mut c[0])?;
+                note(self.cols[0], rows);
+            }
             Some(r) => {
-                if r.starts.get(self.bytes, 0) != 0 { return Err(invalid("v6 block: first run does not start at row 0")) }
-                for j in 0..r.n as usize {
-                    let (s, e) = (self.run_start(r, j), self.run_start(r, j + 1));
-                    if s >= e || e > self.rows { return Err(invalid("v6 block: run starts not increasing")) }
-                    let v = r.vals.get(self.bytes, j);
-                    for row in &mut out[s..e] { row[0] = TermId(v) }
+                let n = r.n as usize;
+                r.vals.unpack(self.bytes, n, &mut tmp)?;
+                let mut starts = [0u64; MAX_ROWS];
+                r.starts.unpack(self.bytes, n, &mut starts)?;
+                if starts[0] != 0 { return Err(invalid("v6 block: first run does not start at row 0")) }
+                for j in 0..n {
+                    let (s, e) = (starts[j] as usize, if j + 1 < n { starts[j + 1] as usize } else { rows });
+                    if s >= e || e > rows { return Err(invalid("v6 block: run starts not increasing")) }
+                    c[0][s..e].fill(tmp[j]);
                 }
+                note(r.vals, n);
+                note(r.starts, n);
             }
         }
-        let mut packed: Vec<(Col, usize)> = Vec::with_capacity(N + 4);
-        if let Some(r) = &self.runs { packed.push((r.vals, r.n as usize)); packed.push((r.starts, r.n as usize)) }
-        if let Some(d) = &self.dict {
+        let rest = if let Some(d) = &self.dict {
             let n = d.n as usize;
-            // Column-at-a-time (#143 round 4): the dictionary and the per-entry bases unpacked once, then column 1 is
-            // one table lookup per row and column 2 one add per row. Round 5 (#177): both tables live on the stack
-            // (a block has at most MAX_ROWS rows, so at most MAX_ROWS entries), so a hit allocates nothing for them.
+            // The dictionary and the per-entry bases unpacked once (#143 round 4), on the stack (round 5), then column
+            // 1 is one table lookup per row and column 2 one add per row.
             if n > MAX_ROWS { return Err(invalid("v6 block: dictionary larger than the block")) }
-            let (mut vals, mut bases) = ([0u64; MAX_ROWS], [0u64; MAX_ROWS]);
-            for k in 0..n { vals[k] = d.vals.get(self.bytes, k); bases[k] = d.bases.get(self.bytes, k) }
-            let (idx, off) = (self.cols[1], self.cols[2]);
-            for (i, row) in out.iter_mut().enumerate() {
-                let k = idx.raw(self.bytes, i) as usize;
-                if k >= n { return Err(invalid("v6 block: dictionary index out of range")) }
-                let t = bases[k].checked_add(off.raw(self.bytes, i)).ok_or_else(|| invalid("v6 block: ID overflow"))?;
-                row[1] = TermId(vals[k]);
-                row[2] = TermId(unrot(t, off.rotated));
+            let mut bases = [0u64; MAX_ROWS];
+            d.vals.unpack(self.bytes, n, &mut tmp)?;
+            d.bases.unpack(self.bytes, n, &mut bases)?;
+            let (idx, off) = (self.cols[1], Col { base: 0, rotated: false, ..self.cols[2] });
+            let [c1, c2] = c.get_disjoint_mut([1, 2]).expect("N >= 3 under a dictionary");
+            idx.unpack(self.bytes, rows, c1)?;
+            off.unpack(self.bytes, rows, c2)?;
+            let mut bad = false;
+            for i in 0..rows {
+                let k = (c1[i] as usize).min(MAX_ROWS - 1);
+                bad |= c1[i] as usize >= n;
+                let (t, o) = bases[k].overflowing_add(c2[i]);
+                bad |= o;
+                c1[i] = tmp[k];
+                c2[i] = unrot(t, self.cols[2].rotated);
             }
-            packed.push((d.vals, n));
-            packed.push((d.bases, n));
-            packed.push((idx, self.rows));
-            packed.push((Col { base: 0, ..off }, self.rows));
-            for c in 3..N { for (i, r) in out.iter_mut().enumerate() { r[c] = TermId(self.cols[c].get(self.bytes, i)) } }
-            for c in 3..N { packed.push((self.cols[c], self.rows)) }
-        } else {
-            for c in 1..N { for (i, r) in out.iter_mut().enumerate() { r[c] = TermId(self.cols[c].get(self.bytes, i)) } }
-            let first = if self.runs.is_some() { 1 } else { 0 };
-            for c in first..N { packed.push((self.cols[c], self.rows)) }
+            if bad { return Err(invalid("v6 block: dictionary index out of range or ID overflow")) }
+            note(d.vals, n);
+            note(d.bases, n);
+            note(idx, rows);
+            note(off, rows);
+            3
+        } else { 1 };
+        for (k, col) in c.iter_mut().enumerate().skip(rest) {
+            self.cols[k].unpack(self.bytes, rows, col)?;
+            note(self.cols[k], rows);
         }
-        // Padding after each packed column is zero, and no value overflows its base.
-        for (col, values) in packed {
+        // Padding after each packed column is zero, so no bit of the block goes unread.
+        for &(col, values) in &packed[..np] {
             let used = values * col.width as usize;
             let at = col.at as usize;
             if !used.is_multiple_of(8) && self.bytes[at + used / 8] >> (used % 8) != 0 { return Err(invalid("v6 block: nonzero padding")) }
-            if (0..values).any(|i| col.base.checked_add(col.raw(self.bytes, i)).is_none()) { return Err(invalid("v6 block: ID overflow")) }
         }
-        if out.iter().any(|r| r.iter().any(|id| id.0 == 0)) || !out.windows(2).all(|w| w[0] < w[1]) {
-            return Err(invalid("v6 block: rows not nonzero and strictly increasing"))
+        // Rows nonzero and strictly increasing, branch-free over the column arrays.
+        let mut bad = false;
+        for col in &c { bad |= col[..rows].contains(&0) }
+        for i in 1..rows {
+            // `less` is "row i-1 < row i" folded from the last column backwards (lexicographic order).
+            let mut less = false;
+            for col in c.iter().rev() { less = (col[i - 1] < col[i]) | ((col[i - 1] == col[i]) & less) }
+            bad |= !less;
         }
-        Ok(out)
+        if bad { return Err(invalid("v6 block: rows not nonzero and strictly increasing")) }
+        Ok((0..rows).map(|i| std::array::from_fn(|k| TermId(c[k][i]))).collect())
     }
 }
 
@@ -556,6 +587,20 @@ mod tests {
 
     /// Every layout round-trips, and `lower_bound` on the encoded bytes equals `partition_point` on the rows for every
     /// prefix length, keys inside and between runs, before the first row and past the last, triples and quads.
+    /// A block whose rows decode out of order, or repeat a row, is rejected even though every column is well formed.
+    #[test]
+    fn decode_rejects_rows_out_of_order_or_repeated() {
+        // `TAG_FOR`, two rows: column 0 base 1 width 1 (packed byte `col0`), columns 1 and 2 base 1 width 0.
+        let block = |col0: u8| {
+            let mut b = vec![TAG_FOR];
+            for flag in [1u8, 0, 0] { b.extend_from_slice(&1u64.to_le_bytes()); b.push(flag) }
+            b.push(col0);
+            b
+        };
+        assert_eq!(View::<3>::parse(&block(0b10), 2).unwrap().decode().unwrap(), [[TermId(1); 3], [TermId(2), TermId(1), TermId(1)]]);
+        assert!(View::<3>::parse(&block(0b01), 2).unwrap().decode().is_err(), "descending");
+        assert!(View::<3>::parse(&block(0b00), 2).unwrap().decode().is_err(), "repeated");
+    }
     #[test]
     fn blocks_round_trip_and_seek_like_partition_point() {
         let mut seed = 0x9e37_79b9_7f4a_7c15;

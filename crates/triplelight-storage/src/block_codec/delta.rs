@@ -204,6 +204,46 @@ impl View<'_> {
         Ok(())
     }
 
+    /// Column `c` (0 = the block's column 1) of every row into `out[..rows]`, with `brk(i)` as in `col_range`: the full
+    /// decode's path (#192), which unpacks the gaps and firsts once with `v6::unpack_bits` and patches the
+    /// exceptions in, then runs the prefix sums. Same checks as `col_range`.
+    fn col_full(&self, c: usize, brk: impl Fn(usize) -> bool, out: &mut [u64; MAX_ROWS]) -> io::Result<()> {
+        let n = self.l.rows as usize;
+        match self.l.cols[c] {
+            Column::For { p, rotated } => {
+                super::bits::unpack_bits(self.b, p.at as usize, p.width, p.base, n, out)?;
+                if rotated { for v in &mut out[..n] { *v = unrot(*v, true) } }
+            }
+            Column::Delta { firsts, groups, gaps, exc, exc_rows, exc_vals, .. } => {
+                let mut gv = [0u64; MAX_ROWS];
+                super::bits::unpack_bits(self.b, gaps.at as usize, gaps.width, 0, n, &mut gv)?;
+                for k in 0..exc as usize {
+                    let i = self.exc_row(exc_rows, k);
+                    if i >= n { return Err(invalid("delta block: exception past the block")) }
+                    if gv[i] != 0 { return Err(invalid("delta block: nonzero slot under an exception")) }
+                    gv[i] = self.exc_val(exc_vals, k);
+                }
+                let ng = groups as usize;
+                let mut fv = [0u64; MAX_ROWS];
+                super::bits::unpack_bits(self.b, firsts.at as usize, firsts.width, firsts.base, ng, &mut fv)?;
+                let (mut g, mut v) = (0usize, 0u64);
+                for i in 0..n {
+                    let gap = gv[i];
+                    if i == 0 || brk(i) {
+                        if gap != 0 { return Err(invalid("delta block: gap at a group start")) }
+                        if g >= ng { return Err(invalid("delta block: more groups than firsts")) }
+                        v = fv[g];
+                        g += 1;
+                    } else {
+                        v = v.checked_add(gap).ok_or_else(|| invalid("delta block: ID overflow"))?;
+                    }
+                    out[i] = v;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Every row, fully checked: run table well formed, a first for every group, exceptions in order and
     /// never at a group start, no overflow, rows nonzero and strictly increasing.
     pub(crate) fn decode(&self) -> io::Result<Vec<[u64; 3]>> {
@@ -218,7 +258,7 @@ impl View<'_> {
         }
         let mut buf = [0u64; MAX_ROWS];
         // Column 1: groups are column 0's runs.
-        self.col_range(0, 0, n, 0, |i| out[i][0] != out[i - 1][0], &mut buf)?;
+        self.col_full(0, |i| out[i][0] != out[i - 1][0], &mut buf)?;
         for i in 0..n { out[i][1] = buf[i] }
         // Column 2: groups are runs of (column 0, column 1); check the per-run group offsets on the way.
         if let Column::Delta { goff, .. } = self.l.cols[1] {
@@ -229,7 +269,7 @@ impl View<'_> {
                 g += 1 + (s + 1..self.run_start(j + 1)).filter(|&i| out[i][1] != out[i - 1][1]).count();
             }
         }
-        self.col_range(1, 0, n, 0, |i| out[i][0] != out[i - 1][0] || out[i][1] != out[i - 1][1], &mut buf)?;
+        self.col_full(1, |i| out[i][0] != out[i - 1][0] || out[i][1] != out[i - 1][1], &mut buf)?;
         for i in 0..n { out[i][2] = buf[i] }
         // A delta column's firsts past its last group are never read, so they cannot change a row: no check (a
         // corrupted block is the block checksum's to catch). Fewer firsts than groups fails in `col_range`.
