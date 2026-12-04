@@ -1396,6 +1396,38 @@ mod tests {
             std::fs::remove_file(&path).unwrap();
         }
     }
+    /// #192: prefix runs that cross block boundaries, where a block's last row (its fence) has the prefix the seek
+    /// asks for, so the answer is in that block and not the next. One-off seeks, which try this thread's recent blocks
+    /// first, and full directory searches give the rows' own `partition_point`, in every visiting order.
+    #[test]
+    fn seeks_across_block_boundaries_find_the_first_qualifying_block() {
+        // Runs of 300 rows per first value: every run spans a block boundary, and many blocks end inside a run.
+        let rows: Vec<[TermId; 3]> = (0..4000u64).map(|i| [TermId(1 + i / 300), TermId(1 + i % 300 / 7), TermId(1 + i)]).collect();
+        let path = std::env::temp_dir().join(format!("rdf-fence-{}", std::process::id()));
+        let mut bytes = Vec::new();
+        write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), Format::Searchable).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+        let first = |k: &[TermId]| rows.partition_point(|r| r[..k.len()] < k[..]) as u64;
+        let firsts: Vec<u64> = (1..=14).collect();
+        // Forward, backward and interleaved, so the thread memo holds neighbours of the answer, the answer itself, or
+        // nothing useful.
+        for order in [firsts.clone(), firsts.iter().rev().copied().collect(), firsts.iter().map(|&f| if f % 2 == 0 { 15 - f } else { f }).collect()] {
+            for &f in &order {
+                let key = [TermId(f)];
+                assert_eq!(index.range(&key).unwrap().start, first(&key), "range start {f}");
+                let r = index.range(&key).unwrap();
+                assert_eq!(r.end, first(&[TermId(f + 1)]), "range end {f}");
+                for p in [1u64, 20, 42] {
+                    let key2 = [TermId(f), TermId(p)];
+                    assert_eq!(index.range(&key2).unwrap().start, first(&key2), "range {f} {p}");
+                    let want = rows.iter().find(|r| r[0] == key[0] && r[1] >= TermId(p)).map(|r| r[1]);
+                    assert_eq!(index.seek_value(&key, TermId(p)).unwrap(), want, "seek {f} {p}");
+                }
+            }
+        }
+        std::fs::remove_file(&path).unwrap();
+    }
     /// Each readable format (`RDFIDX03`, `RDFIDX04` with SHA-256, `RDFIDX05` with CRC-32C, `RDFIDX06` searchable) reads
     /// back the same rows, and
     /// in each one a single flipped byte in a block is caught when that block is read (#143).
