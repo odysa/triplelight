@@ -194,9 +194,9 @@ impl Stats {
         stats.char_pairs = Arc::new(pairs.finish());
         Ok(stats)
     }
-    /// Two SPO passes. The first builds everything but the characteristic pairs, keeping each subject's set index
-    /// (12 bytes per subject, the pairs' only large auxiliary memory); the second counts the pairs, looking the
-    /// object's set up by binary search. Auxiliary memory is otherwise bounded object sketches + CS/property
+    /// Two SPO passes. The first builds everything but the characteristic pairs and keeps a subject-to-set lookup:
+    /// a rank bitmap plus one `u32` per subject when IDs are dense enough, or sorted IDs for sparse inputs. The
+    /// second counts pairs using that lookup. Other auxiliary memory is bounded object sketches + CS/property
     /// summaries + the largest subject group + at most `MAX_PAIR_KEYS` pair counters.
     pub fn from_snapshot(snapshot: &dyn Snapshot) -> Result<Self, StatsError> {
         Self::from_scans(|| snapshot.scan_for_stats())
@@ -866,9 +866,9 @@ struct Builder {
     last: Option<[TermId; 3]>,
     current: Vec<[TermId; 3]>,
     cs_index: BTreeMap<Vec<TermId>, usize>,
-    /// Every subject in SPO order, and its characteristic set (for the characteristic-pair pass).
-    subjects: Vec<TermId>,
-    subject_sets: Vec<u32>,
+    /// Subject-to-set lookup for the characteristic-pair pass. A dense rank bitmap avoids
+    /// retaining eight bytes of subject ID for every subject in dictionary-ID stores.
+    subject_sets: SubjectSets,
 }
 impl Builder {
     fn push(&mut self, t: [TermId; 3]) -> Result<(), StatsError> {
@@ -921,15 +921,14 @@ impl Builder {
             });
             self.stats.characteristic_sets.len() - 1
         });
-        self.subjects.push(self.current[0][0]);
-        self.subject_sets.push(index as u32);
+        self.subject_sets.push(self.current[0][0], index as u32);
         let cs = &mut Arc::make_mut(&mut self.stats.characteristic_sets)[index];
         cs.subjects += 1;
         for t in self.current.drain(..) {
             cs.properties.entry(t[1]).or_default().add(t);
         }
     }
-    /// The statistics without pairs, and the pair pass seeded with every subject's set.
+    /// The statistics without pairs, and the pair pass seeded with the subject-to-set lookup.
     fn finish(mut self) -> (Stats, PairBuilder) {
         self.flush_subject();
         self.stats.cs_lookup = Arc::new(
@@ -940,22 +939,91 @@ impl Builder {
                 .map(|(i, cs)| (cs.predicates.clone(), i))
                 .collect(),
         );
-        let pairs = PairBuilder {
-            subjects: self.subjects,
-            subject_sets: self.subject_sets,
-            ..PairBuilder::default()
-        };
+        let pairs = PairBuilder { subject_sets: self.subject_sets.finish(), ..PairBuilder::default() };
         (self.stats, pairs)
     }
 }
 
 /// Second pass over the same sorted SPO input: counts characteristic pairs.
+/// A rank bitmap maps a stored subject ID to its ordinal in `sets`. Sparse or widely separated
+/// IDs fall back to the original sorted-ID lookup, so the bitmap never grows with the ID span.
+#[derive(Default)]
+enum SubjectIds {
+    #[default]
+    Empty,
+    Dense { base: u64, words: Vec<u64>, ranks: Vec<usize> },
+    Sparse(Vec<TermId>),
+}
+#[derive(Default)]
+struct SubjectSets {
+    ids: SubjectIds,
+    sets: Vec<u32>,
+    last: Option<TermId>,
+}
+impl SubjectSets {
+    fn push(&mut self, id: TermId, set: u32) {
+        debug_assert!(self.last.is_none_or(|last| last < id), "subjects must arrive in SPO order");
+        self.last = Some(id);
+        let n = self.sets.len();
+        match &mut self.ids {
+            SubjectIds::Empty => self.ids = SubjectIds::Dense { base: id.0, words: vec![1], ranks: Vec::new() },
+            SubjectIds::Dense { base, words, .. } => {
+                let needed = id.0.checked_sub(*base).and_then(|d| usize::try_from(d / 64 + 1).ok());
+                // At most four bytes of bitmap/rank storage per subject. The floor keeps a
+                // sparse first few IDs from triggering a large allocation or a conversion.
+                if let Some(needed) = needed.filter(|&w| w <= 1024.max((n + 1) / 4)) {
+                    words.resize(needed, 0);
+                    let delta = id.0 - *base;
+                    words[(delta / 64) as usize] |= 1 << (delta % 64);
+                } else {
+                    let mut sparse = Vec::with_capacity(n + 1);
+                    for (word, &bits) in words.iter().enumerate() {
+                        let mut bits = bits;
+                        while bits != 0 {
+                            let bit = bits.trailing_zeros() as u64;
+                            sparse.push(TermId(*base + word as u64 * 64 + bit));
+                            bits &= bits - 1;
+                        }
+                    }
+                    sparse.push(id);
+                    self.ids = SubjectIds::Sparse(sparse);
+                }
+            }
+            SubjectIds::Sparse(ids) => ids.push(id),
+        }
+        self.sets.push(set);
+    }
+    fn finish(mut self) -> Self {
+        if let SubjectIds::Dense { words, ranks, .. } = &mut self.ids {
+            ranks.reserve(words.len());
+            let mut count = 0usize;
+            for &word in words.iter() {
+                ranks.push(count);
+                count += word.count_ones() as usize;
+            }
+        }
+        self
+    }
+    fn get(&self, id: TermId) -> Option<u32> {
+        let ordinal = match &self.ids {
+            SubjectIds::Empty => return None,
+            SubjectIds::Sparse(ids) => ids.binary_search(&id).ok()?,
+            SubjectIds::Dense { base, words, ranks } => {
+                let delta = id.0.checked_sub(*base)?;
+                let word = usize::try_from(delta / 64).ok()?;
+                let bit = (delta % 64) as u32;
+                let bits = *words.get(word)?;
+                if bits & (1 << bit) == 0 { return None }
+                ranks[word] + (bits & ((1 << bit) - 1)).count_ones() as usize
+            }
+        };
+        self.sets.get(ordinal).copied()
+    }
+}
+
 #[derive(Default)]
 struct PairBuilder {
-    subjects: Vec<TermId>,
-    subject_sets: Vec<u32>,
-    /// Position of the current subject in `subjects` (the pass visits subjects in the same order).
-    at: usize,
+    subject_sets: SubjectSets,
     last: Option<[TermId; 3]>,
     counts: HashMap<(TermId, u32, u32), u64>,
     other: BTreeMap<TermId, u64>,
@@ -966,17 +1034,12 @@ impl PairBuilder {
             return;
         }
         self.last = Some(t);
-        while self.at < self.subjects.len() && self.subjects[self.at] < t[0] {
-            self.at += 1;
-        }
-        // The first pass saw the same input, so the subject is always found; skip rather than panic if not.
-        if self.subjects.get(self.at) != Some(&t[0]) {
-            return;
-        }
-        let Ok(o) = self.subjects.binary_search(&t[2]) else {
+        // The first pass saw the same input, so the source subject always has a set.
+        let Some(from) = self.subject_sets.get(t[0]) else {
             return;
         };
-        let key = (t[1], self.subject_sets[self.at], self.subject_sets[o]);
+        let Some(to) = self.subject_sets.get(t[2]) else { return };
+        let key = (t[1], from, to);
         if let Some(n) = self.counts.get_mut(&key) {
             *n += 1;
         } else if self.counts.len() < MAX_PAIR_KEYS {
@@ -1080,6 +1143,34 @@ pub fn q_error(estimate: f64, actual: u64) -> f64 {
 #[cfg(test)]
 mod sketch_tests {
     use super::*;
+    #[test]
+    fn subject_set_lookup_handles_dense_ids_and_sparse_fallback() {
+        let base = 1u64 << 60;
+        let mut subjects = SubjectSets::default();
+        for i in 0..2_000u64 {
+            subjects.push(TermId(base + 2 * i), (i % 7) as u32);
+        }
+        let subjects = subjects.finish();
+        assert!(matches!(subjects.ids, SubjectIds::Dense { .. }));
+        for i in 0..2_000u64 {
+            assert_eq!(subjects.get(TermId(base + 2 * i)), Some((i % 7) as u32));
+            assert_eq!(subjects.get(TermId(base + 2 * i + 1)), None);
+        }
+        assert_eq!(subjects.get(TermId(base - 1)), None);
+
+        let mut subjects = SubjectSets::default();
+        for i in 0..100u64 {
+            subjects.push(TermId(base + i), (i % 3) as u32);
+        }
+        subjects.push(TermId(base + 1_000_000), 9);
+        let subjects = subjects.finish();
+        assert!(matches!(subjects.ids, SubjectIds::Sparse(_)));
+        for i in 0..100u64 {
+            assert_eq!(subjects.get(TermId(base + i)), Some((i % 3) as u32));
+        }
+        assert_eq!(subjects.get(TermId(base + 1_000_000)), Some(9));
+        assert_eq!(subjects.get(TermId(base + 999_999)), None);
+    }
     #[test]
     fn compiled_star_subsets_preserve_estimate_bits() {
         for seed in 0..12u64 {
