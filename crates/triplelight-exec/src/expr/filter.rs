@@ -35,18 +35,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             // term ID, so e.g. a date range over many reviews decodes each distinct date once.
             let single = match vs.as_slice() { [c] if !impure(e) => Some(*c), _ => None };
             let mut by_id: id_hash::IdMap<bool> = id_hash::IdMap::default();
-            // A one-variable filter's verdict per term ID, in a small direct-mapped table in front of `by_id` (and of
-            // the numeric path's memo): a date range over millions of rows with a few thousand distinct dates then
-            // costs one array probe per row instead of a hash lookup.
-            const SLOTS: usize = 1 << 13;
-            let mut direct: Vec<(TermId, bool)> = if single.is_some() { vec![(UNBOUND, false); SLOTS] } else { Vec::new() };
+            // In front of `by_id` and the numeric path's memo: a date range over millions of rows with a few thousand
+            // distinct dates then costs one array probe per row instead of a hash lookup.
+            let mut direct = single.map(|_| VerdictCache::new());
             let mut n = 0usize;
             retain_rows(rows, w, |r| {
                 if n.is_multiple_of(4096) { self.check() }
                 n += 1;
                 // A one-variable filter's result is a function of that column's ID, whichever path computes it.
-                let slot = single.map(|c| (r[c].0 as usize ^ (r[c].0 >> 13) as usize) & (SLOTS - 1));
-                if let (Some(c), Some(s)) = (single, slot) && r[c] != UNBOUND && direct[s].0 == r[c] { return direct[s].1 }
+                if let (Some(c), Some(d)) = (single, &direct) && let Some(b) = d.get(r[c]) { return b }
                 let b = match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                     Some(Ok(b)) => b == Some(true),
                     _ => match single {
@@ -54,7 +51,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         None => self.ebv(e, r),
                     },
                 };
-                if let (Some(c), Some(s)) = (single, slot) && r[c] != UNBOUND { direct[s] = (r[c], b) }
+                if let (Some(c), Some(d)) = (single, &mut direct) { d.put(r[c], b) }
                 b
             });
         })
@@ -74,6 +71,46 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let col = *self.vars.get(v.as_str())?;
         Some((col, self.lookup(&Term::NamedNode(n.clone())), eq))
+    }
+}
+
+/// A one-variable filter's verdict per term ID in a direct-mapped table. Each slot is tagged with the full ID it holds,
+/// so two IDs that share a slot never see each other's verdict: the later one evicts the earlier, which then misses.
+/// `UNBOUND` is never stored, and doubles as the empty tag.
+struct VerdictCache { slots: Vec<(TermId, bool)> }
+
+impl VerdictCache {
+    const SLOTS: usize = 1 << 13;
+    fn new() -> Self { Self { slots: vec![(UNBOUND, false); Self::SLOTS] } }
+    fn slot(id: TermId) -> usize { (id.0 as usize ^ (id.0 >> 13) as usize) & (Self::SLOTS - 1) }
+    fn get(&self, id: TermId) -> Option<bool> {
+        let (tag, b) = self.slots[Self::slot(id)];
+        (id != UNBOUND && tag == id).then_some(b)
+    }
+    fn put(&mut self, id: TermId, b: bool) { if id != UNBOUND { self.slots[Self::slot(id)] = (id, b) } }
+}
+
+#[cfg(test)]
+mod verdict_cache_test {
+    use super::VerdictCache;
+    use crate::model::TermId;
+    use crate::UNBOUND;
+
+    #[test]
+    fn colliding_ids_never_share_a_verdict() {
+        let a = TermId(5);
+        // Search for another ID that lands in a's slot, so the test does not depend on the hash's details.
+        let b = (a.0 + 1..1u64 << 40).map(TermId).find(|&x| VerdictCache::slot(x) == VerdictCache::slot(a)).unwrap();
+        assert_ne!(a, b);
+        let mut c = VerdictCache::new();
+        c.put(a, true);
+        assert_eq!(c.get(a), Some(true));
+        assert_eq!(c.get(b), None, "b must miss, not reuse a's verdict");
+        c.put(b, false);
+        assert_eq!(c.get(b), Some(false));
+        assert_eq!(c.get(a), None, "a was evicted and must miss");
+        c.put(UNBOUND, true);
+        assert_eq!(c.get(UNBOUND), None);
     }
 }
 
