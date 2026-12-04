@@ -668,6 +668,10 @@ impl SharedBlockBudget {
 }
 /// Under pressure, the index caches give back blocks through the shared CLOCK hand (the same walk as `make_room`,
 /// files above their floors only) until `target` bytes are freed or two passes find nothing more.
+/// The caches hold this budget, so it drops after the last of them: what they still hold leaves the memory budget.
+impl Drop for SharedBlockBudget {
+    fn drop(&mut self) { self.memory.uncharge_cache(*self.used.get_mut() as usize) }
+}
 impl crate::memory_manager::Evictable for SharedBlockBudget {
     fn release(&self, target: usize) -> usize {
         let before = self.used.load(Ordering::Relaxed);
@@ -1659,6 +1663,24 @@ mod tests {
         write_index_format(&mut bytes, rows.len() as u64, rows.into_iter().map(Ok), Format::Searchable).unwrap();
         std::fs::write(dir.join(name), &bytes).unwrap();
         DiskIndex::<3>::open_in_budget(dir.join(name), 2, budget, floor).unwrap()
+    }
+    /// A dropped base returns its index caches' bytes to the process's memory budget (L3): without this, every
+    /// reopen (a server reloading its base) left the old caches charged, and later caches evicted early.
+    #[test]
+    fn dropping_a_base_uncharges_its_block_caches() {
+        let dir = std::env::temp_dir().join(format!("rdf-budget-drop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let memory = crate::memory_manager::MemoryManager::new(1 << 30);
+        let budget = SharedBlockBudget::in_memory(64 * BlockCache::<3>::BLOCK_BYTES, Arc::clone(&memory));
+        let index = searchable_in_budget(&dir, "spo", 16, &budget, 0);
+        budget.seal();
+        for b in 0..16 { index.block_shared(b).unwrap(); }
+        assert!(memory.total() > 0, "cached blocks are charged");
+        drop(index);
+        drop(budget);
+        assert_eq!(memory.total(), 0, "nothing stays charged once the base is gone");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
     /// D on miss (#144 report): while D is under its cap, a miss keeps the rows it decoded as D too, so the block's
     /// next hits decode nothing. Once D is full, a miss caches E only, as below.
