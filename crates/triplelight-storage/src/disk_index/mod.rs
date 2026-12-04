@@ -4,6 +4,7 @@ use crate::model::TermId;
 use sha2::{Digest, Sha256};
 mod io_pool;
 mod pending_read;
+mod probe_pool;
 mod read_ahead;
 mod read_window;
 mod scan_prefetch;
@@ -298,24 +299,17 @@ where
     if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_format(out, count, rows, Format::Older) }
     write_index_format(out, count, rows, written_format())
 }
-/// Reads `(index, block)` pairs `depth` at a time through each index's normal cache path, on a persistent pool of
-/// I/O threads (built once, 64 threads that mostly wait on the device), so a call per leapfrog morsel pays no thread
-/// setup. An empty batch returns at once, so a warm probe batch costs only its cache checks. A read that fails here is
+/// Reads `(index, block)` pairs `depth` at a time through each index's normal cache path: the caller plus persistent
+/// reader threads (`probe_pool`), so a call per leapfrog morsel pays no thread setup, and the caller's wait is a plain
+/// block that never runs another executor morsel. An empty batch returns at once, so a warm probe batch costs only its cache checks. A read that fails here is
 /// left to the probe that needs the block, which reports it.
 pub(crate) fn read_blocks_parallel<const N: usize>(work: &[(&DiskIndex<N>, u64)], depth: usize)
 where
     Width<N>: SupportedWidth<N>,
 {
-    if work.is_empty() { return }
-    static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
-    let Some(pool) = POOL.get_or_init(|| rayon::ThreadPoolBuilder::new().num_threads(64).thread_name(|i| format!("triplelight-prefetch-{i}")).build().ok()) else { return };
-    let next = AtomicUsize::new(0);
-    pool.scope(|s| {
-        for _ in 0..depth.clamp(1, 64).min(work.len()) {
-            s.spawn(|_| while let Some(&(index, id)) = work.get(next.fetch_add(1, Ordering::Relaxed)) {
-                let _ = index.block_ref(id);
-            });
-        }
+    probe_pool::run(work.len(), depth, &|i| {
+        let (index, id) = work[i];
+        let _ = index.block_ref(id);
     });
 }
 /// The format new indexes are written in, from `TRIPLELIGHT_INDEX_FORMAT` (read once): `6` writes `RDFIDX06`/`RDFQIX04`
