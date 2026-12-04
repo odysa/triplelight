@@ -54,6 +54,14 @@ impl BlockFormat {
             Self::Tagged => Ok((term_block_codec::untag(bytes)?, true)),
         }
     }
+    /// `encode` for a block of canonical texts, in ID order. Byte-identical to encoding the parsed terms.
+    fn encode_texts(self, block: &[(u64, Vec<u8>)]) -> io::Result<Vec<u8>> {
+        match self {
+            Self::Fixed => term_block_codec::encode_texts(block, false),
+            Self::Lean => term_block_codec::encode_texts(block, true),
+            Self::Tagged => term_block_codec::encode_tagged_texts(block, block.first().is_some_and(|(id, _)| id_kind(*id) == 3)),
+        }
+    }
     /// Literal blocks are compressed: their text is most of a dictionary and front coding barely shrinks it.
     fn encode(self, block: &[(TermId, Term)]) -> io::Result<Vec<u8>> {
         match self {
@@ -1102,7 +1110,11 @@ fn write_index_checked(
         writer.block.push((id, t));
     }
     writer.flush()?;
-    let BlockWriter { mut out, entries, .. } = writer;
+    let BlockWriter { out, entries, .. } = writer;
+    finish_index(out, header, entries, order)
+}
+/// Directory, its length and the identity hash after the last block; syncs the file.
+fn finish_index(mut out: std::io::BufWriter<File>, header: &[u8; 8], entries: Vec<BlockEntry>, order: Order) -> io::Result<()> {
     let mut dir = Vec::new();
     let count = u32::try_from(entries.len()).map_err(|_| bad("too many dictionary blocks"))?;
     dir.extend_from_slice(&count.to_le_bytes());
@@ -1127,6 +1139,62 @@ fn write_index_checked(
     out.get_ref().sync_all()
 }
 
+/// `write_index_checked` for the unified order over canonical term texts in ID order, with no `Term` in between.
+/// Output is byte-identical (same block boundaries, directory and hashes); the same key, kind and text-order checks run.
+fn write_unified_texts(path: &Path, rows: impl Iterator<Item = io::Result<(u64, Vec<u8>)>>) -> io::Result<()> {
+    let order = Order::Unified;
+    let format = order.write_format();
+    let mut out = std::io::BufWriter::new(OpenOptions::new().write(true).create_new(true).open(path)?);
+    let header = order.write_magic();
+    out.write_all(header)?;
+    let mut entries: Vec<BlockEntry> = Vec::new();
+    let mut offset = 8u64;
+    let mut block: Vec<(u64, Vec<u8>)> = Vec::new();
+    let mut flush = |block: &mut Vec<(u64, Vec<u8>)>, out: &mut std::io::BufWriter<File>| -> io::Result<()> {
+        if block.is_empty() {
+            return Ok(());
+        }
+        let bytes = format.encode_texts(block)?;
+        let (id, text) = block.last().unwrap();
+        out.write_all(&bytes)?;
+        entries.push(BlockEntry { key: id.to_be_bytes().to_vec(), last_text: text.clone(), offset, len: bytes.len(), hash: Sha256::digest(&bytes).into() });
+        offset = offset.checked_add(bytes.len() as u64).ok_or_else(|| bad("dictionary size overflow"))?;
+        block.clear();
+        Ok(())
+    };
+    let mut previous_id = 0u64;
+    let mut previous_text: Vec<u8> = Vec::new();
+    let mut bytes_estimate = 0usize;
+    for row in rows {
+        let (id, text) = row?;
+        if id == 0 || previous_id >= id {
+            return Err(bad("dictionary keys not unique and sorted"));
+        }
+        if text_kind(&text) != Some(id_kind(id)) {
+            return Err(bad("dictionary term disagrees with its kind"));
+        }
+        if previous_id != 0 {
+            if id_kind(previous_id) != id_kind(id) {
+                flush(&mut block, &mut out)?;
+                bytes_estimate = 0;
+            } else if previous_text >= text {
+                return Err(bad("dictionary keys not unique and sorted"));
+            }
+        }
+        let estimate = text.len().saturating_add(16);
+        if !block.is_empty() && (block.len() == 256 || bytes_estimate.saturating_add(estimate) > LIMIT) {
+            flush(&mut block, &mut out)?;
+            bytes_estimate = 0;
+        }
+        bytes_estimate = bytes_estimate.saturating_add(estimate);
+        previous_id = id;
+        previous_text.clear();
+        previous_text.extend_from_slice(&text);
+        block.push((id, text));
+    }
+    flush(&mut block, &mut out)?;
+    finish_index(out, header, entries, order)
+}
 /// Test-only: writes a unified dictionary without checking the text order inside a kind.
 #[cfg(test)]
 pub(super) fn write_unified_without_text_check(path: &Path, rows: impl Iterator<Item = io::Result<(TermId, Term)>>) -> io::Result<()> {
@@ -1234,6 +1302,35 @@ fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, 
     }
     Ok((id, text, term))
 }
+/// One legacy record as bytes: ID and text, checked for length, NUL and UTF-8 but not parsed. Our own builder wrote the
+/// file in this process's scratch directory with canonical text, so the per-term parse and print-back are skipped;
+/// every 4096th record still gets the full `Term` check (every record in tests) to catch a writer regression.
+fn read_legacy_raw(input: &mut std::io::BufReader<File>, text: &mut Vec<u8>, index: u64) -> io::Result<u64> {
+    use std::io::Read;
+    let mut header = [0u8; 16];
+    input.read_exact(&mut header)?;
+    let id = u64::from_le_bytes(header[..8].try_into().unwrap());
+    if id == 0 {
+        return Err(bad("zero dictionary ID"));
+    }
+    let len = usize::try_from(u64::from_le_bytes(header[8..].try_into().unwrap())).map_err(|_| bad("dictionary term length"))?;
+    if len > MAX_TERM {
+        return Err(bad("dictionary term too long"));
+    }
+    text.resize(len, 0);
+    input.read_exact(text)?;
+    if text.contains(&0) {
+        return Err(bad("invalid dictionary text"));
+    }
+    let str_text = std::str::from_utf8(text).map_err(|_| bad("invalid dictionary UTF-8"))?;
+    if cfg!(test) || index % 4096 == 0 {
+        let term: Term = str_text.parse().map_err(|_| bad("invalid dictionary term"))?;
+        if term.to_string().as_bytes() != &text[..] {
+            return Err(bad("noncanonical dictionary term"));
+        }
+    }
+    Ok(id)
+}
 /// Unified conversion for a legacy dictionary already in strictly increasing term-text order (the external build
 /// writes it that way). Term text starts with `"` (literal), `<` (IRI) or `_` (blank node), so each kind is one
 /// contiguous run of the file. The unified file wants ID order, which is kind 1, 2, 3 and, inside a kind, the same
@@ -1246,9 +1343,10 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
     // Pass 1: where each kind's run starts and how many records it holds; every kind must be one run.
     let mut runs: Vec<(u64, u64, u64)> = Vec::new(); // (kind, byte offset, records)
     let mut offset = 16u64;
-    for _ in 0..count {
+    let mut text = Vec::new();
+    for n in 0..count {
         let at = offset;
-        let (id, text, _) = read_legacy_record(&mut input)?;
+        let id = read_legacy_raw(&mut input, &mut text, n)?;
         offset += 16 + text.len() as u64;
         let kind = id_kind(id);
         if text_kind(&text) != Some(kind) {
@@ -1277,7 +1375,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
         failed: bool,
     }
     impl Iterator for Unified {
-        type Item = io::Result<(TermId, Term)>;
+        type Item = io::Result<(u64, Vec<u8>)>;
         fn next(&mut self) -> Option<Self::Item> {
             if self.failed {
                 return None;
@@ -1291,8 +1389,9 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
                 self.left = n;
             }
             self.left -= 1;
-            match read_legacy_record(&mut self.input) {
-                Ok((id, _, term)) => Some(Ok((TermId(id), term))),
+            let mut text = Vec::new();
+            match read_legacy_raw(&mut self.input, &mut text, 1) {
+                Ok(id) => Some(Ok((id, text))),
                 Err(e) => {
                     self.failed = true;
                     Some(Err(e))
@@ -1301,7 +1400,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
         }
     }
     let path = dir.join(UNIFIED_FILE);
-    write_index(&path, Order::Unified, Unified { input, runs: runs.into_iter(), left: 0, failed: false })?;
+    write_unified_texts(&path, Unified { input, runs: runs.into_iter(), left: 0, failed: false })?;
     let identity = LazyIndex::open(&path, Order::Unified)?.identity();
     std::fs::remove_file(&legacy)?;
     Ok(identity)

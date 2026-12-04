@@ -34,6 +34,12 @@ fn get_varint(data: &[u8], pos: &mut usize) -> io::Result<u64> {
 /// the previous ID + 1, so the framing is usually 3 bytes instead of 16. Otherwise (`RDFDID01`/`RDFDID02`): an 8-byte
 /// ID and two 4-byte lengths.
 pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u8>> {
+    let texts: Vec<(u64, String)> = entries.iter().map(|(id, term)| (id.0, term.to_string())).collect();
+    encode_texts(&texts, lean)
+}
+/// `encode` over the canonical texts themselves (the unified conversion already holds them as bytes; it need not parse
+/// each term and print it back). Identical output for the same IDs and texts.
+pub(super) fn encode_texts<S: AsRef<[u8]>>(entries: &[(u64, S)], lean: bool) -> io::Result<Vec<u8>> {
     if entries.is_empty() || entries.len() > 256 {
         return Err(bad("invalid term block count"));
     }
@@ -41,12 +47,12 @@ pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u
     result.extend_from_slice(&(entries.len() as u16).to_le_bytes());
     let mut previous = Vec::new();
     let mut previous_id: Option<u64> = None;
-    for (id, term) in entries {
+    for (id, text) in entries {
+        let id = TermId(*id);
         if id.0 == 0 {
             return Err(bad("zero term ID"));
         }
-        let text = term.to_string();
-        let text = text.as_bytes();
+        let text = text.as_ref();
         if text.len() > MAX_TERM {
             return Err(bad("term too large"));
         }
@@ -248,7 +254,13 @@ pub(super) const ZSTD: u8 = 1;
 const ZSTD_LEVEL: i32 = 3;
 
 pub(super) fn encode_tagged(entries: &[(TermId, Term)], compress: bool) -> io::Result<Vec<u8>> {
-    let lean = encode(entries, true)?;
+    encode_tagged_from(encode(entries, true)?, compress)
+}
+/// `encode_tagged` over canonical texts (see `encode_texts`).
+pub(super) fn encode_tagged_texts<S: AsRef<[u8]>>(entries: &[(u64, S)], compress: bool) -> io::Result<Vec<u8>> {
+    encode_tagged_from(encode_texts(entries, true)?, compress)
+}
+fn encode_tagged_from(lean: Vec<u8>, compress: bool) -> io::Result<Vec<u8>> {
     if compress {
         let packed = zstd::bulk::compress(&lean, ZSTD_LEVEL)?;
         if packed.len() < lean.len() {
