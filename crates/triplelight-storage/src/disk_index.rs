@@ -7,7 +7,7 @@ use std::fs::File;
 use std::io::{self, ErrorKind, Write};
 use std::os::unix::fs::FileExt;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 
 const MAGIC_V2: &[u8; 8] = b"RDFIDX02";
@@ -429,8 +429,16 @@ struct Entry<const N: usize> {
     charged: u64,
     /// CLOCK referenced bit, set by every hit.
     referenced: AtomicBool,
-    /// An E entry hit once since it was cached or demoted: the next hit promotes it.
+    /// An E entry hit once since it was cached or demoted: the next hit may promote it.
     touched: AtomicBool,
+    /// Recent hits, either tier (saturating; halved when CLOCK gives the entry a second chance and when it is
+    /// demoted): a promotion into a full decoded tier must beat the entry it would demote (#192 admission).
+    hits: AtomicU8,
+}
+impl<const N: usize> Entry<N> {
+    /// Counts a hit, returning the new count.
+    fn hit(&self) -> u8 { let h = self.hits.load(Ordering::Relaxed).saturating_add(1); self.hits.store(h, Ordering::Relaxed); h }
+    fn age(&self) { self.hits.store(self.hits.load(Ordering::Relaxed) / 2, Ordering::Relaxed) }
 }
 /// A searchable block's verified bytes and its parsed layout, so a hit decodes without a read, a checksum or a
 /// header parse.
@@ -487,6 +495,20 @@ const ENTRY_OVERHEAD: usize = 96;
 fn decoded_share_percent() -> u64 {
     static P: OnceLock<u64> = OnceLock::new();
     *P.get_or_init(|| std::env::var("TRIPLELIGHT_DECODED_SHARE").ok().and_then(|v| v.parse().ok()).filter(|p| (1..=100).contains(p)).unwrap_or(10))
+}
+/// How E entries are promoted to decoded (#144, #192 admission), from `TRIPLELIGHT_PROMOTE` (diagnostics until the
+/// gate picks one): `0` never (every E hit is searched in place or decoded for that read only); `lfu` into a full
+/// decoded tier only with more recent hits than the entry it would demote; anything else, the default (Kaiming
+/// #192 75ad1e84), `free`: only into free decoded room, never demoting (gate N's dictionary rule, `6d96f4a9`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Promote { Never, FreeRoom, Frequency }
+fn promote_mode() -> Promote {
+    static MODE: OnceLock<Promote> = OnceLock::new();
+    *MODE.get_or_init(|| match std::env::var("TRIPLELIGHT_PROMOTE").as_deref() {
+        Ok("0") => Promote::Never,
+        Ok("lfu") => Promote::Frequency,
+        _ => Promote::FreeRoom,
+    })
 }
 /// Two tiers for searchable files in a shared budget; `TRIPLELIGHT_TWO_TIER=0` keeps them decoded only.
 fn two_tier_enabled() -> bool {
@@ -722,23 +744,38 @@ impl<const N: usize> BlockCache<N> {
     fn holds_decoded(&self, id: u64) -> bool { self.shard(id).read().unwrap().entries.get(&id).is_some_and(|e| e.rows.is_some()) }
     /// A hit (shared read lock only, so concurrent readers of hot blocks don't serialize), or the shard's
     /// generation for the miss's later `insert`. An E hit marks the entry touched; a hit on an already touched E
-    /// entry asks for promotion.
+    /// entry asks for promotion if it is admitted (`admits`).
     fn lookup(&self, id: u64) -> io::Result<Result<Hit<N>, u64>> {
         let cache = self.shard(id).read().map_err(|_| poisoned())?;
         if let Some(entry) = cache.entries.get(&id) {
             entry.referenced.store(true, Ordering::Relaxed);
+            let hits = entry.hit();
             if let Some(rows) = &entry.rows {
                 if cache_trace_enabled() && let Some(i) = self.trace_slot { HITS[i].fetch_add(1, Ordering::Relaxed); }
                 return Ok(Ok(Hit::Rows(Arc::clone(rows))));
             }
             if let Some(encoded) = &entry.encoded {
                 if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[0][i].fetch_add(1, Ordering::Relaxed); }
-                let promote = entry.touched.swap(true, Ordering::Relaxed);
+                let promote = entry.touched.swap(true, Ordering::Relaxed) && self.admits(&cache, hits);
                 return Ok(Ok(Hit::Encoded(Arc::clone(encoded), promote)));
             }
         }
         if cache_trace_enabled() && let Some(i) = self.trace_slot { MISSES[i].fetch_add(1, Ordering::Relaxed); }
         Ok(Err(cache.generation))
+    }
+    /// Whether an E entry with `hits` recent hits may be promoted (#192 admission, scan resistance): always while the
+    /// decoded tier has room; when it is full, only if it has more recent hits than the entry its promotion would
+    /// demote (this shard's oldest decoded entry). Without this, a working set larger than the decoded tier
+    /// decodes and demotes a block on nearly every second touch (q9: 105k pairs per request) while an in-place
+    /// search of the encoded block would have served it.
+    fn admits(&self, cache: &CacheShard<N>, hits: u8) -> bool {
+        let mode = promote_mode();
+        if mode == Promote::Never { return false }
+        let Some((budget, _)) = &self.shared else { return true };
+        if budget.decoded.load(Ordering::Relaxed) + Self::BLOCK_BYTES <= budget.decoded_cap { return true }
+        if mode == Promote::FreeRoom { return false }
+        let victim = cache.decoded.iter().take(4).find_map(|v| cache.entries.get(v).filter(|e| e.rows.is_some()));
+        victim.is_none_or(|v| hits > v.hits.load(Ordering::Relaxed))
     }
     /// Makes room for `need` bytes before inserting into shard `id`, as the shared budget asks: true if the caller
     /// should evict from its own shard, under the lock it takes (a file above its floor, on all but every
@@ -790,9 +827,9 @@ impl<const N: usize> BlockCache<N> {
         }
         let evicted = local && self.evict_local(&mut cache, bytes);
         let entry = match encoded {
-            Some(e) if d_on_miss => Entry { rows: Some(Arc::clone(&rows)), encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(true) },
-            Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
-            None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
+            Some(e) if d_on_miss => Entry { rows: Some(Arc::clone(&rows)), encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(true), hits: AtomicU8::new(1) },
+            Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false), hits: AtomicU8::new(1) },
+            None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false), hits: AtomicU8::new(1) },
         };
         cache.entries.insert(id, entry);
         cache.clock.push_back(id);
@@ -830,6 +867,7 @@ impl<const N: usize> BlockCache<N> {
             if let Some(e) = cache.entries.get_mut(&old) && e.rows.take().is_some() {
                 e.charged -= Self::BLOCK_BYTES;
                 e.touched.store(false, Ordering::Relaxed);
+                e.age();
                 self.charge(-(Self::BLOCK_BYTES as i64));
                 self.charge_decoded(-(Self::BLOCK_BYTES as i64));
                 if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[2][i].fetch_add(1, Ordering::Relaxed); }
@@ -864,7 +902,7 @@ impl<const N: usize> BlockCache<N> {
     /// chance.
     fn step_locked(&self, cache: &mut CacheShard<N>) -> Option<bool> {
         let old = cache.clock.pop_front()?;
-        let referenced = cache.entries.get(&old).is_some_and(|e| e.referenced.swap(false, Ordering::Relaxed));
+        let referenced = cache.entries.get(&old).is_some_and(|e| { let r = e.referenced.swap(false, Ordering::Relaxed); if r { e.age() } r });
         if referenced {
             cache.clock.push_back(old);
             return Some(false);
@@ -1619,7 +1657,7 @@ mod tests {
     /// Two tiers (#144): once D is full, a miss caches the block encoded only; the first hit decodes it from memory
     /// without promoting; the second keeps it decoded too (demoting D's oldest). The answers are the same at every step.
     #[test]
-    fn a_searchable_block_is_cached_encoded_and_promoted_on_its_second_hit() {
+    fn a_searchable_block_is_cached_encoded_and_not_promoted_into_a_full_decoded_tier() {
         let dir = std::env::temp_dir().join(format!("rdf-two-tier-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -1639,9 +1677,11 @@ mod tests {
         assert_eq!(*index.block_shared(id).unwrap(), *first);
         assert!(!index.cache.holds_decoded(id), "the first hit decodes without promoting");
         assert_eq!(*index.block_shared(id).unwrap(), *first);
-        assert!(index.cache.holds_decoded(id), "the second hit promotes");
-        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap + BlockCache::<3>::BLOCK_BYTES);
-        assert_eq!(*index.block_shared(id).unwrap(), *first, "a D hit");
+        // #192 admission (default `free`): the decoded tier is full, so the second hit does not promote (no demotion).
+        assert!(!index.cache.holds_decoded(id), "no promotion into a full decoded tier");
+        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap);
+        assert!(index.cache.holds_decoded(0), "the decoded blocks stay decoded");
+        assert_eq!(*index.block_shared(0).unwrap(), index.read_block(0).unwrap(), "a D hit");
         index.clear_cache().unwrap();
         assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1688,7 +1728,7 @@ mod tests {
             assert_eq!(enc.range(key).unwrap(), plain.range(key).unwrap(), "range {key:?}");
             assert_eq!(ce.count(key).unwrap(), cp.count(key).unwrap(), "cursor count {key:?}");
             if let Some((target, prefix)) = key.split_last() {
-                for t in [*target, TermId(target.0 + 1)] {
+                for t in [*target, TermId(target.0.saturating_add(1))] {
                     assert_eq!(enc.seek_value(prefix, t).unwrap(), plain.seek_value(prefix, t).unwrap(), "seek {prefix:?} {t:?}");
                     assert_eq!(ce.seek_value(prefix, t).unwrap(), cp.seek_value(prefix, t).unwrap(), "cursor seek {prefix:?} {t:?}");
                 }
@@ -1716,6 +1756,29 @@ mod tests {
         assert!(decoded <= cap + CACHE_SHARDS as u64 * block, "D {decoded} stays near its cap {cap}");
         assert!((0..160).all(|i| index.cache.cache_holds(i)), "every block stays cached, demoted ones encoded");
         assert!(budget.used() <= budget.capacity + block, "the budget holds: {} of {}", budget.used(), budget.capacity);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// Scan resistance (#192 admission): hot decoded blocks stay decoded while a scan touches every other block
+    /// twice, because a promotion into the full decoded tier must beat the block it would demote; the scanned blocks
+    /// stay cached encoded and read back exactly.
+    #[test]
+    fn a_scan_does_not_demote_hot_decoded_blocks() {
+        let dir = std::env::temp_dir().join(format!("rdf-two-tier-admit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let block = BlockCache::<3>::BLOCK_BYTES;
+        let budget = SharedBlockBudget::new(320 * block);
+        let index = searchable_in_budget(&dir, "spo", 160, &budget, 0);
+        budget.seal();
+        let want: Vec<_> = (0..160).map(|i| index.read_block(i).unwrap()).collect();
+        // Blocks 0-15 (one per shard) are read first, so they are decoded on miss, then hit often.
+        for _ in 0..8 { for i in 0..16 { assert_eq!(*index.block_shared(i).unwrap(), want[i as usize]); } }
+        assert!((0..16).all(|i| index.cache.holds_decoded(i)), "hot blocks decoded");
+        // A scan over the rest, three passes: each scanned block is touched three times, fewer than the hot ones.
+        for _ in 0..3 { for i in 16..160 { assert_eq!(*index.block_shared(i).unwrap(), want[i as usize]); } }
+        assert!((0..16).all(|i| index.cache.holds_decoded(i)), "the scan did not demote the hot blocks");
+        assert!((16..160).all(|i| index.cache.cache_holds(i)), "scanned blocks stay cached");
+        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap + CACHE_SHARDS as u64 * block);
         std::fs::remove_dir_all(&dir).unwrap();
     }
     /// Two threads promoting one block at once charge its decoded rows once.
