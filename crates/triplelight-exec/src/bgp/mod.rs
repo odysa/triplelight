@@ -1,6 +1,7 @@
 //! Basic-graph-pattern evaluation over flat row buffers (`w` IDs per row, no per-row allocation), parallelized
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 mod flat;
+mod prefetch;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
 use super::{storage_failure, UNBOUND};
 use super::plan_trace::Trace;
@@ -307,7 +308,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if let Some(out) = self.extend_hash(pat, rows) { return (out, "hash") }
         if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
         if rows.len() / w.max(1) >= 2 * MORSEL {
-            let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).map(|c| self.extend_seq(pat, c)).collect();
+            let prefetch = prefetch::enabled();
+            let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).map(|chunk| {
+                if prefetch { self.prefetch_rows(pat, chunk); }
+                self.extend_seq(pat, chunk)
+            }).collect();
             (parts.concat(), "probe-par")
         } else {
             (self.extend_seq(pat, rows), "probe")
@@ -566,11 +571,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// Appends `row`'s extensions by `pat` (one index probe), in index order.
     fn probe_row(&self, pat: &[Slot; 3], row: &[TermId], out: &mut Vec<TermId>) {
-        let fixed: [Option<TermId>; 3] = std::array::from_fn(|i| match pat[i] {
-            Slot::Const(c) => c,
-            Slot::Var(v) => (row[v] != UNBOUND).then_some(row[v]),
-        });
-        let (perm, prefix, n) = choose_perm(&fixed);
+        let (perm, prefix, n) = probe_key(pat, row);
         if n == 3 {
             // Fully bound: a membership probe, no scan.
             if self.count(perm, &prefix) > 0 { out.extend_from_slice(row) }
@@ -614,7 +615,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let mut row = row.to_vec();
         let first = self.intersect(&plans, order[0], &row);
         if first.len() >= 64 {
+            let prefetch = prefetch::enabled();
             let parts: Vec<Vec<TermId>> = first.par_chunks(16).map(|vals| {
+                if prefetch { self.prefetch_leapfrog(&plans, &order, &row, vals); }
                 let mut r = row.clone();
                 let mut out = Vec::new();
                 for &x in vals { r[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut r, &mut out); }
@@ -647,13 +650,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         if rows.is_empty(){return 0;}
         let pat=&pats[remaining[0]];
+        let parallel = rows.len() / self.w >= 2 * MORSEL;
+        let prefetch = parallel && prefetch::enabled();
         let part=|ids:&[TermId]| {
+            if prefetch { self.prefetch_rows(pat, ids); }
             ids.chunks_exact(self.w).map(|row| {
-                let fixed=std::array::from_fn(|i|match pat[i]{Slot::Const(c)=>c,Slot::Var(v)=>(row[v]!=UNBOUND).then_some(row[v])});
-                let (perm,prefix,n)=choose_perm(&fixed);self.count(perm,&prefix[..n])
+                let (perm,prefix,n)=probe_key(pat,row);self.count(perm,&prefix[..n])
             }).fold(0,checked_count)
         };
-        if rows.len()/self.w>=2*MORSEL { rows.par_chunks(self.w*MORSEL).map(part).reduce(||0,checked_count) }else{part(&rows)}
+        if parallel { rows.par_chunks(self.w*MORSEL).map(part).reduce(||0,checked_count) }else{part(&rows)}
     }
 
     /// Count complete BGP bindings without allocating result rows. The final
@@ -687,12 +692,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if order.len()==1 { return self.lf_count_depth(&plans,&order,0,&mut vec![UNBOUND;self.w]); }
         let row=vec![UNBOUND;self.w];
         let first=self.intersect(&plans,order[0],&row);
+        let parallel = first.len() >= 64;
+        let prefetch = parallel && prefetch::enabled();
         let part=|values:&[TermId]| {
+            if prefetch { self.prefetch_leapfrog(&plans, &order, &row, values); }
             let mut row=row.clone();let mut sum=0;
             for &value in values { row[order[0]]=value;sum=checked_count(sum,self.lf_count_depth(&plans,&order,1,&mut row)); }
             sum
         };
-        if first.len()>=64 { first.par_chunks(16).map(part).reduce(||0,checked_count) } else { part(&first) }
+        if parallel { first.par_chunks(16).map(part).reduce(||0,checked_count) } else { part(&first) }
     }
 
     /// Solutions of a star BGP (`pattern::star_center`), and how many distinct center values they have, without
@@ -864,6 +872,14 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 }
 
+fn probe_key(pat: &[Slot; 3], row: &[TermId]) -> (Perm, [TermId; 3], usize) {
+    let fixed = std::array::from_fn(|i| match pat[i] {
+        Slot::Const(c) => c,
+        Slot::Var(v) => (row[v] != UNBOUND).then_some(row[v]),
+    });
+    choose_perm(&fixed)
+}
+
 /// Permutation whose leading key components are exactly the fixed positions; returns (perm, key prefix, length).
 pub(super) fn choose_perm(fixed: &[Option<TermId>; 3]) -> (Perm, [TermId; 3], usize) {
     let perm = match [fixed[0].is_some(), fixed[1].is_some(), fixed[2].is_some()] {
@@ -988,9 +1004,14 @@ pub(crate) mod sorted_probe_tests {
     use crate::storage::{Dictionary, StorageError};
     use triplelight_rdf::{Term, TermRef};
 
+    type PrefetchBatch = Vec<(Perm, Vec<TermId>)>;
+
     /// Triples in every key order, scanned from sorted arrays: just enough of a store for `extend` (and for the
     /// path tests in `path.rs`).
-    pub(crate) struct Triples { by_perm: Vec<(Perm, Vec<[TermId; 3]>)> }
+    pub(crate) struct Triples {
+        by_perm: Vec<(Perm, Vec<[TermId; 3]>)>,
+        prefetches: std::sync::Mutex<Vec<PrefetchBatch>>,
+    }
     impl Triples {
         pub(crate) fn new(t: &[[u64; 3]]) -> Self {
             let by_perm = Perm::ALL.into_iter().map(|perm| {
@@ -1000,7 +1021,7 @@ pub(crate) mod sorted_probe_tests {
                 rows.dedup();
                 (perm, rows)
             }).collect();
-            Self { by_perm }
+            Self { by_perm, prefetches: Default::default() }
         }
         fn matching(&self, perm: Perm, prefix: &[TermId]) -> Vec<[TermId; 3]> {
             let rows = &self.by_perm.iter().find(|(p, _)| *p == perm).unwrap().1;
@@ -1016,6 +1037,13 @@ pub(crate) mod sorted_probe_tests {
         fn with_term(&self, _: TermId, _: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { Err(StorageError::other("encoded-only fixture")) }
     }
     impl Snapshot for Triples {
+        fn prefetch(&self, probes: &[(Perm, &[TermId])], _: usize) -> usize {
+            self.prefetches.lock().unwrap().push(
+                probes.iter().map(|(perm, prefix)| (*perm, prefix.to_vec())).collect(),
+            );
+            0
+        }
+
         fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
             let mut b = TripleBatch::default();
             for r in self.matching(perm, prefix) {
@@ -1027,6 +1055,27 @@ pub(crate) mod sorted_probe_tests {
         fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
             Ok(self.matching(perm, prefix).into_iter().map(|r| r[prefix.len()]).find(|id| *id >= target))
         }
+    }
+
+    #[test]
+    fn morsel_prefetch_keeps_per_row_and_next_leapfrog_prefixes() {
+        let snap = Triples::new(&[]);
+        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let constant = |id| Slot::Const(Some(TermId(id)));
+        let pattern = [Slot::Var(0), constant(100), Slot::Var(1)];
+        let rows = [TermId(10), UNBOUND, UNBOUND, UNBOUND, TermId(20), UNBOUND];
+        bgp.prefetch_rows(&pattern, &rows);
+
+        let plans = [
+            (Perm::Pso, [constant(100), Slot::Var(0), Slot::Var(1)]),
+            (Perm::Pos, [constant(101), Slot::Var(1), Slot::Var(2)]),
+        ];
+        bgp.prefetch_leapfrog(&plans, &[0, 1, 2], &[UNBOUND; 3], &[TermId(10), TermId(11)]);
+        let batches = snap.prefetches.into_inner().unwrap();
+        assert_eq!(batches, vec![
+            vec![(Perm::Spo, vec![TermId(10), TermId(100)]), (Perm::Pos, vec![TermId(100), TermId(20)])],
+            vec![(Perm::Pso, vec![TermId(100), TermId(10)]), (Perm::Pso, vec![TermId(100), TermId(11)])],
+        ]);
     }
 
     #[test]
