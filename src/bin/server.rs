@@ -304,6 +304,17 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
         for mut req in server.incoming_requests() {
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
+            if path == "/store-stats" {
+                // L3 backpressure counters: the update delta's bytes in the memory budget, the commits it refused, and the
+                // compactions refused because the new base did not fit beside the old one.
+                let body = format!(
+                    "{{\"overlay_bytes\":{},\"refused_commits\":{},\"merge_refused_oom\":{}}}",
+                    store.overlay_bytes(), store.refused_commits(), triplelight::store::merge_refused_oom()
+                );
+                let _ = req.respond(tiny_http::Response::from_string(body)
+                    .with_header(tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap()));
+                continue;
+            }
             if path == "/explain" {
                 let snap = store.snapshot();
                 let st = stats.read().unwrap().clone();
@@ -341,10 +352,18 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                     Some(u) => match store.update(&u) {
                         Ok(n) => {
                             let snap = store.snapshot();
-                            if snap.delta_len() > 1_000_000 {
+                            if snap.delta_len() > 1_000_000 || store.overlay_over_share() {
                                 if let Err(e) = store.compact() { eprintln!("compaction failed: {e} (merge_refused_oom={})", triplelight::store::merge_refused_oom()) } else { refresh(stats, &store.snapshot()) }
                             }
                             tiny_http::Response::from_string(format!("{n} triples changed"))
+                        }
+                        // Backpressure (L3): the memory budget cannot hold the update until a compaction runs, so the
+                        // client is told to retry rather than given a failure.
+                        // After a compaction refused for memory, retrying cannot help: no Retry-After then.
+                        Err(e) if e.kind == QueryErrorKind::ResourceLimit => {
+                            let resp = tiny_http::Response::from_string(e.to_string()).with_status_code(503);
+                            if store.compaction_refused_for_memory() { resp }
+                            else { resp.with_header(tiny_http::Header::from_bytes("Retry-After", "1").unwrap()) }
                         }
                         Err(e) => tiny_http::Response::from_string(e.to_string()).with_status_code(error_code(e.kind)),
                     },

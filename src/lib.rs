@@ -53,7 +53,10 @@ pub mod store {
     /// absent one) is the request's fault, so it keeps its own kind instead of becoming a storage error.
     pub fn storage_error(e: std::io::Error) -> crate::exec::QueryError {
         use crate::exec::{QueryError, QueryErrorKind};
-        let kind = if e.get_ref().is_some_and(|inner| inner.is::<GraphStateError>()) { QueryErrorKind::GraphState } else { QueryErrorKind::Storage };
+        // An overlay the memory budget cannot hold (L3 backpressure) is a resource limit: retrying after compaction works.
+        let kind = if e.get_ref().is_some_and(|inner| inner.is::<GraphStateError>()) { QueryErrorKind::GraphState }
+            else if e.kind() == std::io::ErrorKind::OutOfMemory { QueryErrorKind::ResourceLimit }
+            else { QueryErrorKind::Storage };
         QueryError::new(kind, e.to_string())
     }
 

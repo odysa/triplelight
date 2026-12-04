@@ -666,12 +666,12 @@ impl SharedBlockBudget {
             || (self.used.load(Ordering::Relaxed) + need <= self.capacity && self.memory.total() + need as usize <= self.memory.limit())
     }
 }
-/// Under pressure, the index caches give back blocks through the shared CLOCK hand (the same walk as `make_room`,
-/// files above their floors only) until `target` bytes are freed or two passes find nothing more.
 /// The caches hold this budget, so it drops after the last of them: what they still hold leaves the memory budget.
 impl Drop for SharedBlockBudget {
     fn drop(&mut self) { self.memory.uncharge_cache(*self.used.get_mut() as usize) }
 }
+/// Under pressure, the index caches give back blocks through the shared CLOCK hand (the same walk as `make_room`,
+/// files above their floors only) until `target` bytes are freed or two passes find nothing more.
 impl crate::memory_manager::Evictable for SharedBlockBudget {
     fn release(&self, target: usize) -> usize {
         let before = self.used.load(Ordering::Relaxed);

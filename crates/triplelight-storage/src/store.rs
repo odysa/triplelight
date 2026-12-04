@@ -45,6 +45,7 @@ mod group_commit;
 pub mod wide_tables;
 mod packed_ids;
 mod named;
+mod overlay_charge;
 #[cfg(unix)]
 pub(crate) mod text_postings;
 pub use named::{GraphStateError, NamedGraph};
@@ -525,6 +526,8 @@ pub struct Store {
     poisoned: std::sync::atomic::AtomicBool,
     /// Opened by `open_read_only`: the directory lock is shared, nothing was written at open, and every write is refused.
     read_only: bool,
+    /// The delta's charge in the process memory budget (L3): commits that cannot grow it are refused.
+    overlay_charge: overlay_charge::OverlayCharge,
     /// Held until the other store state is dropped; the persistent file must never be removed on close.
     _directory_lock: File,
     #[cfg(test)]
@@ -584,6 +587,8 @@ impl Store {
         let wal_path = dir.join("wal.log");
         let (records, valid_len) = read_wal(&wal_path)?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
+        let overlay_charge = overlay_charge::OverlayCharge::new(crate::process_memory());
+        overlay_charge.admit_replayed(usize::try_from(valid_len).unwrap_or(usize::MAX));
         let mut wal = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(&wal_path)?;
         wal.set_len(valid_len)?; // drop a torn tail
         wal.sync_all()?;
@@ -603,6 +608,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: false,
+            overlay_charge,
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -638,8 +644,10 @@ impl Store {
         let wal_path = dir.join("wal.log");
         // Damage before a valid batch is `InvalidData` here as for a writer, and nothing is truncated: a bad final batch is a torn tail that only a
         // writer cuts off, so this open ignores it and leaves the file as it is.
-        let (records, _valid_len) = read_wal(&wal_path)?;
+        let (records, valid_len) = read_wal(&wal_path)?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
+        let overlay_charge = overlay_charge::OverlayCharge::new(crate::process_memory());
+        overlay_charge.admit_replayed(usize::try_from(valid_len).unwrap_or(usize::MAX));
         // A placeholder: no write path reaches it (`check_poisoned` refuses first).
         let wal = File::open(&wal_path).or_else(|_| File::open(dir.join("CURRENT")))?;
         let overlay = Arc::new(overlay);
@@ -655,6 +663,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: true,
+            overlay_charge,
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -788,6 +797,11 @@ impl Store {
         let n = match count { Count::Net => rec.len(), Count::Steps => steps };
         // Even a no-op must wait for earlier accepted changes it may have observed.
         if rec.is_empty() { return Ok((p.seq, n)) }
+        // Backpressure (L3): the delta's bytes are reserved before anything is appended, so a commit the memory
+        // budget cannot hold is refused whole, and the published state, CURRENT and the WAL are untouched.
+        let mut text = String::new();
+        push_record(&mut text, &rec);
+        self.overlay_charge.admit(text.len())?;
         // Lock order: `append` takes `fences` then `generation`, `compact` takes `generation` then `fences`. Both hold
         // `pending` first, which serializes them, so the two orders never run at once.
         let mut fences = self.fences.lock().unwrap();
@@ -796,12 +810,13 @@ impl Store {
         if needed != *fences {
             // Durable before any named-graph or RDF 1.2 line, or any batch, can reach the WAL.
             let generation = self.generation.lock().unwrap();
-            set_current(&self.dir, *generation, needed)?;
-            fault::hit("fence-after-current")?;
+            // A fence that cannot be written leaves the record unappended: give its reservation back.
+            set_current(&self.dir, *generation, needed).and_then(|()| fault::hit("fence-after-current"))
+                .inspect_err(|_| self.overlay_charge.release(text.len()))?;
             *fences = needed;
         }
         drop(fences);
-        push_record(&mut p.buf, &rec);
+        p.buf.push_str(&text);
         p.latest = Arc::new(next);
         p.seq += 1;
         p.records += 1;
@@ -836,6 +851,7 @@ impl Store {
         let (base, named) = match opened {
             Ok(opened) => opened,
             Err(e) => {
+                self.overlay_charge.compaction_failed(&e);
                 if e.kind() == std::io::ErrorKind::OutOfMemory && MERGE_REFUSED_OOM.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
                     eprintln!("warning: compaction refused, the new base does not fit the memory budget ({e}); the current base keeps serving and writes stay in the overlay");
                 }
@@ -852,6 +868,7 @@ impl Store {
             let (moved, _, rec) = fresh.apply_dataset(&carried, true)?;
             let mut buf = String::new();
             push_record(&mut buf, &rec);
+            let carried_text = buf.len();
             let tmp = self.dir.join("wal.log.tmp");
             // This handle (positioned at its end) becomes the live WAL: after the rename it is `wal.log`.
             let mut f = File::create(&tmp)?;
@@ -866,6 +883,7 @@ impl Store {
             })?;
             w.file = f;
             fresh = moved;
+            self.overlay_charge.reset(carried_text);
         } else {
             self.publish(|| {
                 set_current(&self.dir, next, fences)?;
@@ -877,6 +895,7 @@ impl Store {
                 use std::io::Seek;
                 w.file.seek(std::io::SeekFrom::Start(0)).map(|_| ())
             })?;
+            self.overlay_charge.reset(0);
         }
         let fresh = Arc::new(fresh);
         p.latest = fresh.clone();
@@ -1366,25 +1385,7 @@ mod writer_serialization_tests {
 }
 
 #[cfg(test)]
-mod bare_base_tests {
-    use super::*;
-    /// A directory written by `build-disk` (a MANIFEST, no CURRENT) is refused, and left untouched, instead of being
-    /// opened as a new empty store.
-    #[test]
-    fn opening_a_bare_base_as_a_store_is_refused() {
-        let dir = std::env::temp_dir().join(format!("rdf-bare-base-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("MANIFEST"), "RDFSNAP6\n").unwrap();
-        let err = Store::open(&dir, None, 1).err().expect("a bare base is not a store");
-        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
-        assert!(err.to_string().contains("build-disk"), "{err}");
-        let mut names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
-        names.sort();
-        assert_eq!(names, ["MANIFEST"], "nothing was written into the base directory");
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod bare_base_tests;
 
 #[cfg(test)]
 mod borrowed_overlay_tests {
