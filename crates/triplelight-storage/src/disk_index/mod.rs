@@ -602,6 +602,13 @@ where
             }
         }
     }
+    /// A block of this index that this thread's memo holds and for which `answers` holds, if any.
+    fn memo_block_answering(&self, answers: &impl Fn(usize) -> bool) -> Option<usize> {
+        let epoch = self.epoch.load(Ordering::Acquire);
+        <Width<N> as SupportedWidth<N>>::memo().with(|m| {
+            m.borrow().iter().flatten().filter(|e| e.0 == self.instance && e.1 == epoch).map(|e| e.2 as usize).find(|&b| answers(b))
+        })
+    }
     /// Block `id` for a seek or a single-row read: decoded, or encoded when the cache holds it encoded only.
     /// Promotion follows shared-cache lookups only: a memo or cursor-hint hit never reaches `lookup`, so a block one
     /// thread keeps re-seeking stays encoded there, served at view cost (cheaper per seek than decoded rows).
@@ -727,9 +734,16 @@ where
     fn block_for(&self, hint: &mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, BlockRef<N>)>> {
         let (blocks, b) = (&self.blocks, hint.block);
         let past = |i: usize| before(&blocks[i].last);
-        let block = if b < blocks.len() && !past(b) && (b == 0 || past(b - 1)) {
+        let answers = |i: usize| i < blocks.len() && !past(i) && (i == 0 || past(i - 1));
+        let block = if answers(b) {
             probe_trace(PROBE_SAME_BLOCK);
             b
+        } else if let Some(m) = (b == usize::MAX).then(|| self.memo_block_answering(&answers)).flatten() {
+            // No hint (a one-off seek, as a leapfrog join issues millions of): a block this thread used recently often
+            // holds the answer, two comparisons instead of a search of the whole directory (#192: q9 did 5.6M full
+            // searches per request, 34% of its CPU).
+            probe_trace(PROBE_SAME_BLOCK);
+            m
         } else if b < blocks.len() && past(b) {
             // Every block below `lo` is before the key; widen the step until a block that is not.
             probe_trace(PROBE_GALLOP);
