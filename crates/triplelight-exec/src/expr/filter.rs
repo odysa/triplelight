@@ -35,17 +35,27 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             // term ID, so e.g. a date range over many reviews decodes each distinct date once.
             let single = match vs.as_slice() { [c] if !impure(e) => Some(*c), _ => None };
             let mut by_id: id_hash::IdMap<bool> = id_hash::IdMap::default();
+            // A one-variable filter's verdict per term ID, in a small direct-mapped table in front of `by_id` (and of
+            // the numeric path's memo): a date range over millions of rows with a few thousand distinct dates then
+            // costs one array probe per row instead of a hash lookup.
+            const SLOTS: usize = 1 << 13;
+            let mut direct: Vec<(TermId, bool)> = if single.is_some() { vec![(UNBOUND, false); SLOTS] } else { Vec::new() };
             let mut n = 0usize;
             retain_rows(rows, w, |r| {
                 if n.is_multiple_of(4096) { self.check() }
                 n += 1;
-                match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+                // A one-variable filter's result is a function of that column's ID, whichever path computes it.
+                let slot = single.map(|c| (r[c].0 as usize ^ (r[c].0 >> 13) as usize) & (SLOTS - 1));
+                if let (Some(c), Some(s)) = (single, slot) && r[c] != UNBOUND && direct[s].0 == r[c] { return direct[s].1 }
+                let b = match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                     Some(Ok(b)) => b == Some(true),
                     _ => match single {
                         Some(c) => *by_id.entry(r[c]).or_insert_with(|| self.ebv(e, r)),
                         None => self.ebv(e, r),
                     },
-                }
+                };
+                if let (Some(c), Some(s)) = (single, slot) && r[c] != UNBOUND { direct[s] = (r[c], b) }
+                b
             });
         })
     }
