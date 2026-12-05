@@ -1,6 +1,13 @@
 //! Read-only disk-backed snapshot with an in-memory dictionary and bounded index caches.
 //! Snapshot files must remain immutable while open.
 mod text_index;
+// Generation-7 persisted planner statistics (#192): the `stats` file's envelope. Wired into the manifest and the
+// build's producer hook by the RDFSNAP8 change; until then only its own tests use it.
+#[cfg_attr(not(test), allow(dead_code))]
+mod stats_file;
+/// File name of a base's persisted planner statistics (`stats_file`).
+#[cfg_attr(not(test), allow(dead_code))]
+const STATS_FILE: &str = "stats";
 
 use super::disk_index::{DiskIndex, write_index};
 use super::{Dictionary, MemorySnapshot, Snapshot, StorageError};
