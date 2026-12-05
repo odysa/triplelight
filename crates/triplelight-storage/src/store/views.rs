@@ -13,11 +13,14 @@ use triplelight_core::memory::Reservation;
 use triplelight_core::model::{Perm, TermId};
 use triplelight_core::storage::Snapshot;
 
-use crate::block_codec::crc32c::crc32c;
+use crate::block_codec::crc32c::{crc32c, crc32c_append};
 
 const MANIFEST_MAGIC: &[u8; 8] = b"RDFVWM01";
 const ROWS_MAGIC: &[u8; 8] = b"RDFVWR01";
 const MANIFEST_FILE: &str = "MANIFEST";
+/// The buffer `verify_rows` streams a rows file through (a multiple of a row's 16 bytes); `load_view` holds it in the
+/// memory budget while it verifies.
+pub const VERIFY_BUFFER_BYTES: usize = 64 << 10;
 const ROWS_FILE: &str = "rows";
 
 /// What a stored view says about itself (`base-N/views/<id>/MANIFEST`). Everything a matcher must check before using
@@ -117,18 +120,33 @@ impl ViewManifest {
         Ok(m)
     }
 
-    /// Checks the rows file against this manifest: its length, checksum, row count, and that its witness counts sum to
-    /// `total_witnesses`. For keyed lookups before they read rows, and for `verify`.
+    /// Checks the rows file against this manifest: its length, row count, checksum, and that its witness counts sum to
+    /// `total_witnesses`. Streams the file in 64 KiB pieces, so checking a view of any size holds 64 KiB, not the table.
+    /// For a view's first load (`Store::load_view`) and for keyed reads.
     pub fn verify_rows(&self, dir: &Path) -> Result<(), String> {
-        let rows = std::fs::read(dir.join(ROWS_FILE)).map_err(|e| format!("rows unreadable: {e}"))?;
-        let ok = rows.len() == 20 + self.rows as usize * 16
-            && &rows[..8] == ROWS_MAGIC
-            && u64::from_le_bytes(rows[8..16].try_into().unwrap()) == self.rows
-            && crc32c(&rows[..rows.len() - 4]) == self.rows_crc
-            && u32::from_le_bytes(rows[rows.len() - 4..].try_into().unwrap()) == self.rows_crc;
-        if !ok { return Err("rows corrupt".into()) }
-        let sum = rows[16..rows.len() - 4].as_chunks::<16>().0.iter()
-            .try_fold(0u64, |a, r| a.checked_add(u64::from_le_bytes(r[8..].try_into().unwrap())));
+        use std::io::Read;
+        let corrupt = || "rows corrupt".to_string();
+        let mut file = std::fs::File::open(dir.join(ROWS_FILE)).map_err(|e| format!("rows unreadable: {e}"))?;
+        let len = file.metadata().map_err(|e| format!("rows unreadable: {e}"))?.len();
+        let body = self.rows.checked_mul(16).ok_or_else(corrupt)?;
+        if len != 20 + body { return Err(corrupt()) }
+        let mut header = [0u8; 16];
+        file.read_exact(&mut header).map_err(|_| corrupt())?;
+        if &header[..8] != ROWS_MAGIC || u64::from_le_bytes(header[8..].try_into().unwrap()) != self.rows { return Err(corrupt()) }
+        let (mut crc, mut sum, mut left) = (crc32c(&header), Some(0u64), body);
+        let mut buf = vec![0u8; VERIFY_BUFFER_BYTES];
+        while left > 0 {
+            let n = VERIFY_BUFFER_BYTES.min(left as usize);
+            file.read_exact(&mut buf[..n]).map_err(|_| corrupt())?;
+            crc = crc32c_append(crc, &buf[..n]);
+            for row in buf[..n].as_chunks::<16>().0 {
+                sum = sum.and_then(|s| s.checked_add(u64::from_le_bytes(row[8..].try_into().unwrap())));
+            }
+            left -= n as u64;
+        }
+        let mut trailer = [0u8; 4];
+        file.read_exact(&mut trailer).map_err(|_| corrupt())?;
+        if crc != self.rows_crc || u32::from_le_bytes(trailer) != self.rows_crc { return Err(corrupt()) }
         if sum != Some(self.total_witnesses) { return Err("scalars disagree with rows".into()) }
         Ok(())
     }
@@ -267,10 +285,12 @@ impl super::Store {
         let identity = base_identity(&base_dir).map_err(|e| ViewRefusal::Unavailable(format!("base identity unreadable: {e}")))?;
         let dir = base_dir.join("views").join(id);
         let manifest = ViewManifest::open(&dir, &identity).map_err(ViewRefusal::Unavailable)?;
-        manifest.verify_rows(&dir).map_err(ViewRefusal::Unavailable)?;
+        // The view's bytes and the verification buffer are reserved before any read; the buffer is given back after.
         let bytes = std::mem::size_of::<LoadedView>() + manifest.predicates.len() * 8 + manifest.entailment.len() + manifest.dataset.len();
-        let resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes)
+        let mut resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes + VERIFY_BUFFER_BYTES)
             .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
+        manifest.verify_rows(&dir).map_err(ViewRefusal::Unavailable)?;
+        resident.shrink(VERIFY_BUFFER_BYTES);
         let view = Arc::new(LoadedView { manifest, _resident: resident });
         loaded.insert((generation, id.to_string()), Arc::clone(&view));
         Ok(view)
@@ -458,6 +478,39 @@ mod tests {
         std::fs::create_dir_all(dir.join("views-staging-7").join("v")).unwrap();
         drop(open());
         assert!(!dir.join("views-staging-7").exists(), "a crash's staging is removed at open");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A view whose rows file is larger than the whole memory budget still loads: verification streams the file
+    /// through a fixed buffer held in the budget, so the budget's total never passes its limit.
+    #[test]
+    fn a_view_larger_than_the_budget_verifies_within_it() {
+        use super::{VERIFY_BUFFER_BYTES, ViewBuilder, base_identity};
+        use std::sync::Arc;
+        struct Big;
+        impl ViewBuilder for Big {
+            fn build_views(&self, dir: &std::path::Path, views: &std::path::Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> std::io::Result<()> {
+                let rows: Vec<(TermId, u64)> = (1..=40_000).map(|k| (TermId(k), 2)).collect();
+                write_view(&views.join("big"), [1; 32], base_identity(dir)?, "simple", "default", &[TermId(9)], &rows, 1).map(|_| ())
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("rdf-view-big-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open_with(&dir, None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        store.set_view_builder(Some(Arc::new(Big)));
+        let t = Triple::new(NamedNode::new("urn:a").unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
+        store.commit(&[(Change::Insert, t)]).unwrap();
+        store.compact().unwrap();
+        let (generation, _) = store.generation_snapshot();
+        let rows_bytes = std::fs::metadata(dir.join(format!("base-{generation}/views/big/rows"))).unwrap().len() as usize;
+        let limit = VERIFY_BUFFER_BYTES + 4096;
+        assert!(rows_bytes > 4 * limit, "the rows file ({rows_bytes}) dwarfs the budget ({limit})");
+        let memory = crate::memory_manager::MemoryManager::new(limit);
+        let view = store.load_view_in(&memory, generation, "big").unwrap();
+        assert_eq!((view.manifest.total_witnesses, view.manifest.positive_keys()), (80_000, 40_000));
+        assert!(memory.total() < 4096, "only the view's own bytes stay held after verifying");
+        drop(view);
+        drop(store);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

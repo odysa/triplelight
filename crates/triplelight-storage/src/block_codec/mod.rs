@@ -150,50 +150,52 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
 /// The files are not authenticated in any format.
 pub(crate) mod crc32c {
     /// CRC-32C of `data` (initial value and final XOR `0xffff_ffff`, reflected, as iSCSI and ext4).
-    pub(crate) fn crc32c(data: &[u8]) -> u32 {
+    pub(crate) fn crc32c(data: &[u8]) -> u32 { crc32c_append(0, data) }
+
+    /// The CRC-32C of a stream whose earlier bytes had CRC `prev`, continued over `data`: checksums a file in bounded
+    /// pieces (`crc32c_append(crc32c(a), b) == crc32c(a ++ b)`).
+    pub(crate) fn crc32c_append(prev: u32, data: &[u8]) -> u32 {
+        let state = !prev;
         #[cfg(target_arch = "aarch64")]
         if std::arch::is_aarch64_feature_detected!("crc") {
             // SAFETY: the `crc` feature was detected at run time.
-            return unsafe { hw_aarch64(data) };
+            return !unsafe { hw_aarch64(state, data) };
         }
         #[cfg(target_arch = "x86_64")]
         if std::arch::is_x86_feature_detected!("sse4.2") {
             // SAFETY: `sse4.2` was detected at run time.
-            return unsafe { hw_x86(data) };
+            return !unsafe { hw_x86(state, data) };
         }
-        software(data)
+        !software(state, data)
     }
 
     #[cfg(target_arch = "aarch64")]
     #[target_feature(enable = "crc")]
-    unsafe fn hw_aarch64(data: &[u8]) -> u32 {
+    unsafe fn hw_aarch64(mut crc: u32, data: &[u8]) -> u32 {
         use std::arch::aarch64::{__crc32cb, __crc32cd};
-        let mut crc = !0u32;
         let (words, rest) = data.as_chunks::<8>();
         for w in words { crc = __crc32cd(crc, u64::from_le_bytes(*w)) }
         for &b in rest { crc = __crc32cb(crc, b) }
-        !crc
+        crc
     }
 
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "sse4.2")]
-    unsafe fn hw_x86(data: &[u8]) -> u32 {
+    unsafe fn hw_x86(mut crc: u32, data: &[u8]) -> u32 {
         use std::arch::x86_64::{_mm_crc32_u64, _mm_crc32_u8};
-        let mut crc = !0u32;
         let (words, rest) = data.as_chunks::<8>();
         for w in words { crc = _mm_crc32_u64(crc as u64, u64::from_le_bytes(*w)) as u32 }
         for &b in rest { crc = _mm_crc32_u8(crc, b) }
-        !crc
+        crc
     }
 
     /// Bitwise fallback for CPUs without the instruction (only the wasm/other targets, which have no disk stores).
-    fn software(data: &[u8]) -> u32 {
-        let mut crc = !0u32;
+    fn software(mut crc: u32, data: &[u8]) -> u32 {
         for &b in data {
             crc ^= b as u32;
             for _ in 0..8 { crc = (crc >> 1) ^ (0x82f6_3b78 & (crc & 1).wrapping_neg()) }
         }
-        !crc
+        crc
     }
 
     #[cfg(test)]
@@ -208,7 +210,10 @@ pub(crate) mod crc32c {
             assert_eq!(crc32c(&(0..32u8).collect::<Vec<_>>()), 0x46dd_794e);
             assert_eq!(crc32c(b""), 0);
             let data: Vec<u8> = (0..1000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
-            for len in [0, 1, 7, 8, 9, 63, 64, 65, 999, 1000] { assert_eq!(crc32c(&data[..len]), software(&data[..len]), "len {len}") }
+            for len in [0, 1, 7, 8, 9, 63, 64, 65, 999, 1000] { assert_eq!(crc32c(&data[..len]), !software(!0, &data[..len]), "len {len}") }
+            for split in [0, 1, 7, 8, 500, 1000] {
+                assert_eq!(crc32c_append(crc32c(&data[..split]), &data[split..]), crc32c(&data), "split {split}");
+            }
         }
     }
 }
