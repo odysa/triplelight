@@ -148,8 +148,9 @@ impl MemoryManager {
         Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
     }
 
-    /// Asks the caches to give back up to `target` bytes, never below the cache floor. Returns what they freed.
-    fn evict(&self, target: usize) -> usize {
+    /// Asks the caches to give back up to `target` bytes, never below the cache floor. Returns what they freed. Public
+    /// for the process watchdog, which finds the process over its limit while this accounting may still have room.
+    pub fn evict(&self, target: usize) -> usize {
         let above_floor = self.used(Pool::Cache).saturating_sub(self.cache_floor);
         let mut want = target.min(above_floor);
         let mut freed = 0;

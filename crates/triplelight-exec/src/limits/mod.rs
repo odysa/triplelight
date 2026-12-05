@@ -61,11 +61,13 @@ pub(crate) struct Interrupted(pub(crate) QueryErrorKind);
 #[derive(Debug)]
 pub struct MemoryBudget {
     limit: u64,
-    used: std::sync::atomic::AtomicU64,
+    used: std::sync::Arc<std::sync::atomic::AtomicU64>,
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
     /// The process-wide claim (`in_process`): grown and shrunk with `used`.
     process: Option<std::sync::Mutex<triplelight_core::memory::Reservation>>,
+    /// This query's id in the pressure registry (`in_process`; 0: not registered).
+    pressure_id: u64,
 }
 
 /// A charge of `requested` bytes did not fit: `available` were left.
@@ -74,14 +76,17 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None, pressure_id: 0 }
     }
     /// Also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if this query's limit and the
     /// process budget (after the caches give back what they can) both have room.
     pub fn in_process(mut self, memory: &std::sync::Arc<triplelight_core::memory::MemoryManager>) -> Self {
         self.process = memory.try_reserve(triplelight_core::memory::Pool::Operator, 0).map(std::sync::Mutex::new);
+        self.pressure_id = crate::pressure::register(&self.used);
         self
     }
+    /// Stops the query (`ResourceLimit`) if the process watchdog picked it (`pressure::stop_largest`).
+    pub(crate) fn check_pressure(&self) { if crate::pressure::is_victim(self.pressure_id) { over_budget(PRESSURE_STOP) } }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
     /// `with_scratch_dir`.
@@ -160,6 +165,9 @@ impl Reservation<'_> {
 impl Drop for Reservation<'_> {
     fn drop(&mut self) { self.budget.give_back(self.bytes) }
 }
+
+/// The stop a pressure victim unwinds with; told apart from a charge that did not fit by its message.
+pub(crate) const PRESSURE_STOP: OverBudget = OverBudget { requested: u64::MAX, available: 0 };
 
 /// The panic payload of a query whose charge did not fit (`Ctx::charge`), turned into `ResourceLimit`.
 pub(crate) struct OverBudgetStop(pub(crate) OverBudget);
