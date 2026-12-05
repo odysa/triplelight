@@ -39,9 +39,9 @@ impl DeclaredViews {
 }
 
 impl ViewBuilder for DeclaredViews {
-    /// Builds each declared view of the immutable `base` in `base_dir/views/<id>/`. Every view is attempted; the error,
-    /// if any, names each one that was not built (its queries take the base plan).
-    fn build_views(&self, base_dir: &Path, base: &Arc<dyn Snapshot>) -> std::io::Result<()> {
+    /// Builds each declared view of the immutable `base` (in `base_dir`) under `views_dir/<id>/`. Every view is
+    /// attempted; the error, if any, names each one that was not built (its queries take the base plan).
+    fn build_views(&self, base_dir: &Path, views_dir: &Path, base: &Arc<dyn Snapshot>) -> std::io::Result<()> {
         let identity = base_identity(base_dir)?;
         let mut refused = Vec::new();
         for (id, definition) in self.registry.iter() {
@@ -58,7 +58,7 @@ impl ViewBuilder for DeclaredViews {
                     }).collect::<Result<Vec<_>, String>>()?;
                     let hash: [u8; 32] = Sha256::digest(definition.definition_bytes()).into();
                     let ms = start.elapsed().as_millis() as u64;
-                    write_view(&base_dir.join("views").join(id), hash, identity, ENTAILMENT, DATASET, &predicates, &table.rows, ms)
+                    write_view(&views_dir.join(id), hash, identity, ENTAILMENT, DATASET, &predicates, &table.rows, ms)
                         .map_err(|e| e.to_string())
                 });
             if let Err(reason) = built { refused.push(format!("{id}: {reason}")) }

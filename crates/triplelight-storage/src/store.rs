@@ -511,8 +511,9 @@ pub struct Store {
     generation: Mutex<u64>,
     /// The fences CURRENT carries (see the module docs and `parse_current`).
     fences: Mutex<Fences>,
-    /// What readers see: everything durable.
-    current: RwLock<Arc<Overlay>>,
+    /// What readers see: everything durable, with the base generation it sits on (published together, so a reader
+    /// never takes the `generation` lock, which compaction holds for its whole run).
+    current: RwLock<(u64, Arc<Overlay>)>,
     /// Accepted change sets, possibly not yet durable (group commit).
     pending: Mutex<Pending>,
     /// Signalled whenever a record joins `pending` (the adaptive gather in `lead_flush`).
@@ -584,7 +585,7 @@ impl Store {
         // Leftovers of crashed compactions or superseded bases.
         for entry in std::fs::read_dir(&dir)? {
             let name = entry?.file_name().to_string_lossy().into_owned();
-            if name.starts_with("base-") && name != format!("base-{generation}") { std::fs::remove_dir_all(dir.join(&name))?; }
+            if (name.starts_with("base-") && name != format!("base-{generation}")) || name.starts_with("views-staging-") { std::fs::remove_dir_all(dir.join(&name))?; }
         }
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
         let mut overlay = Overlay::from_dataset_base(base, named);
@@ -603,7 +604,7 @@ impl Store {
         text_postings::sweep(&dir, generation);
         Ok(Store {
             dir, format, generation: Mutex::new(generation), fences: Mutex::new(fences),
-            current: RwLock::new(overlay.clone()),
+            current: RwLock::new((generation, overlay.clone())),
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
             wal: Mutex::new(Wal { file: wal, last_batch: 0, last_sync: std::time::Duration::ZERO }),
@@ -658,7 +659,7 @@ impl Store {
         READ_ONLY_ROOTS.lock().unwrap().push(std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone()));      // registered only once the open succeeded: the Store's Drop removes it
         Ok(Store {
             dir, format, generation: Mutex::new(generation), fences: Mutex::new(fences),
-            current: RwLock::new(overlay.clone()),
+            current: RwLock::new((generation, overlay.clone())),
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
             wal: Mutex::new(Wal { file: wal, last_batch: 0, last_sync: std::time::Duration::ZERO }),
@@ -677,13 +678,13 @@ impl Store {
     }
 
     /// The current read snapshot.
-    pub fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().clone() }
+    pub fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().1.clone() }
 
-    /// The active base generation and a snapshot of it, read consistently (compaction switches both while holding
-    /// the generation lock).
+    /// The active base generation and a snapshot of it, read consistently (published together) and without waiting
+    /// for a compaction or a view build in progress.
     pub fn generation_snapshot(&self) -> (u64, Arc<Overlay>) {
-        let generation = self.generation.lock().unwrap();
-        (*generation, self.snapshot())
+        let current = self.current.read().unwrap();
+        (current.0, current.1.clone())
     }
 
     /// Runs `f` on the database directory only while `generation` is still the active base, holding the generation
@@ -862,7 +863,7 @@ impl Store {
                 return Err(e);
             }
         };
-        self.build_views_for(&new_dir, &base);
+        self.build_views_for(&new_dir, &new_dir.join("views"), &base);
         let fences = *self.fences.lock().unwrap();
         let mut fresh = Overlay::from_dataset_base(base, named);
         if cur.has_named_graphs() && !into_base {
@@ -904,7 +905,7 @@ impl Store {
         }
         let fresh = Arc::new(fresh);
         p.latest = fresh.clone();
-        *self.current.write().unwrap() = fresh;
+        *self.current.write().unwrap() = (next, fresh);
         *generation = next;
         #[cfg(unix)]
         text_postings::sweep(&self.dir, next);

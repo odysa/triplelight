@@ -151,10 +151,11 @@ impl ViewManifest {
     }
 }
 
-/// Builds the declared views for one immutable base, writing each under `base_dir/views/<id>/` (`write_view`).
-/// Installed by the crate that holds the view registry and the executor (`Store::set_view_builder`).
+/// Builds the declared views for one immutable base (in `base_dir`, whose identity they bind), writing each under
+/// `views_dir/<id>/` (`write_view`). Installed by the crate that holds the view registry and the executor
+/// (`Store::set_view_builder`). It runs without the store's locks on an explicit build, but inside compaction.
 pub trait ViewBuilder: Send + Sync {
-    fn build_views(&self, base_dir: &Path, base: &Arc<dyn Snapshot>) -> io::Result<()>;
+    fn build_views(&self, base_dir: &Path, views_dir: &Path, base: &Arc<dyn Snapshot>) -> io::Result<()>;
 }
 
 static VIEW_BUILDS_FAILED: AtomicU64 = AtomicU64::new(0);
@@ -162,6 +163,9 @@ static VIEW_BUILDS_FAILED: AtomicU64 = AtomicU64::new(0);
 pub fn view_builds_failed() -> u64 { VIEW_BUILDS_FAILED.load(Ordering::Relaxed) }
 
 /// A view loaded for one base generation: its manifest, with its rows verified once, held in the memory budget.
+/// An explicit rebuild of the same generation can replace the rows file on disk, so a holder may rely on its
+/// manifest's scalars only; a keyed read of rows must check them against this manifest (`verify_rows`, or the
+/// file kept open from the load) before using them.
 pub struct LoadedView {
     pub manifest: ViewManifest,
     _resident: Reservation,
@@ -182,19 +186,49 @@ impl super::Store {
 
     /// Builds the declared views for base `dir` (the new base inside compaction, before CURRENT switches, or the
     /// current one on `build_views`). A failure is counted and logged and leaves the base without the view.
-    pub(super) fn build_views_for(&self, dir: &Path, base: &Arc<dyn Snapshot>) {
+    pub(super) fn build_views_for(&self, dir: &Path, views_dir: &Path, base: &Arc<dyn Snapshot>) {
         let Some(builder) = self.views.builder.read().unwrap_or_else(|e| e.into_inner()).clone() else { return };
-        if let Err(e) = builder.build_views(dir, base) {
+        if let Err(e) = builder.build_views(dir, views_dir, base) {
             VIEW_BUILDS_FAILED.fetch_add(1, Ordering::Relaxed);
             eprintln!("warning: view build failed for {} ({e}); the base serves without it", dir.display());
         }
     }
 
-    /// Builds the declared views for the current base now (an explicit administrator build).
+    /// Builds the declared views for the current base now (an explicit administrator build), without holding any lock
+    /// a query or a write needs: the views are built in a staging directory, then moved into the base only if it is
+    /// still the active one (a base that compaction replaced meanwhile drops them).
     pub fn build_views(&self) {
-        let generation = self.generation.lock().unwrap();
-        let base = self.snapshot().immutable_base();
-        self.build_views_for(&self.dir.join(format!("base-{}", *generation)), &base);
+        let (generation, snapshot) = self.generation_snapshot();
+        let base_dir = self.dir.join(format!("base-{generation}"));
+        let staging = self.dir.join(format!("views-staging-{generation}"));
+        let _ = std::fs::remove_dir_all(&staging);
+        self.build_views_for(&base_dir, &staging, &snapshot.immutable_base());
+        let moved = staging.exists().then(|| self.with_generation(generation, |dir| -> io::Result<()> {
+            let views = dir.join(format!("base-{generation}")).join("views");
+            std::fs::create_dir_all(&views)?;
+            for entry in std::fs::read_dir(&staging)? {
+                let entry = entry?;
+                let target = views.join(entry.file_name());
+                let _ = std::fs::remove_dir_all(&target);
+                std::fs::rename(entry.path(), &target)?;
+            }
+            super::sync_dir(&views)
+        }));
+        // Nothing staged (no builder, or every view refused) / moved / move failed / base replaced meanwhile.
+        match moved {
+            None | Some(Some(Ok(()))) => {}
+            Some(Some(Err(e))) => {
+                VIEW_BUILDS_FAILED.fetch_add(1, Ordering::Relaxed);
+                eprintln!("warning: built views could not be moved into base-{generation} ({e})");
+            }
+            Some(None) => {
+                VIEW_BUILDS_FAILED.fetch_add(1, Ordering::Relaxed);
+                eprintln!("warning: base-{generation} was replaced during the view build; its views are dropped");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&staging);
+        // A rebuilt view replaces what this generation had loaded.
+        self.views.loaded.lock().unwrap_or_else(|e| e.into_inner()).retain(|(g, _), _| *g != generation);
     }
 
     /// The stored view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), verified once
@@ -292,9 +326,9 @@ mod tests {
         use std::sync::Arc;
         struct OneRow(bool);
         impl ViewBuilder for OneRow {
-            fn build_views(&self, dir: &std::path::Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> std::io::Result<()> {
+            fn build_views(&self, dir: &std::path::Path, views: &std::path::Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> std::io::Result<()> {
                 if self.0 { return Err(std::io::Error::other("injected build failure")) }
-                write_view(&dir.join("views").join("v"), [1; 32], base_identity(dir)?, "simple", "default", &[TermId(9)], &[(TermId(4), 3)], 1).map(|_| ())
+                write_view(&views.join("v"), [1; 32], base_identity(dir)?, "simple", "default", &[TermId(9)], &[(TermId(4), 3)], 1).map(|_| ())
             }
         }
         let dir = std::env::temp_dir().join(format!("rdf-view-compact-{}", std::process::id()));
@@ -319,6 +353,91 @@ mod tests {
         assert!(next > generation && view_builds_failed() > failed, "switched, failure counted");
         assert!(store.load_view(next, "v").is_err(), "the new base has no view");
         drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A slow view build, explicit or inside compaction, never makes a reader wait: `generation_snapshot` returns at
+    /// once while it runs, and the explicit build's views appear in the base when it finishes.
+    #[test]
+    fn readers_never_wait_for_a_view_build() {
+        use super::{ViewBuilder, base_identity};
+        use std::sync::Arc;
+        use std::time::{Duration, Instant};
+        struct Slow;
+        impl ViewBuilder for Slow {
+            fn build_views(&self, dir: &std::path::Path, views: &std::path::Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> std::io::Result<()> {
+                std::thread::sleep(Duration::from_millis(1500));
+                write_view(&views.join("v"), [1; 32], base_identity(dir)?, "simple", "default", &[TermId(9)], &[(TermId(4), 3)], 1).map(|_| ())
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("rdf-view-concurrent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open_with(&dir, None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        let t = |s: &str| Triple::new(NamedNode::new(s).unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
+        store.commit(&[(Change::Insert, t("urn:a"))]).unwrap();
+        store.compact().unwrap();
+        store.set_view_builder(Some(Arc::new(Slow)));
+        for compaction in [false, true] {
+            if compaction { store.commit(&[(Change::Insert, t("urn:b"))]).unwrap(); }
+            std::thread::scope(|scope| {
+                let builder = scope.spawn(|| if compaction { store.compact().unwrap() } else { store.build_views() });
+                std::thread::sleep(Duration::from_millis(300));
+                let start = Instant::now();
+                let (generation, snapshot) = store.generation_snapshot();
+                assert!(start.elapsed() < Duration::from_millis(500), "a reader waited for the build ({compaction})");
+                assert!(snapshot.delta_len() <= 1 && generation >= 1);
+                builder.join().unwrap();
+            });
+            let (generation, _) = store.generation_snapshot();
+            assert_eq!(store.load_view(generation, "v").unwrap().manifest.total_witnesses, 3, "built ({compaction})");
+        }
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// An explicit build whose base compaction replaces before it finishes is dropped and counted: the new base's
+    /// views are untouched and the staging output is gone. Staging left by a crash is removed at the next open.
+    #[test]
+    fn an_explicit_build_for_a_replaced_base_is_dropped_and_counted() {
+        use super::{ViewBuilder, base_identity, view_builds_failed};
+        use std::sync::Arc;
+        use std::time::Duration;
+        struct SlowExplicit;
+        impl ViewBuilder for SlowExplicit {
+            fn build_views(&self, dir: &std::path::Path, views: &std::path::Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> std::io::Result<()> {
+                let explicit = views.file_name().is_some_and(|n| n.to_string_lossy().starts_with("views-staging-"));
+                if !explicit { return Ok(()) }
+                std::thread::sleep(Duration::from_millis(1200));
+                write_view(&views.join("v"), [1; 32], base_identity(dir)?, "simple", "default", &[TermId(9)], &[(TermId(4), 3)], 1).map(|_| ())
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("rdf-view-replaced-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let open = || Store::open_with(&dir, None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        let store = open();
+        let t = |s: &str| Triple::new(NamedNode::new(s).unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
+        store.commit(&[(Change::Insert, t("urn:a"))]).unwrap();
+        store.compact().unwrap();
+        store.set_view_builder(Some(Arc::new(SlowExplicit)));
+        let (generation, _) = store.generation_snapshot();
+        let failed = view_builds_failed();
+        std::thread::scope(|scope| {
+            let build = scope.spawn(|| store.build_views());
+            std::thread::sleep(Duration::from_millis(300));
+            store.commit(&[(Change::Insert, t("urn:b"))]).unwrap();
+            store.compact().unwrap();
+            build.join().unwrap();
+        });
+        let (next, _) = store.generation_snapshot();
+        assert_eq!(next, generation + 1);
+        assert!(!dir.join(format!("base-{next}")).join("views").join("v").exists(), "the new base is untouched");
+        assert!(!dir.join(format!("views-staging-{generation}")).exists(), "the stale output is gone");
+        assert!(view_builds_failed() > failed, "the dropped build is counted");
+        assert!(store.load_view(next, "v").is_err());
+        drop(store);
+        std::fs::create_dir_all(dir.join("views-staging-7").join("v")).unwrap();
+        drop(open());
+        assert!(!dir.join("views-staging-7").exists(), "a crash's staging is removed at open");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

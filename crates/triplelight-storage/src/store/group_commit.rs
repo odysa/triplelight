@@ -96,7 +96,7 @@ impl Store {
 
     /// Makes `overlay` (everything up to `upto`) visible, then durable for `flush_until`, and wakes its waiters.
     pub(super) fn publish_durable(&self, upto: u64, overlay: Arc<Overlay>) {
-        *self.current.write().unwrap() = overlay;
+        self.current.write().unwrap().1 = overlay;
         let p = self.pending.lock().unwrap();
         self.durable.store(upto, std::sync::atomic::Ordering::SeqCst);
         drop(p);
