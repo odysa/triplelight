@@ -14,6 +14,189 @@ pub use store::wide_tables;
 mod rdf12_tests;
 
 mod memory;
+pub mod process_limit {
+    //! The process memory limit (L3, Kaiming 20925391): the one budget every cache, resident structure, overlay and query
+    //! operator in this process shares (`process_memory`). The block and dictionary caches take a share of it (by default
+    //! at most half; `set_cache_budget_mb` caps the share), and `MemoryManager::limit` is this limit, never the cache's.
+
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Taken off a cgroup limit for what the budget does not count (allocator slack, thread stacks, the binary itself):
+    /// 64 MiB, or a quarter of the cgroup limit if that is smaller.
+    pub const HEADROOM_BYTES: u64 = 64 << 20;
+
+    static MEMORY_MB_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
+
+    /// Sets the process limit (`--memory-mb`) before the first store opens; it then wins over the cgroup and RAM defaults.
+    pub fn set_memory_limit_mb(mb: usize) -> std::io::Result<()> {
+        if mb == 0 { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "memory limit must be nonzero")) }
+        MEMORY_MB_OVERRIDE.store(mb, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// The process limit, where it came from, and the headroom taken off it.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ProcessLimit { pub bytes: u64, pub source: &'static str, pub headroom: u64 }
+
+    impl std::fmt::Display for ProcessLimit {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "memory limit {} MiB ({}, headroom {} MiB)", self.bytes >> 20, self.source, self.headroom >> 20)
+        }
+    }
+
+    /// The limit this process runs under now (`--memory-mb`, else the cgroup's limit less headroom, else half of physical
+    /// memory, else twice the cache budget). Servers log it at startup.
+    pub fn process_limit() -> ProcessLimit {
+        static MACHINE: std::sync::OnceLock<(Option<u64>, Option<u64>)> = std::sync::OnceLock::new();
+        let (cgroup, physical) = *MACHINE.get_or_init(|| (cgroup_limit_bytes(), physical_memory_bytes()));
+        let mb = MEMORY_MB_OVERRIDE.load(Ordering::Relaxed);
+        limit_from((mb != 0).then_some(mb as u64), cgroup, physical)
+    }
+
+    fn limit_from(override_mb: Option<u64>, cgroup: Option<u64>, physical: Option<u64>) -> ProcessLimit {
+        if let Some(mb) = override_mb { return ProcessLimit { bytes: mb << 20, source: "--memory-mb", headroom: 0 } }
+        if let Some(raw) = cgroup {
+            let headroom = HEADROOM_BYTES.min(raw / 4);
+            return ProcessLimit { bytes: raw - headroom, source: "cgroup memory limit", headroom };
+        }
+        if let Some(total) = physical { return ProcessLimit { bytes: total / 2, source: "half of physical memory", headroom: 0 } }
+        ProcessLimit { bytes: 512 << 20, source: "fixed default (no memory information)", headroom: 0 }
+    }
+
+    /// The tightest cgroup memory limit on this process (Linux), if any.
+    fn cgroup_limit_bytes() -> Option<u64> {
+        #[cfg(target_os = "linux")]
+        {
+            let groups = std::fs::read_to_string("/proc/self/cgroup").ok()?;
+            return cgroup_memory_limit(&groups, &|path| std::fs::read_to_string(path).ok());
+        }
+        #[allow(unreachable_code)]
+        None
+    }
+
+    /// Memory available to this process in bytes, if it can be determined: macOS `sysctl hw.memsize`; Linux
+    /// `/proc/meminfo` `MemTotal`, capped by the process's cgroup memory limit (a container or a `systemd-run` scope), so
+    /// the default cache and build budgets fit inside the limit.
+    /// Computed once per process. On macOS this spawns `sysctl`, and a child process may briefly share the parent's
+    /// open file descriptions until it execs; spawning on every disk open made it likely that a concurrently closed
+    /// database's directory lock (flock) outlived its close for a few milliseconds. Caching removes this repeated
+    /// source; it does not make immediate reopen race-free against the first call or any other child spawned by the
+    /// process.
+    pub fn physical_memory_bytes() -> Option<u64> {
+        static MEMORY: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+        *MEMORY.get_or_init(read_physical_memory_bytes)
+    }
+
+    /// The tightest memory limit on the process's cgroups, from `/proc/self/cgroup` (`groups`) and the files `read` returns:
+    /// cgroup v2 `memory.max` of the process's group and of each ancestor, or cgroup v1 `memory.limit_in_bytes`. `None` if
+    /// there is no numeric limit (`max`, or nothing readable). A v1 "unlimited" value is a huge number, which the caller's
+    /// `min` with `MemTotal` makes harmless.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    fn cgroup_memory_limit(groups: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
+        let number = |file: String| read(&file).and_then(|t| t.trim().parse::<u64>().ok());
+        let mut tightest: Option<u64> = None;
+        for line in groups.lines() {
+            let mut parts = line.splitn(3, ':');
+            let (Some(_), Some(controllers), Some(path)) = (parts.next(), parts.next(), parts.next()) else { continue };
+            let path = path.trim_end_matches('/');
+            let limits: Vec<u64> = if controllers.is_empty() {
+                // v2: "0::/a/b". The group and every ancestor up to the root can carry a limit.
+                let mut dir = path.to_string();
+                let mut found = Vec::new();
+                loop {
+                    found.extend(number(format!("/sys/fs/cgroup{dir}/memory.max")));
+                    match dir.rfind('/') { Some(i) => dir.truncate(i), None => break }
+                }
+                found
+            } else if controllers.split(',').any(|c| c == "memory") {
+                // The group's own path, or, inside a v1 container whose memory mount is its own group, the mount root.
+                let own = number(format!("/sys/fs/cgroup/memory{path}/memory.limit_in_bytes"));
+                own.or_else(|| number("/sys/fs/cgroup/memory/memory.limit_in_bytes".to_string())).into_iter().collect()
+            } else {
+                Vec::new()
+            };
+            for limit in limits { tightest = Some(tightest.map_or(limit, |t| t.min(limit))) }
+        }
+        tightest
+    }
+
+    fn read_physical_memory_bytes() -> Option<u64> {
+        #[cfg(target_os = "macos")]
+        {
+            let out = std::process::Command::new("/usr/sbin/sysctl")
+                .args(["-n", "hw.memsize"])
+                .output()
+                .ok()?;
+            if !out.status.success() {
+                return None;
+            }
+            return String::from_utf8_lossy(&out.stdout)
+                .trim()
+                .parse::<u64>()
+                .ok();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let info = std::fs::read_to_string("/proc/meminfo").ok()?;
+            let kb: u64 = info
+                .lines()
+                .find(|l| l.starts_with("MemTotal:"))?
+                .split_whitespace()
+                .nth(1)?
+                .parse()
+                .ok()?;
+            let total = kb * 1024;
+            let groups = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+            let limit = cgroup_memory_limit(&groups, &|path| std::fs::read_to_string(path).ok());
+            return Some(limit.map_or(total, |limit| limit.min(total)));
+        }
+        #[allow(unreachable_code)]
+        None
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{HEADROOM_BYTES, cgroup_memory_limit, limit_from};
+
+        #[test]
+        fn the_limit_prefers_the_flag_then_the_cgroup_then_half_of_memory() {
+            let gib = 1u64 << 30;
+            assert_eq!(limit_from(Some(300), Some(gib), Some(16 * gib)).bytes, 300 << 20, "--memory-mb wins");
+            let cgroup = limit_from(None, Some(480 << 20), Some(16 * gib));
+            assert_eq!((cgroup.bytes, cgroup.headroom), ((480 << 20) - HEADROOM_BYTES, HEADROOM_BYTES), "cgroup less headroom");
+            assert_eq!(limit_from(None, Some(128 << 20), None).headroom, 32 << 20, "a small cgroup keeps three quarters");
+            assert_eq!(limit_from(None, None, Some(16 * gib)).bytes, 8 * gib, "half of physical memory");
+            assert!(limit_from(None, None, None).bytes > 0);
+        }
+        /// The cgroup limit is the tightest `memory.max` on the group or an ancestor (v2), or the v1 memory controller's
+        /// limit; `max` or a missing file means no limit.
+        #[test]
+        fn cgroup_memory_limit_takes_the_tightest_limit() {
+            let files = |entries: &'static [(&'static str, &'static str)]| move |path: &str| {
+                entries.iter().find(|(p, _)| *p == path).map(|(_, v)| v.to_string())
+            };
+            let v2 = files(&[
+                ("/sys/fs/cgroup/system.slice/bench.scope/memory.max", "8589934592\n"),
+                ("/sys/fs/cgroup/system.slice/memory.max", "max\n"),
+                ("/sys/fs/cgroup/memory.max", "max\n"),
+            ]);
+            assert_eq!(cgroup_memory_limit("0::/system.slice/bench.scope\n", &v2), Some(8 << 30));
+            let parent = files(&[("/sys/fs/cgroup/a/memory.max", "4294967296"), ("/sys/fs/cgroup/a/b/memory.max", "max")]);
+            assert_eq!(cgroup_memory_limit("0::/a/b", &parent), Some(4 << 30), "an ancestor's limit applies");
+            let nested = files(&[("/sys/fs/cgroup/a/memory.max", "4294967296"), ("/sys/fs/cgroup/a/b/memory.max", "8589934592")]);
+            assert_eq!(cgroup_memory_limit("0::/a/b", &nested), Some(4 << 30), "the tightest of several limits wins");
+            let docker = files(&[("/sys/fs/cgroup/memory.max", "17179869184")]);
+            assert_eq!(cgroup_memory_limit("0::/\n", &docker), Some(16 << 30), "a container sees its group as the root");
+            assert_eq!(cgroup_memory_limit("0::/x", &files(&[("/sys/fs/cgroup/x/memory.max", "max")])), None);
+            let v1 = files(&[("/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes", "2147483648")]);
+            assert_eq!(cgroup_memory_limit("12:cpu,cpuacct:/docker/abc\n11:memory:/docker/abc\n", &v1), Some(2 << 30));
+            let v1_container = files(&[("/sys/fs/cgroup/memory/memory.limit_in_bytes", "1073741824")]);
+            assert_eq!(cgroup_memory_limit("11:memory:/docker/abc\n", &v1_container), Some(1 << 30), "a v1 container sees its group at the mount root");
+            assert_eq!(cgroup_memory_limit("", &files(&[])), None);
+            assert_eq!(cgroup_memory_limit("garbage\n", &files(&[])), None);
+        }
+    }
+}
 pub use memory::MemorySnapshot;
 
 #[cfg(unix)]
@@ -51,12 +234,15 @@ pub use derived_order::trace as derived_trace;
 mod disk_snapshot;
 /// One memory budget for caches and query work (next-gen L3).
 pub use triplelight_core::memory as memory_manager;
-/// The process's one memory budget (L3), sized by the cache budget when first used: every store opened with
-/// `DiskSnapshot::open` holds its directories and charges its index and dictionary caches here, so the caches of
-/// several open stores share one limit instead of one each. Set `set_cache_budget_mb` before the first open.
+/// The process's one memory budget (L3), sized by the process limit (`process_limit`) when first used: every store
+/// opened with `DiskSnapshot::open` holds its directories and charges its caches here, and overlays and query operators
+/// charge it too, so everything in the process shares one limit. Set `process_limit::set_memory_limit_mb` (and, to cap
+/// the caches' share, `set_cache_budget_mb`) before the first open.
 pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {
     static MEMORY: std::sync::OnceLock<std::sync::Arc<crate::memory_manager::MemoryManager>> = std::sync::OnceLock::new();
-    std::sync::Arc::clone(MEMORY.get_or_init(|| crate::memory_manager::MemoryManager::new(disk_index::cache_budget_mb().saturating_mul(1024 * 1024))))
+    std::sync::Arc::clone(MEMORY.get_or_init(|| {
+        crate::memory_manager::MemoryManager::new(usize::try_from(process_limit::process_limit().bytes).unwrap_or(usize::MAX))
+    }))
 }
 #[cfg(unix)]
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};
