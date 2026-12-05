@@ -763,6 +763,7 @@ impl Dictionary for DiskSnapshot {
 }
 
 impl Snapshot for DiskSnapshot {
+    fn is_immutable_default_base(&self) -> bool { true }
     /// Batched probes (#192): each kept index's planned blocks (`prefetch_plan`), read `depth` at a time in one pool.
     fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize {
         let work: Vec<(&DiskIndex, u64)> = Perm::ALL.iter().filter_map(|&perm| self.kept(perm).map(|index| (perm, index)))

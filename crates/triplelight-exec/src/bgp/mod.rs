@@ -812,6 +812,56 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if parallel { first.par_chunks(16).map(part).reduce(||0,checked_count) } else { part(&first) }
     }
 
+    /// Stream counted suffixes in join order. A key can contribute under
+    /// multiple bindings of variables preceding it. Callers reject diagonals.
+    pub(super) fn visit_key_counts(
+        &self,
+        pats: &[[Slot; 3]],
+        key: usize,
+        given: Option<Vec<usize>>,
+        mut emit: impl FnMut(TermId, u64),
+    ) {
+        self.check();
+        if pats.iter().flatten().any(|slot| matches!(slot, Slot::Const(None))) {
+            return;
+        }
+        let counts: Vec<_> = self.const_counts(pats).collect();
+        if counts.contains(&0) {
+            return;
+        }
+        let (order, plans) = lf_plan(pats, &counts, given);
+        let key_depth = order.iter().position(|&v| v == key).expect("group key is bound");
+        self.visit_key_depth(
+            (&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit,
+        );
+    }
+
+    fn visit_key_depth(
+        &self,
+        plan: (&[(Perm, [Slot; 3])], &[usize], usize),
+        depth: usize,
+        row: &mut Vec<TermId>,
+        emit: &mut impl FnMut(TermId, u64),
+    ) {
+        let (plans, order, key_depth) = plan;
+        let variable = order[depth];
+        self.leap(plans, variable, &row.clone(), |value| {
+            self.check();
+            row[variable] = value;
+            if depth == key_depth {
+                let witnesses = if depth + 1 == order.len() {
+                    1
+                } else {
+                    self.lf_count_depth(plans, order, depth + 1, row)
+                };
+                if witnesses != 0 { emit(value, witnesses); }
+            } else {
+                self.visit_key_depth(plan, depth + 1, row, emit);
+            }
+        });
+        row[variable] = UNBOUND;
+    }
+
     /// Solutions of a star BGP (`pattern::star_center`), and how many distinct center values they have, without
     /// enumerating the leaves. The candidates are the leapfrog intersection of the most selective pattern and every
     /// pattern with no leaf; each pattern with leaves is probed with one range count per candidate (zero drops it), and
@@ -1164,6 +1214,32 @@ pub(crate) mod sorted_probe_tests {
         fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
             Ok(self.matching(perm, prefix).into_iter().map(|r| r[prefix.len()]).find(|id| *id >= target))
         }
+    }
+
+    #[test]
+    fn grouped_count_keeps_witnesses_and_handles_an_absent_term() {
+        let snap = Triples::new(&[
+            [1, 10, 3], [1, 10, 4], [2, 10, 4], [3, 10, 5],
+            [3, 11, 20], [4, 11, 20],
+        ]);
+        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let constant = |id| Slot::Const(Some(TermId(id)));
+        let mut pats = [
+            [Slot::Var(0), constant(10), Slot::Var(1)],
+            [Slot::Var(1), constant(11), constant(20)],
+        ];
+        let mut counts = Vec::new();
+        bgp.visit_key_counts(&pats, 0, Some(vec![0, 1]), |key, count| counts.push((key, count)));
+        assert_eq!(counts, [(TermId(1), 2), (TermId(2), 1)]);
+
+        let mut events = Vec::new();
+        bgp.visit_key_counts(&pats, 0, Some(vec![1, 0]), |key, count| {
+            events.push((key, count));
+        });
+        assert_eq!(events, [(TermId(1), 1), (TermId(1), 1), (TermId(2), 1)]);
+
+        pats[1][1] = Slot::Const(None);
+        bgp.visit_key_counts(&pats, 0, None, |_, _| panic!("absent term cannot have a witness"));
     }
 
     #[test]

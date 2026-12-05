@@ -25,6 +25,7 @@ pub use expr::builtin_iri;
 pub mod plan_trace;
 mod agg;
 mod bgp;
+pub mod count_views;
 mod id_hash;
 mod join;
 mod limits;

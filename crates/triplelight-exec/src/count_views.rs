@@ -1,0 +1,188 @@
+//! Build witness-count tables for declared aggregate views.
+
+use std::{collections::HashMap, io};
+
+use crate::bgp::Bgp;
+use crate::id_hash::FastMap;
+use crate::opt::{plan, planner};
+use crate::model::{TermId, id_tag};
+use crate::pattern::{Slot, no_repeated_var};
+use crate::sparql::{NamedNodePattern, TermPattern, TriplePattern};
+use crate::storage::Snapshot;
+use crate::{Entailment, MemoryBudget, Options, QueryError, QueryErrorKind, Reservation, UNBOUND};
+use triplelight_rdf::Variable;
+
+/// Positive counts in ascending base-generation key order, with whole-view counts.
+#[derive(Debug)]
+pub struct CountViewTable<'budget> {
+    pub rows: Vec<(TermId, u64)>,
+    pub total_witnesses: u64,
+    pub positive_key_count: u64,
+    reservation: Option<Reservation<'budget>>,
+}
+
+/// Execute a registered declaration's BGP grouped by `key`, without storing its
+/// witness rows. Use the mode from the registry and the raw base from the store hook.
+pub fn build_count_view<'budget>(
+    base: &dyn Snapshot,
+    patterns: &[TriplePattern],
+    key: &Variable,
+    union_default_graph: bool,
+    options: &Options<'budget>,
+) -> Result<CountViewTable<'budget>, QueryError> {
+    if !base.is_immutable_default_base()
+        || union_default_graph
+        || options.entailment != Entailment::Simple
+    {
+        return Err(unsupported("count views require an immutable simple default graph"));
+    }
+    crate::catching_query_failure(|| {
+        let mut vars = HashMap::new();
+        let mut slots = Vec::with_capacity(patterns.len());
+        for pattern in patterns {
+            let subject = term_slot(base, &mut vars, &pattern.subject)?;
+            let predicate = match &pattern.predicate {
+                NamedNodePattern::Variable(_) => {
+                    return Err(unsupported("count-view predicates must be IRIs"));
+                }
+                NamedNodePattern::NamedNode(node) => {
+                    let Slot::Const(Some(id)) = constant_slot(base, node.clone().into()) else {
+                        return Err(QueryError::new(
+                            QueryErrorKind::Unsupported,
+                            format!("count-view predicate {node} is absent from the base dictionary"),
+                        ));
+                    };
+                    Slot::Const(Some(id))
+                }
+            };
+            let object = term_slot(base, &mut vars, &pattern.object)?;
+            slots.push([subject, predicate, object]);
+        }
+
+        let Some(&group) = vars.get(&key.to_string()) else {
+            return Err(unsupported("count-view key must occur in the basic graph pattern"));
+        };
+        if slots.iter().any(|pattern| !no_repeated_var(pattern)) {
+            return Err(unsupported("count-view build does not support repeated slots in one triple pattern"));
+        }
+
+        let budget = options.memory_budget;
+        let mut rows = CountViewTable {
+            rows: Vec::new(),
+            total_witnesses: 0,
+            positive_key_count: 0,
+            reservation: reserve(budget),
+        };
+        let join = Bgp {
+            snap: base,
+            w: vars.len(),
+            ranges: None,
+            sorted_probe: options.sorted_probe,
+            interrupt: options.interrupt,
+            budget,
+        };
+        let mut counts: FastMap<TermId, u64> = FastMap::default();
+        let mut hash_bytes = reserve(budget);
+        join.visit_key_counts(&slots, group, chosen_order(&slots, options), |key, count| {
+            if let Some(total) = counts.get_mut(&key) {
+                *total = checked_add(*total, count);
+            } else {
+                if counts.len() == counts.capacity() {
+                    // Budget room for both bucket arrays while the table grows.
+                    const BYTES_PER_GROUP_CAPACITY: u64 = 64;
+                    let expected = counts.capacity().saturating_mul(2).max(4);
+                    resize(&mut hash_bytes, expected as u64 * BYTES_PER_GROUP_CAPACITY);
+                    counts.try_reserve(1)
+                        .unwrap_or_else(|error| crate::storage_failure(io::Error::other(error)));
+                    resize(&mut hash_bytes, counts.capacity() as u64 * BYTES_PER_GROUP_CAPACITY);
+                }
+                counts.insert(key, count);
+            }
+        });
+        for (key, count) in counts {
+            rows.push(key, count);
+        }
+        rows.rows.sort_unstable_by_key(|&(key, _)| key);
+        rows.positive_key_count = rows.rows.len() as u64;
+        Ok(rows)
+    })
+}
+
+impl CountViewTable<'_> {
+    fn push(&mut self, key: TermId, witnesses: u64) {
+        if key == UNBOUND || matches!(id_tag::of(key), id_tag::DELTA | id_tag::SCRATCH) {
+            crate::storage_failure(io::Error::new(io::ErrorKind::InvalidData, "invalid count-view key"));
+        }
+        if self.rows.len() == self.rows.capacity() {
+            let extra = self.rows.capacity().max(1);
+            let bytes = (self.rows.len() + extra) as u64 * size_of::<(TermId, u64)>() as u64;
+            resize(&mut self.reservation, bytes);
+            self.rows.try_reserve_exact(extra)
+                .unwrap_or_else(|error| crate::storage_failure(io::Error::other(error)));
+        }
+        self.total_witnesses = checked_add(self.total_witnesses, witnesses);
+        self.rows.push((key, witnesses));
+    }
+}
+
+fn reserve(budget: Option<&MemoryBudget>) -> Option<Reservation<'_>> {
+    budget.map(|budget| budget.try_charge(0).unwrap_or_else(|error| crate::limits::over_budget(error)))
+}
+
+fn resize(reservation: &mut Option<Reservation<'_>>, bytes: u64) {
+    if let Some(held) = reservation {
+        held.try_resize(bytes).unwrap_or_else(|error| crate::limits::over_budget(error));
+    }
+}
+
+fn checked_add(left: u64, right: u64) -> u64 {
+    left.checked_add(right).unwrap_or_else(|| {
+        crate::storage_failure(io::Error::new(io::ErrorKind::InvalidData, "count view exceeds u64"))
+    })
+}
+
+fn chosen_order(slots: &[[Slot; 3]], options: &Options<'_>) -> Option<Vec<usize>> {
+    let stats = options.stats?;
+    if slots.len() > planner::MAX_RUNTIME_DP_PATTERNS
+        || slots.iter().flatten().any(|s| matches!(s, Slot::Const(None)))
+    {
+        return None;
+    }
+    let conv = |slot| match slot {
+        Slot::Const(value) => plan::Slot::Const(value.unwrap()),
+        Slot::Var(var) => plan::Slot::Var(var as u32),
+    };
+    let pats: Vec<_> = slots.iter().map(|p| plan::TriplePattern {
+        s: conv(p[0]), p: conv(p[1]), o: conv(p[2]),
+    }).collect();
+    (planner::estimated_greedy_work(&pats, stats) >= planner::MIN_OPTIMIZER_WORK)
+        .then(|| planner::choose_variable_order(&pats, stats).into_iter().map(|var| var as usize).collect())
+}
+
+fn unsupported(message: &'static str) -> QueryError {
+    QueryError::new(QueryErrorKind::Unsupported, message)
+}
+
+fn variable_slot(vars: &mut HashMap<String, usize>, name: String) -> Slot {
+    let next = vars.len();
+    Slot::Var(*vars.entry(name).or_insert(next))
+}
+
+fn constant_slot(base: &dyn Snapshot, term: triplelight_rdf::Term) -> Slot {
+    Slot::Const(base.lookup(&term).unwrap_or_else(|error| crate::storage_failure(error)))
+}
+
+fn term_slot(
+    base: &dyn Snapshot,
+    vars: &mut HashMap<String, usize>,
+    term: &TermPattern,
+) -> Result<Slot, QueryError> {
+    Ok(match term {
+        TermPattern::Variable(var) => variable_slot(vars, var.to_string()),
+        TermPattern::BlankNode(node) => variable_slot(vars, node.to_string()),
+        TermPattern::NamedNode(node) => constant_slot(base, node.clone().into()),
+        TermPattern::Literal(literal) => constant_slot(base, literal.clone().into()),
+        #[cfg(feature = "rdf-12")]
+        TermPattern::Triple(_) => return Err(unsupported("count-view build does not support triple term patterns")),
+    })
+}
