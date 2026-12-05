@@ -440,28 +440,60 @@ impl Builder {
         // Finish and remove all scratch before publishing the manifest.
         drop(mapping);
         drop(self.terms);
+        // RDFSNAP5 (task #36) = RDFSNAP4 plus six quad orders and the graph catalog. RDFSNAP6 (task #73) = either,
+        // with only the kept orders, after the order set and the named-graph flag.
+        // RDFSNAP7 (task #101): the RDFSNAP6 layout for any order set, for a base holding RDF 1.2 terms. A base without
+        // one is written exactly as before.
+        // RDFSNAP8 (#192, generation 7), only when a statistics producer is registered: the RDFSNAP6 layout plus an
+        // RDF 1.2 flag byte (the "core prefix"), then the statistics trailer.
+        let bytes = super::base_format::with_stats_producer(|producer| -> io::Result<Vec<u8>> {
+        let mut core: Vec<u8> = Vec::new();
+        if producer.is_some() {
+            core.extend_from_slice(b"RDFSNAP8");
+            core.extend_from_slice(&[orders, u8::from(named), u8::from(rdf12)]);
+        } else if rdf12 {
+            core.extend_from_slice(b"RDFSNAP7");
+            core.extend_from_slice(&[orders, u8::from(named)]);
+        } else if orders == super::base_format::ALL_ORDERS {
+            core.extend_from_slice(if named { b"RDFSNAP5" } else { b"RDFSNAP4" });
+        } else {
+            core.extend_from_slice(b"RDFSNAP6");
+            core.extend_from_slice(&[orders, u8::from(named)]);
+        }
+        for identity in &identities { core.extend_from_slice(identity) }
+        let mut bytes = core.clone();
+        if let Some(produce) = producer {
+            // Open the finished base from a staged manifest (trailer "absent"), compute the statistics, remove the
+            // staged manifest, write and sync `stats`, and only then write the real manifest naming it. A producer that
+            // fails publishes the base without statistics (servers then scan at start, as before).
+            use super::base_format::{STAGED_MANIFEST, stats_file};
+            use sha2::{Digest, Sha256};
+            let staged = dir.join(STAGED_MANIFEST);
+            let mut f = OpenOptions::new().write(true).create_new(true).open(&staged)?;
+            f.write_all(&core)?;
+            f.write_all(&[0])?;
+            f.sync_all()?;
+            drop(f);
+            let payload = produce(dir, STAGED_MANIFEST);
+            fs::remove_file(&staged)?;
+            let written = match payload {
+                Ok(payload) => stats_file::write(dir, Sha256::digest(&core).into(), &payload)?,
+                Err(e) => { eprintln!("warning: planner statistics were not persisted with the new base: {e}"); None }
+            };
+            match written {
+                None => bytes.push(0),
+                Some(w) => { bytes.push(1); bytes.extend_from_slice(&w.len.to_le_bytes()); bytes.extend_from_slice(&w.sha256) }
+            }
+        }
+        Ok(bytes)
+        })?;
         let mut manifest = BufWriter::new(
             OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .open(dir.join("MANIFEST"))?,
         );
-        // RDFSNAP5 (task #36) = RDFSNAP4 plus six quad orders and the graph catalog. RDFSNAP6 (task #73) = either,
-        // with only the kept orders, after the order set and the named-graph flag.
-        // RDFSNAP7 (task #101): the RDFSNAP6 layout for any order set, for a base holding RDF 1.2 terms. A base without
-        // one is written exactly as before.
-        if rdf12 {
-            manifest.write_all(b"RDFSNAP7")?;
-            manifest.write_all(&[orders, u8::from(named)])?;
-        } else if orders == super::base_format::ALL_ORDERS {
-            manifest.write_all(if named { b"RDFSNAP5" } else { b"RDFSNAP4" })?;
-        } else {
-            manifest.write_all(b"RDFSNAP6")?;
-            manifest.write_all(&[orders, u8::from(named)])?;
-        }
-        for identity in identities {
-            manifest.write_all(&identity)?;
-        }
+        manifest.write_all(&bytes)?;
         manifest.flush()?;
         manifest.get_ref().sync_all()?;
         drop(manifest);
