@@ -90,7 +90,8 @@ fn start_rss_watchdog() {
             let after = rss_anon_bytes().unwrap_or(rss);
             let pressure = if after <= threshold { Pressure::Relieved } else { Pressure::Over };
             let stopped = report_pressure(pressure);
-            eprintln!("rss_watchdog {pressure:?} rss={rss} after={after} evicted={evicted} threshold={threshold} limit={limit} stop={stopped:?}");
+            let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+            eprintln!("rss_watchdog at={at:.3} {pressure:?} rss={rss} after={after} evicted={evicted} threshold={threshold} limit={limit} stop={stopped:?}");
         }
     }).expect("spawn the rss watchdog");
 }
