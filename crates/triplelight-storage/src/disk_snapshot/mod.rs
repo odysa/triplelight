@@ -1,13 +1,22 @@
 //! Read-only disk-backed snapshot with an in-memory dictionary and bounded index caches.
 //! Snapshot files must remain immutable while open.
 mod text_index;
-// Generation-7 persisted planner statistics (#192): the `stats` file's envelope. Wired into the manifest and the
-// build's producer hook by the RDFSNAP8 change; until then only its own tests use it.
-#[cfg_attr(not(test), allow(dead_code))]
-mod stats_file;
-/// File name of a base's persisted planner statistics (`stats_file`).
-#[cfg_attr(not(test), allow(dead_code))]
-const STATS_FILE: &str = "stats";
+use super::base_format::stats_file;
+#[cfg(test)]
+use super::base_format::{STAGED_MANIFEST, stats_file::STATS_FILE};
+/// Computes the planner statistics of a finished, unpublished base (#192): `Stats::encode()` bytes. The planner
+/// crate depends on storage, so storage cannot compute them itself; the top level registers one producer per process.
+pub type StatsProducer = dyn Fn(&DiskSnapshot) -> io::Result<Vec<u8>> + Send + Sync;
+fn staged(producer: Box<StatsProducer>) -> Box<super::base_format::StagedProducer> {
+    Box::new(move |dir: &Path, manifest: &str| producer(&DiskSnapshot::open_manifest(dir, manifest)?))
+}
+/// Registers the producer: from then on this process's builds write `RDFSNAP8` bases with a `stats` file. `Err` if
+/// one is already registered.
+pub fn set_stats_producer(producer: Box<StatsProducer>) -> io::Result<()> {
+    super::base_format::set_stats_producer(staged(producer)).map_err(|_| io::Error::other("a statistics producer is already registered"))
+}
+#[cfg(test)]
+fn set_stats_producer_on_this_thread(producer: Option<Box<StatsProducer>>) { super::base_format::set_stats_producer_on_this_thread(producer.map(staged)) }
 
 use super::disk_index::{DiskIndex, ScanPrefetch, write_index};
 use crate::memory_manager::MemoryManager;
@@ -242,6 +251,8 @@ pub struct DiskSnapshot {
     /// The resident directory bytes (index files and dictionary), held in `memory` for this base's whole life
     /// (#177/L3); released when the snapshot drops. `None` only while `open` is still building the snapshot.
     resident: Option<crate::memory_manager::Reservation>,
+    /// `RDFSNAP8`: the statistics trailer and the manifest's core-prefix SHA-256 (`persisted_stats`).
+    stats: Option<(stats_file::Written, [u8; 32])>,
 }
 /// File name of the triple-term parts table of an `RDFSNAP7` base.
 use super::base_format::TRIPLE_TERMS_FILE;
@@ -302,16 +313,24 @@ impl DiskSnapshot {
     /// Checks the dictionary, index lengths and checksummed block directories. Data blocks are checked on cache miss.
     /// Files must remain immutable after opening; previously cached blocks are not re-read automatically.
     pub fn open(dir: impl AsRef<Path>) -> io::Result<Self> {
-        Self::open_in(dir.as_ref(), crate::process_memory())
+        Self::open_in(dir.as_ref(), "MANIFEST", crate::process_memory())
     }
     /// `open` charging the given memory budget (L3) instead of a manager of its own, so a server can hand every
     /// store one shared manager. The base's resident directory bytes are held in it for the snapshot's whole life.
     pub fn open_with_memory(dir: impl AsRef<Path>, memory: std::sync::Arc<crate::memory_manager::MemoryManager>) -> io::Result<Self> {
-        Self::open_in(dir.as_ref(), memory)
+        Self::open_in(dir.as_ref(), "MANIFEST", memory)
     }
-    fn open_in(dir: &Path, memory: std::sync::Arc<crate::memory_manager::MemoryManager>) -> io::Result<Self> {
+    /// The persisted planner statistics of an `RDFSNAP8` base (#192): the `stats` payload when the manifest's trailer
+    /// names one and every check holds (`stats_file::read`), else `None` and the caller computes them.
+    pub fn persisted_stats(&self) -> Option<Vec<u8>> {
+        let (trailer, core) = self.stats?;
+        stats_file::read(&self.dir, Some(trailer), core, stats_file::MAX_FILE)
+    }
+    /// `open` from the manifest file `name` (the build opens a staged base from `STAGED_MANIFEST` this way).
+    fn open_manifest(dir: &Path, name: &str) -> io::Result<Self> { Self::open_in(dir, name, crate::process_memory()) }
+    fn open_in(dir: &Path, name: &str, memory: std::sync::Arc<crate::memory_manager::MemoryManager>) -> io::Result<Self> {
         let mut manifest = ManifestReader {
-            input: BufReader::new(File::open(dir.join("MANIFEST"))?),
+            input: BufReader::new(File::open(dir.join(name))?),
             hash: Sha256::new(),
         };
         let mut magic = [0; 8];
@@ -326,6 +345,8 @@ impl DiskSnapshot {
             // RDFSNAP7 (task #101): RDFSNAP6's layout, for a base holding RDF 1.2 terms.
             b"RDFSNAP7" if cfg!(feature = "rdf-12") => 7,
             b"RDFSNAP7" => return Err(io::Error::new(io::ErrorKind::Unsupported, "this store holds RDF 1.2 terms; open it with a build that has the rdf-12 feature")),
+            // RDFSNAP8 (#192, generation 7): RDFSNAP6's layout plus an RDF 1.2 flag byte, then a statistics trailer.
+            b"RDFSNAP8" => 8,
             _ => return Err(bad("bad snapshot manifest or version")),
         };
         // RDFSNAP6 (task #73): a byte of kept orders (bit i = `Perm::ALL[i]`, at least `REQUIRED_ORDERS`), a byte that
@@ -340,13 +361,23 @@ impl DiskSnapshot {
         } else {
             (ALL_ORDERS, version == 5)
         };
+        // RDFSNAP8: whether the base holds RDF 1.2 terms (RDFSNAP7's meaning), as a third flag byte.
+        let rdf12_base = version == 7 || (version == 8 && {
+            let mut flag = [0u8];
+            manifest.read_exact(&mut flag)?;
+            if flag[0] > 1 { return Err(bad("bad RDFSNAP8 flags")) }
+            if flag[0] == 1 && !cfg!(feature = "rdf-12") {
+                return Err(io::Error::new(io::ErrorKind::Unsupported, "this store holds RDF 1.2 terms; open it with a build that has the rdf-12 feature"));
+            }
+            flag[0] == 1
+        });
         let kept = |slot: usize| orders & (1 << slot) != 0;
         let order_count = orders.count_ones() as usize;
         // Cache shares: three for the dictionary and one per kept order file (9, or 15 with the six quad orders, for
         // a six-order base), so a base that keeps fewer orders gives the rest more cache instead of leaving it unused.
         let shares = 3 + order_count + if named_graphs { order_count } else { 0 };
         // RDFSNAP5: the RDFSNAP4 identities, then six quad orders and the catalog.
-        let mut expected = vec![[0u8; 32]; if version == 3 { 2 } else { 1 } + order_count + if named_graphs { order_count + 1 } else { 0 } + usize::from(version == 7)];
+        let mut expected = vec![[0u8; 32]; if version == 3 { 2 } else { 1 } + order_count + if named_graphs { order_count + 1 } else { 0 } + usize::from(rdf12_base)];
         let last = expected.len() - 1;
         for (i, item) in expected.iter_mut().enumerate() {
             match manifest.read_exact(item) {
@@ -358,6 +389,25 @@ impl DiskSnapshot {
                 r => r?,
             }
         }
+        // RDFSNAP8: the statistics trailer. The statistics file binds to the core prefix read so far (magic, flags and
+        // identities), which avoids a manifest <-> stats hash cycle; the base's identity hashes the whole manifest.
+        let stats = if version == 8 {
+            let core: [u8; 32] = manifest.hash.clone().finalize().into();
+            let mut present = [0u8];
+            manifest.read_exact(&mut present)?;
+            match present[0] {
+                0 => None,
+                1 => {
+                    let len = number(&mut manifest)?;
+                    let mut sha256 = [0u8; 32];
+                    manifest.read_exact(&mut sha256)?;
+                    Some((stats_file::Written { len, sha256 }, core))
+                }
+                _ => return Err(bad("bad RDFSNAP8 statistics trailer")),
+            }
+        } else {
+            None
+        };
         let mut extra = [0];
         if manifest.read(&mut extra)? != 0 {
             return Err(bad("manifest trailing bytes"));
@@ -426,8 +476,8 @@ impl DiskSnapshot {
         };
         // Every index file is registered: the shared budget can freeze its member list.
         budget.seal();
-        // RDFSNAP7: the triple-term parts table, the last identity.
-        let triple_terms = if version == 7 {
+        // RDFSNAP7 (and RDFSNAP8 with its RDF 1.2 flag): the triple-term parts table, the last identity.
+        let triple_terms = if rdf12_base {
             let index = DiskIndex::<4>::open(dir.join(TRIPLE_TERMS_FILE))?;
             if Some(&index.identity()) != identities.next() {
                 return Err(bad("triple-term table checksum mismatch"));
@@ -446,10 +496,11 @@ impl DiskSnapshot {
             seek_memo: Default::default(),
             object_memo: Default::default(),
             dir: dir.to_path_buf(),
-            rdf12: version == 7,
+            rdf12: rdf12_base,
             triple_terms,
             memory,
             resident: None,
+            stats,
         }.hold_directories()
     }
     /// Holds the base's resident directory bytes in its memory budget (always succeeds: the caches shrink around
@@ -1433,6 +1484,45 @@ mod tests {
             let err = DiskSnapshot::open(&dir).err().expect("refused");
             assert!(err.to_string().contains("order set"), "{orders:#b} {named}: {err}");
         }
+        fs::remove_dir_all(&parent).unwrap();
+    }
+    /// Persisted statistics (#192, `RDFSNAP8`): with a producer registered, the build opens the staged base, writes
+    /// `stats` and a manifest naming it, and the opened base returns exactly those bytes; a failing producer publishes
+    /// the base without statistics; no staged manifest is left behind; a damaged `stats` file reads as absent.
+    #[test]
+    fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
+        let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+        let parent = std::env::temp_dir().join(format!("rdf-stats-base-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&parent);
+        fs::create_dir(&parent).unwrap();
+        let source = || crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples((0..50).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 7)))))));
+        // The producer sees the finished base: here it records the base's SPO row count as its "statistics".
+        set_stats_producer_on_this_thread(Some(Box::new(|snap: &DiskSnapshot| Ok(format!("rows={}", snap.count(Perm::Spo, &[])?).into_bytes()))));
+        let with = parent.join("with");
+        crate::external_build::from_dataset_keeping(&with, &source(), REQUIRED_ORDERS).unwrap();
+        assert_eq!(&fs::read(with.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
+        assert!(!with.join(STAGED_MANIFEST).exists(), "the staged manifest is removed");
+        let base = DiskSnapshot::open(&with).unwrap();
+        base.verify().unwrap();
+        assert_eq!(base.persisted_stats().as_deref(), Some(&b"rows=50"[..]));
+        // A damaged statistics file reads as absent; the base still opens.
+        let mut bytes = fs::read(with.join(STATS_FILE)).unwrap();
+        *bytes.last_mut().unwrap() ^= 1;
+        fs::write(with.join(STATS_FILE), &bytes).unwrap();
+        assert_eq!(DiskSnapshot::open(&with).unwrap().persisted_stats(), None);
+        // A failing producer: the base is published without statistics.
+        set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Err(io::Error::other("no statistics")))));
+        let without = parent.join("without");
+        crate::external_build::from_dataset_keeping(&without, &source(), REQUIRED_ORDERS).unwrap();
+        assert_eq!(&fs::read(without.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
+        assert!(!without.join(STATS_FILE).exists() && !without.join(STAGED_MANIFEST).exists());
+        assert_eq!(DiskSnapshot::open(&without).unwrap().persisted_stats(), None);
+        // No producer: the manifest is RDFSNAP6 exactly as before.
+        set_stats_producer_on_this_thread(None);
+        let plain = parent.join("plain");
+        crate::external_build::from_dataset_keeping(&plain, &source(), REQUIRED_ORDERS).unwrap();
+        assert_eq!(&fs::read(plain.join("MANIFEST")).unwrap()[..8], b"RDFSNAP6");
+        assert_eq!(DiskSnapshot::open(&plain).unwrap().persisted_stats(), None);
         fs::remove_dir_all(&parent).unwrap();
     }
     /// A dataset base (`RDFSNAP5`): every named graph view answers like the overlay it was written from (by term)
