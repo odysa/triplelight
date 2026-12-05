@@ -200,6 +200,12 @@ impl super::Store {
     /// The stored view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), verified once
     /// per base (manifest against the base's identity, then every row) and cached; `Err` says why it cannot be used.
     pub fn load_view(&self, generation: u64, id: &str) -> Result<Arc<LoadedView>, String> {
+        self.load_view_in(&crate::process_memory(), generation, id)
+    }
+
+    /// `load_view` against `memory`: the view's bytes are a fallible Resident reservation (caches give back first), so
+    /// a view the budget cannot hold is refused, never held over the limit.
+    fn load_view_in(&self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str) -> Result<Arc<LoadedView>, String> {
         let mut loaded = self.views.loaded.lock().unwrap_or_else(|e| e.into_inner());
         loaded.retain(|(g, _), _| *g == generation);
         if let Some(view) = loaded.get(&(generation, id.to_string())) { return Ok(Arc::clone(view)) }
@@ -209,7 +215,9 @@ impl super::Store {
         let manifest = ViewManifest::open(&dir, &identity)?;
         manifest.verify_rows(&dir)?;
         let bytes = std::mem::size_of::<LoadedView>() + manifest.predicates.len() * 8 + manifest.entailment.len() + manifest.dataset.len();
-        let view = Arc::new(LoadedView { manifest, _resident: crate::process_memory().hold_resident(bytes) });
+        let resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes)
+            .map_err(|need| format!("view metadata over the memory budget ({} bytes, {} available)", need.requested, need.available))?;
+        let view = Arc::new(LoadedView { manifest, _resident: resident });
         loaded.insert((generation, id.to_string()), Arc::clone(&view));
         Ok(view)
     }
@@ -297,6 +305,10 @@ mod tests {
         store.commit(&[(Change::Insert, t("urn:a"))]).unwrap();
         store.compact().unwrap();
         let (generation, _) = store.generation_snapshot();
+        let tiny = crate::memory_manager::MemoryManager::new(8);
+        let refused = store.load_view_in(&tiny, generation, "v").err().expect("over budget");
+        assert!(refused.contains("over the memory budget"), "{refused}");
+        assert_eq!(tiny.total(), 0, "a refused load holds nothing, and caches nothing");
         let view = store.load_view(generation, "v").unwrap();
         assert_eq!((view.manifest.total_witnesses, view.manifest.positive_keys()), (3, 1));
         let failed = view_builds_failed();
