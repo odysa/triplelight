@@ -78,9 +78,10 @@ impl MemoryBudget {
         MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None }
     }
     /// A budget of `limit_bytes` that also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if
-    /// this query's limit and the process budget (after the caches give back what they can) both have room.
+    /// this query's limit and the process budget (after the caches give back what they can) both have room. Like
+    /// `spilling`, its blocking operators spill to the default scratch directory rather than fail when room runs out.
     pub fn in_process(limit_bytes: u64, memory: &std::sync::Arc<triplelight_core::memory::MemoryManager>) -> Self {
-        let mut budget = Self::new(limit_bytes);
+        let mut budget = Self::spilling(limit_bytes);
         budget.process = memory.try_reserve(triplelight_core::memory::Pool::Operator, 0).map(std::sync::Mutex::new);
         budget
     }
