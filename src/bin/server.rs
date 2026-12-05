@@ -56,8 +56,8 @@ fn query_timeout(args: &[String]) -> Option<std::time::Duration> {
 /// Removes spill directories a killed server left in the scratch directory (#111): nobody holds their locks any more.
 /// Run once at startup by a server with a query memory budget, the only kind that spills.
 fn sweep_stale_spills() {
-    let scratch = MemoryBudget::default_scratch_dir();
-    match triplelight::exec::sweep_stale_spills(&scratch) {
+    let (scratch, removed) = triplelight::exec::sweep_stale_spills();
+    match removed {
         Ok(0) => {}
         Ok(n) => eprintln!("removed {n} stale spill directories from {}", scratch.display()),
         Err(e) => eprintln!("could not sweep stale spill directories in {}: {e}", scratch.display()),
