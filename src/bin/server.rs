@@ -598,6 +598,7 @@ fn serve_memory(args: &[String]) {
             let timeout = query_timeout(args);
             let memory = query_memory(args);
             sweep_stale_spills();
+            start_rss_watchdog();
             let server = listen(port);
             eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql");
             // One worker per core: queries run concurrently against the same immutable snapshot.
