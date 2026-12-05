@@ -1,6 +1,7 @@
 //! SPARQL expression evaluation over resolved terms. `None` is the SPARQL "error" value.
 pub(super) mod extend;
 mod filter;
+pub(crate) use filter::retain_rows;
 pub(crate) mod order;
 mod sort;
 pub(crate) mod text;

@@ -201,6 +201,98 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         true
     }
 
+    /// `eval_bgp_fold_filtered` for a one-key COUNT, with the fold's windows on all cores (`Bgp::fold_parallel`, #192
+    /// item 1). Returns each group's `(key, count)` in the order the serial fold meets them: windows are merged in
+    /// window order, and a key keeps the position of the first window that had it. `value_col` is COUNT(?x)'s column
+    /// (rows with it unbound do not count), `None` for COUNT(*). `order_free` is passed to the join as the serial fold
+    /// passes it, so a kept-order fold keeps the serial row order inside each window.
+    ///
+    /// The query context is not `Sync`, so the pushed filters are resolved on this thread first: each must test one
+    /// variable that some pattern binds as the object of a constant predicate, and its verdict is computed here for
+    /// every distinct object of that predicate (at most `VERDICT_LIMIT`), through the same `ebv` the serial path
+    /// uses. The workers then only look verdicts up. Any other filter, a pushed range, a path the fold does not cover,
+    /// one pool thread, or `TRIPLELIGHT_FOLD_PARALLEL=0` gives `None`, and the caller folds serially. A verdict the
+    /// table lacks (it cannot, the table holds every object) also abandons the parallel result for the serial one.
+    pub(crate) fn fold_count_parallel(&self, patterns: &[TriplePattern], filters: &[(&Expression, Vec<usize>)], key_col: usize,
+                                      value_col: Option<usize>, order_free: bool) -> Option<Vec<(TermId, i64)>> {
+        const VERDICT_LIMIT: usize = 1 << 16;
+        if std::env::var("TRIPLELIGHT_FOLD_PARALLEL").as_deref() == Ok("0") || rayon::current_num_threads() < 2 { return None }
+        #[cfg(feature = "rdf-12")]
+        if patterns.iter().any(crate::triple_term::has_triple_term) { return None }
+        let w = self.vars.len();
+        if w == 0 || self.force_wide_tables || self.auto_wide_tables || crate::plan_trace::enabled() { return None }
+        let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
+        if pats.iter().any(|p| p.iter().any(|s| matches!(s, Slot::Const(None)))) { return Some(Vec::new()) }
+        if self.wcoj && pats.len() >= 3 && pats.iter().all(pattern::no_repeated_var) && pattern::cyclic(&pats) { return None }
+        let unit = vec![UNBOUND; w];
+        let ranges = self.object_ranges(patterns, &pats, filters, &unit);
+        if !ranges.is_empty() { return None }
+        let (order, _) = self.planned_order_est(&pats, true, &ranges, false)?;
+        // One verdict table per filter: (column, the predicate's objects' verdicts).
+        let mut tables: Vec<(usize, crate::id_hash::IdMap<bool>)> = Vec::with_capacity(filters.len());
+        for (e, vs) in filters {
+            let [c] = vs.as_slice() else { return None };
+            if crate::impure(e) { return None }
+            let p = pats.iter().find_map(|t| match t { [_, Slot::Const(Some(p)), Slot::Var(o)] if o == c => Some(*p), _ => None })?;
+            let mut verdicts = crate::id_hash::IdMap::default();
+            let mut row = vec![UNBOUND; w];
+            let mut target = TermId(1);
+            while let Some(o) = on_data!(self, |g| g.seek(crate::model::Perm::Pos, &[p], target)).unwrap_or_else(|e| crate::storage_failure(e)) {
+                if verdicts.len() >= VERDICT_LIMIT { return None }
+                row[*c] = o;
+                verdicts.insert(o, self.ebv(e, &row));
+                if o.0 == u64::MAX { break }
+                target = TermId(o.0 + 1);
+            }
+            tables.push((*c, verdicts));
+        }
+        let missed = std::sync::atomic::AtomicBool::new(false);
+        let post = |rows: &mut Vec<TermId>, before: &HashSet<usize>, after: &HashSet<usize>, first: bool| {
+            for (c, verdicts) in &tables {
+                let now = after.contains(c);
+                let earlier = !first && before.contains(c);
+                if !now || earlier || rows.is_empty() { continue }
+                expr::retain_rows(rows, w, |r| match verdicts.get(&r[*c]) {
+                    Some(&b) => b,
+                    None => { missed.store(true, std::sync::atomic::Ordering::Relaxed); false }
+                });
+            }
+        };
+        type Groups = (crate::id_hash::FastMap<TermId, usize>, Vec<(TermId, i64)>);
+        let new_acc = || -> Groups { Default::default() };
+        let fold = |acc: &mut Groups, rows: &[TermId]| {
+            for r in rows.chunks_exact(w) {
+                let k = r[key_col];
+                let i = *acc.0.entry(k).or_insert_with(|| { acc.1.push((k, 0)); acc.1.len() - 1 });
+                acc.1[i].1 += i64::from(value_col.is_none_or(|c| r[c] != UNBOUND));
+            }
+        };
+        let windows = on_data!(self, |g| {
+            let bgp = Bgp {
+                snap: g, w, ranges: None, sorted_probe: self.sorted_probe, order_free,
+                density_rows: Default::default(), interrupt: self.interrupt, budget: self.budget,
+            };
+            bgp.fold_parallel(&pats, &order, &unit, &post, &new_acc, &fold)
+        })?;
+        if missed.load(std::sync::atomic::Ordering::Relaxed) { return None }
+        let mut positions: crate::id_hash::FastMap<TermId, usize> = Default::default();
+        let mut groups: Vec<(TermId, i64)> = Vec::new();
+        let mut held = self.reserve(0);
+        for (_, window) in windows {
+            for (k, n) in window {
+                match positions.get(&k) {
+                    Some(&i) => groups[i].1 += n,
+                    None => {
+                        positions.insert(k, groups.len());
+                        groups.push((k, n));
+                        if groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 + 32)) }
+                    }
+                }
+            }
+        }
+        Some(groups)
+    }
+
     /// `eval_bgp_fold_filtered` from the rows of a sideways join (`fold_join_group`), keeping row order. The order is the one
     /// `eval_bgp_flat` takes for these rows: planned, else greedy's (`Bgp::greedy_order`, found without the join).
     /// `false` if the BGP needs a path the fold does not cover, or finding greedy's order would cost too much.

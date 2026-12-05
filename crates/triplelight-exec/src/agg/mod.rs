@@ -168,6 +168,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             crate::RowOrder::OrderedBy(keys) => (keys.contains(&key_col), true),
         };
         let run = |order_free: bool| -> Option<Vec<(TermId, i64)>> {
+            // All cores (#192 item 1): the parallel fold returns the serial walk's groups, counts and first-appearance order
+            // (windows merged in window order), so it serves kept order too. It declines (`None`) wherever it cannot,
+            // and this falls through to the serial walk below. Reverse morsels stay serial.
+            if !(order_free && self.fold_reverse_morsels)
+                && let Some(groups) = self.fold_count_parallel(patterns, &filters, key_col, value_col, order_free) { return Some(groups) }
             let mut positions: FastMap<TermId, usize> = FastMap::default();
             let mut groups: Vec<(TermId, i64)> = Vec::new();
             let mut held = self.reserve(0);

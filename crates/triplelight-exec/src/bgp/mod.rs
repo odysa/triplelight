@@ -193,6 +193,12 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     pub budget: Option<&'a super::MemoryBudget>,
 }
 
+/// The smallest step-0 window `Bgp::fold_parallel` cuts, in rows.
+#[cfg(not(test))]
+const PARALLEL_MIN_WINDOW: usize = 1 << 14;
+#[cfg(test)]
+const PARALLEL_MIN_WINDOW: usize = 1;
+
 /// Input rows between two interrupt checks inside a probe join (each row may extend into many).
 const CHECK_ROWS: usize = 64;
 
@@ -375,6 +381,101 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         flush(&mut buf, post, fold);
         true
+    }
+
+    /// `fold_stream_first` with its windows folded on all cores (#192 item 1): the first pattern's index range from the
+    /// one-row input `row` is cut into the same `STREAM_WINDOW`-row windows, read on this thread, and each batch of as
+    /// many windows as there are pool threads is filtered (`post`) and extended through the remaining steps in
+    /// parallel, each window into its own accumulator (`new_acc`, then `fold` per output morsel). Accumulators come back
+    /// in window order, so a caller that merges them in order sees the serial walk's rows in the serial walk's order,
+    /// window by window. `post` and `fold` must not reach the query context (it is not `Sync`). `None` where
+    /// `fold_stream_first` declines, so the caller takes the serial path.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn fold_parallel<A: Send>(&self, pats: &[[Slot; 3]], order: &[usize], row: &[TermId],
+                                         post: &(dyn Fn(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool) + Sync),
+                                         new_acc: &(dyn Fn() -> A + Sync), fold: &(dyn Fn(&mut A, &[TermId]) + Sync)) -> Option<Vec<A>>
+    where S: Sync {
+        let (&pi, rest) = order.split_first()?;
+        if self.w == 0 || row.len() != self.w { return None }
+        let pat = &pats[pi];
+        let vars: Vec<usize> = pat.iter().filter_map(|s| if let Slot::Var(v) = s { Some(*v) } else { None }).collect();
+        if vars.iter().enumerate().any(|(i, v)| vars[..i].contains(v)) { return None }
+        if pat.iter().any(|s| matches!(s, Slot::Const(None))) { return None }
+        let bound = self.bound_in_every_row(row);
+        if self.ranged(pat, |v| bound.contains(&v)).is_some() { return None }
+        let (perm, prefix, n) = probe_key(pat, row);
+        if n == 3 { return None }
+        let whole = self.count(perm, &prefix[..n]) as usize;
+        let mut b = bound.clone();
+        b.extend(vars.iter().copied());
+        let order3 = perm.order();
+        let batch_windows = rayon::current_num_threads().max(1);
+        // Windows small enough that each pool thread gets about four over the step's rows (`whole`), so the cores stay
+        // busy when the first step yields only a few `STREAM_WINDOW`s; never above `STREAM_WINDOW`, never below
+        // `PARALLEL_MIN_WINDOW` (smaller windows pay more per-window setup than they gain).
+        let rows_per_window = (whole / (4 * batch_windows)).clamp(PARALLEL_MIN_WINDOW.min(STREAM_WINDOW), STREAM_WINDOW);
+        let window = self.w * rows_per_window;
+        let run_window = |mut buf: Vec<TermId>| -> A {
+            let mut acc = new_acc();
+            let _held = self.hold(buf.capacity());
+            post(&mut buf, &bound, &b, true);
+            if !buf.is_empty() {
+                let mut p = |rows: &mut Vec<TermId>, before: &HashSet<usize>, after: &HashSet<usize>, first: bool| post(rows, before, after, first);
+                let mut f = |rows: &[TermId]| fold(&mut acc, rows);
+                self.fold_steps(pats, rest, &buf, &b, false, false, Some(whole), &mut p, &mut f);
+            }
+            acc
+        };
+        // The first step's own scan is the serial bulk (#192 q3 profile: block decode and window building on one
+        // thread), so it is split too: the step's key range under the prefix is cut at `split_keys` into ranges of the
+        // next key column, and each range is scanned, windowed and folded by one worker, its windows in order. Ranges
+        // come back in key order, so concatenating their windows gives the serial window sequence.
+        let splits = self.split_keys(perm, &prefix[..n], 4 * batch_windows);
+        let bounds: Vec<(TermId, Option<TermId>)> = std::iter::once(TermId(0)).chain(splits.iter().copied())
+            .zip(splits.iter().copied().map(Some).chain(std::iter::once(None))).collect();
+        let run_range = |&(lo, hi): &(TermId, Option<TermId>)| -> Vec<A> {
+            let mut accs = Vec::new();
+            let mut buf: Vec<TermId> = Vec::new();
+            'scan: for batch in self.snap.scan_from(perm, &prefix[..n], lo) {
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                #[allow(clippy::needless_range_loop)] // columnar batch: one row across several columns
+                for i in 0..batch.len() {
+                    if hi.is_some_and(|hi| batch.cols[n][i] >= hi) { break 'scan }
+                    push_extension(&mut buf, row, pat, &order3, n, |k| batch.cols[k][i]);
+                }
+                if buf.len() >= window { self.check(); accs.push(run_window(std::mem::take(&mut buf))) }
+            }
+            if !buf.is_empty() { accs.push(run_window(buf)) }
+            accs
+        };
+        let out: Vec<Vec<A>> = bounds.par_iter().map(run_range).collect();
+        Some(out.into_iter().flatten().collect())
+    }
+
+    /// Up to `k - 1` ascending values of key column `prefix.len()` of `perm` under `prefix` that cut its rows into about
+    /// `k` equal parts, for splitting one scan among workers. Taken evenly from the column's ID span (first and last key
+    /// found by `seek`), each snapped up to the next present key with `seek`, so a part may be uneven when IDs are not
+    /// evenly used; any answer is correct (an empty one means one part). A storage-side directory split
+    /// (`Snapshot::split_points`, #192) replaces this once it lands.
+    fn split_keys(&self, perm: Perm, prefix: &[TermId], k: usize) -> Vec<TermId> {
+        let seek = |t: TermId| self.seek(perm, prefix, t);
+        let Some(first) = seek(TermId(1)) else { return Vec::new() };
+        // The last key: the largest t with seek(t) present, by bisection over the ID space above `first`.
+        let (mut lo, mut hi) = (first.0, u64::MAX);
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if seek(TermId(mid)).is_some() { lo = mid } else { hi = mid }
+        }
+        let last = lo;
+        if k < 2 || last <= first.0 { return Vec::new() }
+        let step = (last - first.0) / k as u64;
+        let mut splits: Vec<TermId> = Vec::with_capacity(k - 1);
+        for i in 1..k as u64 {
+            if let Some(key) = seek(TermId(first.0 + i * step)) && key.0 <= last && splits.last().is_none_or(|&s| s < key) {
+                splits.push(key);
+            }
+        }
+        splits
     }
 
     /// `whole`: the row count the merge-density choice should see for this level, when its input arrives in windows of
