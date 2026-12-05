@@ -6,6 +6,8 @@
 pub(crate) mod view;
 /// `RDFIDX06`/`RDFQIX04` blocks, searchable in place (#143 round 2). `View`'s seek is for the encoded cache (#144).
 pub(crate) mod v6;
+/// Column-at-a-time bit unpacking for the full decode (#192 scan bandwidth).
+mod bits;
 use crate::model::TermId;
 use std::io::{self, ErrorKind};
 
