@@ -24,6 +24,9 @@ mod base_format;
 
 #[cfg(unix)]
 mod block_codec;
+/// Round 8 (#177) seek microbenchmark hooks (`bench` feature only).
+#[cfg(all(unix, feature = "bench"))]
+pub use block_codec::v6::bench as v6_bench;
 
 #[cfg(unix)]
 mod term_block_codec;

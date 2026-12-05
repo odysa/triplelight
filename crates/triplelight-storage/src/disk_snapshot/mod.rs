@@ -732,6 +732,13 @@ impl Snapshot for DiskSnapshot {
         let kept = match perm { Perm::Spo | Perm::Sop => Perm::Spo, Perm::Pso | Perm::Pos => Perm::Pso, Perm::Osp | Perm::Ops => Perm::Osp };
         self.index(kept).first_keys()
     }
+    /// A kept order counts the runs straight from its blocks; a derived order counts a scan (the default).
+    fn group_run_lengths(&self, perm: Perm, prefix: &[TermId], out: &mut dyn FnMut(TermId, u64)) -> Result<(), StorageError> {
+        match self.kept(perm) {
+            Some(index) => index.group_run_lengths(prefix, out),
+            None => triplelight_core::storage::group_run_lengths_by_scan(self, perm, prefix, out),
+        }
+    }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { super::derived_order::count(self, perm, prefix) }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
         super::derived_order::seek(self, perm, prefix, target)

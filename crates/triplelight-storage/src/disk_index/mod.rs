@@ -785,6 +785,35 @@ where
             }
         }
     }
+    /// Grouped run lengths (#192 `group_advisors`): for each distinct value `v` of column `prefix.len()` among the rows
+    /// that start with `prefix`, in ascending order, calls `out(v, n)` with the number of such rows. Rows are unique and
+    /// sorted, so for one triple pattern this is both `COUNT(*)` and `COUNT(DISTINCT` the remaining column`)` per `v`.
+    /// Cached encoded blocks are walked in packed space (no decode of the other columns).
+    pub fn group_run_lengths(&self, prefix: &[TermId], mut out: impl FnMut(TermId, u64)) -> io::Result<()> {
+        let c = prefix.len();
+        if c >= N { return Err(io::Error::new(ErrorKind::InvalidInput, "group column past the index rows")) }
+        let range = self.range(prefix)?;
+        let mut open: Option<(TermId, u64)> = None;
+        let mut push = |v: TermId, n: u64| match &mut open {
+            Some((cur, count)) if *cur == v => *count += n,
+            _ => { if let Some((cur, count)) = open.replace((v, n)) { out(cur, count) } }
+        };
+        let mut i = range.start;
+        while i < range.end {
+            let block = i / BLOCK_ROWS;
+            let (from, to) = ((i % BLOCK_ROWS) as usize, (range.end - block * BLOCK_ROWS).min(BLOCK_ROWS) as usize);
+            match self.block_ref(block)? {
+                BlockRef::Rows(rows) => for r in rows.get(from..to).ok_or_else(|| invalid("index block shorter than its directory"))? { push(r[c], 1) },
+                BlockRef::Encoded(e) => {
+                    if to > e.layout.rows() { return Err(invalid("index block shorter than its directory")) }
+                    e.layout.view(&e.bytes).column_runs(c, from, to, &mut push);
+                }
+            }
+            i = block * BLOCK_ROWS + to as u64;
+        }
+        if let Some((cur, count)) = open { out(cur, count) }
+        Ok(())
+    }
     /// Read a full-scan block without populating the shared query cache.
     pub fn block_slice_uncached(&self, start: u64, end: u64) -> io::Result<Vec<[TermId; N]>> {
         if start >= end || end > self.rows { return Err(invalid("invalid block slice")); }
@@ -1219,6 +1248,19 @@ mod tests {
                 let mut next = r[..k].to_vec();
                 next[k - 1] = TermId(next[k - 1].0 + 1);
                 keys.push(next);
+            }
+        }
+        // Grouped run lengths (#192): the encoded walk, the decoded walk and a row-by-row count agree, across blocks.
+        for key in keys.iter().filter(|k| k.len() < 3) {
+            let mut want: Vec<(TermId, u64)> = Vec::new();
+            for i in plain.range(key).unwrap() {
+                let v = plain.get(i).unwrap()[key.len()];
+                match want.last_mut() { Some((x, n)) if *x == v => *n += 1, _ => want.push((v, 1)) }
+            }
+            for index in [&enc, &plain] {
+                let mut got = Vec::new();
+                index.group_run_lengths(key, |v, n| got.push((v, n))).unwrap();
+                assert_eq!(got, want, "runs {key:?}");
             }
         }
         let (mut ce, mut cp) = (enc.cursor(), plain.cursor());

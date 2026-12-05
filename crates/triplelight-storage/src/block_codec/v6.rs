@@ -199,6 +199,32 @@ impl<'a, const N: usize> View<'a, N> {
         for c in 1..N { for (k, r) in dst.iter_mut().enumerate() { r[c] = TermId(self.other(c, from + k)) } }
     }
 
+    /// Runs of equal values of column `c` over rows `from..to`, in order: `f(value, rows in the run)`. Packed values
+    /// compare equal exactly when the values do (base and rotation are per column), so neighbours are compared in
+    /// packed space and only each run's first value is decoded. Column 0 under a run table is read from it.
+    pub(crate) fn column_runs(&self, c: usize, from: usize, to: usize, f: &mut impl FnMut(TermId, u64)) {
+        debug_assert!(c < N && from <= to && to <= self.rows);
+        if from == to { return }
+        if c == 0 && let Some((vals, starts, n)) = &self.runs {
+            let mut j = first_false(0, *n, |m| self.run_start(starts, m + 1, *n) <= from);
+            let mut i = from;
+            while i < to {
+                let end = self.run_start(starts, j + 1, *n).min(to);
+                f(TermId(vals.get(self.bytes, j)), (end - i) as u64);
+                i = end;
+                j += 1;
+            }
+            return;
+        }
+        let col = &self.cols[c];
+        let (mut start, mut prev) = (from, col.raw(self.bytes, from));
+        for i in from + 1..to {
+            let v = col.raw(self.bytes, i);
+            if v != prev { f(TermId(col.get(self.bytes, start)), (i - start) as u64); start = i; prev = v }
+        }
+        f(TermId(col.get(self.bytes, start)), (to - start) as u64);
+    }
+
     /// Row `i`.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn row(&self, i: usize) -> [TermId; N] {
@@ -336,6 +362,52 @@ pub(crate) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     Ok(if runs.len() < for_all.len() { runs } else { for_all })
 }
 
+
+/// Round 8 (#177) microbenchmark hooks: a v6 block encoded as the store writes it, searched by today's column-by-column
+/// `lower_bound` and by the whole-prefix search it replaced (kept here verbatim, for the paired timing only).
+#[cfg(feature = "bench")]
+pub mod bench {
+    use super::*;
+    pub struct Block3 { bytes: Vec<u8>, layout: Layout<3> }
+    impl Block3 {
+        pub fn encode(rows: &[[TermId; 3]]) -> io::Result<Self> {
+            let bytes = encode(rows, true)?;
+            let layout = Layout::<3>::parse(&bytes, rows.len())?;
+            Ok(Block3 { bytes, layout })
+        }
+        pub fn bytes_len(&self) -> usize { self.bytes.len() }
+        pub fn seek_new(&self, key: &[TermId]) -> usize { self.layout.view(&self.bytes).lower_bound(key) }
+        pub fn seek_old(&self, key: &[TermId]) -> usize {
+            let v = self.layout.view(&self.bytes);
+            if key.is_empty() { return 0 }
+            let less_from = |i: usize, from: usize| -> bool {
+                for (c, k) in key.iter().enumerate().skip(from) {
+                    let x = v.other(c, i);
+                    if x != k.0 { return x < k.0 }
+                }
+                false
+            };
+            let (lo, hi) = match &v.runs {
+                None => (0, v.rows),
+                Some((vals, starts, n)) => {
+                    let (mut lo, mut hi) = (0usize, *n);
+                    while lo < hi { let m = (lo + hi) / 2; if vals.get(v.bytes, m) < key[0].0 { lo = m + 1 } else { hi = m } }
+                    let start = v.run_start(starts, lo, *n);
+                    if lo == *n || vals.get(v.bytes, lo) > key[0].0 || key.len() == 1 { return start }
+                    (start, v.run_start(starts, lo + 1, *n))
+                }
+            };
+            let from = if v.runs.is_some() { 1 } else { 0 };
+            let (mut lo, mut hi) = (lo, hi);
+            while lo < hi {
+                let m = (lo + hi) / 2;
+                let less = if from == 0 { less_from(m, 0) } else { less_from(m, 1) };
+                if less { lo = m + 1 } else { hi = m }
+            }
+            lo
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

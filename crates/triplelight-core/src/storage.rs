@@ -58,6 +58,23 @@ pub fn first_keys_by_scan(snap: &(impl Snapshot + ?Sized), perm: Perm) -> Result
     Ok(keys)
 }
 
+/// `Snapshot::group_run_lengths` by counting a scan: for views that override it only in some states.
+pub fn group_run_lengths_by_scan(snap: &(impl Snapshot + ?Sized), perm: Perm, prefix: &[TermId], out: &mut dyn FnMut(TermId, u64)) -> Result<(), StorageError> {
+    let k = prefix.len();
+    if k >= 3 { return Err(StorageError::new(std::io::ErrorKind::InvalidInput, "group column past the key")) }
+    let mut open: Option<(TermId, u64)> = None;
+    for batch in snap.scan(perm, prefix) {
+        for &v in &batch?.cols[k] {
+            match &mut open {
+                Some((cur, n)) if *cur == v => *n += 1,
+                _ => if let Some((cur, n)) = open.replace((v, 1)) { out(cur, n) },
+            }
+        }
+    }
+    if let Some((cur, n)) = open { out(cur, n) }
+    Ok(())
+}
+
 /// `Snapshot::scan_from` by a full prefix scan that skips the rows below `from`.
 pub fn scan_from_by_scan<'a>(snap: &'a (impl Snapshot + ?Sized), perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
     let k = prefix.len();
@@ -115,6 +132,14 @@ pub trait Snapshot: Dictionary + Send + Sync {
         from: TermId,
     ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         scan_from_by_scan(self, perm, prefix, from)
+    }
+    /// Grouped run lengths of `perm` under `prefix` (#192): for each distinct value `v` of key column `prefix.len()`
+    /// (< 3) among the matching rows, ascending, `out(v, n)` with the number of rows. Rows are unique, so for one
+    /// triple pattern `n` is both `COUNT(*)` and `COUNT(DISTINCT` the remaining column`)` per `v`. The default counts a
+    /// scan; disk bases count straight from their blocks, and an overlay that does not touch the prefix's predicate
+    /// may delegate to its base.
+    fn group_run_lengths(&self, perm: Perm, prefix: &[TermId], out: &mut dyn FnMut(TermId, u64)) -> Result<(), StorageError> {
+        group_run_lengths_by_scan(self, perm, prefix, out)
     }
     /// Exact number of triples matching the prefix (from block index / aggregated counts, no full scan).
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError>;
