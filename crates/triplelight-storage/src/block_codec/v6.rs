@@ -51,17 +51,6 @@ impl Col {
         } >> shift;
         (v as u64) & (u64::MAX >> (64 - self.width))
     }
-    /// The first row in `lo..hi` whose value is `>= k` (`> k` when `upper`), for a column sorted over that range. A
-    /// column that is not tag-rotated compares packed values with `k - base`, so a probe is one load, shift and mask.
-    #[inline(always)]
-    fn bound(&self, bytes: &[u8], lo: usize, hi: usize, k: u64, upper: bool) -> usize {
-        if self.rotated { return first_false(lo, hi, |i| { let v = self.get(bytes, i); v < k || (upper && v == k) }) }
-        if k < self.base { return lo }
-        let kp = k - self.base;
-        let mask = if self.width == 0 { 0 } else { u64::MAX >> (64 - self.width) };
-        if kp > mask { return hi }
-        if upper { first_false(lo, hi, |i| self.raw(bytes, i) <= kp) } else { first_false(lo, hi, |i| self.raw(bytes, i) < kp) }
-    }
     #[inline(always)]
     fn get(&self, bytes: &[u8], i: usize) -> u64 {
         let v = self.base.wrapping_add(self.raw(bytes, i));
@@ -242,30 +231,36 @@ impl<'a, const N: usize> View<'a, N> {
 
     #[cfg_attr(not(test), allow(dead_code))]
     /// The first row whose first `key.len()` columns are `>= key` (`key.len() <= N`): `partition_point` over the
-    /// rows, by binary search on the encoded bytes. Column by column (#177, q9's in-block search): inside the rows
-    /// whose earlier key columns are equal, column `c` is sorted, so each column is one branch-free search, compared
-    /// in packed space (key minus the column's base) unless the column is tag-rotated.
+    /// rows, by binary search on the encoded bytes.
     pub(crate) fn lower_bound(&self, key: &[TermId]) -> usize {
         debug_assert!(key.len() <= N);
         if key.is_empty() { return 0 }
-        let (mut lo, mut hi, from) = match &self.runs {
-            None => (0, self.rows, 0),
+        let less_from = |i: usize, from: usize| -> bool {
+            for (c, k) in key.iter().enumerate().skip(from) {
+                let v = self.other(c, i);
+                if v != k.0 { return v < k.0 }
+            }
+            false
+        };
+        let (lo, hi) = match &self.runs {
+            None => (0, self.rows),
             Some((vals, starts, n)) => {
-                let r = first_false(0, *n, |m| vals.get(self.bytes, m) < key[0].0);
-                let start = self.run_start(starts, r, *n);
-                if r == *n || vals.get(self.bytes, r) > key[0].0 || key.len() == 1 { return start }
-                (start, self.run_start(starts, r + 1, *n), 1)
+                let (mut lo, mut hi) = (0usize, *n);
+                while lo < hi { let m = (lo + hi) / 2; if vals.get(self.bytes, m) < key[0].0 { lo = m + 1 } else { hi = m } }
+                let start = self.run_start(starts, lo, *n);
+                if lo == *n || vals.get(self.bytes, lo) > key[0].0 || key.len() == 1 { return start }
+                (start, self.run_start(starts, lo + 1, *n))
             }
         };
-        for (c, k) in key.iter().enumerate().skip(from) {
-            let col = &self.cols[c];
-            let a = col.bound(self.bytes, lo, hi, k.0, false);
-            if c + 1 == key.len() || a == hi || col.get(self.bytes, a) != k.0 { return a }
-            (lo, hi) = (a, col.bound(self.bytes, a, hi, k.0, true));
+        let from = if self.runs.is_some() { 1 } else { 0 };
+        let (mut lo, mut hi) = (lo, hi);
+        while lo < hi {
+            let m = (lo + hi) / 2;
+            let less = if from == 0 { less_from(m, 0) } else { less_from(m, 1) };
+            if less { lo = m + 1 } else { hi = m }
         }
         lo
     }
-
 
     /// Every row, fully checked: IDs nonzero and in range, rows strictly increasing, run starts well formed, padding
     /// zero.
