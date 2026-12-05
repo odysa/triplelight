@@ -157,26 +157,29 @@ impl<'a, const N: usize> View<'a, N> {
     /// whole block first). The block was fully checked when it was cached, so this only reads (`to <= rows`).
     pub(crate) fn rows_into(&self, from: usize, to: usize, out: &mut Vec<[TermId; N]>) {
         debug_assert!(from <= to && to <= self.rows);
-        let base = out.len();
-        out.resize(base + (to - from), [TermId(0); N]);
-        let dst = &mut out[base..];
+        if from == to { return }
+        // Column at a time (#192 scan bandwidth), as `decode`: each column's first `to` values unpacked once into a
+        // stack array (a block has at most 256 rows, so unpacking from row 0 costs little), then rows `from..to`
+        // emitted. The block was checked when it was cached, so unpacking cannot fail here.
+        let mut c = [[0u64; MAX_ROWS]; N];
         match &self.runs {
-            None => for (k, r) in dst.iter_mut().enumerate() { r[0] = TermId(self.other(0, from + k)) },
+            None => { let r = self.cols[0].unpack(self.bytes, to, &mut c[0]); debug_assert!(r.is_ok()) }
             Some((vals, starts, n)) => {
-                // The run holding row `from`, then forward run by run.
-                let (mut lo, mut hi) = (0usize, *n);
-                while hi - lo > 1 { let m = (lo + hi) / 2; if self.run_start(starts, m, *n) <= from { lo = m } else { hi = m } }
-                let (mut j, mut i) = (lo, from);
-                while i < to {
-                    let end = self.run_start(starts, j + 1, *n).min(to);
-                    let v = TermId(vals.get(self.bytes, j));
-                    for r in &mut dst[i - from..end - from] { r[0] = v }
-                    i = end;
-                    j += 1;
+                let n = *n;
+                let (mut v, mut st) = ([0u64; MAX_ROWS], [0u64; MAX_ROWS]);
+                let (a, b) = (vals.unpack(self.bytes, n, &mut v), starts.unpack(self.bytes, n, &mut st));
+                debug_assert!(a.is_ok() && b.is_ok());
+                for j in 0..n {
+                    let (s, e) = ((st[j] as usize).min(to), if j + 1 < n { (st[j + 1] as usize).min(to) } else { to });
+                    if s < e { c[0][s..e].fill(v[j]) }
                 }
             }
         }
-        for c in 1..N { for (k, r) in dst.iter_mut().enumerate() { r[c] = TermId(self.other(c, from + k)) } }
+        for (k, col) in c.iter_mut().enumerate().skip(1) {
+            let r = self.cols[k].unpack(self.bytes, to, col);
+            debug_assert!(r.is_ok());
+        }
+        out.extend((from..to).map(|i| std::array::from_fn(|k| TermId(c[k][i]))));
     }
 
     /// Row `i`.
