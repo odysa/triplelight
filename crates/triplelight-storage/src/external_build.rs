@@ -89,6 +89,8 @@ pub fn set_build_budget_mb(mb: usize) -> io::Result<()> {
 pub fn force_external_build() {
     FORCE_EXTERNAL.store(true, Ordering::Relaxed);
 }
+/// Memory the parallel parse uses outside its shards' sorters and maps, held back from the build budget.
+const PARSE_OVERHEAD: usize = 96 * 1_048_576;
 fn budget_mb() -> usize {
     let n = BUILD_BUDGET_MB.load(Ordering::Relaxed);
     if n != 0 {
@@ -700,7 +702,10 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     let shards = workers.clamp(1, 8).min((budget / minimum).max(1));
     if shards == 1 { return from_nt(dir, Some(path)); }
     // One shard's share of the budget: its term sorter first (as before), then its term map.
-    let share = budget / shards;
+    // The shards' sorters and maps take the whole share, and the parse's other memory (read and write buffers, thread stacks, the
+    // binary) comes on top: about 96 MiB over a 1 GiB cap with 8 shards. Take that allowance out of the cap first, so the footprint
+    // stays near the cap rather than over it. At most a quarter of a small cap is held back.
+    let share = (budget - PARSE_OVERHEAD.min(budget / 4)) / shards;
     let worker_budget = share.min(MEMORY);
     let dedup = match dedup {
         Dedup::Off => None,
