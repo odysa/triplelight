@@ -46,6 +46,7 @@ pub mod wide_tables;
 mod packed_ids;
 mod named;
 mod overlay_charge;
+pub mod views;
 #[cfg(unix)]
 pub(crate) mod text_postings;
 pub use named::{GraphStateError, NamedGraph};
