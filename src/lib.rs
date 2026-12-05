@@ -110,6 +110,9 @@ pub mod store {
     }
 }
 
+/// Declared count views: the registry, the builder and view storage wired together as the store's view builder.
+#[cfg(unix)]
+pub mod count_views;
 pub mod extension;
 #[cfg(unix)]
 pub mod embedded;

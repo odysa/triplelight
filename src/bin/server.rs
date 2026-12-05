@@ -64,6 +64,23 @@ fn sweep_stale_spills() {
     }
 }
 
+/// `--count-view=<id>=<file.rq>` (repeatable): a declared count view (#192), registered from the query in the file.
+/// None without any. A declaration that does not parse or register stops the server, naming it.
+#[cfg(unix)]
+fn declared_views(args: &[String]) -> Option<std::sync::Arc<triplelight::count_views::DeclaredViews>> {
+    let mut registry = triplelight::sparql::count_view::CountViewRegistry::default();
+    let mut any = false;
+    for spec in args.iter().filter_map(|a| a.strip_prefix("--count-view=")) {
+        let fail = |why: String| -> ! { eprintln!("--count-view={spec}: {why}"); std::process::exit(2) };
+        let (id, file) = spec.split_once('=').unwrap_or_else(|| fail("expected <id>=<file.rq>".into()));
+        let query = std::fs::read_to_string(file).unwrap_or_else(|e| fail(format!("cannot read {file}: {e}")));
+        registry.register(id, &query).unwrap_or_else(|e| fail(e));
+        any = true;
+    }
+    // The server's default graph is the store's own default graph, never the union of its named graphs.
+    any.then(|| triplelight::count_views::DeclaredViews::new(registry, false))
+}
+
 fn query_memory(args: &[String]) -> Option<u64> {
     let v = args.iter().find_map(|a| a.strip_prefix("--query-memory-mb="))?;
     match v.parse::<u64>() {
@@ -286,6 +303,18 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
         triplelight::store::Store::open(&args[2], init.as_deref(), workers)
     }.expect("open store");
     eprintln!("opened {} in {:.2}s ({} pending changes replayed)", args[2], t.elapsed().as_secs_f64(), store.snapshot().delta_len());
+    // Declared count views: compaction builds them for every new base; `--build-views` also builds them for the current
+    // base now, an explicit administrator build (never implied by a query or a plain start).
+    #[cfg(unix)]
+    if let Some(views) = declared_views(args) {
+        store.set_view_builder(Some(views));
+        if args.iter().any(|a| a == "--build-views") {
+            if args.iter().any(|a| a == "--read-only") { eprintln!("--build-views writes views: not with --read-only"); std::process::exit(2) }
+            let t = Instant::now();
+            store.build_views();
+            eprintln!("count views built for the current base in {:.2}s", t.elapsed().as_secs_f64());
+        }
+    }
     // Statistics describe the base; they plan while the pending changes stay small (`statistics_cover`, #111), and
     // compaction rebuilds them.
     let stats: std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>> = std::sync::RwLock::new(None);
