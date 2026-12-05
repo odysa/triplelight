@@ -146,6 +146,8 @@ pub struct Overlay {
     named: Arc<named::Catalog>,
     /// `Snapshot::object_memo` for this overlay's own contents (an overlay never changes once published).
     object_memo: triplelight_core::storage::ObjectMemo,
+    /// The store's base generation this overlay sits on (0 outside a store).
+    generation: u64,
 }
 
 impl Overlay {
@@ -511,9 +513,9 @@ pub struct Store {
     generation: Mutex<u64>,
     /// The fences CURRENT carries (see the module docs and `parse_current`).
     fences: Mutex<Fences>,
-    /// What readers see: everything durable, with the base generation it sits on (published together, so a reader
-    /// never takes the `generation` lock, which compaction holds for its whole run).
-    current: RwLock<(u64, Arc<Overlay>)>,
+    /// What readers see: everything durable. The overlay carries its base generation, so a reader gets both from it
+    /// without the `generation` lock, which compaction holds for its whole run.
+    current: RwLock<Arc<Overlay>>,
     /// Accepted change sets, possibly not yet durable (group commit).
     pending: Mutex<Pending>,
     /// Signalled whenever a record joins `pending` (the adaptive gather in `lead_flush`).
@@ -588,7 +590,7 @@ impl Store {
             if (name.starts_with("base-") && name != format!("base-{generation}")) || name.starts_with("views-staging-") { std::fs::remove_dir_all(dir.join(&name))?; }
         }
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
-        let mut overlay = Overlay::from_dataset_base(base, named);
+        let mut overlay = Overlay::from_dataset_base(base, named).at_generation(generation);
         let wal_path = dir.join("wal.log");
         let (records, valid_len) = read_wal(&wal_path)?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
@@ -604,7 +606,7 @@ impl Store {
         text_postings::sweep(&dir, generation);
         Ok(Store {
             dir, format, generation: Mutex::new(generation), fences: Mutex::new(fences),
-            current: RwLock::new((generation, overlay.clone())),
+            current: RwLock::new(overlay.clone()),
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
             wal: Mutex::new(Wal { file: wal, last_batch: 0, last_sync: std::time::Duration::ZERO }),
@@ -645,7 +647,7 @@ impl Store {
         let (generation, fences) = parse_current(&std::fs::read_to_string(dir.join("CURRENT"))?)?
             .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt CURRENT"))?;
         let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
-        let mut overlay = Overlay::from_dataset_base(base, named);
+        let mut overlay = Overlay::from_dataset_base(base, named).at_generation(generation);
         let wal_path = dir.join("wal.log");
         // Damage before a valid batch is `InvalidData` here as for a writer, and nothing is truncated: a bad final batch is a torn tail that only a
         // writer cuts off, so this open ignores it and leaves the file as it is.
@@ -659,7 +661,7 @@ impl Store {
         READ_ONLY_ROOTS.lock().unwrap().push(std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone()));      // registered only once the open succeeded: the Store's Drop removes it
         Ok(Store {
             dir, format, generation: Mutex::new(generation), fences: Mutex::new(fences),
-            current: RwLock::new((generation, overlay.clone())),
+            current: RwLock::new(overlay.clone()),
             pending: Mutex::new(Pending { latest: overlay, buf: String::new(), seq: 0, records: 0, leading: false }),
             enqueued: std::sync::Condvar::new(),
             wal: Mutex::new(Wal { file: wal, last_batch: 0, last_sync: std::time::Duration::ZERO }),
@@ -678,13 +680,13 @@ impl Store {
     }
 
     /// The current read snapshot.
-    pub fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().1.clone() }
+    pub fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().clone() }
 
     /// The active base generation and a snapshot of it, read consistently (published together) and without waiting
     /// for a compaction or a view build in progress.
     pub fn generation_snapshot(&self) -> (u64, Arc<Overlay>) {
-        let current = self.current.read().unwrap();
-        (current.0, current.1.clone())
+        let snapshot = self.snapshot();
+        (snapshot.base_generation(), snapshot)
     }
 
     /// Runs `f` on the database directory only while `generation` is still the active base, holding the generation
@@ -865,7 +867,7 @@ impl Store {
         };
         self.build_views_for(&new_dir, &new_dir.join("views"), &base);
         let fences = *self.fences.lock().unwrap();
-        let mut fresh = Overlay::from_dataset_base(base, named);
+        let mut fresh = Overlay::from_dataset_base(base, named).at_generation(next);
         if cur.has_named_graphs() && !into_base {
             // Bases do not hold named graphs yet, so they move into the new WAL as its first record. That WAL is
             // durable before CURRENT switches; a crash before the rename leaves the old WAL, whose full history
@@ -905,7 +907,7 @@ impl Store {
         }
         let fresh = Arc::new(fresh);
         p.latest = fresh.clone();
-        *self.current.write().unwrap() = (next, fresh);
+        *self.current.write().unwrap() = fresh;
         *generation = next;
         #[cfg(unix)]
         text_postings::sweep(&self.dir, next);
@@ -1021,7 +1023,11 @@ fn default_changes(changes: &[(Change, Triple)]) -> Vec<DatasetChange> {
 impl Overlay {
     /// A read snapshot over `base` with no pending changes: the starting point of an in-memory, non-durable store
     /// (used by the WebAssembly build, which has no file system).
-    pub fn from_base(base: Arc<dyn Snapshot>) -> Overlay { Overlay { base, delta: Arc::new(Delta::default()), named: Default::default(), object_memo: Default::default() } }
+    /// This overlay as the store's view of base `generation`; overlays derived from it keep it.
+    pub(crate) fn at_generation(mut self, generation: u64) -> Overlay { self.generation = generation; self }
+    /// The store's base generation this overlay sits on (0 outside a store).
+    pub fn base_generation(&self) -> u64 { self.generation }
+    pub fn from_base(base: Arc<dyn Snapshot>) -> Overlay { Overlay { base, delta: Arc::new(Delta::default()), named: Default::default(), object_memo: Default::default(), generation: 0 } }
 
     /// This snapshot with `changes` applied, in memory and without a WAL, plus the number of triples that actually
     /// changed.
