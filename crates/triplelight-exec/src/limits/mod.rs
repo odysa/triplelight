@@ -66,10 +66,13 @@ pub struct MemoryBudget {
     spill_rows: Option<usize>,
     /// The process-wide claim (`in_process`): grown and shrunk with `used`.
     process: Option<std::sync::Mutex<triplelight_core::memory::Reservation>>,
-    /// The process limit in bytes (`in_process`), for the resident check (`with_resident_probe`).
+    /// The process limit in bytes and the process budget itself (`in_process`), for the resident check
+    /// (`with_resident_probe`), which asks the caches to give back what a refusal is short of.
     process_limit: u64,
-    /// The process's resident anonymous bytes as the operating system counts them (`with_resident_probe`).
-    resident: Option<fn() -> Option<u64>>,
+    manager: Option<std::sync::Arc<triplelight_core::memory::MemoryManager>>,
+    /// The process's resident anonymous bytes as the operating system counts them, and an optional way to hand freed
+    /// pages back before a refusal (`with_resident_probe`).
+    resident: Option<(fn() -> Option<u64>, Option<fn()>)>,
 }
 
 /// A charge of `requested` bytes did not fit: `available` were left.
@@ -78,24 +81,39 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None, process_limit: 0, resident: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None, process_limit: 0, manager: None, resident: None }
     }
     /// Also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if this query's limit and the
     /// process budget (after the caches give back what they can) both have room.
     pub fn in_process(mut self, memory: &std::sync::Arc<triplelight_core::memory::MemoryManager>) -> Self {
         self.process = memory.try_reserve(triplelight_core::memory::Pool::Operator, 0).map(std::sync::Mutex::new);
         self.process_limit = memory.limit() as u64;
+        self.manager = Some(std::sync::Arc::clone(memory));
         self
     }
     /// With `in_process`, every charge also checks `resident` (the process's resident anonymous bytes) against the process
     /// limit (#192 option b, opt-in). Reservations count live bytes only; an allocator that keeps freed pages resident is
     /// outside them, so a capped process can be killed while every budget still has room. A charge whose bytes would take
-    /// the resident set past the limit is refused instead (spill, or `ResourceLimit` and HTTP 503).
-    pub fn with_resident_probe(mut self, resident: fn() -> Option<u64>) -> Self { self.resident = Some(resident); self }
+    /// the resident set past the limit is refused instead (spill, or `ResourceLimit` and HTTP 503). With `reclaim`, a
+    /// charge that does not fit first has the caches give back the shortfall and asks the allocator to return the pages
+    /// it kept, then reads the probe again, so only memory that is really in use refuses; that work falls on this path only.
+    pub fn with_resident_probe(mut self, resident: fn() -> Option<u64>, reclaim: Option<fn()>) -> Self {
+        self.resident = Some((resident, reclaim));
+        self
+    }
     /// Room under the process limit by the resident probe; `None` without one (or outside `in_process`).
     fn resident_room(&self) -> Option<u64> {
         if self.process.is_none() { return None }
-        Some(self.process_limit.saturating_sub(self.resident?()?))
+        Some(self.process_limit.saturating_sub(self.resident?.0()?))
+    }
+    /// Whether `bytes` fit under the resident probe, after one reclaim if they did not at first. `Err` carries the room.
+    fn fits_resident(&self, bytes: u64) -> Result<(), u64> {
+        let Some(room) = self.resident_room() else { return Ok(()) };
+        if bytes <= room { return Ok(()) }
+        let Some((_, Some(reclaim))) = self.resident else { return Err(room) };
+        if let Some(manager) = &self.manager { manager.evict((bytes - room) as usize); }
+        reclaim();
+        match self.resident_room() { Some(room) if bytes > room => Err(room), _ => Ok(()) }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -146,7 +164,7 @@ impl MemoryBudget {
             match self.used.compare_exchange_weak(cur, next, Relaxed, Relaxed) { Ok(_) => break, Err(c) => cur = c }
         }
         let Some(process) = &self.process else { return Ok(()) };
-        if let Some(room) = self.resident_room() && bytes > room {
+        if let Err(room) = self.fits_resident(bytes) {
             self.used.fetch_sub(bytes, Relaxed);
             return Err(OverBudget { requested: bytes, available: room });
         }
@@ -200,14 +218,26 @@ mod process_budget_tests {
     #[test]
     fn a_resident_probe_refuses_what_the_reservations_would_allow() {
         let memory = MemoryManager::new(10_000);
-        let budget = MemoryBudget::new(10_000).in_process(&memory).with_resident_probe(|| Some(9_000));
+        let budget = MemoryBudget::new(10_000).in_process(&memory).with_resident_probe(|| Some(9_000), None);
         assert_eq!(budget.available(), 1_000);
         assert!(budget.try_charge(1_000).is_ok());
         let refused = budget.try_charge(1_001).unwrap_err();
         assert_eq!((refused.requested, refused.available), (1_001, 1_000));
         assert_eq!(budget.used(), 0, "a refused charge leaves nothing held");
-        let unprobed = MemoryBudget::new(10_000).with_resident_probe(|| Some(9_000));
+        let unprobed = MemoryBudget::new(10_000).with_resident_probe(|| Some(9_000), None);
         assert!(unprobed.try_charge(5_000).is_ok(), "the probe applies only to a budget drawn from the process budget");
+    }
+
+    /// A charge refused by the resident probe reclaims once and is granted when the probe then shows room.
+    #[test]
+    fn a_resident_refusal_reclaims_once_before_refusing() {
+        use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+        static RESIDENT: AtomicU64 = AtomicU64::new(9_500);
+        let memory = MemoryManager::new(10_000);
+        let budget = MemoryBudget::new(10_000).in_process(&memory)
+            .with_resident_probe(|| Some(RESIDENT.load(Relaxed)), Some(|| RESIDENT.store(4_000, Relaxed)));
+        assert!(budget.try_charge(1_000).is_ok(), "the reclaim brought the resident set down to 4,000");
+        assert!(budget.try_charge(7_000).is_err(), "still over after the reclaim: refused");
     }
 
     /// A query budget drawing on the process budget (L3): a charge fits only if both have room, and every byte it

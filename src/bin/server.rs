@@ -70,22 +70,55 @@ fn sweep_stale_spills() {
 fn query_budget(memory: Option<u64>) -> MemoryBudget {
     let process = triplelight::storage::process_memory();
     let budget = MemoryBudget::spilling(memory.unwrap_or(process.limit() as u64)).in_process(&process);
-    if charge_resident() { budget.with_resident_probe(resident_anon_bytes) } else { budget }
+    match charge_resident() {
+        0 => budget,
+        1 => budget.with_resident_probe(resident::anon_bytes, None),
+        _ => budget.with_resident_probe(resident::anon_bytes, Some(resident::reclaim)),
+    }
 }
 
-/// `TRIPLELIGHT_CHARGE_RESIDENT=1` (#192 option b, opt-in): query charges also check the process's resident anonymous
-/// bytes against the process limit, so memory the allocator keeps after a free counts and a query is refused (503)
-/// before a capped process is killed. Read once.
-fn charge_resident() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_CHARGE_RESIDENT").is_ok_and(|v| v == "1"))
+/// `TRIPLELIGHT_CHARGE_RESIDENT` (#192 option b, opt-in, Linux; a no-op elsewhere): `1` makes query charges also check
+/// the process's resident anonymous bytes against the process limit, so memory the allocator keeps after a free
+/// counts and a query is refused (503) before a capped process is killed; `2` also asks mimalloc to return its kept
+/// pages once before refusing. Read once.
+fn charge_resident() -> u8 {
+    static MODE: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
+    *MODE.get_or_init(|| match std::env::var("TRIPLELIGHT_CHARGE_RESIDENT").as_deref() { Ok("1") => 1, Ok("2") => 2, _ => 0 })
 }
 
-/// The process's resident anonymous bytes: `RssAnon` in `/proc/self/status` (Linux); `None` elsewhere or unreadable.
-fn resident_anon_bytes() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let kib = status.lines().find_map(|l| l.strip_prefix("RssAnon:"))?.trim().strip_suffix("kB")?.trim().parse::<u64>().ok()?;
-    Some(kib * 1024)
+/// The process's resident anonymous bytes for the query budget's probe: `RssAnon` from `/proc/self/status`, reused for
+/// up to a millisecond so a charge rarely reads the file. `None` where there is no `/proc` (macOS: the probe is a no-op).
+mod resident {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    use std::time::{Duration, Instant};
+
+    static BYTES: AtomicU64 = AtomicU64::new(0);
+    static READ_AT_MICROS: AtomicU64 = AtomicU64::new(u64::MAX);
+    const REUSE: Duration = Duration::from_millis(1);
+
+    fn epoch() -> Instant { static E: std::sync::OnceLock<Instant> = std::sync::OnceLock::new(); *E.get_or_init(Instant::now) }
+
+    pub(super) fn anon_bytes() -> Option<u64> {
+        let now = epoch().elapsed().as_micros() as u64;
+        let at = READ_AT_MICROS.load(Relaxed);
+        if at != u64::MAX && now.saturating_sub(at) < REUSE.as_micros() as u64 { return Some(BYTES.load(Relaxed)) }
+        let status = std::fs::read_to_string("/proc/self/status").ok()?;
+        let kib = status.lines().find_map(|l| l.strip_prefix("RssAnon:"))?.trim().strip_suffix("kB")?.trim().parse::<u64>().ok()?;
+        BYTES.store(kib * 1024, Relaxed);
+        READ_AT_MICROS.store(now, Relaxed);
+        Some(kib * 1024)
+    }
+
+    /// Asks mimalloc (the Linux build's allocator) to return the pages it kept, and forgets the last reading.
+    pub(super) fn reclaim() {
+        #[cfg(target_os = "linux")]
+        {
+            unsafe extern "C" { fn mi_collect(force: bool); }
+            // SAFETY: mimalloc's documented API; the Linux binary links mimalloc as its global allocator.
+            unsafe { mi_collect(true) }
+        }
+        READ_AT_MICROS.store(u64::MAX, Relaxed);
+    }
 }
 
 fn query_memory(args: &[String]) -> Option<u64> {
