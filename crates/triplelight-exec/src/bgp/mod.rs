@@ -1169,7 +1169,7 @@ pub(crate) mod sorted_probe_tests {
     #[test]
     fn morsel_prefetch_keeps_per_row_and_next_leapfrog_prefixes() {
         let snap = Triples::new(&[]);
-        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
         let constant = |id| Slot::Const(Some(TermId(id)));
         let pattern = [Slot::Var(0), constant(100), Slot::Var(1)];
         let rows = [TermId(10), UNBOUND, UNBOUND, UNBOUND, TermId(20), UNBOUND];
