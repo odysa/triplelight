@@ -120,6 +120,12 @@ pub enum StatsOrigin {
 #[derive(Clone)]
 enum Backend { Disk(Arc<Store>), Memory(Arc<MemoryStore>) }
 struct MemoryStore { current: RwLock<Arc<Overlay>>, writer: Mutex<()> }
+impl MemoryStore {
+    /// The current read snapshot.
+    fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().clone() }
+    /// Makes `next` the read snapshot.
+    fn publish(&self, next: Arc<Overlay>) { *self.current.write().unwrap() = next; }
+}
 
 impl Database {
     /// Opens an existing database, or creates an empty database at `dir`.
@@ -153,7 +159,7 @@ impl Database {
     }
 
     fn snapshot(&self) -> Arc<Overlay> {
-        match &self.store { Backend::Disk(s) => s.snapshot(), Backend::Memory(s) => s.current.read().unwrap().clone() }
+        match &self.store { Backend::Disk(s) => s.snapshot(), Backend::Memory(s) => s.snapshot() }
     }
 
     /// Statistics for the current base from its persisted file, if one exists and verifies. `Ok(false)` means
@@ -180,13 +186,12 @@ impl Database {
                 let store = Arc::clone(store);
                 std::thread::spawn(move || {
                     let start = std::time::Instant::now();
-                    if let Ok(st) = Stats::from_scans(|| snap.scan_base_for_stats()) {
-                        let current = store.current.read().unwrap();
-                        if current.base_id() == snap.base_id() {
-                            let mut target = target.write().unwrap();
-                            *origin.lock().unwrap() = Some((snap.base_id(), StatsOrigin::Scanned { scan_ms: start.elapsed().as_secs_f64() * 1e3, persist_ms: None }));
-                            *target = Some((snap, Arc::new(st)));
-                        }
+                    if let Ok(st) = Stats::from_scans(|| snap.scan_base_for_stats())
+                        && store.snapshot().base_id() == snap.base_id()
+                    {
+                        let mut target = target.write().unwrap();
+                        *origin.lock().unwrap() = Some((snap.base_id(), StatsOrigin::Scanned { scan_ms: start.elapsed().as_secs_f64() * 1e3, persist_ms: None }));
+                        *target = Some((snap, Arc::new(st)));
                     }
                 });
             }
@@ -414,9 +419,9 @@ impl Database {
             Backend::Disk(store) => Ok(crate::store::store_update_with(store, sparql, compute)?),
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 let (next, _, count) = compute(&current, sparql)?;
-                if let Some(next) = next { *store.current.write().unwrap() = Arc::new(next); }
+                if let Some(next) = next { store.publish(Arc::new(next)); }
                 Ok(count)
             }
         }
@@ -441,7 +446,7 @@ impl Database {
         let open = || -> Result<_, DatabaseError> { Ok(std::io::BufReader::new(std::fs::File::open(path)?)) };
         if let Backend::Memory(store) = &self.store {
             let writer = store.writer.lock().unwrap();
-            let current = store.current.read().unwrap().clone();
+            let current = store.snapshot();
             if current.count(Perm::Spo, &[])? == 0 && !current.has_named_graphs() {
                 let mut scope = BlankScope::default();
                 let built = if ext == "nt" {
@@ -450,7 +455,7 @@ impl Database {
                     MemorySnapshot::try_from_triples(crate::turtle::read_turtle(open()?).map(|t| t.map(|t| scope.rewrite(t))))
                 }.map_err(read_error)?;
                 let count = built.count(Perm::Spo, &[])?;
-                *store.current.write().unwrap() = Arc::new(Overlay::from_base(Arc::new(built)));
+                store.publish(Arc::new(Overlay::from_base(Arc::new(built))));
                 drop(writer);
                 self.refresh_stats();
                 return Ok(count as usize);
@@ -469,18 +474,18 @@ impl Database {
             }
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 if current.count(Perm::Spo, &[])? == 0 && !current.has_named_graphs() {
                     let base = MemorySnapshot::from_triples(triples);
                     let count = base.count(Perm::Spo, &[])?;
-                    *store.current.write().unwrap() = Arc::new(Overlay::from_base(Arc::new(base)));
+                    store.publish(Arc::new(Overlay::from_base(Arc::new(base))));
                     drop(_writer);
                     self.refresh_stats();
                     Ok(count as usize)
                 } else {
                     let changes: Vec<_> = triples.into_iter().map(|t| (Change::Insert, t)).collect();
                     let (next, count) = current.with_changes(&changes)?;
-                    *store.current.write().unwrap() = Arc::new(next);
+                    store.publish(Arc::new(next));
                     Ok(count)
                 }
             }
@@ -500,9 +505,9 @@ impl Database {
             Backend::Disk(store) => Ok(store.commit_dataset(&changes).map_err(crate::store::storage_error)?),
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 let (next, count) = current.with_dataset_changes(&changes)?;
-                *store.current.write().unwrap() = Arc::new(next);
+                store.publish(Arc::new(next));
                 Ok(count)
             }
         }
@@ -514,7 +519,7 @@ impl Database {
             Backend::Disk(store) => store.compact()?,
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 let mut triples = Vec::new();
                 for batch in current.scan(Perm::Spo, &[]) {
                     let batch = batch?;
@@ -531,7 +536,7 @@ impl Database {
                 let mut fresh = Overlay::from_base(Arc::new(base));
                 // Named graphs carry over, re-interned into the new base's dictionary.
                 if current.has_named_graphs() { fresh = fresh.with_dataset_changes(&current.named_graph_changes()?)?.0 }
-                *store.current.write().unwrap() = Arc::new(fresh);
+                store.publish(Arc::new(fresh));
             }
         }
         self.refresh_stats(); Ok(())

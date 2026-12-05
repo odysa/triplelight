@@ -162,6 +162,26 @@ static VIEW_BUILDS_FAILED: AtomicU64 = AtomicU64::new(0);
 /// View builds that failed (compaction or explicit), process-wide: their bases serve without those views.
 pub fn view_builds_failed() -> u64 { VIEW_BUILDS_FAILED.load(Ordering::Relaxed) }
 
+/// Why `Store::load_view` did not load a view: the query then takes the base plan, reporting the reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ViewRefusal {
+    /// The memory budget cannot hold the view's bytes now (caches already gave back what they could).
+    MemoryBudget { requested: usize, available: usize },
+    /// The view is missing, corrupt, built for another base, or its base cannot be read.
+    Unavailable(String),
+}
+
+impl std::fmt::Display for ViewRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ViewRefusal::MemoryBudget { requested, available } => {
+                write!(f, "view metadata over the memory budget ({requested} bytes, {available} available)")
+            }
+            ViewRefusal::Unavailable(why) => write!(f, "view unavailable: {why}"),
+        }
+    }
+}
+
 /// A view loaded for one base generation: its manifest, with its rows verified once, held in the memory budget.
 /// An explicit rebuild of the same generation can replace the rows file on disk, so a holder may rely on its
 /// manifest's scalars only; a keyed read of rows must check them against this manifest (`verify_rows`, or the
@@ -233,24 +253,24 @@ impl super::Store {
 
     /// The stored view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), verified once
     /// per base (manifest against the base's identity, then every row) and cached; `Err` says why it cannot be used.
-    pub fn load_view(&self, generation: u64, id: &str) -> Result<Arc<LoadedView>, String> {
+    pub fn load_view(&self, generation: u64, id: &str) -> Result<Arc<LoadedView>, ViewRefusal> {
         self.load_view_in(&crate::process_memory(), generation, id)
     }
 
     /// `load_view` against `memory`: the view's bytes are a fallible Resident reservation (caches give back first), so
     /// a view the budget cannot hold is refused, never held over the limit.
-    fn load_view_in(&self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str) -> Result<Arc<LoadedView>, String> {
+    fn load_view_in(&self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str) -> Result<Arc<LoadedView>, ViewRefusal> {
         let mut loaded = self.views.loaded.lock().unwrap_or_else(|e| e.into_inner());
         loaded.retain(|(g, _), _| *g == generation);
         if let Some(view) = loaded.get(&(generation, id.to_string())) { return Ok(Arc::clone(view)) }
         let base_dir = self.dir.join(format!("base-{generation}"));
-        let identity = base_identity(&base_dir).map_err(|e| format!("base identity unreadable: {e}"))?;
+        let identity = base_identity(&base_dir).map_err(|e| ViewRefusal::Unavailable(format!("base identity unreadable: {e}")))?;
         let dir = base_dir.join("views").join(id);
-        let manifest = ViewManifest::open(&dir, &identity)?;
-        manifest.verify_rows(&dir)?;
+        let manifest = ViewManifest::open(&dir, &identity).map_err(ViewRefusal::Unavailable)?;
+        manifest.verify_rows(&dir).map_err(ViewRefusal::Unavailable)?;
         let bytes = std::mem::size_of::<LoadedView>() + manifest.predicates.len() * 8 + manifest.entailment.len() + manifest.dataset.len();
         let resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes)
-            .map_err(|need| format!("view metadata over the memory budget ({} bytes, {} available)", need.requested, need.available))?;
+            .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
         let view = Arc::new(LoadedView { manifest, _resident: resident });
         loaded.insert((generation, id.to_string()), Arc::clone(&view));
         Ok(view)
@@ -341,7 +361,7 @@ mod tests {
         let (generation, _) = store.generation_snapshot();
         let tiny = crate::memory_manager::MemoryManager::new(8);
         let refused = store.load_view_in(&tiny, generation, "v").err().expect("over budget");
-        assert!(refused.contains("over the memory budget"), "{refused}");
+        assert!(matches!(refused, super::ViewRefusal::MemoryBudget { .. }), "{refused}");
         assert_eq!(tiny.total(), 0, "a refused load holds nothing, and caches nothing");
         let view = store.load_view(generation, "v").unwrap();
         assert_eq!((view.manifest.total_witnesses, view.manifest.positive_keys()), (3, 1));
