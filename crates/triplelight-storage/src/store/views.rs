@@ -2,11 +2,16 @@
 //! only while the query's snapshot has no change to any predicate the view reads (`Overlay::touches_predicate`),
 //! otherwise the query takes the base plan. See `deliverables/views192/STORAGE.md` for the full design.
 
+use std::collections::HashMap;
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 
 use sha2::{Digest, Sha256};
+use triplelight_core::memory::Reservation;
 use triplelight_core::model::{Perm, TermId};
+use triplelight_core::storage::Snapshot;
 
 use crate::block_codec::crc32c::crc32c;
 
@@ -72,6 +77,7 @@ pub fn write_view(
     write_synced(&tmp.join(MANIFEST_FILE), &manifest.encode())?;
     let _ = std::fs::remove_dir_all(dir);
     std::fs::rename(&tmp, dir)?;
+    if let Some(parent) = dir.parent() { super::sync_dir(parent)? }
     Ok(manifest)
 }
 
@@ -100,24 +106,31 @@ impl ViewManifest {
         b
     }
 
-    /// Reads the view in `dir` for the base whose identity is `base`, checking the manifest's checksum and that the
-    /// rows file holds what the manifest says (count, checksum, and that its witness counts sum to `total_witnesses`).
-    /// `Err` carries why the view cannot be used (foreign base, corrupt, unreadable): the caller takes the base plan.
+    /// Opens the view in `dir` for the base whose identity is `base`: metadata only (the manifest, checksummed, holds
+    /// both scalars), so opening costs one small read whatever the view's size. `Err` says why the view cannot be used
+    /// (unreadable, corrupt, built for another base); the caller then takes the base plan. Rows are checked separately
+    /// (`verify_rows`) before anything reads them.
     pub fn open(dir: &Path, base: &[u8; 32]) -> Result<Self, String> {
         let bytes = std::fs::read(dir.join(MANIFEST_FILE)).map_err(|e| format!("manifest unreadable: {e}"))?;
         let m = Self::decode(&bytes).ok_or("manifest corrupt")?;
         if &m.base != base { return Err("built for another base".into()) }
-        let rows = std::fs::read(dir.join(ROWS_FILE)).map_err(|e| format!("rows unreadable: {e}"))?;
-        let ok = rows.len() == 20 + m.rows as usize * 16
-            && &rows[..8] == ROWS_MAGIC
-            && u64::from_le_bytes(rows[8..16].try_into().unwrap()) == m.rows
-            && crc32c(&rows[..rows.len() - 4]) == m.rows_crc
-            && u32::from_le_bytes(rows[rows.len() - 4..].try_into().unwrap()) == m.rows_crc;
-        if !ok { return Err("rows corrupt".into()) }
-        let sum = rows[16..rows.len() - 4].chunks_exact(16)
-            .try_fold(0u64, |a, r| a.checked_add(u64::from_le_bytes(r[8..].try_into().unwrap())));
-        if sum != Some(m.total_witnesses) { return Err("scalars disagree with rows".into()) }
         Ok(m)
+    }
+
+    /// Checks the rows file against this manifest: its length, checksum, row count, and that its witness counts sum to
+    /// `total_witnesses`. For keyed lookups before they read rows, and for `verify`.
+    pub fn verify_rows(&self, dir: &Path) -> Result<(), String> {
+        let rows = std::fs::read(dir.join(ROWS_FILE)).map_err(|e| format!("rows unreadable: {e}"))?;
+        let ok = rows.len() == 20 + self.rows as usize * 16
+            && &rows[..8] == ROWS_MAGIC
+            && u64::from_le_bytes(rows[8..16].try_into().unwrap()) == self.rows
+            && crc32c(&rows[..rows.len() - 4]) == self.rows_crc
+            && u32::from_le_bytes(rows[rows.len() - 4..].try_into().unwrap()) == self.rows_crc;
+        if !ok { return Err("rows corrupt".into()) }
+        let sum = rows[16..rows.len() - 4].as_chunks::<16>().0.iter()
+            .try_fold(0u64, |a, r| a.checked_add(u64::from_le_bytes(r[8..].try_into().unwrap())));
+        if sum != Some(self.total_witnesses) { return Err("scalars disagree with rows".into()) }
+        Ok(())
     }
 
     fn decode(b: &[u8]) -> Option<Self> {
@@ -138,11 +151,77 @@ impl ViewManifest {
     }
 }
 
+/// Builds the declared views for one immutable base, writing each under `base_dir/views/<id>/` (`write_view`).
+/// Installed by the crate that holds the view registry and the executor (`Store::set_view_builder`).
+pub trait ViewBuilder: Send + Sync {
+    fn build_views(&self, base_dir: &Path, base: &Arc<dyn Snapshot>) -> io::Result<()>;
+}
+
+static VIEW_BUILDS_FAILED: AtomicU64 = AtomicU64::new(0);
+/// View builds that failed (compaction or explicit), process-wide: their bases serve without those views.
+pub fn view_builds_failed() -> u64 { VIEW_BUILDS_FAILED.load(Ordering::Relaxed) }
+
+/// A view loaded for one base generation: its manifest, with its rows verified once, held in the memory budget.
+pub struct LoadedView {
+    pub manifest: ViewManifest,
+    _resident: Reservation,
+}
+
+/// A store's view builder and the views loaded for its current base.
+#[derive(Default)]
+pub(crate) struct Views {
+    builder: RwLock<Option<Arc<dyn ViewBuilder>>>,
+    loaded: Mutex<HashMap<(u64, String), Arc<LoadedView>>>,
+}
+
+impl super::Store {
+    /// Installs (or with `None` removes) the builder compaction runs on every new base; default none.
+    pub fn set_view_builder(&self, builder: Option<Arc<dyn ViewBuilder>>) {
+        *self.views.builder.write().unwrap_or_else(|e| e.into_inner()) = builder;
+    }
+
+    /// Builds the declared views for base `dir` (the new base inside compaction, before CURRENT switches, or the
+    /// current one on `build_views`). A failure is counted and logged and leaves the base without the view.
+    pub(super) fn build_views_for(&self, dir: &Path, base: &Arc<dyn Snapshot>) {
+        let Some(builder) = self.views.builder.read().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+        if let Err(e) = builder.build_views(dir, base) {
+            VIEW_BUILDS_FAILED.fetch_add(1, Ordering::Relaxed);
+            eprintln!("warning: view build failed for {} ({e}); the base serves without it", dir.display());
+        }
+    }
+
+    /// Builds the declared views for the current base now (an explicit administrator build).
+    pub fn build_views(&self) {
+        let generation = self.generation.lock().unwrap();
+        let base = self.snapshot().immutable_base();
+        self.build_views_for(&self.dir.join(format!("base-{}", *generation)), &base);
+    }
+
+    /// The stored view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), verified once
+    /// per base (manifest against the base's identity, then every row) and cached; `Err` says why it cannot be used.
+    pub fn load_view(&self, generation: u64, id: &str) -> Result<Arc<LoadedView>, String> {
+        let mut loaded = self.views.loaded.lock().unwrap_or_else(|e| e.into_inner());
+        loaded.retain(|(g, _), _| *g == generation);
+        if let Some(view) = loaded.get(&(generation, id.to_string())) { return Ok(Arc::clone(view)) }
+        let base_dir = self.dir.join(format!("base-{generation}"));
+        let identity = base_identity(&base_dir).map_err(|e| format!("base identity unreadable: {e}"))?;
+        let dir = base_dir.join("views").join(id);
+        let manifest = ViewManifest::open(&dir, &identity)?;
+        manifest.verify_rows(&dir)?;
+        let bytes = std::mem::size_of::<LoadedView>() + manifest.predicates.len() * 8 + manifest.entailment.len() + manifest.dataset.len();
+        let view = Arc::new(LoadedView { manifest, _resident: crate::process_memory().hold_resident(bytes) });
+        loaded.insert((generation, id.to_string()), Arc::clone(&view));
+        Ok(view)
+    }
+}
+
 impl super::Overlay {
     /// Whether this snapshot's delta inserts or deletes any default-graph triple with predicate `p`. Answered from the
     /// snapshot's own frozen delta (two binary searches on its PSO rows), so it is consistent with every read of the
     /// same snapshot: a view checked here and the query run on this snapshot see the same writes.
     pub fn touches_predicate(&self, p: TermId) -> bool { !self.delta.untouched(Perm::Pso, &[p]) }
+    /// The immutable base under this snapshot's delta, for building views from it.
+    fn immutable_base(&self) -> Arc<dyn Snapshot> { Arc::clone(&self.base) }
 }
 
 #[cfg(test)]
@@ -175,12 +254,14 @@ mod tests {
         let m = write_view(&dir, [1; 32], [2; 32], "simple", "default", &preds, &rows, 5).unwrap();
         assert_eq!((m.total_witnesses, m.positive_keys()), (3, 2), "COUNT(*) and COUNT(DISTINCT ?x)");
         assert_eq!(ViewManifest::open(&dir, &[2; 32]).unwrap(), m);
+        assert_eq!(m.verify_rows(&dir), Ok(()));
         assert_eq!(ViewManifest::open(&dir, &[9; 32]).unwrap_err(), "built for another base");
         let rows_file = dir.join("rows");
         let mut bytes = std::fs::read(&rows_file).unwrap();
         bytes[24] ^= 1;
         std::fs::write(&rows_file, &bytes).unwrap();
-        assert_eq!(ViewManifest::open(&dir, &[2; 32]).unwrap_err(), "rows corrupt");
+        assert_eq!(ViewManifest::open(&dir, &[2; 32]).unwrap(), m, "open reads metadata only");
+        assert_eq!(m.verify_rows(&dir).unwrap_err(), "rows corrupt");
         write_view(&dir, [1; 32], [2; 32], "simple", "default", &preds, &rows, 5).unwrap();
         let manifest_file = dir.join("MANIFEST");
         let mut bytes = std::fs::read(&manifest_file).unwrap();
@@ -193,6 +274,40 @@ mod tests {
             assert!(!other.exists(), "nothing visible after a refused write");
         }
         std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    /// Compaction runs the installed builder on the new base before switching to it, and the stored view loads for
+    /// that generation; a failing builder is counted and the compaction still succeeds, serving without the view.
+    #[test]
+    fn compaction_builds_views_for_the_new_base_and_survives_a_failed_build() {
+        use super::{ViewBuilder, base_identity, view_builds_failed};
+        use std::sync::Arc;
+        struct OneRow(bool);
+        impl ViewBuilder for OneRow {
+            fn build_views(&self, dir: &std::path::Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> std::io::Result<()> {
+                if self.0 { return Err(std::io::Error::other("injected build failure")) }
+                write_view(&dir.join("views").join("v"), [1; 32], base_identity(dir)?, "simple", "default", &[TermId(9)], &[(TermId(4), 3)], 1).map(|_| ())
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("rdf-view-compact-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open_with(&dir, None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        let t = |s: &str| Triple::new(NamedNode::new(s).unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
+        store.set_view_builder(Some(Arc::new(OneRow(false))));
+        store.commit(&[(Change::Insert, t("urn:a"))]).unwrap();
+        store.compact().unwrap();
+        let (generation, _) = store.generation_snapshot();
+        let view = store.load_view(generation, "v").unwrap();
+        assert_eq!((view.manifest.total_witnesses, view.manifest.positive_keys()), (3, 1));
+        let failed = view_builds_failed();
+        store.set_view_builder(Some(Arc::new(OneRow(true))));
+        store.commit(&[(Change::Insert, t("urn:b"))]).unwrap();
+        store.compact().unwrap();
+        let (next, _) = store.generation_snapshot();
+        assert!(next > generation && view_builds_failed() > failed, "switched, failure counted");
+        assert!(store.load_view(next, "v").is_err(), "the new base has no view");
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A write touches its predicate in the snapshots after it, never in one taken before; deletes count as touches;

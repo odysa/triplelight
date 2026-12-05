@@ -531,6 +531,7 @@ pub struct Store {
     read_only: bool,
     /// The delta's charge in the process memory budget (L3): commits that cannot grow it are refused.
     overlay_charge: overlay_charge::OverlayCharge,
+    views: views::Views,
     /// Held until the other store state is dropped; the persistent file must never be removed on close.
     _directory_lock: File,
     #[cfg(test)]
@@ -611,7 +612,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: false,
-            overlay_charge,
+            overlay_charge, views: Default::default(),
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -666,7 +667,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: true,
-            overlay_charge,
+            overlay_charge, views: Default::default(),
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -861,6 +862,7 @@ impl Store {
                 return Err(e);
             }
         };
+        self.build_views_for(&new_dir, &base);
         let fences = *self.fences.lock().unwrap();
         let mut fresh = Overlay::from_dataset_base(base, named);
         if cur.has_named_graphs() && !into_base {
@@ -1467,32 +1469,7 @@ mod borrowed_overlay_tests {
 }
 
 #[cfg(test)]
-mod directory_lock_tests {
-    use super::*;
-
-    /// A child process spawned while a database closes holds a copy of its LOCK descriptor until it execs. Model
-    /// that copy with a clone of the same open file description, released shortly after close: reopening must wait
-    /// for it instead of reporting the closed database as still open.
-    #[test]
-    fn reopen_waits_out_a_briefly_inherited_lock_descriptor() {
-        let dir = std::env::temp_dir().join(format!("rdf-inherited-lock-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let store = Store::open(&dir, None, 1).unwrap();
-        let inherited = store._directory_lock.try_clone().unwrap();
-        drop(store);
-        let releaser = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            drop(inherited);
-        });
-        let reopened = Store::open(&dir, None, 1).expect("reopen after the inherited descriptor closes");
-        releaser.join().unwrap();
-        // A database that really is open still reports WouldBlock after the bounded wait.
-        let err = Store::open(&dir, None, 1).err().expect("second open of an open directory");
-        assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock);
-        drop(reopened);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod directory_lock_tests;
 
 #[cfg(test)]
 mod dataset_wal_tests {
