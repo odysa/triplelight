@@ -82,6 +82,17 @@ impl ProjectedBgp {
 const MORSEL: usize = 1024;
 /// Rows per morsel when a BGP is folded into an aggregate (`eval_order_fold`): large enough for the merge steps.
 const FOLD_MORSEL: usize = 1 << 18;
+/// Adaptive fold morsels (`fold_steps`): the first chunk's size, the row count a step's output for one chunk aims at,
+/// and the smallest chunk. Tests use tiny values so folded tests cross many chunk boundaries.
+#[cfg(not(test))]
+const FOLD_FIRST_CHUNK: usize = 4096;
+#[cfg(test)]
+const FOLD_FIRST_CHUNK: usize = 1;
+#[cfg(not(test))]
+const FOLD_OUT_ROWS: usize = 1 << 20;
+#[cfg(test)]
+const FOLD_OUT_ROWS: usize = 3;
+const FOLD_MIN_CHUNK: usize = 1;
 /// Rows per window of a streamed first fold step (`fold_stream_first`). Tests use two rows, so every folded query in
 /// the test suite crosses many window boundaries and must still return the materialized path's answer.
 #[cfg(not(test))]
@@ -340,7 +351,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let order3 = perm.order();
         let window = self.w * STREAM_WINDOW;
         let mut buf: Vec<TermId> = Vec::new();
-        let mut flush = |buf: &mut Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool),
+        let flush = |buf: &mut Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool),
                          fold: &mut dyn FnMut(&[TermId])| {
             post(buf, bound, &b, true);
             if !buf.is_empty() { self.fold_steps(pats, rest, buf, &b, false, false, Some(whole), post, fold) }
@@ -367,17 +378,36 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             && self.fold_stream_first(pats, pi, rest, rows, bound, post, fold) { return }
         let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
         let total = whole.unwrap_or(rows.len() / self.w.max(1));
-        let mut step = |part: &[TermId]| {
+        // Returns how many rows the step produced (before its filters): the size of the buffer it held.
+        let mut step = |part: &[TermId]| -> usize {
             let mut b = bound.clone();
             self.density_rows.store(total, std::sync::atomic::Ordering::Relaxed);
             let mut out = self.join_step(&pats[pi], pi, part, &mut b, &mut none, None);
             self.density_rows.store(0, std::sync::atomic::Ordering::Relaxed);
+            let produced = out.len() / self.w.max(1);
             post(&mut out, bound, &b, first);
             if reverse && rest.is_empty() { let w = self.w.max(1); let rows: Vec<&[TermId]> = out.chunks(w).rev().collect(); out = rows.concat(); }
             if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, None, &mut *post, fold) }
+            produced
         };
-        let morsel = if reverse { self.w.max(1) * 64 } else { self.w.max(1) * FOLD_MORSEL };
-        if reverse { for part in rows.chunks(morsel).rev() { step(part) } } else { for part in rows.chunks(morsel) { step(part) } }
+        let w = self.w.max(1);
+        if reverse {
+            for part in rows.chunks(w * 64).rev() { step(part); }
+            return;
+        }
+        // Adaptive morsels (L6 step 2): one step's output for one input morsel is a single buffer, and a fan-out step
+        // (BI q1's products to their reviews) can make it millions of rows. The first chunk is small; from its fan-out,
+        // later chunks are sized so a step's output stays near `FOLD_OUT_ROWS`. Chunks are contiguous and taken in input
+        // order, so the rows reaching `fold`, and their order, are those of fixed-size morsels.
+        let n = rows.len() / w;
+        let (mut at, mut chunk) = (0, FOLD_FIRST_CHUNK.min(FOLD_MORSEL));
+        while at < n {
+            let end = (at + chunk).min(n);
+            let produced = step(&rows[at * w..end * w]);
+            let fan_out = produced.div_ceil(end - at).max(1);
+            chunk = (FOLD_OUT_ROWS / fan_out).clamp(FOLD_MIN_CHUNK, FOLD_MORSEL);
+            at = end;
+        }
     }
 
     pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
