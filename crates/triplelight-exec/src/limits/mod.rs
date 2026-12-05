@@ -28,7 +28,8 @@ impl Interrupt {
     pub fn with_flag(mut self, flag: std::sync::Arc<std::sync::atomic::AtomicBool>) -> Self { self.flag = Some(flag); self }
     /// Asks the query to stop at its next check; callable from any thread, any number of times.
     pub fn cancel(&self) { self.cancelled.store(true, std::sync::atomic::Ordering::Relaxed) }
-    pub fn is_cancelled(&self) -> bool {
+    /// Cancelled by `cancel` or by the flag (`with_flag`); `stop_reason` is the one question callers ask.
+    fn is_cancelled(&self) -> bool {
         use std::sync::atomic::Ordering::Relaxed;
         self.cancelled.load(Relaxed) || self.flag.as_ref().is_some_and(|f| f.load(Relaxed))
     }
