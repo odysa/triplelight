@@ -2,6 +2,7 @@
 //! (range and count pushdown), result formats, SPARQL 1.2 and wide tables. One test target, so the library builds once for all of them.
 //! `plan_trace.rs` stays its own target: it needs a process in which `TRIPLELIGHT_TRACE_PLAN` is on before any query runs.
 mod count_pushdown;
+mod count_view_definition;
 mod exec;
 mod functions;
 mod optimizer;

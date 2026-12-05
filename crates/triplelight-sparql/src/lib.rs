@@ -4,6 +4,7 @@
 pub(crate) use triplelight_core::rdf;
 
 pub mod algebra;
+pub mod count_view;
 mod lexer;
 mod parser;
 
