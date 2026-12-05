@@ -77,11 +77,12 @@ impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
         MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None }
     }
-    /// Also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if this query's limit and the
-    /// process budget (after the caches give back what they can) both have room.
-    pub fn in_process(mut self, memory: &std::sync::Arc<triplelight_core::memory::MemoryManager>) -> Self {
-        self.process = memory.try_reserve(triplelight_core::memory::Pool::Operator, 0).map(std::sync::Mutex::new);
-        self
+    /// A budget of `limit_bytes` that also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if
+    /// this query's limit and the process budget (after the caches give back what they can) both have room.
+    pub fn in_process(limit_bytes: u64, memory: &std::sync::Arc<triplelight_core::memory::MemoryManager>) -> Self {
+        let mut budget = Self::new(limit_bytes);
+        budget.process = memory.try_reserve(triplelight_core::memory::Pool::Operator, 0).map(std::sync::Mutex::new);
+        budget
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -182,7 +183,7 @@ mod process_budget_tests {
     #[test]
     fn a_query_charge_needs_room_in_the_process_budget_too() {
         let memory = MemoryManager::new(1000);
-        let budget = MemoryBudget::new(10_000).in_process(&memory);
+        let budget = MemoryBudget::in_process(10_000, &memory);
         assert_eq!(budget.available(), 1000, "the process budget is the tighter limit");
         let mut held = budget.try_charge(600).unwrap();
         assert_eq!(memory.used(Pool::Operator), 600);

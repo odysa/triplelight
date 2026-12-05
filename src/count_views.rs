@@ -46,7 +46,7 @@ impl ViewBuilder for DeclaredViews {
         let mut refused = Vec::new();
         for (id, definition) in self.registry.iter() {
             let start = Instant::now();
-            let budget = MemoryBudget::new(u64::MAX).in_process(&process_memory());
+            let budget = MemoryBudget::in_process(u64::MAX, &process_memory());
             let options = Options { memory_budget: Some(&budget), ..Options::default() };
             let query = definition.build_query();
             let built = build_count_view_query(base.as_ref(), &query, self.union_default_graph, &options)
