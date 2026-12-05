@@ -138,6 +138,14 @@ pub fn take_tier_trace() -> [[u64; TRACE_SLOTS]; 3] { TIER.each_ref().map(|t| t.
 pub fn cache_resident_decoded_bytes() -> [u64; TRACE_SLOTS] { RESIDENT_DECODED.each_ref().map(|c| c.load(Ordering::Relaxed)) }
 pub fn take_room_trace() -> [u64; 3] { ROOM.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
 pub fn cache_resident_bytes() -> [u64; TRACE_SLOTS] { RESIDENT.each_ref().map(|c| c.load(Ordering::Relaxed)) }
+/// Bytes the dictionary caches hold now, over every open base (both lookup orders share one cache): a level for the
+/// block-cache trace, kept only while tracing.
+static DICTIONARY_RESIDENT: AtomicU64 = AtomicU64::new(0);
+pub(crate) fn trace_dictionary_resident(before: usize, after: usize) {
+    if !cache_trace_enabled() { return }
+    if after >= before { DICTIONARY_RESIDENT.fetch_add((after - before) as u64, Ordering::Relaxed); } else { DICTIONARY_RESIDENT.fetch_sub((before - after) as u64, Ordering::Relaxed); }
+}
+pub fn dictionary_resident_bytes() -> u64 { DICTIONARY_RESIDENT.load(Ordering::Relaxed) }
 pub fn cache_trace_snapshot() -> [[u64; 5]; TRACE_SLOTS] {
     std::array::from_fn(|i| {
         [

@@ -227,6 +227,7 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
         eprintln!("block_cache_memo_hits spo={} sop={} pso={} pos={} osp={} ops={} quads={}", memo[0], memo[1], memo[2], memo[3], memo[4], memo[5], memo[8]);
         let resident = triplelight::storage::disk_index::cache_resident_bytes();
         eprintln!("block_cache_resident_mb spo={} sop={} pso={} pos={} osp={} ops={} quads={}", resident[0] >> 20, resident[1] >> 20, resident[2] >> 20, resident[3] >> 20, resident[4] >> 20, resident[5] >> 20, resident[8] >> 20);
+        eprintln!("dictionary_cache_resident_mb {}", triplelight::storage::disk_index::dictionary_resident_bytes() >> 20);
         let [same, gallop, full] = triplelight::storage::disk_index::take_probe_trace();
         eprintln!("probe_trace same_block={same} gallop={gallop} full={full}");
         let [room_calls, room_steps, local_evictions] = triplelight::storage::disk_index::take_room_trace();

@@ -296,6 +296,7 @@ impl DictionaryCache {
     fn held(&self) -> usize { self.shards.iter().map(|s| s.lock().map_or(0, |c| c.used)).sum() }
     /// Mirrors a shard's change in held bytes into the shared budget.
     fn charge(&self, before: usize, after: usize) {
+        super::disk_index::trace_dictionary_resident(before, after);
         if after > before { self.memory.charge_cache_admitted(after - before) } else { self.memory.uncharge_cache(before - after) }
     }
 }
@@ -309,6 +310,7 @@ impl crate::memory_manager::Evictable for DictionaryCache {
             if freed >= target { break }
             let Ok(mut cache) = shard.lock() else { continue };
             let given = cache.release(target - freed);
+            super::disk_index::trace_dictionary_resident(given, 0);
             self.memory.uncharge_cache(given);
             freed += given;
         }
@@ -317,7 +319,7 @@ impl crate::memory_manager::Evictable for DictionaryCache {
     fn held(&self) -> usize { DictionaryCache::held(self) }
 }
 impl Drop for DictionaryCache {
-    fn drop(&mut self) { self.memory.uncharge_cache(self.held()) }
+    fn drop(&mut self) { self.charge(self.held(), 0) }
 }
 pub(super) struct LazyIndex {
     file: File,
