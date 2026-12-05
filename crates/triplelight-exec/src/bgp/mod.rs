@@ -213,6 +213,12 @@ fn push_extension(out: &mut Vec<TermId>, row: &[TermId], pat: &[Slot; 3], order:
 
 impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
+    /// Holds a folded level's buffer against the budget while the levels below it run (L6 step 2): a fold keeps one
+    /// buffer per level alive at once, so each is charged at its capacity until it is dropped. Ends the query with
+    /// `ResourceLimit` when the bytes do not fit; `None` without a budget.
+    fn hold(&self, capacity: usize) -> Option<super::Reservation<'a>> {
+        self.budget.map(|b| b.try_charge(capacity as u64 * 8).unwrap_or_else(|e| super::limits::over_budget(e)))
+    }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { self.snap.count(perm, prefix).unwrap_or_else(|e| storage_failure(e)) }
     fn seek(&self, perm: Perm, prefix: &[TermId], t: TermId) -> Option<TermId> {
         self.snap.seek(perm, prefix, t).unwrap_or_else(|e| storage_failure(e))
@@ -353,6 +359,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let mut buf: Vec<TermId> = Vec::new();
         let flush = |buf: &mut Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool),
                          fold: &mut dyn FnMut(&[TermId])| {
+            let _held = self.hold(buf.capacity());
             post(buf, bound, &b, true);
             if !buf.is_empty() { self.fold_steps(pats, rest, buf, &b, false, false, Some(whole), post, fold) }
             buf.clear();
@@ -385,6 +392,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             let mut out = self.join_step(&pats[pi], pi, part, &mut b, &mut none, None);
             self.density_rows.store(0, std::sync::atomic::Ordering::Relaxed);
             let produced = out.len() / self.w.max(1);
+            let _held = self.hold(out.capacity());
             post(&mut out, bound, &b, first);
             if reverse && rest.is_empty() { let w = self.w.max(1); let rows: Vec<&[TermId]> = out.chunks(w).rev().collect(); out = rows.concat(); }
             if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, None, &mut *post, fold) }
@@ -1360,5 +1368,24 @@ pub(crate) mod sorted_probe_tests {
         unsorted.swap(0, w * 100);
         assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], &unsorted).is_none());
         assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(2)], &rows).is_none());
+    }
+
+    /// A folded level's buffer is held against the budget until it drops, so nested levels add up; a hold that does
+    /// not fit stops the query with `ResourceLimit` (the over-budget unwind) instead of allocating past the limit.
+    #[test]
+    fn fold_buffers_are_held_against_the_budget() {
+        let snap = Triples::new(&[]);
+        let budget = super::super::MemoryBudget::new(1000);
+        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: Some(&budget) };
+        let outer = bgp.hold(60);
+        assert_eq!(budget.used(), 480);
+        let inner = bgp.hold(60);
+        assert_eq!(budget.used(), 960, "two live levels are both charged");
+        drop(inner);
+        drop(outer);
+        assert_eq!(budget.used(), 0);
+        let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let _ = bgp.hold(126); }));
+        assert!(refused.is_err_and(|p| p.is::<super::super::limits::OverBudgetStop>()));
+        assert_eq!(budget.used(), 0, "a refused hold leaves nothing charged");
     }
 }

@@ -49,12 +49,12 @@ fn query_timeout(args: &[String]) -> Option<std::time::Duration> {
 }
 
 /// `--query-memory-mb=<n>`: each query request gets a working-memory budget of that size and fails with HTTP 503 instead
-/// of growing past it (#110). None: unbounded. Under a budget, a GROUP BY whose input does not fit spills it to
+/// of growing past it (#110). Without it the budget is the process memory limit (`process_limit`, L6). Under a budget, a GROUP BY whose input does not fit spills it to
 /// `TRIPLELIGHT_SCRATCH_DIR` (else the system temporary directory) instead of failing (#111); `spill_bytes=` on the
 /// `TRIPLELIGHT_TRACE_PHASES` line shows how much it wrote. Point the variable at a local disk with room for the largest
 /// intermediate result: a tmpfs is charged to memory.
 /// Removes spill directories a killed server left in the scratch directory (#111): nobody holds their locks any more.
-/// Run once at startup by a server with a query memory budget, the only kind that spills.
+/// Run once at startup: every query has a budget, so any server may spill.
 fn sweep_stale_spills() {
     let scratch = MemoryBudget::default_scratch_dir();
     match triplelight::exec::sweep_stale_spills(&scratch) {
@@ -62,6 +62,14 @@ fn sweep_stale_spills() {
         Ok(n) => eprintln!("removed {n} stale spill directories from {}", scratch.display()),
         Err(e) => eprintln!("could not sweep stale spill directories in {}: {e}", scratch.display()),
     }
+}
+
+/// One request's working-memory budget: `--query-memory-mb`, else the process memory limit, and always drawn from the
+/// process budget (L3), so query operators and caches share the one limit and a query that cannot fit gets 503 (or
+/// spills) instead of running the process out of memory.
+fn query_budget(memory: Option<u64>) -> MemoryBudget {
+    let process = triplelight::storage::process_memory();
+    MemoryBudget::spilling(memory.unwrap_or(process.limit() as u64)).in_process(&process)
 }
 
 fn query_memory(args: &[String]) -> Option<u64> {
@@ -156,7 +164,7 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
     }
     if query.len() as u64 > MAX_QUERY_BYTES { return reply("query too large".to_string(), 413); }
     let interrupt = timeout.map(Interrupt::with_timeout);
-    let budget = memory.map(MemoryBudget::spilling);
+    let budget = Some(query_budget(memory));
     let opts = Options { entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..opts };
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| triplelight::exec::plan_trace::explain(snap, &query, &opts))) {
         Ok(Ok(report)) => reply(report, 200),
@@ -270,7 +278,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let ablations = ablations(args);
     let timeout = query_timeout(args);
     let memory = query_memory(args);
-    if memory.is_some() { sweep_stale_spills() }
+    sweep_stale_spills();
     let t = Instant::now();
     let disk = args.iter().any(|a| a == "--disk");
     let store = if args.iter().any(|a| a == "--read-only") {
@@ -382,7 +390,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let st = st.filter(|(base, st)| triplelight::embedded::statistics_cover(*base, st, &snap));
                         let fmt = accept_of(&req);
                         let interrupt = timeout.map(Interrupt::with_timeout);
-                        let budget = memory.map(MemoryBudget::spilling);
+                        let budget = Some(query_budget(memory));
                         let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         match answer(&*snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { let _ = req.respond(r); continue } }
                     }
@@ -531,7 +539,7 @@ fn serve_memory(args: &[String]) {
             let ablations = ablations(args);
             let timeout = query_timeout(args);
             let memory = query_memory(args);
-            if memory.is_some() { sweep_stale_spills() }
+            sweep_stale_spills();
             let server = listen(port);
             eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql");
             // One worker per core: queries run concurrently against the same immutable snapshot.
@@ -569,7 +577,7 @@ fn serve_memory(args: &[String]) {
                     (_, Err(e)) => tiny_http::Response::from_string(e).with_status_code(400),
                     (Some(q), Ok(entailment)) => {
                         let interrupt = timeout.map(Interrupt::with_timeout);
-                        let budget = memory.map(MemoryBudget::spilling);
+                        let budget = Some(query_budget(memory));
                         let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { let _ = req.respond(r); continue } }
                     }
