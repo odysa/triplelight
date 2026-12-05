@@ -135,7 +135,7 @@ pub fn sweep_default() -> (std::path::PathBuf, io::Result<usize>) {
 /// Removes the spill directories under `scratch` that no live process owns: a `.rdf-spill-*` directory whose `LOCK`
 /// can be taken (its owner exited, normally or killed), and `.rdf-spill-new-*` leftovers of a crash while one was being
 /// made that are over an hour old. Returns how many it removed; a missing `scratch` removes none.
-pub(crate) fn sweep_stale(scratch: &Path) -> io::Result<usize> {
+pub fn sweep_stale(scratch: &Path) -> io::Result<usize> {
     let entries = match std::fs::read_dir(scratch) {
         Ok(e) => e,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),

@@ -132,7 +132,7 @@ pub enum QueryErrorKind {
 }
 
 pub use limits::{Interrupt, MemoryBudget, OverBudget, QueryLimits, Reservation};
-pub use limits::spill::sweep_default as sweep_stale_spills;
+pub use limits::spill::{sweep_default as sweep_default_spills, sweep_stale as sweep_stale_spills};
 use limits::{Interrupted, OverBudgetStop};
 
 impl QueryError {
