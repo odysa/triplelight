@@ -69,7 +69,23 @@ fn sweep_stale_spills() {
 /// spills) instead of running the process out of memory.
 fn query_budget(memory: Option<u64>) -> MemoryBudget {
     let process = triplelight::storage::process_memory();
-    MemoryBudget::spilling(memory.unwrap_or(process.limit() as u64)).in_process(&process)
+    let budget = MemoryBudget::spilling(memory.unwrap_or(process.limit() as u64)).in_process(&process);
+    if charge_resident() { budget.with_resident_probe(resident_anon_bytes) } else { budget }
+}
+
+/// `TRIPLELIGHT_CHARGE_RESIDENT=1` (#192 option b, opt-in): query charges also check the process's resident anonymous
+/// bytes against the process limit, so memory the allocator keeps after a free counts and a query is refused (503)
+/// before a capped process is killed. Read once.
+fn charge_resident() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_CHARGE_RESIDENT").is_ok_and(|v| v == "1"))
+}
+
+/// The process's resident anonymous bytes: `RssAnon` in `/proc/self/status` (Linux); `None` elsewhere or unreadable.
+fn resident_anon_bytes() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kib = status.lines().find_map(|l| l.strip_prefix("RssAnon:"))?.trim().strip_suffix("kB")?.trim().parse::<u64>().ok()?;
+    Some(kib * 1024)
 }
 
 fn query_memory(args: &[String]) -> Option<u64> {

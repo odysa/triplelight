@@ -66,6 +66,10 @@ pub struct MemoryBudget {
     spill_rows: Option<usize>,
     /// The process-wide claim (`in_process`): grown and shrunk with `used`.
     process: Option<std::sync::Mutex<triplelight_core::memory::Reservation>>,
+    /// The process limit in bytes (`in_process`), for the resident check (`with_resident_probe`).
+    process_limit: u64,
+    /// The process's resident anonymous bytes as the operating system counts them (`with_resident_probe`).
+    resident: Option<fn() -> Option<u64>>,
 }
 
 /// A charge of `requested` bytes did not fit: `available` were left.
@@ -74,13 +78,24 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None, process_limit: 0, resident: None }
     }
     /// Also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if this query's limit and the
     /// process budget (after the caches give back what they can) both have room.
     pub fn in_process(mut self, memory: &std::sync::Arc<triplelight_core::memory::MemoryManager>) -> Self {
         self.process = memory.try_reserve(triplelight_core::memory::Pool::Operator, 0).map(std::sync::Mutex::new);
+        self.process_limit = memory.limit() as u64;
         self
+    }
+    /// With `in_process`, every charge also checks `resident` (the process's resident anonymous bytes) against the process
+    /// limit (#192 option b, opt-in). Reservations count live bytes only; an allocator that keeps freed pages resident is
+    /// outside them, so a capped process can be killed while every budget still has room. A charge whose bytes would take
+    /// the resident set past the limit is refused instead (spill, or `ResourceLimit` and HTTP 503).
+    pub fn with_resident_probe(mut self, resident: fn() -> Option<u64>) -> Self { self.resident = Some(resident); self }
+    /// Room under the process limit by the resident probe; `None` without one (or outside `in_process`).
+    fn resident_room(&self) -> Option<u64> {
+        if self.process.is_none() { return None }
+        Some(self.process_limit.saturating_sub(self.resident?()?))
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -112,7 +127,7 @@ impl MemoryBudget {
     pub fn available(&self) -> u64 {
         let own = self.limit.saturating_sub(self.used());
         match &self.process {
-            Some(p) => own.min(p.lock().unwrap_or_else(|e| e.into_inner()).grow_room() as u64),
+            Some(p) => own.min(p.lock().unwrap_or_else(|e| e.into_inner()).grow_room() as u64).min(self.resident_room().unwrap_or(u64::MAX)),
             None => own,
         }
     }
@@ -131,6 +146,10 @@ impl MemoryBudget {
             match self.used.compare_exchange_weak(cur, next, Relaxed, Relaxed) { Ok(_) => break, Err(c) => cur = c }
         }
         let Some(process) = &self.process else { return Ok(()) };
+        if let Some(room) = self.resident_room() && bytes > room {
+            self.used.fetch_sub(bytes, Relaxed);
+            return Err(OverBudget { requested: bytes, available: room });
+        }
         let grown = process.lock().unwrap_or_else(|e| e.into_inner()).try_grow(bytes as usize);
         grown.map_err(|need| {
             self.used.fetch_sub(bytes, Relaxed);
@@ -175,6 +194,21 @@ pub struct QueryLimits<'a> { pub interrupt: Option<&'a Interrupt>, pub memory: O
 mod process_budget_tests {
     use super::MemoryBudget;
     use triplelight_core::memory::{MemoryManager, Pool};
+
+    /// With a resident probe, a charge that fits every reservation is still refused when the process's resident bytes
+    /// would pass the limit (memory an allocator kept after it was freed), and `available` reports that smaller room.
+    #[test]
+    fn a_resident_probe_refuses_what_the_reservations_would_allow() {
+        let memory = MemoryManager::new(10_000);
+        let budget = MemoryBudget::new(10_000).in_process(&memory).with_resident_probe(|| Some(9_000));
+        assert_eq!(budget.available(), 1_000);
+        assert!(budget.try_charge(1_000).is_ok());
+        let refused = budget.try_charge(1_001).unwrap_err();
+        assert_eq!((refused.requested, refused.available), (1_001, 1_000));
+        assert_eq!(budget.used(), 0, "a refused charge leaves nothing held");
+        let unprobed = MemoryBudget::new(10_000).with_resident_probe(|| Some(9_000));
+        assert!(unprobed.try_charge(5_000).is_ok(), "the probe applies only to a budget drawn from the process budget");
+    }
 
     /// A query budget drawing on the process budget (L3): a charge fits only if both have room, and every byte it
     /// takes or gives back moves `Pool::Operator` with it.
