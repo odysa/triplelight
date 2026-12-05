@@ -1222,7 +1222,7 @@ pub(crate) mod sorted_probe_tests {
             [1, 10, 3], [1, 10, 4], [2, 10, 4], [3, 10, 5],
             [3, 11, 20], [4, 11, 20],
         ]);
-        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
         let constant = |id| Slot::Const(Some(TermId(id)));
         let mut pats = [
             [Slot::Var(0), constant(10), Slot::Var(1)],

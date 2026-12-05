@@ -78,6 +78,8 @@ pub fn build_count_view<'budget>(
             w: vars.len(),
             ranges: None,
             sorted_probe: options.sorted_probe,
+            order_free: false,
+            density_rows: Default::default(),
             interrupt: options.interrupt,
             budget,
         };

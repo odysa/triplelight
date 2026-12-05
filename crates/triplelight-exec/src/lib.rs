@@ -25,7 +25,8 @@ pub use expr::builtin_iri;
 pub mod plan_trace;
 mod agg;
 mod bgp;
-pub mod count_views;
+/// Witness-count tables for declared aggregate views (built from the aggregation module).
+pub use agg::count_views;
 mod id_hash;
 mod join;
 mod limits;
