@@ -20,6 +20,7 @@ impl Dictionary for Backend {
     fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> { each!(self, s => s.with_terms(ids, f)) }
 }
 impl Snapshot for Backend {
+    fn persisted_stats(&self) -> Option<Vec<u8>> { each!(self, s => s.persisted_stats()) }
     fn scan<'a>(&'a self, p: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + 'a> { each!(self, s => s.scan(p, prefix)) }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + '_> { each!(self, s => s.scan_for_stats()) }
     fn scan_from<'a>(&'a self, p: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + 'a> { each!(self, s => s.scan_from(p, prefix, from)) }
@@ -82,6 +83,7 @@ fn print_query<E: std::fmt::Display>(query: impl FnOnce() -> Result<triplelight:
 }
 
 fn main() {
+    triplelight::register_stats_producer();
     let args: Vec<String> = std::env::args().collect();
     for (i, arg) in args.iter().enumerate() {
         if arg == "--build-external" { triplelight::storage::external_build::force_external_build(); }

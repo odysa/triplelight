@@ -6,6 +6,7 @@ use std::time::Instant;
 use triplelight::count_view_query::{CountViewRoute, RangeCountServing, route as count_view_route, route_parsed as count_view_route_parsed};
 use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, RangeCountProvider, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
 use triplelight::opt::stats::Stats;
+use triplelight::storage::Snapshot;
 use triplelight::store::StoreUpdate;
 
 fn decode(s: &str) -> String {
@@ -431,7 +432,9 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let stats: std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>> = std::sync::RwLock::new(None);
     let refresh = |stats: &std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>>, snap: &triplelight::store::Overlay| {
         if args.iter().any(|a| a == "--no-stats") { return }
-        let st = Stats::from_scans(|| snap.scan_base_for_stats()).expect("statistics");
+        let st = snap.persisted_base_stats()
+            .and_then(|bytes| Stats::decode(&bytes, snap.base_triples().ok()?).ok())
+            .unwrap_or_else(|| Stats::from_scans(|| snap.scan_base_for_stats()).expect("statistics"));
         *stats.write().unwrap() = Some((snap.base_id(), std::sync::Arc::new(st)));
     };
     refresh(&stats, &store.snapshot());
@@ -703,7 +706,7 @@ fn serve_memory(args: &[String]) {
             // then come from the cost model, which a work gate skips for small queries (round-2 benchmarks).
             let stats: std::sync::RwLock<Option<std::sync::Arc<Stats>>> = std::sync::RwLock::new(None);
             let want_stats = !args.iter().any(|a| a == "--no-stats");
-            eprintln!("optimizer statistics: {}", if want_stats { "building in background" } else { "off" });
+            eprintln!("optimizer statistics: {}", if want_stats { "loading or building in background" } else { "off" });
             let ablations = ablations(args);
             let timeout = query_timeout(args);
             let memory = query_memory(args);
@@ -716,8 +719,13 @@ fn serve_memory(args: &[String]) {
             std::thread::scope(|scope| {
             if want_stats { scope.spawn(move || {
                 let t = Instant::now();
-                match Stats::from_snapshot(snap) {
-                    Ok(st) => { *stats.write().unwrap() = Some(std::sync::Arc::new(st)); eprintln!("statistics ready after {:.2}s", t.elapsed().as_secs_f64()) }
+                let loaded = snap.persisted_stats().and_then(|bytes| {
+                    let count = snap.count(triplelight::model::Perm::Spo, &[]).ok()?;
+                    Stats::decode(&bytes, count).ok()
+                });
+                let source = if loaded.is_some() { "persisted" } else { "scan" };
+                match loaded.map(Ok).unwrap_or_else(|| Stats::from_snapshot(snap)) {
+                    Ok(st) => { *stats.write().unwrap() = Some(std::sync::Arc::new(st)); eprintln!("statistics ready after {:.2}s ({source})", t.elapsed().as_secs_f64()) }
                     Err(e) => eprintln!("statistics failed ({e}); continuing with greedy join order"),
                 }
             }); }

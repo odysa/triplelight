@@ -94,6 +94,8 @@ impl<S: Snapshot + ?Sized> Probe for Stateless<'_, S> {
 pub trait Snapshot: Dictionary + Send + Sync {
     /// True only for a raw immutable base's default graph, without an overlay.
     fn is_immutable_default_base(&self) -> bool { false }
+    /// Planner statistics carried by an immutable disk base, if their identity and checksums verify.
+    fn persisted_stats(&self) -> Option<Vec<u8>> { None }
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(

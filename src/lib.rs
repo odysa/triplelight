@@ -9,6 +9,18 @@ pub use triplelight_sparql as sparql;
 #[cfg(feature = "shacl")]
 pub use triplelight_shacl as shacl;
 
+/// Register the planner's statistics producer before a disk base is built.
+pub fn register_stats_producer() {
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+    REGISTER.call_once(|| {
+        let _ = triplelight_storage::set_stats_producer(Box::new(|base| {
+            opt::stats::Stats::from_snapshot(base)
+                .map(|stats| stats.encode())
+                .map_err(std::io::Error::other)
+        }));
+    });
+}
+
 /// Storage traits and implementations.
 pub mod storage {
     pub use triplelight_core::storage::*;

@@ -139,6 +139,7 @@ impl Database {
     /// That failure (`DatabaseError::Locked`) is reported after a bounded wait of about 250 ms, which rides out a
     /// just-closed database whose lock descriptor a concurrently spawned child process still holds until it execs.
     pub fn open_with(dir: impl AsRef<Path>, options: DatabaseOptions) -> Result<Self, DatabaseError> {
+        crate::register_stats_producer();
         if options.import_workers == 0 {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "import_workers must be positive").into());
         }
@@ -169,7 +170,10 @@ impl Database {
         let start = std::time::Instant::now();
         let (generation, snap) = store.generation_snapshot();
         let base_triples = snap.base_triples()?;
-        let Some(loaded) = store.with_generation(generation, |dir| stats_file::load(dir, generation, base_triples)).flatten() else { return Ok(false) };
+        let loaded = snap.persisted_base_stats()
+            .and_then(|bytes| Stats::decode(&bytes, base_triples).ok().map(|stats| (stats, bytes.len() as u64)))
+            .or_else(|| store.with_generation(generation, |dir| stats_file::load(dir, generation, base_triples)).flatten());
+        let Some(loaded) = loaded else { return Ok(false) };
         let (stats, bytes) = loaded;
         let mut target = self.stats.write().unwrap();
         *self.origin.lock().unwrap() = Some((snap.base_id(), StatsOrigin::Persisted { bytes, load_ms: start.elapsed().as_secs_f64() * 1e3 }));

@@ -161,6 +161,8 @@ impl Overlay {
     pub fn scan_base_for_stats(&self) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_> { self.base.scan_for_stats() }
     /// The number of triples in the base alone.
     pub fn base_triples(&self) -> Result<u64, StorageError> { self.base.count(Perm::Spo, &[]) }
+    /// Verified planner statistics for this immutable base, if available.
+    pub fn persisted_base_stats(&self) -> Option<Vec<u8>> { self.base.persisted_stats() }
     /// Identity of the base (stable across overlays sharing it).
     pub fn base_id(&self) -> usize { Arc::as_ptr(&self.base).cast::<()>() as usize }
 
