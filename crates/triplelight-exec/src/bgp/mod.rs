@@ -82,6 +82,18 @@ impl ProjectedBgp {
 const MORSEL: usize = 1024;
 /// Rows per morsel when a BGP is folded into an aggregate (`eval_order_fold`): large enough for the merge steps.
 const FOLD_MORSEL: usize = 1 << 18;
+/// Rows per window of a streamed first fold step (`fold_stream_first`). Tests use two rows, so every folded query in
+/// the test suite crosses many window boundaries and must still return the materialized path's answer.
+#[cfg(not(test))]
+const STREAM_WINDOW: usize = FOLD_MORSEL;
+#[cfg(test)]
+const STREAM_WINDOW: usize = 2;
+/// Whether a fold streams its first step (`fold_stream_first`); `TRIPLELIGHT_FOLD_STREAM_FIRST=0` turns it off, for
+/// A/B comparisons against the materialized first step.
+fn stream_first_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| !matches!(std::env::var("TRIPLELIGHT_FOLD_STREAM_FIRST").as_deref(), Ok("0")))
+}
 /// Input rows from which a probe join sorts its rows by the probe key first (`Bgp::sorted_probe`).
 const SORTED_PROBE_MIN_ROWS: usize = 16 * 1024;
 /// Cost of one index probe (a seek plus a short range read) in scanned rows, for choosing between one probe per input
@@ -300,15 +312,61 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                                     fold: &mut dyn FnMut(&[TermId])) {
         if rows.is_empty() { return }
         let bound = self.bound_in_every_row(&rows);
-        self.fold_steps(pats, order, &rows, &bound, reverse, true, post, fold);
+        self.fold_steps(pats, order, &rows, &bound, reverse, true, None, post, fold);
     }
 
+    /// The first step of a fold from one input row, streamed (L6 step 2): instead of materializing the whole first
+    /// pattern (e.g. every `?review bsbm:reviewFor ?product`), its index range is read batch by batch and cut into
+    /// `FOLD_MORSEL`-row windows, each filtered and extended through the remaining steps before the next is read. The
+    /// rows, their order and every later step's input are those of the materialized path: a one-row probe reads the same
+    /// permutation and prefix (`probe_key`), in index order. The next level is told the step's index count for its
+    /// merge-density choice (an upper bound when a filter applies at this step; merge and probe joins give the same rows,
+    /// so that choice affects speed only). Declines (`false`) where that path would differ: a pushed range, a repeated
+    /// variable, an absent constant, or a fully bound pattern.
+    #[allow(clippy::too_many_arguments)]
+    fn fold_stream_first(&self, pats: &[[Slot; 3]], pi: usize, rest: &[usize], row: &[TermId], bound: &HashSet<usize>,
+                         post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool),
+                         fold: &mut dyn FnMut(&[TermId])) -> bool {
+        let pat = &pats[pi];
+        let vars: Vec<usize> = pat.iter().filter_map(|s| if let Slot::Var(v) = s { Some(*v) } else { None }).collect();
+        if vars.iter().enumerate().any(|(i, v)| vars[..i].contains(v)) { return false }
+        if pat.iter().any(|s| matches!(s, Slot::Const(None))) { return false }
+        if self.ranged(pat, |v| bound.contains(&v)).is_some() { return false }
+        let (perm, prefix, n) = probe_key(pat, row);
+        if n == 3 { return false }
+        let whole = self.count(perm, &prefix[..n]) as usize;
+        let mut b = bound.clone();
+        b.extend(vars.iter().copied());
+        let order3 = perm.order();
+        let window = self.w * STREAM_WINDOW;
+        let mut buf: Vec<TermId> = Vec::new();
+        let mut flush = |buf: &mut Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool),
+                         fold: &mut dyn FnMut(&[TermId])| {
+            post(buf, bound, &b, true);
+            if !buf.is_empty() { self.fold_steps(pats, rest, buf, &b, false, false, Some(whole), post, fold) }
+            buf.clear();
+        };
+        for batch in self.snap.scan(perm, &prefix[..n]) {
+            let batch = batch.unwrap_or_else(|e| storage_failure(e));
+            #[allow(clippy::needless_range_loop)] // columnar batch: one row across several columns
+            for i in 0..batch.len() { push_extension(&mut buf, row, pat, &order3, n, |k| batch.cols[k][i]); }
+            if buf.len() >= window { self.check(); flush(&mut buf, &mut *post, &mut *fold) }
+        }
+        flush(&mut buf, post, fold);
+        true
+    }
+
+    /// `whole`: the row count the merge-density choice should see for this level, when its input arrives in windows of
+    /// one larger step (`fold_stream_first`); `None` means this call's own rows are the whole input.
     #[allow(clippy::too_many_arguments)]
     fn fold_steps(&self, pats: &[[Slot; 3]], order: &[usize], rows: &[TermId], bound: &HashSet<usize>, reverse: bool, first: bool,
-                  post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool), fold: &mut dyn FnMut(&[TermId])) {
+                  whole: Option<usize>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool),
+                  fold: &mut dyn FnMut(&[TermId])) {
         let Some((&pi, rest)) = order.split_first() else { fold(rows); return };
+        if first && !reverse && self.w > 0 && rows.len() == self.w && stream_first_enabled()
+            && self.fold_stream_first(pats, pi, rest, rows, bound, post, fold) { return }
         let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
-        let total = rows.len() / self.w.max(1);
+        let total = whole.unwrap_or(rows.len() / self.w.max(1));
         let mut step = |part: &[TermId]| {
             let mut b = bound.clone();
             self.density_rows.store(total, std::sync::atomic::Ordering::Relaxed);
@@ -316,7 +374,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             self.density_rows.store(0, std::sync::atomic::Ordering::Relaxed);
             post(&mut out, bound, &b, first);
             if reverse && rest.is_empty() { let w = self.w.max(1); let rows: Vec<&[TermId]> = out.chunks(w).rev().collect(); out = rows.concat(); }
-            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, &mut *post, fold) }
+            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, None, &mut *post, fold) }
         };
         let morsel = if reverse { self.w.max(1) * 64 } else { self.w.max(1) * FOLD_MORSEL };
         if reverse { for part in rows.chunks(morsel).rev() { step(part) } } else { for part in rows.chunks(morsel) { step(part) } }
