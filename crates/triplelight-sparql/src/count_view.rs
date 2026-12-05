@@ -12,8 +12,8 @@ pub use registry::CountViewRegistry;
 /// A validated `GROUP BY ?key` witness-count declaration over a pure BGP.
 #[derive(Clone, Debug)]
 pub struct CountViewDefinition {
-    patterns: Vec<TriplePattern>,
-    key: Variable,
+    build_query: Query,
+    pattern_count: usize,
     signature: Vec<String>,
     shape: Shape,
     key_profile: Vec<String>,
@@ -68,8 +68,8 @@ impl CountViewDefinition {
         let key_profile = key_profile(patterns, key);
         let (signature, predicates) = canonical(patterns, key)?;
         Some(Self {
-            patterns: patterns.to_vec(),
-            key: key.clone(),
+            build_query: query.clone(),
+            pattern_count: patterns.len(),
             signature,
             shape,
             key_profile,
@@ -91,7 +91,7 @@ impl CountViewDefinition {
         if alias.source != *aggregate_var {
             return None;
         }
-        if patterns.len() != self.patterns.len() || shape(patterns)? != self.shape {
+        if patterns.len() != self.pattern_count || shape(patterns)? != self.shape {
             return None;
         }
         let (kind, candidates): (CountViewAggregate, Vec<&Variable>) = match aggregate {
@@ -118,12 +118,8 @@ impl CountViewDefinition {
         }
     }
 
-    pub fn patterns(&self) -> &[TriplePattern] {
-        &self.patterns
-    }
-    pub fn key(&self) -> &Variable {
-        &self.key
-    }
+    /// The validated declaration as one algebra value for the view builder.
+    pub fn build_query(&self) -> Query { self.build_query.clone() }
     pub fn predicates(&self) -> &[String] {
         &self.predicates
     }

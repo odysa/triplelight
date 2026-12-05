@@ -11,6 +11,8 @@ mod server_spawn;
 #[cfg(all(unix, feature = "server"))]
 mod server_auth;
 #[cfg(all(unix, feature = "server"))]
+mod server_count_views;
+#[cfg(all(unix, feature = "server"))]
 mod server_stream;
 #[cfg(all(unix, feature = "server"))]
 mod server_readonly;

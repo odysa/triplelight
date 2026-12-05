@@ -7,7 +7,7 @@ use crate::id_hash::FastMap;
 use crate::opt::{plan, planner};
 use crate::model::{TermId, id_tag};
 use crate::pattern::{Slot, no_repeated_var};
-use crate::sparql::{NamedNodePattern, TermPattern, TriplePattern};
+use crate::sparql::{GraphPattern, NamedNodePattern, Query, TermPattern, TriplePattern};
 use crate::storage::Snapshot;
 use crate::{Entailment, MemoryBudget, Options, QueryError, QueryErrorKind, Reservation, UNBOUND};
 use triplelight_rdf::Variable;
@@ -19,6 +19,36 @@ pub struct CountViewTable<'budget> {
     pub total_witnesses: u64,
     pub positive_key_count: u64,
     reservation: Option<Reservation<'budget>>,
+}
+
+/// Build from one validated declaration algebra, keeping the BGP and grouping key paired.
+/// The declaration is validated again at this public boundary before invoking the streaming kernel.
+pub fn build_count_view_query<'budget>(
+    base: &dyn Snapshot,
+    query: &Query,
+    union_default_graph: bool,
+    options: &Options<'budget>,
+) -> Result<CountViewTable<'budget>, QueryError> {
+    if crate::sparql::count_view::CountViewDefinition::from_query(query).is_none() {
+        return Err(unsupported("count-view build query is not a validated grouped BGP"));
+    }
+    let Query::Select { pattern: GraphPattern::Project { inner, .. }, .. } = query else {
+        return Err(unsupported("count-view build query is not a SELECT projection"));
+    };
+    let group = match inner.as_ref() {
+        GraphPattern::Extend { inner, .. } => inner.as_ref(),
+        other => other,
+    };
+    let GraphPattern::Group { inner, variables, .. } = group else {
+        return Err(unsupported("count-view build query has no group"));
+    };
+    let GraphPattern::Bgp { patterns } = inner.as_ref() else {
+        return Err(unsupported("count-view build query has no BGP"));
+    };
+    let [key] = variables.as_slice() else {
+        return Err(unsupported("count-view build query needs one group key"));
+    };
+    build_count_view(base, patterns, key, union_default_graph, options)
 }
 
 /// Execute a registered declaration's BGP grouped by `key`, without storing its

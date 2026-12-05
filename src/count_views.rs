@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use sha2::{Digest, Sha256};
 
-use crate::exec::{MemoryBudget, Options, count_views::build_count_view};
+use crate::exec::{MemoryBudget, Options, count_views::build_count_view_query};
 use crate::sparql::count_view::CountViewRegistry;
 use crate::storage::{Snapshot, process_memory};
 use crate::store::views::{ViewBuilder, base_identity, write_view};
@@ -48,7 +48,8 @@ impl ViewBuilder for DeclaredViews {
             let start = Instant::now();
             let budget = MemoryBudget::new(u64::MAX).in_process(&process_memory());
             let options = Options { memory_budget: Some(&budget), ..Options::default() };
-            let built = build_count_view(base.as_ref(), definition.patterns(), definition.key(), self.union_default_graph, &options)
+            let query = definition.build_query();
+            let built = build_count_view_query(base.as_ref(), &query, self.union_default_graph, &options)
                 .map_err(|e| e.to_string())
                 .and_then(|table| {
                     // The builder refuses a predicate missing from the base, so every one resolves here.
@@ -89,6 +90,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tl-declared-views-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = Store::open_with(&dir, None, Box::new(crate::storage::DiskBase { workers: 1 })).unwrap();
+        let invalid = crate::sparql::parse_query("SELECT ?x (SUM(?y) AS ?n) WHERE { ?x <urn:knows> ?y } GROUP BY ?x", None).unwrap();
+        let err = crate::exec::count_views::build_count_view_query(&*store.snapshot(), &invalid, false, &crate::exec::Options::default()).unwrap_err();
+        assert_eq!(err.kind, crate::exec::QueryErrorKind::Unsupported);
         let mut registry = CountViewRegistry::default();
         registry.register("pairs", DECL).unwrap();
         registry.register("absent", "SELECT ?x (COUNT(*) AS ?n) WHERE { ?x <urn:absent> ?y } GROUP BY ?x").unwrap();

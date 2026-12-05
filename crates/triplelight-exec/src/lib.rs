@@ -228,6 +228,17 @@ pub fn query_with<S: Snapshot>(snap: &S, text: &str, opts: &Options<'_>) -> Resu
     query_with_extensions(snap, None, text, opts, udf::QueryExtensions::default())
 }
 
+/// Parses a query with the executor's phase accounting for callers that also inspect its algebra.
+pub fn parse_query(text: &str) -> Result<Query, QueryError> {
+    phase::parse(|| crate::sparql::parse_query(text, None))
+        .map_err(|e| QueryError::new(QueryErrorKind::Syntax, e.to_string()))
+}
+
+/// Executes a query parsed by [`parse_query`], without parsing it a second time.
+pub fn query_parsed_with<S: Snapshot>(snap: &S, query: &Query, opts: &Options<'_>) -> Result<QueryResult, QueryError> {
+    catching_query_failure(|| run_query(snap, None, query, opts, udf::QueryExtensions::default()))
+}
+
 /// Translate unwind-based stops to query errors after evaluation state has been dropped.
 fn catching_query_failure<T>(f: impl FnOnce() -> Result<T, QueryError>) -> Result<T, QueryError> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
