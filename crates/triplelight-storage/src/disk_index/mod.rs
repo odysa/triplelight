@@ -629,6 +629,17 @@ trait ClockMember: Send + Sync {
     fn clock_step(&self) -> Option<u64>;
 }
 impl SharedBlockBudget {
+    /// Counts decoded bytes of a two-tier cache in (positive) or out of the decoded tier (already in `charge`).
+    pub(crate) fn charge_decoded(&self, bytes: i64) {
+        if bytes >= 0 { self.decoded.fetch_add(bytes as u64, Ordering::Relaxed); } else { self.decoded.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
+    }
+    /// Whether `more` decoded bytes fit under the decoded tier's cap.
+    pub(crate) fn decoded_fits(&self, more: u64) -> bool { self.decoded.load(Ordering::Relaxed) + more <= self.decoded_cap }
+    /// Whether the decoded tier holds more than its cap (a promotion then demotes).
+    pub(crate) fn decoded_over(&self) -> bool { !self.decoded_fits(0) }
+    /// Decoded bytes held now, and the decoded tier's cap (tests).
+    #[cfg(test)]
+    pub(crate) fn decoded_level(&self) -> (u64, u64) { (self.decoded.load(Ordering::Relaxed), self.decoded_cap) }
     #[cfg(test)]
     pub(crate) fn new(capacity: u64) -> Arc<Self> { Self::in_memory(capacity, crate::memory_manager::MemoryManager::new(capacity as usize)) }
     /// `capacity` cache bytes, charged to `memory` too, so the caches leave room for what it grants elsewhere (L3).
@@ -775,7 +786,7 @@ impl<const N: usize> BlockCache<N> {
     /// Counts decoded bytes of the two-tier cache in or out of the budget's D tier (already in `charge`).
     fn charge_decoded(&self, bytes: i64) {
         if let Some((budget, _)) = &self.shared {
-            if bytes >= 0 { budget.decoded.fetch_add(bytes as u64, Ordering::Relaxed); } else { budget.decoded.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
+            budget.charge_decoded(bytes);
         }
         if cache_trace_enabled() && let Some(i) = self.trace_slot {
             if bytes >= 0 { RESIDENT_DECODED[i].fetch_add(bytes as u64, Ordering::Relaxed); } else { RESIDENT_DECODED[i].fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
@@ -841,7 +852,7 @@ impl<const N: usize> BlockCache<N> {
         // block's first two hits each decode it again (E hit, then the promoting hit), which a fresh server pays on
         // every block a query touches. Once D is full, misses go to E only, as before.
         let d_on_miss = encoded.is_some()
-            && self.shared.as_ref().is_some_and(|(b, _)| b.decoded.load(Ordering::Relaxed) + Self::BLOCK_BYTES <= b.decoded_cap);
+            && self.shared.as_ref().is_some_and(|(b, _)| b.decoded_fits(Self::BLOCK_BYTES));
         let bytes = encoded.as_ref().map_or(Self::BLOCK_BYTES, Encoded::charged) + if d_on_miss { Self::BLOCK_BYTES } else { 0 };
         let local = self.room(bytes);
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
@@ -891,7 +902,7 @@ impl<const N: usize> BlockCache<N> {
         if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[1][i].fetch_add(1, Ordering::Relaxed); }
         // Demote oldest-promoted first (FIFO: D is small and refilled by second touches), never the block just kept.
         let mut passes = cache.decoded.len();
-        while budget.decoded.load(Ordering::Relaxed) > budget.decoded_cap && passes > 0 {
+        while budget.decoded_over() && passes > 0 {
             passes -= 1;
             let Some(old) = cache.decoded.pop_front() else { break };
             if old == id { cache.decoded.push_back(old); continue }
