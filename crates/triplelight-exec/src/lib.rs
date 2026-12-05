@@ -133,6 +133,7 @@ pub enum QueryErrorKind {
 
 pub use limits::{Interrupt, MemoryBudget, OverBudget, QueryLimits, Reservation};
 pub use limits::spill::sweep_default as sweep_stale_spills;
+pub use limits::pressure::{Pressure, report as report_pressure};
 use limits::{Interrupted, OverBudgetStop};
 
 impl QueryError {
@@ -248,6 +249,8 @@ fn catching_query_failure<T>(f: impl FnOnce() -> Result<T, QueryError>) -> Resul
             Err(p) => match p.downcast::<Interrupted>() {
                 Ok(i) => Err(QueryError::new(i.0, if i.0 == QueryErrorKind::Timeout { "query timed out" } else { "query cancelled" })),
                 Err(p) => match p.downcast::<OverBudgetStop>() {
+                    Ok(o) if o.0 == limits::PRESSURE_STOP => Err(QueryError::new(QueryErrorKind::ResourceLimit,
+                        "query stopped: the process is over its memory limit and this query holds the most memory")),
                     Ok(o) => Err(QueryError::new(QueryErrorKind::ResourceLimit, format!(
                         "query needs more memory than its budget: {} more bytes requested, {} available", o.0.requested, o.0.available))),
                     Err(_) => Err(QueryError::new(QueryErrorKind::Storage, "internal query evaluation error")),
@@ -522,7 +525,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// The input of an evaluation that starts from no bindings: one all-unbound row of the query's width.
     fn unit(&self) -> IdTable { IdTable::unit(self.vars.len()) }
     /// Stops the query here if it was cancelled or is past its deadline (`Interrupt`).
-    pub(crate) fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
+    pub(crate) fn check(&self) {
+        if let Some(i) = self.interrupt { i.check() }
+        if let Some(b) = self.budget { b.check_pressure() }
+    }
     /// Estimated heap bytes of one materialized row, as charged: one ID per variable plus the 24-byte header a `Row` has.
     /// Rows in an `IdTable` carry no header of their own; the charge is kept as it was when every row was a `Row`.
     pub(crate) fn row_bytes(&self) -> u64 { 24 + 8 * self.vars.len() as u64 }

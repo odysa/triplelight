@@ -212,7 +212,10 @@ fn push_extension(out: &mut Vec<TermId>, row: &[TermId], pat: &[Slot; 3], order:
 }
 
 impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
-    fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
+    fn check(&self) {
+        if let Some(i) = self.interrupt { i.check() }
+        if let Some(b) = self.budget { b.check_pressure() }
+    }
     /// Holds a folded level's buffer against the budget while the levels below it run (L6 step 2): a fold keeps one
     /// buffer per level alive at once, so each is charged at its capacity until it is dropped. Ends the query with
     /// `ResourceLimit` when the bytes do not fit; `None` without a budget.

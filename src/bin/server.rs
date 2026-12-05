@@ -56,6 +56,62 @@ fn query_timeout(args: &[String]) -> Option<std::time::Duration> {
 /// intermediate result: a tmpfs is charged to memory.
 /// Removes spill directories a killed server left in the scratch directory (#111): nobody holds their locks any more.
 /// Run once at startup: every query has a budget, so any server may spill.
+/// `TRIPLELIGHT_RSS_WATCHDOG=1` (#192, opt-in, Linux): a thread reads the process's resident anonymous bytes (`RssAnon`)
+/// every `TRIPLELIGHT_RSS_WATCHDOG_MS` (default 2) milliseconds. Its stop threshold is the process limit less twice the
+/// largest growth it has seen in one interval, so one interval's growth cannot carry the process past the limit. Over
+/// it, the caches give back the excess and mimalloc returns the pages it kept; still over, or relieved a second time
+/// while the same query runs, the running query with the most live bytes stops at its next check with 503
+/// (`exec::report_pressure`). Query charges count live bytes only and the allocator's kept pages are outside them, so
+/// this is what refuses before a capped process is killed. Logs each new largest step, each relief and each stop.
+fn start_rss_watchdog() {
+    use triplelight::exec::{Pressure, report_pressure};
+    if std::env::var("TRIPLELIGHT_RSS_WATCHDOG").as_deref() != Ok("1") { return }
+    let interval = std::time::Duration::from_millis(
+        std::env::var("TRIPLELIGHT_RSS_WATCHDOG_MS").ok().and_then(|v| v.parse().ok()).filter(|&ms| ms > 0).unwrap_or(2));
+    let Some(first) = rss_anon_bytes() else { eprintln!("rss watchdog: no RssAnon in /proc/self/status; not started"); return };
+    let memory = triplelight::storage::process_memory();
+    let limit = memory.limit() as u64;
+    eprintln!("rss watchdog: every {} ms, limit {limit} bytes", interval.as_millis());
+    std::thread::Builder::new().name("rss-watchdog".into()).spawn(move || {
+        let (mut last, mut max_step) = (first, 0u64);
+        loop {
+            std::thread::sleep(interval);
+            let Some(rss) = rss_anon_bytes() else { continue };
+            let step = rss.saturating_sub(last);
+            last = rss;
+            if step > max_step {
+                max_step = step;
+                eprintln!("rss_watchdog max_step_bytes={step} interval_ms={} rss={rss} limit={limit}", interval.as_millis());
+            }
+            let threshold = limit.saturating_sub(2 * max_step);
+            if rss <= threshold { report_pressure(Pressure::Under); continue }
+            let evicted = memory.evict((rss - threshold) as usize);
+            collect_allocator();
+            let after = rss_anon_bytes().unwrap_or(rss);
+            let pressure = if after <= threshold { Pressure::Relieved } else { Pressure::Over };
+            let stopped = report_pressure(pressure);
+            eprintln!("rss_watchdog {pressure:?} rss={rss} after={after} evicted={evicted} threshold={threshold} limit={limit} stop={stopped:?}");
+        }
+    }).expect("spawn the rss watchdog");
+}
+
+/// The process's resident anonymous bytes: `RssAnon` from `/proc/self/status`; `None` without `/proc` (macOS).
+fn rss_anon_bytes() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kib = status.lines().find_map(|l| l.strip_prefix("RssAnon:"))?.trim().strip_suffix("kB")?.trim().parse::<u64>().ok()?;
+    Some(kib * 1024)
+}
+
+/// Asks mimalloc (the Linux build's global allocator) to return the pages it kept after frees.
+fn collect_allocator() {
+    #[cfg(target_os = "linux")]
+    {
+        unsafe extern "C" { fn mi_collect(force: bool); }
+        // SAFETY: mimalloc's documented API; the Linux binary links mimalloc as its global allocator.
+        unsafe { mi_collect(true) }
+    }
+}
+
 fn sweep_stale_spills() {
     let (scratch, removed) = triplelight::exec::sweep_stale_spills();
     match removed {
@@ -324,6 +380,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let timeout = query_timeout(args);
     let memory = query_memory(args);
     sweep_stale_spills();
+    start_rss_watchdog();
     let t = Instant::now();
     let disk = args.iter().any(|a| a == "--disk");
     let views = declared_views(args);
@@ -603,6 +660,7 @@ fn serve_memory(args: &[String]) {
             let timeout = query_timeout(args);
             let memory = query_memory(args);
             sweep_stale_spills();
+            start_rss_watchdog();
             let server = listen(port);
             eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql");
             // One worker per core: queries run concurrently against the same immutable snapshot.
