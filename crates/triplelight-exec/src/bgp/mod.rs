@@ -242,8 +242,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
     fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), trace: Option<&mut Trace>) -> Vec<TermId> {
+        self.join_step_with(pat, pi, rows, 0, bound, post, trace)
+    }
+
+    /// `join_step` where `density` (when non-zero) is the row count the merge choice sees instead of `rows`' own
+    /// (`extend_via_with`).
+    #[allow(clippy::too_many_arguments)]
+    fn join_step_with(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], density: usize, bound: &mut HashSet<usize>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), trace: Option<&mut Trace>) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let (mut out, access) = self.extend_via(pat, rows);
+        let (mut out, access) = self.extend_via_with(pat, rows, density);
         let extended = out.len();
         let step_bytes = (rows.len() + out.len()) as u64 * 8;
         if let Some(b) = self.budget && step_bytes > b.available() {
@@ -492,9 +499,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // Returns how many rows the step produced (before its filters): the size of the buffer it held.
         let mut step = |part: &[TermId]| -> usize {
             let mut b = bound.clone();
-            self.density_rows.store(total, std::sync::atomic::Ordering::Relaxed);
-            let mut out = self.join_step(&pats[pi], pi, part, &mut b, &mut none, None);
-            self.density_rows.store(0, std::sync::atomic::Ordering::Relaxed);
+            let mut out = self.join_step_with(&pats[pi], pi, part, total, &mut b, &mut none, None);
             let produced = out.len() / self.w.max(1);
             let _held = self.hold(out.capacity());
             post(&mut out, bound, &b, first);
@@ -589,12 +594,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     pub fn extend(&self, pat: &[Slot; 3], rows: &[TermId]) -> Vec<TermId> { self.extend_via(pat, rows).0 }
 
     /// `extend`, also naming the access path it took (for `plan_trace`).
-    fn extend_via(&self, pat: &[Slot; 3], rows: &[TermId]) -> (Vec<TermId>, &'static str) {
+    fn extend_via(&self, pat: &[Slot; 3], rows: &[TermId]) -> (Vec<TermId>, &'static str) { self.extend_via_with(pat, rows, 0) }
+
+    /// `extend_via` where `density`, when non-zero, is the row count `extend_merge`'s density check uses instead of
+    /// `rows`' own: a folded BGP (`fold_steps`) joins windows of a larger step input, and merging stays right whenever
+    /// it is for the whole input. An argument, not state on `Bgp`: `fold_parallel`'s workers run steps of one `Bgp` at
+    /// once, and a shared value was cleared by one worker while another was choosing, sending it to per-row probes.
+    fn extend_via_with(&self, pat: &[Slot; 3], rows: &[TermId], density: usize) -> (Vec<TermId>, &'static str) {
         let w = self.w;
         if let Some(out) = self.extend_range(pat, rows) { return (out, "range") }
         if let Some(out) = self.extend_member_set(pat, rows) { return (out, "member-set") }
-        if let Some(out) = self.extend_merge(pat, rows) { return (out, "merge") }
-        if let Some(out) = self.extend_sort_merge(pat, rows) { return (out, "sort-merge") }
+        if let Some(out) = self.extend_merge(pat, rows, density) { return (out, "merge") }
+        if let Some(out) = self.extend_sort_merge(pat, rows, density) { return (out, "sort-merge") }
         if let Some(out) = self.extend_hash(pat, rows) { return (out, "hash") }
         if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
         if rows.len() / w.max(1) >= 2 * MORSEL {
@@ -615,7 +626,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// permutation `(constant, key, free)` once, positioned at its first key (`Snapshot::scan_from`), and walks it
     /// alongside the rows. Per row, the values come in index order, as a probe's would, and rows keep their order, so
     /// the output equals the probe join's.
-    fn extend_merge(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
+    fn extend_merge(&self, pat: &[Slot; 3], rows: &[TermId], density: usize) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 { return None }
         let n = rows.len() / w;
@@ -636,7 +647,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.chunks_exact(w).any(|r| r[kv] == UNBOUND || r[fv] != UNBOUND) { return None }
         if !rows.chunks_exact(w).map(|r| r[kv]).is_sorted() { return None }
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
-        let n_density = n.max(self.density_rows.load(std::sync::atomic::Ordering::Relaxed));
+        let n_density = n.max(density);
         if self.count(perm, &[c]) > PROBE_ROWS * n_density as u64 { return None }
         let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).map(|chunk| {
             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
@@ -684,7 +695,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// set, a filtered scan into a hash table and one random lookup per row, the rows are sorted by the key and
     /// `extend_merge` walks the permutation `(constant, key, free)` beside them. The bag of solutions is the hash
     /// join's; only their order differs, which the pushed range already makes free.
-    fn extend_sort_merge(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
+    fn extend_sort_merge(&self, pat: &[Slot; 3], rows: &[TermId], density: usize) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 { return None }
         let n = rows.len() / w;
@@ -701,7 +712,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let mut sorted = Vec::with_capacity(rows.len());
         for &i in &order { let i = i as usize; sorted.extend_from_slice(&rows[i * w..(i + 1) * w]) }
         drop(order);
-        self.extend_merge(pat, &sorted)
+        self.extend_merge(pat, &sorted, density)
     }
 
     /// Membership filter for a pattern with two constants and one variable bound in every row (e.g.
@@ -1540,14 +1551,14 @@ pub(crate) mod sorted_probe_tests {
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)],
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)],
         ] {
-            let merged = b.extend_merge(&pat, &rows).expect("sorted keys, dense enough");
+            let merged = b.extend_merge(&pat, &rows, 0).expect("sorted keys, dense enough");
             assert_eq!(merged, b.extend_seq(&pat, &rows), "{pat:?}");
         }
         // Not taken: unsorted keys, or the free variable already bound.
         let mut unsorted = rows.clone();
         unsorted.swap(0, w * 100);
-        assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], &unsorted).is_none());
-        assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(2)], &rows).is_none());
+        assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], &unsorted, 0).is_none());
+        assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(2)], &rows, 0).is_none());
     }
 
     /// A folded level's buffer is held against the budget until it drops, so nested levels add up; a hold that does

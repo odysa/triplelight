@@ -662,11 +662,15 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Values { variables, bindings } => self.eval_values(variables, bindings, input),
             GraphPattern::OrderBy { inner, expression } => self.eval_order_by(inner, expression, input),
             GraphPattern::Project { inner, variables } => {
-                let keep: HashSet<usize> = variables.iter().map(|v| self.var(v)).collect();
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
                 let mut projected = self.eval(inner, self.unit());
-                for r in projected.iter_mut() {
-                    for (i, x) in r.iter_mut().enumerate() { if !keep.contains(&i) { *x = UNBOUND } }
+                // Columns to clear, as a mask: this runs once per cell, and a hashed set cost q3 11% of its time.
+                let mut clear = vec![true; projected.width()];
+                for v in variables { if let Some(c) = clear.get_mut(self.var(v)) { *c = false } }
+                if clear.iter().any(|&c| c) {
+                    for r in projected.iter_mut() {
+                        for (x, &c) in r.iter_mut().zip(&clear) { if c { *x = UNBOUND } }
+                    }
                 }
                 // Joining with the single all-unbound solution (a top-level SELECT) is the identity: hand the table
                 // over instead of copying it. A copy grown by doubling held LUBM q6's 7.9M rows twice (+157 MiB).
