@@ -456,11 +456,11 @@ impl Layouts {
     #[cfg(test)]
     pub(crate) const ALL: Layouts = Layouts { dict: true, delta: true };
     /// Generation 7's choice for one triple order: `TAG_DICT` on spo (arm D; round 5: 4.11/4.23 B/t) and `TAG_DELTA`
-    /// on pso and osp (arm DE; round 6: pso+osp 23-26% smaller, its seeks guarded by the gate); pos keeps the v6
-    /// layouts (round 6 failed it on scan time).
+    /// on pso, pos and osp (arm DE; round 6: pso+osp 23-26% smaller; round 7 passed pos after the cheaper decode:
+    /// 29-36% smaller, scan 1.12-1.14x the fastest layout; its seeks guarded by the gate).
     pub(crate) fn generation7(order: crate::model::Perm) -> Layouts {
         use crate::model::Perm;
-        Layouts { dict: order == Perm::Spo, delta: matches!(order, Perm::Pso | Perm::Osp) }
+        Layouts { dict: order == Perm::Spo, delta: matches!(order, Perm::Pso | Perm::Pos | Perm::Osp) }
     }
 }
 

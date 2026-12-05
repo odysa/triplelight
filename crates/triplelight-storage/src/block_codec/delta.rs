@@ -1,6 +1,6 @@
 //! `TAG_DELTA` (next-gen L2, #183/#177): a fourth v6 block layout for triple orders whose second and third columns
-//! are sorted inside their group (pso, pos, osp). Generation-7 triple indexes write it on pso and osp (L2 gate arm
-//! DE, Kaiming #177 9c906a17: pos stays v6 after round 6); `v6::Layout` dispatches to it by tag.
+//! are sorted inside their group (pso, pos, osp). Generation-7 triple indexes write it on all three (L2 gate arm
+//! DE; pos since round 7 passed, Kaiming #177 f272f446); `v6::Layout` dispatches to it by tag.
 //!
 //! The study (`notes/index143/l2width/`, #177 d8c9ceb6) found that coding a sorted column as gaps inside its group,
 //! with a few patched exceptions, makes pso/pos/osp 23-39% smaller than v6, while fixed-position per-group bases give
