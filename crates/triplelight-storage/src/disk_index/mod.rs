@@ -163,17 +163,21 @@ pub fn set_cache_budget_mb(value: usize) -> io::Result<()> {
     CACHE_MB_OVERRIDE.store(value, Ordering::Relaxed);
     Ok(())
 }
+pub use crate::process_limit::physical_memory_bytes;
 pub(super) fn cache_budget_mb() -> usize {
+    // The caches are a share of the process limit (L3): an explicit budget is capped at the limit, and the default is
+    // a quarter of physical memory but at most half the limit.
+    let limit_mb = usize::try_from(crate::process_limit::process_limit().bytes >> 20).unwrap_or(usize::MAX).max(1);
     let value = CACHE_MB_OVERRIDE.load(Ordering::Relaxed);
     if value != 0 {
-        return value;
+        return value.min(limit_mb);
     }
     *DEFAULT_CACHE_MB.get_or_init(|| {
-        physical_memory_bytes().map_or(256, |bytes| {
+        crate::process_limit::physical_memory_bytes().map_or(256, |bytes| {
             usize::try_from(bytes / 4 / (1024 * 1024))
                 .unwrap_or(256)
                 .max(1)
-        })
+        }).min((limit_mb / 2).max(1))
     })
 }
 
@@ -1527,85 +1531,5 @@ fn read_exact_at_traced(
     }
     Ok(())
 }
-/// Memory available to this process in bytes, if it can be determined: macOS `sysctl hw.memsize`; Linux
-/// `/proc/meminfo` `MemTotal`, capped by the process's cgroup memory limit (a container or a `systemd-run` scope), so
-/// the default cache and build budgets fit inside the limit.
-/// Computed once per process. On macOS this spawns `sysctl`, and a child process may briefly share the parent's
-/// open file descriptions until it execs; spawning on every disk open made it likely that a concurrently closed
-/// database's directory lock (flock) outlived its close for a few milliseconds. Caching removes this repeated
-/// source; it does not make immediate reopen race-free against the first call or any other child spawned by the
-/// process.
-pub fn physical_memory_bytes() -> Option<u64> {
-    static MEMORY: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
-    *MEMORY.get_or_init(read_physical_memory_bytes)
-}
-
-/// The tightest memory limit on the process's cgroups, from `/proc/self/cgroup` (`groups`) and the files `read` returns:
-/// cgroup v2 `memory.max` of the process's group and of each ancestor, or cgroup v1 `memory.limit_in_bytes`. `None` if
-/// there is no numeric limit (`max`, or nothing readable). A v1 "unlimited" value is a huge number, which the caller's
-/// `min` with `MemTotal` makes harmless.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-fn cgroup_memory_limit(groups: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
-    let number = |file: String| read(&file).and_then(|t| t.trim().parse::<u64>().ok());
-    let mut tightest: Option<u64> = None;
-    for line in groups.lines() {
-        let mut parts = line.splitn(3, ':');
-        let (Some(_), Some(controllers), Some(path)) = (parts.next(), parts.next(), parts.next()) else { continue };
-        let path = path.trim_end_matches('/');
-        let limits: Vec<u64> = if controllers.is_empty() {
-            // v2: "0::/a/b". The group and every ancestor up to the root can carry a limit.
-            let mut dir = path.to_string();
-            let mut found = Vec::new();
-            loop {
-                found.extend(number(format!("/sys/fs/cgroup{dir}/memory.max")));
-                match dir.rfind('/') { Some(i) => dir.truncate(i), None => break }
-            }
-            found
-        } else if controllers.split(',').any(|c| c == "memory") {
-            // The group's own path, or, inside a v1 container whose memory mount is its own group, the mount root.
-            let own = number(format!("/sys/fs/cgroup/memory{path}/memory.limit_in_bytes"));
-            own.or_else(|| number("/sys/fs/cgroup/memory/memory.limit_in_bytes".to_string())).into_iter().collect()
-        } else {
-            Vec::new()
-        };
-        for limit in limits { tightest = Some(tightest.map_or(limit, |t| t.min(limit))) }
-    }
-    tightest
-}
-
-fn read_physical_memory_bytes() -> Option<u64> {
-    #[cfg(target_os = "macos")]
-    {
-        let out = std::process::Command::new("/usr/sbin/sysctl")
-            .args(["-n", "hw.memsize"])
-            .output()
-            .ok()?;
-        if !out.status.success() {
-            return None;
-        }
-        return String::from_utf8_lossy(&out.stdout)
-            .trim()
-            .parse::<u64>()
-            .ok();
-    }
-    #[cfg(target_os = "linux")]
-    {
-        let info = std::fs::read_to_string("/proc/meminfo").ok()?;
-        let kb: u64 = info
-            .lines()
-            .find(|l| l.starts_with("MemTotal:"))?
-            .split_whitespace()
-            .nth(1)?
-            .parse()
-            .ok()?;
-        let total = kb * 1024;
-        let groups = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-        let limit = cgroup_memory_limit(&groups, &|path| std::fs::read_to_string(path).ok());
-        return Some(limit.map_or(total, |limit| limit.min(total)));
-    }
-    #[allow(unreachable_code)]
-    None
-}
-
 #[cfg(test)]
 mod tests;
