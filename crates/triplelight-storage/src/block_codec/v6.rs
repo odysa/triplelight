@@ -51,6 +51,13 @@ impl Col {
         } >> shift;
         (v as u64) & (u64::MAX >> (64 - self.width))
     }
+    /// The first `n` values into `out[..n]`, each `base + packed` and untagged when rotated (`bits::unpack_bits`).
+    #[inline]
+    fn unpack(&self, bytes: &[u8], n: usize, out: &mut [u64; MAX_ROWS]) -> io::Result<()> {
+        super::bits::unpack_bits(bytes, self.at, self.width, self.base, n, out)?;
+        if self.rotated { for v in &mut out[..n] { *v = v.rotate_right(TAG_BITS) } }
+        Ok(())
+    }
     #[inline(always)]
     fn get(&self, bytes: &[u8], i: usize) -> u64 {
         let v = self.base.wrapping_add(self.raw(bytes, i));
@@ -223,34 +230,50 @@ impl<'a, const N: usize> View<'a, N> {
     /// Every row, fully checked: IDs nonzero and in range, rows strictly increasing, run starts well formed, padding
     /// zero.
     pub(crate) fn decode(&self) -> io::Result<Vec<[TermId; N]>> {
-        let mut out = vec![[TermId(0); N]; self.rows];
+        let rows = self.rows;
+        if rows > MAX_ROWS { return Err(invalid("v6 block: invalid row count")) }
+        // Column at a time (#192 scan bandwidth): every column unpacked once into a stack array (`Col::unpack`, which
+        // also checks that no value overflows its base), the row order checked on those arrays, then the rows emitted.
+        let mut c = [[0u64; MAX_ROWS]; N];
+        let mut packed: [(Col, usize); 8] = [(Col { base: 0, width: 0, rotated: false, at: 0 }, 0); 8];
+        let mut np = 0;
+        let mut note = |col: Col, values: usize| { packed[np] = (col, values); np += 1 };
         match &self.runs {
-            None => for (i, r) in out.iter_mut().enumerate() { r[0] = TermId(self.other(0, i)) },
+            None => { self.cols[0].unpack(self.bytes, rows, &mut c[0])?; note(self.cols[0], rows) }
             Some((vals, starts, n)) => {
-                if starts.get(self.bytes, 0) != 0 { return Err(invalid("v6 block: first run does not start at row 0")) }
-                for j in 0..*n {
-                    let (s, e) = (self.run_start(starts, j, *n), self.run_start(starts, j + 1, *n));
-                    if s >= e || e > self.rows { return Err(invalid("v6 block: run starts not increasing")) }
-                    let v = vals.get(self.bytes, j);
-                    for r in &mut out[s..e] { r[0] = TermId(v) }
+                let n = *n;
+                let (mut v, mut st) = ([0u64; MAX_ROWS], [0u64; MAX_ROWS]);
+                vals.unpack(self.bytes, n, &mut v)?;
+                starts.unpack(self.bytes, n, &mut st)?;
+                if st[0] != 0 { return Err(invalid("v6 block: first run does not start at row 0")) }
+                for j in 0..n {
+                    let (s, e) = (st[j] as usize, if j + 1 < n { st[j + 1] as usize } else { rows });
+                    if s >= e || e > rows { return Err(invalid("v6 block: run starts not increasing")) }
+                    c[0][s..e].fill(v[j]);
                 }
+                note(*vals, n);
+                note(*starts, n);
             }
         }
-        for c in 1..N { for (i, r) in out.iter_mut().enumerate() { r[c] = TermId(self.other(c, i)) } }
-        // Padding after each packed column is zero, and no value overflows its base.
-        let mut packed: Vec<(Col, usize)> = Vec::with_capacity(N + 2);
-        if let Some((vals, starts, n)) = &self.runs { packed.push((*vals, *n)); packed.push((*starts, *n)) }
-        let first = if self.runs.is_some() { 1 } else { 0 };
-        for c in first..N { packed.push((self.cols[c], self.rows)) }
-        for (col, values) in packed {
+        for (k, col) in c.iter_mut().enumerate().skip(1) {
+            self.cols[k].unpack(self.bytes, rows, col)?;
+            note(self.cols[k], rows);
+        }
+        // Padding after each packed column is zero, so no bit of the block goes unread.
+        for &(col, values) in &packed[..np] {
             let used = values * col.width as usize;
             if !used.is_multiple_of(8) && self.bytes[col.at + used / 8] >> (used % 8) != 0 { return Err(invalid("v6 block: nonzero padding")) }
-            if (0..values).any(|i| col.base.checked_add(col.raw(self.bytes, i)).is_none()) { return Err(invalid("v6 block: ID overflow")) }
         }
-        if out.iter().any(|r| r.iter().any(|id| id.0 == 0)) || !out.windows(2).all(|w| w[0] < w[1]) {
-            return Err(invalid("v6 block: rows not nonzero and strictly increasing"))
+        // Rows nonzero and strictly increasing, branch-free over the column arrays.
+        let mut bad = false;
+        for col in &c { bad |= col[..rows].contains(&0) }
+        for i in 1..rows {
+            let mut less = false;
+            for col in c.iter().rev() { less = (col[i - 1] < col[i]) | ((col[i - 1] == col[i]) & less) }
+            bad |= !less;
         }
-        Ok(out)
+        if bad { return Err(invalid("v6 block: rows not nonzero and strictly increasing")) }
+        Ok((0..rows).map(|i| std::array::from_fn(|k| TermId(c[k][i]))).collect())
     }
 }
 
