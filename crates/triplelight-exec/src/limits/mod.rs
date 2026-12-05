@@ -103,7 +103,7 @@ impl MemoryBudget {
     }
     /// Room under the process limit by the resident probe; `None` without one (or outside `in_process`).
     fn resident_room(&self) -> Option<u64> {
-        if self.process.is_none() { return None }
+        self.process.as_ref()?;
         Some(self.process_limit.saturating_sub(self.resident?.0()?))
     }
     /// Whether `bytes` fit under the resident probe, after one reclaim if they did not at first. `Err` carries the room.
