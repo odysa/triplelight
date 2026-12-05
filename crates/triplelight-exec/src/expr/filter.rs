@@ -90,6 +90,22 @@ impl VerdictCache {
     fn put(&mut self, id: TermId, b: bool) { if id != UNBOUND { self.slots[Self::slot(id)] = (id, b) } }
 }
 
+
+/// Keeps the rows of the flat buffer `rows` (`w` IDs each) for which `keep` is true, in order, compacting them in place
+/// so the buffer is never copied.
+pub(crate) fn retain_rows(rows: &mut Vec<TermId>, w: usize, mut keep: impl FnMut(&[TermId]) -> bool) {
+    if w == 0 { return }
+    let n = rows.len() / w;
+    let mut kept = 0;
+    for i in 0..n {
+        if keep(&rows[i * w..(i + 1) * w]) {
+            if kept != i { rows.copy_within(i * w..(i + 1) * w, kept * w) }
+            kept += 1;
+        }
+    }
+    rows.truncate(kept * w);
+}
+
 #[cfg(test)]
 mod verdict_cache_test {
     use super::VerdictCache;
@@ -112,19 +128,4 @@ mod verdict_cache_test {
         c.put(UNBOUND, true);
         assert_eq!(c.get(UNBOUND), None);
     }
-}
-
-/// Keeps the rows of the flat buffer `rows` (`w` IDs each) for which `keep` is true, in order, compacting them in place
-/// so the buffer is never copied.
-pub(crate) fn retain_rows(rows: &mut Vec<TermId>, w: usize, mut keep: impl FnMut(&[TermId]) -> bool) {
-    if w == 0 { return }
-    let n = rows.len() / w;
-    let mut kept = 0;
-    for i in 0..n {
-        if keep(&rows[i * w..(i + 1) * w]) {
-            if kept != i { rows.copy_within(i * w..(i + 1) * w, kept * w) }
-            kept += 1;
-        }
-    }
-    rows.truncate(kept * w);
 }
