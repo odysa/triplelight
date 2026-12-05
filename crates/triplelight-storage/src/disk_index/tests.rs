@@ -446,10 +446,10 @@ fn older_and_current_formats_read_the_same_rows_and_mixed_tags_shrink() {
     }
 }
 /// Generation 7 (#177 L2 arms D and DE): an spo index is `RDFIDX07` and uses the dictionary layout where it is
-/// smallest, pso and osp the delta layout, pos neither; an `RDFIDX06` file holds neither, and quads write
+/// smallest, pso, pos and osp the delta layout; an `RDFIDX06` file holds neither, and quads write
 /// `RDFQIX04`. Every file reads back the same rows.
 #[test]
-fn generation7_puts_the_dictionary_layout_on_spo_and_delta_on_pso_and_osp() {
+fn generation7_puts_the_dictionary_layout_on_spo_and_delta_on_the_other_orders() {
     use crate::model::Perm;
     // spo-shaped: 16 rows per subject, four predicates, each predicate's objects narrow but far apart.
     let rows: Vec<[TermId; 3]> = (0..2000u64).map(|i| {
@@ -483,7 +483,7 @@ fn generation7_puts_the_dictionary_layout_on_spo_and_delta_on_pso_and_osp() {
         assert_eq!(got, rows, "{name}");
         std::fs::remove_file(&path).unwrap();
     }
-    // Dense inside each first value: delta is the smallest layout, and only pso and osp may use it.
+    // Dense inside each first value: delta is the smallest layout, and pso, pos and osp use it.
     let dense: Vec<[TermId; 3]> = (0..2000u64).map(|i| [TermId(1 + i / 500), TermId(1000 + i / 2), TermId(5000 + i)]).collect();
     let tag_of = |format, order| {
         let mut out = Vec::new();
@@ -493,7 +493,7 @@ fn generation7_puts_the_dictionary_layout_on_spo_and_delta_on_pso_and_osp() {
     let delta = super::super::block_codec::v6::TAG_DELTA;
     assert_eq!(tag_of(Format::Generation7, Perm::Pso), delta);
     assert_eq!(tag_of(Format::Generation7, Perm::Osp), delta);
-    assert_ne!(tag_of(Format::Generation7, Perm::Pos), delta);
+    assert_eq!(tag_of(Format::Generation7, Perm::Pos), delta);
     assert_ne!(tag_of(Format::Generation7, Perm::Spo), delta);
     assert_ne!(tag_of(Format::Searchable, Perm::Pso), delta);
     let quads: Vec<[TermId; 4]> = rows.iter().map(|r| [TermId(1), r[0], r[1], r[2]]).collect();
