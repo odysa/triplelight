@@ -8,7 +8,7 @@ use super::server_spawn::spawn_server;
 const QUERY: &str = "SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p> ?o }";
 const DEFINITION: &str = "SELECT ?s (COUNT(*) AS ?w) WHERE { ?s <urn:p> ?o } GROUP BY ?s";
 
-fn post(port: u16, path: &str, content_type: &str, body: &str, token: Option<&str>) -> String {
+fn post_with_accept(port: u16, path: &str, content_type: &str, body: &str, token: Option<&str>, accept: Option<&str>) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -16,10 +16,15 @@ fn post(port: u16, path: &str, content_type: &str, body: &str, token: Option<&st
     let auth = token
         .map(|token| format!("Authorization: Bearer {token}\r\n"))
         .unwrap_or_default();
-    write!(stream, "POST {path} HTTP/1.0\r\nHost: localhost\r\nContent-Type: {content_type}\r\n{auth}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+    let accept = accept.map(|value| format!("Accept: {value}\r\n")).unwrap_or_default();
+    write!(stream, "POST {path} HTTP/1.0\r\nHost: localhost\r\nContent-Type: {content_type}\r\n{auth}{accept}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
     let mut answer = String::new();
     stream.read_to_string(&mut answer).unwrap();
     answer
+}
+
+fn post(port: u16, path: &str, content_type: &str, body: &str, token: Option<&str>) -> String {
+    post_with_accept(port, path, content_type, body, token, None)
 }
 
 fn stop(mut child: std::process::Child) {
@@ -75,6 +80,8 @@ fn declared_view_http_on_off_and_write_fallback() {
         ordinary.contains(" 200 ") && ordinary.contains("urn:a"),
         "{ordinary}"
     );
+    let served_csv = post_with_accept(port, "/sparql", "application/sparql-query", QUERY, None, Some("text/csv"));
+    assert!(served_csv.contains(" 200 ") && served_csv.contains("text/csv"), "{served_csv}");
     let invalid = post(
         port,
         "/sparql",
@@ -107,6 +114,8 @@ fn declared_view_http_on_off_and_write_fallback() {
         ordinary_plain.split("\r\n\r\n").last(),
         ordinary.split("\r\n\r\n").last()
     );
+    let plain_csv = post_with_accept(port, "/sparql", "application/sparql-query", QUERY, None, Some("text/csv"));
+    assert_eq!(plain_csv.split("\r\n\r\n").last(), served_csv.split("\r\n\r\n").last());
     let explained = post(port, "/explain", "application/sparql-query", QUERY, None);
     assert!(
         explained.contains("count_view id=v path=base reason=disabled"),
