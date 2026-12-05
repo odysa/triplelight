@@ -51,6 +51,17 @@ impl Col {
         } >> shift;
         (v as u64) & (u64::MAX >> (64 - self.width))
     }
+    /// The first row in `lo..hi` whose value is `>= k` (`> k` when `upper`), for a column sorted over that range. A
+    /// column that is not tag-rotated compares packed values with `k - base`, so a probe is one load, shift and mask.
+    #[inline(always)]
+    fn bound(&self, bytes: &[u8], lo: usize, hi: usize, k: u64, upper: bool) -> usize {
+        if self.rotated { return first_false(lo, hi, |i| { let v = self.get(bytes, i); v < k || (upper && v == k) }) }
+        if k < self.base { return lo }
+        let kp = k - self.base;
+        let mask = if self.width == 0 { 0 } else { u64::MAX >> (64 - self.width) };
+        if kp > mask { return hi }
+        if upper { first_false(lo, hi, |i| self.raw(bytes, i) <= kp) } else { first_false(lo, hi, |i| self.raw(bytes, i) < kp) }
+    }
     #[inline(always)]
     fn get(&self, bytes: &[u8], i: usize) -> u64 {
         let v = self.base.wrapping_add(self.raw(bytes, i));
@@ -125,6 +136,22 @@ impl<const N: usize> Layout<N> {
     }
 }
 
+/// The first index in `lo..hi` where `pred` is false, for a `pred` that is true then false over the range: a binary
+/// search whose steps select with a conditional move instead of a branch, so a probe never mispredicts.
+#[inline(always)]
+fn first_false(lo: usize, hi: usize, pred: impl Fn(usize) -> bool) -> usize {
+    let mut size = hi - lo;
+    if size == 0 { return lo }
+    let mut base = lo;
+    while size > 1 {
+        let half = size / 2;
+        let mid = base + half;
+        base = if pred(mid) { mid } else { base };
+        size -= half;
+    }
+    base + usize::from(pred(base))
+}
+
 /// A parsed `RDFIDX06` block: the bytes plus where each column lives.
 #[derive(Clone, Debug)]
 pub(crate) struct View<'a, const N: usize> {
@@ -189,36 +216,30 @@ impl<'a, const N: usize> View<'a, N> {
 
     #[cfg_attr(not(test), allow(dead_code))]
     /// The first row whose first `key.len()` columns are `>= key` (`key.len() <= N`): `partition_point` over the
-    /// rows, by binary search on the encoded bytes.
+    /// rows, by binary search on the encoded bytes. Column by column (#177, q9's in-block search): inside the rows
+    /// whose earlier key columns are equal, column `c` is sorted, so each column is one branch-free search, compared
+    /// in packed space (key minus the column's base) unless the column is tag-rotated.
     pub(crate) fn lower_bound(&self, key: &[TermId]) -> usize {
         debug_assert!(key.len() <= N);
         if key.is_empty() { return 0 }
-        let less_from = |i: usize, from: usize| -> bool {
-            for (c, k) in key.iter().enumerate().skip(from) {
-                let v = self.other(c, i);
-                if v != k.0 { return v < k.0 }
-            }
-            false
-        };
-        let (lo, hi) = match &self.runs {
-            None => (0, self.rows),
+        let (mut lo, mut hi, from) = match &self.runs {
+            None => (0, self.rows, 0),
             Some((vals, starts, n)) => {
-                let (mut lo, mut hi) = (0usize, *n);
-                while lo < hi { let m = (lo + hi) / 2; if vals.get(self.bytes, m) < key[0].0 { lo = m + 1 } else { hi = m } }
-                let start = self.run_start(starts, lo, *n);
-                if lo == *n || vals.get(self.bytes, lo) > key[0].0 || key.len() == 1 { return start }
-                (start, self.run_start(starts, lo + 1, *n))
+                let r = first_false(0, *n, |m| vals.get(self.bytes, m) < key[0].0);
+                let start = self.run_start(starts, r, *n);
+                if r == *n || vals.get(self.bytes, r) > key[0].0 || key.len() == 1 { return start }
+                (start, self.run_start(starts, r + 1, *n), 1)
             }
         };
-        let from = if self.runs.is_some() { 1 } else { 0 };
-        let (mut lo, mut hi) = (lo, hi);
-        while lo < hi {
-            let m = (lo + hi) / 2;
-            let less = if from == 0 { less_from(m, 0) } else { less_from(m, 1) };
-            if less { lo = m + 1 } else { hi = m }
+        for (c, k) in key.iter().enumerate().skip(from) {
+            let col = &self.cols[c];
+            let a = col.bound(self.bytes, lo, hi, k.0, false);
+            if c + 1 == key.len() || a == hi || col.get(self.bytes, a) != k.0 { return a }
+            (lo, hi) = (a, col.bound(self.bytes, a, hi, k.0, true));
         }
         lo
     }
+
 
     /// Every row, fully checked: IDs nonzero and in range, rows strictly increasing, run starts well formed, padding
     /// zero.
@@ -341,9 +362,15 @@ mod tests {
         assert_eq!(view.decode().unwrap(), rows);
         for (i, r) in rows.iter().enumerate() { assert_eq!(view.row(i), *r) }
         let mut keys: Vec<Vec<TermId>> = Vec::new();
-        for r in rows.iter().step_by(7) {
-            for k in 1..=N { keys.push(r[..k].to_vec()); let mut up = r[..k].to_vec(); up[k - 1] = TermId(up[k - 1].0 + 1); keys.push(up) }
+        // Every row's prefixes, and each with its last column one below and one above (the column-by-column search
+        // must land on the same row as a whole-row comparison for keys inside, between and outside the runs).
+        for r in rows {
+            for k in 1..=N {
+                keys.push(r[..k].to_vec());
+                for d in [u64::MAX, 1] { let mut v = r[..k].to_vec(); v[k - 1] = TermId(v[k - 1].0.wrapping_add(d)); keys.push(v) }
+            }
         }
+        keys.push(vec![TermId(0)]);
         keys.push(vec![TermId(1)]);
         keys.push(vec![TermId(u64::MAX)]);
         for k in &keys { assert_eq!(view.lower_bound(k), rows.partition_point(|r| r[..k.len()] < k[..]), "{k:?}") }
