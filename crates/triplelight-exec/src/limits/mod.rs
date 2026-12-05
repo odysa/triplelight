@@ -110,10 +110,25 @@ impl MemoryBudget {
     fn fits_resident(&self, bytes: u64) -> Result<(), u64> {
         let Some(room) = self.resident_room() else { return Ok(()) };
         if bytes <= room { return Ok(()) }
-        let Some((_, Some(reclaim))) = self.resident else { return Err(room) };
-        if let Some(manager) = &self.manager { manager.evict((bytes - room) as usize); }
+        let cache = |m: &Option<std::sync::Arc<triplelight_core::memory::MemoryManager>>| {
+            m.as_ref().map_or(0, |m| m.used(triplelight_core::memory::Pool::Cache))
+        };
+        let resident = || self.resident.and_then(|(probe, _)| probe()).unwrap_or(0);
+        let before = resident();
+        let Some((_, Some(reclaim))) = self.resident else {
+            eprintln!("resident_refusal requested={bytes} resident={before} limit={} cache_pool={} retry=none", self.process_limit, cache(&self.manager));
+            return Err(room)
+        };
+        let cache_before = cache(&self.manager);
+        let evicted = self.manager.as_ref().map_or(0, |m| m.evict((bytes - room) as usize));
         reclaim();
-        match self.resident_room() { Some(room) if bytes > room => Err(room), _ => Ok(()) }
+        let after = self.resident_room();
+        let refused = matches!(after, Some(r) if bytes > r);
+        // One line per refusal-path charge (never on a charge that fits at once), so each refusal can be split into
+        // cache that eviction freed and pages the allocator still kept (#192).
+        eprintln!("resident_refusal requested={bytes} resident_before={before} resident_after={} limit={} cache_pool_before={cache_before} cache_pool_after={} evicted={evicted} refused={refused}",
+            resident(), self.process_limit, cache(&self.manager));
+        if refused { Err(after.unwrap_or(0)) } else { Ok(()) }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
