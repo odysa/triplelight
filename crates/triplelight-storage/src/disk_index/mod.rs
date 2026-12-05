@@ -1141,15 +1141,15 @@ mod tests {
         budget.seal();
         let first = index.block_shared(3).unwrap();
         assert!(index.cache.holds_decoded(3), "a miss with D room keeps the rows");
-        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
+        assert_eq!(budget.decoded_level().0, BlockCache::<3>::BLOCK_BYTES);
         assert_eq!(*index.block_shared(3).unwrap(), *first, "a D hit, no decode");
         // Fill D to its cap: from then on misses are E only.
         for b in 0..48 { index.block_shared(b).unwrap(); }
-        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap, "D never passes its cap");
+        assert!(budget.decoded_level().0 <= budget.decoded_level().1, "D never passes its cap");
         let e_only = (0..48).filter(|&b| index.cache.cache_holds(b) && !index.cache.holds_decoded(b)).count();
         assert!(e_only > 0, "misses past the cap are cached E only");
         index.clear_cache().unwrap();
-        assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
+        assert_eq!((budget.used(), budget.decoded_level().0), (0, 0), "a clear returns both tiers");
         std::fs::remove_dir_all(&dir).unwrap();
     }
     /// Two tiers (#144): once D is full, a miss caches the block encoded only; the first hit decodes it from memory
@@ -1165,7 +1165,7 @@ mod tests {
         assert!(index.cache.encoded, "a searchable file in a shared budget has two tiers");
         // Fill D first (D on miss), so the next miss goes to E.
         let mut b = 0;
-        while budget.decoded.load(Ordering::Relaxed) + BlockCache::<3>::BLOCK_BYTES <= budget.decoded_cap { index.block_shared(b).unwrap(); b += 1; }
+        while budget.decoded_level().0 + BlockCache::<3>::BLOCK_BYTES <= budget.decoded_level().1 { index.block_shared(b).unwrap(); b += 1; }
         let id = b;
         let before = index.cache.used();
         let first = index.block_shared(id).unwrap();
@@ -1177,11 +1177,11 @@ mod tests {
         assert_eq!(*index.block_shared(id).unwrap(), *first);
         // #192 admission (default `free`): the decoded tier is full, so the second hit does not promote (no demotion).
         assert!(!index.cache.holds_decoded(id), "no promotion into a full decoded tier");
-        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap);
+        assert!(budget.decoded_level().0 <= budget.decoded_level().1);
         assert!(index.cache.holds_decoded(0), "the decoded blocks stay decoded");
         assert_eq!(*index.block_shared(0).unwrap(), index.read_block(0).unwrap(), "a D hit");
         index.clear_cache().unwrap();
-        assert_eq!((budget.used(), budget.decoded.load(Ordering::Relaxed)), (0, 0), "a clear returns both tiers");
+        assert_eq!((budget.used(), budget.decoded_level().0), (0, 0), "a clear returns both tiers");
         std::fs::remove_dir_all(&dir).unwrap();
     }
     /// The reader paths search an E block in place (#143/#144): `get`, `range`, `seek_value` and a cursor give the
@@ -1245,12 +1245,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let block = BlockCache::<3>::BLOCK_BYTES;
         let budget = SharedBlockBudget::new(320 * block);
-        let cap = budget.decoded_cap;
+        let cap = budget.decoded_level().1;
         let index = searchable_in_budget(&dir, "spo", 160, &budget, 0);
         budget.seal();
         let want: Vec<_> = (0..160).map(|i| index.read_block(i).unwrap()).collect();
         for _ in 0..3 { for i in 0..160 { assert_eq!(*index.block_shared(i).unwrap(), want[i as usize]); } }
-        let decoded = budget.decoded.load(Ordering::Relaxed);
+        let decoded = budget.decoded_level().0;
         assert!(decoded <= cap + CACHE_SHARDS as u64 * block, "D {decoded} stays near its cap {cap}");
         assert!((0..160).all(|i| index.cache.cache_holds(i)), "every block stays cached, demoted ones encoded");
         assert!(budget.used() <= budget.capacity + block, "the budget holds: {} of {}", budget.used(), budget.capacity);
@@ -1276,7 +1276,7 @@ mod tests {
         for _ in 0..3 { for i in 16..160 { assert_eq!(*index.block_shared(i).unwrap(), want[i as usize]); } }
         assert!((0..16).all(|i| index.cache.holds_decoded(i)), "the scan did not demote the hot blocks");
         assert!((16..160).all(|i| index.cache.cache_holds(i)), "scanned blocks stay cached");
-        assert!(budget.decoded.load(Ordering::Relaxed) <= budget.decoded_cap + CACHE_SHARDS as u64 * block);
+        assert!(budget.decoded_level().0 <= budget.decoded_level().1 + CACHE_SHARDS as u64 * block);
         std::fs::remove_dir_all(&dir).unwrap();
     }
     /// Two threads promoting one block at once charge its decoded rows once.
@@ -1292,7 +1292,7 @@ mod tests {
         index.block_shared(1).unwrap();
         let rows = Arc::new(index.read_block(1).unwrap());
         std::thread::scope(|s| { for _ in 0..8 { s.spawn(|| index.cache.promote(1, &rows).unwrap()); } });
-        assert_eq!(budget.decoded.load(Ordering::Relaxed), BlockCache::<3>::BLOCK_BYTES);
+        assert_eq!(budget.decoded_level().0, BlockCache::<3>::BLOCK_BYTES);
         std::fs::remove_dir_all(&dir).unwrap();
     }
     #[test]
