@@ -225,6 +225,18 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let unit = vec![UNBOUND; w];
         let ranges = self.object_ranges(patterns, &pats, filters, &unit);
         if !ranges.is_empty() { return None }
+        // A dead chain (#192 BI q1): `?x <p> ?v . ?v <q> <o>` where ?v occurs nowhere else (no other pattern, filter,
+        // key or count) contributes, per binding of ?x, exactly the number of ?v with both triples. The two patterns
+        // are replaced by that weight, read once from `<p>`'s subjects against `<q> <o>`'s subjects, and each folded
+        // row counts its weight instead of 1 (0: the row is dropped). The bag count is unchanged.
+        let filter_cols: Vec<usize> = filters.iter().flat_map(|(_, vs)| vs.iter().copied()).collect();
+        let chain = dead_chain(&pats, |v| v == key_col || value_col == Some(v) || filter_cols.contains(&v));
+        let weights = chain.and_then(|c| on_data!(self, |g| self.chain_weights(g, c.p, c.q, c.o)));
+        let pats: Vec<[Slot; 3]> = match (chain, &weights) {
+            (Some(c), Some(_)) => pats.iter().enumerate().filter(|(i, _)| *i != c.a && *i != c.b).map(|(_, p)| *p).collect(),
+            _ => pats,
+        };
+        let weight_col = chain.filter(|_| weights.is_some()).map(|c| c.x);
         let (order, _) = self.planned_order_est(&pats, true, &ranges, false)?;
         // Narrow rows (#192): the folded join only reads the BGP's own variables and the COUNT's key and value columns,
         // so its windows and steps carry just those, renumbered in first-use order, instead of a column for every
@@ -232,10 +244,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let mut narrow = vec![usize::MAX; w];
         let mut nw = 0usize;
         let used: Vec<usize> = pats.iter().flatten().filter_map(|s| if let Slot::Var(v) = s { Some(*v) } else { None })
-            .chain(std::iter::once(key_col)).chain(value_col).collect();
+            .chain(std::iter::once(key_col)).chain(value_col).chain(weight_col).collect();
         for v in used { if narrow[v] == usize::MAX { narrow[v] = nw; nw += 1 } }
         let npats: Vec<[Slot; 3]> = pats.iter().map(|p| p.map(|s| match s { Slot::Var(v) => Slot::Var(narrow[v]), s => s })).collect();
         let (nkey, nvalue) = (narrow[key_col], value_col.map(|c| narrow[c]));
+        let nweight = weight_col.map(|c| narrow[c]);
         // One verdict table per filter: (narrow column, the predicate's objects' verdicts).
         let mut tables: Vec<(usize, crate::id_hash::IdMap<bool>)> = Vec::with_capacity(filters.len());
         for (e, vs) in filters {
@@ -271,9 +284,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let new_acc = || -> Groups { Default::default() };
         let fold = |acc: &mut Groups, rows: &[TermId]| {
             for r in rows.chunks_exact(nw) {
+                let n = match (nweight, &weights) { (Some(c), Some(t)) => t.get(r[c]), _ => 1 };
+                if n == 0 { continue }
                 let k = r[nkey];
                 let i = *acc.0.entry(k).or_insert_with(|| { acc.1.push((k, 0)); acc.1.len() - 1 });
-                acc.1[i].1 += i64::from(nvalue.is_none_or(|c| r[c] != UNBOUND));
+                acc.1[i].1 += n * i64::from(nvalue.is_none_or(|c| r[c] != UNBOUND));
             }
         };
         let windows = on_data!(self, |g| {
@@ -532,5 +547,73 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             tr.finish(strategy, out.len() / w)
         }
         IdTable::from_flat(w, out.len() / w, out)
+    }
+}
+
+/// A dead chain in a folded COUNT's BGP: patterns `a` = `?x <p> ?v` and `b` = `?v <q> <o>`, where ?v occurs in no
+/// other slot and is not read by the aggregate or a filter, and ?x is bound by some other pattern.
+#[derive(Clone, Copy)]
+pub(super) struct Chain { a: usize, b: usize, x: usize, p: TermId, q: TermId, o: TermId }
+
+/// The first dead chain in `pats`, if any. `read(v)`: whether the aggregate or a filter reads variable `v`.
+pub(super) fn dead_chain(pats: &[[Slot; 3]], read: impl Fn(usize) -> bool) -> Option<Chain> {
+    if pats.len() < 3 { return None }
+    let occurrences = |v: usize| pats.iter().flatten().filter(|s| matches!(s, Slot::Var(u) if *u == v)).count();
+    for (a, pa) in pats.iter().enumerate() {
+        let [Slot::Var(x), Slot::Const(Some(p)), Slot::Var(v)] = *pa else { continue };
+        if x == v || read(v) || occurrences(v) != 2 { continue }
+        for (b, pb) in pats.iter().enumerate() {
+            let [Slot::Var(s), Slot::Const(Some(q)), Slot::Const(Some(o))] = *pb else { continue };
+            if b == a || s != v { continue }
+            let elsewhere = pats.iter().enumerate()
+                .any(|(i, t)| i != a && i != b && t.iter().any(|s| matches!(s, Slot::Var(u) if *u == x)));
+            if elsewhere { return Some(Chain { a, b, x, p, q, o }) }
+        }
+    }
+    None
+}
+
+/// Per ?x, the number of ?v with `?x <p> ?v` and `?v <q> <o>`. Built once per fold from `<p>`'s PSO range, split by
+/// subject across the pool; each part keeps its own map, found by the subject's split.
+pub(super) struct ChainWeights { splits: Vec<TermId>, parts: Vec<crate::id_hash::IdMap<u32>> }
+
+impl ChainWeights {
+    pub(super) fn get(&self, x: TermId) -> i64 {
+        let i = self.splits.partition_point(|s| *s <= x);
+        self.parts[i].get(&x).map_or(0, |&n| i64::from(n))
+    }
+}
+
+impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    /// `ChainWeights` for `p`, `q`, `o`, charged to the query's budget while the fold runs (it lives as long as the
+    /// returned table). `None` if the build cannot run here (one pool thread).
+    pub(super) fn chain_weights<G: Snapshot + ?Sized + Sync>(&self, g: &G, p: TermId, q: TermId, o: TermId) -> Option<ChainWeights> {
+        use crate::model::Perm;
+        use rayon::prelude::*;
+        let mut members: crate::id_hash::IdMap<()> = Default::default();
+        for batch in g.scan(Perm::Pos, &[q, o]) {
+            let batch = batch.unwrap_or_else(|e| storage_failure(e));
+            members.extend(batch.cols[2][..batch.len()].iter().map(|&s| (s, ())));
+        }
+        let bgp = Bgp { snap: g, w: 1, ranges: None, sorted_probe: false, order_free: true, interrupt: self.interrupt, budget: self.budget };
+        let splits = bgp.split_keys(Perm::Pso, &[p], 4 * rayon::current_num_threads().max(1));
+        let bounds: Vec<(TermId, Option<TermId>)> = std::iter::once(TermId(0)).chain(splits.iter().copied())
+            .zip(splits.iter().copied().map(Some).chain(std::iter::once(None))).collect();
+        let parts: Vec<crate::id_hash::IdMap<u32>> = bounds.par_iter().map(|&(lo, hi)| {
+            let mut part: crate::id_hash::IdMap<u32> = Default::default();
+            'scan: for batch in g.scan_from(Perm::Pso, &[p], lo) {
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                bgp.check();
+                for i in 0..batch.len() {
+                    let (x, v) = (batch.cols[1][i], batch.cols[2][i]);
+                    if hi.is_some_and(|hi| x >= hi) { break 'scan }
+                    if members.contains_key(&v) { *part.entry(x).or_insert(0) += 1 }
+                }
+            }
+            part
+        }).collect();
+        let entries: usize = parts.iter().map(|m| m.len()).sum::<usize>() + members.len();
+        self.fits(entries as u64 * 24);
+        Some(ChainWeights { splits, parts })
     }
 }
