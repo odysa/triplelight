@@ -125,15 +125,20 @@ mod tests {
         use rayon::prelude::*;
         let outer = rayon::ThreadPoolBuilder::new().num_threads(2).stack_size(256 * 1024).build().unwrap();
         let total = AtomicUsize::new(0);
-        outer.install(|| {
-            (0..20_000).into_par_iter().with_max_len(1).for_each(|_| {
-                let pad = [0u8; 16 * 1024];
-                std::hint::black_box(&pad);
-                run(4, 4, &|_| {
-                    total.fetch_add(1, Ordering::Relaxed);
-                });
-            })
-        });
+        outer.install(|| (0..20_000).into_par_iter().with_max_len(1).for_each(|_| morsel(&total)));
         assert_eq!(total.load(Ordering::Relaxed), 80_000);
+    }
+
+    /// One morsel: 16 KiB of stack held across the prefetch, so nested morsels overflow the 256 KiB stack. Not
+    /// inlined: inlined into Rayon's recursive splitter, the pad would be reserved at every split level in release
+    /// builds and overflow without any nesting.
+    #[inline(never)]
+    fn morsel(total: &AtomicUsize) {
+        let pad = [0u8; 16 * 1024];
+        std::hint::black_box(&pad);
+        run(4, 4, &|_| {
+            total.fetch_add(1, Ordering::Relaxed);
+        });
+        std::hint::black_box(&pad);
     }
 }

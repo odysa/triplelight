@@ -37,6 +37,8 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --features server,async,rdfs,shacl -- -D warnings
       - name: Test
         run: cargo test --locked --workspace --features server,async,rdfs,shacl
+      - name: Storage unit tests in release (stack-size tests depend on optimized frames)
+        run: cargo test --locked --release -p triplelight-storage --lib
       - name: Check the optional features independently
         run: |
           cargo test --locked --no-default-features --test query --test cli requires_the_feature
