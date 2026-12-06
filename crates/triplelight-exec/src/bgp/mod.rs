@@ -439,9 +439,13 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             .zip(splits.iter().copied().map(Some).chain(std::iter::once(None))).collect();
         let run_range = |&(lo, hi): &(TermId, Option<TermId>)| -> Vec<A> {
             let mut accs = Vec::new();
+            // Each window's buffer is allocated once at its final size (a window ends at the first batch boundary past
+            // `window`), not grown by doubling: growth copies were 13.5% of q3's memmove (#192 profile).
             let mut buf: Vec<TermId> = Vec::new();
             'scan: for batch in self.snap.scan_from(perm, &prefix[..n], lo) {
                 let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                if buf.capacity() == 0 { buf.reserve_exact(window.max(self.w) + self.w * batch.len()) }
+                buf.reserve(self.w * batch.len());
                 #[allow(clippy::needless_range_loop)] // columnar batch: one row across several columns
                 for i in 0..batch.len() {
                     if hi.is_some_and(|hi| batch.cols[n][i] >= hi) { break 'scan }
@@ -646,7 +650,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
         let n_density = n.max(density);
         if self.count(perm, &[c]) > PROBE_ROWS * n_density as u64 { return None }
-        let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).map(|chunk| {
+        // On a pool worker (a parallel fold's window) the other workers are busy with other windows already: merge the
+        // rows as one morsel, so the output needs no concatenation (15% of q3's memmove, #192 profile). Elsewhere,
+        // morsels spread one large join over the pool.
+        let morsel = if rayon::current_thread_index().is_some() { n.max(1) } else { MERGE_MORSEL };
+        let mut parts: Vec<Vec<TermId>> = rows.par_chunks(w * morsel).map(|chunk| {
             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
             let mut out = Vec::with_capacity(chunk.len());
             let mut scan = self.snap.scan_from(perm, &[c], lo);
@@ -682,6 +690,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             }
             out
         }).collect();
+        if parts.len() == 1 { return parts.pop() }
         Some(parts.concat())
     }
 
