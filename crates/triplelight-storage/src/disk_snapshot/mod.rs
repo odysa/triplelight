@@ -851,6 +851,13 @@ impl Snapshot for DiskGraph {
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
         super::derived_order::seek(self, perm, prefix, target)
     }
+    /// A kept quad order counts the runs straight from its blocks under `(g, prefix)`; a derived order counts a scan.
+    fn group_run_lengths(&self, perm: Perm, prefix: &[TermId], out: &mut dyn FnMut(TermId, u64)) -> Result<(), StorageError> {
+        match self.kept(perm) {
+            Some(index) if prefix.len() < 3 => Ok(index.group_run_lengths(&self.key(prefix), out)?),
+            _ => triplelight_core::storage::group_run_lengths_by_scan(self, perm, prefix, out),
+        }
+    }
 }
 impl super::derived_order::KeptOrders for DiskGraph {
     fn scratch_dir(&self) -> &std::path::Path { &self.snap.dir }
@@ -1214,6 +1221,11 @@ mod tests {
                             let expect = want.iter().map(|r| r[prefix.len()]).filter(|&v| v >= target).min();
                             assert_eq!(view.seek(p, prefix, target).unwrap(), expect);
                         }
+                        let mut runs: Vec<(TermId, u64)> = Vec::new();
+                        for r in &want { match runs.last_mut() { Some((v, n)) if *v == r[prefix.len()] => *n += 1, _ => runs.push((r[prefix.len()], 1)) } }
+                        let mut got_runs = Vec::new();
+                        view.group_run_lengths(p, prefix, &mut |v, n| got_runs.push((v, n))).unwrap();
+                        assert_eq!(got_runs, runs, "group runs {g:?} {p:?} {prefix:?}");
                     }
                 }
             }
