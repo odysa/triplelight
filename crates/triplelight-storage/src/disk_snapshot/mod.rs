@@ -877,19 +877,13 @@ fn scan_positions<'a>(
         let end = pos.saturating_add(4096).min(range.end);
         let mut batch = TripleBatch::with_capacity((end - pos) as usize);
         while pos < end {
-            let rows = match &mut prefetch {
-                Some(scan) => scan.block_slice(pos, end),
-                None => index.block_slice(pos, end),
+            // Decoded straight into the batch columns (#192 fix 3): no row-major slice in between.
+            let got = match &mut prefetch {
+                Some(scan) => scan.block_slice_cols(pos, end, &mut batch.cols),
+                None => index.block_slice_cols(pos, end, &mut batch.cols),
             };
-            match rows {
-                Ok(rows) => {
-                    pos += rows.len() as u64;
-                    for row in rows {
-                        for (col, value) in batch.cols.iter_mut().zip(row) {
-                            col.push(value);
-                        }
-                    }
-                }
+            match got {
+                Ok(n) => pos += n as u64,
                 Err(e) => {
                     prefetch = None;
                     pos = range.end;
