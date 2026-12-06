@@ -1383,6 +1383,32 @@ where
             }
         }
     }
+    /// `block_slice`, appended to one `Vec` per column instead of returned as rows (#192 fix 3: a scan batch is
+    /// columnar, so an encoded block is unpacked straight into it). Returns the number of rows appended.
+    pub fn block_slice_cols(&self, start: u64, end: u64, out: &mut [Vec<TermId>; N]) -> io::Result<usize> {
+        self.block_slice_cols_with(start, end, None, out)
+    }
+
+    pub(crate) fn block_slice_cols_with(
+        &self, start: u64, end: u64, prefetched: Option<(u64, &[u8])>, out: &mut [Vec<TermId>; N],
+    ) -> io::Result<usize> {
+        if start >= end || end > self.rows {
+            return Err(invalid("invalid block slice"));
+        }
+        let from = (start % BLOCK_ROWS) as usize;
+        let count = (end - start).min(BLOCK_ROWS - start % BLOCK_ROWS) as usize;
+        match self.block_ref_with(start / BLOCK_ROWS, prefetched)? {
+            BlockRef::Rows(rows) => {
+                let rows = rows.get(from..from + count).ok_or_else(|| invalid("index block shorter than its directory"))?;
+                for (k, col) in out.iter_mut().enumerate() { col.extend(rows.iter().map(|r| r[k])) }
+            }
+            BlockRef::Encoded(e) => {
+                if from + count > e.layout.rows() { return Err(invalid("index block shorter than its directory")) }
+                e.layout.view(&e.bytes).cols_into(from, from + count, out);
+            }
+        }
+        Ok(count)
+    }
     /// Read a full-scan block without populating the shared query cache.
     pub fn block_slice_uncached(&self, start: u64, end: u64) -> io::Result<Vec<[TermId; N]>> {
         if start >= end || end > self.rows { return Err(invalid("invalid block slice")); }

@@ -158,9 +158,24 @@ impl<'a, const N: usize> View<'a, N> {
     pub(crate) fn rows_into(&self, from: usize, to: usize, out: &mut Vec<[TermId; N]>) {
         debug_assert!(from <= to && to <= self.rows);
         if from == to { return }
-        // Column at a time (#192 scan bandwidth), as `decode`: each column's first `to` values unpacked once into a
-        // stack array (a block has at most 256 rows, so unpacking from row 0 costs little), then rows `from..to`
-        // emitted. The block was checked when it was cached, so unpacking cannot fail here.
+        let c = self.unpack_to(to);
+        out.extend((from..to).map(|i| std::array::from_fn(|k| TermId(c[k][i]))));
+    }
+
+    /// Rows `from..to` appended to one `Vec` per column (#192 fix 3: a scan batch is columnar, so the rows are never
+    /// built). As `rows_into` otherwise.
+    pub(crate) fn cols_into(&self, from: usize, to: usize, out: &mut [Vec<TermId>; N]) {
+        debug_assert!(from <= to && to <= self.rows);
+        if from == to { return }
+        let c = self.unpack_to(to);
+        for (col, values) in out.iter_mut().zip(&c) { col.extend(values[from..to].iter().map(|&v| TermId(v))) }
+    }
+
+    /// Each column's first `to` values, column at a time (#192 scan bandwidth), as `decode`: unpacked once into a stack
+    /// array (a block has at most 256 rows, so unpacking from row 0 costs little). The block was checked when it was
+    /// cached, so unpacking cannot fail here.
+    #[inline]
+    fn unpack_to(&self, to: usize) -> [[u64; MAX_ROWS]; N] {
         let mut c = [[0u64; MAX_ROWS]; N];
         match &self.runs {
             None => { let r = self.cols[0].unpack(self.bytes, to, &mut c[0]); debug_assert!(r.is_ok()) }
@@ -179,7 +194,7 @@ impl<'a, const N: usize> View<'a, N> {
             let r = self.cols[k].unpack(self.bytes, to, col);
             debug_assert!(r.is_ok());
         }
-        out.extend((from..to).map(|i| std::array::from_fn(|k| TermId(c[k][i]))));
+        c
     }
 
     /// Row `i`.

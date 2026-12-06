@@ -58,6 +58,26 @@ impl<'a> ScanPrefetch<'a> {
             .map(|bytes| (self.epoch, bytes));
         index.block_slice_with(start, end, bytes)
     }
+
+    /// `block_slice` into one `Vec` per column (`DiskIndex::block_slice_cols`); returns the rows appended.
+    pub(crate) fn block_slice_cols(&mut self, start: u64, end: u64, out: &mut [Vec<TermId>; 3]) -> io::Result<usize> {
+        let block = (start / BLOCK_ROWS) as usize;
+        let index = self.index;
+        if self.epoch != index.epoch.load(Ordering::Acquire) {
+            self.window = None;
+        }
+        let Some(scan) = self.window.as_mut() else {
+            return index.block_slice_cols(start, end, out);
+        };
+        let span = |block: usize| index.block_span(block as u64);
+        let ready = scan.for_block(block, |first, limit| {
+            index.schedule_read(first..self.end_block, limit, self.budget)
+        });
+        let bytes = ready
+            .and_then(|window| window.block_bytes(block, span))
+            .map(|bytes| (self.epoch, bytes));
+        index.block_slice_cols_with(start, end, bytes, out)
+    }
 }
 
 impl DiskIndex {
@@ -114,6 +134,12 @@ mod tests {
             actual.extend(block);
         }
         assert_eq!(actual, rows[7..1031]);
+        // The columnar entry point gives the same rows, a column each, over the same read-ahead.
+        let mut cols: [Vec<TermId>; 3] = Default::default();
+        let mut pos = range.start;
+        while pos < range.end { pos += scan.block_slice_cols(pos, (pos + 173).min(range.end), &mut cols).unwrap() as u64 }
+        let want: [Vec<TermId>; 3] = std::array::from_fn(|k| rows[7..1031].iter().map(|r| r[k]).collect());
+        assert_eq!(cols, want);
         drop(scan);
         assert_eq!(budget.used(Pool::Pipeline), 0);
 
