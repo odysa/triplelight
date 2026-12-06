@@ -63,6 +63,54 @@ fn order_by_computed_values_with_ties_top_k_and_full() {
     assert_eq!(ordered(&format!("{tied} LIMIT 2")), ["<http://ex/carol>", "<http://ex/bob>"]);
 }
 
+/// A folded COUNT whose BGP ends in a dead chain `?r <by> ?u . ?u <country> <US>` (?u used nowhere else) counts each
+/// row by the number of qualifying ?u (#192 BI q1): a review with two US reviewers counts twice, one with none not at
+/// all, a group with no qualifying review is absent. Forced onto the folded path and on the default path, same bag.
+#[test]
+fn a_folded_count_weights_rows_by_a_dead_chain() {
+    let data = r#"
+<urn:p1> <urn:type> <urn:T1> .
+<urn:p2> <urn:type> <urn:T1> .
+<urn:p3> <urn:type> <urn:T2> .
+<urn:p4> <urn:type> <urn:T3> .
+<urn:T1> <urn:type> <urn:PT> .
+<urn:T2> <urn:type> <urn:PT> .
+<urn:T3> <urn:type> <urn:PT> .
+<urn:r1> <urn:for> <urn:p1> .
+<urn:r1> <urn:by> <urn:u1> .
+<urn:r2> <urn:for> <urn:p1> .
+<urn:r2> <urn:by> <urn:u1> .
+<urn:r2> <urn:by> <urn:u2> .
+<urn:r3> <urn:for> <urn:p2> .
+<urn:r3> <urn:by> <urn:u3> .
+<urn:r4> <urn:for> <urn:p3> .
+<urn:r4> <urn:by> <urn:u2> .
+<urn:r5> <urn:for> <urn:p4> .
+<urn:r5> <urn:by> <urn:u3> .
+<urn:u1> <urn:country> <urn:US> .
+<urn:u2> <urn:country> <urn:US> .
+<urn:u3> <urn:country> <urn:DE> .
+"#;
+    let snapshot = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let q = "SELECT ?t (COUNT(?r) AS ?n) WHERE { ?t <urn:type> <urn:PT> . ?p <urn:type> ?t . ?r <urn:for> ?p . \
+             ?r <urn:by> ?u . ?u <urn:country> <urn:US> } GROUP BY ?t";
+    let run = |options: &triplelight::exec::Options| -> Vec<Vec<String>> {
+        match triplelight::exec::query_with(&snapshot, q, options).unwrap() {
+            QueryResult::Solutions { rows, .. } => {
+                let mut v: Vec<Vec<String>> = rows.into_iter().map(|r| r.into_iter().map(|t| t.map(|t| t.to_string()).unwrap_or("-".into())).collect()).collect();
+                v.sort();
+                v
+            }
+            r => panic!("{r:?}"),
+        }
+    };
+    let integer = |n: u32| format!("\"{n}\"^^<http://www.w3.org/2001/XMLSchema#integer>");
+    let expected = vec![vec!["<urn:T1>".to_string(), integer(3)], vec!["<urn:T2>".to_string(), integer(1)]];
+    assert_eq!(run(&Default::default()), expected);
+    let folded = triplelight::exec::Options { plan_min_work: Some(0.0), ..Default::default() };
+    assert_eq!(run(&folded), expected);
+}
+
 #[test]
 fn output_leaf_follows_a_filter_at_equal_cost() {
     let data = r#"
