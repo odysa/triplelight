@@ -226,7 +226,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let ranges = self.object_ranges(patterns, &pats, filters, &unit);
         if !ranges.is_empty() { return None }
         let (order, _) = self.planned_order_est(&pats, true, &ranges, false)?;
-        // One verdict table per filter: (column, the predicate's objects' verdicts).
+        // Narrow rows (#192): the folded join only reads the BGP's own variables and the COUNT's key and value columns,
+        // so its windows and steps carry just those, renumbered in first-use order, instead of a column for every
+        // variable of the query. Every row copy in the fold (window building, merge output) shrinks by that ratio.
+        let mut narrow = vec![usize::MAX; w];
+        let mut nw = 0usize;
+        let used: Vec<usize> = pats.iter().flatten().filter_map(|s| if let Slot::Var(v) = s { Some(*v) } else { None })
+            .chain(std::iter::once(key_col)).chain(value_col).collect();
+        for v in used { if narrow[v] == usize::MAX { narrow[v] = nw; nw += 1 } }
+        let npats: Vec<[Slot; 3]> = pats.iter().map(|p| p.map(|s| match s { Slot::Var(v) => Slot::Var(narrow[v]), s => s })).collect();
+        let (nkey, nvalue) = (narrow[key_col], value_col.map(|c| narrow[c]));
+        // One verdict table per filter: (narrow column, the predicate's objects' verdicts).
         let mut tables: Vec<(usize, crate::id_hash::IdMap<bool>)> = Vec::with_capacity(filters.len());
         for (e, vs) in filters {
             let [c] = vs.as_slice() else { return None };
@@ -242,15 +252,16 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 if o.0 == u64::MAX { break }
                 target = TermId(o.0 + 1);
             }
-            tables.push((*c, verdicts));
+            tables.push((narrow[*c], verdicts));
         }
+        let unit = vec![UNBOUND; nw];
         let missed = std::sync::atomic::AtomicBool::new(false);
         let post = |rows: &mut Vec<TermId>, before: &HashSet<usize>, after: &HashSet<usize>, first: bool| {
             for (c, verdicts) in &tables {
                 let now = after.contains(c);
                 let earlier = !first && before.contains(c);
                 if !now || earlier || rows.is_empty() { continue }
-                expr::retain_rows(rows, w, |r| match verdicts.get(&r[*c]) {
+                expr::retain_rows(rows, nw, |r| match verdicts.get(&r[*c]) {
                     Some(&b) => b,
                     None => { missed.store(true, std::sync::atomic::Ordering::Relaxed); false }
                 });
@@ -259,18 +270,18 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         type Groups = (crate::id_hash::FastMap<TermId, usize>, Vec<(TermId, i64)>);
         let new_acc = || -> Groups { Default::default() };
         let fold = |acc: &mut Groups, rows: &[TermId]| {
-            for r in rows.chunks_exact(w) {
-                let k = r[key_col];
+            for r in rows.chunks_exact(nw) {
+                let k = r[nkey];
                 let i = *acc.0.entry(k).or_insert_with(|| { acc.1.push((k, 0)); acc.1.len() - 1 });
-                acc.1[i].1 += i64::from(value_col.is_none_or(|c| r[c] != UNBOUND));
+                acc.1[i].1 += i64::from(nvalue.is_none_or(|c| r[c] != UNBOUND));
             }
         };
         let windows = on_data!(self, |g| {
             let bgp = Bgp {
-                snap: g, w, ranges: None, sorted_probe: self.sorted_probe, order_free,
+                snap: g, w: nw, ranges: None, sorted_probe: self.sorted_probe, order_free,
                 interrupt: self.interrupt, budget: self.budget,
             };
-            bgp.fold_parallel(&pats, &order, &unit, &post, &new_acc, &fold)
+            bgp.fold_parallel(&npats, &order, &unit, &post, &new_acc, &fold)
         })?;
         if missed.load(std::sync::atomic::Ordering::Relaxed) { return None }
         // Started at the largest window's group count, a lower bound on the distinct keys that is already resident:
