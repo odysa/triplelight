@@ -140,6 +140,12 @@ mod tests {
         while pos < range.end { pos += scan.block_slice_cols(pos, (pos + 173).min(range.end), &mut cols).unwrap() as u64 }
         let want: [Vec<TermId>; 3] = std::array::from_fn(|k| rows[7..1031].iter().map(|r| r[k]).collect());
         assert_eq!(cols, want);
+        // Short slices (a probe join's few rows) take the row-by-row path and give the same rows.
+        let mut short: [Vec<TermId>; 3] = Default::default();
+        let mut pos = range.start;
+        let mut step = 1;
+        while pos < range.end { pos += scan.block_slice_cols(pos, (pos + step).min(range.end), &mut short).unwrap() as u64; step = step % 23 + 1 }
+        assert_eq!(short, want);
         drop(scan);
         assert_eq!(budget.used(Pool::Pipeline), 0);
 

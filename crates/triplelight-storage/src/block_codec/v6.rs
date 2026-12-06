@@ -22,6 +22,9 @@ pub(crate) const TAG_RUNS: u8 = 1;
 const ROTATED: u8 = 0x80;
 const TAG_BITS: u32 = 4;
 const MAX_ROWS: usize = 256;
+/// A slice this short (a probe join's few rows per key, #192 q1) is read row by row from the packed bytes: unpacking
+/// every column from row 0 into 6 KB of zeroed stack arrays costs more than a handful of per-row reads.
+const SHORT_SLICE: usize = 16;
 
 fn invalid(message: &'static str) -> io::Error { io::Error::new(ErrorKind::InvalidData, message) }
 fn bit_width(span: u64) -> u8 { (64 - span.leading_zeros()) as u8 }
@@ -158,6 +161,7 @@ impl<'a, const N: usize> View<'a, N> {
     pub(crate) fn rows_into(&self, from: usize, to: usize, out: &mut Vec<[TermId; N]>) {
         debug_assert!(from <= to && to <= self.rows);
         if from == to { return }
+        if to - from <= SHORT_SLICE { out.extend((from..to).map(|i| self.row(i))); return }
         let c = self.unpack_to(to);
         out.extend((from..to).map(|i| std::array::from_fn(|k| TermId(c[k][i]))));
     }
@@ -167,6 +171,10 @@ impl<'a, const N: usize> View<'a, N> {
     pub(crate) fn cols_into(&self, from: usize, to: usize, out: &mut [Vec<TermId>; N]) {
         debug_assert!(from <= to && to <= self.rows);
         if from == to { return }
+        if to - from <= SHORT_SLICE {
+            for i in from..to { for (col, v) in out.iter_mut().zip(self.row(i)) { col.push(v) } }
+            return
+        }
         let c = self.unpack_to(to);
         for (col, values) in out.iter_mut().zip(&c) { col.extend(values[from..to].iter().map(|&v| TermId(v))) }
     }
