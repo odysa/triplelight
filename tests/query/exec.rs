@@ -44,6 +44,25 @@ fn filter_optional_order_limit() {
     }
 }
 
+/// ORDER BY on computed values (per-query scratch IDs, resolved without the sort's memo, #192): descending, top-k and
+/// full, and ties on a computed key broken by a later key, all in the exact order SPARQL requires.
+#[test]
+fn order_by_computed_values_with_ties_top_k_and_full() {
+    let ordered = |q: &str| -> Vec<String> {
+        match query(&store(), q).unwrap() {
+            QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| r[0].as_ref().unwrap().to_string()).collect(),
+            r => panic!("{r:?}"),
+        }
+    };
+    let ratio = "SELECT ?x WHERE { ?x <http://ex/age> ?a BIND(?a / 5 AS ?r) } ORDER BY DESC(?r)";
+    assert_eq!(ordered(ratio), ["<http://ex/carol>", "<http://ex/alice>", "<http://ex/bob>"]);
+    assert_eq!(ordered(&format!("{ratio} LIMIT 2")), ["<http://ex/carol>", "<http://ex/alice>"]);
+    // Every row has the same computed key (one scratch ID), so the second key decides, in full and as top-k.
+    let tied = "SELECT ?x WHERE { ?x <http://ex/age> ?a BIND(?a * 0 + 1 AS ?one) } ORDER BY ?one DESC(?x)";
+    assert_eq!(ordered(tied), ["<http://ex/carol>", "<http://ex/bob>", "<http://ex/alice>"]);
+    assert_eq!(ordered(&format!("{tied} LIMIT 2")), ["<http://ex/carol>", "<http://ex/bob>"]);
+}
+
 #[test]
 fn output_leaf_follows_a_filter_at_equal_cost() {
     let data = r#"
