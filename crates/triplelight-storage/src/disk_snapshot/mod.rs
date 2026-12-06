@@ -792,7 +792,7 @@ impl Snapshot for DiskSnapshot {
             match index.block_slice_uncached(pos, end) {
                 Ok(rows) => {
                     pos += rows.len() as u64;
-                    let mut batch = TripleBatch::default();
+                    let mut batch = TripleBatch::with_capacity(rows.len());
                     for row in rows { for (col, value) in batch.cols.iter_mut().zip(row) { col.push(value); } }
                     Some(Ok(batch))
                 }
@@ -875,7 +875,7 @@ fn scan_positions<'a>(
             return None;
         }
         let end = pos.saturating_add(4096).min(range.end);
-        let mut batch = TripleBatch::default();
+        let mut batch = TripleBatch::with_capacity((end - pos) as usize);
         while pos < end {
             let rows = match &mut prefetch {
                 Some(scan) => scan.block_slice(pos, end),
@@ -955,7 +955,7 @@ impl super::derived_order::KeptOrders for DiskGraph {
                 Box::new(std::iter::from_fn(move || {
                     if pos >= range.end { return None }
                     let end = pos.saturating_add(4096).min(range.end);
-                    let mut batch = TripleBatch::default();
+                    let mut batch = TripleBatch::with_capacity((end - pos) as usize);
                     while pos < end {
                         match index.block_slice(pos, end) {
                             Ok(rows) => {
@@ -1056,6 +1056,35 @@ mod tests {
         assert_eq!(err.kind(), std::io::ErrorKind::OutOfMemory);
         assert!(err.to_string().contains(&held.to_string()), "{err}");
         assert_eq!(memory.total(), 0, "a refused open holds nothing");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #192: a scan batch's columns are sized once for its rows, with or without read-ahead, so filling them never
+    /// regrows; the batches still cover the range in order.
+    #[test]
+    fn scan_batches_are_allocated_at_their_row_count() {
+        use crate::disk_index::SharedBlockBudget;
+        use crate::memory_manager::MemoryManager;
+        let dir = std::env::temp_dir().join(format!("rdf-scan-presize-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let rows: Vec<[TermId; 3]> = (1..=10_000).map(|i| [TermId(i), TermId(i % 7 + 1), TermId(i % 13 + 1)]).collect();
+        let mut bytes = Vec::new();
+        write_index(&mut bytes, rows.iter().copied()).unwrap();
+        fs::write(dir.join("f"), &bytes).unwrap();
+        let memory = MemoryManager::new(1 << 30);
+        let budget = SharedBlockBudget::in_memory(1 << 30, Arc::clone(&memory));
+        let index = DiskIndex::<3>::open_in_budget(dir.join("f"), 1, &budget, 0).unwrap();
+        budget.seal();
+        for read_ahead in [None, Some(&memory)] {
+            let mut seen = Vec::new();
+            for batch in scan_positions(&index, 1..9_999, read_ahead) {
+                let batch = batch.unwrap();
+                assert!(batch.cols.iter().all(|c| c.capacity() == batch.len()), "{:?}", batch.cols.each_ref().map(Vec::capacity));
+                seen.extend((0..batch.len()).map(|i| [batch.cols[0][i], batch.cols[1][i], batch.cols[2][i]]));
+            }
+            assert_eq!(seen, rows[1..9_999]);
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 
