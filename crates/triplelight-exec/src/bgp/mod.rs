@@ -184,9 +184,6 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     /// The consumer does not depend on row order (a folded GROUP BY): join steps may reorder their output, as with a
     /// pushed range (`sort_merge_applies`'s `order_free`).
     pub order_free: bool,
-    /// When set (non-zero), the row count a merge step's density check uses instead of its own input's: a folded BGP
-    /// (`fold_steps`) joins morsels of a larger step input, and merging stays right whenever it is for the whole input.
-    pub density_rows: std::sync::atomic::AtomicUsize,
     /// Checked every `CHECK_ROWS` input rows of a probe or merge join (`Options::interrupt`).
     pub interrupt: Option<&'a super::Interrupt>,
     /// The query's working-memory budget: a join step's input and output rows must fit in what is left of it.
@@ -1433,7 +1430,7 @@ pub(crate) mod sorted_probe_tests {
             [1, 10, 3], [1, 10, 4], [2, 10, 4], [3, 10, 5],
             [3, 11, 20], [4, 11, 20],
         ]);
-        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
         let constant = |id| Slot::Const(Some(TermId(id)));
         let mut pats = [
             [Slot::Var(0), constant(10), Slot::Var(1)],
@@ -1456,7 +1453,7 @@ pub(crate) mod sorted_probe_tests {
     #[test]
     fn morsel_prefetch_keeps_per_row_and_next_leapfrog_prefixes() {
         let snap = Triples::new(&[]);
-        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
         let constant = |id| Slot::Const(Some(TermId(id)));
         let pattern = [Slot::Var(0), constant(100), Slot::Var(1)];
         let rows = [TermId(10), UNBOUND, UNBOUND, UNBOUND, TermId(20), UNBOUND];
@@ -1501,8 +1498,8 @@ pub(crate) mod sorted_probe_tests {
         }
         rows[2] = UNBOUND; // the first row decides the key: only ?0 bound
         rows[w] = rows[0]; // a duplicate key next to it
-        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
-        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, order_free: false, interrupt: None, budget: None };
+        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
         let patterns = [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], // key as subject
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)], // key as object
@@ -1546,7 +1543,7 @@ pub(crate) mod sorted_probe_tests {
         let mut keys: Vec<u64> = (0..MERGE_MORSEL as u64 * 2 + 777).map(|i| 1 + (i * 2654435761) % 470).collect();
         keys.sort_unstable();
         let rows: Vec<TermId> = keys.iter().flat_map(|&k| [TermId(k), UNBOUND, TermId(9)]).collect();
-        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
         for pat in [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)],
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)],
@@ -1561,13 +1558,32 @@ pub(crate) mod sorted_probe_tests {
         assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(2)], &rows, 0).is_none());
     }
 
+    /// The density a folded step passes in (#192): a window too sparse on its own for the merge (the constant's range is
+    /// past `PROBE_ROWS` per window row) merges when the whole step input is dense enough, through `extend_via_with`,
+    /// with the probe join's rows. Passed as an argument, so parallel fold workers cannot clear each other's value.
+    #[test]
+    fn a_folded_window_merges_at_the_whole_step_s_density() {
+        let t: Vec<[u64; 3]> = (1..=100_000u64).map(|s| [s, 1000, s + 1]).collect();
+        let snap = Triples::new(&t);
+        let w = 3;
+        let rows: Vec<TermId> = (0..MERGE_MIN_ROWS as u64).flat_map(|i| [TermId(1 + i * 20), UNBOUND, TermId(9)]).collect();
+        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: None };
+        let pat = [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)];
+        assert!(t.len() as u64 > PROBE_ROWS * MERGE_MIN_ROWS as u64, "the window alone must be too sparse to merge");
+        assert!(b.extend_merge(&pat, &rows, 0).is_none(), "without the step's density the window probes");
+        let (merged, access) = b.extend_via_with(&pat, &rows, 1 << 20);
+        assert_eq!(access, "merge");
+        assert_eq!(merged, b.extend_seq(&pat, &rows));
+        assert_ne!(b.extend_via(&pat, &rows).1, "merge");
+    }
+
     /// A folded level's buffer is held against the budget until it drops, so nested levels add up; a hold that does
     /// not fit stops the query with `ResourceLimit` (the over-budget unwind) instead of allocating past the limit.
     #[test]
     fn fold_buffers_are_held_against_the_budget() {
         let snap = Triples::new(&[]);
         let budget = super::super::MemoryBudget::new(1000);
-        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: Some(&budget) };
+        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, interrupt: None, budget: Some(&budget) };
         let outer = bgp.hold(60);
         assert_eq!(budget.used(), 480);
         let inner = bgp.hold(60);

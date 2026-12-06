@@ -109,8 +109,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             w: width,
             ranges: (!ranges.is_empty()).then_some(ranges),
             sorted_probe: self.sorted_probe,
-            order_free: false, density_rows: Default::default(),
-            interrupt: self.interrupt,
+            order_free: false,            interrupt: self.interrupt,
             budget: self.budget,
         };
         let mut applied = vec![false; filters.len()];
@@ -192,7 +191,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
                 order_free,
-                density_rows: Default::default(),
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
@@ -270,7 +268,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let windows = on_data!(self, |g| {
             let bgp = Bgp {
                 snap: g, w, ranges: None, sorted_probe: self.sorted_probe, order_free,
-                density_rows: Default::default(), interrupt: self.interrupt, budget: self.budget,
+                interrupt: self.interrupt, budget: self.budget,
             };
             bgp.fold_parallel(&pats, &order, &unit, &post, &new_acc, &fold)
         })?;
@@ -314,8 +312,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
-                order_free: false, density_rows: Default::default(),
-                interrupt: self.interrupt,
+                order_free: false,                interrupt: self.interrupt,
                 budget: self.budget,
             };
             let flat = flat.take().expect("one data view");
@@ -367,8 +364,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
-                order_free: false, density_rows: Default::default(),
-                interrupt: self.interrupt,
+                order_free: false,                interrupt: self.interrupt,
                 budget: self.budget,
             };
             // A zero-row pushed range already proves this BGP empty. Automatic table
