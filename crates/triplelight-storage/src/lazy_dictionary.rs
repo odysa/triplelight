@@ -45,6 +45,15 @@ impl BlockFormat {
             Self::Tagged => term_block_codec::decode_tagged(bytes, canonical),
         }
     }
+    /// A verified block's front-coded entries (`term_block_codec::walk` input): the block itself, or for `RDFDID04`
+    /// the lean block behind its codec tag. Returns them with their framing (`lean`).
+    fn entries<'b>(self, bytes: &'b [u8]) -> io::Result<(std::borrow::Cow<'b, [u8]>, bool)> {
+        match self {
+            Self::Fixed => Ok((std::borrow::Cow::Borrowed(bytes), false)),
+            Self::Lean => Ok((std::borrow::Cow::Borrowed(bytes), true)),
+            Self::Tagged => Ok((term_block_codec::untag(bytes)?, true)),
+        }
+    }
     /// Literal blocks are compressed: their text is most of a dictionary and front coding barely shrinks it.
     fn encode(self, block: &[(TermId, Term)]) -> io::Result<Vec<u8>> {
         match self {
@@ -109,6 +118,16 @@ impl Order {
 /// Kind tag of a dictionary ID (1 IRI, 2 blank node, 3 literal).
 fn id_kind(id: u64) -> u64 {
     id >> 60
+}
+/// Kind tag of a parsed term's variant, as `id_kind` reads an ID's.
+fn term_kind(term: triplelight_rdf::TermRef<'_>) -> u64 {
+    match term {
+        triplelight_rdf::TermRef::NamedNode(_) => id_tag::IRI,
+        triplelight_rdf::TermRef::BlankNode(_) => id_tag::BLANK_NODE,
+        triplelight_rdf::TermRef::Literal(_) => id_tag::LITERAL,
+        #[cfg(feature = "rdf-12")]
+        triplelight_rdf::TermRef::Triple(_) => id_tag::TRIPLE_TERM,
+    }
 }
 /// Kind implied by an N-Triples term text, by its first byte (an RDF 1.2 triple term by its `<<(` opening: no IRI
 /// starts with `<<`, since `<` cannot occur inside an IRI).
@@ -214,8 +233,14 @@ impl Cache {
     }
     /// Caches `rows` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
     fn insert(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
+        if !self.admits(key, size, budget) { return Ok(0) }
+        self.place(key, rows, size, budget)
+    }
+    /// The admission decision for a block of `size` bytes, made before it is decoded (a rejected miss is never
+    /// decoded into rows). A rejection is remembered as a ghost.
+    fn admits(&mut self, key: (usize, usize), size: usize, budget: usize) -> bool {
         if size > budget || self.entries.contains_key(&key) {
-            return Ok(0);
+            return false;
         }
         if self.used + size > budget && !self.ghost.remove(&key) && !self.next().is_multiple_of(ADMIT_ONE_IN) {
             // Rejected: remember the key, so its next miss is admitted.
@@ -226,6 +251,14 @@ impl Cache {
             while self.ghost.len() > cap || self.ghost_order.len() > 2 * cap {
                 match self.ghost_order.pop_front() { Some(old) => { self.ghost.remove(&old); } None => break }
             }
+            return false;
+        }
+        true
+    }
+    /// Caches an admitted block, evicting until it fits; returns the number of evicted blocks. A block another reader
+    /// placed meanwhile, or one that no longer fits the budget, is not placed.
+    fn place(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
+        if size > budget || self.entries.contains_key(&key) {
             return Ok(0);
         }
         let mut evicted = 0;
@@ -546,6 +579,11 @@ impl LazyIndex {
         super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_block_untimed(index, trace_slot))
     }
     fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+        let bytes = self.read_verified(index, trace_slot)?;
+        self.rows_of(index, &bytes)
+    }
+    /// One block's bytes, read and checked against the directory's SHA-256.
+    fn read_verified(&self, index: usize, trace_slot: Option<usize>) -> io::Result<Vec<u8>> {
         let meta = self
             .entries
             .get(index)
@@ -555,7 +593,12 @@ impl LazyIndex {
         if Sha256::digest(&bytes).as_slice() != meta.hash {
             return Err(bad("dictionary block checksum mismatch"));
         }
-        let rows = self.format.decode(&bytes, false)?;
+        Ok(bytes)
+    }
+    /// A verified block decoded and order-checked, with its cache charge.
+    fn rows_of(&self, index: usize, bytes: &[u8]) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+        let meta = &self.entries[index];
+        let rows = self.format.decode(bytes, false)?;
         let keys: Vec<_> = rows.iter().map(|(id, t)| self.order.key(*id, t)).collect();
         if keys.windows(2).any(|w| w[0] >= w[1])
             || keys.last() != Some(&meta.last)
@@ -594,14 +637,7 @@ impl LazyIndex {
     fn check_unified_block(&self, index: usize, meta: &Meta, rows: &[(TermId, Term)]) -> io::Result<()> {
         let kind = id_kind(rows[0].0 .0);
         for (id, term) in rows {
-            let variant = match term {
-                Term::NamedNode(_) => id_tag::IRI,
-                Term::BlankNode(_) => id_tag::BLANK_NODE,
-                Term::Literal(_) => id_tag::LITERAL,
-                #[cfg(feature = "rdf-12")]
-                Term::Triple(_) => id_tag::TRIPLE_TERM,
-            };
-            if id_kind(id.0) != kind || variant != kind {
+            if id_kind(id.0) != kind || term_kind(term.as_ref()) != kind {
                 return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
             }
         }
@@ -753,22 +789,125 @@ impl LazyIndex {
             }
             requests.push((block, position, id));
         }
-        requests.sort_unstable_by_key(|r| r.0);
+        requests.sort_unstable_by_key(|r| (r.0, r.2 .0));
         let mut start = 0;
         while start < requests.len() {
             let block_id = requests[start].0;
             let end = start + requests[start..].partition_point(|r| r.0 == block_id);
-            let block = self.block(block_id)?;
-            for &(_, position, id) in &requests[start..end] {
-                let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
-                let term = &block
-                    .get(at)
-                    .filter(|(candidate, _)| *candidate == id)
-                    .ok_or_else(|| bad("unknown term ID"))?
-                    .1;
-                f(position, term.as_ref());
+            match self.block_or_bytes(block_id)? {
+                Ok(block) => {
+                    for &(_, position, id) in &requests[start..end] {
+                        let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
+                        let term = &block
+                            .get(at)
+                            .filter(|(candidate, _)| *candidate == id)
+                            .ok_or_else(|| bad("unknown term ID"))?
+                            .1;
+                        f(position, term.as_ref());
+                    }
+                }
+                Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
+                    self.walk_block(block_id, &bytes, &requests[start..end], f)
+                })?,
             }
             start = end;
+        }
+        Ok(())
+    }
+    /// For output (#167): a cached block's rows, or on a miss the cache's admission decision made before decoding.
+    /// An admitted block is decoded and cached as `block` does; a rejected one is returned as its verified bytes, to
+    /// be walked in place without building rows it would only drop.
+    fn block_or_bytes(&self, index: usize) -> io::Result<Result<Arc<Vec<(TermId, Term)>>, Vec<u8>>> {
+        const SLOT: usize = 7;
+        let key = (SLOT, index);
+        let shard = self.cache.shard(index);
+        let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
+        if let Some(value) = lock()?.get(key) {
+            super::disk_index::trace_dictionary(SLOT, 0, 1);
+            return Ok(Ok(value));
+        }
+        super::disk_index::trace_dictionary(SLOT, 1, 1);
+        let bytes = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_verified(index, Some(SLOT)))?;
+        // The charge `rows_of` computes, known before decoding: the bytes, an 8-byte ID key and 128 bytes per entry.
+        let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
+        let size = bytes.len().saturating_add(count * (8 + 128));
+        let admitted = {
+            let mut cache = lock()?;
+            if let Some(value) = cache.get(key) {
+                return Ok(Ok(value));
+            }
+            let budget = self.cache.budget(cache.used);
+            cache.admits(key, size, budget)
+        };
+        if !admitted {
+            return Ok(Err(bytes));
+        }
+        let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
+        let rows = Arc::new(rows);
+        let mut cache = lock()?;
+        let before = cache.used;
+        let evicted = cache.place(key, &rows, size, self.cache.budget(before))?;
+        self.cache.charge(before, cache.used);
+        drop(cache);
+        if evicted > 0 {
+            super::disk_index::trace_dictionary(SLOT, 4, evicted);
+        }
+        Ok(Ok(rows))
+    }
+    /// A verified block the cache did not admit, walked in place: every entry parsed and validated and every order
+    /// and kind check `rows_of` makes, with the requested terms (`requests`, sorted by ID) handed to `f` borrowed
+    /// from the walk's buffer. No rows are built.
+    fn walk_block(
+        &self,
+        index: usize,
+        bytes: &[u8],
+        requests: &[(usize, usize, TermId)],
+        f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
+    ) -> io::Result<()> {
+        let meta = &self.entries[index];
+        let id_of = |key: &[u8]| -> io::Result<u64> {
+            Ok(u64::from_be_bytes(key.try_into().map_err(|_| bad("invalid dictionary block order"))?))
+        };
+        let last = id_of(&meta.last)?;
+        let before = index.checked_sub(1).map(|i| &self.entries[i]);
+        let before_last = before.map(|p| id_of(&p.last)).transpose()?;
+        let unified = matches!(self.order, Order::Unified);
+        let (entries, lean) = self.format.entries(bytes)?;
+        let (mut previous, mut kind, mut last_text_matches, mut next, mut missing) = (None::<u64>, None, false, 0, false);
+        term_block_codec::walk(&entries, lean, &mut |id, text| {
+            let mut scratch = None;
+            let term = triplelight_rdf::TermRef::parse(text, &mut scratch).map_err(|_| bad("invalid RDF term"))?;
+            let first = previous.is_none();
+            if previous.is_some_and(|p| p >= id.0) || (first && before_last.is_some_and(|p| id.0 <= p)) {
+                return Err(bad("invalid dictionary block order"));
+            }
+            previous = Some(id.0);
+            if unified {
+                let block_kind = *kind.get_or_insert(id_kind(id.0));
+                if id_kind(id.0) != block_kind || term_kind(term) != block_kind {
+                    return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
+                }
+                if first
+                    && let Some(prev) = before.filter(|p| id_of(&p.last).is_ok_and(|v| id_kind(v) == block_kind))
+                    && term.to_string().as_bytes() <= prev.last_text.as_slice()
+                {
+                    return Err(bad("invalid dictionary block order"));
+                }
+                if id.0 == last {
+                    last_text_matches = term.to_string().as_bytes() == meta.last_text.as_slice();
+                }
+            }
+            while next < requests.len() && requests[next].2 .0 <= id.0 {
+                if requests[next].2 == id { f(requests[next].1, term) } else { missing = true }
+                next += 1;
+            }
+            Ok(())
+        })?;
+        if previous != Some(last) || (unified && !last_text_matches) {
+            return Err(bad("invalid dictionary block order"));
+        }
+        if missing || next < requests.len() {
+            return Err(bad("unknown term ID"));
         }
         Ok(())
     }
@@ -1748,6 +1887,76 @@ mod format_tests {
             sizes.push(std::fs::metadata(&path).unwrap().len());
         }
         assert!(sizes[1] < sizes[0] && sizes[2] < sizes[1], "each format is smaller than the last: {sizes:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Writes `terms` as a unified dictionary in `format`: each kind's terms in text order, numbered in that order.
+    fn unified_index(path: &Path, format: BlockFormat, terms: Vec<Term>) -> (LazyIndex, Vec<(TermId, Term)>) {
+        let mut texts: Vec<(u64, String, Term)> =
+            terms.into_iter().map(|t| (text_kind(t.to_string().as_bytes()).unwrap(), t.to_string(), t)).collect();
+        texts.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        let rows: Vec<(TermId, Term)> = texts.into_iter().enumerate().map(|(i, (k, _, t))| (TermId((k << 60) | (i as u64 + 1)), t)).collect();
+        FORMAT_OVERRIDE.with(|c| c.set(Some(format)));
+        write_index(path, Order::Unified, rows.iter().cloned().map(Ok)).unwrap();
+        FORMAT_OVERRIDE.with(|c| c.set(None));
+        (LazyIndex::open(path, Order::Unified).unwrap(), rows)
+    }
+
+    /// #167: a block the cache does not admit is walked in place; in every format it hands out exactly the terms the
+    /// decoded rows hold, IRIs, blank nodes and plain, tagged, typed and escaped literals alike, and an ID the block
+    /// lacks is refused.
+    #[test]
+    fn walked_blocks_answer_like_decoded_rows() {
+        let mut terms: Vec<Term> = (0..600).map(|i| NamedNode::new(format!("http://example.org/r/{i:05}")).unwrap().into()).collect();
+        terms.push(NamedNode::new("http://example.org/é").unwrap().into());
+        terms.extend((0..40).map(|i| triplelight_rdf::BlankNode::new(format!("b{i}")).unwrap().into()));
+        let xsd_int = NamedNode::new("http://www.w3.org/2001/XMLSchema#integer").unwrap();
+        terms.extend((0..300).map(|i| Literal::new_simple_literal(format!("plain {i:04} tab\there \"q\" \\ nl\n é")).into()));
+        terms.extend([
+            Literal::new_language_tagged_literal("hallo", "de").unwrap().into(),
+            Literal::new_typed_literal("5", xsd_int).into(),
+        ]);
+        let dir = std::env::temp_dir().join(format!("rdf-dict-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, rows) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            assert!(index.entries.len() > 3, "several blocks");
+            for block in 0..index.entries.len() {
+                let bytes = index.read_verified(block, None).unwrap();
+                let (decoded, _) = index.rows_of(block, &bytes).unwrap();
+                let requests: Vec<_> = decoded.iter().enumerate().map(|(p, (id, _))| (block, p, *id)).collect();
+                let mut walked = vec![None; decoded.len()];
+                index.walk_block(block, &bytes, &requests, &mut |p, t| walked[p] = Some(t.into_owned())).unwrap();
+                assert_eq!(walked, decoded.iter().map(|(_, t)| Some(t.clone())).collect::<Vec<_>>(), "{format:?} block {block}");
+                let absent = TermId(decoded.last().unwrap().0 .0 + 1);
+                assert!(index.walk_block(block, &bytes, &[(block, 0, absent)], &mut |_, _| {}).is_err(), "{format:?} block {block}");
+            }
+            // The output path, whatever the cache admits, resolves every ID to its term.
+            let ids: Vec<TermId> = rows.iter().map(|(id, _)| *id).rev().collect();
+            let mut got = vec![None; ids.len()];
+            index.with_ids(&ids, &mut |p, t| got[p] = Some(t.into_owned())).unwrap();
+            assert_eq!(got, rows.iter().rev().map(|(_, t)| Some(t.clone())).collect::<Vec<_>>(), "{format:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #167, Jianlin 100f4a05: a checksum-valid block holding an invalid term fails to load on both paths, even when
+    /// only a valid term of it is requested.
+    #[test]
+    fn an_invalid_unrequested_term_fails_the_walk_and_the_decode() {
+        let mut terms: Vec<Term> = (0..10).map(|i| NamedNode::new(format!("http://example.org/{i}")).unwrap().into()).collect();
+        terms.push(NamedNode::new_unchecked("http://example.org/not an iri").into());
+        let dir = std::env::temp_dir().join(format!("rdf-dict-walk-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, rows) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            let bytes = index.read_verified(0, None).unwrap();
+            assert!(index.rows_of(0, &bytes).is_err(), "{format:?}");
+            assert!(index.walk_block(0, &bytes, &[(0, 0, rows[0].0)], &mut |_, _| {}).is_err(), "{format:?}");
+            assert!(index.with_ids(&[rows[0].0], &mut |_, _| {}).is_err(), "{format:?}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

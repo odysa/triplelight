@@ -997,6 +997,21 @@ impl FromStr for Term {
     }
 }
 
+impl<'a> TermRef<'a> {
+    /// Parses N-Triples term text, accepting and rejecting exactly what `Term::from_str` does. An IRI written without
+    /// escapes is borrowed from `s`; any other term is parsed owned into `scratch`.
+    pub fn parse(s: &'a str, scratch: &'a mut Option<Term>) -> Result<Self, TermParseError> {
+        let t = s.trim();
+        if let Some(rest) = t.strip_prefix('<').filter(|_| !t.starts_with("<<("))
+            && let Some(value) = rest.strip_suffix('>').filter(|v| !v.contains(['>', '\\']))
+            && let Ok(node) = NamedNodeRef::new(value)
+        {
+            return Ok(Self::NamedNode(node));
+        }
+        Ok(scratch.insert(s.parse()?).as_ref())
+    }
+}
+
 impl FromStr for Triple {
     type Err = TermParseError;
 
@@ -1109,5 +1124,28 @@ impl Triple {
             },
             remain,
         ))
+    }
+}
+
+#[cfg(test)]
+mod term_ref_parse_tests {
+    use super::*;
+
+    /// `TermRef::parse` accepts exactly what `Term::from_str` accepts, with the same term, borrowed or not.
+    #[test]
+    fn borrowed_parse_agrees_with_the_owned_parser() {
+        for text in [
+            "<http://example.org/a>", "<http://example.org/é>", " <http://example.org/a> ", "<http://example.org/\\u0041>",
+            "<http://example.org/a b>", "<relative>", "<>", "<http://example.org/a>>", "<http://example.org/a> x",
+            "<<( <http://e/s> <http://e/p> <http://e/o> )>>", "_:b1", "_:", "\"plain\"", "\"hallo\"@de",
+            "\"5\"^^<http://www.w3.org/2001/XMLSchema#integer>", "\"tab\\t \\\"q\\\" \\\\ \\n\"", "\"unterminated", "",
+        ] {
+            let mut scratch = None;
+            match (TermRef::parse(text, &mut scratch), text.parse::<Term>()) {
+                (Ok(borrowed), Ok(owned)) => assert_eq!(borrowed.into_owned(), owned, "{text:?}"),
+                (Err(_), Err(_)) => {}
+                (borrowed, owned) => panic!("{text:?}: borrowed {borrowed:?}, owned {owned:?}"),
+            }
+        }
     }
 }
