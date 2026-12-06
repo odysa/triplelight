@@ -97,8 +97,7 @@ fn group_batches(rows: std::sync::Arc<Vec<[TermId; 3]>>) -> impl Iterator<Item =
     std::iter::from_fn(move || {
         if pos >= rows.len() { return None }
         let end = (pos + 4096).min(rows.len());
-        let mut batch = TripleBatch::default();
-        for c in &mut batch.cols { c.reserve(end - pos) }
+        let mut batch = TripleBatch::with_capacity(end - pos);
         for row in &rows[pos..end] { for (col, v) in batch.cols.iter_mut().zip(row) { col.push(*v) } }
         pos = end;
         Some(Ok(batch))
