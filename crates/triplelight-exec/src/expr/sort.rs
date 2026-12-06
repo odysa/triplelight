@@ -54,6 +54,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if computed.is_multiple_of(4096) { self.check() }
             match column {
                 Some(i) if r[i] == UNBOUND => None,
+                // A computed value (scratch ID) resolves from memory, and computed keys such as a ratio rarely repeat:
+                // memoizing them cost a map insert and a second clone per row (#192 q3 profile). Store IDs keep the
+                // memo, since their decode reads the dictionary.
+                Some(i) if crate::is_scratch(r[i]) => Some(self.resolve(r[i])),
                 Some(i) => memo.entry(r[i]).or_insert_with(|| Some(self.resolve(r[i]))).clone(),
                 None => self.value(e, r),
             }

@@ -57,6 +57,8 @@ use std::collections::{HashMap, HashSet};
 
 pub const UNBOUND: TermId = TermId(0);
 const SCRATCH: u64 = crate::model::id_tag::SCRATCH << 60;
+/// Whether `id` is a per-query scratch ID (a computed term the store doesn't hold), resolved from `Ctx::scratch`.
+pub(crate) fn is_scratch(id: TermId) -> bool { id.0 >> 60 == 0xe }
 
 pub type Row = Vec<TermId>;
 
@@ -564,7 +566,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         f()
     }
     pub(crate) fn resolve(&self, id: TermId) -> Term {
-        if id.0 >> 60 == 0xe { return self.scratch.borrow().1[(id.0 & !(0xf << 60)) as usize].clone(); }
+        if is_scratch(id) { return self.scratch.borrow().1[(id.0 & !(0xf << 60)) as usize].clone(); }
         self.snap.resolve(id).unwrap_or_else(|e| storage_failure(e))
     }
     /// Dictionary lookup; a storage failure aborts the query.

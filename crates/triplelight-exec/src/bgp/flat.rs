@@ -273,9 +273,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             bgp.fold_parallel(&pats, &order, &unit, &post, &new_acc, &fold)
         })?;
         if missed.load(std::sync::atomic::Ordering::Relaxed) { return None }
-        let mut positions: crate::id_hash::FastMap<TermId, usize> = Default::default();
-        let mut groups: Vec<(TermId, i64)> = Vec::new();
-        let mut held = self.reserve(0);
+        // Started at the largest window's group count, a lower bound on the distinct keys that is already resident:
+        // growing from empty rehashed the map at every doubling while merging (#192 q3 profile). Growth beyond it is
+        // charged as before.
+        let largest = windows.iter().map(|(_, window)| window.len()).max().unwrap_or(0);
+        let mut held = self.reserve(largest as u64 * (64 + 8 + 32));
+        let mut positions: crate::id_hash::FastMap<TermId, usize> = crate::id_hash::FastMap::with_capacity_and_hasher(largest, Default::default());
+        let mut groups: Vec<(TermId, i64)> = Vec::with_capacity(largest);
         for (_, window) in windows {
             for (k, n) in window {
                 match positions.get(&k) {
@@ -283,7 +287,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     None => {
                         positions.insert(k, groups.len());
                         groups.push((k, n));
-                        if groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 + 32)) }
+                        if groups.len() > largest && groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 + 32)) }
                     }
                 }
             }
