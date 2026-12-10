@@ -409,7 +409,7 @@ mod tests {
         let dir = scratch("refuse");
         build(&dir, &[(1, 2), (3, 4)], 4096);
         let v = dir.join("v");
-        assert!(RangeView::open(&v, &[8; 32], &memory()).unwrap_err().contains("another base"));
+        assert!(RangeView::open(&v, &[8; 32], &memory()).err().unwrap().contains("another base"));
         let manifest = std::fs::read(v.join(MANIFEST_FILE)).unwrap();
         let mut damaged = manifest.clone();
         damaged[20] ^= 1;
