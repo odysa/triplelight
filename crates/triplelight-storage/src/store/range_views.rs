@@ -262,13 +262,25 @@ pub struct LoadedRangeView {
 }
 
 impl super::Store {
-    /// The stored range view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), opened
-    /// once per base and cached; `Err` says why it cannot be used, and the query then takes the normal plan.
-    pub fn load_range_view(&self, generation: u64, id: &str) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
-        self.load_range_view_in(&crate::process_memory(), generation, id)
+    /// The stored range view `id` for a query on `snapshot`: the view of the snapshot's base, opened once per base
+    /// and cached. Refused as `Stale` when the snapshot has written any predicate the view reads since that base, so
+    /// a query never reads a view older than its own data. `Err` says why; the query then takes the normal plan.
+    pub fn load_range_view(&self, snapshot: &super::Overlay, id: &str) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
+        self.load_range_view_in(&crate::process_memory(), snapshot, id)
     }
 
     fn load_range_view_in(
+        &self, memory: &Arc<crate::memory_manager::MemoryManager>, snapshot: &super::Overlay, id: &str,
+    ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
+        use super::views::ViewRefusal;
+        let view = self.open_range_view(memory, snapshot.base_generation(), id)?;
+        if let Some(&predicate) = view.view.manifest.predicates.iter().find(|&&p| snapshot.touches_predicate(p)) {
+            return Err(ViewRefusal::Stale { predicate });
+        }
+        Ok(view)
+    }
+
+    fn open_range_view(
         &self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str,
     ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
         use super::views::ViewRefusal;
@@ -395,5 +407,41 @@ mod tests {
         assert!(!dir.join("v.tmp").exists());
         let view = RangeView::open(&dir.join("v"), &[9; 32], 9).unwrap();
         assert_eq!(sum(&view, 0, 10), [(2, 1)].into());
+    }
+    /// A view built by compaction loads for a query on that base; once the query's snapshot has written a declared
+    /// predicate it is refused as stale, while a write to another predicate leaves it usable.
+    #[test]
+    fn a_write_to_a_declared_predicate_makes_the_view_stale() {
+        use super::super::{Change, Store, Triple};
+        use super::super::views::{base_identity, ViewBuilder, ViewRefusal};
+        use triplelight_rdf::NamedNode;
+        struct Counted(TermId);
+        impl ViewBuilder for Counted {
+            fn build_views(&self, dir: &Path, views: &Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> io::Result<()> {
+                let mut b = RangeViewBuilder::new(dir, 4096)?;
+                b.push(TermId(1), TermId(2))?;
+                let header = RangeViewHeader { definition: [1; 32], base: base_identity(dir)?, entailment: "simple", dataset: "default", predicates: &[self.0] };
+                b.finish(&views.join("v"), &header, 0).map(|_| ())
+            }
+        }
+        let dir = scratch("stale");
+        let store = Store::open_with(&dir.join("db"), None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        let t = |p: &str, o: &str| Triple::new(NamedNode::new("urn:s").unwrap(), NamedNode::new(p).unwrap(), NamedNode::new(o).unwrap());
+        store.commit(&[(Change::Insert, t("urn:date", "urn:d1")), (Change::Insert, t("urn:other", "urn:x"))]).unwrap();
+        let date = {
+            use triplelight_core::storage::Dictionary;
+            store.snapshot().lookup(&triplelight_rdf::Term::from(NamedNode::new("urn:date").unwrap())).unwrap().unwrap()
+        };
+        store.set_view_builder(Some(Arc::new(Counted(date))));
+        store.compact().unwrap();
+        let fresh = store.load_range_view(&store.snapshot(), "v").unwrap();
+        assert_eq!(fresh.view.manifest.solutions, 1);
+        store.commit(&[(Change::Insert, t("urn:other", "urn:y"))]).unwrap();
+        assert!(store.load_range_view(&store.snapshot(), "v").is_ok(), "an unrelated write keeps the view");
+        store.commit(&[(Change::Insert, t("urn:date", "urn:d2"))]).unwrap();
+        let refused = store.load_range_view(&store.snapshot(), "v").err().expect("stale");
+        assert_eq!(refused, ViewRefusal::Stale { predicate: date });
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

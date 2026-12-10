@@ -107,6 +107,7 @@ pub fn route_parsed(
         Ok(view) => view,
         Err(ViewRefusal::MemoryBudget { .. }) => return refuse("memory_budget"),
         Err(ViewRefusal::Unavailable(_)) => return refuse("unavailable_or_corrupt"),
+        Err(ViewRefusal::Stale { .. }) => return refuse("predicate_touched"),
     };
     let manifest = &view.manifest;
     let hash: [u8; 32] = Sha256::digest(definition.definition_bytes()).into();

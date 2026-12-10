@@ -187,6 +187,8 @@ pub enum ViewRefusal {
     MemoryBudget { requested: usize, available: usize },
     /// The view is missing, corrupt, built for another base, or its base cannot be read.
     Unavailable(String),
+    /// The query's snapshot has writes newer than the base to `predicate`, which the view reads.
+    Stale { predicate: TermId },
 }
 
 impl std::fmt::Display for ViewRefusal {
@@ -196,6 +198,7 @@ impl std::fmt::Display for ViewRefusal {
                 write!(f, "view metadata over the memory budget ({requested} bytes, {available} available)")
             }
             ViewRefusal::Unavailable(why) => write!(f, "view unavailable: {why}"),
+            ViewRefusal::Stale { predicate } => write!(f, "view stale: predicate {} written since its base", predicate.0),
         }
     }
 }
