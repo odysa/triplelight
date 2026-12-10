@@ -199,6 +199,45 @@ impl Drop for Reservation {
     fn drop(&mut self) { self.mm.release(self.pool, self.bytes) }
 }
 
+/// Planner statistics persisted in a base (an `RDFSNAP8` stats file) and their bytes, held in the base's memory budget
+/// (`Pool::Resident`) for as long as this value lives. The base reads the payload under `cap` (limit/8 of its budget);
+/// the loader decodes it, calls `hold_decoded` with the decoded statistics' heap bytes, and keeps this value beside
+/// them. Defined here so it can cross the `Snapshot` trait with its hold.
+#[derive(Debug)]
+pub struct PersistedStats {
+    pub payload: Vec<u8>,
+    /// The payload's bytes, then (after `hold_decoded`) up to the decoded statistics' bytes.
+    hold: Reservation,
+    /// Decoded bytes beyond the payload's; `hold_resident`, because a grow could fail on a full budget.
+    extra: Option<Reservation>,
+    /// The cap the payload was read under; the decoded statistics must fit it too.
+    cap: u64,
+}
+impl PersistedStats {
+    /// `payload` read under `cap`, with `hold` holding its bytes in `Pool::Resident`.
+    pub fn new(payload: Vec<u8>, hold: Reservation, cap: u64) -> Self {
+        debug_assert_eq!(hold.pool(), Pool::Resident);
+        PersistedStats { payload, hold, extra: None, cap }
+    }
+    /// Bytes held in the budget for these statistics now.
+    pub fn held(&self) -> usize { self.hold.bytes() + self.extra.as_ref().map_or(0, Reservation::bytes) }
+    /// Holds exactly the decoded statistics' `heap_bytes` once the loader has decoded them. Returns false, changing
+    /// nothing, when they pass the cap the payload was read under: the loader then drops the decoded statistics and
+    /// this value (releasing every hold), logs once and computes the statistics, as for an oversized file.
+    #[must_use]
+    pub fn hold_decoded(&mut self, heap_bytes: usize) -> bool {
+        if heap_bytes as u64 > self.cap { return false }
+        self.extra = None;
+        let held = self.hold.bytes();
+        if heap_bytes > held {
+            self.extra = Some(self.hold.mm.hold_resident(heap_bytes - held));
+        } else {
+            self.hold.shrink(held - heap_bytes);
+        }
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
