@@ -272,4 +272,4 @@ pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> 
 #[cfg(unix)]
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};
 #[cfg(unix)]
-pub use disk_snapshot::{DiskBase, DiskGraph, DiskSnapshot, StatsProducer, build_disk_snapshot, build_disk_snapshot_with_workers, set_stats_producer, write_disk_dataset, write_disk_snapshot};
+pub use disk_snapshot::{DiskBase, DiskGraph, DiskSnapshot, PersistedStats, StatsProducer, build_disk_snapshot, build_disk_snapshot_with_workers, set_stats_producer, write_disk_dataset, write_disk_snapshot};

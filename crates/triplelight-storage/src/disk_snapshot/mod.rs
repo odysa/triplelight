@@ -321,10 +321,21 @@ impl DiskSnapshot {
         Self::open_in(dir.as_ref(), "MANIFEST", memory)
     }
     /// The persisted planner statistics of an `RDFSNAP8` base (#192): the `stats` payload when the manifest's trailer
-    /// names one and every check holds (`stats_file::read`), else `None` and the caller computes them.
-    pub fn persisted_stats(&self) -> Option<Vec<u8>> {
+    /// names one, it fits the cap and every check holds (`stats_file::read`), else `None` and the caller computes them.
+    /// The cap is limit/8 of this base's memory budget (the two-level directory rule) and never above
+    /// `stats_file::MAX_FILE`. The payload's bytes are held in the budget's `Pool::Resident` from before the read; the
+    /// loader keeps the hold beside the decoded statistics and adds to it if they are larger than the payload.
+    pub fn persisted_stats(&self) -> Option<PersistedStats> {
         let (trailer, core) = self.stats?;
-        stats_file::read(&self.dir, Some(trailer), core, stats_file::MAX_FILE)
+        let cap = stats_cap(self.memory.limit());
+        if trailer.len > cap {
+            eprintln!("warning: persisted statistics ({} bytes) exceed limit/8 of the memory budget ({cap} bytes): recomputing", trailer.len);
+            return None;
+        }
+        let mut hold = self.memory.hold_resident(trailer.len as usize);
+        let payload = stats_file::read(&self.dir, Some(trailer), core, cap)?;
+        hold.shrink(hold.bytes().saturating_sub(payload.len()));
+        Some(PersistedStats { payload, hold })
     }
     /// `open` from the manifest file `name` (the build opens a staged base from `STAGED_MANIFEST` this way).
     fn open_manifest(dir: &Path, name: &str) -> io::Result<Self> { Self::open_in(dir, name, crate::process_memory()) }
@@ -541,6 +552,14 @@ impl DiskSnapshot {
 }
 /// The L2 design's two-level directory threshold: resident directory bytes above limit/8 of the memory budget.
 fn exceeds_two_level_threshold(bytes: usize, limit: usize) -> bool { bytes.saturating_mul(8) > limit }
+/// The largest statistics file a base reads: limit/8 of its memory budget, and never above `stats_file::MAX_FILE`.
+fn stats_cap(limit: usize) -> u64 { ((limit / 8) as u64).min(stats_file::MAX_FILE) }
+/// Statistics read from an `RDFSNAP8` base (`DiskSnapshot::persisted_stats`) and their bytes, held in the base's
+/// memory budget (`Pool::Resident`) until `hold` drops.
+pub struct PersistedStats {
+    pub payload: Vec<u8>,
+    pub hold: crate::memory_manager::Reservation,
+}
 impl DiskSnapshot {
     /// The memory budget (L3) this base's index caches charge: a scan takes its read-ahead buffers from it with
     /// `try_reserve(Pool::Pipeline, ..)`, which the caches then leave free, and never displaces a cached block.
@@ -1504,25 +1523,38 @@ mod tests {
         assert!(!with.join(STAGED_MANIFEST).exists(), "the staged manifest is removed");
         let base = DiskSnapshot::open(&with).unwrap();
         base.verify().unwrap();
-        assert_eq!(base.persisted_stats().as_deref(), Some(&b"rows=50"[..]));
+        let before = base.memory().used(crate::memory_manager::Pool::Resident);
+        let stats = base.persisted_stats().unwrap();
+        assert_eq!(stats.payload, b"rows=50");
+        assert_eq!(stats.hold.bytes(), stats.payload.len(), "the hold is the payload's bytes");
+        assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before + stats.payload.len());
+        drop(stats);
+        assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before, "released with the hold");
+        // Over limit/8 of the budget: not read, nothing held, the caller recomputes.
+        let small = crate::memory_manager::MemoryManager::new(8 * 8);
+        let capped = DiskSnapshot::open_with_memory(&with, std::sync::Arc::clone(&small)).unwrap();
+        let held = small.used(crate::memory_manager::Pool::Resident);
+        assert!(capped.persisted_stats().is_none());
+        assert_eq!(small.used(crate::memory_manager::Pool::Resident), held);
+        assert_eq!(stats_cap(usize::MAX), stats_file::MAX_FILE);
         // A damaged statistics file reads as absent; the base still opens.
         let mut bytes = fs::read(with.join(STATS_FILE)).unwrap();
         *bytes.last_mut().unwrap() ^= 1;
         fs::write(with.join(STATS_FILE), &bytes).unwrap();
-        assert_eq!(DiskSnapshot::open(&with).unwrap().persisted_stats(), None);
+        assert_eq!(DiskSnapshot::open(&with).unwrap().persisted_stats().map(|s| s.payload), None);
         // A failing producer: the base is published without statistics.
         set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Err(io::Error::other("no statistics")))));
         let without = parent.join("without");
         crate::external_build::from_dataset_keeping(&without, &source(), REQUIRED_ORDERS).unwrap();
         assert_eq!(&fs::read(without.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
         assert!(!without.join(STATS_FILE).exists() && !without.join(STAGED_MANIFEST).exists());
-        assert_eq!(DiskSnapshot::open(&without).unwrap().persisted_stats(), None);
+        assert_eq!(DiskSnapshot::open(&without).unwrap().persisted_stats().map(|s| s.payload), None);
         // No producer: the manifest is RDFSNAP6 exactly as before.
         set_stats_producer_on_this_thread(None);
         let plain = parent.join("plain");
         crate::external_build::from_dataset_keeping(&plain, &source(), REQUIRED_ORDERS).unwrap();
         assert_eq!(&fs::read(plain.join("MANIFEST")).unwrap()[..8], b"RDFSNAP6");
-        assert_eq!(DiskSnapshot::open(&plain).unwrap().persisted_stats(), None);
+        assert_eq!(DiskSnapshot::open(&plain).unwrap().persisted_stats().map(|s| s.payload), None);
         fs::remove_dir_all(&parent).unwrap();
     }
     /// A dataset base (`RDFSNAP5`): every named graph view answers like the overlay it was written from (by term)
