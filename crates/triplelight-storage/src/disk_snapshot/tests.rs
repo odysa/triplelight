@@ -1265,4 +1265,46 @@ fn a_busy_base_does_not_recall_another_bases_borrowed_dictionary() {
     assert_eq!(memory.used(Pool::Cache), 0);
     fs::remove_dir_all(&dir).unwrap();
 }
+/// `--cache-mb` bounds one serving base's caches (#192): with a cache budget smaller than what a base would cache,
+/// each base stays within it; while a compaction swaps bases the old and the new one together stay within twice it
+/// and within the process limit; and once the old base drops the pool is back within one budget.
+#[test]
+fn a_swap_holds_at_most_two_cache_budgets_and_one_after() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    let dir = std::env::temp_dir().join(format!("rdf-swap-cap-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    for name in ["old", "new"] {
+        let triples: Vec<Triple> = (0..4000).map(|i| Triple::new(iri(&format!("s{i}")), iri(&format!("p{}", i % 5)), Literal::new_simple_literal(format!("{name} {i} {}", "y".repeat(40))))).collect();
+        let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
+    }
+    let unlimited = 1usize << 40;
+    let whole = {
+        let probe = DiskSnapshot::open_in(&dir.join("old"), "MANIFEST", MemoryManager::new(unlimited), unlimited).unwrap();
+        touch_everything(&probe);
+        probe.memory().used(Pool::Cache)
+    };
+    // Half of what a base would cache, so both caches must evict; a little slack for the index files' bounded
+    // overshoot (a block per concurrent miss) and whole-block eviction.
+    let cache_bytes = whole / 2;
+    let slack = cache_bytes / 50 + (64 << 10);
+    let memory = MemoryManager::new(unlimited);
+    let old = DiskSnapshot::open_in(&dir.join("old"), "MANIFEST", std::sync::Arc::clone(&memory), cache_bytes).unwrap();
+    touch_everything(&old);
+    assert!(memory.used(Pool::Cache) <= cache_bytes + slack, "one base: {} of {cache_bytes}", memory.used(Pool::Cache));
+    let new = DiskSnapshot::open_in(&dir.join("new"), "MANIFEST", std::sync::Arc::clone(&memory), cache_bytes).unwrap();
+    touch_everything(&new);
+    touch_everything(&old);
+    let both = memory.used(Pool::Cache);
+    assert!(both > cache_bytes, "the swap holds both bases' caches: {both}");
+    assert!(both <= 2 * (cache_bytes + slack), "two bases: {both} of 2 x {cache_bytes}");
+    assert!(memory.total() <= memory.limit());
+    drop(old);
+    assert!(memory.used(Pool::Cache) <= cache_bytes + slack, "after the old base drops: {} of {cache_bytes}", memory.used(Pool::Cache));
+    drop(new);
+    assert_eq!(memory.used(Pool::Cache), 0);
+    fs::remove_dir_all(&dir).unwrap();
+}
 

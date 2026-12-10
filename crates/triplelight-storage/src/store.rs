@@ -566,6 +566,7 @@ pub struct Store {
     /// The delta's charge in the process memory budget (L3): commits that cannot grow it are refused.
     overlay_charge: overlay_charge::OverlayCharge,
     views: views::Views,
+    range_views: range_views::LoadedRangeViews,
     /// Held until the other store state is dropped; the persistent file must never be removed on close.
     _directory_lock: File,
     #[cfg(test)]
@@ -645,7 +646,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: false,
-            overlay_charge, views: Default::default(),
+            overlay_charge, views: Default::default(), range_views: Default::default(),
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -699,7 +700,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: true,
-            overlay_charge, views: Default::default(),
+            overlay_charge, views: Default::default(), range_views: Default::default(),
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),

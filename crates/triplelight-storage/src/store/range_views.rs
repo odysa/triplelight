@@ -224,11 +224,13 @@ impl Iterator for Grouped {
 
 /// An opened range view: its manifest and its rows index (blocks read on demand, each checked as it is read).
 pub struct RangeView {
-    pub manifest: RangeViewManifest,
+    manifest: RangeViewManifest,
     index: DiskIndex<3>,
 }
 
 impl RangeView {
+    /// What the view was built from and for: its definition, regime, dataset, declared predicates and sizes.
+    pub fn manifest(&self) -> &RangeViewManifest { &self.manifest }
     /// Opens the view in `dir` for `base`. Its blocks are cached in a budget of one index file's share of the cache
     /// (`cache_budget_mb / DEFAULT_SHARES`), charged to `memory`, so they count against the process limit and give
     /// way under its pressure like a base's index blocks.
@@ -274,6 +276,11 @@ pub struct LoadedRangeView {
     _resident: triplelight_core::memory::Reservation,
 }
 
+/// The range views a store has loaded, by base generation, view-build epoch (`Views::epoch`) and id: a rebuilt view
+/// is never served from an older load.
+#[derive(Default)]
+pub(crate) struct LoadedRangeViews(std::sync::Mutex<std::collections::HashMap<(u64, u64, String), Arc<LoadedRangeView>>>);
+
 impl super::Store {
     /// The stored range view `id` for a query on `snapshot`: the view of the snapshot's base, opened once per base
     /// and cached. Refused as `Stale` when the snapshot has written any predicate the view reads since that base, so
@@ -297,9 +304,10 @@ impl super::Store {
         &self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str,
     ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
         use super::views::ViewRefusal;
-        let mut loaded = self.views.ranged.lock().unwrap_or_else(|e| e.into_inner());
-        loaded.retain(|(g, _), _| *g == generation);
-        if let Some(view) = loaded.get(&(generation, id.to_string())) { return Ok(Arc::clone(view)) }
+        let epoch = self.views.epoch();
+        let mut loaded = self.range_views.0.lock().unwrap_or_else(|e| e.into_inner());
+        loaded.retain(|(g, e, _), _| *g == generation && *e == epoch);
+        if let Some(view) = loaded.get(&(generation, epoch, id.to_string())) { return Ok(Arc::clone(view)) }
         let base_dir = self.dir.join(format!("base-{generation}"));
         let identity = super::views::base_identity(&base_dir).map_err(|e| ViewRefusal::Unavailable(format!("base identity unreadable: {e}")))?;
         let dir = base_dir.join("views").join(id);
@@ -312,7 +320,7 @@ impl super::Store {
             .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
         let view = RangeView::open(&dir, &identity, memory).map_err(ViewRefusal::Unavailable)?;
         let view = Arc::new(LoadedRangeView { view, _resident: resident });
-        loaded.insert((generation, id.to_string()), Arc::clone(&view));
+        loaded.insert((generation, epoch, id.to_string()), Arc::clone(&view));
         Ok(view)
     }
 }

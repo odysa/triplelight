@@ -218,7 +218,7 @@ mod tests {
         let (date, product) = (id("urn:date"), id("urn:for"));
         assert_ne!(date, first, "the second compaction renumbered the declared predicate");
         let view = store.load_range_view(&store.snapshot(), "by_day").unwrap();
-        let mut declared = view.view.manifest.predicates.clone();
+        let mut declared = view.view.manifest().predicates.clone();
         declared.sort();
         let mut expected = vec![date, product];
         expected.sort();

@@ -51,7 +51,7 @@ impl RangeCountProvider for RangeCountServing<'_> {
             Err(ViewRefusal::MemoryBudget { .. }) => { self.refusal(id, "memory_budget"); return None },
             Err(ViewRefusal::Unavailable(_)) => { self.refusal(id, "unavailable_or_corrupt"); return None },
         };
-        let manifest = &loaded.view.manifest;
+        let manifest = loaded.view.manifest();
         let hash: [u8; 32] = Sha256::digest(definition.definition_bytes()).into();
         if manifest.definition != hash { self.refusal(id, "definition"); return None }
         if manifest.entailment != "simple" || manifest.dataset != "default" {
