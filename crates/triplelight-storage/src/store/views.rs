@@ -228,6 +228,32 @@ impl Views {
     /// Whether the epoch is free right now (tests): takes and releases it if so.
     #[cfg(test)]
     pub(super) fn pin_epoch_try(&self) -> bool { self.epoch.try_lock().is_ok() }
+
+    fn set_builder(&self, builder: Option<Arc<dyn ViewBuilder>>) {
+        *self.builder.write().unwrap_or_else(|e| e.into_inner()) = builder;
+    }
+
+    /// Runs the installed builder for base `dir` into `views_dir`; `None` when no builder is installed.
+    fn build(&self, dir: &Path, views_dir: &Path, base: &Arc<dyn Snapshot>) -> Option<io::Result<()>> {
+        let builder = self.builder.read().unwrap_or_else(|e| e.into_inner()).clone()?;
+        Some(builder.build_views(dir, views_dir, base))
+    }
+
+    /// Drops what was loaded for `generation` (its views were rebuilt).
+    fn forget(&self, generation: u64) {
+        self.loaded.lock().unwrap_or_else(|e| e.into_inner()).retain(|(g, _), _| *g != generation);
+    }
+
+    /// View `id` of `generation` from the cache, or opened by `open` and cached. Views of other generations are
+    /// dropped, and the cache stays locked while `open` runs, so one view is never opened twice.
+    fn load(&self, generation: u64, id: &str, open: impl FnOnce() -> Result<Arc<LoadedView>, ViewRefusal>) -> Result<Arc<LoadedView>, ViewRefusal> {
+        let mut loaded = self.loaded.lock().unwrap_or_else(|e| e.into_inner());
+        loaded.retain(|(g, _), _| *g == generation);
+        if let Some(view) = loaded.get(&(generation, id.to_string())) { return Ok(Arc::clone(view)) }
+        let view = open()?;
+        loaded.insert((generation, id.to_string()), Arc::clone(&view));
+        Ok(view)
+    }
 }
 
 /// Where a test can pause a store's range-view load or view rebuild (tests only; keyed by the store's directory, so
@@ -249,14 +275,13 @@ pub(super) fn pause(dir: &Path, at: Pause) {
 impl super::Store {
     /// Installs (or with `None` removes) the builder compaction runs on every new base; default none.
     pub fn set_view_builder(&self, builder: Option<Arc<dyn ViewBuilder>>) {
-        *self.views.builder.write().unwrap_or_else(|e| e.into_inner()) = builder;
+        self.views.set_builder(builder);
     }
 
     /// Builds the declared views for base `dir` (the new base inside compaction, before CURRENT switches, or the
     /// current one on `build_views`). A failure is counted and logged and leaves the base without the view.
     pub(super) fn build_views_for(&self, dir: &Path, views_dir: &Path, base: &Arc<dyn Snapshot>) {
-        let Some(builder) = self.views.builder.read().unwrap_or_else(|e| e.into_inner()).clone() else { return };
-        if let Err(e) = builder.build_views(dir, views_dir, base) {
+        if let Some(Err(e)) = self.views.build(dir, views_dir, base) {
             VIEW_BUILDS_FAILED.fetch_add(1, Ordering::Relaxed);
             eprintln!("warning: view build failed for {} ({e}); the base serves without it", dir.display());
         }
@@ -299,7 +324,7 @@ impl super::Store {
         }
         let _ = std::fs::remove_dir_all(&staging);
         // A rebuilt view replaces what this generation had loaded.
-        self.views.loaded.lock().unwrap_or_else(|e| e.into_inner()).retain(|(g, _), _| *g != generation);
+        self.views.forget(generation);
         *epoch += 1;
     }
 
@@ -312,22 +337,19 @@ impl super::Store {
     /// `load_view` against `memory`: the view's bytes are a fallible Resident reservation (caches give back first), so
     /// a view the budget cannot hold is refused, never held over the limit.
     fn load_view_in(&self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str) -> Result<Arc<LoadedView>, ViewRefusal> {
-        let mut loaded = self.views.loaded.lock().unwrap_or_else(|e| e.into_inner());
-        loaded.retain(|(g, _), _| *g == generation);
-        if let Some(view) = loaded.get(&(generation, id.to_string())) { return Ok(Arc::clone(view)) }
-        let base_dir = self.dir.join(format!("base-{generation}"));
-        let identity = base_identity(&base_dir).map_err(|e| ViewRefusal::Unavailable(format!("base identity unreadable: {e}")))?;
-        let dir = base_dir.join("views").join(id);
-        let manifest = ViewManifest::open(&dir, &identity).map_err(ViewRefusal::Unavailable)?;
-        // The view's bytes and the verification buffer are reserved before any read; the buffer is given back after.
-        let bytes = std::mem::size_of::<LoadedView>() + manifest.predicates.len() * 8 + manifest.entailment.len() + manifest.dataset.len();
-        let mut resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes + VERIFY_BUFFER_BYTES)
-            .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
-        manifest.verify_rows(&dir).map_err(ViewRefusal::Unavailable)?;
-        resident.shrink(VERIFY_BUFFER_BYTES);
-        let view = Arc::new(LoadedView { manifest, _resident: resident });
-        loaded.insert((generation, id.to_string()), Arc::clone(&view));
-        Ok(view)
+        self.views.load(generation, id, || {
+            let base_dir = self.dir.join(format!("base-{generation}"));
+            let identity = base_identity(&base_dir).map_err(|e| ViewRefusal::Unavailable(format!("base identity unreadable: {e}")))?;
+            let dir = base_dir.join("views").join(id);
+            let manifest = ViewManifest::open(&dir, &identity).map_err(ViewRefusal::Unavailable)?;
+            // The view's bytes and the verification buffer are reserved before any read; the buffer is given back after.
+            let bytes = std::mem::size_of::<LoadedView>() + manifest.predicates.len() * 8 + manifest.entailment.len() + manifest.dataset.len();
+            let mut resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes + VERIFY_BUFFER_BYTES)
+                .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
+            manifest.verify_rows(&dir).map_err(ViewRefusal::Unavailable)?;
+            resident.shrink(VERIFY_BUFFER_BYTES);
+            Ok(Arc::new(LoadedView { manifest, _resident: resident }))
+        })
     }
 }
 
