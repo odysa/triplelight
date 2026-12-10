@@ -438,11 +438,13 @@ impl DiskSnapshot {
         let mut lender: Option<std::sync::Arc<super::lazy_dictionary::DictionaryCache>> = None;
         let (dictionary, index_offset) = if version >= 4 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order, UNIFIED_FILE};
-            let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, DictionaryCache::with_shares(cache_bytes, shares, std::sync::Arc::clone(&memory)))?;
+            // The snapshot keeps the cache's handle to lend it to the index files' budget below.
+            let cache = DictionaryCache::with_shares(cache_bytes, shares, std::sync::Arc::clone(&memory));
+            let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, std::sync::Arc::clone(&cache))?;
             if unified.identity() != expected[0] {
                 return Err(bad("dictionary directory checksum mismatch"));
             }
-            lender = Some(std::sync::Arc::clone(unified.shared_cache()));
+            lender = Some(cache);
             (DictionaryBackend::Unified(unified), 1)
         } else if version == 3 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order};

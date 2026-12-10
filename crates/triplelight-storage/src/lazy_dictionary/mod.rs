@@ -446,8 +446,6 @@ impl LazyIndex {
     pub(super) fn open(path: &Path, order: Order) -> io::Result<Self> {
         Self::open_shared(path, order, DictionaryCache::new())
     }
-    /// The cache this index shares (the snapshot hands it to the index files' budget as their lender).
-    pub(super) fn shared_cache(&self) -> &Arc<DictionaryCache> { &self.cache }
     pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
         let file = super::disk_index::open_data_file(path)?;
         let len = file.metadata()?.len();
