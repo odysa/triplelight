@@ -293,7 +293,10 @@ impl Cache {
 }
 pub(super) struct DictionaryCache {
     shards: Vec<Mutex<Cache>>,
+    /// Each shard's floor: its sixteenth of the dictionary's three shares.
     shard_budget: usize,
+    /// The whole cache budget (`--cache-mb`), shared with the index files' block caches.
+    cache_bytes: usize,
     /// The process's one memory budget (L3): every cached block is charged to it, and a shard admits a block only
     /// into what it holds plus what the budget has free, so the dictionary never takes bytes another pool holds.
     memory: Arc<crate::memory_manager::MemoryManager>,
@@ -308,6 +311,7 @@ impl DictionaryCache {
     pub(super) fn with_shares(cache_bytes: usize, shares: usize, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
         let cache = Arc::new(Self {
             shard_budget: cache_bytes.saturating_mul(3) / shares.max(3) / 16,
+            cache_bytes,
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
             memory,
         });
@@ -315,8 +319,13 @@ impl DictionaryCache {
         cache.memory.register(&evictable);
         cache
     }
-    /// What a shard holding `used` bytes may hold now: its share, capped by what the shared budget leaves it.
-    fn budget(&self, used: usize) -> usize { self.shard_budget.min(used + self.memory.free()) }
+    /// What a shard holding `used` bytes may hold now. Above its share it may use the part of the cache budget that no
+    /// cache holds (the index files rarely fill theirs), and it shrinks back toward its share as they grow; either way
+    /// it is capped by what the process budget leaves it.
+    fn budget(&self, used: usize) -> usize {
+        let unclaimed = (used + self.cache_bytes).saturating_sub(self.memory.used(crate::memory_manager::Pool::Cache));
+        self.shard_budget.max(unclaimed).min(used + self.memory.free())
+    }
     /// The shard that caches block `index`.
     fn shard(&self, index: usize) -> &Mutex<Cache> { &self.shards[index % self.shards.len()] }
     /// Empties every shard and gives their bytes back to the shared budget.
