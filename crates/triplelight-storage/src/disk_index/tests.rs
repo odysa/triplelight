@@ -178,7 +178,7 @@ fn a_late_member_shares_the_budget_and_gives_its_bytes_back_when_dropped() {
         budget.seal();
         for b in 0..48 { index.block_shared(b).unwrap(); }
         assert_eq!(budget.used(), index.cache.used(), "no other member, no eviction");
-        assert!(budget.decoded_fits(0) && budget.decoded_level().0 % block == 0, "D within its share, whole blocks");
+        assert!(budget.decoded_fits(0) && budget.decoded_level().0.is_multiple_of(block), "D within its share, whole blocks");
         let (used, decoded) = (index.cache.used(), budget.decoded_level().0);
         drop(index);
         (used - decoded, decoded)
