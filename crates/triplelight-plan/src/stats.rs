@@ -186,7 +186,7 @@ impl Stats {
     /// insertion, so their node count follows the fixed B=6 split pattern;
     /// vectors and hash tables use their actual capacities. The independent
     /// allocation check on the pinned LUBM fixture must validate this estimate.
-    fn decoded_heap_bytes(&self) -> usize {
+    fn decoded_heap_breakdown(&self) -> [usize; 4] {
         fn tree<K, V>(len: usize) -> usize {
             if len == 0 { return 0 }
             const B: usize = 6;
@@ -216,7 +216,11 @@ impl Stats {
         let pair_bytes = arc + std::mem::size_of::<BTreeMap<TermId, PredicatePairs>>()
             + tree::<TermId, PredicatePairs>(pairs.len())
             + pairs.values().map(|p| p.pairs.capacity() * std::mem::size_of::<(u32, u32, u64)>()).sum::<usize>();
-        std::mem::size_of::<Self>() + set_bytes + lookup_bytes + pred_bytes + pair_bytes
+        [set_bytes, lookup_bytes, pred_bytes, pair_bytes]
+    }
+
+    fn decoded_heap_bytes(&self) -> usize {
+        std::mem::size_of::<Self>() + self.decoded_heap_breakdown().into_iter().sum::<usize>()
     }
 
     /// Decode a verified base payload while retaining its Resident charge.
@@ -1619,19 +1623,20 @@ mod persist_tests {
     #[global_allocator]
     static ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
 
-    /// Run explicitly in slot 1b with TRIPLELIGHT_LUBM1000_STATS_PAYLOAD set to
-    /// the pinned raw TLSTATS2 payload (not the TLSIDE01 wrapper).
-    #[test]
-    #[ignore]
-    fn measured_charge_lubm1000() {
-        let path = std::env::var("TRIPLELIGHT_LUBM1000_STATS_PAYLOAD").expect("pin the LUBM-1000 TLSTATS2 payload");
+    fn released<T>(value: T) -> usize {
+        let before = LIVE_BYTES.with(|n| n.get());
+        drop(value);
+        (before - LIVE_BYTES.with(|n| n.get())) as usize
+    }
+    fn measured_charge(path_env: &str, expected_hash: &str, expected_len: usize) {
+        let path = std::env::var(path_env).expect("pin a raw TLSTATS2 payload");
         let hash_output = std::process::Command::new("shasum").args(["-a", "256", &path]).output().unwrap();
         assert!(hash_output.status.success());
         let hash_line = String::from_utf8(hash_output.stdout).unwrap();
         let hash = hash_line.split_whitespace().next().unwrap();
-        assert_eq!(hash, "4fa004a5f4a4b71d74f3a33d49a10006ddc9f7c2dac49f98dc8ccd86fe2edca2");
+        assert_eq!(hash, expected_hash);
         let payload = std::fs::read(path).unwrap();
-        assert_eq!(payload.len(), 63_640);
+        assert_eq!(payload.len(), expected_len);
         assert!(payload.len() >= 16);
         let triples = u64::from_le_bytes(payload[8..16].try_into().unwrap());
         TRACK_THIS_THREAD.with(|t| t.set(false));
@@ -1642,9 +1647,33 @@ mod persist_tests {
         MEASURING.store(false, Ordering::Release);
         TRACK_THIS_THREAD.with(|t| t.set(false));
         let real = LIVE_BYTES.with(|n| n.get()) as usize + std::mem::size_of::<Stats>();
+        let estimated = stats.decoded_heap_breakdown();
         let charged = stats.decoded_heap_bytes();
+        let Stats { characteristic_sets, cs_lookup, predicates, char_pairs, .. } = stats;
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let actual = [released(characteristic_sets), released(cs_lookup), released(predicates), released(char_pairs)];
+        let unclassified = LIVE_BYTES.with(|n| n.get());
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
         println!("payload_sha256={hash} real_requested_bytes={real} charged_bytes={charged}");
+        for (name, (estimate, actual)) in ["sets", "lookup", "predicates", "pairs"].into_iter().zip(estimated.into_iter().zip(actual)) {
+            println!("component={name} estimated_bytes={estimate} real_requested_bytes={actual}");
+        }
+        println!("unclassified_live_bytes={unclassified}");
         assert!(real.abs_diff(charged) * 20 <= real, "real={real} charged={charged} ratio={:.4}", real as f64 / charged as f64);
+    }
+    /// Run explicitly with TRIPLELIGHT_LUBM1000_STATS_PAYLOAD set to the pinned raw TLSTATS2 payload.
+    #[test]
+    #[ignore]
+    fn measured_charge_lubm1000() {
+        measured_charge("TRIPLELIGHT_LUBM1000_STATS_PAYLOAD", "4fa004a5f4a4b71d74f3a33d49a10006ddc9f7c2dac49f98dc8ccd86fe2edca2", 63_640);
+    }
+    /// Independent BSBM payload: a formula change must not fit only LUBM-1000.
+    #[test]
+    #[ignore]
+    fn measured_charge_bsbm() {
+        measured_charge("TRIPLELIGHT_BSBM_STATS_PAYLOAD", "d228fb2240e00218c11c8fae6fcf833bf404c63741627be0dc62639fef0643ca", 540_672);
     }
     fn sample() -> Stats {
         let mut t: Vec<[TermId; 3]> = Vec::new();
