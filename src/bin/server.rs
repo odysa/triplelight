@@ -197,7 +197,7 @@ mod range_completion_tests {
         registry.register_range("reviews", "SELECT ?date ?product (COUNT(*) AS ?n) WHERE { ?review <urn:reviewFor> ?product . ?review <urn:date> ?date . } GROUP BY ?date ?product").unwrap();
         let provider = RangeCountServing::new(&store, &snapshot, &registry, Entailment::Simple, true);
         let options = Options { range_count_provider: Some(&provider as &dyn RangeCountProvider), ..Options::default() };
-        let result = query_with(&snapshot, "SELECT ?s WHERE { ?s <urn:other> ?o }", &options).unwrap();
+        let result = query_with(&*snapshot, "SELECT ?s WHERE { ?s <urn:other> ?o }", &options).unwrap();
         let rows = match result { QueryResult::Solutions { rows, .. } => rows.len(), other => panic!("expected solutions: {other:?}") };
         let routes = provider.receipt();
         assert!(routes.is_empty(), "matcher-ineligible query recorded a route: {routes}");
