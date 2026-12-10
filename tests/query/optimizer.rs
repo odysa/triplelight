@@ -618,6 +618,7 @@ fn index_nested_loop_model_matches_runtime_executor_bindings() {
                 &snapshot,
                 text,
                 &Options {
+                    range_count_provider: None,
                     stats: None,
                     wcoj: false,
                     raw_ids: false,
@@ -642,6 +643,7 @@ fn index_nested_loop_model_matches_runtime_executor_bindings() {
                 &snapshot,
                 text,
                 &Options {
+                    range_count_provider: None,
                     stats: Some(&stats),
                     wcoj: false,
                     raw_ids: false,
@@ -668,6 +670,7 @@ fn index_nested_loop_model_matches_runtime_executor_bindings() {
                     &snapshot,
                     text,
                     &Options {
+                        range_count_provider: None,
                         stats: mode,
                         wcoj: true,
                         raw_ids: false,
@@ -815,6 +818,7 @@ fn optimizer_count_failure_reaches_query_error() {
         &faulty,
         "SELECT * WHERE { ?x <urn:p> ?y . ?y <urn:q> ?z }",
         &Options {
+            range_count_provider: None,
             stats: Some(&stats),
             wcoj: false,
             raw_ids: false,
@@ -955,6 +959,7 @@ fn wide_high_work_bgp_preserves_original_runtime_results() {
             &graph,
             &query,
             &Options {
+                range_count_provider: None,
                 stats: None,
                 wcoj: true,
                 raw_ids: false,
@@ -979,6 +984,7 @@ fn wide_high_work_bgp_preserves_original_runtime_results() {
             &graph,
             &query,
             &Options {
+                range_count_provider: None,
                 stats: Some(&stats),
                 wcoj: true,
                 raw_ids: false,
@@ -1016,6 +1022,7 @@ fn optimizer_dictionary_lookup_failure_is_not_an_empty_result() {
         &faulty,
         "SELECT * WHERE { ?s <urn:p> ?o }",
         &Options {
+            range_count_provider: None,
             stats: Some(&stats),
             ..Default::default()
         },
