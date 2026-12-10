@@ -185,6 +185,30 @@ mod range_completion_tests {
         assert!(line.contains("routes=reviews:refused:view_read_failed"), "{line}");
         assert!(line.contains("rows_sent=1 status=complete"), "{line}");
     }
+
+    #[test]
+    fn query_with_no_eligible_subtree_has_one_empty_route_completion() {
+        let dir = std::env::temp_dir().join(format!("tl-empty-range-receipt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = triplelight::store::Store::open_with(&dir, None,
+            Box::new(triplelight::storage::DiskBase { workers: 1 })).unwrap();
+        let snapshot = store.snapshot();
+        let mut registry = triplelight::sparql::count_view::CountViewRegistry::default();
+        registry.register_range("reviews", "SELECT ?date ?product (COUNT(*) AS ?n) WHERE { ?review <urn:reviewFor> ?product . ?review <urn:date> ?date . } GROUP BY ?date ?product").unwrap();
+        let provider = RangeCountServing::new(&store, &snapshot, &registry, Entailment::Simple, true);
+        let options = Options { range_count_provider: Some(&provider as &dyn RangeCountProvider), ..Options::default() };
+        let result = query_with(&snapshot, "SELECT ?s WHERE { ?s <urn:other> ?o }", &options).unwrap();
+        let rows = match result { QueryResult::Solutions { rows, .. } => rows.len(), other => panic!("expected solutions: {other:?}") };
+        let routes = provider.receipt();
+        assert!(routes.is_empty(), "matcher-ineligible query recorded a route: {routes}");
+        let line = range_completion_line("ordinary_1", &routes, rows, true);
+        assert_eq!(line, "range_view_completion request_id=ordinary_1 routes= rows_sent=0 status=complete");
+        drop(options);
+        drop(provider);
+        drop(snapshot);
+        drop(store);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
 
 /// The body of a streamed JSON answer. `read` serializes the next window when the previous one is sent; an error ends the
@@ -507,7 +531,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let inspect = |parsed: &triplelight::sparql::Query| views.as_ref().map_or(CountViewRoute::NoMatch, |views| count_view_route_parsed(store, generation, &snap, views.registry(), parsed, entailment, views_on));
                         let hook = views.as_ref().filter(|_| views_on).map(|_| &inspect as &dyn Fn(&triplelight::sparql::Query) -> CountViewRoute);
                         let reply = answer(&*snap, &q, &opts, fmt, hook);
-                        let receipt = range.as_ref().map(RangeCountServing::receipt).filter(|s| !s.is_empty());
+                        let receipt = range.as_ref().map(RangeCountServing::receipt);
                         let request_id = req.headers().iter().find(|h| h.field.equiv("X-TripleLight-Request-Id"))
                             .map(|h| h.value.as_str().to_string())
                             .filter(|id| !id.is_empty() && id.len() <= 64
@@ -531,7 +555,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                                     None => r,
                                 };
                                 let sent = req.respond(r);
-                                if let Some(routes) = range.as_ref().map(RangeCountServing::receipt).filter(|s| !s.is_empty()) {
+                                if let Some(routes) = range.as_ref().map(RangeCountServing::receipt) {
                                     eprintln!("{}", range_completion_line(&request_id, &routes, rows, sent.is_ok()));
                                 }
                                 continue;
