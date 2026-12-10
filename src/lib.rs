@@ -114,6 +114,9 @@ pub mod store {
 #[cfg(unix)]
 pub mod count_views;
 pub mod count_view_query;
+/// The stored side of a range-count view for the executor (views v2).
+#[cfg(unix)]
+pub mod range_view_source;
 pub mod extension;
 #[cfg(unix)]
 pub mod embedded;
