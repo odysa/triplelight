@@ -2,7 +2,6 @@
 //! Matching the SPARQL algebra alone never authorizes serving the stored scalar.
 
 use std::collections::HashMap;
-use std::cell::RefCell;
 
 use sha2::{Digest, Sha256};
 
@@ -25,19 +24,19 @@ pub struct RangeCountServing<'a> {
     registry: &'a CountViewRegistry,
     entailment: Entailment,
     enabled: bool,
-    receipts: RefCell<Vec<String>>,
+    receipts: std::sync::Mutex<Vec<String>>,
 }
 
 impl<'a> RangeCountServing<'a> {
     pub fn new(store: &'a Store, snapshot: &'a Overlay, registry: &'a CountViewRegistry,
         entailment: Entailment, enabled: bool) -> Self {
-        Self { store, snapshot, registry, entailment, enabled, receipts: RefCell::new(Vec::new()) }
+        Self { store, snapshot, registry, entailment, enabled, receipts: std::sync::Mutex::new(Vec::new()) }
     }
 
-    pub fn receipt(&self) -> String { self.receipts.borrow().join(",") }
+    pub fn receipt(&self) -> String { self.receipts.lock().unwrap().join(",") }
 
     fn refusal(&self, id: &str, reason: &str) {
-        self.receipts.borrow_mut().push(format!("{id}:refused:{reason}"));
+        self.receipts.lock().unwrap().push(format!("{id}:refused:{reason}"));
     }
 }
 
@@ -90,7 +89,7 @@ impl RangeCountProvider for RangeCountServing<'_> {
     }
 
     fn record(&self, id: &str, route: &str) {
-        self.receipts.borrow_mut().push(format!("{id}:{route}"));
+        self.receipts.lock().unwrap().push(format!("{id}:{route}"));
     }
 }
 
