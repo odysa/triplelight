@@ -1090,3 +1090,34 @@ fn snapshots_join_their_disk_base_block_budget() {
     std::fs::remove_file(&rows).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
 }
+/// The base swap behind `snapshots_join_their_disk_base_block_budget`, with its accounting: a view opened through the
+/// old base's join keeps charging the old base's budget after that base is dropped, and gives every byte back to it
+/// when the view drops, while the new base's budget never changes.
+#[test]
+fn a_view_stays_in_the_old_base_budget_across_a_swap() {
+    let dir = std::env::temp_dir().join(format!("rdf-join-swap-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    for name in ["old", "new"] {
+        let triples: Vec<Triple> = (0..500).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(name))).collect();
+        let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
+    }
+    let rows = dir.join("rows");
+    write_index(File::create(&rows).unwrap(), (1..2001usize).map(|i| [TermId(i as u64), TermId(1), TermId(2)])).unwrap();
+    let old = DiskSnapshot::open(dir.join("old")).unwrap();
+    let new = DiskSnapshot::open(dir.join("new")).unwrap();
+    let (old_budget, new_budget) = (std::sync::Arc::clone(&old.block_budget.0), std::sync::Arc::clone(&new.block_budget.0));
+    let (old_baseline, new_baseline) = (old_budget.used(), new_budget.used());
+    let view = (old.block_budget_join())(&rows).unwrap();
+    drop(old);
+    assert_eq!(view.block_slice(0, 2000).unwrap()[1999][0], TermId(2000), "the view reads after its base is gone");
+    assert!(old_budget.used() > old_baseline, "its blocks are charged to the old budget: {} of {old_baseline}", old_budget.used());
+    assert_eq!(new_budget.used(), new_baseline, "and not to the new one");
+    drop(view);
+    assert_eq!(old_budget.used(), old_baseline, "dropping the view gives its bytes back to the old budget");
+    assert_eq!(new_budget.used(), new_baseline);
+    drop(new);
+    fs::remove_dir_all(&dir).unwrap();
+}

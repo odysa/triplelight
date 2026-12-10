@@ -707,7 +707,7 @@ impl SharedBlockBudget {
     }
     /// Bytes charged now.
     #[cfg(test)]
-    fn used(&self) -> u64 { self.used.load(Ordering::Relaxed) }
+    pub(crate) fn used(&self) -> u64 { self.used.load(Ordering::Relaxed) }
     /// A file opened while the base opens is a base member; one opened after `seal` joins as a late member (a view's
     /// index), which `make_room` visits too until the file is dropped. Joining prunes members already dropped.
     fn register(&self, member: std::sync::Weak<dyn ClockMember>) {
