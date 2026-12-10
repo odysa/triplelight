@@ -25,7 +25,8 @@ use crate::{Ctx, UNBOUND};
 /// The serving side of a declared range-count view: rows `(r, x, count)` with `lo <= r < hi`, sorted by `(r, x)`,
 /// every `count >= 1`. Implemented by storage over the view's `DiskIndex<3>` (block directory seek to the lower-bound
 /// insertion point of `lo`; endpoints need not be view rows). An error may arrive after some rows were delivered.
-pub(crate) trait RangeCountView {
+/// Public so storage, which depends on this crate, can implement it for its view type.
+pub trait RangeCountView {
     fn range_between(&self, lo: TermId, hi: TermId, row: &mut dyn FnMut(TermId, TermId, u64)) -> Result<(), StorageError>;
 }
 

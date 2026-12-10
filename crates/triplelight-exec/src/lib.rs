@@ -27,6 +27,7 @@ mod agg;
 mod bgp;
 /// Witness-count tables for declared aggregate views (built from the aggregation module).
 pub use agg::count_views;
+pub use views::range_count::RangeCountView;
 mod id_hash;
 mod join;
 mod limits;
