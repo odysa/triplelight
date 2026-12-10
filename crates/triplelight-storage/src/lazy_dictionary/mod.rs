@@ -328,8 +328,9 @@ impl DictionaryCache {
     }
     /// The shard that caches block `index`.
     fn shard(&self, index: usize) -> &Mutex<Cache> { &self.shards[index % self.shards.len()] }
-    /// Gives back borrowed bytes so `need` more cache bytes fit both the cache budget and the process budget: only
-    /// what shards hold above their share, so the dictionary never drops below it. Returns the bytes freed.
+    /// Gives back borrowed bytes so `need` more cache bytes fit both the cache budget and the process budget. The
+    /// floor is per shard: each shard repays only what it holds above its sixteenth of the share, and eviction frees
+    /// whole blocks, so the dictionary keeps its share less at most one block per shard. Returns the bytes freed.
     fn repay(&self, need: usize) -> usize {
         use crate::memory_manager::Pool;
         let over_cache = (self.memory.used(Pool::Cache) + need).saturating_sub(self.cache_bytes);
