@@ -381,6 +381,13 @@ impl Builder {
                         Term::Triple(_) => crate::model::id_tag::TRIPLE_TERM,
                     };
                     debug_assert_eq!(kind, expected, "byte classifier disagrees with the parser on {:?}", String::from_utf8_lossy(text));
+                    // The RDF 1.2 flag is the less obvious byte rule: a triple term, or a literal with a base direction.
+                    #[cfg(feature = "rdf-12")]
+                    debug_assert_eq!(
+                        is_rdf12,
+                        match &term { Term::Triple(_) => true, Term::Literal(l) => l.direction().is_some(), _ => false },
+                        "RDF 1.2 byte rule disagrees with the parser on {:?}", String::from_utf8_lossy(text)
+                    );
                 }
                 current = TermId((kind << 60) | unique);
                 unique += 1;

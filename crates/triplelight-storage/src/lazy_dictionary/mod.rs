@@ -1302,12 +1302,12 @@ fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, 
     }
     Ok((id, text, term))
 }
+/// Whether record `index` gets the full `Term` parse and print-back check.
+fn needs_full_parse(validated_input: bool, index: u64, test_build: bool) -> bool { !validated_input || test_build || index % 4096 == 0 }
 /// One legacy record as bytes: ID and text, checked for length, NUL and UTF-8. When `validated_input` is set (every term
 /// came from the N-Triples/Turtle reader and was written as `Term::to_string` of the term it parsed), the per-term parse and
 /// print-back are skipped except for every 4096th record (every record in tests) to catch a writer regression. When it is
 /// not set (SPARQL update, quads, graph names, a snapshot copy), every record gets the full `Term` check, in release too.
-/// Whether record `index` gets the full `Term` parse and print-back check.
-fn needs_full_parse(validated_input: bool, index: u64, test_build: bool) -> bool { !validated_input || test_build || index % 4096 == 0 }
 fn read_legacy_raw(input: &mut std::io::BufReader<File>, text: &mut Vec<u8>, index: u64, validated_input: bool) -> io::Result<u64> {
     use std::io::Read;
     let mut header = [0u8; 16];
@@ -1393,7 +1393,8 @@ pub(super) fn convert_unified(dir: &Path, validated_input: bool) -> io::Result<[
             }
             self.left -= 1;
             let mut text = Vec::new();
-            // Pass 1 already checked every record this way (fully when the input was not validated), so pass 2 samples.
+            // Pass 1 already checked every record (fully when the input was not validated, sampled otherwise), so pass 2
+            // passes a constant index and `true`: it re-reads for the unified writer, not to validate.
             match read_legacy_raw(&mut self.input, &mut text, 1, true) {
                 Ok(id) => Some(Ok((id, text))),
                 Err(e) => {
