@@ -235,12 +235,17 @@ impl RangeView {
     /// (`cache_budget_mb / DEFAULT_SHARES`), charged to `memory`, so they count against the process limit and give
     /// way under its pressure like a base's index blocks.
     pub fn open(dir: &Path, base: &[u8; 32], memory: &Arc<crate::memory_manager::MemoryManager>) -> Result<Arc<Self>, String> {
-        let manifest = RangeViewManifest::open(dir, base)?;
         let shares = crate::disk_index::DEFAULT_SHARES;
-        let share = crate::disk_index::cache_budget_mb() as u64 * 1024 * 1024 / shares as u64;
+        let share = crate::disk_index::cache_budget_bytes() as u64 / shares as u64;
         let budget = crate::disk_index::SharedBlockBudget::in_memory(share, Arc::clone(memory));
-        let index = DiskIndex::<3>::open_in_budget(dir.join(INDEX_FILE), shares, &budget, share / 2)
-            .map_err(|e| format!("rows unreadable: {e}"))?;
+        Self::open_with(dir, base, |rows| DiskIndex::<3>::open_in_budget(rows, shares, &budget, share / 2))
+    }
+
+    /// Opens the view in `dir` for `base`, its rows opened by `open_rows` (a disk base's block-budget join, so the
+    /// view's blocks compete with the base's under one budget).
+    pub fn open_with(dir: &Path, base: &[u8; 32], open_rows: impl FnOnce(&Path) -> io::Result<DiskIndex<3>>) -> Result<Arc<Self>, String> {
+        let manifest = RangeViewManifest::open(dir, base)?;
+        let index = open_rows(&dir.join(INDEX_FILE)).map_err(|e| format!("rows unreadable: {e}"))?;
         if index.len() != manifest.rows { return Err("rows do not match the manifest".into()) }
         Ok(Arc::new(Self { manifest, index }))
     }
@@ -293,7 +298,7 @@ impl super::Store {
         &self, memory: &Arc<crate::memory_manager::MemoryManager>, snapshot: &super::Overlay, id: &str,
     ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
         use super::views::ViewRefusal;
-        let view = self.open_range_view(memory, snapshot.base_generation(), id)?;
+        let view = self.open_range_view(memory, snapshot, id)?;
         if let Some(&predicate) = view.view.manifest.predicates.iter().find(|&&p| snapshot.touches_predicate(p)) {
             return Err(ViewRefusal::Stale { predicate });
         }
@@ -301,9 +306,10 @@ impl super::Store {
     }
 
     fn open_range_view(
-        &self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str,
+        &self, memory: &Arc<crate::memory_manager::MemoryManager>, snapshot: &super::Overlay, id: &str,
     ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
         use super::views::ViewRefusal;
+        let generation = snapshot.base_generation();
         let epoch = self.views.epoch();
         let mut loaded = self.range_views.0.lock().unwrap_or_else(|e| e.into_inner());
         loaded.retain(|(g, e, _), _| *g == generation && *e == epoch);
@@ -318,7 +324,11 @@ impl super::Store {
             + manifest.rows.div_ceil(256) as usize * 56;
         let resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes)
             .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
-        let view = RangeView::open(&dir, &identity, memory).map_err(ViewRefusal::Unavailable)?;
+        // On a disk base the view joins the base's block budget; a base without one gives the view its own share.
+        let view = match snapshot.join_block_budget(&dir.join(INDEX_FILE)) {
+            Some(rows) => RangeView::open_with(&dir, &identity, |_| rows),
+            None => RangeView::open(&dir, &identity, memory),
+        }.map_err(ViewRefusal::Unavailable)?;
         let view = Arc::new(LoadedRangeView { view, _resident: resident });
         loaded.insert((generation, epoch, id.to_string()), Arc::clone(&view));
         Ok(view)
