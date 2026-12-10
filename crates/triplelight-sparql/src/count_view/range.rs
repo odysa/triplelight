@@ -131,7 +131,7 @@ impl RangeCountDefinition {
     }
 }
 
-fn filtered_bgp<'a>(node: &'a GraphPattern) -> Option<(&'a [TriplePattern], Vec<&'a Expression>)> {
+fn filtered_bgp(node: &GraphPattern) -> Option<(&[TriplePattern], Vec<&Expression>)> {
     let mut filters = Vec::new();
     let mut node = node;
     while let GraphPattern::Filter { expr, inner } = node {
