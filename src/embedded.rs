@@ -883,27 +883,41 @@ mod stale_scan_tests {
     /// A scan of base 0 that publishes after compaction (and after base 1's own scan has installed its statistics)
     /// must not replace them or write a file: identity check, persistence and installation are generation-locked.
     /// The pause point sits between the scan and publication, so the interleaving is forced, not timed.
-    #[test]
-    fn stale_scan_never_replaces_newer_statistics() {
-        let dir = std::env::temp_dir().join(format!("triplelight-stale-scan-{}", std::process::id()));
+    fn check_stale_scan(embedded: bool) {
+        let dir = std::env::temp_dir().join(format!("triplelight-stale-scan-{}-{embedded}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let nt = dir.join("init.nt");
         std::fs::write(&nt, "<http://e/s> <http://e/p> <http://e/o> .\n<http://e/t> <http://e/p> <http://e/o> .\n").unwrap();
         let db_dir = dir.join("db");
-        // Create the database and let its first scan write stats-0, then remove it so the next open scans again.
+        // The initial RDFSNAP8 base carries statistics in base-0/stats.
         let db = Database::open_with(&db_dir, DatabaseOptions { initial: Some(nt), ..Default::default() }).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        while db.stats_origin().is_none() && std::time::Instant::now() < deadline { std::thread::sleep(std::time::Duration::from_millis(2)) }
+        assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. })));
         drop(db);
-        std::fs::remove_file(db_dir.join("stats-0.v1")).unwrap();
+        assert!(db_dir.join("base-0/stats").exists());
+        if !embedded {
+            // A base without its embedded payload takes the legacy sidecar path. Let one scan write that sidecar,
+            // then remove it so reopening starts the scan whose publication this test will delay.
+            std::fs::remove_file(db_dir.join("base-0/stats")).unwrap();
+            let db = Database::open(&db_dir).unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+            while !matches!(db.stats_origin(), Some(StatsOrigin::Scanned { persist_ms: Some(_), .. }))
+                && std::time::Instant::now() < deadline { std::thread::sleep(std::time::Duration::from_millis(2)) }
+            assert!(db_dir.join("stats-0.v1").exists(), "the legacy sidecar was written");
+            drop(db);
+            std::fs::remove_file(db_dir.join("stats-0.v1")).unwrap();
+        }
 
         let (reached_tx, reached_rx) = mpsc::channel();
         let (resume_tx, resume_rx) = mpsc::channel();
         let (finished_tx, finished_rx) = mpsc::channel();
         *test_hooks::PAUSE.lock().unwrap() = Some(test_hooks::Pause { reached: reached_tx, resume: resume_rx, finished: finished_tx });
-        let db = Database::open(&db_dir).unwrap(); // scan A of base 0 starts and will pause
-        reached_rx.recv().unwrap(); // A has scanned base 0 and is about to publish
+        let db = Database::open(&db_dir).unwrap();
+        if embedded {
+            assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. })));
+            db.refresh_stats(); // explicitly start scan A while the embedded statistics remain available
+        }
+        reached_rx.recv_timeout(std::time::Duration::from_secs(20)).expect("scan A reached the pause point");
         db.update("INSERT DATA { <http://e/u> <http://e/p> <http://e/o> }").unwrap();
         db.compact().unwrap(); // base 1; scan B starts (the hook is already taken, so it does not pause)
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
@@ -912,13 +926,25 @@ mod stale_scan_tests {
         let installed = db.stats.read().unwrap().as_ref().map(|(_, st)| st.triple_count);
         assert_eq!(installed, Some(3));
         assert!(matches!(db.stats_origin(), Some(StatsOrigin::Scanned { persist_ms: Some(_), .. })));
+        assert!(db_dir.join("base-1/stats").exists(), "the new RDFSNAP8 base carries embedded statistics");
+        if embedded {
+            assert!(db.load_persisted_stats().unwrap(), "base 1 loads its embedded statistics");
+            assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. })));
+        }
         resume_tx.send(()).unwrap(); // let stale scan A try to publish
         finished_rx.recv_timeout(std::time::Duration::from_secs(20)).expect("stale scan thread finished");
         assert!(db.stats_ready(), "a stale scan must not replace the current statistics");
         assert_eq!(db.stats.read().unwrap().as_ref().map(|(_, st)| st.triple_count), Some(3));
+        if embedded { assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. }))); }
         let files: Vec<_> = std::fs::read_dir(&db_dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("stats-")).collect();
         assert_eq!(files, ["stats-1.v1"]);
         drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    #[test]
+    fn stale_legacy_scan_never_replaces_newer_statistics() { check_stale_scan(false); }
+
+    #[test]
+    fn stale_scan_never_replaces_embedded_statistics() { check_stale_scan(true); }
 }
