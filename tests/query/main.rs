@@ -10,6 +10,7 @@ mod optimizer;
 mod paths;
 mod range_pushdown;
 mod range_count_route;
+mod range_count_operator;
 #[cfg(feature = "rdfs")]
 mod rdfs;
 mod results;
