@@ -506,6 +506,7 @@ mod tests {
         let date = store.snapshot().lookup(&date_iri()).unwrap().unwrap();
         let fresh = store.load_range_view(&store.snapshot(), "v").unwrap();
         assert_eq!(fresh.view.manifest.solutions, 1);
+        assert_eq!(fresh.view.manifest.predicates, [date], "the manifest names the predicate by the new base's ID");
         store.commit(&[(Change::Insert, t("urn:other", "urn:y"))]).unwrap();
         assert!(store.load_range_view(&store.snapshot(), "v").is_ok(), "an unrelated write keeps the view");
         store.commit(&[(Change::Insert, t("urn:date", "urn:d2"))]).unwrap();
