@@ -111,10 +111,11 @@ impl RangeViewManifest {
     }
 }
 
-/// Builds one range view from the pattern's solutions in any order: each `push` is one solution's `(R, X)`. Grouping
-/// spills through `FixedSort` within `memory_bytes`, so a view larger than memory still builds.
+/// Builds one range view from the pattern's solutions in any order: each `push` is one solution's `(R, X)`, and
+/// `push_count` adds `n` solutions at once (for an executor that has already grouped some). Grouping spills through
+/// `FixedSort` within `memory_bytes`, so a view larger than memory still builds.
 pub struct RangeViewBuilder {
-    sort: FixedSort<16>,
+    sort: FixedSort<24>,
     solutions: u64,
 }
 
@@ -124,11 +125,15 @@ impl RangeViewBuilder {
         Ok(Self { sort: FixedSort::new(scratch, memory_bytes)?, solutions: 0 })
     }
 
-    pub fn push(&mut self, r: TermId, x: TermId) -> io::Result<()> {
-        let mut record = [0u8; 16];
+    pub fn push(&mut self, r: TermId, x: TermId) -> io::Result<()> { self.push_count(r, x, 1) }
+
+    pub fn push_count(&mut self, r: TermId, x: TermId, n: u64) -> io::Result<()> {
+        if n == 0 { return Ok(()) }
+        let mut record = [0u8; 24];
         record[..8].copy_from_slice(&r.0.to_be_bytes());
-        record[8..].copy_from_slice(&x.0.to_be_bytes());
-        self.solutions = self.solutions.checked_add(1).ok_or_else(|| bad("solution count overflow"))?;
+        record[8..16].copy_from_slice(&x.0.to_be_bytes());
+        record[16..].copy_from_slice(&n.to_be_bytes());
+        self.solutions = self.solutions.checked_add(n).ok_or_else(|| bad("solution count overflow"))?;
         self.sort.push(record)
     }
 
@@ -182,27 +187,29 @@ impl RangeViewBuilder {
     }
 }
 
-/// The sorted `(R, X)` solutions of a spill file, grouped into `(R, X, count)` rows.
+/// The sorted `(R, X, n)` records of a spill file, summed into one `(R, X, count)` row per key.
 struct Grouped {
     input: BufReader<std::fs::File>,
-    next: Option<[u8; 16]>,
+    next: Option<[u8; 24]>,
 }
 
 impl Grouped {
     fn new(path: &Path) -> io::Result<Self> {
         let mut input = BufReader::with_capacity(64 << 10, std::fs::File::open(path)?);
-        let mut first = [0u8; 16];
+        let mut first = [0u8; 24];
         let next = read_fixed(&mut input, &mut first)?.then_some(first);
         Ok(Self { input, next })
     }
 
     fn step(&mut self) -> io::Result<Option<[TermId; 3]>> {
-        let Some(key) = self.next.take() else { return Ok(None) };
-        let mut count = 1u64;
-        let mut record = [0u8; 16];
+        let Some(first) = self.next.take() else { return Ok(None) };
+        let n = |record: &[u8; 24]| u64::from_be_bytes(record[16..].try_into().unwrap());
+        let key = &first[..16];
+        let mut count = n(&first);
+        let mut record = [0u8; 24];
         while read_fixed(&mut self.input, &mut record)? {
-            if record != key { self.next = Some(record); break }
-            count += 1;
+            if record[..16] != *key { self.next = Some(record); break }
+            count = count.checked_add(n(&record)).ok_or_else(|| bad("solution count overflow"))?;
         }
         let r = u64::from_be_bytes(key[..8].try_into().unwrap());
         let x = u64::from_be_bytes(key[8..].try_into().unwrap());
@@ -367,6 +374,23 @@ mod tests {
         assert!(memory.total() > 0, "cached view blocks are charged to the process budget");
         drop(view);
         assert_eq!(memory.total(), 0, "and given back with the view");
+    }
+
+    /// Pre-grouped counts and single solutions of the same key sum into one row.
+    #[test]
+    fn pushed_counts_and_solutions_sum_per_key() {
+        let dir = scratch("counts");
+        let mut b = RangeViewBuilder::new(&dir, 4096).unwrap();
+        b.push_count(TermId(5), TermId(1), 3).unwrap();
+        b.push(TermId(5), TermId(1)).unwrap();
+        b.push_count(TermId(5), TermId(2), 0).unwrap();
+        b.push_count(TermId(6), TermId(1), 2).unwrap();
+        let manifest = b.finish(&dir.join("v"), &header(&[]), 0).unwrap();
+        assert_eq!((manifest.rows, manifest.solutions), (2, 6));
+        let view = RangeView::open(&dir.join("v"), &[9; 32], &memory()).unwrap();
+        let mut rows = Vec::new();
+        view.for_each_between(TermId(0), TermId(10), |r, x, n| rows.push((r.0, x.0, n))).unwrap();
+        assert_eq!(rows, [(5, 1, 4), (6, 1, 2)]);
     }
 
     #[test]
