@@ -480,7 +480,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             range::reorderable_bgps(pattern, true, &nodes, &mut range_reorderable);
         }
         Self {
-            range_count_provider: opts.range_count_provider,
+            range_count_provider: if spec.is_none() { opts.range_count_provider } else { None },
             snap,
             data: std::cell::Cell::new(views.default_graph()),
             row_order: std::cell::RefCell::new(RowOrder::Free),

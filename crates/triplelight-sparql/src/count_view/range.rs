@@ -23,7 +23,7 @@ pub struct RangeCountMatch<'a> {
     /// Every repeated COUNT occurrence (for example one in SELECT and one in HAVING).
     /// All receive the same value from the one range-sum operation.
     pub counts: Vec<Variable>,
-    pub range_predicate: &'a str,
+    pub range_predicate: String,
     pub filters: Vec<&'a Expression>,
 }
 
@@ -92,7 +92,7 @@ impl RangeCountDefinition {
 
     /// Match one Group node, after the caller has established a default dataset and
     /// that its surrounding algebra cannot observe an unstable group order.
-    pub fn match_group<'a>(&'a self, node: &'a GraphPattern) -> Option<RangeCountMatch<'a>> {
+    pub fn match_group<'a>(&self, node: &'a GraphPattern) -> Option<RangeCountMatch<'a>> {
         let GraphPattern::Group { inner, variables: keys, aggregates } = node else { return None };
         let [group] = keys.as_slice() else { return None };
         if aggregates.is_empty() { return None }
@@ -122,7 +122,7 @@ impl RangeCountDefinition {
                     range: range.clone(),
                     group: group.clone(),
                     counts: aggregates.iter().map(|(v, _)| v.clone()).collect(),
-                    range_predicate: &self.range_predicate,
+                    range_predicate: self.range_predicate.clone(),
                     filters,
                 });
             }

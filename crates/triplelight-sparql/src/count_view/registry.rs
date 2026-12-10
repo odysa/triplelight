@@ -76,8 +76,8 @@ impl CountViewRegistry {
         self.range_entries.iter().map(|(id, def)| (id.as_str(), def))
     }
 
-    pub fn match_range_group<'a>(&'a self, node: &'a crate::GraphPattern)
-        -> Option<(&'a str, &'a RangeCountDefinition, RangeCountMatch<'a>)>
+    pub fn match_range_group<'a>(&self, node: &'a crate::GraphPattern)
+        -> Option<(&str, &RangeCountDefinition, RangeCountMatch<'a>)>
     {
         self.iter_range().find_map(|(id, def)| def.match_group(node).map(|matched| (id, def, matched)))
     }

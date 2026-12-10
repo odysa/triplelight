@@ -2,10 +2,12 @@
 //! Matching the SPARQL algebra alone never authorizes serving the stored scalar.
 
 use std::collections::HashMap;
+use std::cell::RefCell;
 
 use sha2::{Digest, Sha256};
 
 use crate::exec::{Entailment, IdSolutions, QueryResult};
+use crate::exec::{RangeCountCandidate, RangeCountProvider};
 use crate::model::{TermId, id_tag};
 use crate::rdf::{Literal, NamedNode, Term, Variable};
 use crate::sparql::count_view::{CountViewAggregate, CountViewRegistry};
@@ -13,6 +15,84 @@ use crate::storage::Dictionary;
 use crate::store::views::ViewRefusal;
 use crate::store::{Overlay, Store};
 use triplelight_rdf::vocab::xsd;
+use crate::range_view_source::StoredRangeView;
+
+/// One request's v2 route. The provider and the ordinary executor receive the
+/// same parsed algebra and snapshot. Its receipts are emitted with that request.
+pub struct RangeCountServing<'a> {
+    store: &'a Store,
+    snapshot: &'a Overlay,
+    registry: &'a CountViewRegistry,
+    entailment: Entailment,
+    enabled: bool,
+    receipts: RefCell<Vec<String>>,
+}
+
+impl<'a> RangeCountServing<'a> {
+    pub fn new(store: &'a Store, snapshot: &'a Overlay, registry: &'a CountViewRegistry,
+        entailment: Entailment, enabled: bool) -> Self {
+        Self { store, snapshot, registry, entailment, enabled, receipts: RefCell::new(Vec::new()) }
+    }
+
+    pub fn receipt(&self) -> String { self.receipts.borrow().join(",") }
+
+    fn refusal(&self, id: &str, reason: &str) {
+        self.receipts.borrow_mut().push(format!("{id}:refused:{reason}"));
+    }
+}
+
+impl RangeCountProvider for RangeCountServing<'_> {
+    fn resolve<'q>(&self, group: &'q crate::sparql::GraphPattern) -> Option<RangeCountCandidate<'q>> {
+        let (id, definition, matched) = self.registry.match_range_group(group)?;
+        if !self.enabled { self.refusal(id, "disabled"); return None }
+        if self.entailment != Entailment::Simple { self.refusal(id, "entailment"); return None }
+        let loaded = match self.store.load_range_view(self.snapshot, id) {
+            Ok(view) => view,
+            Err(ViewRefusal::Stale { .. }) => { self.refusal(id, "predicate_touched"); return None },
+            Err(ViewRefusal::MemoryBudget { .. }) => { self.refusal(id, "memory_budget"); return None },
+            Err(ViewRefusal::Unavailable(_)) => { self.refusal(id, "unavailable_or_corrupt"); return None },
+        };
+        let manifest = &loaded.view.manifest;
+        let hash: [u8; 32] = Sha256::digest(definition.definition_bytes()).into();
+        if manifest.definition != hash { self.refusal(id, "definition"); return None }
+        if manifest.entailment != "simple" || manifest.dataset != "default" {
+            self.refusal(id, "regime_or_dataset"); return None;
+        }
+        let mut expected = Vec::with_capacity(definition.predicates().len());
+        for iri in definition.predicates() {
+            let Ok(node) = NamedNode::new(iri.as_str()) else { self.refusal(id, "predicate"); return None };
+            let Ok(Some(predicate)) = self.snapshot.lookup(&Term::from(node)) else {
+                self.refusal(id, "predicate"); return None;
+            };
+            expected.push(predicate);
+        }
+        expected.sort_unstable();
+        expected.dedup();
+        let mut stored = manifest.predicates.clone();
+        stored.sort_unstable();
+        stored.dedup();
+        if stored != expected { self.refusal(id, "predicate_manifest"); return None }
+        let Ok(range_iri) = NamedNode::new(matched.range_predicate.as_str()) else {
+            self.refusal(id, "predicate"); return None;
+        };
+        let Ok(Some(predicate)) = self.snapshot.lookup(&Term::from(range_iri)) else {
+            self.refusal(id, "predicate"); return None;
+        };
+        Some(RangeCountCandidate {
+            id: id.to_owned(),
+            view: Box::new(StoredRangeView(loaded)),
+            predicate,
+            range: matched.range,
+            group: matched.group,
+            counts: matched.counts,
+            filter: matched.filters,
+        })
+    }
+
+    fn record(&self, id: &str, route: &str) {
+        self.receipts.borrow_mut().push(format!("{id}:{route}"));
+    }
+}
 
 /// The route for one complete query, evaluated against one generation/snapshot pair.
 #[derive(Debug)]

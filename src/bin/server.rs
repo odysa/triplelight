@@ -3,8 +3,8 @@
 use crate::load;
 use std::io::Read;
 use std::time::Instant;
-use triplelight::count_view_query::{CountViewRoute, route as count_view_route, route_parsed as count_view_route_parsed};
-use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
+use triplelight::count_view_query::{CountViewRoute, RangeCountServing, route as count_view_route, route_parsed as count_view_route_parsed};
+use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, RangeCountProvider, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
 use triplelight::opt::stats::Stats;
 use triplelight::store::StoreUpdate;
 
@@ -454,10 +454,27 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let fmt = accept_of(&req);
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
-                        let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
+                        let range = views.as_ref().map(|views| RangeCountServing::new(store, &snap, views.registry(), entailment, views_on));
+                        let provider = range.as_ref().map(|r| r as &dyn RangeCountProvider);
+                        let opts = Options { range_count_provider: provider, stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         let inspect = |parsed: &triplelight::sparql::Query| views.as_ref().map_or(CountViewRoute::NoMatch, |views| count_view_route_parsed(store, generation, &snap, views.registry(), parsed, entailment, views_on));
                         let hook = views.as_ref().filter(|_| views_on).map(|_| &inspect as &dyn Fn(&triplelight::sparql::Query) -> CountViewRoute);
-                        match answer(&*snap, &q, &opts, fmt, hook) { Reply::Whole(r) => r, Reply::Stream(r) => { let _ = req.respond(r); continue } }
+                        let reply = answer(&*snap, &q, &opts, fmt, hook);
+                        let receipt = range.as_ref().map(RangeCountServing::receipt).filter(|s| !s.is_empty());
+                        match reply {
+                            Reply::Whole(r) => match receipt {
+                                Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s).unwrap()),
+                                None => r,
+                            },
+                            Reply::Stream(r) => {
+                                let r = match receipt {
+                                    Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s).unwrap()),
+                                    None => r,
+                                };
+                                let _ = req.respond(r);
+                                continue;
+                            }
+                        }
                     }
                 }
             };
