@@ -1118,20 +1118,25 @@ fn a_view_stays_in_the_old_base_budget_across_a_swap() {
     }
     let rows = dir.join("rows");
     write_index(File::create(&rows).unwrap(), (1..2001usize).map(|i| [TermId(i as u64), TermId(1), TermId(2)])).unwrap();
-    let old = DiskSnapshot::open(dir.join("old")).unwrap();
-    let new = DiskSnapshot::open(dir.join("new")).unwrap();
+    // Both bases on one manager, as the process budget puts them; its own here, so parallel tests cannot move it.
+    let memory = crate::memory_manager::MemoryManager::new(crate::disk_index::cache_budget_bytes());
+    let old = DiskSnapshot::open_with_memory(dir.join("old"), std::sync::Arc::clone(&memory)).unwrap();
+    let new = DiskSnapshot::open_with_memory(dir.join("new"), std::sync::Arc::clone(&memory)).unwrap();
+    let cache = || memory.used(crate::memory_manager::Pool::Cache);
     let (old_budget, new_budget) = (std::sync::Arc::clone(&old.block_budget.0), std::sync::Arc::clone(&new.block_budget.0));
     // The swap's order: a query still holds the old base's join when the compaction drops that base.
     let join = old.block_budget_join();
     drop(old);
-    let (old_baseline, new_baseline) = (old_budget.used(), new_budget.used());
+    let (old_baseline, new_baseline, cache_baseline) = (old_budget.used(), new_budget.used(), cache());
     let view = join(&rows).unwrap();
     for i in (0..2000).step_by(256) { assert_eq!(view.get(i).unwrap()[0], TermId(i + 1), "the view reads after its base is gone") }
     assert!(old_budget.used() > old_baseline, "its blocks are charged to the old budget: {} of {old_baseline}", old_budget.used());
     assert_eq!(new_budget.used(), new_baseline, "and not to the new one");
+    assert_eq!(cache() - cache_baseline, (old_budget.used() - old_baseline) as usize, "the manager holds exactly the view's bytes");
     drop(view);
     assert_eq!(old_budget.used(), old_baseline, "dropping the view gives its bytes back to the old budget");
     assert_eq!(new_budget.used(), new_baseline);
+    assert_eq!(cache(), cache_baseline, "and to the manager");
     drop(new);
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -1218,3 +1223,46 @@ fn compactions_on_one_memory_budget_hold_only_the_live_base() {
     assert_eq!((memory.used(Pool::Cache), memory.used(Pool::Resident)), (0, 0), "a closed store holds nothing");
     fs::remove_dir_all(&dir).unwrap();
 }
+/// D2 under the process budget (#192 f68bcf88): a base's dictionary borrows against its own cache budget, so a busy
+/// base B on the same manager never makes base A repay. A's index files refill from cold while A is within its budget
+/// and B's caches hold more than a whole base's budget: A's dictionary keeps every borrowed byte.
+#[test]
+fn a_busy_base_does_not_recall_another_bases_borrowed_dictionary() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    let dir = std::env::temp_dir().join(format!("rdf-two-base-recall-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    for name in ["a", "b"] {
+        // Long distinct literals: a dictionary larger than the index rows that use it.
+        let triples: Vec<Triple> = (0..3000).map(|i| Triple::new(iri(&format!("{name}{i}")), iri("p"), Literal::new_simple_literal(format!("{name} value {i} {}", "x".repeat(60))))).collect();
+        let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
+    }
+    let unlimited = 1usize << 40;
+    let (dictionary, indexes) = {
+        let probe = DiskSnapshot::open_in(&dir.join("a"), "MANIFEST", MemoryManager::new(unlimited), unlimited).unwrap();
+        touch_everything(&probe);
+        (probe.dictionary_cache_bytes(), probe.block_budget.0.used() as usize)
+    };
+    // Room for all of A with a quarter to spare, though its dictionary's three of nine shares hold less than it.
+    let cache_bytes = (dictionary + indexes) * 5 / 4;
+    let share = cache_bytes * 3 / crate::disk_index::DEFAULT_SHARES;
+    assert!(share < dictionary, "the dictionary must need to borrow: {dictionary} bytes, share {share}");
+    let memory = MemoryManager::new(unlimited);
+    let a = DiskSnapshot::open_in(&dir.join("a"), "MANIFEST", std::sync::Arc::clone(&memory), cache_bytes).unwrap();
+    touch_everything(&a);
+    let borrowed = a.dictionary_cache_bytes();
+    assert!(borrowed > share, "A's dictionary borrowed beyond its share: {borrowed} of {share}");
+    let b = DiskSnapshot::open_in(&dir.join("b"), "MANIFEST", std::sync::Arc::clone(&memory), cache_bytes).unwrap();
+    touch_everything(&b);
+    assert!(memory.used(Pool::Cache) > cache_bytes, "B's caches put the process pool past one base's budget");
+    for index in a.indexes.iter().flatten() { index.clear_cache().unwrap(); }
+    for perm in Perm::ALL { for batch in a.scan(perm, &[]) { batch.unwrap(); } }
+    assert!(a.block_budget.0.used() > 0, "A's index files inserted again");
+    assert_eq!(a.dictionary_cache_bytes(), borrowed, "B's caches do not make A's dictionary repay");
+    drop((a, b));
+    assert_eq!(memory.used(Pool::Cache), 0);
+    fs::remove_dir_all(&dir).unwrap();
+}
+

@@ -297,6 +297,11 @@ pub(super) struct DictionaryCache {
     shard_budget: usize,
     /// The whole cache budget (`--cache-mb`), shared with the index files' block caches.
     cache_bytes: usize,
+    /// Bytes all shards hold, kept beside the shards so the borrow checks read one number, not sixteen locks.
+    held_total: std::sync::atomic::AtomicUsize,
+    /// What the same base's index files hold (their block budget), set once the base has opened them: with it,
+    /// borrowing and repaying weigh this base's own use against `cache_bytes`, never other bases' caches.
+    base_indexes: std::sync::OnceLock<Box<dyn Fn() -> usize + Send + Sync>>,
     /// The process's one memory budget (L3): every cached block is charged to it, and a shard admits a block only
     /// into what it holds plus what the budget has free, so the dictionary never takes bytes another pool holds.
     memory: Arc<crate::memory_manager::MemoryManager>,
@@ -312,6 +317,8 @@ impl DictionaryCache {
         let cache = Arc::new(Self {
             shard_budget: cache_bytes.saturating_mul(3) / shares.max(3) / 16,
             cache_bytes,
+            held_total: Default::default(),
+            base_indexes: std::sync::OnceLock::new(),
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
             memory,
         });
@@ -319,11 +326,18 @@ impl DictionaryCache {
         cache.memory.register(&evictable);
         cache
     }
-    /// What a shard holding `used` bytes may hold now. Above its share it may use the part of the cache budget that no
-    /// cache holds (the index files rarely fill theirs), and it shrinks back toward its share as they grow; either way
-    /// it is capped by what the process budget leaves it.
+    /// Counts the base's index files in (`base_use`); set once, when the base has opened them.
+    pub(super) fn count_base_indexes(&self, held: Box<dyn Fn() -> usize + Send + Sync>) { let _ = self.base_indexes.set(held); }
+    /// This base's own cache use: the dictionary plus its index files. Other bases sharing the process budget (an
+    /// old base during a compaction, a second store) are not counted; the process budget bounds them all together.
+    fn base_use(&self) -> usize {
+        self.held_total.load(std::sync::atomic::Ordering::Relaxed) + self.base_indexes.get().map_or(0, |held| held())
+    }
+    /// What a shard holding `used` bytes may hold now. Above its share it may use the part of this base's cache budget
+    /// its index files leave unclaimed (they rarely fill theirs), and it shrinks back toward its share as they grow;
+    /// either way it is capped by what the process budget leaves it.
     fn budget(&self, used: usize) -> usize {
-        let unclaimed = (used + self.cache_bytes).saturating_sub(self.memory.used(crate::memory_manager::Pool::Cache));
+        let unclaimed = (used + self.cache_bytes).saturating_sub(self.base_use());
         self.shard_budget.max(unclaimed).min(used + self.memory.free())
     }
     /// The shard that caches block `index`.
@@ -332,8 +346,7 @@ impl DictionaryCache {
     /// floor is per shard: each shard repays only what it holds above its sixteenth of the share, and eviction frees
     /// whole blocks, so the dictionary keeps its share less at most one block per shard. Returns the bytes freed.
     fn repay(&self, need: usize) -> usize {
-        use crate::memory_manager::Pool;
-        let over_cache = (self.memory.used(Pool::Cache) + need).saturating_sub(self.cache_bytes);
+        let over_cache = (self.base_use() + need).saturating_sub(self.cache_bytes);
         let over_process = (self.memory.total() + need).saturating_sub(self.memory.limit());
         let mut want = over_cache.max(over_process);
         let mut freed = 0;
@@ -366,7 +379,14 @@ impl DictionaryCache {
     fn held(&self) -> usize { self.shards.iter().map(|s| s.lock().map_or(0, |c| c.used)).sum() }
     /// Mirrors a shard's change in held bytes into the shared budget.
     fn charge(&self, before: usize, after: usize) {
-        if after > before { self.memory.charge_cache_admitted(after - before) } else { self.memory.uncharge_cache(before - after) }
+        use std::sync::atomic::Ordering::Relaxed;
+        if after > before {
+            self.held_total.fetch_add(after - before, Relaxed);
+            self.memory.charge_cache_admitted(after - before)
+        } else {
+            self.held_total.fetch_sub(before - after, Relaxed);
+            self.memory.uncharge_cache(before - after)
+        }
     }
 }
 /// Under pressure (an operator or another store's reservation), the dictionary gives back blocks chosen by each
@@ -378,9 +398,10 @@ impl crate::memory_manager::Evictable for DictionaryCache {
         for shard in &self.shards {
             if freed >= target { break }
             let Ok(mut cache) = shard.lock() else { continue };
-            let given = cache.release(target - freed);
-            self.memory.uncharge_cache(given);
-            freed += given;
+            let before = cache.used;
+            cache.release(target - freed);
+            self.charge(before, cache.used);
+            freed += before - cache.used;
         }
         freed
     }
@@ -446,6 +467,9 @@ impl LazyIndex {
     pub(super) fn open(path: &Path, order: Order) -> io::Result<Self> {
         Self::open_shared(path, order, DictionaryCache::new())
     }
+    /// Bytes its cache holds (tests).
+    #[cfg(test)]
+    pub(super) fn cached_bytes(&self) -> usize { self.cache.held() }
     pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
         let file = super::disk_index::open_data_file(path)?;
         let len = file.metadata()?.len();

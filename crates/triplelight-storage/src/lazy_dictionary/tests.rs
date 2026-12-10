@@ -367,6 +367,62 @@ fn dual_indexes_roundtrip_cross_blocks_and_report_corruption() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// The dictionary uses cache budget the index files leave unclaimed, beyond its three shares, and gives it back
+/// as they claim it: the caches together stay within the cache budget, and the dictionary keeps its share.
+#[test]
+fn the_dictionary_borrows_unclaimed_cache_budget_and_gives_it_back() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-borrow-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let entries: Vec<(TermId, Term)> = (0..40_000).map(|i| (TermId(1 + i), NamedNode::new(format!("urn:t{i:05}")).unwrap().into())).collect();
+    let path = dir.join("id");
+    write_index(&path, Order::Id, entries.clone().into_iter().map(Ok)).unwrap();
+    let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
+    let probe = MemoryManager::new(1 << 30);
+    let full = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 9, Arc::clone(&probe))).unwrap(); i.with_ids(&ids, &mut |_, _| {}).unwrap(); i.cache.held() };
+    // A cache budget the whole dictionary fits in, though its three of nine shares would hold only about half.
+    let cache_bytes = full + full / 4;
+    let share = cache_bytes * 3 / 9;
+    let mm = MemoryManager::new(1 << 30);
+    let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(cache_bytes, 9, Arc::clone(&mm))).unwrap();
+    // Admission samples a first miss, so two passes settle what the budget allows.
+    for _ in 0..2 { index.with_ids(&ids, &mut |_, _| {}).unwrap() }
+    assert_eq!(index.cache.held(), full, "with the index files idle the whole dictionary stays cached");
+    // The index files claim their part block by block, asking the dictionary to repay before each, as their
+    // budget does. Every claim gets its whole need (so no index miss is added by the borrow), the caches never
+    // exceed the cache budget, and the dictionary stops repaying at its share.
+    let block = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 9, MemoryManager::new(1 << 30))).unwrap(); i.with_ids(&ids[..1], &mut |_, _| {}).unwrap(); i.cache.held() };
+    let cache = &index.cache;
+    // The same base's index files, as their block budget reports them to the dictionary.
+    let indexes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    cache.count_base_indexes(Box::new({ let indexes = Arc::clone(&indexes); move || indexes.load(std::sync::atomic::Ordering::Relaxed) }));
+    let mut claimed = 0;
+    while claimed + block <= cache_bytes - share {
+        cache.repay(block);
+        assert!(mm.used(Pool::Cache) + block <= cache_bytes, "an index claim at {claimed} found no room");
+        mm.charge_cache_admitted(block);
+        indexes.fetch_add(block, std::sync::atomic::Ordering::Relaxed);
+        claimed += block;
+        assert!(mm.used(Pool::Cache) <= cache_bytes, "caches {} over budget {cache_bytes}", mm.used(Pool::Cache));
+    }
+    // Eviction frees whole blocks, so each of the 16 shards may end up to one block under its share.
+    assert!(cache.held() <= share + block, "back to its share: held {} of {share}", cache.held());
+    assert!(cache.held() + 16 * block >= share, "never below its share: held {} of {share}", cache.held());
+    // Each shard repays only what it holds above its sixteenth, so more recalls end within a block per shard,
+    // and the dictionary keeps its share less at most a block per shard; its own misses no longer grow it.
+    let mut recalls = 0;
+    while cache.repay(block) > 0 { recalls += 1; assert!(recalls <= 16, "repays stop at the shards' floors"); }
+    assert!(cache.held() + 16 * block >= share, "never below its share: held {} of {share}", cache.held());
+    assert!(mm.used(Pool::Cache) <= cache_bytes);
+    let held = cache.held();
+    index.with_ids(&ids, &mut |_, _| {}).unwrap();
+    assert!(cache.held() <= held.max(share) + block, "held {} after a pass, share {share}", cache.held());
+    mm.uncharge_cache(claimed);
+    drop(index);
+    assert_eq!(mm.used(Pool::Cache), 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Counts the bytes this thread has requested and not yet freed, so a test can compare a charge with the heap it
 /// stands for. The storage crate's test binary has no other global allocator.
 mod requested {

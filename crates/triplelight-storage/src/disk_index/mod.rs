@@ -722,7 +722,6 @@ impl SharedBlockBudget {
         else { self.used.fetch_sub(n, Ordering::Relaxed); self.memory.uncharge_cache(n as usize) }
     }
     /// Bytes charged now.
-    #[cfg(test)]
     pub(crate) fn used(&self) -> u64 { self.used.load(Ordering::Relaxed) }
     /// A file opened while the base opens is a base member; one opened after `seal` joins as a late member (a view's
     /// index), which `make_room` visits too until the file is dropped. Joining prunes members already dropped.

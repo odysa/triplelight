@@ -470,6 +470,9 @@ impl DiskSnapshot {
         let share = cache_bytes as u64 / shares.max(1) as u64;
         let budget = crate::disk_index::SharedBlockBudget::in_memory(share * index_files as u64, std::sync::Arc::clone(&memory));
         if let Some(cache) = &lender {
+            // Each side sees the other through a `Weak`, so neither keeps the other alive.
+            let indexes = std::sync::Arc::downgrade(&budget);
+            cache.count_base_indexes(Box::new(move || indexes.upgrade().map_or(0, |budget| budget.used() as usize)));
             let cache: std::sync::Arc<dyn crate::disk_index::Lender> = std::sync::Arc::clone(cache) as _;
             budget.lend_to(std::sync::Arc::downgrade(&cache));
         }
@@ -578,6 +581,15 @@ impl DiskSnapshot {
     /// back every byte its cache was charged. The store's snapshots carry this (`Overlay::join_block_budget`); it
     /// holds only the budget, so it never keeps a dropped base alive, and a view opened through it stays in this
     /// base's budget until it is dropped, even after a compaction has swapped the base.
+    /// Bytes the dictionary cache holds (tests).
+    #[cfg(test)]
+    fn dictionary_cache_bytes(&self) -> usize {
+        match &self.dictionary {
+            DictionaryBackend::Unified(index) => index.cached_bytes(),
+            DictionaryBackend::Lazy { by_term, .. } => by_term.cached_bytes(),
+            DictionaryBackend::Legacy { .. } => 0,
+        }
+    }
     pub(crate) fn block_budget_join(&self) -> crate::store::BlockBudgetJoin {
         let (budget, shares, share) = self.block_budget.clone();
         std::sync::Arc::new(move |path: &Path| DiskIndex::<3>::open_in_budget(path, shares, &budget, file_floor(share)))
