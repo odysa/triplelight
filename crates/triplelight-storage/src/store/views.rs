@@ -214,6 +214,8 @@ pub struct LoadedView {
 pub(crate) struct Views {
     builder: RwLock<Option<Arc<dyn ViewBuilder>>>,
     loaded: Mutex<HashMap<(u64, String), Arc<LoadedView>>>,
+    /// Range views (`range_views.rs`) loaded for the current base, by generation and id.
+    pub(super) ranged: Mutex<HashMap<(u64, String), Arc<super::range_views::LoadedRangeView>>>,
 }
 
 impl super::Store {
@@ -267,6 +269,7 @@ impl super::Store {
         let _ = std::fs::remove_dir_all(&staging);
         // A rebuilt view replaces what this generation had loaded.
         self.views.loaded.lock().unwrap_or_else(|e| e.into_inner()).retain(|(g, _), _| *g != generation);
+        self.views.ranged.lock().unwrap_or_else(|e| e.into_inner()).retain(|(g, _), _| *g != generation);
     }
 
     /// The stored view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), verified once

@@ -1,0 +1,399 @@
+//! Range-count views (#192, views v2): `(R, X) -> COUNT(*)` over a declared pattern's solutions, stored as a
+//! three-column index `(R_id, X_id, count)` sorted by `(R_id, X_id)`. A query asking for the count per `X` over an
+//! interval of `R` reads the rows with `R` in `[lo, hi)` (`RangeView::for_each_between`) and sums them by `X`.
+//!
+//! As in version 1 (`views.rs`), a view is exact for the base it was built from and is bound to that base's identity;
+//! the caller uses it only while the query's snapshot has not touched any predicate the view reads. Rows are read
+//! through index blocks with their own checksums, so opening reads the manifest and checks the index file's length
+//! and directory digest, never the rows.
+
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
+use std::path::Path;
+use std::sync::Arc;
+
+use triplelight_core::model::TermId;
+
+use crate::block_codec::crc32c::crc32c;
+use crate::disk_index::DiskIndex;
+use crate::fixed_sort::{read_fixed, FixedSort};
+
+const MANIFEST_MAGIC: &[u8; 8] = b"RDFVWM02";
+const MANIFEST_FILE: &str = "MANIFEST";
+const INDEX_FILE: &str = "rows.idx";
+/// The only semantics this format stores: the bag count of the pattern's solutions per `(R, X)`.
+const SEMANTICS_BAG_COUNT: u8 = 1;
+/// Column roles: the interval is on column 0, the group key is column 1, the count is column 2.
+const RANGE_COLUMN: u8 = 0;
+const GROUP_COLUMN: u8 = 1;
+/// The digest at the end of every index file (its directory's SHA-256).
+const FOOTER: u64 = 32;
+
+/// What a stored range view says about itself (`base-N/views/<id>/MANIFEST`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RangeViewManifest {
+    /// The logical definition hash; the planner computes it over the pattern, the range and group roles and the
+    /// aggregate.
+    pub definition: [u8; 32],
+    /// The base it was built from (`views::base_identity`).
+    pub base: [u8; 32],
+    pub entailment: String,
+    pub dataset: String,
+    /// Predicates the pattern reads: a write to any of them makes the view ineligible for that snapshot.
+    pub predicates: Vec<TermId>,
+    /// Distinct `(R, X)` keys, and the sum of their counts (the pattern's solutions).
+    pub rows: u64,
+    pub solutions: u64,
+    pub build_ms: u64,
+    pub disk_bytes: u64,
+    index_bytes: u64,
+    index_footer: [u8; 32],
+}
+
+/// The fixed part of a manifest, given by whoever declares the view.
+pub struct RangeViewHeader<'a> {
+    pub definition: [u8; 32],
+    pub base: [u8; 32],
+    pub entailment: &'a str,
+    pub dataset: &'a str,
+    pub predicates: &'a [TermId],
+}
+
+impl RangeViewManifest {
+    fn encode(&self) -> Vec<u8> {
+        let mut b = Vec::new();
+        b.extend_from_slice(MANIFEST_MAGIC);
+        b.extend_from_slice(&[SEMANTICS_BAG_COUNT, RANGE_COLUMN, GROUP_COLUMN]);
+        b.extend_from_slice(&self.definition);
+        b.extend_from_slice(&self.base);
+        for s in [&self.entailment, &self.dataset] { b.extend_from_slice(&(s.len() as u32).to_le_bytes()); b.extend_from_slice(s.as_bytes()); }
+        b.extend_from_slice(&(self.predicates.len() as u32).to_le_bytes());
+        for p in &self.predicates { b.extend_from_slice(&p.0.to_le_bytes()); }
+        for v in [self.rows, self.solutions, self.build_ms, self.disk_bytes, self.index_bytes] { b.extend_from_slice(&v.to_le_bytes()); }
+        b.extend_from_slice(&self.index_footer);
+        let crc = crc32c(&b);
+        b.extend_from_slice(&crc.to_le_bytes());
+        b
+    }
+
+    fn decode(b: &[u8]) -> Option<Self> {
+        let (body, crc) = b.split_at(b.len().checked_sub(4)?);
+        if crc32c(body).to_le_bytes() != crc || body.get(..8)? != MANIFEST_MAGIC { return None }
+        if body.get(8..11)? != [SEMANTICS_BAG_COUNT, RANGE_COLUMN, GROUP_COLUMN] { return None }
+        let mut at = 11;
+        let mut take = |n: usize| { let s = body.get(at..at + n)?; at += n; Some(s) };
+        let definition = take(32)?.try_into().ok()?;
+        let base = take(32)?.try_into().ok()?;
+        let mut text = || { let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize; String::from_utf8(take(n)?.to_vec()).ok() };
+        let (entailment, dataset) = (text()?, text()?);
+        let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
+        let predicates = (0..n).map(|_| Some(TermId(u64::from_le_bytes(take(8)?.try_into().ok()?)))).collect::<Option<Vec<_>>>()?;
+        let mut num = || Some(u64::from_le_bytes(take(8)?.try_into().ok()?));
+        let (rows, solutions, build_ms, disk_bytes, index_bytes) = (num()?, num()?, num()?, num()?, num()?);
+        let index_footer = take(32)?.try_into().ok()?;
+        (at == body.len()).then_some(Self {
+            definition, base, entailment, dataset, predicates, rows, solutions, build_ms, disk_bytes, index_bytes, index_footer,
+        })
+    }
+
+    /// Reads the manifest in `dir` and checks it belongs to `base` and to the index file beside it (length and
+    /// directory digest). `Err` says why the view cannot be used.
+    pub fn open(dir: &Path, base: &[u8; 32]) -> Result<Self, String> {
+        let bytes = std::fs::read(dir.join(MANIFEST_FILE)).map_err(|e| format!("manifest unreadable: {e}"))?;
+        let m = Self::decode(&bytes).ok_or("manifest corrupt or of another format")?;
+        if &m.base != base { return Err("built for another base".into()) }
+        let mut file = std::fs::File::open(dir.join(INDEX_FILE)).map_err(|e| format!("rows unreadable: {e}"))?;
+        let len = file.metadata().map_err(|e| format!("rows unreadable: {e}"))?.len();
+        if len != m.index_bytes || len < FOOTER { return Err("rows do not match the manifest".into()) }
+        let mut footer = [0u8; 32];
+        file.seek(SeekFrom::Start(len - FOOTER)).and_then(|_| file.read_exact(&mut footer)).map_err(|e| format!("rows unreadable: {e}"))?;
+        if footer != m.index_footer { return Err("rows do not match the manifest".into()) }
+        Ok(m)
+    }
+}
+
+/// Builds one range view from the pattern's solutions in any order: each `push` is one solution's `(R, X)`. Grouping
+/// spills through `FixedSort` within `memory_bytes`, so a view larger than memory still builds.
+pub struct RangeViewBuilder {
+    sort: FixedSort<16>,
+    solutions: u64,
+}
+
+impl RangeViewBuilder {
+    /// Spill files go under `scratch` and are removed when the builder is dropped.
+    pub fn new(scratch: &Path, memory_bytes: usize) -> io::Result<Self> {
+        Ok(Self { sort: FixedSort::new(scratch, memory_bytes)?, solutions: 0 })
+    }
+
+    pub fn push(&mut self, r: TermId, x: TermId) -> io::Result<()> {
+        let mut record = [0u8; 16];
+        record[..8].copy_from_slice(&r.0.to_be_bytes());
+        record[8..].copy_from_slice(&x.0.to_be_bytes());
+        self.solutions = self.solutions.checked_add(1).ok_or_else(|| bad("solution count overflow"))?;
+        self.sort.push(record)
+    }
+
+    /// Writes the view into `dir`; an existing view there is replaced only once the new one is complete. On any error
+    /// nothing visible is written.
+    pub fn finish(mut self, dir: &Path, header: &RangeViewHeader<'_>, build_ms: u64) -> io::Result<RangeViewManifest> {
+        let sorted = self.sort.finish()?;
+        // The index writer needs the row count first: one pass counts distinct keys, the second writes them.
+        let rows = Grouped::new(&sorted)?.try_fold(0u64, |n, row| row.map(|_| n + 1))?;
+        let tmp = dir.with_extension("tmp");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp)?;
+        let written = (|| {
+            let index = tmp.join(INDEX_FILE);
+            let mut out = io::BufWriter::new(std::fs::File::create(&index)?);
+            let mut total = 0u64;
+            let stream = Grouped::new(&sorted)?.map(|row| {
+                let [r, x, n] = row?;
+                total = total.checked_add(n.0).ok_or_else(|| bad("solution count overflow"))?;
+                Ok([r, x, n])
+            });
+            crate::disk_index::write_index_stream::<3>(&mut out, rows, stream)?;
+            let file = out.into_inner().map_err(|e| e.into_error())?;
+            file.sync_all()?;
+            if total != self.solutions { return Err(bad("grouped counts disagree with the solutions pushed")) }
+            let index_bytes = file.metadata()?.len();
+            let mut index_footer = [0u8; 32];
+            let mut file = std::fs::File::open(&index)?;
+            file.seek(SeekFrom::Start(index_bytes.checked_sub(FOOTER).ok_or_else(|| bad("index file too short"))?))?;
+            file.read_exact(&mut index_footer)?;
+            let mut manifest = RangeViewManifest {
+                definition: header.definition, base: header.base, entailment: header.entailment.into(),
+                dataset: header.dataset.into(), predicates: header.predicates.to_vec(), rows, solutions: total, build_ms,
+                disk_bytes: 0, index_bytes, index_footer,
+            };
+            manifest.disk_bytes = index_bytes + manifest.encode().len() as u64;
+            let encoded = manifest.encode();
+            let mut m = std::fs::File::create(tmp.join(MANIFEST_FILE))?;
+            io::Write::write_all(&mut m, &encoded)?;
+            m.sync_all()?;
+            Ok(manifest)
+        })();
+        let manifest = match written {
+            Ok(m) => m,
+            Err(e) => { let _ = std::fs::remove_dir_all(&tmp); return Err(e) }
+        };
+        let _ = std::fs::remove_dir_all(dir);
+        std::fs::rename(&tmp, dir)?;
+        if let Some(parent) = dir.parent() { super::sync_dir(parent)? }
+        Ok(manifest)
+    }
+}
+
+/// The sorted `(R, X)` solutions of a spill file, grouped into `(R, X, count)` rows.
+struct Grouped {
+    input: BufReader<std::fs::File>,
+    next: Option<[u8; 16]>,
+}
+
+impl Grouped {
+    fn new(path: &Path) -> io::Result<Self> {
+        let mut input = BufReader::with_capacity(64 << 10, std::fs::File::open(path)?);
+        let mut first = [0u8; 16];
+        let next = read_fixed(&mut input, &mut first)?.then_some(first);
+        Ok(Self { input, next })
+    }
+
+    fn step(&mut self) -> io::Result<Option<[TermId; 3]>> {
+        let Some(key) = self.next.take() else { return Ok(None) };
+        let mut count = 1u64;
+        let mut record = [0u8; 16];
+        while read_fixed(&mut self.input, &mut record)? {
+            if record != key { self.next = Some(record); break }
+            count += 1;
+        }
+        let r = u64::from_be_bytes(key[..8].try_into().unwrap());
+        let x = u64::from_be_bytes(key[8..].try_into().unwrap());
+        Ok(Some([TermId(r), TermId(x), TermId(count)]))
+    }
+}
+
+impl Iterator for Grouped {
+    type Item = io::Result<[TermId; 3]>;
+    fn next(&mut self) -> Option<Self::Item> { self.step().transpose() }
+}
+
+/// An opened range view: its manifest and its rows index (blocks read on demand, each checked as it is read).
+pub struct RangeView {
+    pub manifest: RangeViewManifest,
+    index: DiskIndex<3>,
+}
+
+impl RangeView {
+    /// Opens the view in `dir` for `base` with `shares` as its block-cache share (see `DiskIndex::open_with_share`).
+    pub fn open(dir: &Path, base: &[u8; 32], shares: usize) -> Result<Arc<Self>, String> {
+        let manifest = RangeViewManifest::open(dir, base)?;
+        let index = DiskIndex::<3>::open_with_share(dir.join(INDEX_FILE), shares).map_err(|e| format!("rows unreadable: {e}"))?;
+        if index.len() != manifest.rows { return Err("rows do not match the manifest".into()) }
+        Ok(Arc::new(Self { manifest, index }))
+    }
+
+    /// The positions of the rows with `R` in `[lo, hi)`; neither end needs to be a stored key.
+    pub fn range_between(&self, lo: TermId, hi: TermId) -> io::Result<std::ops::Range<u64>> { self.index.range_between(lo, hi) }
+
+    /// Calls `f(r, x, count)` for every row with `R` in `[lo, hi)`, in `(R, X)` order. A read error or a row that breaks
+    /// the format (unsorted, zero count) stops the walk with `Err`; the caller must then discard what it summed and
+    /// take the normal plan.
+    pub fn for_each_between(&self, lo: TermId, hi: TermId, mut f: impl FnMut(TermId, TermId, u64)) -> io::Result<()> {
+        let range = self.range_between(lo, hi)?;
+        let mut at = range.start;
+        let mut last: Option<(TermId, TermId)> = None;
+        while at < range.end {
+            let block = self.index.block_slice(at, range.end)?;
+            if block.is_empty() { return Err(bad("view block shorter than its directory")) }
+            for &[r, x, n] in &block {
+                if n.0 == 0 || last.is_some_and(|k| k >= (r, x)) || r < lo || r >= hi { return Err(bad("view rows corrupt")) }
+                last = Some((r, x));
+                f(r, x, n.0);
+            }
+            at += block.len() as u64;
+        }
+        Ok(())
+    }
+}
+
+/// A range view loaded for one base generation, its manifest and directory held in the memory budget (its blocks go
+/// through the block cache like any index's).
+pub struct LoadedRangeView {
+    pub view: Arc<RangeView>,
+    _resident: triplelight_core::memory::Reservation,
+}
+
+impl super::Store {
+    /// The stored range view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), opened
+    /// once per base and cached; `Err` says why it cannot be used, and the query then takes the normal plan.
+    pub fn load_range_view(&self, generation: u64, id: &str) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
+        self.load_range_view_in(&crate::process_memory(), generation, id)
+    }
+
+    fn load_range_view_in(
+        &self, memory: &Arc<crate::memory_manager::MemoryManager>, generation: u64, id: &str,
+    ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
+        use super::views::ViewRefusal;
+        let mut loaded = self.views.ranged.lock().unwrap_or_else(|e| e.into_inner());
+        loaded.retain(|(g, _), _| *g == generation);
+        if let Some(view) = loaded.get(&(generation, id.to_string())) { return Ok(Arc::clone(view)) }
+        let base_dir = self.dir.join(format!("base-{generation}"));
+        let identity = super::views::base_identity(&base_dir).map_err(|e| ViewRefusal::Unavailable(format!("base identity unreadable: {e}")))?;
+        let dir = base_dir.join("views").join(id);
+        let manifest = RangeViewManifest::open(&dir, &identity).map_err(ViewRefusal::Unavailable)?;
+        // Reserved before the index directory is read; the directory is about 56 bytes per 256-row block.
+        let bytes = std::mem::size_of::<LoadedRangeView>() + std::mem::size_of::<RangeView>()
+            + manifest.predicates.len() * 8 + manifest.entailment.len() + manifest.dataset.len()
+            + manifest.rows.div_ceil(256) as usize * 56;
+        let resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes)
+            .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
+        let view = RangeView::open(&dir, &identity, crate::disk_index::DEFAULT_SHARES).map_err(ViewRefusal::Unavailable)?;
+        let view = Arc::new(LoadedRangeView { view, _resident: resident });
+        loaded.insert((generation, id.to_string()), Arc::clone(&view));
+        Ok(view)
+    }
+}
+
+fn bad(m: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, format!("range view: {m}")) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("rdf-rview-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn header(predicates: &[TermId]) -> RangeViewHeader<'_> {
+        RangeViewHeader { definition: [7; 32], base: [9; 32], entailment: "simple", dataset: "default", predicates }
+    }
+
+    fn build(dir: &Path, solutions: &[(u64, u64)], memory: usize) -> RangeViewManifest {
+        let mut b = RangeViewBuilder::new(dir, memory).unwrap();
+        for &(r, x) in solutions { b.push(TermId(r), TermId(x)).unwrap() }
+        b.finish(&dir.join("v"), &header(&[TermId(3)]), 5).unwrap()
+    }
+
+    fn sum(view: &RangeView, lo: u64, hi: u64) -> std::collections::BTreeMap<u64, u64> {
+        let mut by_x = std::collections::BTreeMap::new();
+        view.for_each_between(TermId(lo), TermId(hi), |_, x, n| *by_x.entry(x.0).or_insert(0) += n).unwrap();
+        by_x
+    }
+
+    fn naive(solutions: &[(u64, u64)], lo: u64, hi: u64) -> std::collections::BTreeMap<u64, u64> {
+        let mut by_x = std::collections::BTreeMap::new();
+        for &(r, x) in solutions { if r >= lo && r < hi { *by_x.entry(x).or_insert(0) += 1 } }
+        by_x
+    }
+
+    /// Duplicate solutions are counted (bag semantics), and every interval, including ones whose ends are not stored
+    /// keys, empty, reversed and open on either side, sums as a scan of the solutions does. A small sort budget forces
+    /// spilling and a multi-block index.
+    #[test]
+    fn interval_sums_match_a_scan_of_the_solutions() {
+        let dir = scratch("sums");
+        let mut solutions = Vec::new();
+        for i in 0..5000u64 { solutions.push((100 + (i * 7919) % 900 * 2, 1 + i % 37)) }
+        solutions.extend([(500, 5), (500, 5), (500, 5)]);
+        let manifest = build(&dir, &solutions, 4096);
+        assert_eq!(manifest.solutions, solutions.len() as u64);
+        let view = RangeView::open(&dir.join("v"), &[9; 32], 9).unwrap();
+        assert!(manifest.rows > 256, "the test should span several index blocks");
+        for (lo, hi) in [(0, u64::MAX), (0, 500), (500, 501), (501, 1100), (101, 103), (2000, 3000), (700, 300), (500, 500)] {
+            assert_eq!(sum(&view, lo, hi), naive(&solutions, lo, hi), "[{lo}, {hi})");
+        }
+    }
+
+    #[test]
+    fn an_empty_pattern_builds_an_empty_view() {
+        let dir = scratch("empty");
+        let manifest = build(&dir, &[], 4096);
+        assert_eq!((manifest.rows, manifest.solutions), (0, 0));
+        let view = RangeView::open(&dir.join("v"), &[9; 32], 9).unwrap();
+        assert!(sum(&view, 0, u64::MAX).is_empty());
+    }
+
+    /// Another base, a damaged manifest, a truncated or replaced rows file, and a version-1 manifest are all refused
+    /// at open.
+    #[test]
+    fn open_refuses_what_does_not_match() {
+        let dir = scratch("refuse");
+        build(&dir, &[(1, 2), (3, 4)], 4096);
+        let v = dir.join("v");
+        assert!(RangeView::open(&v, &[8; 32], 9).unwrap_err().contains("another base"));
+        let manifest = std::fs::read(v.join(MANIFEST_FILE)).unwrap();
+        let mut damaged = manifest.clone();
+        damaged[20] ^= 1;
+        std::fs::write(v.join(MANIFEST_FILE), &damaged).unwrap();
+        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        let mut old = manifest.clone();
+        old[..8].copy_from_slice(b"RDFVWM01");
+        std::fs::write(v.join(MANIFEST_FILE), &old).unwrap();
+        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        std::fs::write(v.join(MANIFEST_FILE), &manifest).unwrap();
+        let rows = std::fs::read(v.join(INDEX_FILE)).unwrap();
+        std::fs::write(v.join(INDEX_FILE), &rows[..rows.len() - 1]).unwrap();
+        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        let other = scratch("refuse-other");
+        build(&other, &[(1, 2), (3, 5)], 4096);
+        std::fs::copy(other.join("v").join(INDEX_FILE), v.join(INDEX_FILE)).unwrap();
+        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        std::fs::write(v.join(INDEX_FILE), &rows).unwrap();
+        assert!(RangeView::open(&v, &[9; 32], 9).is_ok());
+    }
+
+    /// A failed build leaves an existing view in place and no staging directory behind.
+    #[test]
+    fn a_failed_build_leaves_the_old_view() {
+        let dir = scratch("failed");
+        build(&dir, &[(1, 2)], 4096);
+        let mut b = RangeViewBuilder::new(&dir, 4096).unwrap();
+        b.push(TermId(1), TermId(2)).unwrap();
+        b.solutions += 1; // the grouped counts now disagree with what was pushed
+        assert!(b.finish(&dir.join("v"), &header(&[]), 0).is_err());
+        assert!(!dir.join("v.tmp").exists());
+        let view = RangeView::open(&dir.join("v"), &[9; 32], 9).unwrap();
+        assert_eq!(sum(&view, 0, 10), [(2, 1)].into());
+    }
+}
