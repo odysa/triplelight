@@ -69,12 +69,12 @@ impl Fixture {
         let parsed = triplelight::sparql::parse_query(query, None).unwrap();
         let snapshot = self.store.snapshot();
         let t = Instant::now();
-        let normal = query_parsed_with(&snapshot, &parsed, &Options::default()).unwrap();
+        let normal = query_parsed_with(&*snapshot, &parsed, &Options::default()).unwrap();
         let normal_t = t.elapsed();
         let provider = RangeCountServing::new(&self.store, &snapshot, self.views.registry(), Entailment::Simple, true);
         let opts = Options { range_count_provider: Some(&provider as &dyn RangeCountProvider), ..Options::default() };
         let t = Instant::now();
-        let served = query_parsed_with(&snapshot, &parsed, &opts).unwrap();
+        let served = query_parsed_with(&*snapshot, &parsed, &opts).unwrap();
         eprintln!("info only: normal {normal_t:?} served {:?} [{}]", t.elapsed(), provider.receipt());
         (normal, served, provider.receipt())
     }
@@ -219,10 +219,10 @@ fn a_damaged_block_after_valid_rows_refuses_and_keeps_answers() {
 
     let query = grouped(&format!("FILTER(?date >= {} && ?date < {})", d("1900-01-01"), d("2100-01-01")));
     let parsed = triplelight::sparql::parse_query(&query, None).unwrap();
-    let normal = bag(query_parsed_with(&snapshot, &parsed, &Options::default()).unwrap());
+    let normal = bag(query_parsed_with(&*snapshot, &parsed, &Options::default()).unwrap());
     let provider = RangeCountServing::new(&store, &snapshot, views.registry(), Entailment::Simple, true);
     let opts = Options { range_count_provider: Some(&provider as &dyn RangeCountProvider), ..Options::default() };
-    let served = bag(query_parsed_with(&snapshot, &parsed, &opts).unwrap());
+    let served = bag(query_parsed_with(&*snapshot, &parsed, &opts).unwrap());
     let receipt = provider.receipt();
     assert!(receipt.contains("reviews:refused:view_read_failed"), "{receipt}");
     assert_eq!(normal.len(), 15, "one group per product");
