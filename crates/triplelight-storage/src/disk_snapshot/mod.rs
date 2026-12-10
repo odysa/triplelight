@@ -251,6 +251,9 @@ pub struct DiskSnapshot {
     /// The resident directory bytes (index files and dictionary), held in `memory` for this base's whole life
     /// (#177/L3); released when the snapshot drops. `None` only while `open` is still building the snapshot.
     resident: Option<crate::memory_manager::Reservation>,
+    /// The byte budget the index files' block caches share (#105), with the shares and per-file share it was opened
+    /// with; files opened later (a view's index, `join_block_budget`) join it as late members.
+    block_budget: (std::sync::Arc<crate::disk_index::SharedBlockBudget>, usize, u64),
     /// `RDFSNAP8`: the statistics trailer and the manifest's core-prefix SHA-256 (`persisted_stats`).
     stats: Option<(stats_file::Written, [u8; 32])>,
 }
@@ -511,6 +514,7 @@ impl DiskSnapshot {
             triple_terms,
             memory,
             resident: None,
+            block_budget: (budget, shares, share),
             stats,
         }.hold_directories()
     }
@@ -548,6 +552,16 @@ impl DiskSnapshot {
     /// two-level directory threshold of the L2 design), for gate runs to record.
     pub fn resident_over_threshold(&self) -> bool {
         exceeds_two_level_threshold(self.memory.used(crate::memory_manager::Pool::Resident), self.memory.limit())
+    }
+}
+impl DiskSnapshot {
+    /// Opens a three-column index file of this base's (a view's rows, #192 views v2) inside the base's shared block
+    /// budget, as a late member with the floor a base file has (half its share): its blocks compete with the base's
+    /// under the one CLOCK hand and charge the same memory manager. Dropping the index leaves the budget and gives
+    /// back every byte its cache was charged.
+    pub(crate) fn join_block_budget(&self, path: &Path) -> io::Result<DiskIndex<3>> {
+        let (budget, shares, share) = &self.block_budget;
+        DiskIndex::<3>::open_in_budget(path, *shares, budget, share / 2)
     }
 }
 /// The L2 design's two-level directory threshold: resident directory bytes above limit/8 of the memory budget.

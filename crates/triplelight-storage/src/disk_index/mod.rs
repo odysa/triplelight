@@ -646,6 +646,10 @@ pub(crate) struct SharedBlockBudget {
     members: std::sync::Mutex<Vec<std::sync::Weak<dyn ClockMember>>>,
     /// The member list after `seal`: read on every miss at a full budget, with no lock and no allocation.
     sealed: OnceLock<Box<[std::sync::Weak<dyn ClockMember>]>>,
+    /// Files that join after `seal` (a view's index, #192 views v2), and leave when dropped. `make_room` reads them
+    /// only while `late_count` is nonzero, with `try_read`, so a base without them pays one atomic load.
+    late: std::sync::RwLock<Vec<std::sync::Weak<dyn ClockMember>>>,
+    late_count: AtomicUsize,
     hand: AtomicUsize,
     /// Decoded bytes of two-tier caches (part of `used`), and their cap (`decoded_share_percent` of `capacity`).
     decoded: AtomicU64,
@@ -684,6 +688,8 @@ impl SharedBlockBudget {
             used: AtomicU64::new(0),
             members: Default::default(),
             sealed: OnceLock::new(),
+            late: Default::default(),
+            late_count: AtomicUsize::new(0),
             hand: AtomicUsize::new(0),
             decoded: AtomicU64::new(0),
             decoded_cap: capacity / 100 * decoded_share_percent(),
@@ -702,8 +708,17 @@ impl SharedBlockBudget {
     /// Bytes charged now.
     #[cfg(test)]
     fn used(&self) -> u64 { self.used.load(Ordering::Relaxed) }
+    /// A file opened while the base opens is a base member; one opened after `seal` joins as a late member (a view's
+    /// index), which `make_room` visits too until the file is dropped. Joining prunes members already dropped.
     fn register(&self, member: std::sync::Weak<dyn ClockMember>) {
-        self.members.lock().unwrap_or_else(|p| p.into_inner()).push(member);
+        if self.sealed.get().is_none() {
+            self.members.lock().unwrap_or_else(|p| p.into_inner()).push(member);
+            return;
+        }
+        let mut late = self.late.write().unwrap_or_else(|p| p.into_inner());
+        late.retain(|m| m.strong_count() > 0);
+        late.push(member);
+        self.late_count.store(late.len(), Ordering::Release);
     }
     /// Freezes the member list once every file is registered, so `make_room` reads it without a lock. Called by the
     /// base after it has opened its index files; files registered later are not members.
@@ -717,15 +732,21 @@ impl SharedBlockBudget {
     fn make_room(&self, need: u64) {
         if self.fits(need) { return }
         let Some(members) = self.sealed.get() else { return };
-        if members.is_empty() { return }
+        // Late members (views), if any and their list is not being changed right now; else the base's alone.
+        let late = if self.late_count.load(Ordering::Acquire) == 0 { None } else { self.late.try_read().ok() };
+        let late: &[std::sync::Weak<dyn ClockMember>] = late.as_deref().map_or(&[], |l| l.as_slice());
+        let all = members.len() + late.len();
+        if all == 0 { return }
         let trace = cache_trace_enabled();
         if trace { ROOM[0].fetch_add(1, Ordering::Relaxed); }
         // Two full CLOCK passes over every shard of every file at most (a second chance costs one pass).
-        let steps = members.len() * CACHE_SHARDS * 2 * 64;
+        let steps = all * CACHE_SHARDS * 2 * 64;
         for _ in 0..steps {
             if self.fits(need) { return }
             if trace { ROOM[1].fetch_add(1, Ordering::Relaxed); }
-            let Some(m) = members[self.hand.fetch_add(1, Ordering::Relaxed) % members.len()].upgrade() else { continue };
+            let i = self.hand.fetch_add(1, Ordering::Relaxed) % all;
+            let member = if i < members.len() { &members[i] } else { &late[i - members.len()] };
+            let Some(m) = member.upgrade() else { continue };
             if m.used() <= m.floor() { continue }
             m.clock_step();
         }

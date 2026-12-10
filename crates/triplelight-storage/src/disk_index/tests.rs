@@ -158,6 +158,42 @@ fn searchable_in_budget(dir: &Path, name: &str, n: u64, budget: &Arc<SharedBlock
     std::fs::write(dir.join(name), &bytes).unwrap();
     DiskIndex::<3>::open_in_budget(dir.join(name), 2, budget, floor).unwrap()
 }
+/// Views v2 (#192): a file opened after `seal` joins the base's budget as a late member. The global hand takes room
+/// from it like from a base file, and dropping it gives back every byte, to the budget, its D count and the memory
+/// manager; a base file dropped with its manager still alive gives its bytes back too.
+#[test]
+fn a_late_member_shares_the_budget_and_gives_its_bytes_back_when_dropped() {
+    let dir = std::env::temp_dir().join(format!("rdf-late-member-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let block = BlockCache::<3>::BLOCK_BYTES;
+    let memory = crate::memory_manager::MemoryManager::new((1024 * block) as usize);
+    let budget = SharedBlockBudget::in_memory(32 * block, Arc::clone(&memory));
+    let base = searchable_in_budget(&dir, "spo", 48, &budget, 0);
+    budget.seal();
+    for b in 0..48 { base.block_shared(b).unwrap(); }
+    let base_used = base.cache.used();
+    assert!(base_used > 0 && budget.used() <= 32 * block + block, "the base fills the budget");
+    let view = searchable_in_budget(&dir, "view", 48, &budget, 0);
+    assert_eq!(budget.late_count.load(Ordering::Relaxed), 1, "joined after seal");
+    for b in 0..48 { assert_eq!(view.block_shared(b).unwrap()[0][0], TermId(b * BLOCK_ROWS + 1)); }
+    assert!(view.cache.used() > 0, "the view caches blocks");
+    assert!(base.cache.used() < base_used, "room for the view came from the base through the global hand");
+    assert!(budget.used() <= 32 * block + 2 * block, "one budget for both: {}", budget.used());
+    let (budget_before, memory_before, decoded_before) = (budget.used(), memory.used(crate::memory_manager::Pool::Cache), budget.decoded.load(Ordering::Relaxed));
+    let (view_used, view_decoded) = (view.cache.used(), (0..48).filter(|&b| view.cache.holds_decoded(b)).count() as u64 * block);
+    drop(view);
+    assert_eq!(budget.used(), budget_before - view_used, "the budget gets the view's bytes back");
+    assert_eq!(memory.used(crate::memory_manager::Pool::Cache), memory_before - view_used as usize, "so does the memory manager");
+    assert_eq!(budget.decoded.load(Ordering::Relaxed), decoded_before - view_decoded, "and the D count");
+    // A dropped member is pruned on the next join, and the hand skips it until then.
+    let again = searchable_in_budget(&dir, "view2", 4, &budget, 0);
+    assert_eq!(budget.late_count.load(Ordering::Relaxed), 1);
+    drop(again);
+    drop(base);
+    assert_eq!((budget.used(), memory.used(crate::memory_manager::Pool::Cache)), (0, 0), "nothing stays charged");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
 /// D on miss (#144 report): while D is under its cap, a miss keeps the rows it decoded as D too, so the block's
 /// next hits decode nothing. Once D is full, a miss caches E only, as below.
 #[test]
