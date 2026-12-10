@@ -483,12 +483,17 @@ mod tests {
         use super::super::{Change, Store, Triple};
         use super::super::views::{base_identity, ViewBuilder, ViewRefusal};
         use triplelight_rdf::NamedNode;
-        struct Counted(TermId);
+        use triplelight_core::storage::Dictionary;
+        let date_iri = || triplelight_rdf::Term::from(NamedNode::new("urn:date").unwrap());
+        // The declared predicate is looked up in the base being built, as the real builder does: a compaction
+        // numbers terms afresh, so an ID taken from the snapshot before it may name nothing in the new base.
+        struct Counted(fn() -> triplelight_rdf::Term);
         impl ViewBuilder for Counted {
-            fn build_views(&self, dir: &Path, views: &Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> io::Result<()> {
+            fn build_views(&self, dir: &Path, views: &Path, base: &Arc<dyn triplelight_core::storage::Snapshot>) -> io::Result<()> {
+                let predicate = base.lookup(&(self.0)()).map_err(|e| io::Error::other(e.to_string()))?.ok_or_else(|| bad("declared predicate not in the base"))?;
                 let mut b = RangeViewBuilder::new(dir, SORT)?;
                 b.push(TermId(1), TermId(2))?;
-                let header = RangeViewHeader { definition: [1; 32], base: base_identity(dir)?, entailment: "simple", dataset: "default", predicates: &[self.0] };
+                let header = RangeViewHeader { definition: [1; 32], base: base_identity(dir)?, entailment: "simple", dataset: "default", predicates: &[predicate] };
                 b.finish(&views.join("v"), &header, 0).map(|_| ())
             }
         }
@@ -496,12 +501,9 @@ mod tests {
         let store = Store::open_with(&dir.join("db"), None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
         let t = |p: &str, o: &str| Triple::new(NamedNode::new("urn:s").unwrap(), NamedNode::new(p).unwrap(), NamedNode::new(o).unwrap());
         store.commit(&[(Change::Insert, t("urn:date", "urn:d1")), (Change::Insert, t("urn:other", "urn:x"))]).unwrap();
-        let date = {
-            use triplelight_core::storage::Dictionary;
-            store.snapshot().lookup(&triplelight_rdf::Term::from(NamedNode::new("urn:date").unwrap())).unwrap().unwrap()
-        };
-        store.set_view_builder(Some(Arc::new(Counted(date))));
+        store.set_view_builder(Some(Arc::new(Counted(date_iri))));
         store.compact().unwrap();
+        let date = store.snapshot().lookup(&date_iri()).unwrap().unwrap();
         let fresh = store.load_range_view(&store.snapshot(), "v").unwrap();
         assert_eq!(fresh.view.manifest.solutions, 1);
         store.commit(&[(Change::Insert, t("urn:other", "urn:y"))]).unwrap();
