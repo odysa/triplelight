@@ -330,6 +330,10 @@ mod tests {
         dir
     }
 
+    /// The smallest budget the external sort accepts is two merge buffers (64 KiB each) plus a record; this one gives
+    /// runs of about 10k solutions, so the larger tests still spill.
+    const SORT: usize = 256 << 10;
+
     fn memory() -> Arc<crate::memory_manager::MemoryManager> { crate::memory_manager::MemoryManager::new(256 << 20) }
 
     fn header(predicates: &[TermId]) -> RangeViewHeader<'_> {
@@ -361,9 +365,9 @@ mod tests {
     fn interval_sums_match_a_scan_of_the_solutions() {
         let dir = scratch("sums");
         let mut solutions = Vec::new();
-        for i in 0..5000u64 { solutions.push((100 + (i * 7919) % 900 * 2, 1 + i % 37)) }
+        for i in 0..30000u64 { solutions.push((100 + (i * 7919) % 900 * 2, 1 + i % 37)) }
         solutions.extend([(500, 5), (500, 5), (500, 5)]);
-        let manifest = build(&dir, &solutions, 4096);
+        let manifest = build(&dir, &solutions, SORT);
         assert_eq!(manifest.solutions, solutions.len() as u64);
         let memory = memory();
         let view = RangeView::open(&dir.join("v"), &[9; 32], &memory).unwrap();
@@ -380,7 +384,7 @@ mod tests {
     #[test]
     fn pushed_counts_and_solutions_sum_per_key() {
         let dir = scratch("counts");
-        let mut b = RangeViewBuilder::new(&dir, 4096).unwrap();
+        let mut b = RangeViewBuilder::new(&dir, SORT).unwrap();
         b.push_count(TermId(5), TermId(1), 3).unwrap();
         b.push(TermId(5), TermId(1)).unwrap();
         b.push_count(TermId(5), TermId(2), 0).unwrap();
@@ -396,7 +400,7 @@ mod tests {
     #[test]
     fn an_empty_pattern_builds_an_empty_view() {
         let dir = scratch("empty");
-        let manifest = build(&dir, &[], 4096);
+        let manifest = build(&dir, &[], SORT);
         assert_eq!((manifest.rows, manifest.solutions), (0, 0));
         let view = RangeView::open(&dir.join("v"), &[9; 32], &memory()).unwrap();
         assert!(sum(&view, 0, u64::MAX).is_empty());
@@ -407,7 +411,7 @@ mod tests {
     #[test]
     fn open_refuses_what_does_not_match() {
         let dir = scratch("refuse");
-        build(&dir, &[(1, 2), (3, 4)], 4096);
+        build(&dir, &[(1, 2), (3, 4)], SORT);
         let v = dir.join("v");
         assert!(RangeView::open(&v, &[8; 32], &memory()).err().unwrap().contains("another base"));
         let manifest = std::fs::read(v.join(MANIFEST_FILE)).unwrap();
@@ -424,7 +428,7 @@ mod tests {
         std::fs::write(v.join(INDEX_FILE), &rows[..rows.len() - 1]).unwrap();
         assert!(RangeView::open(&v, &[9; 32], &memory()).is_err());
         let other = scratch("refuse-other");
-        build(&other, &[(1, 2), (3, 5)], 4096);
+        build(&other, &[(1, 2), (3, 5)], SORT);
         std::fs::copy(other.join("v").join(INDEX_FILE), v.join(INDEX_FILE)).unwrap();
         assert!(RangeView::open(&v, &[9; 32], &memory()).is_err());
         std::fs::write(v.join(INDEX_FILE), &rows).unwrap();
@@ -437,8 +441,8 @@ mod tests {
     #[test]
     fn a_damaged_block_fails_the_read_after_earlier_rows() {
         let dir = scratch("damaged");
-        let solutions: Vec<(u64, u64)> = (0..5000u64).map(|i| (100 + i, 1 + i % 7)).collect();
-        build(&dir, &solutions, 4096);
+        let solutions: Vec<(u64, u64)> = (0..30000u64).map(|i| (100 + i, 1 + i % 7)).collect();
+        build(&dir, &solutions, SORT);
         let index = dir.join("v").join(INDEX_FILE);
         let mut bytes = std::fs::read(&index).unwrap();
         let middle = bytes.len() / 2;
@@ -455,8 +459,8 @@ mod tests {
     #[test]
     fn a_failed_build_leaves_the_old_view() {
         let dir = scratch("failed");
-        build(&dir, &[(1, 2)], 4096);
-        let mut b = RangeViewBuilder::new(&dir, 4096).unwrap();
+        build(&dir, &[(1, 2)], SORT);
+        let mut b = RangeViewBuilder::new(&dir, SORT).unwrap();
         b.push(TermId(1), TermId(2)).unwrap();
         b.solutions += 1; // the grouped counts now disagree with what was pushed
         assert!(b.finish(&dir.join("v"), &header(&[]), 0).is_err());
@@ -474,7 +478,7 @@ mod tests {
         struct Counted(TermId);
         impl ViewBuilder for Counted {
             fn build_views(&self, dir: &Path, views: &Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> io::Result<()> {
-                let mut b = RangeViewBuilder::new(dir, 4096)?;
+                let mut b = RangeViewBuilder::new(dir, SORT)?;
                 b.push(TermId(1), TermId(2))?;
                 let header = RangeViewHeader { definition: [1; 32], base: base_identity(dir)?, entailment: "simple", dataset: "default", predicates: &[self.0] };
                 b.finish(&views.join("v"), &header, 0).map(|_| ())
