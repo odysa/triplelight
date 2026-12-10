@@ -204,12 +204,16 @@ impl crate::store::BaseFormat for DiskBase {
         }
     }
     fn open_dataset(&self, dir: &Path) -> io::Result<(std::sync::Arc<dyn Snapshot>, Vec<(TermId, std::sync::Arc<dyn Snapshot>)>)> {
+        self.open_joinable(dir).map(|base| (base.snapshot, base.named))
+    }
+    fn open_joinable(&self, dir: &Path) -> io::Result<crate::store::OpenedBase> {
         let snap = std::sync::Arc::new(DiskSnapshot::open(dir)?);
         let named = snap.graph_names().into_iter().map(|g| {
             let view = snap.graph_view(g).expect("a listed graph has a view");
             (g, std::sync::Arc::new(view) as std::sync::Arc<dyn Snapshot>)
         }).collect();
-        Ok((snap, named))
+        let join = Some(snap.block_budget_join());
+        Ok(crate::store::OpenedBase { snapshot: snap, named, join })
     }
 }
 enum DictionaryBackend {
@@ -558,10 +562,12 @@ impl DiskSnapshot {
     /// Opens a three-column index file of this base's (a view's rows, #192 views v2) inside the base's shared block
     /// budget, as a late member with the floor a base file has (half its share): its blocks compete with the base's
     /// under the one CLOCK hand and charge the same memory manager. Dropping the index leaves the budget and gives
-    /// back every byte its cache was charged.
-    pub(crate) fn join_block_budget(&self, path: &Path) -> io::Result<DiskIndex<3>> {
-        let (budget, shares, share) = &self.block_budget;
-        DiskIndex::<3>::open_in_budget(path, *shares, budget, share / 2)
+    /// back every byte its cache was charged. The store's snapshots carry this (`Overlay::join_block_budget`); it
+    /// holds only the budget, so it never keeps a dropped base alive, and a view opened through it stays in this
+    /// base's budget until it is dropped, even after a compaction has swapped the base.
+    pub(crate) fn block_budget_join(&self) -> crate::store::BlockBudgetJoin {
+        let (budget, shares, share) = self.block_budget.clone();
+        std::sync::Arc::new(move |path: &Path| DiskIndex::<3>::open_in_budget(path, shares, &budget, share / 2))
     }
 }
 /// The L2 design's two-level directory threshold: resident directory bytes above limit/8 of the memory budget.

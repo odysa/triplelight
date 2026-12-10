@@ -139,6 +139,16 @@ fn untouched(adds: &[[TermId; 3]], dels: &[[TermId; 3]], prefix: &[TermId]) -> b
     range(adds, prefix).is_empty() && range(dels, prefix).is_empty()
 }
 
+/// Opens a three-column index file (a view's rows, #192 views v2) inside a disk base's shared block budget.
+pub(crate) type BlockBudgetJoin = Arc<dyn Fn(&Path) -> std::io::Result<crate::disk_index::DiskIndex<3>> + Send + Sync>;
+
+/// What `BaseFormat::open_joinable` opens: the base, its named graphs, and how files join its block budget.
+pub struct OpenedBase {
+    pub(crate) snapshot: Arc<dyn Snapshot>,
+    pub(crate) named: Vec<(TermId, Arc<dyn Snapshot>)>,
+    pub(crate) join: Option<BlockBudgetJoin>,
+}
+
 /// A read snapshot: base plus a frozen delta.
 pub struct Overlay {
     base: Arc<dyn Snapshot>,
@@ -149,6 +159,8 @@ pub struct Overlay {
     object_memo: triplelight_core::storage::ObjectMemo,
     /// The store's base generation this overlay sits on (0 outside a store).
     generation: u64,
+    /// The base's block-budget join (a disk base only), carried to every snapshot over the same base.
+    join: Option<BlockBudgetJoin>,
 }
 
 impl Overlay {
@@ -166,6 +178,14 @@ impl Overlay {
     pub fn persisted_base_stats(&self) -> Option<triplelight_core::memory::PersistedStats> { self.base.persisted_stats() }
     /// Identity of the base (stable across overlays sharing it).
     pub fn base_id(&self) -> usize { Arc::as_ptr(&self.base).cast::<()>() as usize }
+    /// Opens `path` (a three-column index file) inside the base's block budget, if the base is a disk base.
+    pub fn join_block_budget(&self, path: &Path) -> Option<std::io::Result<crate::disk_index::DiskIndex<3>>> {
+        self.join.as_ref().map(|join| join(path))
+    }
+    /// A fresh snapshot of an opened base.
+    fn from_opened(opened: OpenedBase) -> Overlay {
+        Overlay { join: opened.join, ..Overlay::from_dataset_base(opened.snapshot, opened.named) }
+    }
 
 }
 
@@ -406,6 +426,11 @@ pub trait BaseFormat: Send + Sync {
         if dataset { self.write_dataset(dir, src) } else { self.write(dir, src) }
     }
     /// `open`, plus the base's named graphs: each graph's ID with its view, sharing the base's dictionary.
+    /// `open_dataset`, plus how files join the base's block budget (a disk base; `None` for others).
+    fn open_joinable(&self, dir: &Path) -> std::io::Result<OpenedBase> {
+        let (snapshot, named) = self.open_dataset(dir)?;
+        Ok(OpenedBase { snapshot, named, join: None })
+    }
     fn open_dataset(&self, dir: &Path) -> std::io::Result<(Arc<dyn Snapshot>, Vec<(TermId, Arc<dyn Snapshot>)>)> {
         Ok((self.open(dir)?, Vec::new()))
     }
@@ -593,8 +618,7 @@ impl Store {
             let name = entry?.file_name().to_string_lossy().into_owned();
             if (name.starts_with("base-") && name != format!("base-{generation}")) || name.starts_with("views-staging-") { std::fs::remove_dir_all(dir.join(&name))?; }
         }
-        let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
-        let mut overlay = Overlay::from_dataset_base(base, named).at_generation(generation);
+        let mut overlay = Overlay::from_opened(format.open_joinable(&dir.join(format!("base-{generation}")))?).at_generation(generation);
         let wal_path = dir.join("wal.log");
         let (records, valid_len) = read_wal(&wal_path)?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
@@ -650,8 +674,7 @@ impl Store {
         // `parse_current` reads the fences (batch checksums, RDF 1.2, datasets) and refuses a store this build cannot read, as a writer's open does.
         let (generation, fences) = parse_current(&std::fs::read_to_string(dir.join("CURRENT"))?)?
             .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt CURRENT"))?;
-        let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
-        let mut overlay = Overlay::from_dataset_base(base, named).at_generation(generation);
+        let mut overlay = Overlay::from_opened(format.open_joinable(&dir.join(format!("base-{generation}")))?).at_generation(generation);
         let wal_path = dir.join("wal.log");
         // Damage before a valid batch is `InvalidData` here as for a writer, and nothing is truncated: a bad final batch is a torn tail that only a
         // writer cuts off, so this open ignores it and leaves the file as it is.
@@ -858,8 +881,8 @@ impl Store {
         fault::hit("compact-after-base")?;
         // Open (and so validate) the new base before committing to it: if this fails, CURRENT, the WAL and the
         // in-memory state all still describe the old base.
-        let opened = fault::hit("compact-open-base").and_then(|()| self.format.open_dataset(&new_dir));
-        let (base, named) = match opened {
+        let opened = fault::hit("compact-open-base").and_then(|()| self.format.open_joinable(&new_dir));
+        let opened = match opened {
             Ok(opened) => opened,
             Err(e) => {
                 self.overlay_charge.compaction_failed(&e);
@@ -869,9 +892,9 @@ impl Store {
                 return Err(e);
             }
         };
-        self.build_views_for(&new_dir, &new_dir.join("views"), &base);
+        self.build_views_for(&new_dir, &new_dir.join("views"), &opened.snapshot);
         let fences = *self.fences.lock().unwrap();
-        let mut fresh = Overlay::from_dataset_base(base, named).at_generation(next);
+        let mut fresh = Overlay::from_opened(opened).at_generation(next);
         if cur.has_named_graphs() && !into_base {
             // Bases do not hold named graphs yet, so they move into the new WAL as its first record. That WAL is
             // durable before CURRENT switches; a crash before the rename leaves the old WAL, whose full history
@@ -1031,7 +1054,7 @@ impl Overlay {
     pub(crate) fn at_generation(mut self, generation: u64) -> Overlay { self.generation = generation; self }
     /// The store's base generation this overlay sits on (0 outside a store).
     pub fn base_generation(&self) -> u64 { self.generation }
-    pub fn from_base(base: Arc<dyn Snapshot>) -> Overlay { Overlay { base, delta: Arc::new(Delta::default()), named: Default::default(), object_memo: Default::default(), generation: 0 } }
+    pub fn from_base(base: Arc<dyn Snapshot>) -> Overlay { Overlay { base, delta: Arc::new(Delta::default()), named: Default::default(), object_memo: Default::default(), generation: 0, join: None } }
 
     /// This snapshot with `changes` applied, in memory and without a WAL, plus the number of triples that actually
     /// changed.
@@ -1507,6 +1530,25 @@ mod dataset_wal_tests {
         fn wal(&self) -> Vec<u8> { std::fs::read(self.0.join("wal.log")).unwrap_or_default() }
     }
     impl std::ops::Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+
+    /// Views v2 (#192): every snapshot of a disk store can open a view's rows inside its base's block budget, after
+    /// a write and after a compaction (the new base's budget); a snapshot over a memory base has no budget to join.
+    #[cfg(unix)]
+    #[test]
+    fn snapshots_join_their_disk_base_block_budget() {
+        let dir = Dir::new("join");
+        let store = dir.open();
+        let rows = dir.0.with_extension("rows");
+        crate::disk_index::write_index(File::create(&rows).unwrap(), (1..=600u64).map(|i| [TermId(i), TermId(1), TermId(2)])).unwrap();
+        let joined = |o: &Overlay| o.join_block_budget(&rows).expect("a disk base has a budget to join").unwrap().len();
+        assert_eq!(joined(&store.snapshot()), 600);
+        store.commit_dataset(&[ins_default(t("a", "1"))]).unwrap();
+        assert_eq!(joined(&store.snapshot()), 600, "carried to the next snapshot");
+        store.compact().unwrap();
+        assert_eq!(joined(&store.snapshot()), 600, "and to the new base's");
+        assert!(Overlay::from_base(Arc::new(MemorySnapshot::from_triples([]))).join_block_budget(&rows).is_none());
+        std::fs::remove_file(&rows).unwrap();
+    }
 
     /// The default graph and every named graph, as sorted N-Triples strings keyed by graph IRI.
     pub(super) fn state(o: &Overlay) -> (Vec<String>, Vec<(String, Vec<String>)>) {
