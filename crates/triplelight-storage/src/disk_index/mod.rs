@@ -1343,6 +1343,17 @@ where
         Ok(Some((block, rows)))
     }
     pub fn range(&self, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> { self.range_from(&mut Hint::default(), prefix) }
+    /// The positions of the rows whose first column lies in `[lo, hi)`. Both ends are insertion points, so neither
+    /// needs to occur in the index; `lo >= hi` is empty.
+    pub fn range_between(&self, lo: TermId, hi: TermId) -> io::Result<std::ops::Range<u64>> {
+        let mut hint = Hint::default();
+        let mut key = [TermId(0); N];
+        key[0] = lo;
+        let start = self.bound_from(&mut hint, key, false)?;
+        if lo >= hi { return Ok(start..start) }
+        key[0] = hi;
+        Ok(start..self.bound_from(&mut hint, key, false)?)
+    }
     fn range_from(&self, hint: &mut Hint<N>, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> {
         if prefix.len() > N {
             return Err(io::Error::new(

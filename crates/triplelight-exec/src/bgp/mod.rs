@@ -836,6 +836,59 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         );
     }
 
+    /// `visit_key_counts` over a key of several variables: `emit(values, witnesses)` once per distinct binding of
+    /// `keys` that has a solution, in no particular order. The values are in `keys` order.
+    pub(super) fn visit_keys_counts(
+        &self,
+        pats: &[[Slot; 3]],
+        keys: &[usize],
+        given: Option<Vec<usize>>,
+        mut emit: impl FnMut(&[TermId], u64),
+    ) {
+        self.check();
+        if pats.iter().flatten().any(|slot| matches!(slot, Slot::Const(None))) {
+            return;
+        }
+        let counts: Vec<_> = self.const_counts(pats).collect();
+        if counts.contains(&0) {
+            return;
+        }
+        let (order, plans) = lf_plan(pats, &counts, given);
+        let key_depth = keys.iter().map(|k| order.iter().position(|v| v == k).expect("group key is bound")).max().expect("a key");
+        let mut values = vec![UNBOUND; keys.len()];
+        let mut emit_row = |row: &[TermId], witnesses: u64| {
+            for (value, &k) in values.iter_mut().zip(keys) { *value = row[k] }
+            emit(&values, witnesses);
+        };
+        self.visit_keys_depth((&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit_row);
+    }
+
+    fn visit_keys_depth(
+        &self,
+        plan: (&[(Perm, [Slot; 3])], &[usize], usize),
+        depth: usize,
+        row: &mut Vec<TermId>,
+        emit: &mut impl FnMut(&[TermId], u64),
+    ) {
+        let (plans, order, key_depth) = plan;
+        let variable = order[depth];
+        self.leap(plans, variable, &row.clone(), |value| {
+            self.check();
+            row[variable] = value;
+            if depth == key_depth {
+                let witnesses = if depth + 1 == order.len() {
+                    1
+                } else {
+                    self.lf_count_depth(plans, order, depth + 1, row)
+                };
+                if witnesses != 0 { emit(&row[..], witnesses); }
+            } else {
+                self.visit_keys_depth(plan, depth + 1, row, emit);
+            }
+        });
+        row[variable] = UNBOUND;
+    }
+
     fn visit_key_depth(
         &self,
         plan: (&[(Perm, [Slot; 3])], &[usize], usize),

@@ -9,9 +9,11 @@ use std::time::Instant;
 
 use sha2::{Digest, Sha256};
 
-use crate::exec::{MemoryBudget, Options, count_views::build_count_view_query};
+use crate::exec::{MemoryBudget, Options, count_views::{build_count_view_query, build_range_count_view_query}};
 use crate::sparql::count_view::CountViewRegistry;
+use crate::sparql::count_view::range::RangeCountDefinition;
 use crate::storage::{Snapshot, process_memory};
+use crate::store::range_views::{RangeViewBuilder, RangeViewHeader};
 use crate::store::views::{ViewBuilder, base_identity, write_view};
 
 /// The entailment regime and dataset mode every version 1 view is built and served under.
@@ -53,10 +55,7 @@ impl ViewBuilder for DeclaredViews {
                 .map_err(|e| e.to_string())
                 .and_then(|table| {
                     // The builder refuses a predicate missing from the base, so every one resolves here.
-                    let predicates = definition.predicates().iter().map(|iri| {
-                        let term = crate::rdf::Term::from(crate::rdf::NamedNode::new(iri.as_str()).map_err(|e| e.to_string())?);
-                        base.lookup(&term).map_err(|e| e.to_string())?.ok_or_else(|| format!("predicate {iri} absent from the base"))
-                    }).collect::<Result<Vec<_>, String>>()?;
+                    let predicates = resolve_predicates(base, definition.predicates())?;
                     let hash: [u8; 32] = Sha256::digest(definition.definition_bytes()).into();
                     let ms = start.elapsed().as_millis() as u64;
                     write_view(&views_dir.join(id), hash, identity, ENTAILMENT, DATASET, &predicates, &table.rows, ms)
@@ -64,8 +63,49 @@ impl ViewBuilder for DeclaredViews {
                 });
             if let Err(reason) = built { refused.push(format!("{id}: {reason}")) }
         }
+        for (id, definition) in self.registry.iter_range() {
+            if let Err(reason) = build_range_view(base_dir, views_dir, base, identity, self.union_default_graph, id, definition) {
+                refused.push(format!("{id}: {reason}"));
+            }
+        }
         if refused.is_empty() { Ok(()) } else { Err(std::io::Error::other(format!("views not built: {}", refused.join("; ")))) }
     }
+}
+
+/// The sort buffer a range view's build holds while it groups solutions; larger views spill to disk.
+const RANGE_SORT_BYTES: u64 = 32 << 20;
+
+/// Builds one range-count view (views v2) of `base` under `views_dir/<id>/`: the declaration's BGP solutions are
+/// counted per `(R, X)` by the executor and grouped by the storage builder, which spills past `RANGE_SORT_BYTES`.
+fn build_range_view(
+    base_dir: &Path, views_dir: &Path, base: &Arc<dyn Snapshot>, identity: [u8; 32], union_default_graph: bool, id: &str,
+    definition: &RangeCountDefinition,
+) -> Result<(), String> {
+    let start = Instant::now();
+    let budget = MemoryBudget::in_process(u64::MAX, &process_memory());
+    let _sort = budget.try_charge(RANGE_SORT_BYTES).map_err(|e| format!("sort buffer over the memory budget: {e:?}"))?;
+    let options = Options { memory_budget: Some(&budget), ..Options::default() };
+    let predicates = resolve_predicates(base, definition.predicates())?;
+    let mut builder = RangeViewBuilder::new(base_dir, RANGE_SORT_BYTES as usize).map_err(|e| e.to_string())?;
+    build_range_count_view_query(base.as_ref(), &definition.build_query(), union_default_graph, &options, |r, x, n| builder.push_count(r, x, n))
+        .map_err(|e| e.to_string())?;
+    let header = RangeViewHeader {
+        definition: Sha256::digest(definition.definition_bytes()).into(),
+        base: identity,
+        entailment: ENTAILMENT,
+        dataset: DATASET,
+        predicates: &predicates,
+    };
+    let ms = start.elapsed().as_millis() as u64;
+    builder.finish(&views_dir.join(id), &header, ms).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// The base's IDs of a declaration's predicates; one the base lacks refuses the view.
+fn resolve_predicates(base: &Arc<dyn Snapshot>, iris: &[String]) -> Result<Vec<crate::model::TermId>, String> {
+    iris.iter().map(|iri| {
+        let term = crate::rdf::Term::from(crate::rdf::NamedNode::new(iri.as_str()).map_err(|e| e.to_string())?);
+        base.lookup(&term).map_err(|e| e.to_string())?.ok_or_else(|| format!("predicate {iri} absent from the base"))
+    }).collect()
 }
 
 #[cfg(test)]
@@ -118,6 +158,39 @@ mod tests {
         // A write to a view predicate makes the view ineligible for the snapshots after it.
         store.commit(&[(Change::Insert, t("urn:f", "urn:knows", "urn:c"))]).unwrap();
         assert!(view.manifest.predicates.iter().any(|&p| store.snapshot().touches_predicate(p)));
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Compaction builds a declared range view whose rows are the declaration's grouped bag counts: duplicate
+    /// (date, product) solutions through two reviews count twice, and a review with two dates counts under each.
+    #[test]
+    fn compaction_builds_declared_range_views() {
+        let dir = std::env::temp_dir().join(format!("tl-declared-range-views-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open_with(&dir, None, Box::new(crate::storage::DiskBase { workers: 1 })).unwrap();
+        let mut registry = CountViewRegistry::default();
+        registry.register_range("by_day", "SELECT ?d ?p (COUNT(*) AS ?n) WHERE { ?r <urn:date> ?d . ?r <urn:for> ?p } GROUP BY ?d ?p").unwrap();
+        store.set_view_builder(Some(DeclaredViews::new(registry, false)));
+        // r1, r2 review p1 on d1; r3 reviews p2 on d1 and d2.
+        let edges = [t("urn:r1", "urn:date", "urn:d1"), t("urn:r1", "urn:for", "urn:p1"), t("urn:r2", "urn:date", "urn:d1"),
+                     t("urn:r2", "urn:for", "urn:p1"), t("urn:r3", "urn:date", "urn:d1"), t("urn:r3", "urn:date", "urn:d2"),
+                     t("urn:r3", "urn:for", "urn:p2")];
+        store.commit(&edges.iter().cloned().map(|e| (Change::Insert, e)).collect::<Vec<_>>()).unwrap();
+        store.compact().unwrap();
+        let snapshot = store.snapshot();
+        let view = store.load_range_view(&snapshot, "by_day").unwrap();
+        assert_eq!((view.view.manifest.rows, view.view.manifest.solutions), (3, 4));
+        let id = |iri: &str| {
+            use crate::storage::Dictionary;
+            snapshot.lookup(&crate::rdf::Term::from(NamedNode::new(iri).unwrap())).unwrap().unwrap()
+        };
+        let mut rows = Vec::new();
+        view.view.for_each_between(crate::model::TermId(0), crate::model::TermId(u64::MAX), |r, x, n| rows.push((r, x, n))).unwrap();
+        rows.sort();
+        let mut expected = vec![(id("urn:d1"), id("urn:p1"), 2), (id("urn:d1"), id("urn:p2"), 1), (id("urn:d2"), id("urn:p2"), 1)];
+        expected.sort();
+        assert_eq!(rows, expected);
         drop(store);
         std::fs::remove_dir_all(&dir).unwrap();
     }
