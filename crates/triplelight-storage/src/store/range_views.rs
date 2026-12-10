@@ -431,6 +431,26 @@ mod tests {
         assert!(RangeView::open(&v, &[9; 32], &memory()).is_ok());
     }
 
+    /// A block damaged after the view was opened (its directory still matches) is caught by the block's own checksum
+    /// partway through a read: rows before it are delivered, then the walk fails, so the caller can discard the
+    /// partial sums and take the normal plan.
+    #[test]
+    fn a_damaged_block_fails_the_read_after_earlier_rows() {
+        let dir = scratch("damaged");
+        let solutions: Vec<(u64, u64)> = (0..5000u64).map(|i| (100 + i, 1 + i % 7)).collect();
+        build(&dir, &solutions, 4096);
+        let index = dir.join("v").join(INDEX_FILE);
+        let mut bytes = std::fs::read(&index).unwrap();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 0x5a;
+        std::fs::write(&index, &bytes).unwrap();
+        let view = RangeView::open(&dir.join("v"), &[9; 32], &memory()).expect("open reads only the manifest and directory");
+        let mut delivered = 0;
+        let read = view.for_each_between(TermId(0), TermId(u64::MAX), |_, _, _| delivered += 1);
+        assert!(read.is_err(), "the damaged block is detected");
+        assert!(delivered > 0 && delivered < solutions.len(), "after at least one valid block: {delivered}");
+    }
+
     /// A failed build leaves an existing view in place and no staging directory behind.
     #[test]
     fn a_failed_build_leaves_the_old_view() {
