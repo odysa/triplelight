@@ -218,11 +218,16 @@ pub(crate) struct Views {
     builder: RwLock<Option<Arc<dyn ViewBuilder>>>,
     loaded: Mutex<HashMap<(u64, String), Arc<LoadedView>>>,
     /// Counts view builds, so caches of views loaded before a rebuild (range views) can tell they are stale.
-    epoch: std::sync::atomic::AtomicU64,
+    epoch: Mutex<u64>,
 }
 impl Views {
-    /// The number of view builds so far.
-    pub(super) fn epoch(&self) -> u64 { self.epoch.load(std::sync::atomic::Ordering::Acquire) }
+    /// Pins the view-build epoch: a rebuild holds it from moving its files into the base until it has counted itself,
+    /// and a range-view load holds it from reading the epoch until it has cached what it loaded, so no load from
+    /// before a rebuild is ever cached or served under the epoch after it.
+    pub(super) fn pin_epoch(&self) -> std::sync::MutexGuard<'_, u64> { self.epoch.lock().unwrap_or_else(|e| e.into_inner()) }
+    /// Whether someone holds the epoch now (tests).
+    #[cfg(test)]
+    pub(super) fn epoch_is_pinned(&self) -> bool { self.epoch.try_lock().is_err() }
 }
 
 impl super::Store {
@@ -250,6 +255,7 @@ impl super::Store {
         let staging = self.dir.join(format!("views-staging-{generation}"));
         let _ = std::fs::remove_dir_all(&staging);
         self.build_views_for(&base_dir, &staging, &snapshot.immutable_base());
+        let mut epoch = self.views.pin_epoch();
         let moved = staging.exists().then(|| self.with_generation(generation, |dir| -> io::Result<()> {
             let views = dir.join(format!("base-{generation}")).join("views");
             std::fs::create_dir_all(&views)?;
@@ -276,7 +282,7 @@ impl super::Store {
         let _ = std::fs::remove_dir_all(&staging);
         // A rebuilt view replaces what this generation had loaded.
         self.views.loaded.lock().unwrap_or_else(|e| e.into_inner()).retain(|(g, _), _| *g != generation);
-        self.views.epoch.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        *epoch += 1;
     }
 
     /// The stored view `id` of base `generation` (pair it with the snapshot from `generation_snapshot`), verified once

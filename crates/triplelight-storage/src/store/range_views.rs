@@ -310,7 +310,11 @@ impl super::Store {
     ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
         use super::views::ViewRefusal;
         let generation = snapshot.base_generation();
-        let epoch = self.views.epoch();
+        // Held until this load is cached: a rebuild cannot move files in or count itself in between.
+        let pinned = self.views.pin_epoch();
+        let epoch = *pinned;
+        #[cfg(test)]
+        tests::EPOCH_PINNED_DURING_LOAD.with(|seen| seen.set(self.views.epoch_is_pinned()));
         let mut loaded = self.range_views.0.lock().unwrap_or_else(|e| e.into_inner());
         loaded.retain(|(g, e, _), _| *g == generation && *e == epoch);
         if let Some(view) = loaded.get(&(generation, epoch, id.to_string())) { return Ok(Arc::clone(view)) }
@@ -340,6 +344,10 @@ fn bad(m: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, format
 #[cfg(test)]
 mod tests {
     use super::*;
+    thread_local! {
+        /// Whether the last range-view load on this thread ran with the view-build epoch pinned.
+        pub(super) static EPOCH_PINNED_DURING_LOAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
 
     fn scratch(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("rdf-rview-{name}-{}", std::process::id()));
@@ -494,6 +502,40 @@ mod tests {
         let view = RangeView::open(&dir.join("v"), &[9; 32], &memory()).unwrap();
         assert_eq!(sum(&view, 0, 10), [(2, 1)].into());
     }
+    /// A rebuild and a load exclude each other on the view-build epoch (#192 10ea9ace): a load holds it from reading
+    /// the epoch until it has cached what it read, so a load is never served after the rebuild that replaced its files.
+    #[test]
+    fn a_rebuild_is_never_served_a_load_from_before_it() {
+        use super::super::{Change, Store, Triple};
+        use super::super::views::{base_identity, ViewBuilder};
+        use triplelight_rdf::NamedNode;
+        struct One;
+        impl ViewBuilder for One {
+            fn build_views(&self, dir: &Path, views: &Path, _: &Arc<dyn triplelight_core::storage::Snapshot>) -> io::Result<()> {
+                let mut b = RangeViewBuilder::new(dir, SORT)?;
+                b.push(TermId(1), TermId(2))?;
+                let header = RangeViewHeader { definition: [1; 32], base: base_identity(dir)?, entailment: "simple", dataset: "default", predicates: &[] };
+                b.finish(&views.join("v"), &header, 0).map(|_| ())
+            }
+        }
+        let dir = scratch("rebuild");
+        let store = Store::open_with(&dir.join("db"), None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        let t = Triple::new(NamedNode::new("urn:s").unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
+        store.commit(&[(Change::Insert, t)]).unwrap();
+        store.set_view_builder(Some(Arc::new(One)));
+        store.compact().unwrap();
+        EPOCH_PINNED_DURING_LOAD.with(|seen| seen.set(false));
+        let first = store.load_range_view(&store.snapshot(), "v").unwrap();
+        assert!(EPOCH_PINNED_DURING_LOAD.with(std::cell::Cell::get), "the load ran with the epoch pinned");
+        assert!(!store.views.epoch_is_pinned(), "and released it when done");
+        assert!(Arc::ptr_eq(&first, &store.load_range_view(&store.snapshot(), "v").unwrap()), "a second load is the cached one");
+        store.build_views();
+        let after = store.load_range_view(&store.snapshot(), "v").unwrap();
+        assert!(!Arc::ptr_eq(&first, &after), "after a rebuild the view is loaded afresh, never the earlier load");
+        drop((first, after, store));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// A view built by compaction loads for a query on that base; once the query's snapshot has written a declared
     /// predicate it is refused as stale, while a write to another predicate leaves it usable.
     #[test]
