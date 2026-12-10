@@ -91,6 +91,11 @@ pub fn force_external_build() {
 }
 /// Memory the parallel parse uses outside its shards' sorters and maps, held back from the build budget.
 const PARSE_OVERHEAD: usize = 96 * 1_048_576;
+/// The default most shards a parse uses. `TRIPLELIGHT_PARSE_SHARDS_MAX=n` raises or lowers it (at least 1).
+const PARSE_SHARDS_DEFAULT: usize = 8;
+fn parse_shards_max() -> usize {
+    std::env::var("TRIPLELIGHT_PARSE_SHARDS_MAX").ok().and_then(|v| v.parse::<usize>().ok()).map_or(PARSE_SHARDS_DEFAULT, |n| n.max(1))
+}
 fn budget_mb() -> usize {
     let n = BUILD_BUDGET_MB.load(Ordering::Relaxed);
     if n != 0 {
@@ -716,13 +721,15 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     // The global limit is an advisory allocation target, not an RSS guarantee.
     let budget = budget_mb().saturating_mul(1_048_576);
     let minimum = 2 * (TERM_SORT_RECORD_MAX + 8192 + 128);
-    let shards = workers.clamp(1, 8).min((budget / minimum).max(1));
+    let shards = workers.clamp(1, parse_shards_max()).min((budget / minimum).max(1));
     if shards == 1 { return from_nt(dir, Some(path)); }
     // One shard's share of the budget: its term sorter first (as before), then its term map.
     // The shards' sorters and maps take the whole share, and the parse's other memory (read and write buffers, thread stacks, the
     // binary) comes on top: about 96 MiB over a 1 GiB cap with 8 shards. Take that allowance out of the cap first, so the footprint
     // stays near the cap rather than over it. At most a quarter of a small cap is held back.
-    let share = (budget - PARSE_OVERHEAD.min(budget / 4)) / shards;
+    // The allowance grows with the shard count: 12 MiB a shard, which is the 96 MiB measured at 8.
+    let overhead = (PARSE_OVERHEAD / PARSE_SHARDS_DEFAULT * shards).min(budget / 4);
+    let share = (budget - overhead) / shards;
     let worker_budget = share.min(MEMORY);
     let dedup = match dedup {
         Dedup::Off => None,
