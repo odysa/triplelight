@@ -563,7 +563,7 @@ fn unvalidated_conversion_rejects_an_invalid_term_anywhere() {
 fn term_text_is_a_fixed_point_of_parse_then_print() {
     // The skipped check is sound because the builder writes `Term::to_string` of a parsed term: printing, parsing
     // and printing again must give the same text for every kind of term.
-    let mut texts: Vec<String> = vec![
+    let texts: Vec<String> = vec![
         "<http://example.org/a>".into(), "<urn:x:y>".into(), "<http://example.org/%C3%A9?q=1#f>".into(),
         "_:b0".into(), "_:node-1.x".into(),
         "\"plain\"".into(), "\"\"".into(), "\"with \\\"quote\\\" and \\n newline \\t tab\"".into(),
@@ -574,7 +574,11 @@ fn term_text_is_a_fixed_point_of_parse_then_print() {
         "\"x\"^^<http://example.org/dt>".into(),
     ];
     #[cfg(feature = "rdf-12")]
-    texts.push("<<( <urn:s> <urn:p> \"o\"@en )>>".into());
+    let texts = {
+        let mut texts = texts;
+        texts.push("<<( <urn:s> <urn:p> \"o\"@en )>>".into());
+        texts
+    };
     for text in texts {
         let term: Term = text.parse().unwrap_or_else(|_| panic!("{text} must parse"));
         let once = term.to_string();
