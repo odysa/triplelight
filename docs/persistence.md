@@ -161,7 +161,12 @@ counts. At BSBM-100M it takes 8 min 41 s (#55). It then prints each file in the 
 Decoded blocks are cached in memory. The cache target is one quarter of physical memory (macOS `hw.memsize`, Linux
 `MemTotal`), or 256 MiB if that cannot be read; `--cache-mb=N` overrides it on the command line. The target is per
 base, not per process, and is divided into shares: the dictionary gets three, and each order file the base keeps gets
-one. A six-order base has 9 shares (15 with the six quad orders); a four-order base has 7 (11 with four quad orders),
+one. The dictionary may also use the part of its own base's target that the order files leave unused, and gives it back
+as they claim it, so one base's dictionary and index caches together stay within the target. Cached blocks are charged
+the heap they hold. While a compaction swaps bases, the old base keeps its caches until its last reader is gone, so for
+a moment two bases may together hold up to twice the target. The hard bound is the process limit, `--memory-mb=N`
+(default: the cgroup's limit less headroom, else half of physical memory): every cache and every query's working memory
+is charged to it, and a cache gives blocks back when a reservation needs them. A six-order base has 9 shares (15 with the six quad orders); a four-order base has 7 (11 with four quad orders),
 so each of its indexes gets a larger part of the same target. Memory is
 allocated as blocks are cached. At least one block per cache shard, allocator overhead and metadata fall outside the
 target.

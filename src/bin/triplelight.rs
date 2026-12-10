@@ -100,6 +100,14 @@ fn main() {
         if let Some(value)=value { let n=value.parse::<usize>().ok().filter(|n|*n>0).unwrap_or_else(|| { eprintln!("--build-memory-mb requires a positive integer"); std::process::exit(2) }); triplelight::storage::external_build::set_build_budget_mb(n).expect("build budget"); }
     }
     for (i, arg) in args.iter().enumerate() {
+        let value = arg.strip_prefix("--memory-mb=").or_else(|| (arg == "--memory-mb").then(|| args.get(i + 1).map(String::as_str)).flatten());
+        if arg == "--memory-mb" && value.is_none() { eprintln!("--memory-mb requires a positive integer"); std::process::exit(2); }
+        if let Some(value) = value {
+            let parsed = value.parse::<usize>().ok().filter(|n| *n > 0).unwrap_or_else(|| { eprintln!("--memory-mb requires a positive integer"); std::process::exit(2) });
+            triplelight::storage::process_limit::set_memory_limit_mb(parsed).expect("memory limit");
+        }
+    }
+    for (i, arg) in args.iter().enumerate() {
         let value = arg.strip_prefix("--cache-mb=").or_else(|| (arg == "--cache-mb").then(|| args.get(i + 1).map(String::as_str)).flatten());
         if arg == "--cache-mb" && value.is_none() { eprintln!("--cache-mb requires a positive integer"); std::process::exit(2); }
         if let Some(value) = value {
@@ -255,6 +263,8 @@ fn main() {
         #[cfg(not(unix))]
         _ => eprintln!("usage: triplelight query <data> <sparql> [--entailment=simple|rdfs] | triplelight explain <data> <sparql> | triplelight validate <data> <shapes> | triplelight build-disk <source> <dir> | triplelight verify <dir> | triplelight text-index <store-directory>\n\
             with --features server: triplelight serve <data.nt|.ttl> [port] | triplelight serve-store <dir> [port] [--init data.nt] [--read-only]\n\
-            --read-only serves an existing store without writing to it (several servers can share one store; a path that is not a store is an error)"),
+            --read-only serves an existing store without writing to it (several servers can share one store; a path that is not a store is an error)\n\
+            --cache-mb=N bounds one serving base's caches (dictionary and index files together); while a compaction swaps bases the old and new base may hold up to twice that for a moment\n\
+            --memory-mb=N is the hard bound on the whole process (default: the cgroup's limit, else half of physical memory); every cache and query charges it"),
     }
 }
