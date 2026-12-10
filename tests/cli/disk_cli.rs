@@ -9,7 +9,7 @@ fn disk_snapshot_cli_survives_process_restart() {
     let built=Command::new(exe).arg("build-disk").arg(&nt).arg(&snapshot).arg("--parallel-load=1").output().unwrap();
     assert!(built.status.success(),"{}",String::from_utf8_lossy(&built.stderr));
     let persisted = triplelight::storage::DiskSnapshot::open(&snapshot).unwrap().persisted_stats().unwrap();
-    let decoded = triplelight::opt::stats::Stats::decode(&persisted.payload, 2).unwrap();
+    let decoded = triplelight::opt::stats::Stats::decode(persisted.payload(), 2).unwrap();
     assert_eq!(decoded.triple_count, 2);
     let verify=Command::new(exe).arg("verify").arg(&snapshot).output().unwrap();
     assert!(verify.status.success(),"{}",String::from_utf8_lossy(&verify.stderr));
