@@ -358,6 +358,10 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
         eprintln!("probe_trace same_block={same} gallop={gallop} full={full}");
         let [room_calls, room_steps, local_evictions] = triplelight::storage::disk_index::take_room_trace();
         eprintln!("block_cache_room global_calls={room_calls} global_steps={room_steps} local_evictions={local_evictions}");
+        let memory = triplelight::storage::process_memory();
+        let cache_limit = triplelight::storage::disk_index::cache_budget_bytes();
+        eprintln!("memory_budget cache_bytes={} resident_bytes={} total_bytes={} cache_limit_bytes={cache_limit}",
+            memory.used(triplelight::storage::memory_manager::Pool::Cache), memory.used(triplelight::storage::memory_manager::Pool::Resident), memory.total());
         let [ehits, promotions, demotions] = triplelight::storage::disk_index::take_tier_trace();
         let decoded = triplelight::storage::disk_index::cache_resident_decoded_bytes();
         for (i, name) in ["spo", "sop", "pso", "pos", "osp", "ops"].iter().enumerate() {
