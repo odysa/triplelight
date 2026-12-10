@@ -435,16 +435,19 @@ impl DiskSnapshot {
             return Err(bad("manifest trailing bytes"));
         }
         let manifest_sha = manifest.hash.finalize().into();
+        let mut lender: Option<std::sync::Arc<super::lazy_dictionary::DictionaryCache>> = None;
         let (dictionary, index_offset) = if version >= 4 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order, UNIFIED_FILE};
             let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, DictionaryCache::with_shares(cache_bytes, shares, std::sync::Arc::clone(&memory)))?;
             if unified.identity() != expected[0] {
                 return Err(bad("dictionary directory checksum mismatch"));
             }
+            lender = Some(std::sync::Arc::clone(unified.shared_cache()));
             (DictionaryBackend::Unified(unified), 1)
         } else if version == 3 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order};
             let cache = DictionaryCache::with_shares(cache_bytes, crate::disk_index::DEFAULT_SHARES, std::sync::Arc::clone(&memory));
+            lender = Some(std::sync::Arc::clone(&cache));
             let by_term = LazyIndex::open_shared(&dir.join("dictionary.term"), Order::Term, std::sync::Arc::clone(&cache))?;
             let by_id = LazyIndex::open_shared(&dir.join("dictionary.id"), Order::Id, cache)?;
             if by_term.identity() != expected[0] || by_id.identity() != expected[1] {
@@ -464,6 +467,10 @@ impl DiskSnapshot {
         let index_files = order_count + if named_graphs { order_count } else { 0 };
         let share = cache_bytes as u64 / shares.max(1) as u64;
         let budget = crate::disk_index::SharedBlockBudget::in_memory(share * index_files as u64, std::sync::Arc::clone(&memory));
+        if let Some(cache) = &lender {
+            let cache: std::sync::Arc<dyn crate::disk_index::Lender> = std::sync::Arc::clone(cache) as _;
+            budget.lend_to(std::sync::Arc::downgrade(&cache));
+        }
         let mut identities = expected[index_offset..].iter();
         for (i, name) in FILES[1..].iter().enumerate() {
             if !kept(i) { indexes.push(None); continue }

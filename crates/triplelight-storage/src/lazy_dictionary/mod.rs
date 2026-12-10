@@ -328,6 +328,30 @@ impl DictionaryCache {
     }
     /// The shard that caches block `index`.
     fn shard(&self, index: usize) -> &Mutex<Cache> { &self.shards[index % self.shards.len()] }
+    /// Gives back borrowed bytes so `need` more cache bytes fit both the cache budget and the process budget: only
+    /// what shards hold above their share, so the dictionary never drops below it. Returns the bytes freed.
+    fn repay(&self, need: usize) -> usize {
+        use crate::memory_manager::Pool;
+        let over_cache = (self.memory.used(Pool::Cache) + need).saturating_sub(self.cache_bytes);
+        let over_process = (self.memory.total() + need).saturating_sub(self.memory.limit());
+        let mut want = over_cache.max(over_process);
+        let mut freed = 0;
+        for shard in &self.shards {
+            if want == 0 { break }
+            // Never wait: an index file asks while holding its own shard, and a busy dictionary shard is skipped.
+            let Ok(mut cache) = shard.try_lock() else { continue };
+            let borrowed = cache.used.saturating_sub(self.shard_budget);
+            if borrowed == 0 { continue }
+            let before = cache.used;
+            cache.release(want.min(borrowed));
+            // Eviction frees whole blocks, so a shard can end up to one block under its share.
+            self.charge(before, cache.used);
+            let given = before - cache.used;
+            freed += given;
+            want = want.saturating_sub(given);
+        }
+        freed
+    }
     /// Empties every shard and gives their bytes back to the shared budget.
     fn clear(&self) -> io::Result<()> {
         for shard in &self.shards {
@@ -360,6 +384,10 @@ impl crate::memory_manager::Evictable for DictionaryCache {
         freed
     }
     fn held(&self) -> usize { DictionaryCache::held(self) }
+}
+/// The index files' shared budget asks the dictionary to repay what it borrowed before admitting a block.
+impl crate::disk_index::Lender for DictionaryCache {
+    fn repay(&self, need: u64) -> u64 { DictionaryCache::repay(self, need as usize) as u64 }
 }
 /// The heap a decoded block holds once cached, in requested bytes: the row vector (its capacity), every term's
 /// string buffers, and the `Arc` it is shared through. Only what stays cached is counted; the encoded bytes and the
@@ -417,6 +445,8 @@ impl LazyIndex {
     pub(super) fn open(path: &Path, order: Order) -> io::Result<Self> {
         Self::open_shared(path, order, DictionaryCache::new())
     }
+    /// The cache this index shares (the snapshot hands it to the index files' budget as their lender).
+    pub(super) fn shared_cache(&self) -> &Arc<DictionaryCache> { &self.cache }
     pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
         let file = super::disk_index::open_data_file(path)?;
         let len = file.metadata()?.len();

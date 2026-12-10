@@ -658,6 +658,13 @@ pub(crate) struct SharedBlockBudget {
     decoded_cap: u64,
     /// The memory budget (L3) the caches charge, with read-ahead and other query work.
     memory: Arc<crate::memory_manager::MemoryManager>,
+    /// The dictionary, which borrows what these files leave unused; asked to repay before each insert.
+    lender: OnceLock<std::sync::Weak<dyn Lender>>,
+}
+/// A cache outside the budget (the dictionary) that may borrow the index files' unused bytes, and repays them when
+/// an index file needs them: `repay` frees up to what `need` more bytes require, and returns what it freed.
+pub(crate) trait Lender: Send + Sync {
+    fn repay(&self, need: u64) -> u64;
 }
 /// A cache that `SharedBlockBudget` can take room from.
 trait ClockMember: Send + Sync {
@@ -696,10 +703,17 @@ impl SharedBlockBudget {
             decoded: AtomicU64::new(0),
             decoded_cap: capacity / 100 * decoded_share_percent(),
             memory,
+            lender: OnceLock::new(),
         });
         let evictable: Arc<dyn crate::memory_manager::Evictable> = budget.clone();
         budget.memory.register(&evictable);
         budget
+    }
+    /// Sets the cache that borrows these files' unused bytes (once; later calls are ignored).
+    pub(crate) fn lend_to(&self, lender: std::sync::Weak<dyn Lender>) { let _ = self.lender.set(lender); }
+    /// Has the borrower give back what `need` more bytes require, before an insert.
+    fn recall(&self, need: u64) {
+        if let Some(lender) = self.lender.get().and_then(std::sync::Weak::upgrade) { lender.repay(need); }
     }
     /// Counts `bytes` in (positive) or out.
     fn charge(&self, bytes: i64) {
@@ -881,6 +895,7 @@ impl<const N: usize> BlockCache<N> {
     /// `GLOBAL_EVERY`th such miss); otherwise the global hand made room already.
     fn room(&self, need: u64) -> bool {
         let Some((budget, floor)) = &self.shared else { return false };
+        budget.recall(need);
         if budget.fits(need) { return false }
         let local = self.used() > *floor && !self.full_inserts.fetch_add(1, Ordering::Relaxed).is_multiple_of(GLOBAL_EVERY);
         if !local { budget.make_room(need) }
