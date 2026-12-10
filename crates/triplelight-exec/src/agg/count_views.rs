@@ -67,28 +67,7 @@ pub fn build_count_view<'budget>(
         return Err(unsupported("count views require an immutable simple default graph"));
     }
     crate::catching_query_failure(|| {
-        let mut vars = HashMap::new();
-        let mut slots = Vec::with_capacity(patterns.len());
-        for pattern in patterns {
-            let subject = term_slot(base, &mut vars, &pattern.subject)?;
-            let predicate = match &pattern.predicate {
-                NamedNodePattern::Variable(_) => {
-                    return Err(unsupported("count-view predicates must be IRIs"));
-                }
-                NamedNodePattern::NamedNode(node) => {
-                    let Slot::Const(Some(id)) = constant_slot(base, node.clone().into()) else {
-                        return Err(QueryError::new(
-                            QueryErrorKind::Unsupported,
-                            format!("count-view predicate {node} is absent from the base dictionary"),
-                        ));
-                    };
-                    Slot::Const(Some(id))
-                }
-            };
-            let object = term_slot(base, &mut vars, &pattern.object)?;
-            slots.push([subject, predicate, object]);
-        }
-
+        let (vars, slots) = declared_slots(base, patterns)?;
         let Some(&group) = vars.get(&key.to_string()) else {
             return Err(unsupported("count-view key must occur in the basic graph pattern"));
         };
@@ -137,6 +116,113 @@ pub fn build_count_view<'budget>(
         rows.rows.sort_unstable_by_key(|&(key, _)| key);
         rows.positive_key_count = rows.rows.len() as u64;
         Ok(rows)
+    })
+}
+
+/// The declared BGP as leapfrog slots over `base`, with its variables numbered by name. A variable predicate, or a
+/// predicate the base dictionary lacks, refuses the declaration.
+#[allow(clippy::type_complexity)]
+fn declared_slots(base: &dyn Snapshot, patterns: &[TriplePattern]) -> Result<(HashMap<String, usize>, Vec<[Slot; 3]>), QueryError> {
+    let mut vars = HashMap::new();
+    let mut slots = Vec::with_capacity(patterns.len());
+    for pattern in patterns {
+        let subject = term_slot(base, &mut vars, &pattern.subject)?;
+        let predicate = match &pattern.predicate {
+            NamedNodePattern::Variable(_) => {
+                return Err(unsupported("count-view predicates must be IRIs"));
+            }
+            NamedNodePattern::NamedNode(node) => {
+                let Slot::Const(Some(id)) = constant_slot(base, node.clone().into()) else {
+                    return Err(QueryError::new(
+                        QueryErrorKind::Unsupported,
+                        format!("count-view predicate {node} is absent from the base dictionary"),
+                    ));
+                };
+                Slot::Const(Some(id))
+            }
+        };
+        let object = term_slot(base, &mut vars, &pattern.object)?;
+        slots.push([subject, predicate, object]);
+    }
+    Ok((vars, slots))
+}
+
+/// `build_range_count_view` for a registered range declaration's build query (`SELECT ?R ?X (COUNT(*) AS ?n) WHERE
+/// { BGP } GROUP BY ?R ?X`; the registry has validated it): R is the first group key, X the second.
+pub fn build_range_count_view_query(
+    base: &dyn Snapshot,
+    query: &Query,
+    union_default_graph: bool,
+    options: &Options<'_>,
+    emit: impl FnMut(TermId, TermId, u64) -> io::Result<()>,
+) -> Result<u64, QueryError> {
+    let Query::Select { pattern: GraphPattern::Project { inner, .. }, .. } = query else {
+        return Err(unsupported("range-view build query is not a SELECT projection"));
+    };
+    let group = match inner.as_ref() {
+        GraphPattern::Extend { inner, .. } => inner.as_ref(),
+        other => other,
+    };
+    let GraphPattern::Group { inner, variables, .. } = group else {
+        return Err(unsupported("range-view build query has no group"));
+    };
+    let GraphPattern::Bgp { patterns } = inner.as_ref() else {
+        return Err(unsupported("range-view build query has no BGP"));
+    };
+    let [r, x] = variables.as_slice() else {
+        return Err(unsupported("range-view build query needs two group keys"));
+    };
+    build_range_count_view(base, patterns, r, x, union_default_graph, options, emit)
+}
+
+/// A range-count view's rows (views v2): the declared BGP's solutions over the immutable `base`, counted per
+/// `(r, x)` binding and handed to `emit(r, x, witnesses)` as the join produces them, unsorted and with no table held
+/// here (the caller's builder groups and spills). Returns the number of solutions.
+pub fn build_range_count_view(
+    base: &dyn Snapshot,
+    patterns: &[TriplePattern],
+    r: &Variable,
+    x: &Variable,
+    union_default_graph: bool,
+    options: &Options<'_>,
+    mut emit: impl FnMut(TermId, TermId, u64) -> io::Result<()>,
+) -> Result<u64, QueryError> {
+    if !base.is_immutable_default_base()
+        || union_default_graph
+        || options.entailment != Entailment::Simple
+    {
+        return Err(unsupported("count views require an immutable simple default graph"));
+    }
+    crate::catching_query_failure(|| {
+        let (vars, slots) = declared_slots(base, patterns)?;
+        let (Some(&r), Some(&x)) = (vars.get(&r.to_string()), vars.get(&x.to_string())) else {
+            return Err(unsupported("range-view keys must occur in the basic graph pattern"));
+        };
+        if r == x {
+            return Err(unsupported("range-view range and group keys must differ"));
+        }
+        if slots.iter().any(|pattern| !no_repeated_var(pattern)) {
+            return Err(unsupported("count-view build does not support repeated slots in one triple pattern"));
+        }
+        let join = Bgp {
+            snap: base,
+            w: vars.len(),
+            ranges: None,
+            sorted_probe: options.sorted_probe,
+            order_free: false,
+            density_rows: Default::default(),
+            interrupt: options.interrupt,
+            budget: options.memory_budget,
+        };
+        let mut solutions = 0u64;
+        join.visit_keys_counts(&slots, &[r, x], chosen_order(&slots, options), |key, count| {
+            if key.iter().any(|&k| k == UNBOUND || matches!(id_tag::of(k), id_tag::DELTA | id_tag::SCRATCH)) {
+                crate::storage_failure(io::Error::new(io::ErrorKind::InvalidData, "invalid range-view key"));
+            }
+            solutions = checked_add(solutions, count);
+            emit(key[0], key[1], count).unwrap_or_else(|error| crate::storage_failure(error));
+        });
+        Ok(solutions)
     })
 }
 
