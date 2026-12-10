@@ -194,4 +194,40 @@ mod tests {
         drop(store);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// The staleness guard through the production builder: each compaction declares the view's predicates by the
+    /// new base's IDs (resolved from the IRIs, never carried over), so after a second compaction that renumbers
+    /// terms an unrelated write keeps the view and a write to a declared predicate refuses it as stale.
+    #[test]
+    fn a_declared_range_view_goes_stale_on_a_write_after_each_compaction() {
+        use crate::storage::Dictionary;
+        use crate::store::views::ViewRefusal;
+        let dir = std::env::temp_dir().join(format!("tl-range-view-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open_with(&dir, None, Box::new(crate::storage::DiskBase { workers: 1 })).unwrap();
+        let mut registry = CountViewRegistry::default();
+        registry.register_range("by_day", "SELECT ?d ?p (COUNT(*) AS ?n) WHERE { ?r <urn:date> ?d . ?r <urn:for> ?p } GROUP BY ?d ?p").unwrap();
+        store.set_view_builder(Some(DeclaredViews::new(registry, false)));
+        let id = |iri: &str| store.snapshot().lookup(&crate::rdf::Term::from(NamedNode::new(iri).unwrap())).unwrap().unwrap();
+        store.commit(&[(Change::Insert, t("urn:r1", "urn:date", "urn:d1")), (Change::Insert, t("urn:r1", "urn:for", "urn:p1"))]).unwrap();
+        store.compact().unwrap();
+        let first = id("urn:date");
+        // New terms interned before the next compaction, which then numbers the whole dictionary afresh.
+        store.commit(&[(Change::Insert, t("urn:a0", "urn:a1", "urn:a2")), (Change::Insert, t("urn:b0", "urn:b1", "urn:b2"))]).unwrap();
+        store.compact().unwrap();
+        let (date, product) = (id("urn:date"), id("urn:for"));
+        assert_ne!(date, first, "the second compaction renumbered the declared predicate");
+        let view = store.load_range_view(&store.snapshot(), "by_day").unwrap();
+        let mut declared = view.view.manifest.predicates.clone();
+        declared.sort();
+        let mut expected = vec![date, product];
+        expected.sort();
+        assert_eq!(declared, expected, "declared by the new base's IDs");
+        store.commit(&[(Change::Insert, t("urn:a0", "urn:a1", "urn:a3"))]).unwrap();
+        assert!(store.load_range_view(&store.snapshot(), "by_day").is_ok(), "an unrelated write keeps the view");
+        store.commit(&[(Change::Insert, t("urn:r2", "urn:date", "urn:d2"))]).unwrap();
+        assert_eq!(store.load_range_view(&store.snapshot(), "by_day").err(), Some(ViewRefusal::Stale { predicate: date }));
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
