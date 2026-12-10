@@ -225,9 +225,25 @@ impl Views {
     /// and a range-view load holds it from reading the epoch until it has cached what it loaded, so no load from
     /// before a rebuild is ever cached or served under the epoch after it.
     pub(super) fn pin_epoch(&self) -> std::sync::MutexGuard<'_, u64> { self.epoch.lock().unwrap_or_else(|e| e.into_inner()) }
-    /// Whether someone holds the epoch now (tests).
+    /// Whether the epoch is free right now (tests): takes and releases it if so.
     #[cfg(test)]
-    pub(super) fn epoch_is_pinned(&self) -> bool { self.epoch.try_lock().is_err() }
+    pub(super) fn pin_epoch_try(&self) -> bool { self.epoch.try_lock().is_ok() }
+}
+
+/// Where a test can pause a store's range-view load or view rebuild (tests only; keyed by the store's directory, so
+/// tests running beside each other never pause one another).
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Pause { LoadPinned, RebuildBeforeMove }
+#[cfg(test)]
+type PauseHook = (std::path::PathBuf, Pause, Arc<dyn Fn() + Send + Sync>);
+#[cfg(test)]
+pub(super) static PAUSES: Mutex<Vec<PauseHook>> = Mutex::new(Vec::new());
+/// Runs the hook a test set for this store and point, if any.
+#[cfg(test)]
+pub(super) fn pause(dir: &Path, at: Pause) {
+    let hook = PAUSES.lock().unwrap().iter().find(|(d, p, _)| d == dir && *p == at).map(|(_, _, f)| Arc::clone(f));
+    if let Some(hook) = hook { hook() }
 }
 
 impl super::Store {
@@ -255,6 +271,8 @@ impl super::Store {
         let staging = self.dir.join(format!("views-staging-{generation}"));
         let _ = std::fs::remove_dir_all(&staging);
         self.build_views_for(&base_dir, &staging, &snapshot.immutable_base());
+        #[cfg(test)]
+        pause(&self.dir, Pause::RebuildBeforeMove);
         let mut epoch = self.views.pin_epoch();
         let moved = staging.exists().then(|| self.with_generation(generation, |dir| -> io::Result<()> {
             let views = dir.join(format!("base-{generation}")).join("views");

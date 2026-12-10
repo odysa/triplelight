@@ -492,9 +492,9 @@ fn a_cached_block_is_charged_its_requested_heap() {
         let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, MemoryManager::new(1 << 30))).unwrap();
         assert!(index.entries.len() > 1, "{name}: several blocks");
         for block in 0..index.entries.len() {
-            let bytes = index.read_verified(block, None).unwrap();
+            // Reading, checking and decoding free their temporaries before returning: what stays is the block.
             let before = requested::net();
-            let (rows, charge) = index.rows_of(block, &bytes).unwrap();
+            let (rows, charge) = index.read_block_untimed(block, None).unwrap();
             let cached = Arc::new(rows);
             let real = (requested::net() - before) as f64;
             let ratio = charge as f64 / real;

@@ -184,6 +184,8 @@ impl Overlay {
     pub fn join_block_budget(&self, path: &Path) -> Option<std::io::Result<crate::disk_index::DiskIndex<3>>> {
         self.join.as_ref().map(|join| join(path))
     }
+    /// The base's block-budget join itself (a disk base only), for opening a file later, once it has been checked.
+    pub(crate) fn block_budget_join(&self) -> Option<BlockBudgetJoin> { self.join.clone() }
     /// A fresh snapshot of an opened base.
     fn from_opened(opened: OpenedBase) -> Overlay {
         Overlay { join: opened.join, ..Overlay::from_dataset_base(opened.snapshot, opened.named) }

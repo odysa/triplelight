@@ -229,8 +229,25 @@ pub struct RangeView {
 }
 
 impl RangeView {
-    /// What the view was built from and for: its definition, regime, dataset, declared predicates and sizes.
-    pub fn manifest(&self) -> &RangeViewManifest { &self.manifest }
+    /// Whether the view was built for `definition` (its SHA-256) under the regime a query serves (simple entailment,
+    /// the default graph); `Err` is the refusal reason.
+    pub fn serves(&self, definition: &[u8; 32]) -> Result<(), &'static str> {
+        if &self.manifest.definition != definition { return Err("definition") }
+        if self.manifest.entailment != "simple" || self.manifest.dataset != "default" { return Err("regime_or_dataset") }
+        Ok(())
+    }
+    /// Whether the view declares exactly these predicates (as a set).
+    pub fn declares(&self, predicates: &[TermId]) -> bool {
+        let set = |p: &[TermId]| { let mut p = p.to_vec(); p.sort_unstable(); p.dedup(); p };
+        set(&self.manifest.predicates) == set(predicates)
+    }
+    /// The first declared predicate `touched` says a snapshot has written since the view's base, if any.
+    pub fn first_touched(&self, touched: impl Fn(TermId) -> bool) -> Option<TermId> {
+        self.manifest.predicates.iter().copied().find(|&p| touched(p))
+    }
+    /// The view's distinct keys, and the solutions they count.
+    pub fn rows(&self) -> u64 { self.manifest.rows }
+    pub fn solutions(&self) -> u64 { self.manifest.solutions }
     /// Opens the view in `dir` for `base`. Its blocks are cached in a budget of one index file's share of the cache
     /// (`cache_budget_mb / DEFAULT_SHARES`), charged to `memory`, so they count against the process limit and give
     /// way under its pressure like a base's index blocks.
@@ -299,7 +316,7 @@ impl super::Store {
     ) -> Result<Arc<LoadedRangeView>, super::views::ViewRefusal> {
         use super::views::ViewRefusal;
         let view = self.open_range_view(memory, snapshot, id)?;
-        if let Some(&predicate) = view.view.manifest.predicates.iter().find(|&&p| snapshot.touches_predicate(p)) {
+        if let Some(predicate) = view.view.first_touched(|p| snapshot.touches_predicate(p)) {
             return Err(ViewRefusal::Stale { predicate });
         }
         Ok(view)
@@ -314,7 +331,7 @@ impl super::Store {
         let pinned = self.views.pin_epoch();
         let epoch = *pinned;
         #[cfg(test)]
-        tests::EPOCH_PINNED_DURING_LOAD.with(|seen| seen.set(self.views.epoch_is_pinned()));
+        super::views::pause(&self.dir, super::views::Pause::LoadPinned);
         let mut loaded = self.range_views.0.lock().unwrap_or_else(|e| e.into_inner());
         loaded.retain(|(g, e, _), _| *g == generation && *e == epoch);
         if let Some(view) = loaded.get(&(generation, epoch, id.to_string())) { return Ok(Arc::clone(view)) }
@@ -329,8 +346,9 @@ impl super::Store {
         let resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes)
             .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
         // On a disk base the view joins the base's block budget; a base without one gives the view its own share.
-        let view = match snapshot.join_block_budget(&dir.join(INDEX_FILE)) {
-            Some(rows) => RangeView::open_with(&dir, &identity, |_| rows),
+        // The rows are opened only after the manifest has been checked, so a refused view never joins the budget.
+        let view = match snapshot.block_budget_join() {
+            Some(join) => RangeView::open_with(&dir, &identity, |rows| join(rows)),
             None => RangeView::open(&dir, &identity, memory),
         }.map_err(ViewRefusal::Unavailable)?;
         let view = Arc::new(LoadedRangeView { view, _resident: resident });
@@ -344,10 +362,6 @@ fn bad(m: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, format
 #[cfg(test)]
 mod tests {
     use super::*;
-    thread_local! {
-        /// Whether the last range-view load on this thread ran with the view-build epoch pinned.
-        pub(super) static EPOCH_PINNED_DURING_LOAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
 
     fn scratch(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("rdf-rview-{name}-{}", std::process::id()));
@@ -502,12 +516,28 @@ mod tests {
         let view = RangeView::open(&dir.join("v"), &[9; 32], &memory()).unwrap();
         assert_eq!(sum(&view, 0, 10), [(2, 1)].into());
     }
-    /// A rebuild and a load exclude each other on the view-build epoch (#192 10ea9ace): a load holds it from reading
-    /// the epoch until it has cached what it read, so a load is never served after the rebuild that replaced its files.
+    /// The rows are opened only once the manifest has been checked: a view built for another base, or with a damaged
+    /// manifest, is refused without its rows file being opened (on a disk base, without joining the base's budget).
+    #[test]
+    fn a_refused_manifest_never_opens_the_rows() {
+        let dir = scratch("refused-rows");
+        build(&dir, &[(1, 2)], SORT);
+        let opened = std::cell::Cell::new(false);
+        let refused = RangeView::open_with(&dir.join("v"), &[8; 32], |rows| { opened.set(true); DiskIndex::<3>::open(rows) });
+        assert!(refused.err().unwrap().contains("another base"));
+        assert!(!opened.get(), "the rows were not opened for a refused manifest");
+        assert!(RangeView::open_with(&dir.join("v"), &[9; 32], |rows| { opened.set(true); DiskIndex::<3>::open(rows) }).is_ok());
+        assert!(opened.get(), "and are opened once the manifest matches");
+    }
+    /// A rebuild and a load exclude each other on the view-build epoch (#192 10ea9ace), with the two actually overlapping:
+    /// a load is paused after pinning the epoch, a rebuild is started and reaches the point just before it moves its
+    /// files, and it cannot pin the epoch until the load has cached what it read; the next load is then a fresh one.
     #[test]
     fn a_rebuild_is_never_served_a_load_from_before_it() {
+        use super::super::views::{base_identity, Pause, ViewBuilder, PAUSES};
         use super::super::{Change, Store, Triple};
-        use super::super::views::{base_identity, ViewBuilder};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Barrier;
         use triplelight_rdf::NamedNode;
         struct One;
         impl ViewBuilder for One {
@@ -518,21 +548,42 @@ mod tests {
                 b.finish(&views.join("v"), &header, 0).map(|_| ())
             }
         }
-        let dir = scratch("rebuild");
-        let store = Store::open_with(&dir.join("db"), None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        let dir = scratch("rebuild-race");
+        let db = dir.join("db");
+        let store = Arc::new(Store::open_with(&db, None, Box::new(crate::DiskBase { workers: 1 })).unwrap());
         let t = Triple::new(NamedNode::new("urn:s").unwrap(), NamedNode::new("urn:p").unwrap(), NamedNode::new("urn:o").unwrap());
         store.commit(&[(Change::Insert, t)]).unwrap();
         store.set_view_builder(Some(Arc::new(One)));
         store.compact().unwrap();
-        EPOCH_PINNED_DURING_LOAD.with(|seen| seen.set(false));
-        let first = store.load_range_view(&store.snapshot(), "v").unwrap();
-        assert!(EPOCH_PINNED_DURING_LOAD.with(std::cell::Cell::get), "the load ran with the epoch pinned");
-        assert!(!store.views.epoch_is_pinned(), "and released it when done");
-        assert!(Arc::ptr_eq(&first, &store.load_range_view(&store.snapshot(), "v").unwrap()), "a second load is the cached one");
-        store.build_views();
+        let (load_pinned, release_load) = (Arc::new(Barrier::new(2)), Arc::new(Barrier::new(2)));
+        let rebuild_at_move = Arc::new(Barrier::new(2));
+        let pinned_rebuilds = Arc::new(AtomicUsize::new(0));
+        {
+            let (a, b, c) = (Arc::clone(&load_pinned), Arc::clone(&release_load), Arc::clone(&rebuild_at_move));
+            let mut pauses = PAUSES.lock().unwrap();
+            pauses.push((db.clone(), Pause::LoadPinned, Arc::new(move || { a.wait(); b.wait(); })));
+            pauses.push((db.clone(), Pause::RebuildBeforeMove, Arc::new(move || { c.wait(); })));
+        }
+        let loader = { let store = Arc::clone(&store); std::thread::spawn(move || store.load_range_view(&store.snapshot(), "v").unwrap()) };
+        load_pinned.wait();
+        let rebuilder = { let (store, pinned) = (Arc::clone(&store), Arc::clone(&pinned_rebuilds)); std::thread::spawn(move || {
+            store.build_views();
+            pinned.fetch_add(1, Ordering::SeqCst);
+        }) };
+        rebuild_at_move.wait();
+        // The rebuild is at its move, the load holds the epoch: the rebuild cannot get past the pin meanwhile.
+        for _ in 0..50 {
+            assert!(!store.views.pin_epoch_try(), "the rebuild must not take the epoch while the load holds it");
+            std::thread::yield_now();
+        }
+        assert_eq!(pinned_rebuilds.load(Ordering::SeqCst), 0, "the rebuild waited");
+        release_load.wait();
+        let before = loader.join().unwrap();
+        rebuilder.join().unwrap();
+        PAUSES.lock().unwrap().retain(|(d, _, _)| d != &db);
         let after = store.load_range_view(&store.snapshot(), "v").unwrap();
-        assert!(!Arc::ptr_eq(&first, &after), "after a rebuild the view is loaded afresh, never the earlier load");
-        drop((first, after, store));
+        assert!(!Arc::ptr_eq(&before, &after), "after the rebuild the view is loaded afresh, never the earlier load");
+        drop((before, after, store));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -565,8 +616,8 @@ mod tests {
         store.compact().unwrap();
         let date = store.snapshot().lookup(&date_iri()).unwrap().unwrap();
         let fresh = store.load_range_view(&store.snapshot(), "v").unwrap();
-        assert_eq!(fresh.view.manifest.solutions, 1);
-        assert_eq!(fresh.view.manifest.predicates, [date], "the manifest names the predicate by the new base's ID");
+        assert_eq!(fresh.view.solutions(), 1);
+        assert!(fresh.view.declares(&[date]), "the manifest names the predicate by the new base's ID");
         store.commit(&[(Change::Insert, t("urn:other", "urn:y"))]).unwrap();
         assert!(store.load_range_view(&store.snapshot(), "v").is_ok(), "an unrelated write keeps the view");
         store.commit(&[(Change::Insert, t("urn:date", "urn:d2"))]).unwrap();

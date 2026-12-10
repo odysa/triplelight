@@ -180,7 +180,7 @@ mod tests {
         store.compact().unwrap();
         let snapshot = store.snapshot();
         let view = store.load_range_view(&snapshot, "by_day").unwrap();
-        assert_eq!((view.view.manifest.rows, view.view.manifest.solutions), (3, 4));
+        assert_eq!((view.view.rows(), view.view.solutions()), (3, 4));
         let id = |iri: &str| {
             use crate::storage::Dictionary;
             snapshot.lookup(&crate::rdf::Term::from(NamedNode::new(iri).unwrap())).unwrap().unwrap()
@@ -218,11 +218,7 @@ mod tests {
         let (date, product) = (id("urn:date"), id("urn:for"));
         assert_ne!(date, first, "the second compaction renumbered the declared predicate");
         let view = store.load_range_view(&store.snapshot(), "by_day").unwrap();
-        let mut declared = view.view.manifest().predicates.clone();
-        declared.sort();
-        let mut expected = vec![date, product];
-        expected.sort();
-        assert_eq!(declared, expected, "declared by the new base's IDs");
+        assert!(view.view.declares(&[date, product]), "declared by the new base's IDs");
         store.commit(&[(Change::Insert, t("urn:a0", "urn:a1", "urn:a3"))]).unwrap();
         assert!(store.load_range_view(&store.snapshot(), "by_day").is_ok(), "an unrelated write keeps the view");
         store.commit(&[(Change::Insert, t("urn:r2", "urn:date", "urn:d2"))]).unwrap();

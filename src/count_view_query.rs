@@ -51,12 +51,8 @@ impl RangeCountProvider for RangeCountServing<'_> {
             Err(ViewRefusal::MemoryBudget { .. }) => { self.refusal(id, "memory_budget"); return None },
             Err(ViewRefusal::Unavailable(_)) => { self.refusal(id, "unavailable_or_corrupt"); return None },
         };
-        let manifest = loaded.view.manifest();
         let hash: [u8; 32] = Sha256::digest(definition.definition_bytes()).into();
-        if manifest.definition != hash { self.refusal(id, "definition"); return None }
-        if manifest.entailment != "simple" || manifest.dataset != "default" {
-            self.refusal(id, "regime_or_dataset"); return None;
-        }
+        if let Err(reason) = loaded.view.serves(&hash) { self.refusal(id, reason); return None }
         let mut expected = Vec::with_capacity(definition.predicates().len());
         for iri in definition.predicates() {
             let Ok(node) = NamedNode::new(iri.as_str()) else { self.refusal(id, "predicate"); return None };
@@ -65,12 +61,7 @@ impl RangeCountProvider for RangeCountServing<'_> {
             };
             expected.push(predicate);
         }
-        expected.sort_unstable();
-        expected.dedup();
-        let mut stored = manifest.predicates.clone();
-        stored.sort_unstable();
-        stored.dedup();
-        if stored != expected { self.refusal(id, "predicate_manifest"); return None }
+        if !loaded.view.declares(&expected) { self.refusal(id, "predicate_manifest"); return None }
         let Ok(range_iri) = NamedNode::new(matched.range_predicate.as_str()) else {
             self.refusal(id, "predicate"); return None;
         };
