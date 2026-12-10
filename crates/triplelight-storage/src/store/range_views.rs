@@ -572,15 +572,17 @@ mod tests {
         }) };
         rebuild_at_move.wait();
         // The rebuild is at its move, the load holds the epoch: the rebuild cannot get past the pin meanwhile.
-        for _ in 0..50 {
-            assert!(!store.views.pin_epoch_try(), "the rebuild must not take the epoch while the load holds it");
-            std::thread::yield_now();
-        }
-        assert_eq!(pinned_rebuilds.load(Ordering::SeqCst), 0, "the rebuild waited");
+        // Observe first and assert only after both threads are released and joined, so a failure cannot hang them.
+        let epoch_free = (0..50).any(|_| { let free = store.views.pin_epoch_try(); std::thread::yield_now(); free });
+        let rebuilds_meanwhile = pinned_rebuilds.load(Ordering::SeqCst);
         release_load.wait();
-        let before = loader.join().unwrap();
-        rebuilder.join().unwrap();
+        let before = loader.join();
+        let rebuilt = rebuilder.join();
         PAUSES.lock().unwrap().retain(|(d, _, _)| d != &db);
+        assert!(!epoch_free, "the rebuild must not take the epoch while the load holds it");
+        assert_eq!(rebuilds_meanwhile, 0, "the rebuild waited");
+        let before = before.unwrap();
+        rebuilt.unwrap();
         let after = store.load_range_view(&store.snapshot(), "v").unwrap();
         assert!(!Arc::ptr_eq(&before, &after), "after the rebuild the view is loaded afresh, never the earlier load");
         drop((before, after, store));
