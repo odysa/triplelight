@@ -1084,7 +1084,7 @@ fn snapshots_join_their_disk_base_block_budget() {
     store.compact().unwrap();
     assert_eq!(joined(&store.snapshot()).len(), 600, "and to the new base's");
     drop(store);
-    assert_eq!(before.block_slice(0, 600).unwrap()[599][0], TermId(600), "the old budget outlives its base for the view");
+    assert_eq!(before.get(599).unwrap()[0], TermId(600), "the old budget outlives its base for the view");
     drop(before);
     assert!(Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([]))).join_block_budget(&rows).is_none());
     std::fs::remove_file(&rows).unwrap();
@@ -1109,10 +1109,12 @@ fn a_view_stays_in_the_old_base_budget_across_a_swap() {
     let old = DiskSnapshot::open(dir.join("old")).unwrap();
     let new = DiskSnapshot::open(dir.join("new")).unwrap();
     let (old_budget, new_budget) = (std::sync::Arc::clone(&old.block_budget.0), std::sync::Arc::clone(&new.block_budget.0));
-    let (old_baseline, new_baseline) = (old_budget.used(), new_budget.used());
-    let view = (old.block_budget_join())(&rows).unwrap();
+    // The swap's order: a query still holds the old base's join when the compaction drops that base.
+    let join = old.block_budget_join();
     drop(old);
-    assert_eq!(view.block_slice(0, 2000).unwrap()[1999][0], TermId(2000), "the view reads after its base is gone");
+    let (old_baseline, new_baseline) = (old_budget.used(), new_budget.used());
+    let view = join(&rows).unwrap();
+    for i in (0..2000).step_by(256) { assert_eq!(view.get(i).unwrap()[0], TermId(i + 1), "the view reads after its base is gone") }
     assert!(old_budget.used() > old_baseline, "its blocks are charged to the old budget: {} of {old_baseline}", old_budget.used());
     assert_eq!(new_budget.used(), new_baseline, "and not to the new one");
     drop(view);
