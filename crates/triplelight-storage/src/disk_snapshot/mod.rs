@@ -335,7 +335,7 @@ impl DiskSnapshot {
         let mut hold = self.memory.hold_resident(trailer.len as usize);
         let payload = stats_file::read(&self.dir, Some(trailer), core, cap)?;
         hold.shrink(hold.bytes().saturating_sub(payload.len()));
-        Some(PersistedStats { payload, hold })
+        Some(PersistedStats { payload, hold, extra: None, memory: std::sync::Arc::clone(&self.memory), cap })
     }
     /// `open` from the manifest file `name` (the build opens a staged base from `STAGED_MANIFEST` this way).
     fn open_manifest(dir: &Path, name: &str) -> io::Result<Self> { Self::open_in(dir, name, crate::process_memory()) }
@@ -558,7 +558,34 @@ fn stats_cap(limit: usize) -> u64 { ((limit / 8) as u64).min(stats_file::MAX_FIL
 /// memory budget (`Pool::Resident`) until `hold` drops.
 pub struct PersistedStats {
     pub payload: Vec<u8>,
-    pub hold: crate::memory_manager::Reservation,
+    /// The payload's bytes, then (after `hold_decoded`) up to the decoded statistics' bytes.
+    hold: crate::memory_manager::Reservation,
+    /// Decoded bytes beyond the payload's (`hold_decoded`); `hold_resident` because a grow could fail on a full budget.
+    extra: Option<crate::memory_manager::Reservation>,
+    /// The budget both holds are in.
+    memory: std::sync::Arc<crate::memory_manager::MemoryManager>,
+    /// The cap the payload was read under (`stats_cap`); the decoded statistics must fit it too (Kaiming b09204e2).
+    cap: u64,
+}
+impl PersistedStats {
+    /// Bytes held in the budget for these statistics now.
+    pub fn held(&self) -> usize { self.hold.bytes() + self.extra.as_ref().map_or(0, |e| e.bytes()) }
+    /// Holds exactly the decoded statistics' `heap_bytes` once the loader has decoded them. Returns false, changing
+    /// nothing, when they pass the cap the payload was read under (limit/8 of the budget): the loader then drops the
+    /// decoded statistics and this value (releasing every hold), logs once and computes the statistics, as for an
+    /// oversized file. Keep this value for as long as the decoded statistics live.
+    #[must_use]
+    pub fn hold_decoded(&mut self, heap_bytes: usize) -> bool {
+        if heap_bytes as u64 > self.cap { return false }
+        self.extra = None;
+        let held = self.hold.bytes();
+        if heap_bytes > held {
+            self.extra = Some(self.memory.hold_resident(heap_bytes - held));
+        } else {
+            self.hold.shrink(held - heap_bytes);
+        }
+        true
+    }
 }
 impl DiskSnapshot {
     /// The memory budget (L3) this base's index caches charge: a scan takes its read-ahead buffers from it with
@@ -1526,10 +1553,22 @@ mod tests {
         let before = base.memory().used(crate::memory_manager::Pool::Resident);
         let stats = base.persisted_stats().unwrap();
         assert_eq!(stats.payload, b"rows=50");
-        assert_eq!(stats.hold.bytes(), stats.payload.len(), "the hold is the payload's bytes");
+        assert_eq!(stats.held(), stats.payload.len(), "the hold is the payload's bytes");
         assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before + stats.payload.len());
+        let mut stats = stats;
+        // Decoded statistics larger than the payload: held exactly, within the cap.
+        assert!(stats.hold_decoded(1000));
+        assert_eq!((stats.held(), base.memory().used(crate::memory_manager::Pool::Resident)), (1000, before + 1000));
+        // Smaller: the hold shrinks to them.
+        assert!(stats.hold_decoded(3));
+        assert_eq!((stats.held(), base.memory().used(crate::memory_manager::Pool::Resident)), (3, before + 3));
+        // Over limit/8 of the budget: refused, nothing changes; dropping releases every hold.
+        let cap = stats_cap(base.memory().limit()) as usize;
+        assert!(!stats.hold_decoded(cap + 1));
+        assert_eq!(stats.held(), 3);
+        assert!(stats.hold_decoded(cap), "exactly the cap fits");
         drop(stats);
-        assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before, "released with the hold");
+        assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before, "released with the holds");
         // Over limit/8 of the budget: not read, nothing held, the caller recomputes.
         let small = crate::memory_manager::MemoryManager::new(8 * 8);
         let capped = DiskSnapshot::open_with_memory(&with, std::sync::Arc::clone(&small)).unwrap();
