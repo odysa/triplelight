@@ -168,18 +168,26 @@ fn a_late_member_shares_the_budget_and_gives_its_bytes_back_when_dropped() {
     std::fs::create_dir_all(&dir).unwrap();
     let block = BlockCache::<3>::BLOCK_BYTES;
     let memory = crate::memory_manager::MemoryManager::new((1024 * block) as usize);
-    let budget = SharedBlockBudget::in_memory(32 * block, Arc::clone(&memory));
+    // Searchable files cache blocks encoded (two tiers), far below `block` each, so the budget is sized from what
+    // the base's 48 blocks really take: a third of it, so the base alone overfills it.
+    let probe = SharedBlockBudget::in_memory(1024 * block, Arc::clone(&memory));
+    let sizing = searchable_in_budget(&dir, "probe", 48, &probe, 0);
+    for b in 0..48 { sizing.block_shared(b).unwrap(); }
+    let cap = (sizing.cache.used() / 3).max(1);
+    drop(sizing);
+    drop(probe);
+    let budget = SharedBlockBudget::in_memory(cap, Arc::clone(&memory));
     let base = searchable_in_budget(&dir, "spo", 48, &budget, 0);
     budget.seal();
     for b in 0..48 { base.block_shared(b).unwrap(); }
     let base_used = base.cache.used();
-    assert!(base_used > 0 && budget.used() <= 32 * block + block, "the base fills the budget");
+    assert!(base_used > 0 && budget.used() + block >= cap && budget.used() <= cap + block, "the base fills the budget: {} of {cap}", budget.used());
     let view = searchable_in_budget(&dir, "view", 48, &budget, 0);
     assert_eq!(budget.late_count.load(Ordering::Relaxed), 1, "joined after seal");
     for b in 0..48 { assert_eq!(view.block_shared(b).unwrap()[0][0], TermId(b * BLOCK_ROWS + 1)); }
     assert!(view.cache.used() > 0, "the view caches blocks");
     assert!(base.cache.used() < base_used, "room for the view came from the base through the global hand");
-    assert!(budget.used() <= 32 * block + 2 * block, "one budget for both: {}", budget.used());
+    assert!(budget.used() <= cap + 2 * block, "one budget for both: {} of {cap}", budget.used());
     let (budget_before, memory_before, decoded_before) = (budget.used(), memory.used(crate::memory_manager::Pool::Cache), budget.decoded.load(Ordering::Relaxed));
     let (view_used, view_decoded) = (view.cache.used(), (0..48).filter(|&b| view.cache.holds_decoded(b)).count() as u64 * block);
     drop(view);
