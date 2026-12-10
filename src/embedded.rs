@@ -171,7 +171,7 @@ impl Database {
         let (generation, snap) = store.generation_snapshot();
         let base_triples = snap.base_triples()?;
         let loaded = snap.persisted_base_stats()
-            .and_then(|persisted| Stats::decode(&persisted.payload, base_triples).ok().map(|stats| (stats, persisted.payload.len() as u64)))
+            .and_then(|persisted| Stats::decode(persisted.payload(), base_triples).ok().map(|stats| (stats, persisted.payload().len() as u64)))
             .or_else(|| store.with_generation(generation, |dir| stats_file::load(dir, generation, base_triples)).flatten());
         let Some(loaded) = loaded else { return Ok(false) };
         let (stats, bytes) = loaded;

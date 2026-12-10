@@ -205,7 +205,7 @@ impl Drop for Reservation {
 /// them. Defined here so it can cross the `Snapshot` trait with its hold.
 #[derive(Debug)]
 pub struct PersistedStats {
-    pub payload: Vec<u8>,
+    payload: Vec<u8>,
     /// The payload's bytes, then (after `hold_decoded`) up to the decoded statistics' bytes.
     hold: Reservation,
     /// Decoded bytes beyond the payload's; `hold_resident`, because a grow could fail on a full budget.
@@ -219,6 +219,8 @@ impl PersistedStats {
         debug_assert_eq!(hold.pool(), Pool::Resident);
         PersistedStats { payload, hold, extra: None, cap }
     }
+    /// The stats file's payload, as read from the base.
+    pub fn payload(&self) -> &[u8] { &self.payload }
     /// Bytes held in the budget for these statistics now.
     pub fn held(&self) -> usize { self.hold.bytes() + self.extra.as_ref().map_or(0, Reservation::bytes) }
     /// Holds exactly the decoded statistics' `heap_bytes` once the loader has decoded them. Returns false, changing

@@ -168,12 +168,13 @@ fn a_late_member_shares_the_budget_and_gives_its_bytes_back_when_dropped() {
     std::fs::create_dir_all(&dir).unwrap();
     let block = BlockCache::<3>::BLOCK_BYTES;
     let memory = crate::memory_manager::MemoryManager::new((1024 * block) as usize);
-    // Searchable files cache blocks encoded (two tiers), far below `block` each, so the budget is sized from what
-    // the base's 48 blocks really take: a third of it, so the base alone overfills it.
+    // Searchable files cache blocks encoded (two tiers), far below `block` each, plus a decoded copy on a miss
+    // while D is under its share of the budget. Size the budget at the 48 blocks' encoded bytes alone (a roomy
+    // probe's charge minus its decoded copies): with D's share on top, the base alone overfills it.
     let probe = SharedBlockBudget::in_memory(1024 * block, Arc::clone(&memory));
     let sizing = searchable_in_budget(&dir, "probe", 48, &probe, 0);
     for b in 0..48 { sizing.block_shared(b).unwrap(); }
-    let cap = (sizing.cache.used() / 3).max(1);
+    let cap = (sizing.cache.used() - probe.decoded_level().0).max(1);
     drop(sizing);
     drop(probe);
     let budget = SharedBlockBudget::in_memory(cap, Arc::clone(&memory));
@@ -188,12 +189,12 @@ fn a_late_member_shares_the_budget_and_gives_its_bytes_back_when_dropped() {
     assert!(view.cache.used() > 0, "the view caches blocks");
     assert!(base.cache.used() < base_used, "room for the view came from the base through the global hand");
     assert!(budget.used() <= cap + 2 * block, "one budget for both: {} of {cap}", budget.used());
-    let (budget_before, memory_before, decoded_before) = (budget.used(), memory.used(crate::memory_manager::Pool::Cache), budget.decoded.load(Ordering::Relaxed));
+    let (budget_before, memory_before, decoded_before) = (budget.used(), memory.used(crate::memory_manager::Pool::Cache), budget.decoded_level().0);
     let (view_used, view_decoded) = (view.cache.used(), (0..48).filter(|&b| view.cache.holds_decoded(b)).count() as u64 * block);
     drop(view);
     assert_eq!(budget.used(), budget_before - view_used, "the budget gets the view's bytes back");
     assert_eq!(memory.used(crate::memory_manager::Pool::Cache), memory_before - view_used as usize, "so does the memory manager");
-    assert_eq!(budget.decoded.load(Ordering::Relaxed), decoded_before - view_decoded, "and the D count");
+    assert_eq!(budget.decoded_level().0, decoded_before - view_decoded, "and the D count");
     // A dropped member is pruned on the next join, and the hand skips it until then.
     let again = searchable_in_budget(&dir, "view2", 4, &budget, 0);
     assert_eq!(budget.late_count.load(Ordering::Relaxed), 1);

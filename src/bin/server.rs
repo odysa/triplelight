@@ -433,7 +433,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let refresh = |stats: &std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>>, snap: &triplelight::store::Overlay| {
         if args.iter().any(|a| a == "--no-stats") { return }
         let st = snap.persisted_base_stats()
-            .and_then(|persisted| Stats::decode(&persisted.payload, snap.base_triples().ok()?).ok())
+            .and_then(|persisted| Stats::decode(persisted.payload(), snap.base_triples().ok()?).ok())
             .unwrap_or_else(|| Stats::from_scans(|| snap.scan_base_for_stats()).expect("statistics"));
         *stats.write().unwrap() = Some((snap.base_id(), std::sync::Arc::new(st)));
     };
@@ -721,7 +721,7 @@ fn serve_memory(args: &[String]) {
                 let t = Instant::now();
                 let loaded = snap.persisted_stats().and_then(|persisted| {
                     let count = snap.count(triplelight::model::Perm::Spo, &[]).ok()?;
-                    Stats::decode(&persisted.payload, count).ok()
+                    Stats::decode(persisted.payload(), count).ok()
                 });
                 let source = if loaded.is_some() { "persisted" } else { "scan" };
                 match loaded.map(Ok).unwrap_or_else(|| Stats::from_snapshot(snap)) {
