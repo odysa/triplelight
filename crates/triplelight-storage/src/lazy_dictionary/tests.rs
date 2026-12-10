@@ -288,11 +288,18 @@ fn a_reservation_takes_dictionary_blocks_back_down_to_the_floor() {
     let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
     // Size the budget so the whole dictionary just fits, then ask for most of it for an operator.
     let probe = MemoryManager::new(1 << 30);
-    let full = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, Arc::clone(&probe))).unwrap(); i.with_ids(&ids, &mut |_, _| {}).unwrap(); i.cache.held() };
+    let blocks = |i: &LazyIndex| i.cache.shards.iter().map(|s| s.lock().unwrap().keys.len()).sum::<usize>();
+    let (full, probe_blocks) = {
+        let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, Arc::clone(&probe))).unwrap();
+        i.with_ids(&ids, &mut |_, _| {}).unwrap();
+        assert_eq!(probe.total(), i.cache.held(), "the probe's manager holds only the dictionary");
+        (i.cache.held(), blocks(&i))
+    };
     let mm = MemoryManager::new(full);
     let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, Arc::clone(&mm))).unwrap();
     index.with_ids(&ids, &mut |_, _| {}).unwrap();
-    assert_eq!(index.cache.held(), full);
+    assert_eq!(index.cache.held(), full, "cached {} of {probe_blocks} blocks; manager total {}, free {}, cache pool {}",
+        blocks(&index), mm.total(), mm.free(), mm.used(Pool::Cache));
     let want = full / 2;
     let r = mm.reserve(Pool::Operator, want).expect("the dictionary gives blocks back");
     assert!(index.cache.held() <= full - want, "held {} of {full}", index.cache.held());
