@@ -286,7 +286,10 @@ fn a_reservation_takes_dictionary_blocks_back_down_to_the_floor() {
     let path = dir.join("id");
     write_index(&path, Order::Id, entries.clone().into_iter().map(Ok)).unwrap();
     let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
-    // Size the budget so the whole dictionary just fits, then ask for most of it for an operator.
+    // Size the budget so the whole dictionary fits with two average blocks to spare, then ask for most of it for an
+    // operator. The slack keeps the fill independent of how admission sizes a block: a path that decides on an
+    // estimate before decoding (larger than the charged heap) must still admit the last block, so the fill does not
+    // hinge on one block landing exactly on the limit.
     let probe = MemoryManager::new(1 << 30);
     let blocks = |i: &LazyIndex| i.cache.shards.iter().map(|s| s.lock().unwrap().keys.len()).sum::<usize>();
     let (full, probe_blocks) = {
@@ -295,20 +298,21 @@ fn a_reservation_takes_dictionary_blocks_back_down_to_the_floor() {
         assert_eq!(probe.total(), i.cache.held(), "the probe's manager holds only the dictionary");
         (i.cache.held(), blocks(&i))
     };
-    let mm = MemoryManager::new(full);
+    let limit = full + 2 * full / probe_blocks;
+    let mm = MemoryManager::new(limit);
     let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, Arc::clone(&mm))).unwrap();
     index.with_ids(&ids, &mut |_, _| {}).unwrap();
     assert_eq!(index.cache.held(), full, "cached {} of {probe_blocks} blocks; manager total {}, free {}, cache pool {}",
         blocks(&index), mm.total(), mm.free(), mm.used(Pool::Cache));
-    let want = full / 2;
+    let want = limit - full / 2;
     let r = mm.reserve(Pool::Operator, want).expect("the dictionary gives blocks back");
-    assert!(index.cache.held() <= full - want, "held {} of {full}", index.cache.held());
+    assert!(index.cache.held() <= limit - want, "held {} of {full}", index.cache.held());
     assert_eq!(mm.used(Pool::Cache), index.cache.held(), "evicted bytes are uncharged");
     assert!(mm.total() <= mm.limit());
     // Past the floor (limit / 10) the cache keeps its blocks and the reservation spills instead (eviction frees
     // whole blocks, so it may end up to one block under the floor).
-    assert!(mm.reserve(Pool::Operator, full - want).is_err());
-    assert!(index.cache.held() * 20 >= full, "kept about its floor: {} of {full}", index.cache.held());
+    assert!(mm.reserve(Pool::Operator, limit - want).is_err());
+    assert!(index.cache.held() * 20 >= limit, "kept about its floor: {} of {limit}", index.cache.held());
     drop(r);
     std::fs::remove_dir_all(&dir).unwrap();
 }
