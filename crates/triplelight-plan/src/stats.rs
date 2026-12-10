@@ -181,6 +181,22 @@ pub struct Estimate {
     pub exact: bool,
 }
 
+// Reader::properties inserts ascending keys. A rightmost split leaves six
+// keys in the old leaf and five in the new one; seven further inserts split it.
+fn sorted_tree_bytes<K, V>(len: usize) -> usize {
+    if len == 0 { return 0 }
+    const B: usize = 6;
+    let leaf_size = 16 + (2 * B - 1) * (std::mem::size_of::<K>() + std::mem::size_of::<V>());
+    let inner_size = leaf_size + 2 * B * std::mem::size_of::<usize>();
+    let mut nodes = if len <= 2 * B - 1 { 1 } else { 2 + (len - 2 * B) / (B + 1) };
+    let mut bytes = nodes * leaf_size;
+    while nodes > 1 {
+        nodes = if nodes <= 2 * B { 1 } else { 2 + (nodes - (2 * B + 1)) / (B + 1) };
+        bytes += nodes * inner_size;
+    }
+    bytes
+}
+
 impl Stats {
     /// Retained heap of a decoded synopsis. B-trees are decoded by ascending
     /// insertion, so their rightmost splits leave six keys on the left and five
@@ -188,21 +204,8 @@ impl Stats {
     /// vectors and hash tables use their actual capacities. The independent
     /// allocation check on the pinned LUBM fixture must validate this estimate.
     fn decoded_heap_breakdown(&self) -> [usize; 4] {
-        fn tree<K, V>(len: usize) -> usize {
-            if len == 0 { return 0 }
-            const B: usize = 6;
-            let leaf_size = 16 + (2 * B - 1) * (std::mem::size_of::<K>() + std::mem::size_of::<V>());
-            let inner_size = leaf_size + 2 * B * std::mem::size_of::<usize>();
-            let mut nodes = if len <= 2 * B - 1 { 1 } else { 2 + (len - 2 * B) / (B + 1) };
-            let mut bytes = nodes * leaf_size;
-            while nodes > 1 {
-                nodes = if nodes <= 2 * B { 1 } else { 2 + (nodes - (2 * B + 1)) / (B + 1) };
-                bytes += nodes * inner_size;
-            }
-            bytes
-        }
         fn props(m: &BTreeMap<TermId, Property>) -> usize {
-            tree::<TermId, Property>(m.len()) + m.values().map(|p| tree::<TermId, u64>(p.frequencies.counts.len())).sum::<usize>()
+            sorted_tree_bytes::<TermId, Property>(m.len()) + m.values().map(|p| sorted_tree_bytes::<TermId, u64>(p.frequencies.counts.len())).sum::<usize>()
         }
         let sets = &*self.characteristic_sets;
         let lookup = &*self.cs_lookup;
@@ -215,7 +218,7 @@ impl Stats {
             + lookup.keys().map(|k| k.capacity() * std::mem::size_of::<TermId>()).sum::<usize>();
         let pred_bytes = arc + std::mem::size_of::<BTreeMap<TermId, Property>>() + props(&self.predicates);
         let pair_bytes = arc + std::mem::size_of::<BTreeMap<TermId, PredicatePairs>>()
-            + tree::<TermId, PredicatePairs>(pairs.len())
+            + sorted_tree_bytes::<TermId, PredicatePairs>(pairs.len())
             + pairs.values().map(|p| p.pairs.capacity() * std::mem::size_of::<(u32, u32, u64)>()).sum::<usize>();
         [set_bytes, lookup_bytes, pred_bytes, pair_bytes]
     }
@@ -1623,6 +1626,44 @@ mod persist_tests {
     }
     #[global_allocator]
     static ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
+
+    // Runs in ordinary CI through the actual decoder, so a change to its map
+    // construction or to the toolchain's B-tree splits is caught here.
+    #[test]
+    fn sorted_tree_charge_matches_allocator() {
+        fn requested_bytes<T>(decode: impl FnOnce() -> T) -> usize {
+            LIVE_BYTES.with(|bytes| bytes.set(0));
+            TRACK_THIS_THREAD.with(|track| track.set(true));
+            MEASURING.store(true, Ordering::Release);
+            let decoded = decode();
+            MEASURING.store(false, Ordering::Release);
+            TRACK_THIS_THREAD.with(|track| track.set(false));
+            let real = LIVE_BYTES.with(|bytes| bytes.get()) as usize;
+            drop(decoded);
+            real
+        }
+        let check = |kind: &str, n: usize, real: usize, estimated: usize| {
+            if real == 0 { assert_eq!(estimated, 0, "{kind} n={n}"); }
+            else { assert!(real.abs_diff(estimated) * 20 <= real, "{kind} n={n}: real={real} estimated={estimated}"); }
+        };
+        for n in [0, 1, 11, 12, 18, 19, 100, 1_000, 5_000] {
+            let mut writer = Writer(Vec::new());
+            writer.u64(n as u64);
+            for i in 0..n { writer.u64(i as u64); writer.property(&Property::default()); }
+            let wire = writer.0;
+            let real = requested_bytes(|| Reader { buf: &wire, at: 0, max_entries: n as u64 }.properties().unwrap());
+            check("property", n, real, sorted_tree_bytes::<TermId, Property>(n));
+        }
+        for n in [0, 1, 11, 12, 18, 19, HISTOGRAM_SIZE] {
+            let mut prop = Property::default();
+            for i in 0..n { prop.frequencies.counts.insert(TermId(i as u64), 1); }
+            let mut writer = Writer(Vec::new());
+            writer.property(&prop);
+            let wire = writer.0;
+            let real = requested_bytes(|| Reader { buf: &wire, at: 0, max_entries: n as u64 }.property().unwrap());
+            check("frequency", n, real, sorted_tree_bytes::<TermId, u64>(n));
+        }
+    }
 
     fn released<T>(value: T) -> usize {
         let before = LIVE_BYTES.with(|n| n.get());
