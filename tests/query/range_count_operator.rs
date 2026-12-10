@@ -166,5 +166,6 @@ fn q3_shape_two_windows_having_and_top_k_match_exactly() {
         sub("prev", "2008-03-29", "2008-04-26", "HAVING(COUNT(?review) > 0)"));
     let (normal, served, receipt) = f.run(&q);
     assert_eq!(receipt.matches("reviews:hit").count(), 2, "both subqueries hit: {receipt}");
-    assert_eq!(ordered(served), ordered(normal), "ordered top-k rows");
+    // p1 and p3 tie on ?ratio; the second key ?product orders them, so the top-k is fully defined (protocol rule 4).
+    assert_eq!(ordered(served), ordered(normal), "ordered top-k rows, ratio tie resolved by ?product");
 }
