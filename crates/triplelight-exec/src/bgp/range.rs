@@ -394,6 +394,32 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Some((lo, hi, literals))
     }
 
+    /// The ID-interval proof alone, for a declared range view (views v2): the half-open base-ID interval `[lo, hi)`
+    /// that holds every stored object of `<p>` able to satisfy `conjuncts`, all of which must be `xsd:date` bounds
+    /// on column `col`. It is a superset: the caller still evaluates the whole original FILTER once per distinct ID.
+    ///
+    /// Unlike `object_ranges` there is no `range_pushdown` switch, selectivity gate or `reorderable` check: those
+    /// decide whether a ranged *scan* pays off, not whether the interval is sound. Refused (`Err`) inside GRAPH /
+    /// FROM, for numeric or non-canonical bounds, for any conjunct that is not such a bound, when the date proof of
+    /// `<p>`'s objects fails, and when `<p>` has unordered (delta, scratch, inline) objects that no base-ID interval
+    /// can cover. No conjunct at all is the whole ID space. `lo >= hi` is a proven empty interval.
+    pub(crate) fn interval_proof(&self, p: TermId, col: usize, conjuncts: &[&Expression]) -> Result<(TermId, TermId), &'static str> {
+        if self.data.get().is_some() { return Err("graph_scope") }
+        let mut bounds = Vec::with_capacity(conjuncts.len());
+        for e in conjuncts {
+            match self.range_bound(e, false) {
+                Some((c, b)) if c == col => bounds.push(b),
+                _ => return Err("not_a_range_bound"),
+            }
+        }
+        if bounds.is_empty() { return Ok((TermId(0), TermId(u64::MAX))) }
+        if self.snap.seek(Perm::Pos, &[p], FIRST_UNORDERED).unwrap_or_else(|e| storage_failure(e)).is_some() {
+            return Err("unordered_objects");
+        }
+        let (lo, hi, _) = self.literal_interval(p, &bounds).ok_or("interval_unproven")?;
+        Ok((lo, hi))
+    }
+
     /// Binary-search the monotone, cached numeric IDs. The first query pays for the bounded proof; later bounds
     /// decode only O(log n) terms. A lower bound finds the first satisfying value; an upper bound finds the first
     /// value past the upper limit.

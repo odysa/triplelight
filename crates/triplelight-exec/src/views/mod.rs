@@ -1,5 +1,6 @@
 //! Graph views over the active RDF dataset, with optional query-time entailment.
 pub(crate) mod dataset;
+pub(crate) mod range_count;
 
 use crate::model::{TermId, id_tag};
 use crate::storage::{DatasetView, EntailmentProvider, Snapshot, StorageError};
