@@ -317,6 +317,32 @@ fn a_reservation_takes_dictionary_blocks_back_down_to_the_floor() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Records (does not bound) how the output path's admission estimate compares with the heap a cached block is charged:
+/// the estimate is made before decoding (`block_or_bytes`: bytes plus 136 per entry), the charge after (`rows_of`).
+/// An estimate above the charge leaves a cache filled by misses short of its limit. Run with `--nocapture`.
+#[test]
+fn the_output_admission_estimate_against_the_charge() {
+    let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-estimate-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let entries: Vec<(TermId, Term)> = (0..40_000).map(|i| (TermId(1 + i), NamedNode::new(format!("urn:t{i:05}")).unwrap().into())).collect();
+    let path = dir.join("id");
+    write_index(&path, Order::Id, entries.into_iter().map(Ok)).unwrap();
+    let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, crate::memory_manager::MemoryManager::new(1 << 30))).unwrap();
+    let mut ratios: Vec<f64> = (0..index.entries.len()).map(|block| {
+        let bytes = index.read_verified(block, None).unwrap();
+        // The same estimate `block_or_bytes` makes.
+        let count = term_block_codec::count(&index.format.entries(&bytes).unwrap().0).unwrap();
+        let estimate = bytes.len().saturating_add(count * (8 + 128));
+        let (_, charge) = index.rows_of(block, &bytes).unwrap();
+        estimate as f64 / charge as f64
+    }).collect();
+    ratios.sort_by(f64::total_cmp);
+    eprintln!("output admission estimate / charge over {} blocks: min {:.3}, median {:.3}, max {:.3}",
+        ratios.len(), ratios[0], ratios[ratios.len() / 2], ratios[ratios.len() - 1]);
+    assert!(ratios.iter().all(|r| r.is_finite() && *r > 0.0));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn dual_indexes_roundtrip_cross_blocks_and_report_corruption() {
     let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-{}", std::process::id()));
