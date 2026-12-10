@@ -320,12 +320,12 @@ impl DiskSnapshot {
     /// Checks the dictionary, index lengths and checksummed block directories. Data blocks are checked on cache miss.
     /// Files must remain immutable after opening; previously cached blocks are not re-read automatically.
     pub fn open(dir: impl AsRef<Path>) -> io::Result<Self> {
-        Self::open_in(dir.as_ref(), "MANIFEST", crate::process_memory())
+        Self::open_in(dir.as_ref(), "MANIFEST", crate::process_memory(), crate::disk_index::cache_budget_bytes())
     }
     /// `open` charging the given memory budget (L3) instead of a manager of its own, so a server can hand every
     /// store one shared manager. The base's resident directory bytes are held in it for the snapshot's whole life.
     pub fn open_with_memory(dir: impl AsRef<Path>, memory: std::sync::Arc<crate::memory_manager::MemoryManager>) -> io::Result<Self> {
-        Self::open_in(dir.as_ref(), "MANIFEST", memory)
+        Self::open_in(dir.as_ref(), "MANIFEST", memory, crate::disk_index::cache_budget_bytes())
     }
     /// The persisted planner statistics of an `RDFSNAP8` base (#192): the `stats` payload when the manifest's trailer
     /// names one, it fits the cap and every check holds (`stats_file::read`), else `None` and the caller computes them.
@@ -345,8 +345,12 @@ impl DiskSnapshot {
         Some(PersistedStats::new(payload, hold, cap))
     }
     /// `open` from the manifest file `name` (the build opens a staged base from `STAGED_MANIFEST` this way).
-    fn open_manifest(dir: &Path, name: &str) -> io::Result<Self> { Self::open_in(dir, name, crate::process_memory()) }
-    fn open_in(dir: &Path, name: &str, memory: std::sync::Arc<crate::memory_manager::MemoryManager>) -> io::Result<Self> {
+    fn open_manifest(dir: &Path, name: &str) -> io::Result<Self> {
+        Self::open_in(dir, name, crate::process_memory(), crate::disk_index::cache_budget_bytes())
+    }
+    /// Opens with `cache_bytes` as this base's cache budget. One split of it: the dictionary takes three of `shares`
+    /// shares and the index files take theirs, from the same bytes, so together they never exceed it.
+    fn open_in(dir: &Path, name: &str, memory: std::sync::Arc<crate::memory_manager::MemoryManager>, cache_bytes: usize) -> io::Result<Self> {
         let mut manifest = ManifestReader {
             input: BufReader::new(File::open(dir.join(name))?),
             hash: Sha256::new(),
@@ -433,14 +437,14 @@ impl DiskSnapshot {
         let manifest_sha = manifest.hash.finalize().into();
         let (dictionary, index_offset) = if version >= 4 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order, UNIFIED_FILE};
-            let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, DictionaryCache::with_shares(shares, std::sync::Arc::clone(&memory)))?;
+            let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, DictionaryCache::with_shares(cache_bytes, shares, std::sync::Arc::clone(&memory)))?;
             if unified.identity() != expected[0] {
                 return Err(bad("dictionary directory checksum mismatch"));
             }
             (DictionaryBackend::Unified(unified), 1)
         } else if version == 3 {
             use super::lazy_dictionary::{DictionaryCache, LazyIndex, Order};
-            let cache = DictionaryCache::with_shares(crate::disk_index::DEFAULT_SHARES, std::sync::Arc::clone(&memory));
+            let cache = DictionaryCache::with_shares(cache_bytes, crate::disk_index::DEFAULT_SHARES, std::sync::Arc::clone(&memory));
             let by_term = LazyIndex::open_shared(&dir.join("dictionary.term"), Order::Term, std::sync::Arc::clone(&cache))?;
             let by_id = LazyIndex::open_shared(&dir.join("dictionary.id"), Order::Id, cache)?;
             if by_term.identity() != expected[0] || by_id.identity() != expected[1] {
@@ -458,7 +462,7 @@ impl DiskSnapshot {
         // With the six quad orders, every index takes a smaller share so the snapshot stays within its cache budget.
         // The index files share their shares as one byte budget (#105), each keeping half of its own as a floor.
         let index_files = order_count + if named_graphs { order_count } else { 0 };
-        let share = crate::disk_index::cache_budget_mb() as u64 * 1024 * 1024 / shares.max(1) as u64;
+        let share = cache_bytes as u64 / shares.max(1) as u64;
         let budget = crate::disk_index::SharedBlockBudget::in_memory(share * index_files as u64, std::sync::Arc::clone(&memory));
         let mut identities = expected[index_offset..].iter();
         for (i, name) in FILES[1..].iter().enumerate() {

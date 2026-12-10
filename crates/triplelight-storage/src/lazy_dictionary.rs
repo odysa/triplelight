@@ -266,12 +266,15 @@ pub(super) struct DictionaryCache {
     memory: Arc<crate::memory_manager::MemoryManager>,
 }
 impl DictionaryCache {
-    pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES, crate::process_memory()) }
-    /// The dictionary's three of `shares` budget shares (see `DiskIndex::open_with_share`), charged to `memory`.
-    /// It registers with `memory`, so a reservation that finds no free bytes can take dictionary blocks back.
-    pub(super) fn with_shares(shares: usize, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
+    pub(super) fn new() -> Arc<Self> {
+        Self::with_shares(super::disk_index::cache_budget_bytes(), super::disk_index::DEFAULT_SHARES, crate::process_memory())
+    }
+    /// The dictionary's three of `shares` shares of `cache_bytes` (the base's split, see `DiskSnapshot::open`), charged
+    /// to `memory`. It registers with `memory`, so a reservation that finds no free bytes can take dictionary blocks
+    /// back.
+    pub(super) fn with_shares(cache_bytes: usize, shares: usize, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
         let cache = Arc::new(Self {
-            shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
+            shard_budget: cache_bytes.saturating_mul(3) / shares.max(3) / 16,
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
             memory,
         });
@@ -1419,7 +1422,7 @@ mod tests {
         write_index(&path, Order::Id, entries.clone().into_iter().map(Ok)).unwrap();
         let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
         let mm = MemoryManager::new(1 << 30);
-        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(3, Arc::clone(&mm))).unwrap();
+        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, Arc::clone(&mm))).unwrap();
         index.with_ids(&ids, &mut |_, _| {}).unwrap();
         let held = |i: &LazyIndex| i.cache.held();
         assert!(held(&index) > 0);
@@ -1450,9 +1453,9 @@ mod tests {
         let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
         // Size the budget so the whole dictionary just fits, then ask for most of it for an operator.
         let probe = MemoryManager::new(1 << 30);
-        let full = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(3, Arc::clone(&probe))).unwrap(); i.with_ids(&ids, &mut |_, _| {}).unwrap(); i.cache.held() };
+        let full = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, Arc::clone(&probe))).unwrap(); i.with_ids(&ids, &mut |_, _| {}).unwrap(); i.cache.held() };
         let mm = MemoryManager::new(full);
-        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(3, Arc::clone(&mm))).unwrap();
+        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, Arc::clone(&mm))).unwrap();
         index.with_ids(&ids, &mut |_, _| {}).unwrap();
         assert_eq!(index.cache.held(), full);
         let want = full / 2;

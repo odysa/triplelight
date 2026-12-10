@@ -168,6 +168,8 @@ pub fn set_cache_budget_mb(value: usize) -> io::Result<()> {
     Ok(())
 }
 pub use crate::process_limit::physical_memory_bytes;
+/// `cache_budget_mb` in bytes: the one budget a base splits between its dictionary and its index files.
+pub fn cache_budget_bytes() -> usize { cache_budget_mb().saturating_mul(1024 * 1024) }
 pub(super) fn cache_budget_mb() -> usize {
     // The caches are a share of the process limit (L3): an explicit budget is capped at the limit, and the default is
     // a quarter of physical memory but at most half the limit.

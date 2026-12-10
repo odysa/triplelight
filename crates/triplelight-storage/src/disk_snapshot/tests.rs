@@ -440,7 +440,8 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     crate::external_build::from_dataset_keeping(&with, &source(), REQUIRED_ORDERS).unwrap();
     assert_eq!(&fs::read(with.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
     assert!(!with.join(STAGED_MANIFEST).exists(), "the staged manifest is removed");
-    let base = DiskSnapshot::open(&with).unwrap();
+    // Its own manager: the process budget is shared with every test running beside this one.
+    let base = DiskSnapshot::open_with_memory(&with, crate::memory_manager::MemoryManager::new(crate::disk_index::cache_budget_bytes())).unwrap();
     base.verify().unwrap();
     let before = base.memory().used(crate::memory_manager::Pool::Resident);
     let stats = base.persisted_stats().unwrap();
@@ -1132,5 +1133,88 @@ fn a_view_stays_in_the_old_base_budget_across_a_swap() {
     assert_eq!(old_budget.used(), old_baseline, "dropping the view gives its bytes back to the old budget");
     assert_eq!(new_budget.used(), new_baseline);
     drop(new);
+    fs::remove_dir_all(&dir).unwrap();
+}
+/// Reads every row of every kept order and resolves every term, so both the index and the dictionary caches fill.
+fn touch_everything(snap: &dyn Snapshot) {
+    for perm in Perm::ALL {
+        for batch in snap.scan(perm, &[]) {
+            let batch = batch.unwrap();
+            for col in &batch.cols { for &id in col.iter() { snap.resolve(id).unwrap(); } }
+        }
+    }
+}
+/// L3 step 2 on gen-7: two bases opened on one manager both charge it, the dictionary included (its blocks are
+/// cached only into what the manager has free), and each gives its bytes back when it drops.
+#[test]
+fn two_bases_draw_on_one_memory_budget_dictionary_included() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    let dir = std::env::temp_dir().join(format!("rdf-one-budget-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    for name in ["a", "b"] {
+        let triples: Vec<Triple> = (0..3000).map(|i| Triple::new(iri(&format!("{name}{i}")), iri("p"), Literal::new_simple_literal(format!("v{i}")))).collect();
+        let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
+    }
+    let memory = MemoryManager::new(crate::disk_index::cache_budget_bytes());
+    let a = DiskSnapshot::open_with_memory(dir.join("a"), std::sync::Arc::clone(&memory)).unwrap();
+    let resident_a = memory.used(Pool::Resident);
+    touch_everything(&a);
+    let cache_a = memory.used(Pool::Cache);
+    let (indexes_a, _, _) = &a.block_budget;
+    assert!(cache_a > indexes_a.used() as usize, "the dictionary's blocks are charged too: {cache_a} vs index {}", indexes_a.used());
+    let b = DiskSnapshot::open_with_memory(dir.join("b"), std::sync::Arc::clone(&memory)).unwrap();
+    touch_everything(&b);
+    assert!(memory.used(Pool::Cache) > cache_a && memory.used(Pool::Resident) > resident_a, "both bases charge the one budget");
+    assert!(memory.total() <= memory.limit());
+    let both = memory.used(Pool::Cache);
+    drop(a);
+    assert!(memory.used(Pool::Cache) + cache_a / 2 <= both, "a dropped base gives its cache bytes back: {} of {both}", memory.used(Pool::Cache));
+    drop(b);
+    assert_eq!((memory.used(Pool::Cache), memory.used(Pool::Resident)), (0, 0), "and nothing is left once both are gone");
+    fs::remove_dir_all(&dir).unwrap();
+}
+/// Kaiming's condition (#192 21ca420a): the first commit that shares one manager across compactions brings a
+/// store-level test. A store whose bases all open on one manager compacts several times, reading everything between
+/// compactions: the manager holds only the live base (it never grows by a base per compaction), and closing the store
+/// gives every byte back.
+#[cfg(unix)]
+#[test]
+fn compactions_on_one_memory_budget_hold_only_the_live_base() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    use crate::store::{BaseFormat, Change, Overlay, Store};
+    struct OneBudget(std::sync::Arc<MemoryManager>);
+    impl BaseFormat for OneBudget {
+        fn write(&self, dir: &Path, src: &dyn Snapshot) -> io::Result<()> { DiskBase { workers: 1 }.write(dir, src) }
+        fn import(&self, dir: &Path, ntriples: Option<&Path>) -> io::Result<()> { DiskBase { workers: 1 }.import(dir, ntriples) }
+        fn open(&self, dir: &Path) -> io::Result<std::sync::Arc<dyn Snapshot>> {
+            Ok(std::sync::Arc::new(DiskSnapshot::open_with_memory(dir, std::sync::Arc::clone(&self.0))?))
+        }
+        fn rewrite(&self, previous: &Path, dir: &Path, src: &Overlay, dataset: bool) -> io::Result<()> {
+            DiskBase { workers: 1 }.rewrite(previous, dir, src, dataset)
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("rdf-compact-one-budget-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let memory = MemoryManager::new(crate::disk_index::cache_budget_bytes());
+    let store = Store::open_with(&dir, None, Box::new(OneBudget(std::sync::Arc::clone(&memory)))).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let rows: Vec<(Change, Triple)> = (0..2000).map(|i| (Change::Insert, Triple::new(iri(&format!("s{i}")), iri("p"), Literal::new_simple_literal(format!("v{i}"))))).collect();
+    store.commit(&rows).unwrap();
+    let mut after_first = 0;
+    for round in 0..4 {
+        store.commit(&[(Change::Insert, Triple::new(iri(&format!("r{round}")), iri("p"), Literal::new_simple_literal("x")))]).unwrap();
+        store.compact().unwrap();
+        touch_everything(&*store.snapshot());
+        let held = memory.used(Pool::Cache) + memory.used(Pool::Resident);
+        if round == 0 { after_first = held } else {
+            // One extra triple per round: the live base barely grows, a leaked base would double the charge.
+            assert!(held < after_first + after_first / 4, "round {round}: {held} bytes held, {after_first} after the first compaction");
+        }
+    }
+    drop(store);
+    assert_eq!((memory.used(Pool::Cache), memory.used(Pool::Resident)), (0, 0), "a closed store holds nothing");
     fs::remove_dir_all(&dir).unwrap();
 }
