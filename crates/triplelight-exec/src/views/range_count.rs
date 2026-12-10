@@ -17,7 +17,7 @@
 //! chosen the surrounding order (the q1 dead-chain lesson: never replan around a removed subtree).
 use crate::id_hash::IdMap;
 use crate::model::TermId;
-use crate::rdf::Variable;
+use triplelight_rdf::Variable;
 use crate::sparql::{Expression, GraphPattern};
 use crate::storage::{Snapshot, StorageError};
 use crate::table::IdTable;
