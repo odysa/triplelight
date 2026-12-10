@@ -230,13 +230,12 @@ impl Stats {
     fn decode_persisted_with_preflight(mut persisted: triplelight_core::memory::PersistedStats, base_triples: u64, preflight: usize) -> Option<Self> {
         static WARN: std::sync::Once = std::sync::Once::new();
         let refuse = || WARN.call_once(|| eprintln!("warning: decoded persisted statistics exceed the Resident share; recomputing"));
-        if !persisted.hold_decoded(preflight) { refuse(); return None }
+        if !persisted.hold_for_decode(preflight) { refuse(); return None }
         let mut stats = Self::decode(persisted.payload(), base_triples).ok()?;
         if !persisted.hold_decoded(stats.decoded_heap_bytes()) {
             refuse();
             return None;
         }
-        persisted.discard_payload();
         stats.loaded_hold = Some(Arc::new(persisted));
         Some(stats)
     }
@@ -1701,6 +1700,9 @@ mod persist_tests {
         assert_eq!(mm.used(Pool::Resident), before);
         let loaded = Stats::decode_persisted(make(admission.max(charge) as u64, &mm), st.triple_count).unwrap();
         assert_eq!(loaded.triple_count, st.triple_count);
+        let held = loaded.loaded_hold.as_ref().unwrap();
+        assert!(held.payload().is_empty(), "encoded payload is freed after decode");
+        assert_eq!(held.held(), charge, "the Resident hold covers exactly the retained synopsis");
         assert_eq!(mm.used(Pool::Resident), before + charge);
         let clone = loaded.clone();
         drop(loaded);

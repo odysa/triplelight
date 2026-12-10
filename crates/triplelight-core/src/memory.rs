@@ -221,15 +221,24 @@ impl PersistedStats {
     }
     /// The stats file's payload, as read from the base.
     pub fn payload(&self) -> &[u8] { &self.payload }
-    /// Drop the encoded payload once its decoded form has been charged and retained elsewhere.
-    pub fn discard_payload(&mut self) { self.payload = Vec::new(); }
     /// Bytes held in the budget for these statistics now.
     pub fn held(&self) -> usize { self.hold.bytes() + self.extra.as_ref().map_or(0, Reservation::bytes) }
-    /// Holds exactly the decoded statistics' `heap_bytes` once the loader has decoded them. Returns false, changing
+    /// Reserve the peak decode footprint while retaining the encoded payload. The reservation always covers that
+    /// payload; a refusal leaves both payload and charge unchanged.
+    #[must_use]
+    pub fn hold_for_decode(&mut self, bytes: usize) -> bool {
+        bytes >= self.payload.len() && self.resize_hold(bytes)
+    }
+    /// Hold exactly the decoded statistics' `heap_bytes` and discard the encoded payload. Returns false, changing
     /// nothing, when they pass the cap the payload was read under: the loader then drops the decoded statistics and
     /// this value (releasing every hold), logs once and computes the statistics, as for an oversized file.
     #[must_use]
     pub fn hold_decoded(&mut self, heap_bytes: usize) -> bool {
+        if heap_bytes as u64 > self.cap { return false }
+        self.payload = Vec::new();
+        self.resize_hold(heap_bytes)
+    }
+    fn resize_hold(&mut self, heap_bytes: usize) -> bool {
         if heap_bytes as u64 > self.cap { return false }
         self.extra = None;
         let held = self.hold.bytes();

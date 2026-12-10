@@ -448,8 +448,13 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     assert_eq!(stats.held(), stats.payload().len(), "the hold is the payload's bytes");
     assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before + stats.payload().len());
     let mut stats = stats;
-    // Decoded statistics larger than the payload: held exactly, within the cap.
+    // The admission hold retains the encoded bytes until the decoded synopsis is ready.
+    assert!(stats.hold_for_decode(1000));
+    assert_eq!(stats.payload(), b"rows=50");
+    assert_eq!(stats.held(), 1000);
+    // Decoded statistics larger than the payload: held exactly, with encoded bytes released.
     assert!(stats.hold_decoded(1000));
+    assert!(stats.payload().is_empty());
     assert_eq!((stats.held(), base.memory().used(crate::memory_manager::Pool::Resident)), (1000, before + 1000));
     // Smaller: the hold shrinks to them.
     assert!(stats.hold_decoded(3));
