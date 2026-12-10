@@ -184,7 +184,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if let Some(tr) = tr { tr.finish("count-single", out.len()) }
         Some(out)
     }
-    fn count_literal(&self, n: u64) -> TermId {
+    pub(crate) fn count_literal(&self, n: u64) -> TermId {
         self.intern(&Literal::new_typed_literal(n.to_string(), triplelight_rdf::vocab::xsd::INTEGER).into())
     }
     fn count_groups(
