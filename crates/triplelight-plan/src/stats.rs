@@ -183,7 +183,8 @@ pub struct Estimate {
 
 impl Stats {
     /// Retained heap of a decoded synopsis. B-trees are decoded by ascending
-    /// insertion, so their node count follows the fixed B=6 split pattern;
+    /// insertion, so their rightmost splits leave six keys on the left and five
+    /// on the right: the next split takes seven more inserts (B=6);
     /// vectors and hash tables use their actual capacities. The independent
     /// allocation check on the pinned LUBM fixture must validate this estimate.
     fn decoded_heap_breakdown(&self) -> [usize; 4] {
@@ -192,10 +193,10 @@ impl Stats {
             const B: usize = 6;
             let leaf_size = 16 + (2 * B - 1) * (std::mem::size_of::<K>() + std::mem::size_of::<V>());
             let inner_size = leaf_size + 2 * B * std::mem::size_of::<usize>();
-            let mut nodes = if len <= 2 * B - 1 { 1 } else { 1 + (len - B) / B };
+            let mut nodes = if len <= 2 * B - 1 { 1 } else { 2 + (len - 2 * B) / (B + 1) };
             let mut bytes = nodes * leaf_size;
             while nodes > 1 {
-                nodes = if nodes <= 2 * B { 1 } else { 1 + (nodes - B - 1) / B };
+                nodes = if nodes <= 2 * B { 1 } else { 2 + (nodes - (2 * B + 1)) / (B + 1) };
                 bytes += nodes * inner_size;
             }
             bytes
