@@ -169,3 +169,65 @@ fn q3_shape_two_windows_having_and_top_k_match_exactly() {
     // p1 and p3 tie on ?ratio; the second key ?product orders them, so the top-k is fully defined (protocol rule 4).
     assert_eq!(ordered(served), ordered(normal), "ordered top-k rows, ratio tie resolved by ?product");
 }
+
+/// A real damaged view block, after the view's earlier blocks are valid: the operator must have read valid rows into
+/// its sums before the read fails, then refuse with `view_read_failed`, and the normal plan must answer the whole
+/// subquery with no partial group leaked (exact bag equality).
+#[test]
+fn a_damaged_block_after_valid_rows_refuses_and_keeps_answers() {
+    let dir = std::env::temp_dir().join(format!("tl-range-op-damaged-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open_with(&dir, None, Box::new(triplelight::storage::DiskBase { workers: 1 })).unwrap();
+    let mut registry = CountViewRegistry::default();
+    registry.register_range("reviews", DECL).unwrap();
+    let views = DeclaredViews::new(registry, false);
+    store.set_view_builder(Some(views.clone()));
+    // 336 dates x 15 products: about 5k (date, product) rows, so the view spans many blocks.
+    let mut changes = Vec::new();
+    let mut n = 0;
+    for month in 1..=12 {
+        for day in 1..=28 {
+            for product in 0..15 {
+                let r = format!("urn:r{n}");
+                n += 1;
+                changes.push((Change::Insert, triple(&r, "urn:reviewFor", iri(&format!("urn:p{product}")).into())));
+                changes.push((Change::Insert, triple(&r, "urn:date", date(&format!("2008-{month:02}-{day:02}")))));
+            }
+        }
+    }
+    store.commit(&changes).unwrap();
+    store.compact().unwrap();
+
+    // Damage the middle of the newest base's view rows; the manifest and directory still match, so the view opens.
+    let base = std::fs::read_dir(&dir).unwrap().filter_map(|e| {
+        let name = e.ok()?.file_name().into_string().ok()?;
+        name.strip_prefix("base-")?.parse::<u64>().ok()
+    }).max().expect("a compacted base");
+    let rows = dir.join(format!("base-{base}")).join("views").join("reviews").join("rows.idx");
+    let mut bytes = std::fs::read(&rows).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0x5a;
+    std::fs::write(&rows, &bytes).unwrap();
+
+    // The same interval the operator reads (every date literal) delivers valid rows before failing.
+    let snapshot = store.snapshot();
+    let loaded = store.load_range_view(&snapshot, "reviews").ok().expect("the damaged view still loads");
+    let mut delivered = 0usize;
+    let read = loaded.view.for_each_between(triplelight::model::TermId(0), triplelight::model::TermId(u64::MAX), |_, _, _| delivered += 1);
+    assert!(read.is_err() && delivered > 0, "valid rows precede the damaged block: {delivered}, {read:?}");
+    drop(loaded);
+
+    let query = grouped(&format!("FILTER(?date >= {} && ?date < {})", d("1900-01-01"), d("2100-01-01")));
+    let parsed = triplelight::sparql::parse_query(&query, None).unwrap();
+    let normal = bag(query_parsed_with(&snapshot, &parsed, &Options::default()).unwrap());
+    let provider = RangeCountServing::new(&store, &snapshot, views.registry(), Entailment::Simple, true);
+    let opts = Options { range_count_provider: Some(&provider as &dyn RangeCountProvider), ..Options::default() };
+    let served = bag(query_parsed_with(&snapshot, &parsed, &opts).unwrap());
+    let receipt = provider.receipt();
+    assert!(receipt.contains("reviews:refused:view_read_failed"), "{receipt}");
+    assert_eq!(normal.len(), 15, "one group per product");
+    assert_eq!(served, normal);
+    drop(provider);
+    drop(store);
+    let _ = std::fs::remove_dir_all(dir);
+}
