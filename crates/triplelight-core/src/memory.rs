@@ -221,6 +221,8 @@ impl PersistedStats {
     }
     /// The stats file's payload, as read from the base.
     pub fn payload(&self) -> &[u8] { &self.payload }
+    /// Drop the encoded payload once its decoded form has been charged and retained elsewhere.
+    pub fn discard_payload(&mut self) { self.payload = Vec::new(); }
     /// Bytes held in the budget for these statistics now.
     pub fn held(&self) -> usize { self.hold.bytes() + self.extra.as_ref().map_or(0, Reservation::bytes) }
     /// Holds exactly the decoded statistics' `heap_bytes` once the loader has decoded them. Returns false, changing

@@ -94,6 +94,8 @@ impl<S: Snapshot + ?Sized> Probe for Stateless<'_, S> {
 pub trait Snapshot: Dictionary + Send + Sync {
     /// True only for a raw immutable base's default graph, without an overlay.
     fn is_immutable_default_base(&self) -> bool { false }
+    /// Shared memory budget for charging a legacy statistics sidecar, when this is a disk base.
+    fn statistics_memory(&self) -> Option<std::sync::Arc<crate::memory::MemoryManager>> { None }
     /// Planner statistics carried by an immutable disk base, if their identity and checksums verify and they fit the
     /// base's cap, with their bytes held in its memory budget for as long as the returned value lives
     /// (`memory::PersistedStats`; the loader calls `hold_decoded` and keeps it beside the decoded statistics).

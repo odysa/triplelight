@@ -868,6 +868,7 @@ impl Snapshot for DiskSnapshot {
         crate::disk_index::read_blocks_parallel(&work, depth);
         work.len()
     }
+    fn statistics_memory(&self) -> Option<std::sync::Arc<crate::memory_manager::MemoryManager>> { Some(std::sync::Arc::clone(&self.memory)) }
     fn persisted_stats(&self) -> Option<PersistedStats> { DiskSnapshot::persisted_stats(self) }
     fn has_rdf12_terms(&self) -> bool { self.rdf12 }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> {

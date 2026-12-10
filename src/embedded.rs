@@ -171,8 +171,13 @@ impl Database {
         let (generation, snap) = store.generation_snapshot();
         let base_triples = snap.base_triples()?;
         let loaded = snap.persisted_base_stats()
-            .and_then(|persisted| Stats::decode(persisted.payload(), base_triples).ok().map(|stats| (stats, persisted.payload().len() as u64)))
-            .or_else(|| store.with_generation(generation, |dir| stats_file::load(dir, generation, base_triples)).flatten());
+            .and_then(|persisted| {
+                let bytes = persisted.payload().len() as u64;
+                Stats::decode_persisted(persisted, base_triples).map(|stats| (stats, bytes))
+            })
+            .or_else(|| store.with_generation(generation, |dir| {
+                stats_file::load(dir, generation, base_triples, snap.statistics_memory().as_ref())
+            }).flatten());
         let Some(loaded) = loaded else { return Ok(false) };
         let (stats, bytes) = loaded;
         let mut target = self.stats.write().unwrap();
@@ -774,6 +779,8 @@ mod memory_tests {
 /// is ignored (the caller rescans) and replaced by the next scan.
 mod stats_file {
     use super::Stats;
+    use triplelight_core::memory::{MemoryManager, PersistedStats};
+    use std::sync::Arc;
     use sha2::{Digest, Sha256};
     use std::io::Write;
     use std::path::{Path, PathBuf};
@@ -789,17 +796,30 @@ mod stats_file {
     }
 
     /// The statistics and the file size, or `None` if the file is missing, foreign, stale or malformed.
-    pub(super) fn load(dir: &Path, generation: u64, base_triples: u64) -> Option<(Stats, u64)> {
+    pub(super) fn load(dir: &Path, generation: u64, base_triples: u64, memory: Option<&Arc<MemoryManager>>) -> Option<(Stats, u64)> {
         let p = path(dir, generation);
-        if std::fs::metadata(&p).ok()?.len() > MAX_FILE { return None }
-        let buf = std::fs::read(&p).ok()?;
+        let cap = memory.map_or(MAX_FILE, |mm| ((mm.limit() / 8) as u64).min(MAX_FILE));
+        let size = std::fs::metadata(&p).ok()?.len();
+        if size > cap { return None }
+        let mut hold = memory.map(|mm| mm.hold_resident(size as usize));
+        let mut buf = std::fs::read(&p).ok()?;
+        if buf.len() as u64 > cap || buf.len() as u64 > size { return None }
+        if let Some(hold) = hold.as_mut() { hold.shrink(hold.bytes().saturating_sub(buf.len())); }
         if buf.len() < HEADER || &buf[..8] != MAGIC { return None }
         let field = |a: usize| u64::from_le_bytes(buf[a..a + 8].try_into().unwrap());
         if field(8) != generation || buf[16..48] != manifest_sha(dir, generation).ok()? { return None }
         let len = usize::try_from(field(48)).ok()?;
         let payload = buf.get(HEADER..)?;
         if payload.len() != len || buf[56..88] != Sha256::digest(payload)[..] { return None }
-        Some((Stats::decode(payload, base_triples).ok()?, buf.len() as u64))
+        let bytes = buf.len() as u64;
+        let payload = buf.split_off(HEADER);
+        let stats = if let Some(mut hold) = hold {
+            hold.shrink(HEADER);
+            Stats::decode_persisted(PersistedStats::new(payload, hold, cap), base_triples)?
+        } else {
+            Stats::decode(&payload, base_triples).ok()?
+        };
+        Some((stats, bytes))
     }
 
     /// Writes the file for `generation` (unique temp name, fsync, rename, fsync of the directory) and removes

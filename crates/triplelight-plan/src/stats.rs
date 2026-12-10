@@ -143,6 +143,9 @@ pub struct Stats {
     planning_domains: HashMap<TriplePattern, BTreeMap<u32, f64>>,
     /// Characteristic pairs by predicate (empty for statistics loaded from a `TLSTATS1` payload).
     char_pairs: Arc<BTreeMap<TermId, PredicatePairs>>,
+    /// Keeps the Resident charge for a decoded persisted payload alive for as
+    /// long as any query still holds this statistics object.
+    loaded_hold: Option<Arc<triplelight_core::memory::PersistedStats>>,
     /// Ablation switch: when set, `estimate_bgp` ignores `char_pairs` (the pre-pairs estimates, bit for bit).
     char_pairs_off: bool,
 }
@@ -179,6 +182,64 @@ pub struct Estimate {
 }
 
 impl Stats {
+    /// Retained heap of a decoded synopsis. B-trees are decoded by ascending
+    /// insertion, so their node count follows the fixed B=6 split pattern;
+    /// vectors and hash tables use their actual capacities. The independent
+    /// allocation check on the pinned LUBM fixture must validate this estimate.
+    fn decoded_heap_bytes(&self) -> usize {
+        fn tree<K, V>(len: usize) -> usize {
+            if len == 0 { return 0 }
+            const B: usize = 6;
+            let leaf_size = 16 + (2 * B - 1) * (std::mem::size_of::<K>() + std::mem::size_of::<V>());
+            let inner_size = leaf_size + 2 * B * std::mem::size_of::<usize>();
+            let mut nodes = if len <= 2 * B - 1 { 1 } else { 1 + (len - B) / B };
+            let mut bytes = nodes * leaf_size;
+            while nodes > 1 {
+                nodes = if nodes <= 2 * B { 1 } else { 1 + (nodes - B - 1) / B };
+                bytes += nodes * inner_size;
+            }
+            bytes
+        }
+        fn props(m: &BTreeMap<TermId, Property>) -> usize {
+            tree::<TermId, Property>(m.len()) + m.values().map(|p| tree::<TermId, u64>(p.frequencies.counts.len())).sum::<usize>()
+        }
+        let sets = &*self.characteristic_sets;
+        let lookup = &*self.cs_lookup;
+        let pairs = &*self.char_pairs;
+        let arc = 2 * std::mem::size_of::<usize>();
+        let set_bytes = arc + std::mem::size_of::<Vec<CharacteristicSet>>() + sets.capacity() * std::mem::size_of::<CharacteristicSet>()
+            + sets.iter().map(|cs| cs.predicates.capacity() * std::mem::size_of::<TermId>() + props(&cs.properties)).sum::<usize>();
+        let lookup_bytes = arc + std::mem::size_of::<HashMap<Vec<TermId>, usize>>()
+            + lookup.capacity() * (std::mem::size_of::<(Vec<TermId>, usize)>() + 1)
+            + lookup.keys().map(|k| k.capacity() * std::mem::size_of::<TermId>()).sum::<usize>();
+        let pred_bytes = arc + std::mem::size_of::<BTreeMap<TermId, Property>>() + props(&self.predicates);
+        let pair_bytes = arc + std::mem::size_of::<BTreeMap<TermId, PredicatePairs>>()
+            + tree::<TermId, PredicatePairs>(pairs.len())
+            + pairs.values().map(|p| p.pairs.capacity() * std::mem::size_of::<(u32, u32, u64)>()).sum::<usize>();
+        std::mem::size_of::<Self>() + set_bytes + lookup_bytes + pred_bytes + pair_bytes
+    }
+
+    /// Decode a verified base payload while retaining its Resident charge.
+    /// A conservative admission hold covers decoding allocations, then the
+    /// hold is resized to the decoded synopsis. Either refusal takes the scan path.
+    pub fn decode_persisted(persisted: triplelight_core::memory::PersistedStats, base_triples: u64) -> Option<Self> {
+        let preflight = persisted.payload().len().saturating_mul(16).saturating_add(std::mem::size_of::<Self>());
+        Self::decode_persisted_with_preflight(persisted, base_triples, preflight)
+    }
+
+    fn decode_persisted_with_preflight(mut persisted: triplelight_core::memory::PersistedStats, base_triples: u64, preflight: usize) -> Option<Self> {
+        static WARN: std::sync::Once = std::sync::Once::new();
+        let refuse = || WARN.call_once(|| eprintln!("warning: decoded persisted statistics exceed the Resident share; recomputing"));
+        if !persisted.hold_decoded(preflight) { refuse(); return None }
+        let mut stats = Self::decode(persisted.payload(), base_triples).ok()?;
+        if !persisted.hold_decoded(stats.decoded_heap_bytes()) {
+            refuse();
+            return None;
+        }
+        persisted.discard_payload();
+        stats.loaded_hold = Some(Arc::new(persisted));
+        Some(stats)
+    }
     /// Input must be lexicographically sorted SPO. Adjacent duplicate triples are ignored.
     /// The input is buffered: characteristic pairs need a second pass (see `from_snapshot`).
     pub fn from_spo(triples: impl IntoIterator<Item = [TermId; 3]>) -> Result<Self, StatsError> {
@@ -1516,6 +1577,76 @@ impl Stats {
 #[cfg(test)]
 mod persist_tests {
     use super::*;
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    // The LUBM fixture check counts requested allocator bytes still live after
+    // decode, independent of the container formula used for the Resident hold.
+    struct MeasuringAllocator;
+    static MEASURING: AtomicBool = AtomicBool::new(false);
+    thread_local! {
+        static TRACK_THIS_THREAD: Cell<bool> = const { Cell::new(false) };
+        static LIVE_BYTES: Cell<isize> = const { Cell::new(0) };
+    }
+    fn account(delta: isize) {
+        if MEASURING.load(Ordering::Relaxed) {
+            let _ = TRACK_THIS_THREAD.try_with(|track| {
+                if track.get() { let _ = LIVE_BYTES.try_with(|n| n.set(n.get() + delta)); }
+            });
+        }
+    }
+    unsafe impl GlobalAlloc for MeasuringAllocator {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc(layout) };
+            if !p.is_null() { account(layout.size() as isize) }
+            p
+        }
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc_zeroed(layout) };
+            if !p.is_null() { account(layout.size() as isize) }
+            p
+        }
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            account(-(layout.size() as isize));
+            unsafe { System.dealloc(ptr, layout) }
+        }
+        unsafe fn realloc(&self, ptr: *mut u8, old: Layout, new_size: usize) -> *mut u8 {
+            let p = unsafe { System.realloc(ptr, old, new_size) };
+            if !p.is_null() { account(new_size as isize - old.size() as isize) }
+            p
+        }
+    }
+    #[global_allocator]
+    static ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
+
+    /// Run explicitly in slot 1b with TRIPLELIGHT_LUBM1000_STATS_PAYLOAD set to
+    /// the pinned raw TLSTATS2 payload (not the TLSIDE01 wrapper).
+    #[test]
+    #[ignore]
+    fn measured_charge_lubm1000() {
+        let path = std::env::var("TRIPLELIGHT_LUBM1000_STATS_PAYLOAD").expect("pin the LUBM-1000 TLSTATS2 payload");
+        let hash_output = std::process::Command::new("shasum").args(["-a", "256", &path]).output().unwrap();
+        assert!(hash_output.status.success());
+        let hash_line = String::from_utf8(hash_output.stdout).unwrap();
+        let hash = hash_line.split_whitespace().next().unwrap();
+        assert_eq!(hash, "4fa004a5f4a4b71d74f3a33d49a10006ddc9f7c2dac49f98dc8ccd86fe2edca2");
+        let payload = std::fs::read(path).unwrap();
+        assert_eq!(payload.len(), 63_640);
+        assert!(payload.len() >= 16);
+        let triples = u64::from_le_bytes(payload[8..16].try_into().unwrap());
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        LIVE_BYTES.with(|n| n.set(0));
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let stats = Stats::decode(&payload, triples).unwrap();
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        let real = LIVE_BYTES.with(|n| n.get()) as usize + std::mem::size_of::<Stats>();
+        let charged = stats.decoded_heap_bytes();
+        println!("payload_sha256={hash} real_requested_bytes={real} charged_bytes={charged}");
+        assert!(real.abs_diff(charged) * 20 <= real, "real={real} charged={charged} ratio={:.4}", real as f64 / charged as f64);
+    }
     fn sample() -> Stats {
         let mut t: Vec<[TermId; 3]> = Vec::new();
         for s in 1..200u64 {
@@ -1548,6 +1679,34 @@ mod persist_tests {
     fn clone_shares_the_synopsis() {
         let st = sample();
         assert!(Arc::ptr_eq(&st.characteristic_sets, &st.clone().characteristic_sets));
+    }
+    #[test]
+    fn persisted_decode_declines_over_cap_and_releases_resident_hold() {
+        use triplelight_core::memory::{MemoryManager, Pool, PersistedStats};
+        let st = sample();
+        let payload = st.encode();
+        let charge = Stats::decode(&payload, st.triple_count).unwrap().decoded_heap_bytes();
+        let admission = payload.len().saturating_mul(16).saturating_add(std::mem::size_of::<Stats>());
+        let make = |cap: u64, mm: &Arc<MemoryManager>| {
+            let hold = mm.hold_resident(payload.len());
+            PersistedStats::new(payload.clone(), hold, cap)
+        };
+        let mm = MemoryManager::new(charge.saturating_mul(2));
+        let before = mm.used(Pool::Resident);
+        assert!(Stats::decode_persisted(make((admission - 1) as u64, &mm), st.triple_count).is_none());
+        assert_eq!(mm.used(Pool::Resident), before);
+        // A test-only smaller admission hold reaches the second refusal after decoding.
+        assert!(charge > payload.len(), "sample must have a decoded footprint above its payload");
+        assert!(Stats::decode_persisted_with_preflight(make((charge - 1) as u64, &mm), st.triple_count, payload.len()).is_none());
+        assert_eq!(mm.used(Pool::Resident), before);
+        let loaded = Stats::decode_persisted(make(admission.max(charge) as u64, &mm), st.triple_count).unwrap();
+        assert_eq!(loaded.triple_count, st.triple_count);
+        assert_eq!(mm.used(Pool::Resident), before + charge);
+        let clone = loaded.clone();
+        drop(loaded);
+        assert_eq!(mm.used(Pool::Resident), before + charge);
+        drop(clone);
+        assert_eq!(mm.used(Pool::Resident), before);
     }
     #[test]
     fn version_1_payload_decodes_without_pairs() {

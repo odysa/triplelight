@@ -176,6 +176,8 @@ impl Overlay {
     /// Verified planner statistics for this immutable base, if available, with their memory hold
     /// (`Snapshot::persisted_stats`).
     pub fn persisted_base_stats(&self) -> Option<triplelight_core::memory::PersistedStats> { self.base.persisted_stats() }
+    /// The base's shared budget, used to charge a legacy statistics sidecar before decoding it.
+    pub fn statistics_memory(&self) -> Option<Arc<triplelight_core::memory::MemoryManager>> { self.base.statistics_memory() }
     /// Identity of the base (stable across overlays sharing it).
     pub fn base_id(&self) -> usize { Arc::as_ptr(&self.base).cast::<()>() as usize }
     /// Opens `path` (a three-column index file) inside the base's block budget, if the base is a disk base.
