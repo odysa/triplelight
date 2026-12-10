@@ -55,6 +55,10 @@ pub(super) struct FixedSort<const W: usize> {
 impl<const W: usize> FixedSort<W> {
     /// `memory_bytes` bounds a run's records and the merge's read buffers (allocator overhead is additional). Scratch
     /// is a private directory under `parent`, removed on drop.
+    /// Runs written to scratch so far (tests use it to check that a small budget really spilled).
+    #[cfg(test)]
+    pub(crate) fn spilled_runs(&self) -> usize { self.runs.len() }
+
     pub(super) fn new(parent: &Path, memory_bytes: usize) -> io::Result<Self> {
         let capacity = memory_bytes / W;
         let fan_in = (memory_bytes / (BUF + W)).min(FAN_IN);

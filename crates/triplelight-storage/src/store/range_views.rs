@@ -346,6 +346,14 @@ mod tests {
         b.finish(&dir.join("v"), &header(&[TermId(3)]), 5).unwrap()
     }
 
+    /// As `build`, but checks that the solutions did not fit in one run, so the test covers the spill path.
+    fn build_spilling(dir: &Path, solutions: &[(u64, u64)]) -> RangeViewManifest {
+        let mut b = RangeViewBuilder::new(dir, SORT).unwrap();
+        for &(r, x) in solutions { b.push(TermId(r), TermId(x)).unwrap() }
+        assert!(b.sort.spilled_runs() >= 2, "the sort budget should force spilling");
+        b.finish(&dir.join("v"), &header(&[TermId(3)]), 5).unwrap()
+    }
+
     fn sum(view: &RangeView, lo: u64, hi: u64) -> std::collections::BTreeMap<u64, u64> {
         let mut by_x = std::collections::BTreeMap::new();
         view.for_each_between(TermId(lo), TermId(hi), |_, x, n| *by_x.entry(x.0).or_insert(0) += n).unwrap();
@@ -367,7 +375,7 @@ mod tests {
         let mut solutions = Vec::new();
         for i in 0..30000u64 { solutions.push((100 + (i * 7919) % 900 * 2, 1 + i % 37)) }
         solutions.extend([(500, 5), (500, 5), (500, 5)]);
-        let manifest = build(&dir, &solutions, SORT);
+        let manifest = build_spilling(&dir, &solutions);
         assert_eq!(manifest.solutions, solutions.len() as u64);
         let memory = memory();
         let view = RangeView::open(&dir.join("v"), &[9; 32], &memory).unwrap();
@@ -442,7 +450,7 @@ mod tests {
     fn a_damaged_block_fails_the_read_after_earlier_rows() {
         let dir = scratch("damaged");
         let solutions: Vec<(u64, u64)> = (0..30000u64).map(|i| (100 + i, 1 + i % 7)).collect();
-        build(&dir, &solutions, SORT);
+        build_spilling(&dir, &solutions);
         let index = dir.join("v").join(INDEX_FILE);
         let mut bytes = std::fs::read(&index).unwrap();
         let middle = bytes.len() / 2;
