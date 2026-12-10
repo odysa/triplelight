@@ -15,6 +15,10 @@ pub struct NamedNode {
 }
 
 impl NamedNode {
+    /// Heap bytes this node holds (its IRI buffer's capacity), for memory accounting.
+    #[inline]
+    pub fn heap_bytes(&self) -> usize { self.iri.capacity() }
+
     pub fn new(iri: impl Into<String>) -> Result<Self, IriParseError> {
         let iri = iri.into();
         Iri::validate(&iri)?;

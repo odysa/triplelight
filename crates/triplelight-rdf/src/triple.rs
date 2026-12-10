@@ -162,6 +162,23 @@ pub enum Term {
 }
 
 impl Term {
+    /// Heap bytes this term holds beyond its own size: string buffers, and a triple term's box and parts.
+    pub fn heap_bytes(&self) -> usize {
+        match self {
+            Self::NamedNode(node) => node.heap_bytes(),
+            Self::BlankNode(node) => node.heap_bytes(),
+            Self::Literal(literal) => literal.heap_bytes(),
+            #[cfg(feature = "rdf-12")]
+            Self::Triple(triple) => {
+                let subject = match &triple.subject {
+                    NamedOrBlankNode::NamedNode(node) => node.heap_bytes(),
+                    NamedOrBlankNode::BlankNode(node) => node.heap_bytes(),
+                };
+                std::mem::size_of::<Triple>() + subject + triple.predicate.heap_bytes() + triple.object.heap_bytes()
+            }
+        }
+    }
+
     #[inline]
     pub fn is_named_node(&self) -> bool {
         self.as_ref().is_named_node()

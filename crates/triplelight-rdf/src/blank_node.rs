@@ -15,6 +15,15 @@ enum BlankNodeContent {
 }
 
 impl BlankNode {
+    /// Heap bytes this node holds: a named identifier's buffer; a numeric one is stored inline.
+    #[inline]
+    pub fn heap_bytes(&self) -> usize {
+        match &self.0 {
+            BlankNodeContent::Named(id) => id.capacity(),
+            BlankNodeContent::Anonymous { .. } => 0,
+        }
+    }
+
     pub fn new(id: impl Into<String>) -> Result<Self, BlankNodeIdParseError> {
         let id = id.into();
         validate_blank_node_identifier(&id)?;

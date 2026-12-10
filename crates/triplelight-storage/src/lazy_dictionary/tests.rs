@@ -366,3 +366,79 @@ fn dual_indexes_roundtrip_cross_blocks_and_report_corruption() {
     drop(terms);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Counts the bytes this thread has requested and not yet freed, so a test can compare a charge with the heap it
+/// stands for. The storage crate's test binary has no other global allocator.
+mod requested {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+    thread_local! { static NET: Cell<isize> = const { Cell::new(0) }; }
+    pub struct Counting;
+    fn add(n: isize) { let _ = NET.try_with(|net| net.set(net.get() + n)); }
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 { add(layout.size() as isize); unsafe { System.alloc(layout) } }
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 { add(layout.size() as isize); unsafe { System.alloc_zeroed(layout) } }
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) { add(-(layout.size() as isize)); unsafe { System.dealloc(ptr, layout) } }
+        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+            add(new_size as isize - layout.size() as isize);
+            unsafe { System.realloc(ptr, layout, new_size) }
+        }
+    }
+    /// Bytes this thread holds now (requested less freed).
+    pub fn net() -> isize { NET.with(Cell::get) }
+}
+#[global_allocator]
+static COUNTING: requested::Counting = requested::Counting;
+
+/// The cache charge of a decoded block is the heap it holds, within 5% of the requested bytes: every term kind
+/// (long strings included) and dictionaries shaped like LUBM and like BSBM, every block of each.
+#[test]
+fn a_cached_block_is_charged_its_requested_heap() {
+    use crate::memory_manager::MemoryManager;
+    use triplelight_rdf::BlankNode;
+    let xsd = |t: &str| NamedNode::new(format!("http://www.w3.org/2001/XMLSchema#{t}")).unwrap();
+    let every_kind: Vec<Term> = (0..1500u64).map(|i| match i % 8 {
+        0 => NamedNode::new(format!("http://example.org/resource/{i}")).unwrap().into(),
+        1 => BlankNode::new(format!("b{i}x")).unwrap().into(),
+        2 => BlankNode::new_from_unique_id(u128::from(i)).into(),
+        3 => Literal::new_simple_literal(format!("plain {i}")).into(),
+        4 => Literal::new_typed_literal(i.to_string(), xsd("integer")).into(),
+        5 => Literal::new_typed_literal(format!("v{i}"), NamedNode::new("http://example.org/type").unwrap()).into(),
+        6 => Literal::new_language_tagged_literal(format!("bonjour {i}"), "fr-CA").unwrap().into(),
+        _ => Literal::new_simple_literal("long text ".repeat(50 + (i as usize % 400))).into(),
+    }).collect();
+    let lubm: Vec<Term> = (0..3000u64).map(|i| {
+        let (u, d) = (i / 600, i / 60 % 10);
+        match i % 3 {
+            0 => NamedNode::new(format!("http://www.Department{d}.University{u}.edu/GraduateStudent{i}")).unwrap().into(),
+            1 => Literal::new_simple_literal(format!("GraduateStudent{i}@Department{d}.University{u}.edu")).into(),
+            _ => Literal::new_simple_literal(format!("GraduateStudent{i}")).into(),
+        }
+    }).collect();
+    let bsbm: Vec<Term> = (0..3000u64).map(|i| match i % 4 {
+        0 => NamedNode::new(format!("http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/instances/dataFromProducer{}/Product{i}", i / 50)).unwrap().into(),
+        1 => Literal::new_language_tagged_literal(format!("review {i} ").repeat(20 + (i as usize % 120)), "en").unwrap().into(),
+        2 => Literal::new_typed_literal(format!("{}.{:02}", i * 7, i % 100), xsd("decimal")).into(),
+        _ => Literal::new_typed_literal(format!("2008-0{}-1{}T00:00:00", 1 + i % 9, i % 10), xsd("dateTime")).into(),
+    }).collect();
+    let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-heap-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, terms) in [("every-kind", every_kind), ("lubm", lubm), ("bsbm", bsbm)] {
+        let path = dir.join(name);
+        write_index(&path, Order::Id, terms.into_iter().enumerate().map(|(i, t)| Ok((TermId(i as u64 + 1), t)))).unwrap();
+        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, MemoryManager::new(1 << 30))).unwrap();
+        assert!(index.entries.len() > 1, "{name}: several blocks");
+        for block in 0..index.entries.len() {
+            let bytes = index.read_verified(block, None).unwrap();
+            let before = requested::net();
+            let (rows, charge) = index.rows_of(block, &bytes).unwrap();
+            let cached = Arc::new(rows);
+            let real = (requested::net() - before) as f64;
+            let ratio = charge as f64 / real;
+            assert!((0.95..=1.05).contains(&ratio), "{name} block {block}: charged {charge}, requested {real}, ratio {ratio:.4}");
+            drop(cached);
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+

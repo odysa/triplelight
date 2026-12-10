@@ -352,6 +352,13 @@ impl crate::memory_manager::Evictable for DictionaryCache {
     }
     fn held(&self) -> usize { DictionaryCache::held(self) }
 }
+/// The heap a decoded block holds once cached, in requested bytes: the row vector (its capacity), every term's
+/// string buffers, and the `Arc` it is shared through. Only what stays cached is counted; the encoded bytes and the
+/// order-check keys are dropped after decoding.
+fn block_heap_bytes(rows: &Vec<(TermId, Term)>) -> usize {
+    let arc_header = 2 * std::mem::size_of::<usize>() + std::mem::size_of::<Vec<(TermId, Term)>>();
+    arc_header + rows.capacity() * std::mem::size_of::<(TermId, Term)>() + rows.iter().map(|(_, term)| term.heap_bytes()).sum::<usize>()
+}
 impl Drop for DictionaryCache {
     fn drop(&mut self) { self.memory.uncharge_cache(self.held()) }
 }
@@ -609,10 +616,7 @@ impl LazyIndex {
         if matches!(self.order, Order::Unified) {
             self.check_unified_block(index, meta, &rows)?;
         }
-        let size = bytes
-            .len()
-            .saturating_add(keys.iter().map(Vec::len).sum::<usize>())
-            .saturating_add(rows.len() * 128);
+        let size = block_heap_bytes(&rows);
         Ok((rows, size))
     }
 
