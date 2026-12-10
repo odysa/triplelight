@@ -27,7 +27,7 @@ mod agg;
 mod bgp;
 /// Witness-count tables for declared aggregate views (built from the aggregation module).
 pub use agg::count_views;
-pub use views::range_count::RangeCountView;
+pub use views::range_count::{RangeCountCandidate, RangeCountProvider, RangeCountView};
 mod id_hash;
 mod join;
 mod limits;
@@ -150,6 +150,8 @@ pub fn query<S: Snapshot>(snap: &S, text: &str) -> Result<QueryResult, QueryErro
 
 #[derive(Clone, Copy)]
 pub struct Options<'a> {
+    /// Explicit, snapshot-scoped v2 grouped-count view route. None is the default.
+    pub range_count_provider: Option<&'a dyn RangeCountProvider>,
     /// Statistics built from this same snapshot: BGP join order then comes from the cost-based planner (task #3);
     /// without, from a greedy exact-count heuristic.
     pub stats: Option<&'a Stats>,
@@ -211,7 +213,7 @@ pub struct Options<'a> {
     /// The working-memory budget of this query (`MemoryBudget`); `None` is unbounded.
     pub memory_budget: Option<&'a MemoryBudget>,
 }
-impl Default for Options<'_> { fn default() -> Self { Options { stats: None, wcoj: true, raw_ids: false, general_group: false, fold_reverse_morsels: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
+impl Default for Options<'_> { fn default() -> Self { Options { range_count_provider: None, stats: None, wcoj: true, raw_ids: false, general_group: false, fold_reverse_morsels: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
 
 /// The entailment regime of a query's graph matching.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -372,6 +374,7 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
 }
 
 pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
+    range_count_provider: Option<&'a dyn RangeCountProvider>,
     /// Dictionary, and the active graph unless `data` overrides it.
     pub(crate) snap: &'a S,
     /// Active graph when it is not `snap`: a named graph inside GRAPH, or the FROM default graph. `None` keeps the
@@ -477,6 +480,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             range::reorderable_bgps(pattern, true, &nodes, &mut range_reorderable);
         }
         Self {
+            range_count_provider: opts.range_count_provider,
             snap,
             data: std::cell::Cell::new(views.default_graph()),
             row_order: std::cell::RefCell::new(RowOrder::Free),
@@ -678,11 +682,42 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 out
             }
             GraphPattern::Slice { inner, start, length } => self.eval_slice(inner, start, length, input),
-            GraphPattern::Group { inner, variables, aggregates } => self.eval_group(inner, variables, aggregates, input),
+            GraphPattern::Group { inner, variables, aggregates } => {
+                if let Some(rows) = self.try_range_count_group(p, &input) { rows }
+                else { self.eval_group(inner, variables, aggregates, input) }
+            }
             GraphPattern::Graph { name, inner } => self.eval_graph(name, inner, input),
             GraphPattern::Path { subject, path, object } => self.eval_path(subject, path, object, input),
             GraphPattern::Service { .. } => panic!("SERVICE is not supported"),
         }
+    }
+
+    /// A subquery Project evaluates its Group from the unbound unit. A group
+    /// with incoming bindings keeps the ordinary plan, because those bindings
+    /// would change the bag the view was built from.
+    fn try_range_count_group(&self, group: &GraphPattern, input: &IdTable) -> Option<IdTable> {
+        if !input.is_unbound_unit() { return None }
+        let provider = self.range_count_provider?;
+        let candidate = provider.resolve(group)?;
+        let count = candidate.counts.first()?;
+        let spec = views::range_count::RangeCount {
+            predicate: candidate.predicate,
+            r_col: self.var(&candidate.range),
+            x_col: self.var(&candidate.group),
+            count_col: self.var(count),
+            filter: &candidate.filter,
+        };
+        let (route, rows) = self.range_count(candidate.view.as_ref(), &spec);
+        provider.record(&candidate.id, route.receipt());
+        let mut rows = rows?;
+        for extra in candidate.counts.iter().skip(1) {
+            let col = self.var(extra);
+            for row in rows.iter_mut() {
+                let value = row[spec.count_col];
+                row[col] = value;
+            }
+        }
+        Some(rows)
     }
 
     fn eval_left_join(&self, left: &GraphPattern, right: &GraphPattern, expression: &Option<Expression>, input: IdTable) -> IdTable {

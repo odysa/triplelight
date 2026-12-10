@@ -17,7 +17,8 @@
 //! chosen the surrounding order (the q1 dead-chain lesson: never replan around a removed subtree).
 use crate::id_hash::IdMap;
 use crate::model::TermId;
-use crate::sparql::Expression;
+use crate::rdf::Variable;
+use crate::sparql::{Expression, GraphPattern};
 use crate::storage::{Snapshot, StorageError};
 use crate::table::IdTable;
 use crate::{Ctx, UNBOUND};
@@ -28,6 +29,27 @@ use crate::{Ctx, UNBOUND};
 /// Public so storage, which depends on this crate, can implement it for its view type.
 pub trait RangeCountView {
     fn range_between(&self, lo: TermId, hi: TermId, row: &mut dyn FnMut(TermId, TermId, u64)) -> Result<(), StorageError>;
+}
+
+/// A route selected against one grouped subtree and one query snapshot. The
+/// provider owns the loaded view; the expressions continue to borrow the
+/// original parsed query, so fallback executes that exact subtree.
+pub struct RangeCountCandidate<'q> {
+    pub id: String,
+    pub view: Box<dyn RangeCountView>,
+    pub predicate: TermId,
+    pub range: Variable,
+    pub group: Variable,
+    pub counts: Vec<Variable>,
+    pub filter: Vec<&'q Expression>,
+}
+
+/// Implemented above the executor, where the declaration registry and store
+/// are both available. `resolve` must check definition, base, overlay and
+/// regime before returning a view. `record` is the per-request route receipt.
+pub trait RangeCountProvider {
+    fn resolve<'q>(&self, group: &'q GraphPattern) -> Option<RangeCountCandidate<'q>>;
+    fn record(&self, id: &str, route: &str);
 }
 
 /// How one matched subquery was answered, recorded per request outside the latency window.
