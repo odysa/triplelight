@@ -1531,25 +1531,6 @@ mod dataset_wal_tests {
     }
     impl std::ops::Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
 
-    /// Views v2 (#192): every snapshot of a disk store can open a view's rows inside its base's block budget, after
-    /// a write and after a compaction (the new base's budget); a snapshot over a memory base has no budget to join.
-    #[cfg(unix)]
-    #[test]
-    fn snapshots_join_their_disk_base_block_budget() {
-        let dir = Dir::new("join");
-        let store = dir.open();
-        let rows = dir.0.with_extension("rows");
-        crate::disk_index::write_index(File::create(&rows).unwrap(), (1..=600u64).map(|i| [TermId(i), TermId(1), TermId(2)])).unwrap();
-        let joined = |o: &Overlay| o.join_block_budget(&rows).expect("a disk base has a budget to join").unwrap().len();
-        assert_eq!(joined(&store.snapshot()), 600);
-        store.commit_dataset(&[ins_default(t("a", "1"))]).unwrap();
-        assert_eq!(joined(&store.snapshot()), 600, "carried to the next snapshot");
-        store.compact().unwrap();
-        assert_eq!(joined(&store.snapshot()), 600, "and to the new base's");
-        assert!(Overlay::from_base(Arc::new(MemorySnapshot::from_triples([]))).join_block_budget(&rows).is_none());
-        std::fs::remove_file(&rows).unwrap();
-    }
-
     /// The default graph and every named graph, as sorted N-Triples strings keyed by graph IRI.
     pub(super) fn state(o: &Overlay) -> (Vec<String>, Vec<(String, Vec<String>)>) {
         fn rows(view: &dyn Snapshot) -> Vec<String> {

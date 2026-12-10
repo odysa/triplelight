@@ -1062,3 +1062,31 @@ fn a_disk_base_keeps_its_wide_tables_beside_it() {
     assert_eq!((loaded.table_count(), loaded.table_triples()), (built.table_count(), built.table_triples()));
     fs::remove_dir_all(&dir).unwrap();
 }
+/// Views v2 (#192): every snapshot of a disk store can open a view's rows inside its base's block budget, after a
+/// write and after a compaction (then in the new base's budget); a snapshot over a memory base has none to join. A
+/// view opened before a compaction keeps the old base's budget (the join holds only that budget), so it still reads
+/// after the swap and after the store is gone, and its bytes go back to that budget when it drops.
+#[cfg(unix)]
+#[test]
+fn snapshots_join_their_disk_base_block_budget() {
+    use crate::store::{Change, Overlay, Store};
+    let dir = std::env::temp_dir().join(format!("rdf-join-budget-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open_with(&dir, None, Box::new(DiskBase { workers: 1 })).unwrap();
+    let rows = dir.with_extension("rows");
+    write_index(File::create(&rows).unwrap(), (1..601usize).map(|i| [TermId(i as u64), TermId(1), TermId(2)])).unwrap();
+    let joined = |o: &Overlay| o.join_block_budget(&rows).expect("a disk base has a budget to join").unwrap();
+    let before = joined(&store.snapshot());
+    assert_eq!(before.len(), 600);
+    let t = Triple::new(NamedNode::new("http://ex/a").unwrap(), NamedNode::new("http://ex/p").unwrap(), Literal::new_simple_literal("1"));
+    store.commit(&[(Change::Insert, t)]).unwrap();
+    assert_eq!(joined(&store.snapshot()).len(), 600, "carried to the next snapshot");
+    store.compact().unwrap();
+    assert_eq!(joined(&store.snapshot()).len(), 600, "and to the new base's");
+    drop(store);
+    assert_eq!(before.block_slice(0, 600).unwrap()[599][0], TermId(600), "the old budget outlives its base for the view");
+    drop(before);
+    assert!(Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([]))).join_block_budget(&rows).is_none());
+    std::fs::remove_file(&rows).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}

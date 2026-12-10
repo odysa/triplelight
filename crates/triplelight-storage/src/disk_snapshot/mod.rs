@@ -463,7 +463,7 @@ impl DiskSnapshot {
         let mut identities = expected[index_offset..].iter();
         for (i, name) in FILES[1..].iter().enumerate() {
             if !kept(i) { indexes.push(None); continue }
-            let index = DiskIndex::<3>::open_in_budget(dir.join(name), shares, &budget, share / 2)?;
+            let index = DiskIndex::<3>::open_in_budget(dir.join(name), shares, &budget, file_floor(share))?;
             if Some(&index.identity()) != identities.next() {
                 return Err(bad("index directory checksum mismatch"));
             }
@@ -477,7 +477,7 @@ impl DiskSnapshot {
             let mut quads = Vec::new();
             for (i, name) in QUAD_FILES.iter().enumerate() {
                 if !kept(i) { quads.push(None); continue }
-                let index = DiskIndex::<4>::open_in_budget(dir.join(name), shares, &budget, share / 2)?;
+                let index = DiskIndex::<4>::open_in_budget(dir.join(name), shares, &budget, file_floor(share))?;
                 if Some(&index.identity()) != identities.next() {
                     return Err(bad("quad index directory checksum mismatch"));
                 }
@@ -567,9 +567,11 @@ impl DiskSnapshot {
     /// base's budget until it is dropped, even after a compaction has swapped the base.
     pub(crate) fn block_budget_join(&self) -> crate::store::BlockBudgetJoin {
         let (budget, shares, share) = self.block_budget.clone();
-        std::sync::Arc::new(move |path: &Path| DiskIndex::<3>::open_in_budget(path, shares, &budget, share / 2))
+        std::sync::Arc::new(move |path: &Path| DiskIndex::<3>::open_in_budget(path, shares, &budget, file_floor(share)))
     }
 }
+/// The floor of every file in a base's block budget, base files and views alike: half of one share.
+fn file_floor(share: u64) -> u64 { share / 2 }
 /// The L2 design's two-level directory threshold: resident directory bytes above limit/8 of the memory budget.
 fn exceeds_two_level_threshold(bytes: usize, limit: usize) -> bool { bytes.saturating_mul(8) > limit }
 /// The largest statistics file a base reads: limit/8 of its memory budget, and never above `stats_file::MAX_FILE`.
