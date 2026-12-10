@@ -143,7 +143,49 @@ type Resp = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 
 /// An answer to one query: a whole response, or (for SPARQL JSON over id rows) a body that is serialized window by window
 /// while it is read, so the first bytes leave before the rest of the rows are decoded and the body is never held whole.
-enum Reply<'a> { Whole(Resp), Stream(tiny_http::Response<Box<dyn Read + 'a>>) }
+enum Reply<'a> { Whole(Resp, usize), Stream(tiny_http::Response<Box<dyn Read + 'a>>, usize) }
+
+/// Bounded completion record, written only after `respond` has consumed the
+/// body. A response header is too early to prove that a streamed request hit.
+fn range_completion_line(request_id: &str, routes: &str, rows: usize, sent: bool) -> String {
+    let routes = if routes.len() <= 512 { routes } else { "overflow" };
+    let rows_sent = if sent { rows.to_string() } else { "unknown".into() };
+    format!("range_view_completion request_id={request_id} routes={routes} rows_sent={rows_sent} status={}",
+        if sent { "complete" } else { "send_error" })
+}
+
+#[cfg(test)]
+mod range_completion_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// The first body byte has already left when the route changes. The
+    /// completion line must read the final state after the body is drained.
+    #[test]
+    fn late_fallback_after_stream_start_is_in_the_completion_receipt() {
+        struct LateBody<'a> { route: &'a RefCell<String>, calls: usize }
+        impl Read for LateBody<'_> {
+            fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                if out.is_empty() { return Ok(0) }
+                if self.calls == 2 { self.route.replace("reviews:refused:view_read_failed".into()); }
+                self.calls += 1;
+                if self.calls > 3 { return Ok(0) }
+                out[0] = b'x';
+                Ok(1)
+            }
+        }
+        let route = RefCell::new("reviews:hit".to_string());
+        let early_header = route.borrow().clone();
+        let mut body = LateBody { route: &route, calls: 0 };
+        let mut drained = Vec::new();
+        body.read_to_end(&mut drained).unwrap();
+        assert_eq!(drained.len(), 3);
+        assert_eq!(early_header, "reviews:hit");
+        let line = range_completion_line("q3_r1_on_1", &route.borrow(), 1, true);
+        assert!(line.contains("routes=reviews:refused:view_read_failed"), "{line}");
+        assert!(line.contains("rows_sent=1 status=complete"), "{line}");
+    }
+}
 
 /// The body of a streamed JSON answer. `read` serializes the next window when the previous one is sent; an error ends the
 /// body without its closing braces, so the body is invalid JSON: a client sees a truncated answer, never a wrong one. (tiny_http still writes the
@@ -231,7 +273,12 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
     })) {
         Ok(Ok(r)) => {
             exec_done.set(Some(Instant::now()));
-            if let QueryResult::Ids(sol) = &r { shape.set((sol.rows, sol.vars.len())) }
+            shape.set(match &r {
+                QueryResult::Ids(sol) => (sol.rows, sol.vars.len()),
+                QueryResult::Solutions { vars, rows } => (rows.len(), vars.len()),
+                QueryResult::Boolean(_) => (1, 0),
+                QueryResult::Graph(rows) => (rows.len(), 0),
+            });
             // SPARQL JSON over id rows streams, unless a trace is on: the traces time the whole output, which a stream
             // spreads over the socket writes.
             let streaming = before.is_none() && phases.is_none() && derived.is_none();
@@ -245,16 +292,16 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
                         match stream.next_piece(snap) {
                             Ok(Some(piece)) => first.push_str(&piece),
                             Ok(None) => break,
-                            Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
+                            Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500), 0),
                         }
                     }
                     let body: Box<dyn Read + 'a> = Box::new(JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 });
                     let header = tiny_http::Header::from_bytes("Content-Type", "application/sparql-results+json").unwrap();
-                    return Reply::Stream(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], body, None, None));
+                    return Reply::Stream(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], body, None, None), shape.get().0);
                 }
                 QueryResult::Ids(sol) => match serialize_ids_v(&sol, snap, snap.has_rdf12_terms()) {
                     Ok(b) => ("application/sparql-results+json", b),
-                    Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
+                    Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500), 0),
                 },
                 r => match fmt {
                     Format::Tsv => serialize_tsv(&r).unwrap_or_else(|| serialize(&r)),
@@ -262,13 +309,13 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
                     Format::Json => serialize(&r),
                 },
             };
-            Reply::Whole(tiny_http::Response::from_string(b).with_header(tiny_http::Header::from_bytes("Content-Type", ct).unwrap()))
+            Reply::Whole(tiny_http::Response::from_string(b).with_header(tiny_http::Header::from_bytes("Content-Type", ct).unwrap()), shape.get().0)
         }
-        Ok(Err(e)) => Reply::Whole(tiny_http::Response::from_string(e.to_string()).with_status_code(error_code(e.kind))),
+        Ok(Err(e)) => Reply::Whole(tiny_http::Response::from_string(e.to_string()).with_status_code(error_code(e.kind)), 0),
         Err(e) => {
             let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
             let code = if msg.contains("not supported") { 501 } else { 500 };
-            Reply::Whole(tiny_http::Response::from_string(msg).with_status_code(code))
+            Reply::Whole(tiny_http::Response::from_string(msg).with_status_code(code), 0)
         }
     } })();
     if let Some(before) = before {
@@ -461,17 +508,32 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let hook = views.as_ref().filter(|_| views_on).map(|_| &inspect as &dyn Fn(&triplelight::sparql::Query) -> CountViewRoute);
                         let reply = answer(&*snap, &q, &opts, fmt, hook);
                         let receipt = range.as_ref().map(RangeCountServing::receipt).filter(|s| !s.is_empty());
+                        let request_id = req.headers().iter().find(|h| h.field.equiv("X-TripleLight-Request-Id"))
+                            .map(|h| h.value.as_str().to_string())
+                            .filter(|id| !id.is_empty() && id.len() <= 64
+                                && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+                            .unwrap_or_else(|| "unbound".into());
                         match reply {
-                            Reply::Whole(r) => match receipt {
-                                Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s).unwrap()),
-                                None => r,
-                            },
-                            Reply::Stream(r) => {
+                            Reply::Whole(r, rows) => {
+                                let r = match &receipt {
+                                    Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s).unwrap()),
+                                    None => r,
+                                };
+                                let sent = req.respond(r);
+                                if let Some(routes) = receipt {
+                                    eprintln!("{}", range_completion_line(&request_id, &routes, rows, sent.is_ok()));
+                                }
+                                continue;
+                            }
+                            Reply::Stream(r, rows) => {
                                 let r = match receipt {
                                     Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s).unwrap()),
                                     None => r,
                                 };
-                                let _ = req.respond(r);
+                                let sent = req.respond(r);
+                                if let Some(routes) = range.as_ref().map(RangeCountServing::receipt).filter(|s| !s.is_empty()) {
+                                    eprintln!("{}", range_completion_line(&request_id, &routes, rows, sent.is_ok()));
+                                }
                                 continue;
                             }
                         }
@@ -661,7 +723,7 @@ fn serve_memory(args: &[String]) {
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
                         let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(snap, &q, &opts, fmt, None) { Reply::Whole(r) => r, Reply::Stream(r) => { let _ = req.respond(r); continue } }
+                        match answer(snap, &q, &opts, fmt, None) { Reply::Whole(r, _) => r, Reply::Stream(r, _) => { let _ = req.respond(r); continue } }
                     }
                 };
                 let _ = req.respond(resp);

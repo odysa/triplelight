@@ -700,15 +700,31 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let provider = self.range_count_provider?;
         let candidate = provider.resolve(group)?;
         let count = candidate.counts.first()?;
+        let group_col = self.var(&candidate.group);
+        // A slice can make the original GROUP BY's row order observable. The
+        // view emits groups in key order, so allow that only when no slice can
+        // observe it, or the enclosing ORDER BY includes the unique group key.
+        match &*self.row_order.borrow() {
+            RowOrder::Free => {}
+            RowOrder::OrderedBy(keys) if keys.contains(&group_col) => {}
+            RowOrder::Sliced | RowOrder::OrderedBy(_) => {
+                provider.record(&candidate.id, "refused:unstable_slice");
+                return None;
+            }
+        }
         let spec = views::range_count::RangeCount {
             predicate: candidate.predicate,
             r_col: self.var(&candidate.range),
-            x_col: self.var(&candidate.group),
+            x_col: group_col,
             count_col: self.var(count),
             filter: &candidate.filter,
         };
         let (route, rows) = self.range_count(candidate.view.as_ref(), &spec);
-        provider.record(&candidate.id, route.receipt());
+        let receipt = match route {
+            views::range_count::RangeRoute::Refused(reason) => format!("refused:{reason}"),
+            _ => route.receipt().to_owned(),
+        };
+        provider.record(&candidate.id, &receipt);
         let mut rows = rows?;
         for extra in candidate.counts.iter().skip(1) {
             let col = self.var(extra);
