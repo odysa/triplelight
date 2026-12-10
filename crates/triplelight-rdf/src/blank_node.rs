@@ -352,11 +352,8 @@ impl BlankNode {
                         )
                 })
                 .unwrap_or(remain.len());
-            if let Some(pos) = remain[..end].find("..") {
-                end = pos;
-            }
-            if remain[..end].ends_with('.') {
-                // It can't end with '.'
+            // BLANK_NODE_LABEL allows dots inside (`_:a..b`) but not at the end, as the N-Triples reader parses it.
+            while remain[..end].ends_with('.') {
                 end -= 1;
             }
             let (value, remain) = remain.split_at(end);
