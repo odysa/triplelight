@@ -516,7 +516,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         match reply {
                             Reply::Whole(r, rows) => {
                                 let r = match &receipt {
-                                    Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s).unwrap()),
+                                    Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s.as_bytes()).unwrap()),
                                     None => r,
                                 };
                                 let sent = req.respond(r);

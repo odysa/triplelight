@@ -47,7 +47,7 @@ pub struct RangeCountCandidate<'q> {
 /// Implemented above the executor, where the declaration registry and store
 /// are both available. `resolve` must check definition, base, overlay and
 /// regime before returning a view. `record` is the per-request route receipt.
-pub trait RangeCountProvider {
+pub trait RangeCountProvider: Send + Sync {
     fn resolve<'q>(&self, group: &'q GraphPattern) -> Option<RangeCountCandidate<'q>>;
     fn record(&self, id: &str, route: &str);
 }
