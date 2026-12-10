@@ -168,15 +168,29 @@ fn a_late_member_shares_the_budget_and_gives_its_bytes_back_when_dropped() {
     std::fs::create_dir_all(&dir).unwrap();
     let block = BlockCache::<3>::BLOCK_BYTES;
     let memory = crate::memory_manager::MemoryManager::new((1024 * block) as usize);
-    // Searchable files cache blocks encoded (two tiers), far below `block` each, plus a decoded copy on a miss
-    // while D is under its share of the budget. Size the budget at the 48 blocks' encoded bytes alone (a roomy
-    // probe's charge minus its decoded copies): with D's share on top, the base alone overfills it.
-    let probe = SharedBlockBudget::in_memory(1024 * block, Arc::clone(&memory));
-    let sizing = searchable_in_budget(&dir, "probe", 48, &probe, 0);
-    for b in 0..48 { sizing.block_shared(b).unwrap(); }
-    let cap = (sizing.cache.used() - probe.decoded_level().0).max(1);
-    drop(sizing);
-    drop(probe);
+    // Searchable files cache each block encoded (E, far below `block`), plus a decoded copy (D, `block`) on a miss
+    // while D is under its share of the budget (10%). So the same 48 blocks charge more in a roomy budget, which
+    // keeps D for all of them, than in a small one, which keeps it for few: a block's E and D charges are the same
+    // in both, only how many D copies are kept differs.
+    let encoded_bytes = |capacity: u64, name: &str| {
+        let budget = SharedBlockBudget::in_memory(capacity, Arc::clone(&memory));
+        let index = searchable_in_budget(&dir, name, 48, &budget, 0);
+        budget.seal();
+        for b in 0..48 { index.block_shared(b).unwrap(); }
+        assert_eq!(budget.used(), index.cache.used(), "no other member, no eviction");
+        assert!(budget.decoded_fits(0) && budget.decoded_level().0 % block == 0, "D within its share, whole blocks");
+        let (used, decoded) = (index.cache.used(), budget.decoded_level().0);
+        drop(index);
+        (used - decoded, decoded)
+    };
+    let (roomy, roomy_d) = encoded_bytes(1024 * block, "roomy");
+    assert_eq!(roomy_d, 48 * block, "a roomy budget keeps D for every block");
+    let (snug, snug_d) = encoded_bytes(roomy + 2 * block, "snug");
+    assert!(snug_d < roomy_d, "a small budget keeps fewer D copies: {snug_d}");
+    assert_eq!(snug, roomy, "and charges the same E bytes for the same blocks");
+    // Half the base's E bytes: the base alone overfills the budget (and keeps no D copy, its share is below a block).
+    let cap = roomy / 2;
+    assert!(cap / 100 * decoded_share_percent() < block);
     let budget = SharedBlockBudget::in_memory(cap, Arc::clone(&memory));
     let base = searchable_in_budget(&dir, "spo", 48, &budget, 0);
     budget.seal();
