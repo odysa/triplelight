@@ -1088,6 +1088,58 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// One memory manager shared across compactions (a server's, `open_with_memory`): each cycle builds the next
+    /// generation, opens it in the shared manager, reads through every order's block cache, then drops the old base.
+    /// After each drop the manager's charged bytes are back at the post-open baseline of the live base: a dropped
+    /// base's caches give their bytes back (`BlockCache`'s Drop), as do its resident directories.
+    #[test]
+    fn a_shared_manager_returns_to_its_baseline_across_compactions() {
+        use crate::memory_manager::{MemoryManager, Pool};
+        use crate::store::Overlay;
+        let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+        let dir = std::env::temp_dir().join(format!("rdf-shared-manager-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir(&dir).unwrap();
+        let memory = MemoryManager::new(256 << 20);
+        let read_all = |snap: &DiskSnapshot| {
+            // `indexes` is in `Perm::ALL` order; a four-order base has `None` for the two it does not keep.
+            for (i, perm) in Perm::ALL.into_iter().enumerate() {
+                if snap.indexes[i].is_none() { continue }
+                for batch in snap.scan(perm, &[]) { batch.unwrap(); }
+                for id in 1..64 { snap.count(perm, &[TermId(id)]).unwrap(); }
+            }
+        };
+        let mut live: Option<DiskSnapshot> = None;
+        for generation in 0..4u32 {
+            // The next generation: the previous rows plus 500 new subjects.
+            let triples: Vec<Triple> = (0..2000 + 500 * generation)
+                .map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 97)))).collect();
+            let src = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+            let path = dir.join(format!("base-{generation}"));
+            crate::external_build::from_dataset_keeping(&path, &src, REQUIRED_ORDERS).unwrap();
+            let next = DiskSnapshot::open_with_memory(&path, std::sync::Arc::clone(&memory)).unwrap();
+            let opened = memory.total();
+            read_all(&next);
+            assert!(memory.used(Pool::Cache) > 0, "generation {generation}: the reads went through the caches");
+            if let Some(old) = live.replace(next) {
+                let (index, dictionary) = old.directory_bytes();
+                let old_cache = old.indexes.iter().flatten().map(DiskIndex::cache_used).sum::<u64>() as usize;
+                let before = memory.total();
+                drop(old);
+                assert_eq!(memory.total(), before - old_cache - index - dictionary, "generation {generation}: the old base gives everything back");
+            }
+            // Only the live base is charged: its directories and caches, nothing from earlier generations.
+            let snap = live.as_ref().unwrap();
+            let (index, dictionary) = snap.directory_bytes();
+            let cache = snap.indexes.iter().flatten().map(DiskIndex::cache_used).sum::<u64>() as usize;
+            assert!(opened >= index + dictionary);
+            assert_eq!(memory.used(Pool::Resident), index + dictionary, "generation {generation}");
+            assert_eq!(memory.used(Pool::Cache), cache, "generation {generation}: no cache bytes left from dropped bases");
+        }
+        drop(live);
+        assert_eq!(memory.total(), 0, "nothing stays charged");
+        fs::remove_dir_all(&dir).unwrap();
+    }
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
     /// bases alike, whatever this process's build setting.
     /// L3 step 1: an index file's cache charges the base's memory manager, so bytes it grants elsewhere (a scan's

@@ -956,6 +956,19 @@ impl<const N: usize> BlockCache<N> {
         Some(true)
     }
 }
+/// A dropped cache gives back what it is charged, to its shared budget, the budget's decoded (D) count and the memory
+/// manager: a view's index leaves its base's budget this way, and a base dropped while its manager lives on (a
+/// server's shared manager) no longer leaves its cache bytes counted there.
+impl<const N: usize> Drop for BlockCache<N> {
+    fn drop(&mut self) {
+        let decoded: u64 = self.shards.iter_mut()
+            .map(|s| s.get_mut().map_or(0, |c| c.entries.values().filter(|e| e.rows.is_some() && e.encoded.is_some()).count() as u64))
+            .sum::<u64>() * Self::BLOCK_BYTES;
+        if decoded > 0 { self.charge_decoded(-(decoded as i64)) }
+        let bytes = *self.bytes.get_mut();
+        if bytes > 0 { self.charge(-(bytes as i64)) }
+    }
+}
 impl<const N: usize> ClockMember for BlockCache<N> {
     fn used(&self) -> u64 { self.bytes.load(Ordering::Relaxed) }
     fn floor(&self) -> u64 { self.shared.as_ref().map_or(0, |(_, floor)| *floor) }
@@ -1138,6 +1151,9 @@ where
     pub fn directory_bytes(&self) -> usize {
         self.blocks.capacity() * std::mem::size_of::<BlockMeta<N>>() + self.sha.capacity() * 32
     }
+    /// Bytes this file's block cache is charged now (tests).
+    #[cfg(test)]
+    pub(crate) fn cache_used(&self) -> u64 { self.cache.used() }
     pub fn len(&self) -> u64 {
         self.rows
     }
