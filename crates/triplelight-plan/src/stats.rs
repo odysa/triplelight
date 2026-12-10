@@ -188,7 +188,7 @@ fn sorted_tree_bytes<K, V>(len: usize) -> usize {
     const B: usize = 6;
     let leaf_size = 16 + (2 * B - 1) * (std::mem::size_of::<K>() + std::mem::size_of::<V>());
     let inner_size = leaf_size + 2 * B * std::mem::size_of::<usize>();
-    let mut nodes = if len <= 2 * B - 1 { 1 } else { 2 + (len - 2 * B) / (B + 1) };
+    let mut nodes = if len < 2 * B { 1 } else { 2 + (len - 2 * B) / (B + 1) };
     let mut bytes = nodes * leaf_size;
     while nodes > 1 {
         nodes = if nodes <= 2 * B { 1 } else { 2 + (nodes - (2 * B + 1)) / (B + 1) };
