@@ -466,9 +466,15 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     assert!(stats.hold_decoded(cap), "exactly the cap fits");
     drop(stats);
     assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before, "released with the holds");
-    // Over limit/8 of the budget: not read, nothing held, the caller recomputes.
-    let small = crate::memory_manager::MemoryManager::new(8 * 8);
-    let capped = DiskSnapshot::open_with_memory(&with, std::sync::Arc::clone(&small)).unwrap();
+    // Over limit/8 of the budget: not read, nothing held, the caller recomputes. The budget must still hold the
+    // base's directories (an open that cannot is refused), so this case needs a payload larger than limit/8 of a
+    // budget the directories fit in: 4 KiB of statistics against 4 KiB (cap 512 bytes).
+    set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Ok(vec![7u8; 4096]))));
+    let big = parent.join("big");
+    crate::external_build::from_dataset_keeping(&big, &source(), REQUIRED_ORDERS).unwrap();
+    let small = crate::memory_manager::MemoryManager::new(4096);
+    assert!(stats_cap(small.limit()) < 4096);
+    let capped = DiskSnapshot::open_with_memory(&big, std::sync::Arc::clone(&small)).unwrap();
     let held = small.used(crate::memory_manager::Pool::Resident);
     assert!(capped.persisted_stats().is_none());
     assert_eq!(small.used(crate::memory_manager::Pool::Resident), held);
