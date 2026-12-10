@@ -860,7 +860,7 @@ impl Snapshot for DiskSnapshot {
         crate::disk_index::read_blocks_parallel(&work, depth);
         work.len()
     }
-    fn persisted_stats(&self) -> Option<Vec<u8>> { DiskSnapshot::persisted_stats(self) }
+    fn persisted_stats(&self) -> Option<PersistedStats> { DiskSnapshot::persisted_stats(self) }
     fn has_rdf12_terms(&self) -> bool { self.rdf12 }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> {
         self.text_index.get_or_init(|| crate::store::text_postings::TextIndex::open(&self.dir, &self.manifest_sha).ok())
