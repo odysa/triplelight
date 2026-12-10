@@ -379,6 +379,9 @@ impl Stats {
         self.exact_object_cs_counts = exact_object_cs_counts;
         self.star_estimates.clear();
         self.planning_domains.clear();
+        if std::env::var_os("TRIPLELIGHT_TRACE_QUERY_STATS_CACHE").is_some() {
+            self.trace_query_cache("counts", 0);
+        }
         Ok(())
     }
     /// Replace the exact row count of `pattern` with `rows`, the rows the executor will actually scan for it (e.g. an
@@ -389,6 +392,31 @@ impl Stats {
         self.exact_object_cs_counts.remove(&pattern);
         self.star_estimates.clear();
         self.planning_domains.clear();
+    }
+    /// Diagnostic floor: payload and reserved hash buckets, excluding hash control bytes,
+    /// B-tree node headers/unused slots, and allocator rounding. Never use this as a charge.
+    fn query_cache_floor_bytes(&self) -> usize {
+        use std::mem::size_of;
+        self.exact_counts.capacity() * size_of::<(TriplePattern, u64)>()
+            + self.exact_object_cs_counts.capacity() * size_of::<(TriplePattern, Vec<u64>)>()
+            + self.exact_object_cs_counts.values().map(|v| v.capacity() * size_of::<u64>()).sum::<usize>()
+            + self.star_estimates.capacity() * size_of::<(Vec<TriplePattern>, f64)>()
+            + self.star_estimates.keys().map(|k| k.capacity() * size_of::<TriplePattern>()).sum::<usize>()
+            + self.planning_domains.len() * size_of::<(TriplePattern, BTreeMap<u32, f64>)>()
+            + self.planning_domains.values().map(|m| m.len() * size_of::<(u32, f64)>()).sum::<usize>()
+    }
+    fn trace_query_cache(&self, phase: &str, parent_floor_bytes: usize) {
+        let domain_entries: usize = self.planning_domains.values().map(BTreeMap::len).sum();
+        eprintln!(
+            "query_stats_cache phase={phase} floor_bytes={} parent_floor_bytes={parent_floor_bytes} exact={}/{} object_cs={}/{} object_cs_values={} stars={}/{} star_key_capacity={} domains={} domain_entries={domain_entries}",
+            self.query_cache_floor_bytes(),
+            self.exact_counts.len(), self.exact_counts.capacity(),
+            self.exact_object_cs_counts.len(), self.exact_object_cs_counts.capacity(),
+            self.exact_object_cs_counts.values().map(Vec::capacity).sum::<usize>(),
+            self.star_estimates.len(), self.star_estimates.capacity(),
+            self.star_estimates.keys().map(Vec::capacity).sum::<usize>(),
+            self.planning_domains.len(),
+        );
     }
     pub fn estimate_pattern(&self, pattern: &TriplePattern) -> Estimate {
         if let Some(n) = self.exact_counts.get(pattern) {
@@ -880,6 +908,9 @@ impl Stats {
                 };
                 prepared.star_estimates.insert(key, cardinal(rows));
             }
+        }
+        if std::env::var_os("TRIPLELIGHT_TRACE_QUERY_STATS_CACHE").is_some() {
+            prepared.trace_query_cache("planning", self.query_cache_floor_bytes());
         }
         prepared
     }
