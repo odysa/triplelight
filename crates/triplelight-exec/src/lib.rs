@@ -699,7 +699,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if !input.is_unbound_unit() { return None }
         let provider = self.range_count_provider?;
         let candidate = provider.resolve(group)?;
-        let count = candidate.counts.first()?;
+        let Some(count) = candidate.counts.first() else {
+            provider.record(&candidate.id, "refused:no_count");
+            return None;
+        };
         let group_col = self.var(&candidate.group);
         // A slice can make the original GROUP BY's row order observable. The
         // view emits groups in key order, so allow that only when no slice can
