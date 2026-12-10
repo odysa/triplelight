@@ -46,7 +46,7 @@ fn unified_dictionary_answers_both_lookups_like_the_two_file_pair() {
     let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
     legacy_dictionary(&a, &entries);
     legacy_dictionary(&b, &entries);
-    convert_unified(&a).unwrap();
+    convert_unified(&a, true).unwrap();
     convert_legacy(&b).unwrap();
     assert!(!a.join("dictionary").exists(), "legacy file removed");
     assert_eq!(std::fs::read_dir(&a).unwrap().count(), 1, "only the unified file remains");
@@ -91,7 +91,7 @@ fn unified_dictionary_with_a_missing_kind_still_finds_the_others() {
     std::fs::create_dir_all(&dir).unwrap();
     // No blank nodes at all, and the literal run is a single block.
     legacy_dictionary(&dir, &[((3 << 60) | 1, "\"x\""), ((1 << 60) | 2, "<urn:a>"), ((1 << 60) | 3, "<urn:b>")]);
-    convert_unified(&dir).unwrap();
+    convert_unified(&dir, true).unwrap();
     let u = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified).unwrap();
     assert_eq!(u.find_term(b"<urn:b>").unwrap().unwrap().0, TermId((1 << 60) | 3));
     assert_eq!(u.find_term(b"\"x\"").unwrap().unwrap().0, TermId((3 << 60) | 1));
@@ -114,7 +114,7 @@ fn unified_conversion_rejects_disordered_or_mislabelled_input() {
         let dir = root.join(name);
         std::fs::create_dir_all(&dir).unwrap();
         legacy_dictionary(&dir, &entries);
-        assert!(convert_unified(&dir).is_err(), "{name} must be rejected");
+        assert!(convert_unified(&dir, true).is_err(), "{name} must be rejected");
     }
     std::fs::remove_dir_all(root).unwrap();
 }
@@ -149,7 +149,7 @@ fn unified_dictionary_reports_a_corrupt_directory_or_block() {
     let rows = sample_terms();
     let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
     legacy_dictionary(&dir, &entries);
-    convert_unified(&dir).unwrap();
+    convert_unified(&dir, true).unwrap();
     let path = dir.join(UNIFIED_FILE);
     let good = std::fs::read(&path).unwrap();
     // A flipped byte inside the first block: the directory still opens, the block read fails.
@@ -535,3 +535,50 @@ fn a_cached_block_is_charged_its_requested_heap() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn full_parse_is_skipped_only_for_validated_input_outside_tests() {
+    // Release behaviour (test_build = false): validated input samples every 4096th record, anything else checks all.
+    assert!(!needs_full_parse(true, 1, false));
+    assert!(!needs_full_parse(true, 4095, false));
+    assert!(needs_full_parse(true, 0, false));
+    assert!(needs_full_parse(true, 4096, false));
+    for index in [0u64, 1, 2, 4095, 4096, 123_457] {
+        assert!(needs_full_parse(false, index, false), "unvalidated input must be fully checked at {index}");
+        assert!(needs_full_parse(true, index, true), "tests check every record at {index}");
+    }
+}
+
+#[test]
+fn unvalidated_conversion_rejects_an_invalid_term_anywhere() {
+    // `<urn:b >` is not a valid term, and it sits at record index 1, which the 4096th-record sample would not reach.
+    let dir = std::env::temp_dir().join(format!("rdf-unified-noncanon-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    legacy_dictionary(&dir, &[((1u64 << 60) | 1, "<urn:a>"), ((1 << 60) | 2, "<urn:b >")]);
+    assert!(convert_unified(&dir, false).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn term_text_is_a_fixed_point_of_parse_then_print() {
+    // The skipped check is sound because the builder writes `Term::to_string` of a parsed term: printing, parsing
+    // and printing again must give the same text for every kind of term.
+    let mut texts: Vec<String> = vec![
+        "<http://example.org/a>".into(), "<urn:x:y>".into(), "<http://example.org/%C3%A9?q=1#f>".into(),
+        "_:b0".into(), "_:node-1.x".into(),
+        "\"plain\"".into(), "\"\"".into(), "\"with \\\"quote\\\" and \\n newline \\t tab\"".into(),
+        "\"h\u{e9}llo \u{1F600}\"".into(), "\"back\\\\slash\"".into(),
+        "\"chat\"@fr".into(), "\"colour\"@en-GB".into(),
+        "\"42\"^^<http://www.w3.org/2001/XMLSchema#integer>".into(),
+        "\"2026-12-10\"^^<http://www.w3.org/2001/XMLSchema#date>".into(),
+        "\"x\"^^<http://example.org/dt>".into(),
+    ];
+    #[cfg(feature = "rdf-12")]
+    texts.push("<<( <urn:s> <urn:p> \"o\"@en )>>".into());
+    for text in texts {
+        let term: Term = text.parse().unwrap_or_else(|_| panic!("{text} must parse"));
+        let once = term.to_string();
+        let again: Term = once.parse().unwrap_or_else(|_| panic!("{once} must parse"));
+        assert_eq!(again.to_string(), once, "to_string is not a fixed point for {text}");
+    }
+}

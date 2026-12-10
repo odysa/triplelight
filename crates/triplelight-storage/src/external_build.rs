@@ -197,6 +197,12 @@ pub(super) struct Builder {
     /// triple count. When set, the term sort holds each shard's distinct terms, not every occurrence, and `finish` maps
     /// the rows to global IDs by array lookup instead of sorting one record per occurrence.
     dedup_rows: Option<Vec<DedupShard>>,
+    /// Starts false (fail closed); only the reader paths set it (`from_nt`, the parse shards). True while every term pushed so far came from the N-Triples/Turtle reader and was written as `Term::to_string` of
+    /// the term it parsed (`add_parsed`, the dedup parse). Any other source (`add`, quads, graph names, a snapshot copy)
+    /// clears it, and `finish` then re-parses every dictionary record in release builds, not every 4096th.
+    validated_input: bool,
+    /// Set only while `add_parsed_with_id` runs, so its terms keep `validated_input`.
+    parsed_scope: bool,
 }
 /// One shard of a deduplicating parse: its rows file (three big-endian local IDs per triple), the number of local IDs it
 /// handed out (dense from 0) and its number of triples.
@@ -245,11 +251,21 @@ impl Builder {
             index_workers: 1,
             orders: kept_orders_setting(),
             dedup_rows: None,
+            validated_input: false,
+            parsed_scope: false,
         })
     }
     fn add(&mut self, terms: [String; 3]) -> io::Result<()> {
         self.add_with_id(terms, self.triples)
     }
+    /// A triple the reader parsed: its text is `Term::to_string` of the parsed term, so the term stays validated.
+    fn add_parsed_with_id(&mut self, t: &Triple, triple_id: u64) -> io::Result<()> {
+        self.parsed_scope = true;
+        let r = self.add_with_id([t.subject.to_string(), t.predicate.to_string(), t.object.to_string()], triple_id);
+        self.parsed_scope = false;
+        r
+    }
+    fn add_parsed(&mut self, t: &Triple) -> io::Result<()> { self.add_parsed_with_id(t, self.triples) }
     fn add_with_id(&mut self, terms: [String; 3], triple_id: u64) -> io::Result<()> {
         if self.quads + self.graph_names != 0 {
             return Err(bad("triples must be added before named-graph rows"));
@@ -278,6 +294,7 @@ impl Builder {
     }
     fn push_terms<const K: usize>(&mut self, terms: [String; K], row_id: u64) -> io::Result<()> {
         let triple_id = row_id;
+        if !self.parsed_scope { self.validated_input = false }
         for (pos, term) in terms.into_iter().enumerate() {
             if term.len() > MAX_TERM || term.as_bytes().contains(&0) {
                 return Err(bad("invalid or oversized encoded RDF term"));
@@ -447,7 +464,7 @@ impl Builder {
         fs::remove_file(&assignments)?;
         trace("finish: rows remapped");
         checkpoint(2)?;
-        let dictionary_identity = super::lazy_dictionary::convert_unified(dir)?;
+        let dictionary_identity = super::lazy_dictionary::convert_unified(dir, self.validated_input)?;
         trace("finish: dictionary converted");
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
@@ -725,6 +742,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
             let (start, end) = (limits[0], limits[1]);
             handles.push(scope.spawn(move || -> io::Result<(Builder, (std::path::PathBuf, usize, u64), Option<DedupShard>)> {
                 let mut b = Builder::with_budget(dir, worker_budget)?;
+                b.validated_input = true; // this shard is fed only by the reader (`add_parsed_with_id`, `dedup_shard`)
                 let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
                 let input = BufReader::new(file.take(end - start));
                 if let Some(map_bytes) = dedup {
@@ -735,7 +753,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
                 for t in triplelight_core::ntriples::read_ntriples(input) {
                     let t: Triple = t?;
                     let id = b.next_shard_row(shard)?;
-                    b.add_with_id([t.subject.to_string(), t.predicate.to_string(), t.object.to_string()], id)?;
+                    b.add_parsed_with_id(&t, id)?;
                 }
                 let sorted = b.finish_shard()?;
                 Ok((b, sorted, None))
@@ -759,7 +777,9 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         paths.push(path.clone());
         observed = observed.max(*max);
     }
-    let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3))?;
+    let validated = builders.iter().all(|(b, _)| b.validated_input);
+    let mut combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3))?;
+    combined.validated_input = validated;
     trace("parallel parse: runs imported");
     drop(builders);
     combined.finish(dir)
@@ -898,15 +918,12 @@ fn remap_dedup(assignments: &mut impl Read, shards: &[DedupShard], out: &mut imp
 pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
     fs::create_dir(dir)?;
     let mut builder = Builder::new(dir)?;
+    builder.validated_input = true; // only `add_parsed` below feeds it
     if let Some(path) = path {
         let input = BufReader::new(File::open(path)?);
         for t in triplelight_core::ntriples::read_ntriples(input) {
             let t: Triple = t?;
-            builder.add([
-                t.subject.to_string(),
-                t.predicate.to_string(),
-                t.object.to_string(),
-            ])?;
+            builder.add_parsed(&t)?;
         }
     }
     builder.finish(dir)

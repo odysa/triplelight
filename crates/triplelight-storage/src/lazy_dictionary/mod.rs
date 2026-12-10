@@ -1302,10 +1302,13 @@ fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, 
     }
     Ok((id, text, term))
 }
-/// One legacy record as bytes: ID and text, checked for length, NUL and UTF-8 but not parsed. Our own builder wrote the
-/// file in this process's scratch directory with canonical text, so the per-term parse and print-back are skipped;
-/// every 4096th record still gets the full `Term` check (every record in tests) to catch a writer regression.
-fn read_legacy_raw(input: &mut std::io::BufReader<File>, text: &mut Vec<u8>, index: u64) -> io::Result<u64> {
+/// One legacy record as bytes: ID and text, checked for length, NUL and UTF-8. When `validated_input` is set (every term
+/// came from the N-Triples/Turtle reader and was written as `Term::to_string` of the term it parsed), the per-term parse and
+/// print-back are skipped except for every 4096th record (every record in tests) to catch a writer regression. When it is
+/// not set (SPARQL update, quads, graph names, a snapshot copy), every record gets the full `Term` check, in release too.
+/// Whether record `index` gets the full `Term` parse and print-back check.
+fn needs_full_parse(validated_input: bool, index: u64, test_build: bool) -> bool { !validated_input || test_build || index % 4096 == 0 }
+fn read_legacy_raw(input: &mut std::io::BufReader<File>, text: &mut Vec<u8>, index: u64, validated_input: bool) -> io::Result<u64> {
     use std::io::Read;
     let mut header = [0u8; 16];
     input.read_exact(&mut header)?;
@@ -1323,7 +1326,7 @@ fn read_legacy_raw(input: &mut std::io::BufReader<File>, text: &mut Vec<u8>, ind
         return Err(bad("invalid dictionary text"));
     }
     let str_text = std::str::from_utf8(text).map_err(|_| bad("invalid dictionary UTF-8"))?;
-    if cfg!(test) || index % 4096 == 0 {
+    if needs_full_parse(validated_input, index, cfg!(test)) {
         let term: Term = str_text.parse().map_err(|_| bad("invalid dictionary term"))?;
         if term.to_string().as_bytes() != &text[..] {
             return Err(bad("noncanonical dictionary term"));
@@ -1336,7 +1339,7 @@ fn read_legacy_raw(input: &mut std::io::BufReader<File>, text: &mut Vec<u8>, ind
 /// contiguous run of the file. The unified file wants ID order, which is kind 1, 2, 3 and, inside a kind, the same
 /// text order: the runs are read back in that order. No sort is involved; `write_index` rejects any term that
 /// breaks the order or its kind.
-pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
+pub(super) fn convert_unified(dir: &Path, validated_input: bool) -> io::Result<[u8; 32]> {
     use std::io::{BufReader, Read, Seek, SeekFrom};
     let legacy = dir.join("dictionary");
     let (mut input, count) = open_legacy(&legacy)?;
@@ -1346,7 +1349,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
     let mut text = Vec::new();
     for n in 0..count {
         let at = offset;
-        let id = read_legacy_raw(&mut input, &mut text, n)?;
+        let id = read_legacy_raw(&mut input, &mut text, n, validated_input)?;
         offset += 16 + text.len() as u64;
         let kind = id_kind(id);
         if text_kind(&text) != Some(kind) {
@@ -1390,7 +1393,8 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
             }
             self.left -= 1;
             let mut text = Vec::new();
-            match read_legacy_raw(&mut self.input, &mut text, 1) {
+            // Pass 1 already checked every record this way (fully when the input was not validated), so pass 2 samples.
+            match read_legacy_raw(&mut self.input, &mut text, 1, true) {
                 Ok(id) => Some(Ok((id, text))),
                 Err(e) => {
                     self.failed = true;
