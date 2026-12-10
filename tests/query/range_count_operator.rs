@@ -211,7 +211,7 @@ fn a_damaged_block_after_valid_rows_refuses_and_keeps_answers() {
 
     // The same interval the operator reads (every date literal) delivers valid rows before failing.
     let snapshot = store.snapshot();
-    let loaded = store.load_range_view(&snapshot, "reviews").ok().expect("the damaged view still loads");
+    let loaded = store.load_range_view(&snapshot, "reviews").expect("the damaged view still loads");
     let mut delivered = 0usize;
     let read = loaded.view.for_each_between(triplelight::model::TermId(0), triplelight::model::TermId(u64::MAX), |_, _, _| delivered += 1);
     assert!(read.is_err() && delivered > 0, "valid rows precede the damaged block: {delivered}, {read:?}");

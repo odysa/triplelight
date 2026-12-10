@@ -204,7 +204,6 @@ mod range_completion_tests {
         assert!(routes.is_empty(), "matcher-ineligible query recorded a route: {routes}");
         let line = range_completion_line("ordinary_1", &routes, rows, true);
         assert_eq!(line, "range_view_completion request_id=ordinary_1 routes= rows_sent=0 status=complete");
-        drop(options);
         drop(provider);
         drop(snapshot);
         drop(store);

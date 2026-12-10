@@ -25,6 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     &snapshot,
                     &text,
                     &Options {
+                        range_count_provider: None,
                         stats: mode.then_some(&stats),
                         wcoj: true,
                         raw_ids: false,

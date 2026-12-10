@@ -40,6 +40,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let snap = DiskSnapshot::open(&a[1])?;
     let stats = Stats::from_snapshot(&snap)?;
     let options = Options {
+        range_count_provider: None,
         stats: Some(&stats),
         wcoj: true,
         raw_ids: false,

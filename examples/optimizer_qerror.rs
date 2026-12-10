@@ -200,6 +200,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     &snapshot,
                     &query,
                     &Options {
+                        range_count_provider: None,
                         stats: mode,
                         wcoj,
                         raw_ids: false,

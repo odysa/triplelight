@@ -611,7 +611,7 @@ mod tests {
             }
         }
         let dir = scratch("stale");
-        let store = Store::open_with(&dir.join("db"), None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
+        let store = Store::open_with(dir.join("db"), None, Box::new(crate::DiskBase { workers: 1 })).unwrap();
         let t = |p: &str, o: &str| Triple::new(NamedNode::new("urn:s").unwrap(), NamedNode::new(p).unwrap(), NamedNode::new(o).unwrap());
         store.commit(&[(Change::Insert, t("urn:date", "urn:d1")), (Change::Insert, t("urn:other", "urn:x"))]).unwrap();
         store.set_view_builder(Some(Arc::new(Counted(date_iri))));
