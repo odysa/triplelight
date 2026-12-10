@@ -8,6 +8,7 @@ use crate::{
 
 mod registry;
 pub use registry::CountViewRegistry;
+pub mod range;
 
 /// A validated `GROUP BY ?key` witness-count declaration over a pure BGP.
 #[derive(Clone, Debug)]

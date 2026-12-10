@@ -77,6 +77,16 @@ fn declared_views(args: &[String]) -> Option<std::sync::Arc<triplelight::count_v
         registry.register(id, &query).unwrap_or_else(|e| fail(e));
         any = true;
     }
+    // V2 is a distinct declaration contract: first GROUP BY key R, second X,
+    // one bag COUNT(*). Keeping the flag separate prevents a v1 declaration
+    // from silently changing format or matcher scope.
+    for spec in args.iter().filter_map(|a| a.strip_prefix("--range-count-view=")) {
+        let fail = |why: String| -> ! { eprintln!("--range-count-view={spec}: {why}"); std::process::exit(2) };
+        let (id, file) = spec.split_once('=').unwrap_or_else(|| fail("expected <id>=<file.rq>".into()));
+        let query = std::fs::read_to_string(file).unwrap_or_else(|e| fail(format!("cannot read {file}: {e}")));
+        registry.register_range(id, &query).unwrap_or_else(|e| fail(e));
+        any = true;
+    }
     // The server's default graph is the store's own default graph, never the union of its named graphs.
     any.then(|| triplelight::count_views::DeclaredViews::new(registry, false))
 }
