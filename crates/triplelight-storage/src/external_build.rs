@@ -239,8 +239,9 @@ impl Builder {
         Ok((path, self.terms.observed_max(), self.triples))
     }
     /// The builder that merges the shards' sorted term runs and writes the base.
-    fn merging(dir: &Path, runs: &[std::path::PathBuf], observed: usize, triples: u64, dedup_rows: Option<Vec<DedupShard>>, index_workers: usize) -> io::Result<Self> {
+    fn merging(dir: &Path, runs: &[std::path::PathBuf], observed: usize, triples: u64, dedup_rows: Option<Vec<DedupShard>>, index_workers: usize, validated_input: bool) -> io::Result<Self> {
         let mut b = Self::new(dir)?;
+        b.validated_input = validated_input;
         b.terms.import_sorted(runs, observed)?;
         b.triples = triples;
         b.dedup_rows = dedup_rows;
@@ -270,6 +271,10 @@ impl Builder {
         self.parsed_scope = false;
         r
     }
+    /// The reader paths call this on a fresh builder that only `add_parsed*` and the dedup parse will feed.
+    fn mark_reader_fed(&mut self) { self.validated_input = true }
+    /// Whether every term so far came from the reader (see `validated_input`).
+    fn is_reader_fed(&self) -> bool { self.validated_input }
     fn add_parsed(&mut self, t: &Triple) -> io::Result<()> { self.add_parsed_with_id(t, self.triples) }
     fn add_with_id(&mut self, terms: [String; 3], triple_id: u64) -> io::Result<()> {
         if self.quads + self.graph_names != 0 {
@@ -756,7 +761,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
             let (start, end) = (limits[0], limits[1]);
             handles.push(scope.spawn(move || -> io::Result<(Builder, (std::path::PathBuf, usize, u64), Option<DedupShard>)> {
                 let mut b = Builder::with_budget(dir, worker_budget)?;
-                b.validated_input = true; // this shard is fed only by the reader (`add_parsed_with_id`, `dedup_shard`)
+                b.mark_reader_fed(); // this shard is fed only by the reader (`add_parsed_with_id`, `dedup_shard`)
                 let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
                 let input = BufReader::new(file.take(end - start));
                 if let Some(map_bytes) = dedup {
@@ -791,9 +796,8 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         paths.push(path.clone());
         observed = observed.max(*max);
     }
-    let validated = builders.iter().all(|(b, _)| b.validated_input);
-    let mut combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3))?;
-    combined.validated_input = validated;
+    let validated = builders.iter().all(|(b, _)| b.is_reader_fed());
+    let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3), validated)?;
     trace("parallel parse: runs imported");
     drop(builders);
     combined.finish(dir)
@@ -932,7 +936,7 @@ fn remap_dedup(assignments: &mut impl Read, shards: &[DedupShard], out: &mut imp
 pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
     fs::create_dir(dir)?;
     let mut builder = Builder::new(dir)?;
-    builder.validated_input = true; // only `add_parsed` below feeds it
+    builder.mark_reader_fed(); // only `add_parsed` below feeds it
     if let Some(path) = path {
         let input = BufReader::new(File::open(path)?);
         for t in triplelight_core::ntriples::read_ntriples(input) {

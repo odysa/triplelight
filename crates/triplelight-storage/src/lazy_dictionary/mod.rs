@@ -1303,7 +1303,7 @@ fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, 
     Ok((id, text, term))
 }
 /// Whether record `index` gets the full `Term` parse and print-back check.
-fn needs_full_parse(validated_input: bool, index: u64, test_build: bool) -> bool { !validated_input || test_build || index % 4096 == 0 }
+fn needs_full_parse(validated_input: bool, index: u64, test_build: bool) -> bool { !validated_input || test_build || index.is_multiple_of(4096) }
 /// One legacy record as bytes: ID and text, checked for length, NUL and UTF-8. When `validated_input` is set (every term
 /// came from the N-Triples/Turtle reader and was written as `Term::to_string` of the term it parsed), the per-term parse and
 /// print-back are skipped except for every 4096th record (every record in tests) to catch a writer regression. When it is
