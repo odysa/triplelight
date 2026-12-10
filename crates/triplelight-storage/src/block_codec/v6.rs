@@ -144,6 +144,13 @@ impl<'a, const N: usize> View<'a, N> {
     pub(crate) fn decode(&self) -> io::Result<Vec<[TermId; N]>> {
         match self { View::Packed(v) => v.decode(), View::Delta(v) => Ok(v.decode()?.into_iter().map(triple).collect()) }
     }
+    /// Rows `from..to` appended to `out`, read in place (`PackedView::rows_into`; a delta block reads row by row).
+    pub(crate) fn rows_into(&self, from: usize, to: usize, out: &mut Vec<[TermId; N]>) {
+        match self {
+            View::Packed(v) => v.rows_into(from, to, out),
+            View::Delta(v) => out.extend((from..to).map(|i| triple(v.row(i)))),
+        }
+    }
 }
 
 /// The fixed-position layouts: every row of every column at a fixed bit position.
@@ -269,14 +276,14 @@ impl<const N: usize> PackedView<'_, N> {
         let dst = &mut out[base..];
         match &self.runs {
             None => for (k, r) in dst.iter_mut().enumerate() { r[0] = TermId(self.other(0, from + k)) },
-            Some((vals, starts, n)) => {
+            Some(runs) => {
                 // The run holding row `from`, then forward run by run.
-                let (mut lo, mut hi) = (0usize, *n);
-                while hi - lo > 1 { let m = (lo + hi) / 2; if self.run_start(starts, m, *n) <= from { lo = m } else { hi = m } }
+                let (mut lo, mut hi) = (0usize, runs.n as usize);
+                while hi - lo > 1 { let m = (lo + hi) / 2; if self.run_start(runs, m) <= from { lo = m } else { hi = m } }
                 let (mut j, mut i) = (lo, from);
                 while i < to {
-                    let end = self.run_start(starts, j + 1, *n).min(to);
-                    let v = TermId(vals.get(self.bytes, j));
+                    let end = self.run_start(runs, j + 1).min(to);
+                    let v = TermId(runs.vals.get(self.bytes, j));
                     for r in &mut dst[i - from..end - from] { r[0] = v }
                     i = end;
                     j += 1;
