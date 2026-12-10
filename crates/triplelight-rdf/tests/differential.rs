@@ -169,16 +169,34 @@ fn statements_display_agree() {
 const TERM_TEXT: &[&str] = &["<", ">", "http://a/", "_:", "b1", "\"", "\\", "\\n", "\\\"", "\\u00E9", "\\U0001F600", "\\uD800", "\\x", "@", "en", "-GB", "^^", "<http://www.w3.org/2001/XMLSchema#string>",
     "<http://www.w3.org/2001/XMLSchema#integer>", "1", "-2.5", "1e3", "true", "false", " ", "\n", "\t", ".", "?", "$", "x", "é", "<<", ">>", "'", "#"];
 
+/// Whether a blank node label in `s` has a dot inside it (`_:a..b`, `_:..x`). oxrdf 0.3.5 cuts the label at the first
+/// `..`; we follow BLANK_NODE_LABEL as the N-Triples reader does, so such input is the one intended difference.
+fn has_inner_label_dots(s: &str) -> bool {
+    s.match_indices("_:").any(|(i, _)| {
+        let rest = &s[i + 2..];
+        let end = rest.find(|c: char| c.is_whitespace() || "<?$\"'>@^:(){}[]".contains(c)).unwrap_or(rest.len());
+        rest[..end].trim_end_matches('.').contains("..")
+    })
+}
+
 /// The term text parser (`FromStr`): the dictionaries store every term as its `Display` text and read it back with
-/// it, so it must accept and build exactly what oxrdf's does.
+/// it, so it must accept and build exactly what oxrdf's does, except for dots inside blank node labels (above).
 #[test]
 fn term_parsing_agrees() {
+    // The intended difference: the grammar's label, which oxrdf refuses.
+    assert_eq!("_:a..b".parse::<tl::Term>().unwrap().to_string(), "_:a..b");
+    assert!("_:a..b".parse::<oxrdf::Term>().is_err());
     let mut rng = Rng(0x1234_5678_9ABC_DEF1);
     let mut inputs: Vec<String> = vec!["<http://a>", "_:b", "\"x\"", "\"x\"@EN", "\"x\"^^<http://www.w3.org/2001/XMLSchema#string>", "1", "+1", "-0.5", "1.", ".5", "1e5", "1E-5",
         "true", "false", "\"a\nb\"", "\"\\u0000\"", "<http://a b>", "_:a.", "\"x\"@", "\"x\"^^", "?x", "$x", "?", "<>", "\"\\U00110000\"", " <http://a>", "<http://a> "]
         .into_iter().map(String::from).collect();
     inputs.extend((0..300_000).map(|_| rng.string(TERM_TEXT, 6)));
     for s in &inputs {
+        if has_inner_label_dots(s) {
+            // No oxrdf reference here; what we accept must still read back as itself.
+            if let Ok(t) = s.parse::<tl::Term>() { assert_eq!(t.to_string().parse::<tl::Term>().ok(), Some(t), "{s:?}") }
+            continue;
+        }
         let (a, b) = (s.parse::<tl::Term>(), s.parse::<oxrdf::Term>());
         assert_eq!(a.as_ref().map(ToString::to_string).ok(), b.as_ref().map(ToString::to_string).ok(), "{s:?}");
         // Same message, except the detail of an IRI or language-tag error, which comes from oxiri/oxilangtag there.
