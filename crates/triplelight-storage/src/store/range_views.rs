@@ -222,10 +222,16 @@ pub struct RangeView {
 }
 
 impl RangeView {
-    /// Opens the view in `dir` for `base` with `shares` as its block-cache share (see `DiskIndex::open_with_share`).
-    pub fn open(dir: &Path, base: &[u8; 32], shares: usize) -> Result<Arc<Self>, String> {
+    /// Opens the view in `dir` for `base`. Its blocks are cached in a budget of one index file's share of the cache
+    /// (`cache_budget_mb / DEFAULT_SHARES`), charged to `memory`, so they count against the process limit and give
+    /// way under its pressure like a base's index blocks.
+    pub fn open(dir: &Path, base: &[u8; 32], memory: &Arc<crate::memory_manager::MemoryManager>) -> Result<Arc<Self>, String> {
         let manifest = RangeViewManifest::open(dir, base)?;
-        let index = DiskIndex::<3>::open_with_share(dir.join(INDEX_FILE), shares).map_err(|e| format!("rows unreadable: {e}"))?;
+        let shares = crate::disk_index::DEFAULT_SHARES;
+        let share = crate::disk_index::cache_budget_mb() as u64 * 1024 * 1024 / shares as u64;
+        let budget = crate::disk_index::SharedBlockBudget::in_memory(share, Arc::clone(memory));
+        let index = DiskIndex::<3>::open_in_budget(dir.join(INDEX_FILE), shares, &budget, share / 2)
+            .map_err(|e| format!("rows unreadable: {e}"))?;
         if index.len() != manifest.rows { return Err("rows do not match the manifest".into()) }
         Ok(Arc::new(Self { manifest, index }))
     }
@@ -297,7 +303,7 @@ impl super::Store {
             + manifest.rows.div_ceil(256) as usize * 56;
         let resident = memory.reserve(crate::memory_manager::Pool::Resident, bytes)
             .map_err(|need| ViewRefusal::MemoryBudget { requested: need.requested, available: need.available })?;
-        let view = RangeView::open(&dir, &identity, crate::disk_index::DEFAULT_SHARES).map_err(ViewRefusal::Unavailable)?;
+        let view = RangeView::open(&dir, &identity, memory).map_err(ViewRefusal::Unavailable)?;
         let view = Arc::new(LoadedRangeView { view, _resident: resident });
         loaded.insert((generation, id.to_string()), Arc::clone(&view));
         Ok(view)
@@ -316,6 +322,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
+
+    fn memory() -> Arc<crate::memory_manager::MemoryManager> { crate::memory_manager::MemoryManager::new(256 << 20) }
 
     fn header(predicates: &[TermId]) -> RangeViewHeader<'_> {
         RangeViewHeader { definition: [7; 32], base: [9; 32], entailment: "simple", dataset: "default", predicates }
@@ -350,11 +358,15 @@ mod tests {
         solutions.extend([(500, 5), (500, 5), (500, 5)]);
         let manifest = build(&dir, &solutions, 4096);
         assert_eq!(manifest.solutions, solutions.len() as u64);
-        let view = RangeView::open(&dir.join("v"), &[9; 32], 9).unwrap();
+        let memory = memory();
+        let view = RangeView::open(&dir.join("v"), &[9; 32], &memory).unwrap();
         assert!(manifest.rows > 256, "the test should span several index blocks");
         for (lo, hi) in [(0, u64::MAX), (0, 500), (500, 501), (501, 1100), (101, 103), (2000, 3000), (700, 300), (500, 500)] {
             assert_eq!(sum(&view, lo, hi), naive(&solutions, lo, hi), "[{lo}, {hi})");
         }
+        assert!(memory.total() > 0, "cached view blocks are charged to the process budget");
+        drop(view);
+        assert_eq!(memory.total(), 0, "and given back with the view");
     }
 
     #[test]
@@ -362,7 +374,7 @@ mod tests {
         let dir = scratch("empty");
         let manifest = build(&dir, &[], 4096);
         assert_eq!((manifest.rows, manifest.solutions), (0, 0));
-        let view = RangeView::open(&dir.join("v"), &[9; 32], 9).unwrap();
+        let view = RangeView::open(&dir.join("v"), &[9; 32], &memory()).unwrap();
         assert!(sum(&view, 0, u64::MAX).is_empty());
     }
 
@@ -373,26 +385,26 @@ mod tests {
         let dir = scratch("refuse");
         build(&dir, &[(1, 2), (3, 4)], 4096);
         let v = dir.join("v");
-        assert!(RangeView::open(&v, &[8; 32], 9).unwrap_err().contains("another base"));
+        assert!(RangeView::open(&v, &[8; 32], &memory()).unwrap_err().contains("another base"));
         let manifest = std::fs::read(v.join(MANIFEST_FILE)).unwrap();
         let mut damaged = manifest.clone();
         damaged[20] ^= 1;
         std::fs::write(v.join(MANIFEST_FILE), &damaged).unwrap();
-        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        assert!(RangeView::open(&v, &[9; 32], &memory()).is_err());
         let mut old = manifest.clone();
         old[..8].copy_from_slice(b"RDFVWM01");
         std::fs::write(v.join(MANIFEST_FILE), &old).unwrap();
-        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        assert!(RangeView::open(&v, &[9; 32], &memory()).is_err());
         std::fs::write(v.join(MANIFEST_FILE), &manifest).unwrap();
         let rows = std::fs::read(v.join(INDEX_FILE)).unwrap();
         std::fs::write(v.join(INDEX_FILE), &rows[..rows.len() - 1]).unwrap();
-        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        assert!(RangeView::open(&v, &[9; 32], &memory()).is_err());
         let other = scratch("refuse-other");
         build(&other, &[(1, 2), (3, 5)], 4096);
         std::fs::copy(other.join("v").join(INDEX_FILE), v.join(INDEX_FILE)).unwrap();
-        assert!(RangeView::open(&v, &[9; 32], 9).is_err());
+        assert!(RangeView::open(&v, &[9; 32], &memory()).is_err());
         std::fs::write(v.join(INDEX_FILE), &rows).unwrap();
-        assert!(RangeView::open(&v, &[9; 32], 9).is_ok());
+        assert!(RangeView::open(&v, &[9; 32], &memory()).is_ok());
     }
 
     /// A failed build leaves an existing view in place and no staging directory behind.
@@ -405,7 +417,7 @@ mod tests {
         b.solutions += 1; // the grouped counts now disagree with what was pushed
         assert!(b.finish(&dir.join("v"), &header(&[]), 0).is_err());
         assert!(!dir.join("v.tmp").exists());
-        let view = RangeView::open(&dir.join("v"), &[9; 32], 9).unwrap();
+        let view = RangeView::open(&dir.join("v"), &[9; 32], &memory()).unwrap();
         assert_eq!(sum(&view, 0, 10), [(2, 1)].into());
     }
     /// A view built by compaction loads for a query on that base; once the query's snapshot has written a declared
