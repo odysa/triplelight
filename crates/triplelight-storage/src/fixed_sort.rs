@@ -103,6 +103,9 @@ impl<const W: usize> FixedSort<W> {
     /// dropped.
     pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
         self.flush()?;
+        // The sorter outlives its output (the file is in its scratch), so return the run buffer now: kept, it would sit
+        // through the merges and everything the caller does with the file (128 MiB for the build's mapping sort).
+        self.pending = Vec::new();
         if self.runs.is_empty() {
             let path = self.path();
             File::create(&path)?;
@@ -162,6 +165,7 @@ mod tests {
         if let Some(run) = run { sort.capacity = run }
         for r in records { sort.push(*r).unwrap() }
         let path = sort.finish().unwrap();
+        assert_eq!(sort.pending.capacity(), 0, "finish returns the run buffer");
         let mut input = BufReader::new(File::open(path).unwrap());
         let (mut out, mut r) = (Vec::new(), [0u8; W]);
         while read_fixed(&mut input, &mut r).unwrap() { out.push(r) }
