@@ -707,22 +707,26 @@ fn dedup_setting() -> Dedup {
     if std::env::var("TRIPLELIGHT_DEDUP_TERMS").as_deref() == Ok("0") { return Dedup::Off }
     match std::env::var("TRIPLELIGHT_DEDUP_MAP_MB").ok().and_then(|v| v.parse::<usize>().ok()) {
         Some(mb) => Dedup::Map(mb.max(1).saturating_mul(1_048_576)),
+        None if std::env::var_os("TRIPLELIGHT_DEDUP_SPLIT").is_some_and(|v| v == "1") => Dedup::Split,
         None => Dedup::Auto,
     }
 }
 /// The deduplicating parse (task #91, `docs/dedup-build-v1`): each shard replaces repeated term texts by shard-local
 /// IDs before the term sort. On by default; `TRIPLELIGHT_DEDUP_TERMS=0` turns it off (an escape hatch kept for one
-/// release), and `TRIPLELIGHT_DEDUP_MAP_MB=n` fixes the map budget per shard.
+/// release), `TRIPLELIGHT_DEDUP_MAP_MB=n` fixes the map budget per shard, and `TRIPLELIGHT_DEDUP_SPLIT=1` funds the map
+/// inside a starved shard's share (#206, off by default).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Dedup {
     /// The plain parse: one sort record per term occurrence.
     Off,
-    /// Each shard's share of the build budget is split between its term sorter and its term map: above the sorter's
-    /// `MEMORY` the map takes what the share leaves over it, and at or below it the map takes half the share; capped
-    /// at `DEDUP_MAP_MAX`, the sorter takes the rest. Map and sort buffers together stay within the share, so within
-    /// `--build-memory-mb` (cgroup-aware since #148). A smaller map only flushes more often. Below `DEDUP_MAP_MIN` the
-    /// shard parses plainly and the sorter keeps the whole share.
+    /// Each shard's term map gets what its share of the build budget leaves over the sorter's `MEMORY`, capped at
+    /// `DEDUP_MAP_MAX`, so map and sort buffers together stay within `--build-memory-mb` (cgroup-aware since #148). A
+    /// smaller map only flushes more often. Below `DEDUP_MAP_MIN`, as at a starved share, the shard parses plainly and
+    /// the sorter keeps the whole share.
     Auto,
+    /// Auto, except that a share at or below `MEMORY` is split in half between sorter and map instead of parsing
+    /// plainly. Opt-in: at a 1 GiB cap its footprint is above the plain parse's (#206, pair207).
+    Split,
     /// A fixed map budget per shard, in bytes, on top of the sorter's share (an override for measurements: it can
     /// exceed the build budget).
     Map(usize),
@@ -735,9 +739,9 @@ pub(super) fn split_share(share: usize, minimum: usize, dedup: Dedup) -> (usize,
     match dedup {
         Dedup::Off => (share.min(MEMORY), None),
         Dedup::Map(bytes) => (share.min(MEMORY), Some(bytes)),
-        Dedup::Auto => {
-            // Above the sorter's MEMORY the map takes the remainder, as before; only a starved share is halved.
-            let map = if share > MEMORY { share - MEMORY } else { share / 2 };
+        Dedup::Auto | Dedup::Split => {
+            // Above the sorter's MEMORY the map takes the remainder; Split also halves a starved share.
+            let map = if share > MEMORY { share - MEMORY } else if dedup == Dedup::Split { share / 2 } else { 0 };
             let map = map.min(DEDUP_MAP_MAX).min(share.saturating_sub(minimum));
             if map < DEDUP_MAP_MIN { return (share.min(MEMORY), None) }
             ((share - map).min(MEMORY), Some(map))
@@ -1114,7 +1118,7 @@ mod tests {
             }
         }
         let share = 116 * MIB;
-        let (sorter, map) = split_share(share, 2 * (TERM_SORT_RECORD_MAX + 8192 + 128), Dedup::Auto);
+        let (sorter, map) = split_share(share, 2 * (TERM_SORT_RECORD_MAX + 8192 + 128), Dedup::Split);
         let map = map.expect("a 116 MiB share funds the map");
         // The shard's rows writer (1 MiB), the input reader and the sorter's run writer: outside the two charges, inside
         // the parse's fixed allowance.
