@@ -964,12 +964,31 @@ fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, m
     }
     Ok(DedupShard { rows: rows_path, locals: next, triples: b.triples })
 }
+/// The remap's local-to-global table, charged to the build budget (#206): one shard's table at a time, allocated
+/// once at the largest shard's size and reused, 8 bytes per local ID with no growth slack. Nothing else of the build
+/// is held then but the remap's buffers (the mapping sort returned its run buffer in `FixedSort::finish`), so the
+/// table gets the budget less those. A table over that is an error rather than an allocation past the budget; a
+/// chunked remap would lift it.
+fn remap_table(shards: &[DedupShard], budget: usize) -> io::Result<Vec<u64>> {
+    /// The rows reader (1 MiB) and the assignment reader and row writer.
+    const BUFFERS: usize = (1 << 20) + 2 * 8192;
+    let largest = shards.iter().map(|s| s.locals).max().unwrap_or(0);
+    let bytes = largest.saturating_mul(8);
+    let room = budget.saturating_sub(BUFFERS) as u64;
+    if bytes > room {
+        return Err(io::Error::other(format!(
+            "the dedup remap needs a {bytes}-byte table for {largest} local IDs, over the {room} bytes the build \
+             budget leaves it; build with TRIPLELIGHT_DEDUP_TERMS=0 or a larger --build-memory-mb"
+        )));
+    }
+    Ok(Vec::with_capacity(largest as usize))
+}
 /// Writes `.triples.raw` rows from the dedup rows files: `assignments` holds one 17-byte record per local ID
 /// `(shard << 56 | local, 0, global ID)`, sorted by local ID, so each shard's IDs arrive dense and in order and its
 /// local-to-global table is read into memory.
 fn remap_dedup(assignments: &mut impl Read, shards: &[DedupShard], out: &mut impl Write, triples: u64) -> io::Result<()> {
     const LOCAL: u64 = (1 << 56) - 1;
-    let mut table: Vec<u64> = Vec::new();
+    let mut table = remap_table(shards, budget_mb().saturating_mul(1_048_576))?;
     let mut done = 0usize;
     let mut total = 0u64;
     let finish_shard = |s: usize, table: &Vec<u64>, out: &mut dyn Write| -> io::Result<u64> {
@@ -1083,6 +1102,19 @@ pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The remap table is charged to the build budget (#206): sized once at the largest shard, and refused, not
+    /// allocated, when that is more than the budget leaves after the remap's buffers.
+    #[test]
+    fn the_remap_table_is_sized_to_the_largest_shard_and_refused_over_budget() {
+        let shard = |locals| DedupShard { rows: std::path::PathBuf::new(), locals, triples: 0 };
+        let shards = [shard(10), shard(1000), shard(7)];
+        assert_eq!(remap_table(&shards, 64 << 20).unwrap().capacity(), 1000);
+        let room = (1 << 20) + 2 * 8192 + 8000;
+        assert_eq!(remap_table(&shards, room).unwrap().capacity(), 1000);
+        let err = remap_table(&shards, room - 1).unwrap_err();
+        assert!(err.to_string().contains("TRIPLELIGHT_DEDUP_TERMS=0"), "{err}");
+        assert_eq!(remap_table(&[], 0).unwrap().capacity(), 0);
+    }
     #[test]
     fn parallel_index_failure_does_not_publish_manifest() {
         let root = std::env::temp_dir().join(format!("rdf-index-failure-{}", std::process::id()));
