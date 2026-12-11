@@ -717,15 +717,33 @@ fn dedup_setting() -> Dedup {
 pub(super) enum Dedup {
     /// The plain parse: one sort record per term occurrence.
     Off,
-    /// Each shard's term map gets what its share of the build budget leaves after its term sorter, capped at
-    /// `DEDUP_MAP_MAX`, so map and sort buffers together stay within `--build-memory-mb` (cgroup-aware since #148). A
-    /// smaller map only flushes more often. Below `DEDUP_MAP_MIN` the shard parses plainly.
+    /// Each shard's share of the build budget is split between its term sorter and its term map: above the sorter's
+    /// `MEMORY` the map takes what the share leaves over it, and at or below it the map takes half the share; capped
+    /// at `DEDUP_MAP_MAX`, the sorter takes the rest. Map and sort buffers together stay within the share, so within `--build-memory-mb`
+    /// (cgroup-aware since #148). A smaller map only flushes more often. Below `DEDUP_MAP_MIN` the shard parses
+    /// plainly and the sorter keeps the whole share.
     Auto,
-    /// A fixed map budget per shard, in bytes.
+    /// A fixed map budget per shard, in bytes, on top of the sorter's share (an override for measurements: it can
+    /// exceed the build budget).
     Map(usize),
 }
 const DEDUP_MAP_MAX: usize = 256 * 1024 * 1024;
 const DEDUP_MAP_MIN: usize = 1024 * 1024;
+/// One parse shard's share of the build budget as (term sorter bytes, term map bytes). `minimum` is the least a
+/// sorter can merge with; Auto never takes the map out of that.
+pub(super) fn split_share(share: usize, minimum: usize, dedup: Dedup) -> (usize, Option<usize>) {
+    match dedup {
+        Dedup::Off => (share.min(MEMORY), None),
+        Dedup::Map(bytes) => (share.min(MEMORY), Some(bytes)),
+        Dedup::Auto => {
+            // Above the sorter's MEMORY the map takes the remainder, as before; only a starved share is halved.
+            let map = if share > MEMORY { share - MEMORY } else { share / 2 };
+            let map = map.min(DEDUP_MAP_MAX).min(share.saturating_sub(minimum));
+            if map < DEDUP_MAP_MIN { return (share.min(MEMORY), None) }
+            ((share - map).min(MEMORY), Some(map))
+        }
+    }
+}
 pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: usize, dedup: Dedup) -> io::Result<()> {
     let Some(path) = path else { return from_nt(dir, None); };
     trace("parallel parse: start");
@@ -742,12 +760,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     // The allowance grows with the shard count: 12 MiB a shard, which is the 96 MiB measured at 8.
     let overhead = (PARSE_OVERHEAD / PARSE_SHARDS_DEFAULT * shards).min(budget / 4);
     let share = (budget - overhead) / shards;
-    let worker_budget = share.min(MEMORY);
-    let dedup = match dedup {
-        Dedup::Off => None,
-        Dedup::Map(bytes) => Some(bytes),
-        Dedup::Auto => Some(share.saturating_sub(worker_budget).min(DEDUP_MAP_MAX)).filter(|&m| m >= DEDUP_MAP_MIN),
-    };
+    let (worker_budget, dedup) = split_share(share, minimum, dedup);
     let size = fs::metadata(path)?.len();
     let mut boundaries = vec![0u64];
     for i in 1..shards {
