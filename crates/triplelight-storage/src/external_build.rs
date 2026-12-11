@@ -719,9 +719,9 @@ pub(super) enum Dedup {
     Off,
     /// Each shard's share of the build budget is split between its term sorter and its term map: above the sorter's
     /// `MEMORY` the map takes what the share leaves over it, and at or below it the map takes half the share; capped
-    /// at `DEDUP_MAP_MAX`, the sorter takes the rest. Map and sort buffers together stay within the share, so within `--build-memory-mb`
-    /// (cgroup-aware since #148). A smaller map only flushes more often. Below `DEDUP_MAP_MIN` the shard parses
-    /// plainly and the sorter keeps the whole share.
+    /// at `DEDUP_MAP_MAX`, the sorter takes the rest. Map and sort buffers together stay within the share, so within
+    /// `--build-memory-mb` (cgroup-aware since #148). A smaller map only flushes more often. Below `DEDUP_MAP_MIN` the
+    /// shard parses plainly and the sorter keeps the whole share.
     Auto,
     /// A fixed map budget per shard, in bytes, on top of the sorter's share (an override for measurements: it can
     /// exceed the build budget).

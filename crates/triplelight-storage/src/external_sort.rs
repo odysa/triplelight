@@ -88,6 +88,10 @@ impl ExternalSort {
         if !self.pending.is_empty() && self.used.saturating_add(cost).saturating_add(self.headers_after_push()) > self.run_budget {
             self.flush()?;
         }
+        // An empty `pending` still holds the buffer `clear` kept: give it back if it and this record exceed the budget.
+        if self.pending.is_empty() && cost.saturating_add(self.headers_after_push()) > self.run_budget {
+            self.pending = Vec::new();
+        }
         self.observed_max = self.observed_max.max(record.len());
         self.used += cost;
         self.pending.push(record);
