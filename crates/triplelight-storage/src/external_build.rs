@@ -843,64 +843,120 @@ fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
     index.validate()?;
     Ok(index.identity())
 }
-/// One shard of a deduplicating parse (task #91). Each distinct term gets a local ID, dense from 0 in order of first
-/// appearance, and each triple is written as three big-endian local IDs. When the term map outgrows `map_bytes` it is
-/// pushed into the shard's sorter as records `(text, 0, shard << 56 | local ID, 0)` and cleared, so a term seen again
-/// gets a new local ID and the global dictionary pass still sees each text with every ID it was given.
-fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, map_bytes: usize) -> io::Result<DedupShard> {
-    use std::collections::HashMap;
-    let rows_path = dir.join(format!(".rows-{shard}"));
-    let mut rows = BufWriter::with_capacity(1 << 20, OpenOptions::new().write(true).create_new(true).open(&rows_path)?);
-    let mut map: HashMap<String, u64> = HashMap::new();
-    let (mut used, mut next, mut flushes, mut sorted_bytes) = (0usize, 0u64, 0u64, 0u64);
-    let flush = |map: &mut HashMap<String, u64>, b: &mut Builder, sorted_bytes: &mut u64| -> io::Result<()> {
-        for (text, local) in map.drain() {
-            let mut r = text.into_bytes();
-            r.push(0);
-            r.extend_from_slice(&(((shard as u64) << 56) | local).to_be_bytes());
-            r.push(0);
+/// One dedup sort record: `(text, 0, shard << 56 | local ID, 0)`, allocated at its exact size.
+fn term_record(text: &[u8], shard: usize, local: u64) -> Vec<u8> {
+    let mut r = Vec::with_capacity(text.len() + 10);
+    r.extend_from_slice(text);
+    r.push(0);
+    r.extend_from_slice(&(((shard as u64) << 56) | local).to_be_bytes());
+    r.push(0);
+    r
+}
+/// A deduplicating parse shard's term map held in two fixed allocations (#206): one byte arena for the term texts
+/// and one hash table of `(hash, local ID, start, len)` into it. Both are sized once from the map budget and never
+/// grow (the window flushes instead), so the map holds exactly its charge, with no per-term allocations to fragment
+/// the heap between flushes and no resize transient.
+struct TermWindow {
+    text: Vec<u8>,
+    table: hashbrown::HashTable<(u64, u64, u32, u32)>,
+    slots: usize,
+    table_bytes: usize,
+    hasher: std::hash::RandomState,
+}
+impl TermWindow {
+    /// Table bytes per slot: the 24-byte entry plus one control byte.
+    const SLOT: usize = 25;
+    fn new(map_bytes: usize) -> Self {
+        // A third of the budget to the table, as a power-of-two bucket count that the table fills to 7/8.
+        let buckets = ((map_bytes / 3 / Self::SLOT).max(16) + 1).next_power_of_two() / 2;
+        let slots = buckets / 8 * 7;
+        let text = Vec::with_capacity(map_bytes.saturating_sub(buckets * Self::SLOT).max(1));
+        let table = hashbrown::HashTable::with_capacity(slots);
+        Self { text, table, slots, table_bytes: buckets * Self::SLOT, hasher: std::hash::RandomState::new() }
+    }
+    /// Bytes the window holds: the arena's capacity and the table's buckets.
+    fn charge(&self) -> usize { self.text.capacity() + self.table_bytes }
+    fn hash(&self, term: &[u8]) -> u64 { use std::hash::BuildHasher; self.hasher.hash_one(term) }
+    fn get(&self, term: &[u8], hash: u64) -> Option<u64> {
+        let text = &self.text;
+        self.table.find(hash, |&(h, _, start, len)| h == hash && &text[start as usize..][..len as usize] == term).map(|e| e.1)
+    }
+    /// Whether `term` fits without growing either allocation.
+    fn has_room(&self, term: &[u8]) -> bool { self.table.len() < self.slots && self.text.len() + term.len() <= self.text.capacity() }
+    /// Whether `term` would fit in the empty window.
+    fn fits_empty(&self, term: &[u8]) -> bool { term.len() <= self.text.capacity() }
+    fn insert(&mut self, term: &[u8], hash: u64, local: u64) {
+        let start = self.text.len() as u32;
+        self.text.extend_from_slice(term);
+        self.table.insert_unique(hash, (hash, local, start, term.len() as u32), |e| e.0);
+    }
+    /// Pushes every term as a sort record `(text, 0, shard << 56 | local, 0)` and empties the window, keeping both
+    /// allocations.
+    fn flush(&mut self, shard: usize, b: &mut Builder, sorted_bytes: &mut u64) -> io::Result<()> {
+        for &(_, local, start, len) in self.table.iter() {
+            let r = term_record(&self.text[start as usize..][..len as usize], shard, local);
             *sorted_bytes += r.len() as u64;
             b.push_term_record(r)?;
         }
+        self.table.clear();
+        self.text.clear();
         Ok(())
-    };
+    }
+}
+/// One shard of a deduplicating parse (task #91). Each distinct term gets a local ID, dense from 0 in order of first
+/// appearance, and each triple is written as three big-endian local IDs. When the term window (`TermWindow`, sized
+/// from `map_bytes`) is full it is pushed into the shard's sorter as records `(text, 0, shard << 56 | local ID, 0)` and
+/// cleared, so a term seen again gets a new local ID and the global dictionary pass still sees each text with every ID
+/// it was given. A term longer than the whole arena never enters the window: it goes to the sorter as its own record,
+/// which the sorter charges.
+fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, map_bytes: usize) -> io::Result<DedupShard> {
+    let rows_path = dir.join(format!(".rows-{shard}"));
+    let mut rows = BufWriter::with_capacity(1 << 20, OpenOptions::new().write(true).create_new(true).open(&rows_path)?);
+    let mut window = TermWindow::new(map_bytes);
+    let (mut next, mut flushes, mut sorted_bytes, mut oversized) = (0u64, 0u64, 0u64, 0u64);
     for t in triplelight_core::ntriples::read_ntriples(input) {
         let t: Triple = t?;
-        // The deduplicating parse numbers rows by position, so it needs only the bound.
         b.check_shard_room()?;
         for term in [t.subject.to_string(), t.predicate.to_string(), t.object.to_string()] {
             if term.len() > MAX_TERM || term.as_bytes().contains(&0) {
                 return Err(bad("invalid or oversized encoded RDF term"));
             }
-            // RDF 1.2: a triple term's parts become dictionary terms too, as row-less records (`push_parts`).
+            let bytes = term.as_bytes();
+            let hash = window.hash(bytes);
             #[cfg(feature = "rdf-12")]
-            if term.starts_with("<<(") && !map.contains_key(term.as_str()) { b.push_parts(&term)? }
-            let local = match map.get(term.as_str()) {
-                Some(&local) => local,
+            if term.starts_with("<<(") && window.get(bytes, hash).is_none() { b.push_parts(&term)? }
+            let local = match window.get(bytes, hash) {
+                Some(local) => local,
                 None => {
                     let local = next;
                     next += 1;
-                    used += term.len();
-                    map.insert(term, local);
+                    if !window.fits_empty(bytes) {
+                        let r = term_record(bytes, shard, local);
+                        sorted_bytes += r.len() as u64;
+                        b.push_term_record(r)?;
+                        oversized += 1;
+                    } else {
+                        if !window.has_room(bytes) {
+                            window.flush(shard, b, &mut sorted_bytes)?;
+                            flushes += 1;
+                        }
+                        window.insert(bytes, hash, local);
+                    }
                     local
                 }
             };
             rows.write_all(&local.to_be_bytes())?;
         }
         b.count_triple();
-        // Text bytes plus the table itself: each bucket holds a `String` header (24 bytes) and a `u64`, plus one control
-        // byte, and the bucket array grows by powers of two, so charge its capacity rather than its length.
-        if used + map.capacity() * 33 > map_bytes {
-            flush(&mut map, b, &mut sorted_bytes)?;
-            flushes += 1;
-            used = 0;
-        }
     }
-    flush(&mut map, b, &mut sorted_bytes)?;
+    window.flush(shard, b, &mut sorted_bytes)?;
     rows.flush()?;
-    // `flushes` counts the map evictions during the parse (the final drain is not one).
     if std::env::var_os("TRIPLELIGHT_DEDUP_TRACE").is_some() {
-        eprintln!("[dedup shard {shard}] triples={} local_ids={next} flushes={flushes} record_bytes_to_sort={sorted_bytes}", b.triples);
+        eprintln!(
+            "[dedup shard {shard}] triples={} local_ids={next} flushes={flushes} record_bytes_to_sort={sorted_bytes} \
+             window_bytes={} oversized_terms={oversized}",
+            b.triples, window.charge(),
+        );
     }
     Ok(DedupShard { rows: rows_path, locals: next, triples: b.triples })
 }
@@ -1034,6 +1090,45 @@ mod tests {
         assert!(builder.finish(&root).is_err());
         assert!(!root.join("MANIFEST").exists());
         assert!(!fs::read_dir(&root).unwrap().any(|entry| entry.unwrap().file_name().to_string_lossy().starts_with(".rdf-sort-")));
+        fs::remove_dir_all(root).unwrap();
+    }
+    /// #206: a deduplicating parse shard holds no more heap than its term sorter and term map are charged, plus its
+    /// fixed buffers. One shard's share at a 1 GiB cap with 8 shards (116 MiB, Auto split) parses BSBM-shaped
+    /// N-Triples with enough distinct terms to flush the map more than once; the peak heap this thread requested
+    /// during the parse is compared with the charge.
+    #[test]
+    fn a_dedup_shard_holds_no_more_heap_than_it_charges() {
+        use crate::test_heap;
+        const MIB: usize = 1 << 20;
+        let root = std::env::temp_dir().join(format!("rdf-dedup-heap-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root); fs::create_dir(&root).unwrap();
+        let bsbm = "http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01";
+        let mut text = String::new();
+        for i in 0..800_000u64 {
+            let product = format!("<{bsbm}/instances/dataFromProducer{}/Product{i}>", i / 50);
+            match i % 4 {
+                0 => text.push_str(&format!("{product} <http://www.w3.org/2000/01/rdf-schema#label> \"product {i} label\"@en .\n")),
+                1 => text.push_str(&format!("{product} <{bsbm}/vocabulary/productPropertyNumeric1> \"{}\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n", i * 7)),
+                2 => text.push_str(&format!("{product} <{bsbm}/vocabulary/reviewText> \"{}\"@en .\n", format!("review {i} ").repeat(4 + (i as usize % 12)))),
+                _ => text.push_str(&format!("{product} <http://purl.org/dc/elements/1.1/date> \"2008-0{}-1{}\"^^<http://www.w3.org/2001/XMLSchema#date> .\n", 1 + i % 9, i % 10)),
+            }
+        }
+        let share = 116 * MIB;
+        let (sorter, map) = split_share(share, 2 * (TERM_SORT_RECORD_MAX + 8192 + 128), Dedup::Auto);
+        let map = map.expect("a 116 MiB share funds the map");
+        // The shard's rows writer (1 MiB), the input reader and the sorter's run writer: outside the two charges, inside
+        // the parse's fixed allowance.
+        let buffers = MIB + 4 * 8192;
+        let mut b = Builder::with_budget(&root, sorter).unwrap();
+        b.mark_reader_fed();
+        let input = std::io::BufReader::new(text.as_bytes());
+        let base = test_heap::reset_peak();
+        let rows = dedup_shard(&root, 0, &mut b, input, map).unwrap();
+        let held = (test_heap::peak() - base) as usize;
+        eprintln!("dedup shard: peak heap {held} B; charge sorter {sorter} + map {map} + buffers {buffers} = {} B; {} local ids",
+            sorter + map + buffers, rows.locals);
+        assert!(held <= sorter + map + buffers, "peak heap {held} B over the charge {} B", sorter + map + buffers);
+        drop(b);
         fs::remove_dir_all(root).unwrap();
     }
 }

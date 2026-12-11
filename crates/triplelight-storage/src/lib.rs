@@ -6,6 +6,43 @@ pub use triplelight_core::storage::{Dictionary, Probe, Snapshot, StorageError};
 pub(crate) mod storage { pub use crate::*; }
 #[cfg(test)]
 pub(crate) use triplelight_exec as exec;
+/// The storage crate's test allocator: counts the bytes each thread has requested and not yet freed, and the highest
+/// that count reached since `reset_peak`, so a test can compare a charge with the heap it stands for. Requested sizes
+/// only: allocator rounding and retained free pages are not seen.
+#[cfg(test)]
+mod test_heap {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+    thread_local! {
+        static NET: Cell<isize> = const { Cell::new(0) };
+        static PEAK: Cell<isize> = const { Cell::new(0) };
+    }
+    pub(crate) struct Counting;
+    fn add(n: isize) {
+        let _ = NET.try_with(|net| {
+            let now = net.get() + n;
+            net.set(now);
+            let _ = PEAK.try_with(|peak| if now > peak.get() { peak.set(now) });
+        });
+    }
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 { add(layout.size() as isize); unsafe { System.alloc(layout) } }
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 { add(layout.size() as isize); unsafe { System.alloc_zeroed(layout) } }
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) { add(-(layout.size() as isize)); unsafe { System.dealloc(ptr, layout) } }
+        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+            add(new_size as isize - layout.size() as isize);
+            unsafe { System.realloc(ptr, layout, new_size) }
+        }
+    }
+    #[global_allocator]
+    static COUNTING: Counting = Counting;
+    /// Bytes this thread holds now (requested less freed).
+    pub(crate) fn net() -> isize { NET.with(Cell::get) }
+    /// Starts a new peak at the current holding and returns that holding.
+    pub(crate) fn reset_peak() -> isize { let now = net(); PEAK.with(|peak| peak.set(now)); now }
+    /// The highest holding since the last `reset_peak`.
+    pub(crate) fn peak() -> isize { PEAK.with(Cell::get) }
+}
 
 pub mod store;
 pub use store::wide_tables;

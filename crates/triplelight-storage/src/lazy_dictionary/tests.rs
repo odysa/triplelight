@@ -460,28 +460,7 @@ fn the_dictionary_borrows_unclaimed_cache_budget_and_gives_it_back() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// Counts the bytes this thread has requested and not yet freed, so a test can compare a charge with the heap it
-/// stands for. The storage crate's test binary has no other global allocator.
-mod requested {
-    use std::alloc::{GlobalAlloc, Layout, System};
-    use std::cell::Cell;
-    thread_local! { static NET: Cell<isize> = const { Cell::new(0) }; }
-    pub struct Counting;
-    fn add(n: isize) { let _ = NET.try_with(|net| net.set(net.get() + n)); }
-    unsafe impl GlobalAlloc for Counting {
-        unsafe fn alloc(&self, layout: Layout) -> *mut u8 { add(layout.size() as isize); unsafe { System.alloc(layout) } }
-        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 { add(layout.size() as isize); unsafe { System.alloc_zeroed(layout) } }
-        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) { add(-(layout.size() as isize)); unsafe { System.dealloc(ptr, layout) } }
-        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-            add(new_size as isize - layout.size() as isize);
-            unsafe { System.realloc(ptr, layout, new_size) }
-        }
-    }
-    /// Bytes this thread holds now (requested less freed).
-    pub fn net() -> isize { NET.with(Cell::get) }
-}
-#[global_allocator]
-static COUNTING: requested::Counting = requested::Counting;
+use crate::test_heap as requested;
 
 /// The cache charge of a decoded block is the heap it holds, within 5% of the requested bytes: every term kind
 /// (long strings included) and dictionaries shaped like LUBM and like BSBM, every block of each.
