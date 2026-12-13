@@ -3,7 +3,7 @@
 Status: steps 1 and A are implemented; see the list below for what remains.
 - Streaming serializer, `serialize_ids_to` (#272), and the chunked JSON response (#308, with its failure-mode test #309): on main. A SELECT answered in SPARQL JSON over id rows streams window by window; CSV, TSV, ASK, CONSTRUCT and traced requests stay buffered.
 - Step A, `Store::open_read_only` (#317): on main. `serve-store --read-only` (#327) serves a store under a shared lock, in review.
-- Remaining: the embedded `query_to_writer`; a `read_only` flag on the overlay and base in place of the process-wide list of read-only roots (a snapshot that outlives its store can still spill under the root); CSV and TSV streaming; the first-byte and peak-memory measurement; step B (readers during writes), whose storage side is Alex's on top of the WAL batch format of #282.
+- Remaining: the embedded `query_to_writer`; a `read_only` flag on the overlay and base in place of the process-wide list of read-only roots (a snapshot that outlives its store can still spill under the root); CSV and TSV streaming; the first-byte and peak-memory measurement; step B (readers during writes), whose storage side is the storage owner's on top of the WAL batch format of #282.
 
 ## 1. Streaming query results
 
@@ -58,7 +58,7 @@ while any reader is open, and the reverse, with a clear message in both directio
 
 *Step B: readers during writes.* The writer keeps the exclusive lock on a separate `WRITER` file; readers take `READER` shared. A reader
 refreshes at the start of a query: it compares `CURRENT` (compaction switched bases) and the committed WAL length, and applies new
-records to a fresh overlay. Two points for Alex to decide, because they touch the format:
+records to a fresh overlay. Two points for the storage owner to decide, because they touch the format:
 - *Visibility vs durability.* A reader must read only fsynced records. A small `WAL.committed` file (the length after each fsync, written
   atomically) gives a safe upper bound without changing the WAL record format.
 - *Compaction under a reader.* On POSIX an open base survives its deletion, so a reader keeps its snapshot; a reader that read `CURRENT`
@@ -71,5 +71,5 @@ an old reader must refuse, not rewrite `CURRENT`); a lock held by a crashed proc
 **Out of scope.** Network file systems (advisory locks are unreliable there; document, do not claim), multiple writers, and replication.
 
 ## 3. Order of work and what each needs
-1. Streaming serialization and HTTP (executor-neutral; me). 2. `open_read_only` and `--read-only` (needs Alex to review the open path).
-3. Step B only after Alex agrees to `WAL.committed` and the reader refresh.
+1. Streaming serialization and HTTP (executor-neutral; me). 2. `open_read_only` and `--read-only` (needs the storage owner to review the open path).
+3. Step B only after the storage owner agrees to `WAL.committed` and the reader refresh.

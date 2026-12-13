@@ -463,7 +463,7 @@ impl DiskSnapshot {
                 return Err(bad("dictionary directory checksum mismatch"));
             }
             // RDFSNAP9: the seal must name exactly this verifier, scope, dictionary and base, or the base does not open
-            // (fail closed, Jianlin 41978a49). Only then may reads skip the per-term parse of unrequested terms.
+            // (fail closed, audit 41978a49). Only then may reads skip the per-term parse of unrequested terms.
             if let Some(trailer) = seal_trailer {
                 use super::lazy_dictionary::{SEAL_SCOPE, VERIFIER_VERSION};
                 let seal = super::base_format::seal_file::read(dir, trailer)?;

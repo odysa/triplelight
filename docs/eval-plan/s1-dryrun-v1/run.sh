@@ -4,7 +4,7 @@ set -u
 D=<evidence dir>
 REPO=<repo>
 SHARED=<datasets dir>
-T=/tmp/alex-s1-tools; OUT=/tmp/alex-s1-out
+T=/tmp/s1-tools; OUT=/tmp/s1-out
 rm -rf $T $OUT; mkdir -p $T $OUT
 ln -s $SHARED/lubm100.nt $T/lubm100.nt
 ( cd $REPO && cargo build --release -q --locked --features server --bin triplelight ) || exit 1

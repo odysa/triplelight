@@ -1,6 +1,6 @@
 12:33:12 building binary at a03774f2
 12:33:46 building lubm1000 store (default four orders)
---- restart 12:43:10 after raft proc 4 GB cap kill
+--- restart 12:43:10 after background proc 4 GB cap kill
 12:43:11 building binary at a03774f2
 12:43:54 building lubm1000 store (default four orders)
 12:57:59 built lubm1000: 3.0G

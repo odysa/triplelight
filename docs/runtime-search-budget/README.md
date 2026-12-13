@@ -19,7 +19,7 @@ join order is worse.
 A candidate capped DP at seven patterns but used the statistics-cost connected
 greedy search above that. It still compiled star statistics and produced a much
 slower C2 execution in the observed session. We discarded it. Its raw log and
-summary remain for audit; Kaiming reported a possibly overlapping release build,
+summary remain for audit; a team member reported a possibly overlapping release build,
 so these timings are not an interference-free causal comparison. No speedup is
 claimed from them.
 

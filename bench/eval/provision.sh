@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Day-one provisioning of the dedicated benchmark machine (docs/eval-plan/RUNBOOK.md; owner Alex). Run as root on a fresh
+# Day-one provisioning of the dedicated benchmark machine (docs/eval-plan/RUNBOOK.md; owner: storage). Run as root on a fresh
 # Debian trixie host. Idempotent: every step checks before it acts, so a rerun after a failure resumes. Every step and
 # every version, checksum and setting lands in $DATA/receipts/provision.txt; $DATA/eval.env holds the paths for later
 # shells (`. /data/eval.env`).
@@ -143,7 +143,7 @@ c.execute("INSTALL rdf FROM community")
 PY
 f=$(find "$EXT" -path "*/$DARCH/rdf.duckdb_extension" | head -1); [ -n "$f" ] || die "DuckDB rdf extension not installed under $EXT"
 dp=DUCKDB_RDF_SHA_$DARCH; got=$(sha256sum "$f" | cut -d' ' -f1)
-[ "$got" = "${!dp}" ] || die "DuckDB rdf extension hash $got, pinned ${!dp} (a new upstream build: not loaded; re-pin with Jianlin)"
+[ "$got" = "${!dp}" ] || die "DuckDB rdf extension hash $got, pinned ${!dp} (a new upstream build: not loaded; re-pin with the auditor)"
 note "duckdb rdf extension sha256 ok ($DARCH), not yet loaded"
 v=$($V/bin/python -I - "$EXT" <<'PY'
 import sys, duckdb

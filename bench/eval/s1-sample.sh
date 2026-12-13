@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# S1 sidecar (docs/eval-plan/PLAN.md "S1. Memory-limited queries"; owner Alex): samples the cgroup of one running server
+# S1 sidecar (docs/eval-plan/PLAN.md "S1. Memory-limited queries"; owner: storage): samples the cgroup of one running server
 # every 0.5 s until killed. session.sh starts it when S1_SAMPLE=1. Linux only; elsewhere it records why and exits.
 #   s1-sample.sh <system> <out.tsv>
 # Columns: epoch, memory.current, memory.peak, anon, file, pgmajfault, device bytes read (io.stat rbytes, all devices),

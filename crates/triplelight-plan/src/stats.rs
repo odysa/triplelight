@@ -1962,7 +1962,7 @@ mod persist_tests {
         assert!(matches!(Stats::decode(&skew.encode(), n_t), Err(DecodeError::Malformed(_))));
         let mut skew = st.clone(); skew.equality[0] += 1;
         assert!(matches!(Stats::decode(&skew.encode(), n_t), Err(DecodeError::Malformed(_))));
-        // Jianlin's control: a predicate's frequency table cleared without rounds would report an exact zero for an
+        // An audit control: a predicate's frequency table cleared without rounds would report an exact zero for an
         // object that exists; the Misra-Gries total must reject it.
         let mut cleared = st.clone();
         Arc::make_mut(&mut cleared.predicates).get_mut(&TermId(1000)).unwrap().frequencies.counts.clear();

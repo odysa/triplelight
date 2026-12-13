@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# S1 memory-limited runs for TripleLight (docs/eval-plan/PLAN.md "S1"; owner Alex): one session per memory limit, each
+# S1 memory-limited runs for TripleLight (docs/eval-plan/PLAN.md "S1"; owner: storage): one session per memory limit, each
 # with the cgroup sampler (s1-sample.sh) and the server's block-cache and phase traces, then the per-query reports.
 #   s1-run.sh <dataset> <queries-dir> <out-dir> <limit-GB>...      e.g. s1-run.sh lubm8000 bench/lubm out/s1 8 16
 # Per limit, <out-dir>/<limit>g/ holds the session files, triplelight.s1.json (per query: peak anon and file memory,

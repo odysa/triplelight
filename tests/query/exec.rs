@@ -547,7 +547,7 @@ fn variable_equality_unification_matches_general_filter() {
     assert_eq!(rows(q2).len(), 2);
 }
 
-/// The equality rewrite must not drop an outer binding of either variable (Jianlin's counterexample).
+/// The equality rewrite must not drop an outer binding of either variable (an audit counterexample).
 #[test]
 fn variable_equality_unification_respects_bound_inputs() {
     let data = r#"
@@ -636,7 +636,7 @@ fn aggregate_argument_memo_is_per_value() {
     assert!(!txt[2].contains("\"20\"") && (txt[2].contains("x,2") || txt[2].contains("2,x")), "{txt:?}");
 }
 
-/// Regression (found by Jianlin): the equality rewrite evaluates temporary cloned filters, so pattern addresses
+/// Regression (found in audit): the equality rewrite evaluates temporary cloned filters, so pattern addresses
 /// are reused within one query. The EXISTS memo must not return a result cached for a different pattern.
 #[test]
 fn exists_memo_survives_reused_temporary_patterns() {
@@ -787,7 +787,7 @@ fn group_scoping_is_bottom_up() {
 }
 
 /// A VALUES variable whose value is UNDEF is not bound: an outer binding of the same name must not leak into an inner
-/// BIND (Jianlin's counterexample to the first scoping fix; agrees with Jena).
+/// BIND (an audit counterexample to the first scoping fix; agrees with Jena).
 #[test]
 fn values_undef_does_not_leak_outer_binding() {
     let s = MemorySnapshot::from_ntriples(&b""[..]).unwrap();
@@ -831,7 +831,7 @@ fn decimal_arithmetic_is_exact() {
     assert!(one("SELECT ((1.0e0 / 0) AS ?q) {}").contains("INF"));
 }
 
-/// Jianlin's decimal controls: ROUND at the Decimal maximum does not panic; a decimal beyond the representable
+/// Audit decimal controls: ROUND at the Decimal maximum does not panic; a decimal beyond the representable
 /// precision is an error, never a silently different value; float promotion converts each operand to binary32 first.
 #[test]
 fn decimal_edge_cases_and_float_promotion() {
@@ -847,7 +847,7 @@ fn decimal_edge_cases_and_float_promotion() {
     assert!(one(&format!("{x} SELECT ?ok {{ BIND(16777217.0 = xsd:float(\"16777216\") AS ?ok) }}")).contains("true"));
 }
 
-/// Jianlin's boundary controls: results beyond exact Decimal range are errors, in either operand order; exact results
+/// Audit boundary controls: results beyond exact Decimal range are errors, in either operand order; exact results
 /// inside the range are exact (including terminating quotients).
 #[test]
 fn decimal_boundaries_are_exact_or_error() {

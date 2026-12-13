@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# S3 bulk build (docs/eval-plan/PLAN.md "S3. Bulk build"; owner Alex): one load of one system on one dataset, with the
+# S3 bulk build (docs/eval-plan/PLAN.md "S3. Bulk build"; owner: storage): one load of one system on one dataset, with the
 # loader exactly as `systems.sh <system> load` runs it, measured from outside.
 #   s3-build.sh <system> <dataset> <tag> [--mem GB] [--cpus N]
 # Writes $OUT/<system>-<dataset>-<tag>/{build.log,samples.tsv,receipt.json}. OUT defaults to bench/results/s3.
@@ -123,7 +123,7 @@ while kill -0 $PID 2>/dev/null; do
       [ -n "$c" ] && mem_kb="$mem_kb+docker:$c"
     fi
   fi
-  # On the Linux machine an unmeasured build is a failure, not an empty field (Kaiming): no cgroup within the first 60 s,
+  # On the Linux machine an unmeasured build is a failure, not an empty field (review): no cgroup within the first 60 s,
   # or 12 consecutive misses (6 s at 0.5 s) after the first successful sample. Any successful sample resets the count.
   if [ $LINUX = 1 ]; then
     if [ -n "$peak" ]; then SEEN=1; MISS=0

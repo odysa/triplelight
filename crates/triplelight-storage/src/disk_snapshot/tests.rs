@@ -1033,7 +1033,7 @@ fn verify_error(dir: &Path) -> String {
 }
 #[test]
 fn verify_rejects_a_non_spo_order_with_one_triple_swapped_for_another_valid_triple() {
-    // Same count, still sorted, every ID valid, but one row is a triple SPO does not contain (Kaiming 0b631830):
+    // Same count, still sorted, every ID valid, but one row is a triple SPO does not contain (review 0b631830):
     // exactly the case the SPO-only reference check depends on the permutation phase to catch.
     let dir = std::env::temp_dir().join(format!("rdf-verify-swap-{}", std::process::id()));
     let source = three_triple_snapshot(&dir);
@@ -1357,7 +1357,7 @@ fn two_bases_draw_on_one_memory_budget_dictionary_included() {
     assert_eq!((memory.used(Pool::Cache), memory.used(Pool::Resident)), (0, 0), "and nothing is left once both are gone");
     fs::remove_dir_all(&dir).unwrap();
 }
-/// Kaiming's condition (#192 21ca420a): the first commit that shares one manager across compactions brings a
+/// A review condition (#192 21ca420a): the first commit that shares one manager across compactions brings a
 /// store-level test. A store whose bases all open on one manager compacts several times, reading everything between
 /// compactions: the manager holds only the live base (it never grows by a base per compaction), and closing the store
 /// gives every byte back.
@@ -1539,7 +1539,7 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
 }
 
 
-/// #177 (Kaiming 6b69023a, Jianlin d7b22f80, Andy 5764526f): a sealed build writes `RDFSNAP9` with `dictionary.seal`;
+/// #177 (review 6b69023a, audit d7b22f80, protocol review 5764526f): a sealed build writes `RDFSNAP9` with `dictionary.seal`;
 /// the base opens and verifies; it refuses to open with the seal missing, of another verifier version, or copied from
 /// a base with the identical dictionary; a dictionary block changed after sealing fails on read (verify); and a
 /// compaction of the sealed base publishes a sealed base that keeps the order set.

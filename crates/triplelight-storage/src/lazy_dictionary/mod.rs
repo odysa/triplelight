@@ -1724,7 +1724,7 @@ mod b2_hit_bench {
         println!("b2 hit path: old FIFO get {o:.2} ns/lookup, new ref-bit get {n:.2} ns/lookup, delta {:+.2} ns ({:+.1}%), sink {sink}", n - o, 100.0 * (n - o) / o);
     }
 
-    /// Gate D item 3 (Kaiming 33733518): the miss path into a full shard. Old: FIFO pop_front + remove + insert (the
+    /// Gate D item 3 (review 33733518): the miss path into a full shard. Old: FIFO pop_front + remove + insert (the
     /// pre-B2 code path). New: `Cache::insert` with admission coin and 8-sample reference-bit sweep. Every lookup is a
     /// miss on a key not resident; both shards are full at the same capacity. Reports ns per miss (cache bookkeeping
     /// only; the decode a miss also pays is excluded and measured separately in a38).
@@ -1908,7 +1908,7 @@ mod format_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// #177 (Jianlin d7b22f80): the checksum-valid block with an invalid unrequested term now fails the seal's full
+    /// #177 (audit d7b22f80): the checksum-valid block with an invalid unrequested term now fails the seal's full
     /// check, so no sealed base can hold it; the sealed walk itself, which trusts the seal, does not parse that term.
     #[test]
     fn an_invalid_unrequested_term_fails_the_seal() {
@@ -1926,7 +1926,7 @@ mod format_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// #167, Jianlin 100f4a05: a checksum-valid block holding an invalid term fails to load on both paths, even when
+    /// #167, audit 100f4a05: a checksum-valid block holding an invalid term fails to load on both paths, even when
     /// only a valid term of it is requested.
     #[test]
     fn an_invalid_unrequested_term_fails_the_walk_and_the_decode() {

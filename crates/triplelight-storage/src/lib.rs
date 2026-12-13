@@ -52,7 +52,7 @@ mod rdf12_tests;
 
 mod memory;
 pub mod process_limit {
-    //! The process memory limit (L3, Kaiming 20925391): the one budget every cache, resident structure, overlay and query
+    //! The process memory limit (L3, review 20925391): the one budget every cache, resident structure, overlay and query
     //! operator in this process shares (`process_memory`). The block and dictionary caches take a share of it (by default
     //! at most half; `set_cache_budget_mb` caps the share), and `MemoryManager::limit` is this limit, never the cache's.
 

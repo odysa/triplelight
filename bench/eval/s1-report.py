@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S1 per-query memory and I/O (owner Alex): joins a driver result (warm or cold JSON, runs with t0/t1) with the
+"""S1 per-query memory and I/O (owner: storage): joins a driver result (warm or cold JSON, runs with t0/t1) with the
 s1-sample.sh trace of the same session.
   python3 -I s1-report.py <system>.warm.json <system>.s1.tsv > <system>.s1.json
 Per query: peak anon and file during its timed runs, device bytes read and major faults (differences across the runs),

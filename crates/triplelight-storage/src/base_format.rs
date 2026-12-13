@@ -18,7 +18,7 @@ pub(crate) const QUAD_FILES: [&str; 6] = ["gspo", "gsop", "gpso", "gpos", "gosp"
 pub(crate) const CATALOG_FILE: &str = "graphs";
 
 pub(crate) mod stats_file {
-    //! The generation-7 `stats` file of a base (#192, Ion's L5 contract `GEN7_STATS_SECTION.md`): planner statistics
+    //! The generation-7 `stats` file of a base (#192, the planner owner's L5 contract `GEN7_STATS_SECTION.md`): planner statistics
     //! computed once at build time so a server need not rescan the base at every start. Storage owns only the envelope;
     //! the payload is the planner's `Stats::encode()` bytes (`TLSTATS2`), opaque here.
     //!
@@ -35,7 +35,7 @@ pub(crate) mod stats_file {
     pub(crate) const STATS_FILE: &str = "stats";
     pub(crate) const MAGIC: &[u8; 8] = b"TLSTG701";
     const HEADER: usize = 8 + 32 + 8 + 4;
-    /// The largest payload ever written or read (Ion's bound; the loader also caps it by the Resident budget).
+    /// The largest payload ever written or read (the planner owner's bound; the loader also caps it by the Resident budget).
     pub(crate) const MAX_FILE: u64 = 64 << 20;
 
     /// The manifest trailer's record of a written `stats` file.
@@ -102,7 +102,7 @@ pub(crate) mod stats_file {
 }
 
 pub(crate) mod seal_file {
-    //! The `dictionary.seal` file of an `RDFSNAP9` base (#177; #167's per-term guard moved to publication, Jianlin
+    //! The `dictionary.seal` file of an `RDFSNAP9` base (#177; #167's per-term guard moved to publication, audit
     //! d7b22f80): the record that every block of this exact dictionary passed the full per-term check before the base
     //! was published. Unlike statistics it is mandatory: an `RDFSNAP9` base whose seal is missing or does not match
     //! fails to open.

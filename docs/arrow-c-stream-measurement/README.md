@@ -58,10 +58,10 @@ identities and the qualification manifest were re-verified before and after the 
 
 ## Process and evidence
 
-Plan reviewed by Alex Chi and Jianlin Su (v0–v2); qualification v1 and v2 superseded after review fixes (launcher
+Plan reviewed by two reviewers (v0–v2); qualification v1 and v2 superseded after review fixes (launcher
 identity and controls; strict gate types; per-observation q010 order; qualification files frozen and re-verified),
 qualification v3 passed 9/9 with 96/96 offline gate controls. Registration v1 was never run; registration v2
-(`28fab704…`) was approved by both and bound to its Raft message; 15/15 phases passed. Jianlin Su independently
+(`28fab704…`) was approved by both and bound to its approval message; 15/15 phases passed. An independent auditor
 audited the saved packet (all 15 phase gates, 120 observation checks, 15 canonical q010 order checks, and the exact
 summary statistics); the audit used saved receipts, not live containers or a rehash of the large stores. Its
 note, script and recomputed values are in [independent-audit/](independent-audit/README.md). The audit covered
@@ -71,7 +71,7 @@ packet v1 (237 payload files plus its `PACKET_FILES.json`), which is kept unchan
 `probe-worktree.raw.diff`, `probe-worktree.raw.status` and `PACKAGING-NOTE.md`, and carries a regenerated
 `PACKET_FILES.json` listing 240 entries; that manifest itself therefore differs from v1's.
 
-[packet-v2.tar.gz](packet-v2.tar.gz) (verify both packets with [SHA256SUMS](SHA256SUMS)) holds the registration and Raft receipt, every
+[packet-v2.tar.gz](packet-v2.tar.gz) (verify both packets with [SHA256SUMS](SHA256SUMS)) holds the registration and approval receipt, every
 phase receipt, raw probe output and container inspection, the qualification, the probe source and diffs, supervisor,
 launcher and controls, `summarize.py` and `SUMMARY.json`. `PACKAGING-NOTE.md` explains why `probe-worktree.diff` and
 `probe-worktree.status` are shell-hook summaries, with the exact raw outputs added beside them; the raw diff matches the
