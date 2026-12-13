@@ -204,8 +204,10 @@ impl MemoryManager {
         if pool == Pool::Cache { cached + bytes > cache } else { next.saturating_sub(cached) > self.limit - cache }
     }
     fn release(&self, pool: Pool, bytes: usize) {
-        self.used[slot(pool)].fetch_sub(bytes, Ordering::AcqRel);
-        self.total.fetch_sub(bytes, Ordering::AcqRel);
+        let pool_before = self.used[slot(pool)].fetch_sub(bytes, Ordering::AcqRel);
+        let total_before = self.total.fetch_sub(bytes, Ordering::AcqRel);
+        // Releasing more than was charged would wrap the totals (every later charge then overflows or is refused).
+        debug_assert!(pool_before >= bytes && total_before >= bytes, "{pool:?}: released {bytes} of {pool_before} charged ({total_before} in all)");
     }
 
     /// Registers a cache. Caches charge their own bytes to `Pool::Cache` through `charge_cache`/`uncharge_cache`.
@@ -222,7 +224,7 @@ impl MemoryManager {
     /// over the limit, so `free()` and `cache_room()` shrink by exactly these bytes and the caches fit around them.
     pub fn hold_resident(self: &Arc<Self>, bytes: usize) -> Reservation {
         if !self.claim(Pool::Resident, bytes) {
-            self.evict((self.total() + bytes).saturating_sub(self.limit));
+            self.evict(self.total().saturating_add(bytes).saturating_sub(self.limit));
             self.used[slot(Pool::Resident)].fetch_add(bytes, Ordering::AcqRel);
             let total = self.total.fetch_add(bytes, Ordering::AcqRel) + bytes;
             // Past the limit, or under `Policy::Fixed` past the other pools' share.
@@ -295,7 +297,7 @@ impl MemoryManager {
         // Not free: ask the caches for the shortfall, then claim again (another claimant may have taken the room). A
         // shortfall the caches cannot cover is refused before anything is evicted: evicting warm blocks for a request
         // that fails anyway only makes the next query read them again.
-        let shortfall = (self.total() + bytes).saturating_sub(self.limit);
+        let shortfall = self.total().saturating_add(bytes).saturating_sub(self.limit);
         if shortfall > self.reclaimable() {
             // What could be granted: the limit plus what the caches could give back, less what is counted now (which
             // may already pass the limit, by forced resident bytes).
@@ -313,7 +315,7 @@ impl MemoryManager {
     /// but only when they can cover all of it above the floor, so nothing is evicted for a block that would not fit
     /// anyway. Returns whether `need` fits now; when it does not, the caller must not admit the block.
     pub fn make_cache_room(&self, need: usize) -> bool {
-        let shortfall = (self.total() + need).saturating_sub(self.limit);
+        let shortfall = self.total().saturating_add(need).saturating_sub(self.limit);
         if shortfall == 0 { return true }
         if shortfall > self.reclaimable() { return false }
         let freed = self.evict(shortfall);
