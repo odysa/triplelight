@@ -393,6 +393,9 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
         eprintln!("probe_trace same_block={same} gallop={gallop} full={full} rows_kept={kept} anchor={anchor} lookups={lookups}");
         let [fresh, at, back, fwd] = triplelight::storage::disk_index::take_inblock_trace();
         eprintln!("inblock_trace fresh={} fresh_rows={} at={} back={} back_rows={} forward={} forward_rows={}", fresh[0], fresh[1], at[0], back[0], back[1], fwd[0], fwd[1]);
+        let hist = triplelight::storage::disk_index::take_inblock_hist();
+        let fmt = |h: &[u64; 10]| h.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",");
+        eprintln!("inblock_hist buckets=0,1,2-3,4-7,8-15,16-31,32-63,64-127,128-255,256 fresh={} back={} forward={}", fmt(&hist[0]), fmt(&hist[2]), fmt(&hist[3]));
         let [leaf_hits, leaf_misses, leaf_bytes] = triplelight::storage::disk_index::take_leaf_trace();
         eprintln!("directory_leaf_trace hits={leaf_hits} misses={leaf_misses} read_bytes={leaf_bytes}");
         let [room_calls, room_steps, local_evictions] = triplelight::storage::disk_index::take_room_trace();

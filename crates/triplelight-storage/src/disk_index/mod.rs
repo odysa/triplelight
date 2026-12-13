@@ -994,11 +994,20 @@ const INBLOCK_FRESH: usize = 0;
 const INBLOCK_AT: usize = 1;
 const INBLOCK_BACK: usize = 2;
 const INBLOCK_FORWARD: usize = 3;
+/// Per case, how many searches moved how far, in power-of-two buckets of rows: bucket `b` holds moves of `2^(b-1)..2^b`
+/// rows (bucket 0: zero rows), up to 256 (#236: an average hides the short moves that decide a search's design).
+static INBLOCK_HIST: [[AtomicU64; 10]; 4] = [const { [const { AtomicU64::new(0) }; 10] }; 4];
 fn inblock_trace(kind: usize, rows: u64) {
-    if cache_trace_enabled() { INBLOCK[kind][0].fetch_add(1, Ordering::Relaxed); INBLOCK[kind][1].fetch_add(rows, Ordering::Relaxed); }
+    if cache_trace_enabled() {
+        INBLOCK[kind][0].fetch_add(1, Ordering::Relaxed);
+        INBLOCK[kind][1].fetch_add(rows, Ordering::Relaxed);
+        INBLOCK_HIST[kind][((u64::BITS - rows.leading_zeros()) as usize).min(9)].fetch_add(1, Ordering::Relaxed);
+    }
 }
 /// In-block searches since the last call, then reset: `[fresh, at, back, forward]`, each `[count, rows]`.
 pub fn take_inblock_trace() -> [[u64; 2]; 4] { INBLOCK.each_ref().map(|k| k.each_ref().map(|c| c.swap(0, Ordering::Relaxed))) }
+/// The rows-moved histograms of `take_inblock_trace`'s cases since the last call, then reset.
+pub fn take_inblock_hist() -> [[u64; 10]; 4] { INBLOCK_HIST.each_ref().map(|k| k.each_ref().map(|c| c.swap(0, Ordering::Relaxed))) }
 fn probe_trace(kind: usize) { if cache_trace_enabled() { PROBE_SEARCHES[kind].fetch_add(1, Ordering::Relaxed); } }
 /// Directory searches since the last call, then reset: `[same block, gallop, full, rows kept, anchor, lookups]`.
 pub fn take_probe_trace() -> [u64; 6] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
