@@ -99,6 +99,13 @@ pub(super) fn unpack_column(bytes: &[u8], at: usize, width: u8, from: usize, out
 /// `w`-bit values of rows `from..from + out.len()` from `src` (the column's first byte), every 8-byte window in
 /// bounds (`Col::unpack_into` checks that), dispatched to a loop compiled for that width.
 fn unpack_fast(w: usize, src: &[u8], from: usize, out: &mut [u64]) {
+    // x86-64: 8 (AVX-512) or 4 (AVX2) rows per step, each lane gathering its own 8-byte window; the scalar loop
+    // below finishes the tail. Same windows as the scalar loop, so the same bounds hold.
+    #[cfg(target_arch = "x86_64")]
+    let (from, out) = {
+        let done = x86::unpack(w, src, from, out);
+        (from + done, &mut out[done..])
+    };
     #[inline(always)]
     fn by<const W: usize>(src: &[u8], from: usize, out: &mut [u64]) {
         let mask = u64::MAX >> (64 - W);
@@ -111,6 +118,103 @@ fn unpack_fast(w: usize, src: &[u8], from: usize, out: &mut [u64]) {
     macro_rules! widths { ($($n:literal)*) => { match w { $($n => by::<$n>(src, from, out),)* _ => debug_assert!(out.is_empty()) } } }
     widths!(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
         40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57)
+}
+
+/// SIMD unpack for `unpack_fast` (#236): a lane per row reads the 8 little-endian bytes at `bit / 8` (a gather),
+/// shifts right by `bit % 8` and masks to `w` bits, exactly as the scalar loop. `TRIPLELIGHT_SIMD=off` (read once)
+/// disables it, for A/B runs.
+#[cfg(target_arch = "x86_64")]
+mod x86 {
+    use std::arch::x86_64::*;
+    use std::sync::OnceLock;
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Level { Off, Avx2, Avx512 }
+    fn level() -> Level {
+        static LEVEL: OnceLock<Level> = OnceLock::new();
+        *LEVEL.get_or_init(|| {
+            if std::env::var("TRIPLELIGHT_SIMD").as_deref() == Ok("off") { Level::Off }
+            else if is_x86_feature_detected!("avx512f") { Level::Avx512 }
+            else if is_x86_feature_detected!("avx2") { Level::Avx2 }
+            else { Level::Off }
+        })
+    }
+    /// Unpacks a prefix of `out` (a multiple of the lane count) and returns its length; `w` is 1..=57 and every
+    /// row's 8-byte window is inside `src` (the caller's contract).
+    pub(super) fn unpack(w: usize, src: &[u8], from: usize, out: &mut [u64]) -> usize {
+        debug_assert!((1..=57).contains(&w));
+        // SAFETY: the level was detected at run time; the windows are in bounds by the caller's contract.
+        match level() {
+            Level::Avx512 if out.len() >= 8 => unsafe { avx512(w, src, from, out) },
+            Level::Avx2 | Level::Avx512 if out.len() >= 4 => unsafe { avx2(w, src, from, out) },
+            _ => 0,
+        }
+    }
+    #[target_feature(enable = "avx2")]
+    unsafe fn avx2(w: usize, src: &[u8], from: usize, out: &mut [u64]) -> usize {
+        let n = out.len() / 4 * 4;
+        let (w64, f) = (w as i64, from as i64);
+        let mask = _mm256_set1_epi64x((u64::MAX >> (64 - w)) as i64);
+        let seven = _mm256_set1_epi64x(7);
+        let step = _mm256_set1_epi64x(4 * w64);
+        let mut bits = _mm256_setr_epi64x(f * w64, (f + 1) * w64, (f + 2) * w64, (f + 3) * w64);
+        let base = src.as_ptr() as *const i64;
+        let mut k = 0;
+        while k < n {
+            let words = unsafe { _mm256_i64gather_epi64::<1>(base, _mm256_srli_epi64::<3>(bits)) };
+            let v = _mm256_and_si256(_mm256_srlv_epi64(words, _mm256_and_si256(bits, seven)), mask);
+            unsafe { _mm256_storeu_si256(out.as_mut_ptr().add(k) as *mut __m256i, v) };
+            bits = _mm256_add_epi64(bits, step);
+            k += 4;
+        }
+        n
+    }
+    #[target_feature(enable = "avx512f")]
+    unsafe fn avx512(w: usize, src: &[u8], from: usize, out: &mut [u64]) -> usize {
+        let n = out.len() / 8 * 8;
+        let (w64, f) = (w as i64, from as i64);
+        let mask = _mm512_set1_epi64((u64::MAX >> (64 - w)) as i64);
+        let seven = _mm512_set1_epi64(7);
+        let step = _mm512_set1_epi64(8 * w64);
+        let lane = _mm512_setr_epi64(0, 1, 2, 3, 4, 5, 6, 7);
+        let mut bits = _mm512_add_epi64(_mm512_set1_epi64(f * w64), _mm512_mullo_epi64_emul(lane, w64));
+        let base = src.as_ptr() as *const i64;
+        let mut k = 0;
+        while k < n {
+            let words = unsafe { _mm512_i64gather_epi64::<1>(_mm512_srli_epi64::<3>(bits), base) };
+            let v = _mm512_and_si512(_mm512_srlv_epi64(words, _mm512_and_si512(bits, seven)), mask);
+            unsafe { _mm512_storeu_si512(out.as_mut_ptr().add(k) as *mut __m512i, v) };
+            bits = _mm512_add_epi64(bits, step);
+            k += 8;
+        }
+        n
+    }
+    /// `lane * w` for lanes 0..8 without AVX-512DQ's `vpmullq`: built once per call, so a scalar setr is enough.
+    #[inline(always)]
+    fn _mm512_mullo_epi64_emul(_lane: __m512i, w: i64) -> __m512i {
+        unsafe { _mm512_setr_epi64(0, w, 2 * w, 3 * w, 4 * w, 5 * w, 6 * w, 7 * w) }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        /// Every width 1..=57 and several start rows: the SIMD prefix equals the scalar windows.
+        #[test]
+        fn simd_unpack_matches_scalar() {
+            let src: Vec<u8> = (0..4096u32).map(|i| (i.wrapping_mul(2654435761) >> 13) as u8).collect();
+            for w in 1..=57usize {
+                for from in [0usize, 1, 3, 7, 13] {
+                    let rows = ((src.len() - 8) * 8 / w).saturating_sub(from).min(300);
+                    let mut got = vec![0u64; rows];
+                    let done = super::unpack(w, &src, from, &mut got);
+                    for (k, g) in got[..done].iter().enumerate() {
+                        let bit = (from + k) * w;
+                        let word = u64::from_le_bytes(src[bit / 8..bit / 8 + 8].try_into().unwrap());
+                        assert_eq!(*g, (word >> (bit % 8)) & (u64::MAX >> (64 - w)), "w={w} from={from} k={k}");
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Column 0 as a run table: run values, run starts (base 0) and the run count.
