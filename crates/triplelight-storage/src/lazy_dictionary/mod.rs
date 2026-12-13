@@ -1146,6 +1146,18 @@ impl LazyIndex {
         if !matches!(self.order, Order::Id | Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
+        super::disk_index::timed_with_ids(ids.len(), || {
+            let mut blocks = 0;
+            (self.with_ids_walk(ids, f, &mut blocks), blocks)
+        })
+    }
+    /// `with_ids` proper; counts the blocks the batch touches into `blocks`, for the phase trace.
+    fn with_ids_walk(
+        &self,
+        ids: &[TermId],
+        f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
+        blocks: &mut usize,
+    ) -> io::Result<()> {
         // Sort once (skipped when the batch already ascends, as output in an index order often does), then merge: the
         // directory is searched once per block the batch touches, not once per ID, and the requests come out ordered
         // by (block, ID) for the walks below.
@@ -1169,6 +1181,7 @@ impl LazyIndex {
         while start < requests.len() {
             let block_id = requests[start].0;
             let end = start + requests[start..].partition_point(|r| r.0 == block_id);
+            *blocks += 1;
             match self.block_or_bytes(block_id)? {
                 Ok(block) => {
                     // Requests ascend by ID within a block, so each search starts where the previous one ended.
