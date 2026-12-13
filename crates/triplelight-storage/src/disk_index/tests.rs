@@ -789,12 +789,26 @@ fn footprint_report() {
         let file_len = std::fs::metadata(&path).unwrap().len();
         let mut by_tag = std::collections::BTreeMap::<u8, (u64, u64, Sections)>::new();
         let mut buf = Vec::new();
+        // With TRIPLELIGHT_FOOTPRINT_REENCODE set, every block is also re-encoded as generation 7 would write it.
+        let reencode = std::env::var_os("TRIPLELIGHT_FOOTPRINT_REENCODE").is_some();
+        let order = match name { "spo" => crate::model::Perm::Spo, "pso" => crate::model::Perm::Pso, "pos" => crate::model::Perm::Pos, _ => crate::model::Perm::Osp };
+        let (mut g7_bytes, mut g7_tags) = (0u64, std::collections::BTreeMap::<u8, (u64, u64)>::new());
         for id in 0..index.blocks.len() {
             let start = id as u64 * BLOCK_ROWS;
             let n = (index.rows - start).min(BLOCK_ROWS) as usize;
             buf.resize(index.block_len(id), 0);
             index.file.read_exact_at(&mut buf, index.blocks[id].offset).unwrap();
-            let s = Layout::<3>::parse(&buf, n).unwrap().sections(&buf).expect("fixed-position block");
+            let layout = Layout::<3>::parse(&buf, n).unwrap();
+            let s = layout.sections(&buf).expect("fixed-position block");
+            if reencode {
+                let rows = layout.view(&buf).decode().unwrap();
+                let g7 = super::super::block_codec::v6::encode(&rows, true, super::super::block_codec::v6::Layouts::generation7(order)).unwrap();
+                assert_eq!(Layout::<3>::parse(&g7, n).unwrap().view(&g7).decode().unwrap(), rows, "{name} block {id}: generation-7 round trip");
+                g7_bytes += g7.len() as u64;
+                let e = g7_tags.entry(g7[0]).or_default();
+                e.0 += 1;
+                e.1 += g7.len() as u64;
+            }
             let e = by_tag.entry(s.tag).or_default();
             e.0 += 1;
             e.1 += n as u64;
@@ -808,6 +822,10 @@ fn footprint_report() {
         let directory = file_len - index.data_end;
         println!("footprint file={name} rows={} bytes={file_len} b_per_row={:.3} blocks={} header={HEADER} directory={directory} identity={}",
             index.rows, file_len as f64 / rows, index.blocks.len(), index.identity.iter().map(|b| format!("{b:02x}")).collect::<String>());
+        if reencode {
+            let total = HEADER + g7_bytes + directory;
+            println!("  generation7 bytes={total} b_per_row={:.3} blocks_by_tag={g7_tags:?}", total as f64 / rows);
+        }
         for (tag, (blocks, trows, t)) in by_tag {
             println!("  tag={tag} blocks={blocks} rows={trows} header={} run_vals={} run_starts={} dict_vals={} dict_bases={} col0={} col1={} col2={} obj_bits_shared={} obj_bits_per_entry={}",
                 t.header, t.run_vals, t.run_starts, t.dict_vals, t.dict_bases, t.cols[0], t.cols[1], t.cols[2], t.obj_bits_shared, t.obj_bits_per_entry);
