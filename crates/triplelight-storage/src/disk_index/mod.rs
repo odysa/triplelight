@@ -868,14 +868,23 @@ impl<const N: usize> BlockRef<N> {
     fn bound_near(&self, key: &[TermId; N], upper: bool, from: Option<usize>) -> usize {
         let BlockRef::Rows(r) = self else { return self.bound(key, upper) };
         let before = |x: &[TermId; N]| x < key || (upper && x == key);
-        let Some(s) = from.filter(|&s| s < r.len()) else { return r.partition_point(before) };
+        let Some(s) = from.filter(|&s| s < r.len()) else {
+            let at = r.partition_point(before);
+            inblock_trace(INBLOCK_FRESH, at as u64);
+            return at
+        };
         if !before(&r[s]) {
             // Rows are sorted, so everything from `s` on fails `before`: the answer is `s` or lies before it.
-            return if s == 0 || before(&r[s - 1]) { s } else { r[..s].partition_point(before) };
+            if s == 0 || before(&r[s - 1]) { inblock_trace(INBLOCK_AT, 0); return s }
+            let at = r[..s].partition_point(before);
+            inblock_trace(INBLOCK_BACK, (s - at) as u64);
+            return at
         }
         let (mut lo, mut hi, mut step) = (s + 1, s + 1, 1);
         while hi < r.len() && before(&r[hi]) { lo = hi + 1; hi = lo + step; step *= 2; }
-        lo + r[lo..hi.min(r.len())].partition_point(before)
+        let at = lo + r[lo..hi.min(r.len())].partition_point(before);
+        inblock_trace(INBLOCK_FORWARD, (at - s) as u64);
+        at
     }
     /// Row `i`, or `None` past the block's end.
     fn row(&self, i: usize) -> Option<[TermId; N]> {
@@ -958,6 +967,19 @@ const PROBE_ROWS_KEPT: usize = 3;
 /// A search behind its hint that resumed from the block the hint's last full search landed in instead of searching the
 /// whole directory (#236: a leapfrog that restarts under an unchanged prefix seeks back to that prefix's start).
 const PROBE_ANCHOR: usize = 4;
+/// In-block searches of `BlockRef::bound_near` by case (`TRIPLELIGHT_TRACE_BLOCK_CACHE`, #236): the first search in a
+/// block (no previous row; its landing row summed), the previous row was the answer, a search back from it (rows moved
+/// back summed), a gallop forward from it (rows moved forward summed). `[count, rows]` per case; logging only.
+static INBLOCK: [[AtomicU64; 2]; 4] = [const { [const { AtomicU64::new(0) }; 2] }; 4];
+const INBLOCK_FRESH: usize = 0;
+const INBLOCK_AT: usize = 1;
+const INBLOCK_BACK: usize = 2;
+const INBLOCK_FORWARD: usize = 3;
+fn inblock_trace(kind: usize, rows: u64) {
+    if cache_trace_enabled() { INBLOCK[kind][0].fetch_add(1, Ordering::Relaxed); INBLOCK[kind][1].fetch_add(rows, Ordering::Relaxed); }
+}
+/// In-block searches since the last call, then reset: `[fresh, at, back, forward]`, each `[count, rows]`.
+pub fn take_inblock_trace() -> [[u64; 2]; 4] { INBLOCK.each_ref().map(|k| k.each_ref().map(|c| c.swap(0, Ordering::Relaxed))) }
 fn probe_trace(kind: usize) { if cache_trace_enabled() { PROBE_SEARCHES[kind].fetch_add(1, Ordering::Relaxed); } }
 /// Directory searches since the last call, then reset: `[same block, gallop, full, rows kept, anchor]`.
 pub fn take_probe_trace() -> [u64; 5] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
