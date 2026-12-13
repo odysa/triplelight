@@ -328,7 +328,7 @@ fn the_output_admission_estimate_against_the_charge() {
     let path = dir.join("id");
     write_index(&path, Order::Id, entries.into_iter().map(Ok)).unwrap();
     let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, crate::memory_manager::MemoryManager::new(1 << 30))).unwrap();
-    let mut ratios: Vec<f64> = (0..index.entries.len()).map(|block| {
+    let mut ratios: Vec<f64> = (0..index.dir.len()).map(|block| {
         let bytes = index.read_verified(block, None).unwrap();
         // The same estimate `block_or_bytes` makes.
         let count = term_block_codec::count(&index.format.entries(&bytes).unwrap().0).unwrap();
@@ -524,8 +524,8 @@ fn a_cached_block_is_charged_its_requested_heap() {
         let path = dir.join(name);
         write_index(&path, Order::Id, terms.into_iter().enumerate().map(|(i, t)| Ok((TermId(i as u64 + 1), t)))).unwrap();
         let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 3, MemoryManager::new(1 << 30))).unwrap();
-        assert!(index.entries.len() > 1, "{name}: several blocks");
-        for block in 0..index.entries.len() {
+        assert!(index.dir.len() > 1, "{name}: several blocks");
+        for block in 0..index.dir.len() {
             // Reading, checking and decoding free their temporaries before returning: what stays is the block.
             let before = requested::net();
             let (rows, charge) = index.read_block_untimed(block, None).unwrap();
