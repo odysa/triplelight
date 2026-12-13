@@ -87,6 +87,11 @@ pub mod process_limit {
     pub fn process_limit() -> ProcessLimit {
         static MACHINE: std::sync::OnceLock<(Option<u64>, Option<u64>)> = std::sync::OnceLock::new();
         let (cgroup, physical) = *MACHINE.get_or_init(|| (cgroup_limit_bytes(), physical_memory_bytes()));
+        // Debug builds only: an exact byte limit, so a CLI test can make a tiny store's directories exceed it.
+        #[cfg(debug_assertions)]
+        if let Some(bytes) = std::env::var("TRIPLELIGHT_TEST_MEMORY_LIMIT_BYTES").ok().and_then(|v| v.parse::<u64>().ok()) {
+            return ProcessLimit { bytes, source: "test override (debug builds only)", headroom: 0 };
+        }
         let mb = MEMORY_MB_OVERRIDE.load(Ordering::Relaxed);
         limit_from((mb != 0).then_some(mb as u64), cgroup, physical)
     }

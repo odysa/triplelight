@@ -126,3 +126,30 @@ fn disk_build_help_explains_advisory_memory_and_worker_controls() {
     assert!(text.contains("--build-memory-mb=N"));
     assert!(text.contains("not a process RSS limit"));
 }
+
+/// A store the memory budget refuses at open stops `serve --disk` with exit code 3 and one line naming the bytes, never
+/// a panic: a harness reports it as a refusal, not a crash (#192). The byte limit is a debug-build test override.
+#[cfg(feature = "server")]
+#[test]
+fn a_store_over_the_memory_budget_is_refused_with_one_line_and_exit_3() {
+    let root=std::env::temp_dir().join(format!("triplelight-disk-refused-{}",std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir(&root).unwrap();
+    let nt=root.join("input.nt");let snapshot=root.join("snapshot");
+    std::fs::write(&nt,"<urn:s> <urn:p> \"refused\" .\n").unwrap();
+    let exe=env!("CARGO_BIN_EXE_triplelight");
+    let built=Command::new(exe).arg("build-disk").arg(&nt).arg(&snapshot).arg("--parallel-load=1").output().unwrap();
+    assert!(built.status.success(),"{}",String::from_utf8_lossy(&built.stderr));
+    let out=Command::new(exe).arg("serve").arg(&snapshot).arg("0").arg("--disk")
+        .env("TRIPLELIGHT_TEST_MEMORY_LIMIT_BYTES","1").output().unwrap();
+    let stderr=String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(3), "{stderr}");
+    assert!(!stderr.contains("panicked"), "{stderr}");
+    let refusals: Vec<&str> = stderr.lines().filter(|l| l.starts_with("cannot open ")).collect();
+    assert_eq!(refusals.len(), 1, "{stderr}");
+    let line = refusals[0];
+    assert!(line.starts_with(&format!("cannot open disk snapshot {}: store directories need ", snapshot.display())), "{line}");
+    assert!(line.ends_with("over the memory budget of 1 bytes: open refused"), "{line}");
+    assert_eq!(stderr.lines().last(), Some(line), "the refusal is the last line: {stderr}");
+    std::fs::remove_dir_all(root).unwrap();
+}
