@@ -177,6 +177,10 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     /// When set (non-zero), the row count a merge step's density check uses instead of its own input's: a folded BGP
     /// (`fold_steps`) joins morsels of a larger step input, and merging stays right whenever it is for the whole input.
     pub density_rows: std::sync::atomic::AtomicUsize,
+    /// Fold steps choose their access path from the whole step's input (`plan_rows`) and pass deeper steps an
+    /// estimate of theirs (#175); off, each morsel decides from its own rows as before. Set with the streamed
+    /// first step (`Options::fold_stream_first`), so one switch is the before/after of both.
+    pub whole_plan: bool,
     /// Checked every `CHECK_ROWS` input rows of a probe or merge join (`Options::interrupt`).
     pub interrupt: Option<&'a super::Interrupt>,
     /// The query's working-memory budget: a join step's input and output rows must fit in what is left of it.
@@ -207,7 +211,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// The rows a join step's access-path choice is made for: the whole step's input (`density_rows`, set by a fold
     /// for every morsel of a step) when it is larger than `n`, the rows at hand. A fold's morsels then take the path the
     /// whole input would take, so no choice depends on where a morsel boundary falls (#175).
-    fn plan_rows(&self, n: usize) -> usize { n.max(self.density_rows.load(std::sync::atomic::Ordering::Relaxed)) }
+    fn plan_rows(&self, n: usize) -> usize {
+        if !self.whole_plan { return n }
+        n.max(self.density_rows.load(std::sync::atomic::Ordering::Relaxed))
+    }
     /// Whether a join step may change row order: the consumer declared it order-free, or the BGP has a pushed range,
     /// which `object_ranges` only computes for BGPs whose solution order cannot reach the answers
     /// (`range::reorderable_bgps`: under a Slice only with a tie-free ORDER BY, under a Group only with COUNTs).
@@ -415,7 +422,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             // The next step's whole input, estimated from this morsel's fan-out over this step's whole input.
             let w = self.w.max(1);
             let next = ((out.len() / w) as u128 * total as u128 / (part.len() / w).max(1) as u128).max((out.len() / w) as u128) as usize;
-            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, Some(next), &mut *post, fold) }
+            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, self.whole_plan.then_some(next), &mut *post, fold) }
         };
         let morsel = if reverse { self.w.max(1) * 64 } else { self.w.max(1) * fold_morsel() };
         if reverse { for part in rows.chunks(morsel).rev() { step(part) } } else { for part in rows.chunks(morsel) { step(part) } }
@@ -1404,7 +1411,7 @@ pub(crate) mod sorted_probe_tests {
                 ranges.insert((TermId(11), 2), r);
             }
             let bgp = Bgp { snap: &snap, w: 3, ranges: (!ranges.is_empty()).then_some(&ranges), sorted_probe: false, order_free: false,
-                            density_rows: Default::default(), interrupt: None, budget: None };
+                            density_rows: Default::default(), whole_plan: true, interrupt: None, budget: None };
             let unit = vec![UNBOUND; 3];
             let want = bgp.eval_order(&pats, &order, unit.clone(), &mut |_, _| {}, None);
             for morsel in [FOLD_MORSEL, 4096, 1000, 7] {
@@ -1435,7 +1442,7 @@ pub(crate) mod sorted_probe_tests {
             [1, 10, 3], [1, 10, 4], [2, 10, 4], [3, 10, 5],
             [3, 11, 20], [4, 11, 20],
         ]);
-        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
         let constant = |id| Slot::Const(Some(TermId(id)));
         let mut pats = [
             [Slot::Var(0), constant(10), Slot::Var(1)],
@@ -1458,7 +1465,7 @@ pub(crate) mod sorted_probe_tests {
     #[test]
     fn morsel_prefetch_keeps_per_row_and_next_leapfrog_prefixes() {
         let snap = Triples::new(&[]);
-        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
         let constant = |id| Slot::Const(Some(TermId(id)));
         let pattern = [Slot::Var(0), constant(100), Slot::Var(1)];
         let rows = [TermId(10), UNBOUND, UNBOUND, UNBOUND, TermId(20), UNBOUND];
@@ -1503,8 +1510,8 @@ pub(crate) mod sorted_probe_tests {
         }
         rows[2] = UNBOUND; // the first row decides the key: only ?0 bound
         rows[w] = rows[0]; // a duplicate key next to it
-        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
-        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let on = Bgp { snap: &snap, w, ranges: None, sorted_probe: true, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
+        let off = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
         let patterns = [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], // key as subject
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)], // key as object
@@ -1548,7 +1555,7 @@ pub(crate) mod sorted_probe_tests {
         let mut keys: Vec<u64> = (0..MERGE_MORSEL as u64 * 2 + 777).map(|i| 1 + (i * 2654435761) % 470).collect();
         keys.sort_unstable();
         let rows: Vec<TermId> = keys.iter().flat_map(|&k| [TermId(k), UNBOUND, TermId(9)]).collect();
-        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), interrupt: None, budget: None };
+        let b = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
         for pat in [
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)],
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)],

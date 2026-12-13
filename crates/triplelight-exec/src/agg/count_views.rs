@@ -88,7 +88,7 @@ pub fn build_count_view<'budget>(
             ranges: None,
             sorted_probe: options.sorted_probe,
             order_free: false,
-            density_rows: Default::default(),
+            density_rows: Default::default(), whole_plan: false,
             interrupt: options.interrupt,
             budget,
         };
@@ -210,7 +210,7 @@ pub fn build_range_count_view(
             ranges: None,
             sorted_probe: options.sorted_probe,
             order_free: false,
-            density_rows: Default::default(),
+            density_rows: Default::default(), whole_plan: false,
             interrupt: options.interrupt,
             budget: options.memory_budget,
         };
