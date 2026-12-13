@@ -241,6 +241,54 @@ impl<const N: usize> PackedLayout<N> {
     }
 }
 
+/// Footprint analysis (#177 step 1, tests only): one block's bytes by section.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Sections {
+    pub(crate) tag: u8,
+    pub(crate) header: usize,
+    pub(crate) run_vals: usize,
+    pub(crate) run_starts: usize,
+    pub(crate) dict_vals: usize,
+    pub(crate) dict_bases: usize,
+    /// Packed bytes of columns 0..3 (column 0 only without a run table; under `TAG_DICT` column 1 is the per-row
+    /// dictionary index and column 2 the per-row offset from its entry's base).
+    pub(crate) cols: [usize; 3],
+    /// `TAG_DICT` only: bits of column 2 with one shared width, and with a width per dictionary entry.
+    pub(crate) obj_bits_shared: usize,
+    pub(crate) obj_bits_per_entry: usize,
+}
+#[cfg(test)]
+impl<const N: usize> Layout<N> {
+    pub(crate) fn sections(&self, bytes: &[u8]) -> Option<Sections> {
+        let Layout::Packed(l) = self else { return None };
+        let rows = l.rows as usize;
+        let mut s = Sections { tag: bytes[0], ..Sections::default() };
+        let first = if let Some(r) = &l.runs {
+            s.run_vals = r.vals.packed_len(r.n as usize);
+            s.run_starts = r.starts.packed_len(r.n as usize);
+            1
+        } else { 0 };
+        if let Some(d) = &l.dict {
+            s.dict_vals = d.vals.packed_len(d.n as usize);
+            s.dict_bases = d.bases.packed_len(d.n as usize);
+            let mut widest = vec![0u64; d.n as usize];
+            let mut count = vec![0usize; d.n as usize];
+            for i in 0..rows {
+                let k = l.cols[1].raw(bytes, i) as usize;
+                widest[k] = widest[k].max(l.cols[2].raw(bytes, i));
+                count[k] += 1;
+            }
+            s.obj_bits_shared = rows * l.cols[2].width as usize;
+            s.obj_bits_per_entry = widest.iter().zip(&count).map(|(w, c)| c * bit_width(*w) as usize).sum();
+        }
+        for c in first..N.min(3) { s.cols[c] = l.cols[c].packed_len(rows) }
+        let packed = s.run_vals + s.run_starts + s.dict_vals + s.dict_bases + s.cols.iter().sum::<usize>();
+        s.header = bytes.len() - packed;
+        Some(s)
+    }
+}
+
 /// A parsed fixed-position block: the bytes plus where each column lives.
 #[derive(Clone, Debug)]
 pub(crate) struct PackedView<'a, const N: usize> {

@@ -774,3 +774,43 @@ fn dropping_a_base_uncharges_its_block_caches() {
     assert_eq!(memory.total(), 0, "nothing stays charged once the base is gone");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// #177 step 1: where an index file's bytes go, by block layout and section. Run explicitly, read-only:
+/// `TRIPLELIGHT_FOOTPRINT_STORE=<store dir> cargo test -p triplelight-storage --release footprint_report -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn footprint_report() {
+    use super::super::block_codec::v6::{Layout, Sections};
+    let dir = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_FOOTPRINT_STORE").expect("store directory"));
+    for name in ["spo", "pso", "pos", "osp"] {
+        let path = dir.join(name);
+        let Ok(index) = DiskIndex::<3>::open(&path) else { println!("{name}: absent"); continue };
+        assert!(index.compressed && index.searchable, "{name}: not a searchable index");
+        let file_len = std::fs::metadata(&path).unwrap().len();
+        let mut by_tag = std::collections::BTreeMap::<u8, (u64, u64, Sections)>::new();
+        let mut buf = Vec::new();
+        for id in 0..index.blocks.len() {
+            let start = id as u64 * BLOCK_ROWS;
+            let n = (index.rows - start).min(BLOCK_ROWS) as usize;
+            buf.resize(index.block_len(id), 0);
+            index.file.read_exact_at(&mut buf, index.blocks[id].offset).unwrap();
+            let s = Layout::<3>::parse(&buf, n).unwrap().sections(&buf).expect("fixed-position block");
+            let e = by_tag.entry(s.tag).or_default();
+            e.0 += 1;
+            e.1 += n as u64;
+            let t = &mut e.2;
+            t.header += s.header; t.run_vals += s.run_vals; t.run_starts += s.run_starts;
+            t.dict_vals += s.dict_vals; t.dict_bases += s.dict_bases;
+            for c in 0..3 { t.cols[c] += s.cols[c] }
+            t.obj_bits_shared += s.obj_bits_shared; t.obj_bits_per_entry += s.obj_bits_per_entry;
+        }
+        let rows = index.rows as f64;
+        let directory = file_len - index.data_end;
+        println!("footprint file={name} rows={} bytes={file_len} b_per_row={:.3} blocks={} header={HEADER} directory={directory} identity={}",
+            index.rows, file_len as f64 / rows, index.blocks.len(), index.identity.iter().map(|b| format!("{b:02x}")).collect::<String>());
+        for (tag, (blocks, trows, t)) in by_tag {
+            println!("  tag={tag} blocks={blocks} rows={trows} header={} run_vals={} run_starts={} dict_vals={} dict_bases={} col0={} col1={} col2={} obj_bits_shared={} obj_bits_per_entry={}",
+                t.header, t.run_vals, t.run_starts, t.dict_vals, t.dict_bases, t.cols[0], t.cols[1], t.cols[2], t.obj_bits_shared, t.obj_bits_per_entry);
+        }
+    }
+}
