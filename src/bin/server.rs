@@ -9,6 +9,18 @@ use triplelight::opt::stats::Stats;
 use triplelight::storage::Snapshot;
 use triplelight::store::StoreUpdate;
 
+/// A request's memory budget of `limit` bytes. Default: its own limit, spilling past it, apart from the process budget
+/// that holds the caches, so the two can together exceed a hard cap. `TRIPLELIGHT_QUERY_BUDGET=pool` also charges
+/// every byte to the process budget's operator pool (taking cache bytes back first), so caches and queries share the
+/// one limit; a charge neither can give spills or fails instead of running the process out of memory.
+fn query_budget(limit: u64) -> MemoryBudget {
+    static POOL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *POOL.get_or_init(|| std::env::var("TRIPLELIGHT_QUERY_BUDGET").as_deref() == Ok("pool")) {
+        MemoryBudget::in_process(limit, &triplelight::storage::process_memory()).with_scratch_dir(MemoryBudget::default_scratch_dir())
+    } else {
+        MemoryBudget::spilling(limit)
+    }
+}
 fn decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -284,7 +296,7 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
     }
     if query.len() as u64 > MAX_QUERY_BYTES { return reply("query too large".to_string(), 413); }
     let interrupt = timeout.map(Interrupt::with_timeout);
-    let budget = memory.map(MemoryBudget::spilling);
+    let budget = memory.map(query_budget);
     let opts = Options { entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..opts };
     let route = view.map(|inspect| inspect(&query, entailment));
     if let Some(reason) = interrupt.as_ref().and_then(Interrupt::stop_reason) {
@@ -607,7 +619,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let st = st.filter(|(base, st)| triplelight::embedded::statistics_cover(*base, st, &snap));
                         let fmt = accept_of(&req);
                         let interrupt = timeout.map(Interrupt::with_timeout);
-                        let budget = memory.map(MemoryBudget::spilling);
+                        let budget = memory.map(query_budget);
                         let range = views.as_ref().map(|views| RangeCountServing::new(store, &snap, views.registry(), entailment, views_on));
                         let provider = range.as_ref().map(|r| r as &dyn RangeCountProvider);
                         let opts = Options { range_count_provider: provider, stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
@@ -832,7 +844,7 @@ fn serve_memory(args: &[String]) {
                     (_, Err(e)) => tiny_http::Response::from_string(e).with_status_code(400),
                     (Some(q), Ok(entailment)) => {
                         let interrupt = timeout.map(Interrupt::with_timeout);
-                        let budget = memory.map(MemoryBudget::spilling);
+                        let budget = memory.map(query_budget);
                         let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         match answer(snap, &q, &request_id_of(&req), &opts, fmt, None) { Reply::Whole(r, _) => r, Reply::Stream(r, _) => { let _ = req.respond(r); continue } }
                     }

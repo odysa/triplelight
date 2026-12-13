@@ -194,4 +194,46 @@ mod process_budget_tests {
         drop(held);
         assert_eq!((budget.used(), memory.total()), (0, 0));
     }
+
+    /// A cache standing in for the block caches: holds `held` bytes charged to the cache pool and gives back what it is
+    /// asked for, down to nothing.
+    struct Cache { memory: std::sync::Arc<MemoryManager>, held: std::sync::atomic::AtomicUsize }
+    impl triplelight_core::memory::Evictable for Cache {
+        fn release(&self, target: usize) -> usize {
+            let freed = target.min(self.held.load(std::sync::atomic::Ordering::Acquire));
+            self.held.fetch_sub(freed, std::sync::atomic::Ordering::AcqRel);
+            self.memory.uncharge_cache(freed);
+            freed
+        }
+        fn held(&self) -> usize { self.held.load(std::sync::atomic::Ordering::Acquire) }
+    }
+
+    /// With the caches holding most of the process budget, a query charge that the free bytes cannot cover takes cache
+    /// bytes back instead of going over the limit: queries and caches share the one cap.
+    #[test]
+    fn a_query_charge_takes_cache_bytes_back_rather_than_exceed_the_cap() {
+        let memory = MemoryManager::new(1000);
+        memory.charge_cache(800).unwrap();
+        let cache: std::sync::Arc<dyn triplelight_core::memory::Evictable> =
+            std::sync::Arc::new(Cache { memory: std::sync::Arc::clone(&memory), held: 800.into() });
+        memory.register(&cache);
+        let budget = MemoryBudget::in_process(10_000, &memory);
+        let held = budget.try_charge(600).unwrap();
+        assert_eq!(memory.used(Pool::Operator), 600);
+        assert!(memory.total() <= 1000, "the cap holds: {}", memory.total());
+        assert!(cache.held() <= 400, "the cache gave back what the query needed: {}", cache.held());
+        drop(held);
+    }
+
+    /// A spilling budget drawing on the process budget spills when the process budget, not its own limit, is the one
+    /// that cannot hold the input; on its own (`spilling`) the same input would stay in memory past the cap.
+    #[test]
+    fn a_pooled_budget_spills_when_the_process_budget_is_the_tighter_limit() {
+        let memory = MemoryManager::new(1000);
+        let dir = std::env::temp_dir();
+        let pooled = MemoryBudget::in_process(10_000, &memory).with_scratch_dir(&dir);
+        assert_eq!(pooled.spill_dir_for(10, 2000), Some(dir.as_path()));
+        assert_eq!(pooled.spill_dir_for(10, 500), None, "what fits the process budget stays in memory");
+        assert_eq!(MemoryBudget::spilling(10_000).spill_dir_for(10, 2000), None, "unpooled, only its own limit counts");
+    }
 }
