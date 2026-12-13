@@ -355,11 +355,15 @@ impl<const N: usize> PackedView<'_, N> {
             return
         }
         if let Some(d) = &self.dict && c <= 2 {
-            // Column 1 is one table lookup per row and column 2 one add per row, both tables unpacked once.
+            // Column 1 is one table lookup per row and column 2 one add per row, both tables unpacked once. Indexes
+            // are masked into the table instead of bounds-checked: an index >= n would read a zero entry, which cannot
+            // happen because every cached block is fully validated (every index < n) when it is parsed and admitted.
+            const { assert!(MAX_ROWS.is_power_of_two()) }
             let n = d.n as usize;
             let mut idx = [0u64; MAX_ROWS];
             let idx = &mut idx[..out.len()];
             self.cols[1].unpack_into(self.bytes, from, idx);
+            debug_assert!(idx.iter().all(|&k| (k as usize) < n), "dictionary index past the table");
             let mut table = [0u64; MAX_ROWS];
             if c == 1 {
                 d.vals.unpack_into(self.bytes, 0, &mut table[..n]);
