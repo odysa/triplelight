@@ -167,12 +167,13 @@ pub fn build_disk_snapshot_with_workers(dir: impl AsRef<Path>, source: Option<&P
     if workers == 0 { return Err(io::Error::new(io::ErrorKind::InvalidInput, "workers must be positive")); }
     adaptive(dir.as_ref(), source, workers)
 }
-/// The orders the base in `dir` keeps (bits of `Perm::ALL` positions): its RDFSNAP6 order set, or all six.
+/// The orders the base in `dir` keeps (bits of `Perm::ALL` positions): the order set of an RDFSNAP6 or later base
+/// (every one from RDFSNAP6 on records it in the same byte), or all six.
 pub(super) fn kept_orders(dir: &Path) -> io::Result<u8> {
     let mut head = [0u8; 9];
     let mut manifest = File::open(dir.join("MANIFEST"))?;
     manifest.read_exact(&mut head[..8])?;
-    if &head[..8] != b"RDFSNAP6" && &head[..8] != b"RDFSNAP7" { return Ok(ALL_ORDERS) }
+    if !matches!(&head[..8], b"RDFSNAP6" | b"RDFSNAP7" | b"RDFSNAP8") { return Ok(ALL_ORDERS) }
     manifest.read_exact(&mut head[8..])?;
     Ok(head[8])
 }
