@@ -226,12 +226,25 @@ impl MemoryManager {
     fn charge(&self, pool: Pool, bytes: usize) -> Result<(), NeedSpill> {
         debug_assert!(pool != Pool::Cache, "caches use charge_cache");
         if self.claim(pool, bytes) { return Ok(()) }
-        // Not free: ask the caches for the shortfall, then claim again (another claimant may have taken the room).
-        self.evict((self.total() + bytes).saturating_sub(self.limit));
+        // Not free: ask the caches for the shortfall, then claim again (another claimant may have taken the room). A
+        // shortfall the caches cannot cover is refused before anything is evicted: evicting warm blocks for a request
+        // that fails anyway only makes the next query read them again.
+        let shortfall = (self.total() + bytes).saturating_sub(self.limit);
+        if shortfall > self.reclaimable() {
+            return Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) + self.reclaimable() });
+        }
+        self.evict(shortfall);
         if self.claim(pool, bytes) { return Ok(()) }
         Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
     }
 
+    /// What `evict` could free now: the caches' bytes above the floor (only the registered caches' under
+    /// `Policy::IndexRecallOff`), nothing under a fixed cache.
+    fn reclaimable(&self) -> usize {
+        if self.fixed_cache.is_some() { return 0 }
+        let above_floor = self.used(Pool::Cache).saturating_sub(self.cache_floor);
+        if self.policy == Policy::IndexRecallOff { above_floor.min(self.recallable()) } else { above_floor }
+    }
     /// What the registered caches hold: all a reservation can take back from them, before the floor.
     fn recallable(&self) -> usize {
         self.evictable.lock().unwrap().iter().filter_map(Weak::upgrade).map(|c| c.held()).sum()
@@ -392,11 +405,14 @@ mod tests {
         let r = mm.reserve(Pool::Operator, 500).unwrap();
         assert_eq!(cache.held(), 500);
         assert_eq!(mm.total(), 1000);
-        // The floor (100) stops the cache from going lower, so 450 more cannot be granted.
+        // The floor (100) stops the cache from going lower, so 450 more cannot be granted: refused without evicting.
         let err = mm.reserve(Pool::Operator, 450).unwrap_err();
-        assert_eq!(err.requested, 450);
-        assert_eq!(cache.held(), 100, "the cache gave back down to its floor");
-        drop(r);
+        assert_eq!((err.requested, err.available), (450, 400));
+        assert_eq!(cache.held(), 500, "a request the caches cannot cover evicts nothing");
+        // 400 is coverable: the cache gives back down to its floor.
+        let r2 = mm.reserve(Pool::Operator, 400).unwrap();
+        assert_eq!(cache.held(), 100);
+        drop((r, r2));
     }
 
     #[test]
