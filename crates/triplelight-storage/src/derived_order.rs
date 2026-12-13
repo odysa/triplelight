@@ -230,6 +230,8 @@ impl Drop for MemoCache {
     }
 }
 impl SeekMemo {
+    /// Bytes its entries have charged to the memory budget.
+    pub(super) fn held(&self) -> usize { self.cache.held.load(std::sync::atomic::Ordering::Acquire) }
     /// The base's distinct predicates and rows: `count` once, then remembered.
     fn shape(&self, count: impl FnOnce() -> Result<(u64, u64), StorageError>) -> Result<(u64, u64), StorageError> {
         if let Some(&shape) = self.shape.get() { return Ok(shape) }

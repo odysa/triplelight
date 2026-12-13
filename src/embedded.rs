@@ -677,6 +677,11 @@ impl ReadSnapshot {
     pub fn with_terms(&self, ids: &[crate::model::TermId], f: &mut dyn FnMut(usize, crate::rdf::TermRef<'_>)) -> Result<(), DatabaseError> {
         Ok(self.snapshot.with_terms(ids, f)?)
     }
+    /// What this snapshot's base holds in the process memory budget now, `(resident, cache, spill)` bytes: the bytes
+    /// the base gives back once its last snapshot is dropped (statistics are held apart and not included). For
+    /// measurements that check a retired base returns its charges; `(0, 0, 0)` for an in-memory database.
+    #[doc(hidden)]
+    pub fn base_memory(&self) -> (usize, usize, usize) { self.snapshot.base_memory().unwrap_or((0, 0, 0)) }
     /// Serializes SELECT IDs returned by this snapshot with batched dictionary access.
     pub fn serialize_ids(&self, ids: &exec::IdSolutions) -> Result<String, DatabaseError> {
         Ok(exec::results::serialize_ids_v(ids, &*self.snapshot, crate::storage::Snapshot::has_rdf12_terms(&*self.snapshot))?)

@@ -104,6 +104,10 @@ fn a_shared_manager_returns_to_its_baseline_across_compactions() {
             for batch in snap.scan(perm, &[]) { batch.unwrap(); }
             for id in 1..64 { snap.count(perm, &[TermId(id)]).unwrap(); }
         }
+        // Through the dictionary cache too, so a dropped base has dictionary blocks to give back.
+        for batch in snap.scan(Perm::Spo, &[]).take(1) {
+            for id in batch.unwrap().cols[0].iter().take(64) { snap.resolve(*id).unwrap(); }
+        }
     };
     let mut live: Option<DiskSnapshot> = None;
     for generation in 0..4u32 {
@@ -123,16 +127,27 @@ fn a_shared_manager_returns_to_its_baseline_across_compactions() {
             // A base missing an order holds a spill pool from open; its drop must hand those bytes back too.
             let spill = old.spill_pool.bytes();
             assert_eq!(spill, crate::derived_order::SPILL_POOL_SLOTS * crate::derived_order::SPILL_SORT_FLOOR, "generation {generation}: the old base derives orders, so it holds a full spill pool");
+            let dictionary_cache = old.dictionary_cache_bytes();
+            assert!(dictionary_cache > 0, "generation {generation}: the reads went through the dictionary cache");
+            // The diagnostic accessor (#92 lifecycle) reports exactly the bytes the private parts hold.
+            let held = old.base_memory().expect("a disk base charges its budget");
+            assert_eq!(held, (index + dictionary, old_cache + dictionary_cache + old.seek_memo.held(), spill), "generation {generation}");
+            let pools = [Pool::Resident, Pool::Cache, Pool::Operator, Pool::Overlay, Pool::Build, Pool::Pipeline, Pool::Output];
+            let before_pools = pools.map(|pool| memory.used(pool));
             let before = memory.total();
             let operator = memory.used(Pool::Operator);
             drop(old);
             assert_eq!(memory.used(Pool::Operator), operator - spill, "generation {generation}: the old base's spill pool is back");
-            assert_eq!(memory.total(), before - old_cache - index - dictionary - spill, "generation {generation}: the old base gives everything back");
+            assert_eq!(memory.total(), before - held.0 - held.1 - held.2, "generation {generation}: the old base gives everything back");
+            // Pool by pool, what the drop returned is what the accessor reported before it, and nothing else moved.
+            let returned = std::array::from_fn::<usize, 7, _>(|i| before_pools[i] - memory.used(pools[i]));
+            assert_eq!(returned, [held.0, held.1, held.2, 0, 0, 0, 0], "generation {generation}");
         }
         // Only the live base is charged: its directories and caches, nothing from earlier generations.
         let snap = live.as_ref().unwrap();
         let (index, dictionary) = snap.directory_bytes();
-        let cache = snap.indexes.iter().flatten().map(DiskIndex::cache_used).sum::<u64>() as usize;
+        let cache = snap.indexes.iter().flatten().map(DiskIndex::cache_used).sum::<u64>() as usize
+            + snap.dictionary_cache_bytes() + snap.seek_memo.held();
         assert!(opened >= index + dictionary);
         assert_eq!(memory.used(Pool::Resident), index + dictionary, "generation {generation}");
         assert_eq!(memory.used(Pool::Cache), cache, "generation {generation}: no cache bytes left from dropped bases");

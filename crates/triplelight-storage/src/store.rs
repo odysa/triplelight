@@ -256,6 +256,8 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    /// The base's bytes: an overlay's own changes are charged to `Pool::Overlay` by the store, not held by the base.
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { self.base.base_memory() }
     /// The overlay's probes read the base's blocks (its changes are in memory), so the hint goes to the base.
     fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize { self.base.prefetch(probes, depth) }
     #[cfg(feature = "rdf-12")]

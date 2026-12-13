@@ -495,6 +495,8 @@ impl LazyIndex {
     /// Bytes its cache holds (tests).
     #[cfg(test)]
     pub(super) fn cached_bytes(&self) -> usize { self.cache.held() }
+    /// Bytes its cache has charged to the memory budget, read without taking the shard locks.
+    pub(super) fn cache_held(&self) -> usize { self.cache.held_total.load(std::sync::atomic::Ordering::Relaxed) }
     pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
         let file = super::disk_index::open_data_file(path)?;
         let len = file.metadata()?.len();

@@ -164,6 +164,12 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// whose contents equal the tables' (an immutable base, or an overlay with an empty delta over it) may return
     /// them. Inferred-triple views (RDFS) and named-graph views without tables return `None` (the default).
     fn wide_tables(&self) -> Option<&dyn crate::wide::TableCatalog> { None }
+    /// What this view's base holds in the process memory budget now, `(resident, cache, spill)` bytes: its resident
+    /// directories, its caches, and the spill buffers it reserved. These are the bytes dropping the base's last
+    /// handle gives back; statistics held beside the base are not included. Reads counters only. A base that charges
+    /// no budget returns `None` (the default).
+    #[doc(hidden)]
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { None }
 }
 
 /// A text index's confirmed matches and literals that still require scalar matching.

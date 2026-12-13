@@ -918,6 +918,20 @@ impl Dictionary for DiskSnapshot {
 
 impl Snapshot for DiskSnapshot {
     fn is_immutable_default_base(&self) -> bool { true }
+    /// The directories' hold, the index files' block budget, the dictionary cache, the derived-order memo, the RDF 1.2
+    /// term index's cache and the spill pool: each charged to `memory` by this base alone and given back by its drop.
+    /// Named-graph views carry memos of their own and are not counted.
+    fn base_memory(&self) -> Option<(usize, usize, usize)> {
+        let resident = self.resident.as_ref().map_or(0, crate::memory_manager::Reservation::bytes);
+        let dictionary = match &self.dictionary {
+            DictionaryBackend::Unified(index) => index.cache_held(),
+            DictionaryBackend::Lazy { by_term, .. } => by_term.cache_held(),
+            DictionaryBackend::Legacy { .. } => 0,
+        };
+        let terms = self.triple_terms.as_ref().map_or(0, DiskIndex::cache_used) as usize;
+        let cache = self.block_budget.0.used() as usize + dictionary + self.seek_memo.held() + terms;
+        Some((resident, cache, self.spill_pool.bytes()))
+    }
     /// Batched probes (#192): each kept index's planned blocks (`prefetch_plan`), read `depth` at a time in one pool.
     fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize {
         let work: Vec<(&DiskIndex, u64)> = Perm::ALL.iter().filter_map(|&perm| self.kept(perm).map(|index| (perm, index)))

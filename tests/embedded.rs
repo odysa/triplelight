@@ -184,6 +184,27 @@ fn memory_concurrent_updates_are_serializable() {
     assert!(result.contains("\"8\""), "{result}");
 }
 
+/// `ReadSnapshot::base_memory` (#92 lifecycle): a disk base reports its resident directories, and a snapshot kept
+/// across a compaction still reports its own (retired) base; an in-memory database charges no budget.
+#[test]
+fn a_snapshot_reports_its_own_bases_memory() {
+    assert_eq!(Database::in_memory().read().base_memory(), (0, 0, 0));
+    let dir = temp("base-memory");
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = Database::open(&dir).unwrap();
+    db.update(INSERT).unwrap();
+    db.compact().unwrap();
+    let old = db.read();
+    let (resident, _, _) = old.base_memory();
+    assert!(resident > 0, "a disk base holds its directories");
+    db.update(DELETE).unwrap();
+    db.compact().unwrap();
+    assert_eq!(old.base_memory().0, resident, "the retired base still holds the same directories");
+    drop(old);
+    drop(db);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn memory_compaction_retains_old_snapshot() {
     let db = Database::in_memory();

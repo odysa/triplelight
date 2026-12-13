@@ -625,6 +625,7 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> { self.inner.text_candidates(tokens, limit) }
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> { self.inner.object_memo() }
     fn wide_tables(&self) -> Option<&dyn TableCatalog> { (!self.tables.is_empty()).then_some(&self.tables) }
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { self.inner.base_memory() }
 }
 
 #[cfg(test)]

@@ -1227,8 +1227,7 @@ where
     pub fn directory_bytes(&self) -> usize {
         self.blocks.capacity() * std::mem::size_of::<BlockMeta<N>>() + self.sha.capacity() * 32
     }
-    /// Bytes this file's block cache is charged now (tests).
-    #[cfg(test)]
+    /// Bytes this file's block cache is charged now.
     pub(crate) fn cache_used(&self) -> u64 { self.cache.used() }
     pub fn len(&self) -> u64 {
         self.rows
