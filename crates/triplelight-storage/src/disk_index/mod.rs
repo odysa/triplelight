@@ -1036,8 +1036,8 @@ impl<const N: usize> BlockCache<N> {
         if let Some(entry) = cache.entries.remove(&old) {
             self.charge(-(entry.charged as i64));
             if entry.rows.is_some() && entry.encoded.is_some() { self.charge_decoded(-(Self::BLOCK_BYTES as i64)) }
+            io_total(IO_EVICTIONS, 1);
         }
-        io_total(IO_EVICTIONS, 1);
         if cache_trace_enabled() && let Some(i) = self.trace_slot { EVICTIONS[i].fetch_add(1, Ordering::Relaxed); }
         Some(true)
     }
