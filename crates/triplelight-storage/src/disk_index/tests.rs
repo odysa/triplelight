@@ -977,3 +977,45 @@ fn a_paged_directory_keeps_far_less_resident() {
     assert_eq!(paged.get(38 * BLOCK_ROWS).unwrap(), rows[38 * BLOCK_ROWS as usize]);
     std::fs::remove_file(&path).unwrap();
 }
+/// #236: `bound_near` from every previous row answers exactly as `partition_point` over the whole block, for keys on,
+/// between and around the rows and for both bounds: the gallop forward, the answer at the previous row, and the search
+/// back from it, at block lengths around the gallop's step boundaries.
+#[test]
+fn bound_near_from_any_row_equals_a_full_search() {
+    let mut state = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next = |m: u64| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (state >> 33) % m };
+    for len in [1usize, 2, 15, 16, 17, 33, 256] {
+        let mut rows: Vec<[TermId; 3]> = (0..len * 2).map(|_| [TermId(1 + next(3)), TermId(1 + next(40)), TermId(1 + next(5))]).collect();
+        rows.sort_unstable(); rows.dedup(); rows.truncate(len);
+        let block = BlockRef::Rows(Arc::new(rows.clone()));
+        let mut keys: Vec<[TermId; 3]> = rows.clone();
+        keys.extend(rows.iter().map(|r| [r[0], r[1], TermId(r[2].0 + 1)]));
+        keys.extend([[TermId(0); 3], [TermId(u64::MAX); 3], [TermId(2), TermId(0), TermId(0)]]);
+        for key in &keys {
+            for upper in [false, true] {
+                let want = rows.partition_point(|x| x < key || (upper && x == key));
+                assert_eq!(block.bound_near(key, upper, None), want, "fresh len {len} {key:?} {upper}");
+                for s in 0..rows.len() {
+                    assert_eq!(block.bound_near(key, upper, Some(s)), want, "len {len} from {s} {key:?} {upper}");
+                }
+            }
+        }
+    }
+}
+/// #236: the bitwise row compare `row_before` equals `<` (and `<=` for `upper`) on arrays for every ordering of every
+/// column, at widths 3 and 4.
+#[test]
+fn row_before_equals_the_array_compare() {
+    let vals = [TermId(0), TermId(1), TermId(2), TermId(u64::MAX)];
+    for a in 0..64usize {
+        for b in 0..64usize {
+            let x3 = [vals[a & 3], vals[(a >> 2) & 3], vals[(a >> 4) & 3]];
+            let k3 = [vals[b & 3], vals[(b >> 2) & 3], vals[(b >> 4) & 3]];
+            for upper in [false, true] {
+                assert_eq!(row_before(&x3, &k3, upper), x3 < k3 || (upper && x3 == k3), "{x3:?} {k3:?} {upper}");
+                let (x4, k4) = ([x3[0], x3[1], x3[2], vals[a % 3]], [k3[0], k3[1], k3[2], vals[b % 3]]);
+                assert_eq!(row_before(&x4, &k4, upper), x4 < k4 || (upper && x4 == k4), "{x4:?} {k4:?} {upper}");
+            }
+        }
+    }
+}
