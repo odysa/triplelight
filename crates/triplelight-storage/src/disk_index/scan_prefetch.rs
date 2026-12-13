@@ -67,7 +67,7 @@ impl DiskIndex {
         byte_limit: usize,
         budget: &Arc<MemoryManager>,
     ) -> Option<super::pending_read::PendingRead<ReadyRead>> {
-        self.blocks.last()?;
+        if self.dir.len() == 0 { return None }
         let data_end = self.data_end;
         let window = ReadWindow::plan(
             blocks.start,
