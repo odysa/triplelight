@@ -9,7 +9,7 @@ when that is smaller, and every other block stays raw (`term_block_codec::encode
   zstd-sys --target wasm32-unknown-unknown` is empty, and the wasm binding builds as before.
 - The licence is in `THIRD_PARTY_NOTICES.md`.
 
-This follows the offline measurement in `docs/literal-compression-v1/` and Kaiming's conditions (#105).
+This follows the offline measurement in `docs/literal-compression-v1/` and the review conditions (#105).
 
 **Sizes** (`sizes.txt`; four-order stores built from the same inputs by main `6d3d4179` and the branch; index files
 byte-identical):
@@ -45,7 +45,7 @@ No request is slower beyond noise on first touch. On LUBM, q8 is 0.82× and the 
 - **Decompressing costs less than it saves.** A literal-block miss now reads and SHA-256-hashes about half the bytes
   and then decompresses them. That's a net gain on first touch.
 - **Warm requests don't change:** their blocks are already decoded in the cache.
-- **The store-size table for the paper moves again.** BSBM-100M four-order is now 3.65 GB, so record it at Kaiming's
+- **The store-size table for the paper moves again.** BSBM-100M four-order is now 3.65 GB, so record it at the
   format freeze.
 
 **Next, measured separately:** zstd with a dictionary trained per datatype or language, worth about 13–30% more on

@@ -500,7 +500,7 @@ mod w3c_fixes {
     }
 }
 
-/// Jianlin's #162 review: `!` recursion is bounded by MAX_NESTING, and a parenthesised predicate is not a simple
+/// #162 review: `!` recursion is bounded by MAX_NESTING, and a parenthesised predicate is not a simple
 /// predicate for a reifier.
 #[cfg(feature = "sparql-12")]
 mod review_162 {

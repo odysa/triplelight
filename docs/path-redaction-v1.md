@@ -27,8 +27,8 @@ Digests are the first 12 hex digits of the file's SHA-256, before and after.
 | `bench/results/round6-vm-watdiv100/jena-tdb2.server.log` | 543fe76af85f | 2d319b7bbfcd |
 | `bench/results/watdiv100/jena-tdb2.server.log` | 0bfbf5950409 | b63167104df7 |
 | `bench/results/watdiv100/virtuoso.load.log` | 98bad08e5c5e | 4dabc2c8cb24 |
-| `docs/build-compare-orders-v1/run.sh` | 0b7c65b6c045 | eefbaa8c66a2 |
-| `docs/cache-budget-sweep-v1/run.sh` | 6edfdf77c699 | d3acb587eea8 |
+| `docs/build-compare-orders-v1/run.sh` | 0b7c65b6c045 | 52ef0db0d880 |
+| `docs/cache-budget-sweep-v1/run.sh` | 6edfdf77c699 | 54feaa62ee54 |
 | `docs/count-pushdown/alltargets-v2.log` | 82e14e2298bb | a9017406763f |
 | `docs/count-pushdown/alltargets-v3.log` | 31914355aba3 | 34ba1ae9bea2 |
 | `docs/count-pushdown/alltargets.log` | a968f8c4d6c0 | 224fd0d6ed1d |
@@ -38,4 +38,4 @@ Digests are the first 12 hex digits of the file's SHA-256, before and after.
 | `docs/count-pushdown/results/jena-lubm.log` | a5702eee4b65 | 53aac9d194b2 |
 | `docs/count-pushdown/results/jena-watdiv-checks.json` | 7c636ea1832d | 330f65d9bca5 |
 | `docs/count-pushdown/results/jena-watdiv.log` | fd2a709ecd7a | fd602d334681 |
-| `docs/ladybug-hybrid-explore-v1/RESULTS.json` | 3c50ff36edf6 | 16e319aef459 |
+| `docs/ladybug-hybrid-explore-v1/RESULTS.json` | 3c50ff36edf6 | 0b131be0c317 |

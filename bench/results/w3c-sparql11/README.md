@@ -27,7 +27,7 @@ cargo test --manifest-path conformance/rdf12-diff/Cargo.toml --locked --release 
 ## Earlier main `58ba1b2b` (PR #146, local CI 2026-11-22)
 
 Of 353 query tests: pass 323 (the CI floor), fail 7, unsupported 1, skipped 22 (19 named-graph cases the harness does not
-run, 3 harness data-load cases). Failures by category: `cast` 2 and `functions` 5. These are the cases Jianlin
+run, 3 harness data-load cases). Failures by category: `cast` 2 and `functions` 5. These are the cases the correctness review
 classified on the same floor (#100): `cast-decimal`, `cast-string`, `ceil01`, `floor01`, `round01` (lexical
 canonical forms), and `seconds`, `tz` (lexical forms of time values). The unsupported case is `BNODE(string)`.
 Per-case output is not archived for this run; the next harness revision (#100, B11) writes it and stops skipping the

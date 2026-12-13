@@ -254,7 +254,7 @@ fn plain_snapshot_queries_still_reject_datasets() {
 
 #[test]
 fn from_merge_with_shared_blank_nodes_is_refused() {
-    // Controls after Jianlin's bnode-merge-controls: g4 = {_:x p "4", :iri p "4"}, g5 = {_:x q "5", :iri q "5"}.
+    // Controls after the bnode-merge-controls review: g4 = {_:x p "4", :iri p "4"}, g5 = {_:x q "5", :iri q "5"}.
     // A real RDF merge would answer only :iri (the blank node standardized apart); a shared-ID union would also return
     // _:x. Neither is computed: the FROM merge of graphs sharing a blank node is refused (scoped limitation).
     let e = run_err(&format!("{P} SELECT ?x FROM :g4 FROM :g5 {{ ?x :p \"4\" ; :q \"5\" }}"));

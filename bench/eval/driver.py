@@ -764,7 +764,7 @@ def _body_qtime(n, ms):
 
 
 BYCASE = {}      # case name -> the SPARQL JSON the fake server answers it with (the case-policy tests)
-# Tie fixtures (Kaiming's and Jianlin's cases for `tie_order`): ORDER BY DESC(?d) LIMIT 4 over d=3: a b, d=2: c d e. The reference
+# Tie fixtures (review cases for `tie_order`): ORDER BY DESC(?d) LIMIT 4 over d=3: a b, d=2: c d e. The reference
 # keeps (3 a) (3 b) (2 c) (2 d); the LIMIT cuts the d=2 group, whose oracle is c d e.
 TIE_ROWS = {"ref": ["3a", "3b", "2c", "2d"], "interior": ["3b", "3a", "2c", "2d"], "boundary": ["3a", "3b", "2e", "2c"],
             "invented": ["3a", "3b", "2c", "2z"], "keysout": ["2c", "3a", "3b", "2d"], "count": ["3a", "3b", "2c"],
@@ -906,7 +906,7 @@ def gate_tests(port, behaviors_raw):
         def check(label, good):
             nonlocal ok
             print(f"gate     {label:<58} {'ok' if good else 'FAIL'}"); ok &= good
-        # Jianlin's regression: Ontop/DuckDB returned 8 for a distinct aggregate where Jena returned 9. Typed bindings must differ.
+        # Review regression: Ontop/DuckDB returned 8 for a distinct aggregate where Jena returned 9. Typed bindings must differ.
         rc, res, _ = run("ontop", "count8")
         e = res["queries"]["q1"] if res else {}
         check("8 against a reference 9: mismatch, ineligible, exit 3", rc == 3 and res and res["eligible"] is False and e.get("class") == "mismatch")
@@ -953,7 +953,7 @@ def gate_tests(port, behaviors_raw):
         # with --lenient (exploration only) the exit status stays 0, but the results file still says ineligible
         rc, res, _ = run("lax", "count8", "--lenient")
         check("with --lenient: exit 0, results still say ineligible", rc == 0 and res and res["eligible"] is False)
-        # Andy's review of #295: a large answer (drained) passes its hash check, then the cache clear fails before the first timed run.
+        # Review of #295: a large answer (drained) passes its hash check, then the cache clear fails before the first timed run.
         # No timing row, no crash, and the file is written: the run is not-run and ineligible.
         rc, res, err = run("drainclear", "count9", "--drain-rows", "1", "--clear-cache-url", f"http://127.0.0.1:{port}/clear-once")
         e = res["queries"]["q1"] if res else {}

@@ -9,7 +9,7 @@ WORK=/tmp/build88
 MIN_FREE_KB=$((15 * 1024 * 1024))
 log() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$OUT/progress.log"; }
 mkdir /tmp/rdf-bench.lock || { log "lock held, abort"; exit 3; }
-echo "Alex-Chi #88 build comparison" > /tmp/rdf-bench.lock/owner
+echo "#88 build comparison" > /tmp/rdf-bench.lock/owner
 trap 'rm -rf /tmp/rdf-bench.lock; [ -n "${SAMPLER:-}" ] && kill $SAMPLER 2>/dev/null' EXIT
 shasum -a 256 "$BIN" > "$OUT/binary.sha256"
 [ -z "${ONLY:-}" ] && rm -rf "$WORK"; mkdir -p "$WORK"

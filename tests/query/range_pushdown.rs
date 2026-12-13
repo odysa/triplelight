@@ -362,9 +362,9 @@ fn a_range_over_the_fraction_takes_the_unranged_plan() {
     }
 }
 
-/// Jianlin's fixture (PR #202 review): in subject order the three selected values are MAX, 1, -1 (the checked SUM
+/// Review fixture (PR #202): in subject order the three selected values are MAX, 1, -1 (the checked SUM
 /// overflows: unbound); in date order MAX, -1, 1 (the SUM is MAX). SUM is order-sensitive, so the BGP under it is not
-/// pushed and the answer is the unranged plan's. (Jianlin's 20 filler dates are 200 here, so that the pushed COUNT
+/// pushed and the answer is the unranged plan's. (The review's 20 filler dates are 200 here, so that the pushed COUNT
 /// reads its three rows by object rather than through the dense-range scan.)
 #[test]
 fn an_order_sensitive_sum_is_not_pushed() {

@@ -1496,7 +1496,7 @@ mod tests {
     }
     #[test]
     fn verify_rejects_a_non_spo_order_with_one_triple_swapped_for_another_valid_triple() {
-        // Same count, still sorted, every ID valid, but one row is a triple SPO does not contain (Kaiming 0b631830):
+        // Same count, still sorted, every ID valid, but one row is a triple SPO does not contain (review 0b631830):
         // exactly the case the SPO-only reference check depends on the permutation phase to catch.
         let dir = std::env::temp_dir().join(format!("rdf-verify-swap-{}", std::process::id()));
         let source = three_triple_snapshot(&dir);

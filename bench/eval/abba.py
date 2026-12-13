@@ -9,7 +9,7 @@ session (`driver.py --out`), with the noise gate the team agreed in #105 and #13
 - `spread` is the larger arm's relative range of session medians (max/min - 1). A change counts only if B/A is outside
   [1/(1+spread), 1+spread] and beyond the keep threshold (default 3%); otherwise it is `noise`.
 - Every arm needs at least 2 distinct sessions (distinct files, distinct run timestamps), and 3 when either arm's median
-  is under 5 ms (Alex's agg-LUBM lesson: one binary swung 1.6x between server starts); with fewer a query is `too few
+  is under 5 ms (the agg-LUBM lesson: one binary swung 1.6x between server starts); with fewer a query is `too few
   sessions`, never a change.
 - Answers compare by the driver's bag digest and row count; the row order (`seq`) only for ordered queries (those the
   driver marks with `order_matches_reference`). A missing digest or row count is not comparable.

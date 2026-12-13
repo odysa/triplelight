@@ -1,6 +1,6 @@
 # Store sizes at the format freeze (#105, storage lane)
 
-These are the sizes the paper cites, as Kaiming asked: one table, one binary, every file.
+These are the sizes the paper cites, as requested: one table, one binary, every file.
 
 **How they were measured:**
 - **Format:** `RDFIDX04` index blocks (tag-rotated columns) and the `RDFDID04` dictionary (lean framing, zstd literal
@@ -23,8 +23,8 @@ These are the sizes the paper cites, as Kaiming asked: one table, one binary, ev
 
 The two derived orders (SOP and OPS) are what four orders save, and on both datasets SOP is as large as SPO. The
 saving differs because of the dictionary's share of the store: 7% of the LUBM-1000 four-order store against 58% of
-BSBM-100M's (2.10 of 3.65 GB), so the same derived orders are a larger fraction of LUBM's total. (WindowsXP's
-correction, #105.)
+BSBM-100M's (2.10 of 3.65 GB), so the same derived orders are a larger fraction of LUBM's total. (Correction from
+review, #105.)
 
 **Where these numbers came from:**
 - `docs/codec-rotate-v1/`: SPO went to 0.64× its earlier size.

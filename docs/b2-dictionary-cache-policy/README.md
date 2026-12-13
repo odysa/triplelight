@@ -7,13 +7,13 @@ one that was unreferenced, clearing the bits it passes and never evicting a bloc
 cleared. Each shard has its own fixed-seed xorshift generator. The budget and the charged block sizes are
 unchanged.
 
-**Qualification: deterministic evidence, agreed in advance** (DESIGN.md, Amendment 7; Kaiming #34 33733518,
-Jianlin 2da7c979, approvals ac091284 and 69319bc9).
+**Qualification: deterministic evidence, agreed in advance** (DESIGN.md, Amendment 7; executor owner #34 33733518,
+correctness owner 2da7c979, approvals ac091284 and 69319bc9).
 
 | Evidence | Result |
 |---|---|
 | Step 1 probe (A2 cells, occupancy) | 39.6 KB charged per 256-row block; Q9 needs 2.148 GB against 2.10 GB at 1.5×; no shard skew |
-| a38: A2 sweep re-run on the new policy, 30 phases, audited by Jianlin | slot-7 conversion-window hit rate Q9 1× 0 → 0.62, Q9 1.5× 0 → 0.98, Q14 1× 0 → 0.67; lookups identical; anon within 1.5%; Q9 1× profiled decode −60.5% (descriptive, cross-session). Phases 01–05 overlapped a disclosed native build at 03:56–03:58Z and stay labelled; their slot-6/7 vectors match the other four repetitions exactly |
+| a38: A2 sweep re-run on the new policy, 30 phases, audited by the correctness owner | slot-7 conversion-window hit rate Q9 1× 0 → 0.62, Q9 1.5× 0 → 0.98, Q14 1× 0 → 0.67; lookups identical; anon within 1.5%; Q9 1× profiled decode −60.5% (descriptive, cross-session). Phases 01–05 overlapped a disclosed native build at 03:56–03:58Z and stay labelled; their slot-6/7 vectors match the other four repetitions exactly |
 | BI10M q3 trace counters, old vs new | identical, all hits |
 | Hit-path microbenchmark (`b2_hit_path`) | old 25.63 ns, new 24.58 ns per hit |
 | Miss-path microbenchmark (`b2_miss_path`), full shard | old 88.3 ns, new 113.0 ns per miss (+24.7 ns; frozen ceiling 9,000 ns) |

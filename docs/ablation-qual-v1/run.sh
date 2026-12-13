@@ -3,9 +3,9 @@
 set -uo pipefail
 WT=${WT:-$(git rev-parse --show-toplevel)}; T=${TRIPLELIGHT_DATA:?set to the directory holding lubm100.nt, bsbm10.nt, watdiv100.nt}
 OUT=/tmp/abl92/out; S=/tmp/abl92/stores; LOCK=/tmp/rdf-bench.lock
-if ! mkdir "$LOCK" 2>/dev/null; then grep -q "Kaiming-He #92" "$LOCK/owner" 2>/dev/null || { echo "lock busy: $(cat $LOCK/owner 2>/dev/null)"; exit 3; }; fi
-echo "Kaiming-He #92 ablation check" > "$LOCK/owner"
-cleanup() { pkill -f "abl92/stores" 2>/dev/null; rm -rf "$S"; if grep -q "Kaiming-He #92" "$LOCK/owner" 2>/dev/null; then rm -rf "$LOCK"; fi; echo "lock released"; }
+if ! mkdir "$LOCK" 2>/dev/null; then grep -q "ablation #92" "$LOCK/owner" 2>/dev/null || { echo "lock busy: $(cat $LOCK/owner 2>/dev/null)"; exit 3; }; fi
+echo "ablation #92 ablation check" > "$LOCK/owner"
+cleanup() { pkill -f "abl92/stores" 2>/dev/null; rm -rf "$S"; if grep -q "ablation #92" "$LOCK/owner" 2>/dev/null; then rm -rf "$LOCK"; fi; echo "lock released"; }
 trap cleanup EXIT
 rm -rf "$OUT" "$S"; mkdir -p "$OUT" "$S"
 cd "$WT" || exit 1

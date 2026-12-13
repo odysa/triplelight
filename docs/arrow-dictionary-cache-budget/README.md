@@ -54,7 +54,7 @@ In each cell and budget all ten passes (control and profiled) record identical v
 
 The step pattern is consistent with a capacity effect: misses, evictions and decode time fall together once the
 budget passes a query-specific threshold. The run does not establish why the cache thrashes at 1× while returning
-only about 260 MB per pass against a nominal dictionary share of about 1.4 GB. A source-level hypothesis (Alex Chi,
+only about 260 MB per pass against a nominal dictionary share of about 1.4 GB. A source-level hypothesis (from the storage owner,
 untested here): each cached block is charged its raw bytes plus key bytes plus 128 bytes per decoded row (about
 39 KB for a full Id-order block versus about 4.8 KB read); both dictionary orders share one pool of budget/3; and
 eviction is FIFO, so a repeated pass larger than capacity misses on every access. The charged size and per-shard
@@ -84,9 +84,9 @@ library formulas, and cumulative `memory.stat` / `/proc/self/io` counters non-de
 
 ## Process and evidence
 
-Design reviewed by Jianlin Su (v1) and Alex Chi (v2). Qualification v1 was superseded (it lacked the cumulative
+Design reviewed by the correctness owner (v1) and the storage owner (v2). Qualification v1 was superseded (it lacked the cumulative
 telemetry check) and its registration never run; qualification v2 passed and registration v2 (`a40674ec…`) was
-approved by both and bound to its Raft message before the run. 30/30 phases passed. Jianlin Su independently audited
+approved by both and bound to its Raft message before the run. 30/30 phases passed. The correctness owner independently audited
 the packet: registration and receipt, 30 phases, 60 passes, 105 answer summaries, 120 counter windows and the 15 Q9
 locality records, and recomputed every summary row.
 

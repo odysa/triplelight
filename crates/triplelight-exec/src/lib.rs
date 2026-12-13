@@ -1,4 +1,4 @@
-//! Query executor (owner: Kaiming-He, task #4).
+//! Query executor (task #4).
 //!
 //! Solutions are full-width rows of `TermId` over every variable of the query; `UNBOUND` (0) marks an unbound
 //! slot. Storage guarantees real IDs are never 0. Terms computed by expressions (BIND, aggregates) that are not
