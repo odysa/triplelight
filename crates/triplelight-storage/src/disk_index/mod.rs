@@ -1623,8 +1623,13 @@ where
         let file = Arc::new(file);
         // Paged: fences over the directory just verified, then the entries and raw bytes are dropped. CRC-32C formats
         // only; SHA-256 formats keep every digest resident in `sha` anyway, so they stay flat.
+        // Paged only where it charges less than the flat directory: a small file's fences plus a leaf cache at
+        // capacity can exceed its whole directory.
         let dir = match paged_leaf_entries().filter(|_| compressed && crc) {
-            Some(k) => Directory::Paged(Paged::new(&raw, &entries, k, entry_size as usize, offset, Arc::clone(&file), instance)),
+            Some(k) => {
+                let paged = Directory::Paged(Paged::new(&raw, &entries, k, entry_size as usize, offset, Arc::clone(&file), instance));
+                if paged.resident_bytes() < entries.len() * std::mem::size_of::<BlockMeta<N>>() { paged } else { Directory::Flat(entries) }
+            }
             None => Directory::Flat(entries),
         };
         Ok(Self {

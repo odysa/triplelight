@@ -934,7 +934,8 @@ fn a_paged_directory_rejects_a_leaf_changed_after_open() {
     let mut bytes = Vec::new();
     write_index(&mut bytes, rows.clone().into_iter()).unwrap();
     std::fs::write(&path, &bytes).unwrap();
-    let index = open_paged(&path, 4, 0);
+    let index = open_paged(&path, 4, 1);
+    assert!(matches!(index.dir, Directory::Paged(_)));
     // Opening reads no leaf; this reads leaf 0 only (block 0's entry). Leaf 5 holds blocks 20-23.
     assert_eq!(index.get(0).unwrap(), rows[0]);
     let entry = 24 + 4 + 8;
