@@ -1592,16 +1592,55 @@ mod persist_tests {
     // decode, independent of the container formula used for the Resident hold.
     struct MeasuringAllocator;
     static MEASURING: AtomicBool = AtomicBool::new(false);
+    /// `MEASURING` is process-wide: tests that switch it run one at a time, else one test's `store(false)` hides
+    /// another's allocations.
+    static MEASURE_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn measure_serial() -> std::sync::MutexGuard<'static, ()> { MEASURE_SERIAL.lock().unwrap_or_else(|e| e.into_inner()) }
     thread_local! {
         static TRACK_THIS_THREAD: Cell<bool> = const { Cell::new(false) };
         static LIVE_BYTES: Cell<isize> = const { Cell::new(0) };
+        static PEAK_BYTES: Cell<isize> = const { Cell::new(0) };
     }
     fn account(delta: isize) {
         if MEASURING.load(Ordering::Relaxed) {
             let _ = TRACK_THIS_THREAD.try_with(|track| {
-                if track.get() { let _ = LIVE_BYTES.try_with(|n| n.set(n.get() + delta)); }
+                if track.get() {
+                    let _ = LIVE_BYTES.try_with(|n| {
+                        n.set(n.get() + delta);
+                        let _ = PEAK_BYTES.try_with(|peak| peak.set(peak.get().max(n.get())));
+                    });
+                }
             });
         }
+    }
+    /// Highest requested bytes live at once while `decode` runs, counted from zero at its start.
+    fn decode_peak(payload: &[u8], triples: u64) -> usize {
+        LIVE_BYTES.with(|n| n.set(0));
+        PEAK_BYTES.with(|n| n.set(0));
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let stats = Stats::decode(payload, triples).unwrap();
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        drop(stats);
+        PEAK_BYTES.with(|n| n.get()) as usize
+    }
+    /// `decode_persisted` holds its admission charge (payload x 16 + the `Stats` value) while the payload is still
+    /// live and `decode` runs, so the payload plus the decode's peak must fit it: else the Resident hold undercounts.
+    fn assert_decode_peak_fits_admission(payload: &[u8], triples: u64) {
+        let peak = decode_peak(payload, triples);
+        let admission = payload.len().saturating_mul(16).saturating_add(std::mem::size_of::<Stats>());
+        let need = payload.len() + peak + std::mem::size_of::<Stats>();
+        println!("payload_bytes={} decode_peak_bytes={peak} admission_bytes={admission}", payload.len());
+        assert!(need <= admission, "payload {} + peak {peak} + Stats exceeds admission {admission}", payload.len());
+    }
+    #[test]
+    fn decode_peak_fits_the_admission_hold() {
+        let _serial = measure_serial();
+        let st = sample();
+        assert_decode_peak_fits_admission(&st.encode(), st.triple_count);
+        let v1 = st.encode_v1();
+        assert_decode_peak_fits_admission(&v1, st.triple_count);
     }
     unsafe impl GlobalAlloc for MeasuringAllocator {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
@@ -1631,6 +1670,7 @@ mod persist_tests {
     // construction or to the toolchain's B-tree splits is caught here.
     #[test]
     fn sorted_tree_charge_matches_allocator() {
+        let _serial = measure_serial();
         fn requested_bytes<T>(decode: impl FnOnce() -> T) -> usize {
             LIVE_BYTES.with(|bytes| bytes.set(0));
             TRACK_THIS_THREAD.with(|track| track.set(true));
@@ -1671,6 +1711,7 @@ mod persist_tests {
         (before - LIVE_BYTES.with(|n| n.get())) as usize
     }
     fn measured_charge(path_env: &str, expected_hash: &str, expected_len: usize) {
+        let _serial = measure_serial();
         let path = std::env::var(path_env).expect("pin a raw TLSTATS2 payload");
         let hash_output = std::process::Command::new("shasum").args(["-a", "256", &path]).output().unwrap();
         assert!(hash_output.status.success());
@@ -1704,6 +1745,7 @@ mod persist_tests {
         }
         println!("unclassified_live_bytes={unclassified}");
         assert!(real.abs_diff(charged) * 20 <= real, "real={real} charged={charged} ratio={:.4}", real as f64 / charged as f64);
+        assert_decode_peak_fits_admission(&payload, triples);
     }
     /// Run explicitly with TRIPLELIGHT_LUBM1000_STATS_PAYLOAD set to the pinned raw TLSTATS2 payload.
     #[test]
