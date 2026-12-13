@@ -480,12 +480,12 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
         if init.is_some() { eprintln!("--read-only cannot be combined with --init: a read-only server creates nothing"); std::process::exit(2) }
         let opened = if disk { triplelight::store::Store::open_read_only_with(&args[2], Box::new(triplelight::storage::DiskBase { workers })) }
                      else { triplelight::store::Store::open_read_only(&args[2], workers) };
-        Ok(opened.unwrap_or_else(|e| { eprintln!("cannot open {} read-only: {e}", args[2]); std::process::exit(1) }))
+        Ok(opened.unwrap_or_else(|e| crate::open_failed(&format!("{} read-only", args[2]), &e)))
     } else if disk {
         triplelight::store::Store::open_with(&args[2], init.as_deref(), Box::new(triplelight::storage::DiskBase { workers }))
     } else {
         triplelight::store::Store::open(&args[2], init.as_deref(), workers)
-    }.expect("open store");
+    }.unwrap_or_else(|e| crate::open_failed(&args[2], &e));
     eprintln!("opened {} in {:.2}s ({} pending changes replayed)", args[2], t.elapsed().as_secs_f64(), store.snapshot().delta_len());
     // Declared count views: compaction builds them for every new base; `--build-views` also builds them for the current
     // base now, an explicit administrator build (never implied by a query or a plain start).

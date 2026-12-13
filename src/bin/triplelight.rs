@@ -41,10 +41,21 @@ mod server;
 #[path = "shell/mod.rs"]
 mod shell;
 
+/// Exit codes when a store cannot be opened: the memory budget refused it, or any other failure.
+pub(crate) const EXIT_BUDGET_REFUSED: i32 = 3;
+const EXIT_OPEN_FAILED: i32 = 1;
+/// A store that cannot be opened stops the process with one line and an exit code, never a panic: a refusal by the
+/// memory budget (`OutOfMemory`, naming the bytes) exits `EXIT_BUDGET_REFUSED`, so a harness tells "refused" from
+/// "crashed".
+pub(crate) fn open_failed(what: &str, e: &std::io::Error) -> ! {
+    eprintln!("cannot open {what}: {e}");
+    std::process::exit(if e.kind() == std::io::ErrorKind::OutOfMemory { EXIT_BUDGET_REFUSED } else { EXIT_OPEN_FAILED })
+}
+
 pub(crate) fn load(path: &str, args: &[String]) -> Backend {
     let t = Instant::now();
     if args.iter().any(|a| a == "--disk") {
-        let snap = DiskSnapshot::open(path).expect("open disk snapshot");
+        let snap = DiskSnapshot::open(path).unwrap_or_else(|e| open_failed(&format!("disk snapshot {path}"), &e));
         eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
         return Backend::Disk(snap);
     }
