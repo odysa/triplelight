@@ -937,6 +937,12 @@ thread_local! {
 /// search landed on, where a later search behind `block` resumes when it can.
 struct Hint<const N: usize> { block: usize, keep: bool, rows: Option<(usize, BlockRef<N>)>, pos: (usize, usize), anchor: usize }
 impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, keep: false, rows: None, pos: (usize::MAX, 0), anchor: usize::MAX } } }
+/// The block `block_for` found: lent from a cursor's hint, or owned by a one-off search.
+enum Rows<'h, const N: usize> { Held(&'h BlockRef<N>), Owned(BlockRef<N>) }
+impl<const N: usize> std::ops::Deref for Rows<'_, N> {
+    type Target = BlockRef<N>;
+    fn deref(&self) -> &BlockRef<N> { match self { Rows::Held(rows) => rows, Rows::Owned(rows) => rows } }
+}
 /// `DiskIndex::cursor`: `range` and `seek_value` that resume from the previous call's block.
 pub struct Cursor<'a, const N: usize> { index: &'a DiskIndex<N>, hint: Hint<N> }
 impl<const N: usize> Cursor<'_, N>
@@ -949,7 +955,7 @@ where
 /// Block-directory searches by kind (`TRIPLELIGHT_TRACE_BLOCK_CACHE`): the hinted block was the answer, a galloping
 /// search forward from it, a binary search of the whole directory. Process-wide and reset by whoever takes them, so a
 /// per-request reading is exact only when one request runs at a time (as the cache counters); logging only.
-static PROBE_SEARCHES: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+static PROBE_SEARCHES: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
 const PROBE_SAME_BLOCK: usize = 0;
 const PROBE_GALLOP: usize = 1;
 const PROBE_FULL: usize = 2;
@@ -958,9 +964,12 @@ const PROBE_ROWS_KEPT: usize = 3;
 /// A search behind its hint that resumed from the block the hint's last full search landed in instead of searching the
 /// whole directory (#236: a leapfrog that restarts under an unchanged prefix seeks back to that prefix's start).
 const PROBE_ANCHOR: usize = 4;
+/// A search that took its block from the cache (`block_ref`: thread memo, then shared cache): the lookups `ROWS_KEPT`
+/// saved are the searches that did not.
+const PROBE_LOOKUPS: usize = 5;
 fn probe_trace(kind: usize) { if cache_trace_enabled() { PROBE_SEARCHES[kind].fetch_add(1, Ordering::Relaxed); } }
-/// Directory searches since the last call, then reset: `[same block, gallop, full, rows kept, anchor]`.
-pub fn take_probe_trace() -> [u64; 5] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
+/// Directory searches since the last call, then reset: `[same block, gallop, full, rows kept, anchor, lookups]`.
+pub fn take_probe_trace() -> [u64; 6] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
 /// Unique per opened index, so a thread's block memo can never confuse two indexes (no address reuse).
 static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 /// An immutable sorted index of `N`-ID rows (3 for triples, 4 for graph-first quads).
@@ -1782,13 +1791,17 @@ where
         let prev = hint.pos;
         let Some((block, rows)) = self.block_for(hint, |m| m < &key || (upper && m == &key))? else { return Ok(self.rows) };
         let at = rows.bound_near(&key, upper, (prev.0 == block).then_some(prev.1));
+        drop(rows);
         hint.pos = (block, at);
         Ok(block as u64 * BLOCK_ROWS + at as u64)
     }
     /// The first block whose last row fails `before` (the block directory is partitioned by it), with its rows, or
     /// `None` past the end. Starts from `hint`: the hinted block itself when it is the answer, else a galloping search
     /// forward from it when the answer is ahead, else a binary search of the whole directory. Updates `hint`.
-    fn block_for(&self, hint: &mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, BlockRef<N>)>> {
+    /// A cursor's hint (`keep`) holds the block and lends it out: a search that stays in the held block touches no
+    /// shared count at all, and a move to another block moves the new `BlockRef` into the hint without a clone. Every
+    /// rayon worker probes the same hot blocks, so each clone and drop of their `Arc` is a contended atomic.
+    fn block_for<'h>(&self, hint: &'h mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, Rows<'h, N>)>> {
         let (b, a) = (hint.block, hint.anchor);
         let (block, len, full) = match &self.dir {
             Directory::Flat(blocks) => {
@@ -1824,13 +1837,22 @@ where
         };
         if full { hint.anchor = block }
         if block == len { return Ok(None) }
-        let rows = match &hint.rows {
-            Some((id, rows)) if *id == block => { probe_trace(PROBE_ROWS_KEPT); rows.clone() }
-            _ => self.block_ref(block as u64)?,
-        };
+        if !hint.keep {
+            probe_trace(PROBE_LOOKUPS);
+            let rows = self.block_ref(block as u64)?;
+            hint.block = block;
+            return Ok(Some((block, Rows::Owned(rows))));
+        }
+        if matches!(&hint.rows, Some((id, _)) if *id == block) {
+            probe_trace(PROBE_ROWS_KEPT);
+        } else {
+            probe_trace(PROBE_LOOKUPS);
+            hint.rows = Some((block, self.block_ref(block as u64)?));
+        }
         hint.block = block;
-        if hint.keep { hint.rows = Some((block, rows.clone())) }
-        Ok(Some((block, rows)))
+        let hint: &'h Hint<N> = hint;
+        let Some((_, rows)) = &hint.rows else { unreachable!("a kept hint holds the block it just found") };
+        Ok(Some((block, Rows::Held(rows))))
     }
     pub fn range(&self, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> { self.range_from(&mut Hint::default(), prefix) }
     /// The positions of the rows whose first column lies in `[lo, hi)`. Both ends are insertion points, so neither
@@ -1906,8 +1928,10 @@ where
         let prev = hint.pos;
         let Some((block, rows)) = self.block_for(hint, |m| m < &key)? else { return Ok(None) };
         let at = rows.bound_near(&key, false, (prev.0 == block).then_some(prev.1));
+        let row = rows.row(at);
+        drop(rows);
         hint.pos = (block, at);
-        let Some(row) = rows.row(at) else {
+        let Some(row) = row else {
             return Ok(None);
         };
         if &row[..prefix.len()] == prefix {
