@@ -108,6 +108,9 @@ fn views_enabled() -> bool {
 /// exits before any work. `--memory-mb` and `--cache-mb` are applied before this.
 fn log_memory_policy() {
     let policy = triplelight::storage::memory_manager::Policy::try_from_env().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
+    // A serving switch (W9's diagnostic arm), so it goes in the run's log beside the policy.
+    let derived = triplelight::storage::derived_by_setting().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
+    eprintln!("derived orders by setting: {}", if derived.is_empty() { "none".to_string() } else { format!("{derived:?}").to_lowercase() });
     let memory = triplelight::storage::process_memory();
     let cache = memory.fixed_cache().unwrap_or_else(triplelight::storage::disk_index::cache_budget_bytes);
     eprintln!("memory policy: {} limit={} cache={cache}", policy.name(), memory.limit());
@@ -258,6 +261,8 @@ fn error_code(kind: QueryErrorKind) -> u16 { match kind { QueryErrorKind::Syntax
 
 /// A runtime explanation, requested explicitly with a raw SPARQL query body.
 fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap: &S, opts: Options<'_>, timeout: Option<std::time::Duration>, memory: Option<u64>, view: Option<&dyn Fn(&str, Entailment) -> CountViewRoute>) -> Resp {
+    // Planning can touch derived orders: counted as a request in flight, so a path-class line it overlaps is rejected.
+    let _in_flight = triplelight::storage::derived_paths::enter();
     let reply = |body, code| tiny_http::Response::from_string(body).with_status_code(code);
     if req.method() != &tiny_http::Method::Post {
         return reply("use POST with a SPARQL query body".to_string(), 405)
@@ -301,6 +306,11 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
     let exec_done = std::cell::Cell::new(None::<Instant>);
     let shape = std::cell::Cell::new((0usize, 0usize));
     let derived = triplelight::storage::derived_trace::enabled().then(|| { triplelight::storage::derived_trace::take(); Instant::now() });
+    // Path classes (W9): drop what came before this request, and report this request's at its end. The guard keeps
+    // the requests-in-flight count exact on every exit path.
+    let in_flight = std::cell::Cell::new(Some(triplelight::storage::derived_paths::enter()));
+    triplelight::storage::derived_paths::take();
+    let query_head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
     let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let Some(inspect) = view else { return query_with(snap, q, opts) };
         let parsed = triplelight::exec::parse_query(q)?;
@@ -336,7 +346,13 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
                             Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500), 0),
                         }
                     }
-                    let body: Box<dyn Read + 'a> = Box::new(JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 });
+                    // The stream pulls derived rows after `answer` returns: its body holds the request's guard and logs
+                    // the classes when it is done.
+                    let body: Box<dyn Read + 'a> = Box::new(ClassedBody {
+                        body: JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 },
+                        in_flight: in_flight.take(),
+                        head: query_head.clone(),
+                    });
                     let header = tiny_http::Header::from_bytes("Content-Type", "application/sparql-results+json").unwrap();
                     return Reply::Stream(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], body, None, None), shape.get().0);
                 }
@@ -402,7 +418,30 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
         let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
         eprintln!("derived_trace ms={:.3} {} query={head:?}", t.elapsed().as_secs_f64() * 1e3, triplelight::storage::derived_trace::take());
     }
+    // A whole reply is done: log its classes here (a streamed one logs from its body).
+    if let Some(guard) = in_flight.take() { log_derived_paths(&query_head); drop(guard) }
     response
+}
+
+/// The request's derived-order path classes, if any derived path ran (W9).
+fn log_derived_paths(head: &str) {
+    if let Some(classes) = triplelight::storage::derived_paths::take() { eprintln!("derived_paths {classes} query={head:?}") }
+}
+
+/// A streamed answer's body that holds its request's in-flight guard until the stream is done or dropped, then logs
+/// the request's path classes: the rows it pulls after `answer` returned are that request's work too.
+struct ClassedBody<B: Read> {
+    body: B,
+    in_flight: Option<triplelight::storage::derived_paths::InFlight>,
+    head: String,
+}
+impl<B: Read> Read for ClassedBody<B> {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> { self.body.read(out) }
+}
+impl<B: Read> Drop for ClassedBody<B> {
+    fn drop(&mut self) {
+        if let Some(guard) = self.in_flight.take() { log_derived_paths(&self.head); drop(guard) }
+    }
 }
 
 /// `triplelight serve-store <dir> [port] [--init data.nt]`: persistent store. Queries at /sparql, updates at /update
@@ -444,6 +483,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
         if args.iter().any(|a| a == "--build-views") {
             if args.iter().any(|a| a == "--read-only") { eprintln!("--build-views writes views: not with --read-only"); std::process::exit(2) }
             let t = Instant::now();
+            let _in_flight = triplelight::storage::derived_paths::enter();
             store.build_views();
             eprintln!("count views built for the current base in {:.2}s", t.elapsed().as_secs_f64());
         }
@@ -453,6 +493,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let stats: std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>> = std::sync::RwLock::new(None);
     let refresh = |stats: &std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>>, snap: &triplelight::store::Overlay| {
         if args.iter().any(|a| a == "--no-stats") { return }
+        let _in_flight = triplelight::storage::derived_paths::enter();
         let st = snap.persisted_base_stats()
             .and_then(|persisted| Stats::decode_persisted(persisted, snap.base_triples().ok()?))
             .unwrap_or_else(|| Stats::from_scans(|| snap.scan_base_for_stats()).expect("statistics"));
@@ -464,6 +505,10 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
     report_forced_resident();
+    // What the open store holds before any query: its directories (resident) and, for a base that derives an order,
+    // its spill pool (operator bytes held at idle), so memory and footprint receipts count both.
+    let budget = triplelight::storage::process_memory();
+    eprintln!("memory at open resident_bytes={} operator_bytes={}", budget.used(triplelight::storage::memory_manager::Pool::Resident), budget.used(triplelight::storage::memory_manager::Pool::Operator));
     let (server, store, stats, refresh, views) = (&server, &store, &stats, &refresh, &views);
     std::thread::scope(|scope| for _ in 0..workers { scope.spawn(move || {
         for mut req in server.incoming_requests() {
@@ -514,6 +559,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
             }
             let ctype = req.headers().iter().find(|h| h.field.equiv("Content-Type")).map(|h| h.value.as_str().to_string()).unwrap_or_default();
             let resp = if path == "/update" {
+                let _in_flight = triplelight::storage::derived_paths::enter();
                 let u = if ctype.starts_with("application/sparql-update") { Some(body) } else { form_param(&body, "update") };
                 match u {
                     None => tiny_http::Response::from_string("missing update").with_status_code(400),
@@ -742,6 +788,7 @@ fn serve_memory(args: &[String]) {
             let (server, snap, stats) = (&server, &snap, &stats);
             std::thread::scope(|scope| {
             if want_stats { scope.spawn(move || {
+                let _in_flight = triplelight::storage::derived_paths::enter();
                 let t = Instant::now();
                 let loaded = snap.persisted_stats().and_then(|persisted| {
                     let count = snap.count(triplelight::model::Perm::Spo, &[]).ok()?;

@@ -41,6 +41,75 @@ pub mod trace {
     pub fn enabled() -> bool { on() }
 }
 
+/// Which path served each derived-order request (W9), counted always: one relaxed add per path decision, never per
+/// row. Process-wide, so a reading covers every request since the last `take`. A request holds an `InFlight` guard
+/// for its whole run, and each reading reports the most requests in flight since the previous one: only a reading
+/// with `inflight_peak=1` is one request's classes, and the W9 reducer rejects every other. Tests count per thread.
+pub mod paths {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    macro_rules! classes { ($($name:ident = $i:expr),* ; $n:expr) => {
+        $(pub(crate) const $name: usize = $i;)*
+        const NAMES: [&str; $n] = [$(stringify!($name)),*];
+    } }
+    classes!(REMAP = 0, MERGE_SCAN = 1, MERGE_SEEK = 2, GROUP_HIT = 3, REGROUP_MEM = 4, REGROUP_STREAM = 5, SPILLED_GROUPS = 6,
+             PEAK_SPILL_BYTES = 7, MEMO_HIT = 8, MEMO_BUILD = 9, STREAMED_SEEK = 10, POOL_BUFFERS = 11, POOL_WAITS = 12,
+             POOL_EXHAUSTED = 13; 14);
+    /// The classes, then requests in flight now and their peak since the last `take`.
+    const SLOTS: usize = NAMES.len() + 2;
+    const INFLIGHT: usize = NAMES.len();
+    const PEAK: usize = NAMES.len() + 1;
+    #[cfg(not(test))]
+    static COUNTS: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
+    #[cfg(test)]
+    thread_local! { static COUNTS: [AtomicU64; SLOTS] = const { [const { AtomicU64::new(0) }; SLOTS] }; }
+    fn with<R>(f: impl FnOnce(&[AtomicU64; SLOTS]) -> R) -> R {
+        #[cfg(not(test))]
+        { f(&COUNTS) }
+        #[cfg(test)]
+        { COUNTS.with(f) }
+    }
+    pub(crate) fn add(class: usize) { with(|c| c[class].fetch_add(1, Relaxed)); }
+    pub(crate) fn max(class: usize, n: u64) { with(|c| c[class].fetch_max(n, Relaxed)); }
+    /// Counts since the last `take`, and the most requests in flight in that time; then resets both (the peak to the
+    /// requests in flight now). Take at a request's start to drop what came before it, and at its end for its line.
+    /// `None` if no derived path ran in that time.
+    pub fn take() -> Option<String> {
+        with(|c| {
+            let peak = c[PEAK].swap(c[INFLIGHT].load(Relaxed), Relaxed);
+            let counts: Vec<u64> = (0..NAMES.len()).map(|i| c[i].swap(0, Relaxed)).collect();
+            if counts.iter().all(|&n| n == 0) { return None }
+            let mut line: Vec<String> = NAMES.iter().zip(&counts).map(|(name, n)| format!("{}={n}", name.to_lowercase())).collect();
+            line.push(format!("inflight_peak={peak}"));
+            Some(line.join(" "))
+        })
+    }
+    /// One request in flight, from `enter` until dropped (on every exit path).
+    pub struct InFlight(());
+    pub fn enter() -> InFlight {
+        with(|c| { let now = c[INFLIGHT].fetch_add(1, Relaxed) + 1; c[PEAK].fetch_max(now, Relaxed); });
+        InFlight(())
+    }
+    impl Drop for InFlight {
+        fn drop(&mut self) { with(|c| c[INFLIGHT].fetch_sub(1, Relaxed)); }
+    }
+}
+
+/// `TRIPLELIGHT_DERIVE_ORDERS`: orders a base serves through the derived paths even when it keeps them (`sop`, `ops`,
+/// or `sop,ops`; unset or empty for none). A serving switch for W9's diagnostic arm, so it belongs in a run's metadata.
+pub fn derived_by_setting() -> Result<Vec<Perm>, String> {
+    let value = std::env::var("TRIPLELIGHT_DERIVE_ORDERS").unwrap_or_default();
+    value.split(',').filter(|v| !v.is_empty()).map(|v| match v {
+        "sop" => Ok(Perm::Sop),
+        "ops" => Ok(Perm::Ops),
+        other => Err(format!("TRIPLELIGHT_DERIVE_ORDERS lists sop and ops only, not {other:?}")),
+    }).collect()
+}
+/// Whether the setting has `perm` derived; a bad setting panics (the server checks `derived_by_setting` at startup).
+pub(super) fn derive_by_setting(perm: Perm) -> bool {
+    static SETTING: std::sync::OnceLock<Vec<Perm>> = std::sync::OnceLock::new();
+    SETTING.get_or_init(|| derived_by_setting().unwrap_or_else(|why| panic!("{why}"))).contains(&perm)
+}
+
 /// The orders a base serves directly. A base implements this; the free functions answer every order from it.
 pub(super) trait KeptOrders {
     fn has(&self, perm: Perm) -> bool;
@@ -77,6 +146,8 @@ pub(super) struct SeekMemo {
     cache: Arc<MemoCache>,
     /// The base's distinct predicates and rows, counted once, for choosing the predicate merge (`merge_predicates`).
     shape: std::sync::OnceLock<(u64, u64)>,
+    /// The last object the choice was made for, and the choice: a Leapfrog loop seeks one object many times.
+    last_choice: std::sync::Mutex<Option<(TermId, bool)>>,
 }
 type MemoValues = (Perm, TermId, Arc<Vec<TermId>>, usize);
 type MemoGroup = (Perm, TermId, Arc<Vec<[TermId; 3]>>, usize);
@@ -144,6 +215,11 @@ impl SeekMemo {
         let shape = count()?;
         Ok(*self.shape.get_or_init(|| shape))
     }
+    /// The merge-or-group choice made for `object`, if it was the last object asked about.
+    fn choice_for(&self, object: TermId) -> Option<bool> {
+        self.last_choice.lock().unwrap().filter(|(last, _)| *last == object).map(|(_, choice)| choice)
+    }
+    fn remember_choice(&self, object: TermId, choice: bool) { *self.last_choice.lock().unwrap() = Some((object, choice)) }
     fn values(&self, perm: Perm, key: TermId) -> Option<Arc<Vec<TermId>>> { self.cache.values(perm, key) }
     fn remember_values(&self, memory: &Arc<MemoryManager>, perm: Perm, key: TermId, values: Arc<Vec<TermId>>) {
         self.cache.remember_values(memory, perm, key, values)
@@ -243,10 +319,19 @@ fn regroup_in_memory<O: KeptOrders>(o: &O, perm: Perm, sibling: Perm, key: TermI
 }
 
 /// Whether OPS with only object `o` bound is served by merging POS over predicates: while its predicate seeks (one
-/// per predicate, each about log2(rows) steps) cost less than reading the object's `group` rows.
-fn merge_predicates<O: KeptOrders>(o: &O, group: u64) -> Result<bool, StorageError> {
+/// per predicate, each about log2(rows) steps; a successor seek takes up to two per predicate, a next and a probe)
+/// cost less than reading the object's `group` rows.
+/// `merge_predicates` for `object`, remembering the last object's choice.
+fn merge_object<O: KeptOrders>(o: &O, object: TermId) -> Result<bool, StorageError> {
     #[cfg(test)]
     if let Some(forced) = MERGE_ON_THIS_THREAD.with(|c| c.get()) { return Ok(forced) }
+    let memo = o.seek_memo();
+    if let Some(choice) = memo.choice_for(object) { return Ok(choice) }
+    let choice = merge_predicates(o, o.count_kept(Perm::Osp, &[object])?)?;
+    memo.remember_choice(object, choice);
+    Ok(choice)
+}
+fn merge_predicates<O: KeptOrders>(o: &O, group: u64) -> Result<bool, StorageError> {
     let (predicates, rows) = o.seek_memo().shape(|| {
         let (mut n, mut p) = (0u64, o.seek_kept(Perm::Pos, &[], TermId(0))?);
         while let Some(id) = p {
@@ -300,6 +385,7 @@ impl<O: KeptOrders> Iterator for PredicateMerge<'_, O> {
 /// The smallest predicate `>= target` with a POS row `[p, object]`: OPS's successor with only the object bound.
 fn seek_predicate<O: KeptOrders>(o: &O, object: TermId, target: TermId) -> Result<Option<TermId>, StorageError> {
     trace::add(&trace::PREDICATE_PROBES, 1);
+    paths::add(paths::MERGE_SEEK);
     #[cfg(test)]
     count_path(true);
     let mut p = o.seek_kept(Perm::Pos, &[], target)?;
@@ -331,19 +417,22 @@ pub(super) fn scan<'a, O: KeptOrders>(o: &'a O, perm: Perm, prefix: &[TermId]) -
     let (twin, sibling) = route(perm);
     if prefix.len() >= 2 {
         trace::add(&trace::REMAP_CALLS, 1);
+        paths::add(paths::REMAP);
         return Box::new(o.scan_kept(twin, &swapped(prefix, 0, 1)).map(|b| b.map(|mut b| { b.cols.swap(0, 1); b })));
     }
     if let [key] = *prefix {
         if let Some(rows) = o.seek_memo().group(perm, key) {
             trace::add(&trace::GROUP_HITS, 1);
+            paths::add(paths::GROUP_HIT);
             #[cfg(test)]
             if perm == Perm::Ops { count_path(false) }
             return Box::new(group_batches(rows, None));
         }
         if perm == Perm::Ops {
-            match o.count_kept(sibling, prefix).and_then(|group| merge_predicates(o, group)) {
+            match merge_object(o, key) {
                 Ok(true) => {
                     trace::add(&trace::PREDICATE_MERGES, 1);
+                    paths::add(paths::MERGE_SCAN);
                     #[cfg(test)]
                     count_path(true);
                     return match o.seek_kept(Perm::Pos, &[], TermId(0)) {
@@ -358,20 +447,21 @@ pub(super) fn scan<'a, O: KeptOrders>(o: &'a O, perm: Perm, prefix: &[TermId]) -
         trace::add(&trace::REGROUP_SCANS, 1);
         trace::add(&trace::GROUP_MISSES, 1);
         match regroup_in_memory(o, perm, sibling, key, spill_rows()) {
-            Ok(Some((rows, hold))) => return Box::new(group_batches(rows, hold)),
+            Ok(Some((rows, hold))) => { paths::add(paths::REGROUP_MEM); return Box::new(group_batches(rows, hold)) }
             Ok(None) => {}
             Err(e) => return Box::new(std::iter::once(Err(e))),
         }
     } else {
         trace::add(&trace::REGROUP_SCANS, 1);
     }
+    paths::add(paths::REGROUP_STREAM);
     Box::new(Regroup::new(o.scan_kept(sibling, prefix), spill_dir(o.scratch_dir()), o.memory(), o.spill_pool()))
 }
 
 pub(super) fn count<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
     if o.has(perm) { return o.count_kept(perm, prefix) }
     let (twin, sibling) = route(perm);
-    if prefix.len() >= 2 { trace::add(&trace::REMAP_CALLS, 1); o.count_kept(twin, &swapped(prefix, 0, 1)) } else { o.count_kept(sibling, prefix) }
+    if prefix.len() >= 2 { trace::add(&trace::REMAP_CALLS, 1); paths::add(paths::REMAP); o.count_kept(twin, &swapped(prefix, 0, 1)) } else { o.count_kept(sibling, prefix) }
 }
 
 pub(super) fn seek<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
@@ -385,14 +475,15 @@ pub(super) fn seek<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId], target: 
             let memo = o.seek_memo();
             let cached = memo.values(perm, prefix[0]);
             let values = match cached {
-                Some(v) => { trace::add(&trace::MEMO_HITS, 1); v }
+                Some(v) => { trace::add(&trace::MEMO_HITS, 1); paths::add(paths::MEMO_HIT); v }
                 // A memoized object was regrouped once; otherwise a small object or many predicates read the group.
-                None if perm == Perm::Ops && memo.group(perm, prefix[0]).is_none() && merge_predicates(o, o.count_kept(sibling, prefix)?)? => {
+                None if perm == Perm::Ops && memo.group(perm, prefix[0]).is_none() && merge_object(o, prefix[0])? => {
                     return seek_predicate(o, prefix[0], target)
                 }
                 None => if let Some(rows) = o.seek_memo().group(perm, prefix[0]) {
                     // The regrouped group is cached: its second column is already sorted.
                     trace::add(&trace::GROUP_HITS, 1);
+                    paths::add(paths::GROUP_HIT);
                     #[cfg(test)]
                     if perm == Perm::Ops { count_path(false) }
                     let mut v: Vec<TermId> = rows.iter().map(|r| r[1]).collect();
@@ -421,8 +512,9 @@ pub(super) fn seek<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId], target: 
                     }
                     trace::add(&trace::MEMO_ROWS, rows);
                     trace::max(&trace::MAX_GROUP, rows);
-                    if hold.is_none() { trace::add(&trace::STREAMED_SEEKS, 1); return Ok(best) }
+                    if hold.is_none() { trace::add(&trace::STREAMED_SEEKS, 1); paths::add(paths::STREAMED_SEEK); return Ok(best) }
                     trace::add(&trace::MEMO_MISSES, 1);
+                    paths::add(paths::MEMO_BUILD);
                     let v: Vec<TermId> = set.into_iter().collect();
                     let v = Arc::new(v);
                     memo.remember_values(o.memory(), perm, prefix[0], Arc::clone(&v));
@@ -431,7 +523,7 @@ pub(super) fn seek<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId], target: 
             };
             Ok(values.get(values.partition_point(|&v| v < target)).copied())
         }
-        _ => { trace::add(&trace::REMAP_CALLS, 1); o.seek_kept(twin, &swapped(prefix, 0, 1), target) }
+        _ => { trace::add(&trace::REMAP_CALLS, 1); paths::add(paths::REMAP); o.seek_kept(twin, &swapped(prefix, 0, 1), target) }
     }
 }
 
@@ -475,6 +567,8 @@ enum Segment {
 /// The external sorter's own budget for one spilled group, and the least it is given when the budget is short.
 const SPILL_SORT_BYTES: usize = 64 * 1024 * 1024;
 pub(super) const SPILL_SORT_FLOOR: usize = 1024 * 1024;
+/// The spilled group's read buffer, taken out of the sorter's bytes so it is inside the same charge.
+const SPILL_READ_BUFFER: usize = 64 * 1024;
 /// A seek's distinct-value set is reserved this many values at a time, at this many bytes per value (a B-tree entry
 /// with its share of the node).
 const VALUE_STEP: usize = 4096;
@@ -488,25 +582,40 @@ const RESERVED_ROW_BYTES: usize = 48;
 pub(super) struct SpillPool {
     _hold: Option<Reservation>,
     free: std::sync::Mutex<usize>,
+    returned: std::sync::Condvar,
 }
+/// How long a spill waits for a pool buffer to come back before failing: another scan may be about to finish.
+const POOL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 /// Buffers in a base's spill pool: one spill at a time per scan, a few scans at once.
 pub(super) const SPILL_POOL_SLOTS: usize = 4;
 impl SpillPool {
     pub(super) fn new(memory: &Arc<MemoryManager>) -> Arc<Self> {
         let hold = memory.reserve(Pool::Operator, SPILL_POOL_SLOTS * SPILL_SORT_FLOOR).ok();
         let free = if hold.is_some() { SPILL_POOL_SLOTS } else { 0 };
-        Arc::new(SpillPool { _hold: hold, free: std::sync::Mutex::new(free) })
+        Arc::new(SpillPool { _hold: hold, free: std::sync::Mutex::new(free), returned: Default::default() })
     }
     /// A pool with no buffers, for a base that derives no order.
-    pub(super) fn empty() -> Arc<Self> { Arc::new(SpillPool { _hold: None, free: std::sync::Mutex::new(0) }) }
-    /// The bytes it holds in the budget: none for a pool that never had any.
-    #[cfg(test)]
+    pub(super) fn empty() -> Arc<Self> { Arc::new(SpillPool { _hold: None, free: std::sync::Mutex::new(0), returned: Default::default() }) }
+    /// The bytes it holds in the budget: none for a pool that never had any (a spill then never waits on it).
     pub(super) fn bytes(&self) -> usize { self._hold.as_ref().map_or(0, Reservation::bytes) }
     /// One buffer, returned to the pool when the guard drops; `None` if all are in use.
     fn take(self: &Arc<Self>) -> Option<PooledBuffer> {
         let mut free = self.free.lock().unwrap();
         if *free == 0 { return None }
         *free -= 1;
+        paths::add(paths::POOL_BUFFERS);
+        Some(PooledBuffer(Arc::clone(self)))
+    }
+    /// `take`, waiting up to `POOL_WAIT` for a buffer in use to come back (a pool holding none never waits).
+    fn take_waiting(self: &Arc<Self>) -> Option<PooledBuffer> {
+        if self.bytes() == 0 { return None }
+        if let Some(buffer) = self.take() { return Some(buffer) }
+        paths::add(paths::POOL_WAITS);
+        let free = self.free.lock().unwrap();
+        let (mut free, _) = self.returned.wait_timeout_while(free, POOL_WAIT, |free| *free == 0).unwrap();
+        if *free == 0 { return None }
+        *free -= 1;
+        paths::add(paths::POOL_BUFFERS);
         Some(PooledBuffer(Arc::clone(self)))
     }
 }
@@ -516,7 +625,10 @@ pub(crate) fn take_spill_buffer<O: KeptOrders>(o: &O) -> Option<PooledBuffer> { 
 /// A spill buffer taken from a `SpillPool`.
 pub(crate) struct PooledBuffer(Arc<SpillPool>);
 impl Drop for PooledBuffer {
-    fn drop(&mut self) { *self.0.free.lock().unwrap() += 1 }
+    fn drop(&mut self) {
+        *self.0.free.lock().unwrap() += 1;
+        self.0.returned.notify_one();
+    }
 }
 /// Where a spilled group's sorter buffer is charged: its own reservation, or a buffer of the base's spill pool.
 enum SorterBytes {
@@ -531,7 +643,8 @@ fn sorter_budget(memory: &Arc<MemoryManager>, pool: &Arc<SpillPool>) -> Result<(
         if let Ok(hold) = memory.reserve(Pool::Operator, bytes) { return Ok((bytes, SorterBytes::Reserved(hold))) }
         bytes /= 2;
     }
-    pool.take().map(|buffer| (SPILL_SORT_FLOOR, SorterBytes::Pooled(buffer))).ok_or_else(|| {
+    pool.take_waiting().map(|buffer| (SPILL_SORT_FLOOR, SorterBytes::Pooled(buffer))).ok_or_else(|| {
+        paths::add(paths::POOL_EXHAUSTED);
         std::io::Error::new(std::io::ErrorKind::OutOfMemory, "derived order: the memory budget and the spill pool are exhausted")
     })
 }
@@ -640,7 +753,7 @@ impl<'a> Regroup<'a> {
         if self.group.len() >= self.spill_limit || !self.room_for_one() {
             // Outgrew memory: move what is buffered to the external sorter and keep pushing there.
             let (bytes, sort_hold) = sorter_budget(&self.memory, &self.pool)?;
-            let mut sort = super::fixed_sort::FixedSort::<24>::new(&self.spill_dir, bytes)?;
+            let mut sort = super::fixed_sort::FixedSort::<24>::new(&self.spill_dir, bytes - SPILL_READ_BUFFER)?;
             let n = self.group.len() as u64 + 1;
             for row in self.group.drain(..) { sort.push(encode(row))? }
             sort.push(encode(row))?;
@@ -664,8 +777,10 @@ impl<'a> Regroup<'a> {
             trace::add(&trace::REGROUP_SPILLS, 1);
             trace::add(&trace::SPILL_ROWS, n);
             trace::max(&trace::PEAK_SPILL_BYTES, n * 24);
+            paths::add(paths::SPILLED_GROUPS);
+            paths::max(paths::PEAK_SPILL_BYTES, n * 24);
             let path = sort.finish()?;
-            let reader = std::io::BufReader::with_capacity(1 << 16, std::fs::File::open(path)?);
+            let reader = std::io::BufReader::with_capacity(SPILL_READ_BUFFER, std::fs::File::open(path)?);
             self.out.push_back(Segment::Spilled(sort, reader, sort_hold));
         } else {
             trace::add(&trace::REGROUP_ROWS, self.group.len() as u64);
@@ -804,6 +919,33 @@ mod group_cache_tests {
         drop(cursor);
         assert!(mm.reserve(Pool::Operator, 4 * bytes(10_000)).is_ok(), "once read, the group can go too");
         assert_eq!(mm.used(Pool::Cache), 0);
+    }
+
+    /// The per-row and per-value reservation constants cover what the structures they reserve for really request
+    /// (the allocator's count, peak included): a regroup's row vector grown by push, and a seek's distinct-value set
+    /// filled in arbitrary order, each reserved in its steps.
+    #[test]
+    fn reservation_constants_cover_measured_heap() {
+        use crate::test_heap as requested;
+        let rows = 1usize << 20;
+        let base = requested::reset_peak();
+        let mut group: Vec<[TermId; 3]> = Vec::new();
+        for i in 0..rows as u64 { group.push([TermId(i), TermId(i), TermId(i)]) }
+        let peak = (requested::peak() - base) as usize;
+        let reserved = rows.div_ceil(RESERVE_ROWS) * RESERVE_ROWS * RESERVED_ROW_BYTES;
+        assert!(peak <= reserved, "row vector peak {peak} over its reservation {reserved}");
+        drop(group);
+        let values = 1usize << 20;
+        let base = requested::reset_peak();
+        let mut set = std::collections::BTreeSet::new();
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        while set.len() < values {
+            x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+            set.insert(TermId(x));
+        }
+        let peak = (requested::peak() - base) as usize;
+        let reserved = values.div_ceil(VALUE_STEP) * VALUE_STEP * VALUE_BYTES;
+        assert!(peak <= reserved, "value set peak {peak} over its reservation {reserved}");
     }
 
     /// An insert the budget refuses (here a fixed split with a small cache share) is skipped, and nothing is charged.

@@ -317,6 +317,49 @@ fn a_base_written_in_the_older_index_format_reads_the_same() {
     }
     fs::remove_dir_all(&parent).unwrap();
 }
+/// Each request's path-class line (W9) holds only that request's classes: the counts are dropped at its start and
+/// read at its end, and a line with two requests in flight says so.
+#[test]
+fn each_request_reports_only_its_own_path_classes() {
+    use crate::derived_paths as paths;
+    use crate::model::Change;
+    let iri = |s: String| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let changes: Vec<_> = (0..200u32).map(|i| (Change::Insert, Triple::new(iri(format!("s{}", i % 11)), iri(format!("p{}", i % 3)), iri(format!("o{}", i % 7))))).collect();
+    let source = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([]))).with_changes(&changes).unwrap().0;
+    let dir = std::env::temp_dir().join(format!("rdf-path-classes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    crate::external_build::from_dataset_keeping(&dir, &source, REQUIRED_ORDERS).unwrap();
+    let snap = DiskSnapshot::open(&dir).unwrap();
+    let row = { let b = snap.scan(Perm::Ops, &[]).next().unwrap().unwrap(); [b.cols[0][0], b.cols[1][0], b.cols[2][0]] };
+    let drain = |it: Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_>| it.map(|b| b.unwrap().len()).sum::<usize>();
+    {
+        let _request = paths::enter();
+        paths::take();
+        assert!(drain(snap.scan(Perm::Ops, &row[..2])) > 0);
+        let line = paths::take().expect("a derived path ran");
+        assert!(line.starts_with("remap=1 ") && line.contains(" regroup_mem=0 ") && line.ends_with(" inflight_peak=1"), "{line}");
+    }
+    {
+        let _request = paths::enter();
+        paths::take();
+        let subject = { let b = snap.scan(Perm::Spo, &[]).next().unwrap().unwrap(); b.cols[0][0] };
+        assert!(drain(snap.scan(Perm::Sop, &[subject])) > 0);
+        let line = paths::take().expect("a derived path ran");
+        assert!(line.starts_with("remap=0 ") && line.contains(" regroup_mem=1 ") && line.ends_with(" inflight_peak=1"), "{line}");
+    }
+    {
+        let first = paths::enter();
+        paths::take();
+        let second = paths::enter();
+        assert!(drain(snap.scan(Perm::Ops, &row[..2])) > 0);
+        let line = paths::take().expect("a derived path ran");
+        assert!(line.ends_with(" inflight_peak=2"), "two requests in flight: {line}");
+        drop((first, second));
+    }
+    assert_eq!(paths::take(), None, "nothing ran since the last reading");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Task #73: a base without SOP and OPS answers every scan, count and seek on them exactly as the same base with
 /// all six orders, for the default graph and every named graph. The fixture has a subject and an object with more
 /// than one batch (4096 rows) of triples, so regrouped groups span batches.
