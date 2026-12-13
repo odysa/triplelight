@@ -118,6 +118,8 @@ fn main() {
     // A bad serving switch stops the process here, before any store opens, in every subcommand.
     #[cfg(unix)]
     if let Err(why) = triplelight::storage::derived_by_setting() { eprintln!("{why}"); std::process::exit(2) }
+    #[cfg(unix)]
+    if let Err(why) = triplelight::storage::derived_paths::setting() { eprintln!("{why}"); std::process::exit(2) }
 
     match args.get(1).map(String::as_str) {
         Some("verify") => {

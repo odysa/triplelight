@@ -68,16 +68,37 @@ pub mod paths {
         #[cfg(test)]
         { COUNTS.with(f) }
     }
-    pub(crate) fn add(class: usize) { with(|c| c[class].fetch_add(1, Relaxed)); }
-    pub(crate) fn max(class: usize, n: u64) { with(|c| c[class].fetch_max(n, Relaxed)); }
+    /// `TRIPLELIGHT_DERIVED_PATHS=off` turns the counters and the line off, for W9's overhead arm (`on` or unset
+    /// keeps them). Tests always count.
+    pub fn setting() -> Result<bool, String> {
+        match std::env::var("TRIPLELIGHT_DERIVED_PATHS").as_deref() {
+            Err(_) | Ok("on") => Ok(true),
+            Ok("off") => Ok(false),
+            Ok(other) => Err(format!("TRIPLELIGHT_DERIVED_PATHS is on or off, not {other:?}")),
+        }
+    }
+    #[cfg(not(test))]
+    fn on() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| setting().unwrap_or_else(|why| panic!("{why}")))
+    }
+    #[cfg(test)]
+    fn on() -> bool { true }
+    pub(crate) fn add(class: usize) { if on() { with(|c| c[class].fetch_add(1, Relaxed)); } }
+    pub(crate) fn max(class: usize, n: u64) { if on() { with(|c| c[class].fetch_max(n, Relaxed)); } }
     /// Counts since the last `take`, and the most requests in flight in that time; then resets both (the peak to the
     /// requests in flight now). Take at a request's start to drop what came before it, and at its end for its line.
     /// `None` if no derived path ran in that time.
-    pub fn take() -> Option<String> {
+    pub fn take() -> Option<String> { reading(false) }
+    /// `take` for a request's log line: `none inflight_peak=N` when no derived path ran, so a missing line is always
+    /// lost data, never "none ran". `None` only when the classes are off.
+    pub fn take_line() -> Option<String> { reading(true) }
+    fn reading(always: bool) -> Option<String> {
+        if !on() { return None }
         with(|c| {
             let peak = c[PEAK].swap(c[INFLIGHT].load(Relaxed), Relaxed);
             let counts: Vec<u64> = (0..NAMES.len()).map(|i| c[i].swap(0, Relaxed)).collect();
-            if counts.iter().all(|&n| n == 0) { return None }
+            if counts.iter().all(|&n| n == 0) { return always.then(|| format!("none inflight_peak={peak}")) }
             let mut line: Vec<String> = NAMES.iter().zip(&counts).map(|(name, n)| format!("{}={n}", name.to_lowercase())).collect();
             line.push(format!("inflight_peak={peak}"));
             Some(line.join(" "))
@@ -86,11 +107,11 @@ pub mod paths {
     /// One request in flight, from `enter` until dropped (on every exit path).
     pub struct InFlight(());
     pub fn enter() -> InFlight {
-        with(|c| { let now = c[INFLIGHT].fetch_add(1, Relaxed) + 1; c[PEAK].fetch_max(now, Relaxed); });
+        if on() { with(|c| { let now = c[INFLIGHT].fetch_add(1, Relaxed) + 1; c[PEAK].fetch_max(now, Relaxed); }) }
         InFlight(())
     }
     impl Drop for InFlight {
-        fn drop(&mut self) { with(|c| c[INFLIGHT].fetch_sub(1, Relaxed)); }
+        fn drop(&mut self) { if on() { with(|c| c[INFLIGHT].fetch_sub(1, Relaxed)); } }
     }
 }
 

@@ -357,6 +357,7 @@ fn each_request_reports_only_its_own_path_classes() {
         drop((first, second));
     }
     assert_eq!(paths::take(), None, "nothing ran since the last reading");
+    assert_eq!(paths::take_line().as_deref(), Some("none inflight_peak=0"), "a request's line says none ran");
     fs::remove_dir_all(&dir).unwrap();
 }
 

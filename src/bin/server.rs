@@ -111,6 +111,8 @@ fn log_memory_policy() {
     // A serving switch (W9's diagnostic arm), so it goes in the run's log beside the policy.
     let derived = triplelight::storage::derived_by_setting().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
     eprintln!("derived orders by setting: {}", if derived.is_empty() { "none".to_string() } else { format!("{derived:?}").to_lowercase() });
+    let classes = triplelight::storage::derived_paths::setting().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
+    eprintln!("derived path classes: {}", if classes { "on" } else { "off" });
     let memory = triplelight::storage::process_memory();
     let cache = memory.fixed_cache().unwrap_or_else(triplelight::storage::disk_index::cache_budget_bytes);
     eprintln!("memory policy: {} limit={} cache={cache}", policy.name(), memory.limit());
@@ -300,7 +302,7 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
 
 /// One SPARQL query against a snapshot, as an HTTP response. Errors: 400 (bad query), 501 (unsupported), 500 (storage);
 /// never an empty result in place of a failure.
-fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Options<'_>, fmt: Format, view: Option<&dyn Fn(&triplelight::sparql::Query) -> CountViewRoute>) -> Reply<'a> {
+fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_id: &str, opts: &Options<'_>, fmt: Format, view: Option<&dyn Fn(&triplelight::sparql::Query) -> CountViewRoute>) -> Reply<'a> {
     let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::take_memo_hits(); triplelight::storage::disk_index::take_room_trace(); triplelight::storage::disk_index::take_tier_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
     let phases = triplelight::exec::phase::enabled().then(|| { triplelight::exec::phase::take(); triplelight::exec::phase::take_ranges(); Instant::now() });
     let exec_done = std::cell::Cell::new(None::<Instant>);
@@ -310,7 +312,8 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
     // the requests-in-flight count exact on every exit path.
     let in_flight = std::cell::Cell::new(Some(triplelight::storage::derived_paths::enter()));
     triplelight::storage::derived_paths::take();
-    let query_head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let query_head = format!("request_id={request_id} query={head:?}");
     let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let Some(inspect) = view else { return query_with(snap, q, opts) };
         let parsed = triplelight::exec::parse_query(q)?;
@@ -423,9 +426,17 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
     response
 }
 
-/// The request's derived-order path classes, if any derived path ran (W9).
-fn log_derived_paths(head: &str) {
-    if let Some(classes) = triplelight::storage::derived_paths::take() { eprintln!("derived_paths {classes} query={head:?}") }
+/// The client's `X-TripleLight-Request-Id` (up to 64 of `[A-Za-z0-9_-]`), else "unbound": receipt lines carry it.
+fn request_id_of(req: &tiny_http::Request) -> String {
+    req.headers().iter().find(|h| h.field.equiv("X-TripleLight-Request-Id"))
+        .map(|h| h.value.as_str().to_string())
+        .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+        .unwrap_or_else(|| "unbound".into())
+}
+
+/// The request's derived-order path classes (W9): one line per request while they are on, `none` if no derived path ran.
+fn log_derived_paths(label: &str) {
+    if let Some(classes) = triplelight::storage::derived_paths::take_line() { eprintln!("derived_paths {classes} {label}") }
 }
 
 /// A streamed answer's body that holds its request's in-flight guard until the stream is done or dropped, then logs
@@ -602,13 +613,9 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let opts = Options { range_count_provider: provider, stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         let inspect = |parsed: &triplelight::sparql::Query| views.as_ref().map_or(CountViewRoute::NoMatch, |views| count_view_route_parsed(store, generation, &snap, views.registry(), parsed, entailment, views_on));
                         let hook = views.as_ref().filter(|_| views_on).map(|_| &inspect as &dyn Fn(&triplelight::sparql::Query) -> CountViewRoute);
-                        let reply = answer(&*snap, &q, &opts, fmt, hook);
+                        let request_id = request_id_of(&req);
+                        let reply = answer(&*snap, &q, &request_id, &opts, fmt, hook);
                         let receipt = range.as_ref().map(RangeCountServing::receipt);
-                        let request_id = req.headers().iter().find(|h| h.field.equiv("X-TripleLight-Request-Id"))
-                            .map(|h| h.value.as_str().to_string())
-                            .filter(|id| !id.is_empty() && id.len() <= 64
-                                && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
-                            .unwrap_or_else(|| "unbound".into());
                         match reply {
                             Reply::Whole(r, rows) => {
                                 let r = match &receipt {
@@ -826,7 +833,7 @@ fn serve_memory(args: &[String]) {
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
                         let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(snap, &q, &opts, fmt, None) { Reply::Whole(r, _) => r, Reply::Stream(r, _) => { let _ = req.respond(r); continue } }
+                        match answer(snap, &q, &request_id_of(&req), &opts, fmt, None) { Reply::Whole(r, _) => r, Reply::Stream(r, _) => { let _ = req.respond(r); continue } }
                     }
                 };
                 let _ = req.respond(resp);
