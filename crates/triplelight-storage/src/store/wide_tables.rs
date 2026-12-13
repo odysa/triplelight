@@ -272,7 +272,6 @@ impl WideTables {
     /// `rdf:type` ID (the tables must be rebuilt); an error when it is damaged.
     fn decode<R: std::io::Read>(reader: R, file_len: usize, base: [u8; 32], options: BuildOptions,
         rdf_type: Option<TermId>) -> std::io::Result<Option<(WideTables, usize)>> {
-        use std::io::Read;
         let bad = |what: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("table file: {what}"));
         if file_len < 72 + 32 { return Err(bad("short header")) }
         let mut hashed = HashedInput { inner: reader, digest: Sha256::new() };
