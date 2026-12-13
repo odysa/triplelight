@@ -812,7 +812,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     }
     let validated = builders.iter().all(|(b, _)| b.is_reader_fed());
     let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3), validated)?;
-    trace("parallel parse: runs imported");
+    trace(&format!("parallel parse: runs imported ({} runs from {} shards)", paths.len(), builders.len()));
     drop(builders);
     combined.finish(dir)
 }
