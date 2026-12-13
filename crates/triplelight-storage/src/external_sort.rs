@@ -189,6 +189,12 @@ impl ExternalSort {
         self.reduce_runs(1)?;
         Ok(self.runs[0].clone())
     }
+    /// Ends the sort without merging: flushes `pending` and returns every sorted run. For a shard whose runs another
+    /// sorter will import and merge anyway, so the shard does not write its data through a merge of its own first.
+    pub(super) fn finish_runs(&mut self) -> io::Result<Vec<PathBuf>> {
+        self.flush()?;
+        Ok(self.runs.clone())
+    }
     /// Like `finish`, but the last merge is not written out: the returned stream yields the sorted records straight
     /// from at most one merge width of runs. The stream borrows the sorter, so the scratch directory outlives it.
     pub(super) fn finish_stream(&mut self) -> io::Result<SortedStream<'_>> {
