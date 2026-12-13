@@ -239,6 +239,8 @@ impl Builder {
         let runs = self.terms.finish_runs()?;
         Ok((runs, self.terms.observed_max(), self.triples))
     }
+    /// How many runs one merge reads at once (traced next to the imported run count).
+    fn merge_width(&self) -> usize { self.terms.merge_width() }
     /// The builder that merges the shards' sorted term runs and writes the base.
     fn merging(dir: &Path, runs: &[std::path::PathBuf], observed: usize, triples: u64, dedup_rows: Option<Vec<DedupShard>>, index_workers: usize, validated_input: bool) -> io::Result<Self> {
         let mut b = Self::new(dir)?;
@@ -812,7 +814,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     }
     let validated = builders.iter().all(|(b, _)| b.is_reader_fed());
     let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3), validated)?;
-    trace(&format!("parallel parse: runs imported ({} runs from {} shards, merge width {})", paths.len(), builders.len(), combined.terms.merge_width()));
+    trace(&format!("parallel parse: runs imported ({} runs from {} shards, merge width {})", paths.len(), builders.len(), combined.merge_width()));
     drop(builders);
     combined.finish(dir)
 }
