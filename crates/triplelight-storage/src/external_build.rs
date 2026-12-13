@@ -538,9 +538,15 @@ impl Builder {
         // one is written exactly as before.
         // RDFSNAP8 (#192, generation 7), only when a statistics producer is registered: the RDFSNAP6 layout plus an
         // RDF 1.2 flag byte (the "core prefix"), then the statistics trailer.
+        // RDFSNAP9 (#177, `TRIPLELIGHT_DICT_SEAL=1`): RDFSNAP8 plus a seal trailer naming `dictionary.seal`, written
+        // after every dictionary block passed the full per-term check (`LazyIndex::seal_verify`).
+        let sealed = super::base_format::seal_file::enabled();
         let bytes = super::base_format::with_stats_producer(|producer| -> io::Result<Vec<u8>> {
         let mut core: Vec<u8> = Vec::new();
-        if producer.is_some() {
+        if sealed {
+            core.extend_from_slice(b"RDFSNAP9");
+            core.extend_from_slice(&[orders, u8::from(named), u8::from(rdf12)]);
+        } else if producer.is_some() {
             core.extend_from_slice(b"RDFSNAP8");
             core.extend_from_slice(&[orders, u8::from(named), u8::from(rdf12)]);
         } else if rdf12 {
@@ -576,6 +582,23 @@ impl Builder {
                 None => bytes.push(0),
                 Some(w) => { bytes.push(1); bytes.extend_from_slice(&w.len.to_le_bytes()); bytes.extend_from_slice(&w.sha256) }
             }
+        } else if sealed {
+            bytes.push(0);
+        }
+        if sealed {
+            // The seal: reopen the written dictionary, run the full check over every block, and only then write the
+            // seal and name it in the manifest. A failed check fails the build, so no sealed base exists without it.
+            use super::base_format::seal_file;
+            use super::lazy_dictionary::{LazyIndex, Order, SEAL_SCOPE, UNIFIED_FILE, VERIFIER_VERSION};
+            use sha2::{Digest, Sha256};
+            let dictionary = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified)?;
+            let blocks = dictionary.seal_verify()?;
+            let seal = seal_file::Seal { version: VERIFIER_VERSION, scope: SEAL_SCOPE, blocks, dictionary: dictionary.identity(), core: Sha256::digest(&core).into() };
+            drop(dictionary);
+            let w = seal_file::write(dir, &seal)?;
+            bytes.extend_from_slice(&w.len.to_le_bytes());
+            bytes.extend_from_slice(&w.sha256);
+            trace("finish: dictionary sealed");
         }
         Ok(bytes)
         })?;

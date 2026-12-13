@@ -1469,3 +1469,93 @@ fn a_swap_holds_at_most_two_cache_budgets_and_one_after() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+
+/// #177 (Kaiming 6b69023a, Jianlin d7b22f80, Andy 5764526f): a sealed build writes `RDFSNAP9` with `dictionary.seal`;
+/// the base opens and verifies; it refuses to open with the seal missing, of another verifier version, or copied from
+/// a base with the identical dictionary; a dictionary block changed after sealing fails on read (verify); and a
+/// compaction of the sealed base publishes a sealed base that keeps the order set.
+#[test]
+fn a_sealed_base_opens_only_with_its_own_seal() {
+    use crate::base_format::seal_file;
+    use crate::model::Change;
+    use crate::store::{Overlay, Store};
+    use sha2::{Digest, Sha256};
+    seal_file::seal_on_this_thread(true);
+    set_stats_producer_on_this_thread(Some(Box::new(|snap: &DiskSnapshot| Ok(format!("rows={}", snap.count(Perm::Spo, &[])?).into_bytes()))));
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let lit = |s: &str| Literal::new_simple_literal(s);
+    let dir = std::env::temp_dir().join(format!("rdf-sealed-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    // Two bases over the same terms, so the same dictionary, but different triples (so different cores).
+    let terms = |flip: bool| -> Vec<Triple> {
+        (0..400).map(|i| if flip { Triple::new(iri(&format!("s{}", 399 - i)), iri("p"), lit(&format!("value {i:04}"))) }
+                         else { Triple::new(iri(&format!("s{i}")), iri("p"), lit(&format!("value {i:04}"))) }).collect()
+    };
+    for (name, flip) in [("a", false), ("b", true)] {
+        let src = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(terms(flip))));
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
+        assert_eq!(&fs::read(dir.join(name).join("MANIFEST")).unwrap()[..8], b"RDFSNAP9", "{name}");
+    }
+    assert_eq!(fs::read(dir.join("a/dictionary.unified")).unwrap(), fs::read(dir.join("b/dictionary.unified")).unwrap(), "same dictionary");
+    assert_ne!(fs::read(dir.join("a/dictionary.seal")).unwrap(), fs::read(dir.join("b/dictionary.seal")).unwrap(), "seals bind the base");
+    let base = DiskSnapshot::open(dir.join("a")).unwrap();
+    base.verify().unwrap();
+    drop(base);
+    // A copy of `a` with `edit` applied to it must fail to open, with `why` in the error.
+    let copy = |label: &str| -> std::path::PathBuf {
+        let to = dir.join(format!("a-{label}"));
+        fs::create_dir(&to).unwrap();
+        for e in fs::read_dir(dir.join("a")).unwrap() { let e = e.unwrap(); fs::copy(e.path(), to.join(e.file_name())).unwrap(); }
+        to
+    };
+    // The manifest's last 40 bytes are the seal trailer: the seal file's length and SHA-256.
+    let retrail = |d: &std::path::Path, seal: &[u8]| {
+        let mut m = fs::read(d.join("MANIFEST")).unwrap();
+        let at = m.len() - 40;
+        m[at..at + 8].copy_from_slice(&(seal.len() as u64).to_le_bytes());
+        m[at + 8..].copy_from_slice(&Sha256::digest(seal));
+        fs::write(d.join("MANIFEST"), m).unwrap();
+        fs::write(d.join("dictionary.seal"), seal).unwrap();
+    };
+    let missing = copy("missing");
+    fs::remove_file(missing.join("dictionary.seal")).unwrap();
+    assert!(DiskSnapshot::open(&missing).is_err(), "missing seal");
+    let version = copy("version");
+    let mut seal = fs::read(version.join("dictionary.seal")).unwrap();
+    seal[8..12].copy_from_slice(&2u32.to_le_bytes());
+    retrail(&version, &seal);
+    let e = DiskSnapshot::open(&version).err().expect("another verifier version").to_string();
+    assert!(e.contains("verifier version"), "{e}");
+    let copied = copy("copied");
+    retrail(&copied, &fs::read(dir.join("b/dictionary.seal")).unwrap());
+    let e = DiskSnapshot::open(&copied).err().expect("a seal copied from another base").to_string();
+    assert!(e.contains("not this base's dictionary"), "{e}");
+    let tampered = copy("tampered");
+    let mut seal = fs::read(tampered.join("dictionary.seal")).unwrap();
+    seal[16] ^= 1;
+    fs::write(tampered.join("dictionary.seal"), &seal).unwrap();
+    assert!(DiskSnapshot::open(&tampered).is_err(), "a seal that does not match the manifest trailer");
+    let changed = copy("changed");
+    let mut dictionary = fs::read(changed.join("dictionary.unified")).unwrap();
+    dictionary[12] ^= 1;
+    fs::write(changed.join("dictionary.unified"), dictionary).unwrap();
+    let opened = DiskSnapshot::open(&changed).unwrap();
+    assert!(opened.verify().is_err(), "a block changed after sealing fails its checksum on read");
+    drop(opened);
+    // Compaction publishes a sealed base with the same order set.
+    let store_dir = dir.join("store");
+    fs::create_dir(&store_dir).unwrap();
+    fs::rename(dir.join("a"), store_dir.join("base-0")).unwrap();
+    fs::write(store_dir.join("CURRENT"), "base-0\n").unwrap();
+    let store = Store::open_with(&store_dir, None, Box::new(DiskBase { workers: 1 })).unwrap();
+    store.commit(&[(Change::Insert, Triple::new(iri("x"), iri("p"), lit("late")))]).unwrap();
+    store.compact().unwrap();
+    assert_eq!(&fs::read(store_dir.join("base-1/MANIFEST")).unwrap()[..8], b"RDFSNAP9");
+    assert_eq!(kept_orders(&store_dir.join("base-1")).unwrap(), REQUIRED_ORDERS);
+    DiskSnapshot::open(store_dir.join("base-1")).unwrap().verify().unwrap();
+    drop(store);
+    seal_file::seal_on_this_thread(false);
+    set_stats_producer_on_this_thread(None);
+    fs::remove_dir_all(&dir).unwrap();
+}
