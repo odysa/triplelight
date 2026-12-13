@@ -1301,6 +1301,18 @@ fn optional_wide_tables_fall_back_before_build_when_budget_is_small() {
         assert_eq!(base.count(Perm::Spo, &[]).unwrap(), plain_count);
         assert_eq!(fs::read(&path).unwrap(), stale, "server open must not rebuild the sidecar");
     }
+    let mut damaged = original.clone();
+    let at = damaged.len() - 33;
+    damaged[at] ^= 1; // body byte, leaving the bound header intact
+    fs::write(&path, &damaged).unwrap();
+    let base = DiskSnapshot::open_with_memory(&dir, std::sync::Arc::clone(&memory)).unwrap();
+    let resident_before = memory.used(Pool::Resident);
+    let (base, reason, _, _) = *base.with_tables_or_base(BuildOptions::default()).unwrap().err()
+        .expect("damaged sidecar must fall back");
+    assert_eq!(reason, "damaged");
+    assert_eq!(base.count(Perm::Spo, &[]).unwrap(), plain_count);
+    assert_eq!(memory.used(Pool::Resident), resident_before);
+    drop(base);
     fs::remove_dir_all(&dir).unwrap();
 }
 /// Views v2 (#192): every snapshot of a disk store can open a view's rows inside its base's block budget, after a

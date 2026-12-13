@@ -4,6 +4,7 @@
 //! of `value - minimum`; codes are packed little-endian into `u64` words and may straddle a word boundary. Sorted
 //! columns (subjects, offsets) and columns of IDs of one kind pack to a few bits per value. A range test
 //! `lo <= v < hi` runs on the codes of a block without decoding it (`select_in_range`).
+use std::io::Read;
 
 /// Values per block; equal to the table scan's batch size so a dense batch is exactly one block.
 pub const BLOCK: usize = 1024;
@@ -130,14 +131,41 @@ impl PackedIds {
         let words_len = usize::try_from(take_u64(input)?).map_err(|_| bad("word count"))?;
         if words_len > input.len() / 8 { return Err(bad("word count past the end")) }
         let words = (0..words_len).map(|_| take_u64(input)).collect::<std::io::Result<Vec<u64>>>()?;
-        for b in 0..blocks {
-            let w = width[b] as usize;
+        let result = PackedIds { len, base, width, start, words };
+        result.validate()?;
+        Ok(result)
+    }
+
+    /// Decode directly from a bounded stream, without retaining the serialized array beside the final vectors.
+    pub(super) fn read_stream(input: &mut ReadCursor<'_>) -> std::io::Result<PackedIds> {
+        let bad = |what: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("packed column: {what}"));
+        let len = usize::try_from(input.u64()?).map_err(|_| bad("length"))?;
+        let blocks = usize::try_from(input.u64()?).map_err(|_| bad("block count"))?;
+        if blocks != len.div_ceil(BLOCK) || blocks > input.remaining() / 13 { return Err(bad("block count")) }
+        let mut base = Vec::with_capacity(blocks);
+        for _ in 0..blocks { base.push(input.u64()?) }
+        let width = input.bytes(blocks)?;
+        let mut start = Vec::with_capacity(blocks);
+        for _ in 0..blocks { start.push(u32::from_le_bytes(input.fixed::<4>()?)) }
+        let words_len = usize::try_from(input.u64()?).map_err(|_| bad("word count"))?;
+        if words_len > input.remaining() / 8 { return Err(bad("word count past the end")) }
+        let mut words = Vec::with_capacity(words_len);
+        for _ in 0..words_len { words.push(input.u64()?) }
+        let result = PackedIds { len, base, width, start, words };
+        result.validate()?;
+        Ok(result)
+    }
+
+    fn validate(&self) -> std::io::Result<()> {
+        let bad = |what: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("packed column: {what}"));
+        for b in 0..self.base.len() {
+            let w = self.width[b] as usize;
             if w > 64 { return Err(bad("width over 64")) }
-            let n = (len - b * BLOCK).min(BLOCK);
+            let n = (self.len - b * BLOCK).min(BLOCK);
             let need = (n * w).div_ceil(64);
-            if start[b] as usize + need > words.len() || (b > 0 && start[b] < start[b - 1]) { return Err(bad("block runs past its words")) }
+            if self.start[b] as usize + need > self.words.len() || (b > 0 && self.start[b] < self.start[b - 1]) { return Err(bad("block runs past its words")) }
         }
-        Ok(PackedIds { len, base, width, start, words })
+        Ok(())
     }
 
     /// Keeps in `sel` (positions relative to block `blk`'s first value, ascending) those whose value is in
@@ -166,6 +194,30 @@ pub(super) fn take<'a>(input: &mut &'a [u8], n: usize) -> std::io::Result<&'a [u
 
 /// A little-endian `u64` from the front of `input`, advancing it.
 pub(super) fn take_u64(input: &mut &[u8]) -> std::io::Result<u64> { take(input, 8).map(|b| u64::from_le_bytes(b.try_into().unwrap())) }
+
+/// A byte-counted input for streaming table decoding. The caller hashes the bytes read from `reader`.
+pub(super) struct ReadCursor<'a> { reader: &'a mut dyn Read, remaining: usize }
+
+impl<'a> ReadCursor<'a> {
+    pub fn new(reader: &'a mut dyn Read, remaining: usize) -> Self { Self { reader, remaining } }
+    pub fn remaining(&self) -> usize { self.remaining }
+    pub fn fixed<const N: usize>(&mut self) -> std::io::Result<[u8; N]> {
+        if N > self.remaining { return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "table file ends early")) }
+        let mut out = [0u8; N];
+        self.reader.read_exact(&mut out)?;
+        self.remaining -= N;
+        Ok(out)
+    }
+    pub fn bytes(&mut self, n: usize) -> std::io::Result<Vec<u8>> {
+        if n > self.remaining { return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "table file ends early")) }
+        let mut out = vec![0u8; n];
+        self.reader.read_exact(&mut out)?;
+        self.remaining -= n;
+        Ok(out)
+    }
+    pub fn u64(&mut self) -> std::io::Result<u64> { Ok(u64::from_le_bytes(self.fixed::<8>()?)) }
+    pub fn byte(&mut self) -> std::io::Result<u8> { Ok(self.fixed::<1>()?[0]) }
+}
 
 #[cfg(test)]
 mod tests {

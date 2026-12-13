@@ -131,8 +131,10 @@ fn print_query<E: std::fmt::Display>(query: impl FnOnce() -> Result<triplelight:
 
 fn build_wide_sidecar(directory: &str) {
     let started = Instant::now();
-    let snap = DiskSnapshot::open(directory).unwrap_or_else(|e| open_failed("disk snapshot for table index", &e));
-    let (wide, source) = snap.with_tables(WideBuildOptions::default(), true)
+    let build_memory = triplelight::storage::memory_manager::MemoryManager::new(8 * 1024 * 1024 * 1024);
+    let snap = DiskSnapshot::open_with_memory(directory, build_memory)
+        .unwrap_or_else(|e| open_failed("disk snapshot for table index", &e));
+    let (wide, source) = snap.materialize_tables(WideBuildOptions::default())
         .unwrap_or_else(|e| open_failed("table index", &e));
     if matches!(source, triplelight::storage::wide_tables::TablesSource::BuiltUnsaved { .. }) {
         eprintln!("cannot persist table index beside {directory}");

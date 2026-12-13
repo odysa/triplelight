@@ -13,7 +13,7 @@ use std::sync::{Arc, OnceLock};
 use triplelight_core::model::{Perm, TermId};
 use triplelight_core::wide::{ColumnMeta, ScanCounters, TableBatch, TableCatalog, TableId, TableMeta, TableScan, TABLE_BATCH_ROWS};
 
-use super::packed_ids::{take, take_u64, PackedIds, BLOCK};
+use super::packed_ids::{PackedIds, ReadCursor, BLOCK};
 
 use crate::{Snapshot, StorageError};
 use crate::memory_manager::{MemoryManager, Pool, Reservation};
@@ -130,6 +130,16 @@ fn type_key(rows: &[(TermId, TermId)], rdf_type: TermId) -> Vec<TermId> {
 
 #[derive(Default)]
 struct Group { subjects: u64, triples: u64, per_predicate: BTreeMap<TermId, u64> }
+
+struct HashedInput<R> { inner: R, digest: Sha256 }
+
+impl<R: std::io::Read> std::io::Read for HashedInput<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        self.digest.update(&buf[..n]);
+        Ok(n)
+    }
+}
 
 impl WideTables {
     /// Builds the tables of `snap`. `rdf_type` is the view's ID for `rdf:type` (`None`: no tables).
@@ -260,71 +270,95 @@ impl WideTables {
 
     /// Reads `encode`'s form. `Ok(None)` when the file is for another base, other build options or another
     /// `rdf:type` ID (the tables must be rebuilt); an error when it is damaged.
-    fn decode(bytes: &[u8], base: [u8; 32], options: BuildOptions, rdf_type: Option<TermId>) -> std::io::Result<Option<(WideTables, usize)>> {
+    fn decode<R: std::io::Read>(reader: R, file_len: usize, base: [u8; 32], options: BuildOptions,
+        rdf_type: Option<TermId>) -> std::io::Result<Option<(WideTables, usize)>> {
+        use std::io::Read;
         let bad = |what: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("table file: {what}"));
-        if bytes.len() < TABLE_FILE_MAGIC.len() + 32 + 32 || &bytes[..TABLE_FILE_MAGIC.len()] != TABLE_FILE_MAGIC { return Err(bad("not a table file")) }
-        let (body, sum) = bytes.split_at(bytes.len() - 32);
-        if Sha256::digest(body).as_slice() != sum { return Err(bad("checksum mismatch")) }
-        let mut input = &body[TABLE_FILE_MAGIC.len()..];
-        if take(&mut input, 32)? != base { return Ok(None) }
-        let (fill, share, ty) = (take_u64(&mut input)?, take_u64(&mut input)?, take_u64(&mut input)?);
-        if fill != options.min_fill.to_bits() || share != options.min_share.to_bits() || ty != rdf_type.map_or(0, |t| t.0) { return Ok(None) }
-        let charge = usize::try_from(take_u64(&mut input)?).map_err(|_| bad("charge"))?;
-        let triples = take_u64(&mut input)?;
-        let count = |input: &mut &[u8], each: usize| -> std::io::Result<usize> {
-            let n = usize::try_from(take_u64(input)?).map_err(|_| bad("count"))?;
-            if n.saturating_mul(each) > input.len() { return Err(bad("count past the end")) }
-            Ok(n)
-        };
-        let n = count(&mut input, 8)?;
-        let covered = (0..n).map(|_| take_u64(&mut input).map(TermId)).collect::<std::io::Result<_>>()?;
-        let mut tables = Vec::new();
-        for _ in 0..count(&mut input, 8)? {
-            let (subjects, subject_bytes) = (take_u64(&mut input)?, take_u64(&mut input)?);
-            let mut columns = Vec::new();
-            for _ in 0..count(&mut input, 32)? {
-                let [predicate, non_null, values, bytes] = [(); 4].map(|_| take_u64(&mut input));
-                columns.push(ColumnMeta { predicate: TermId(predicate?), non_null: non_null?, values: values?, bytes: bytes? });
-            }
-            let meta = TableMeta { subjects, columns, subject_bytes };
-            let first = take_u64(&mut input)?;
-            let bits = match take(&mut input, 1)?[0] {
-                0 => None,
-                1 => { let n = count(&mut input, 8)?; Some((0..n).map(|_| take_u64(&mut input)).collect::<std::io::Result<Vec<u64>>>()?) }
-                _ => return Err(bad("membership flag")),
+        if file_len < 72 + 32 { return Err(bad("short header")) }
+        let mut hashed = HashedInput { inner: reader, digest: Sha256::new() };
+        let result = {
+            let mut input = ReadCursor::new(&mut hashed, file_len - 32);
+            if input.fixed::<8>()? != *TABLE_FILE_MAGIC { return Err(bad("not a table file")) }
+            if input.fixed::<32>()? != base { return Ok(None) }
+            let (fill, share, ty) = (input.u64()?, input.u64()?, input.u64()?);
+            if fill != options.min_fill.to_bits() || share != options.min_share.to_bits()
+                || ty != rdf_type.map_or(0, |t| t.0) { return Ok(None) }
+            let charge = usize::try_from(input.u64()?).map_err(|_| bad("charge"))?;
+            // A serialized catalog cannot be larger than the decoded charge by more than small metadata overhead.
+            // This also rejects a corrupt undersized charge before allocating any table vectors.
+            if charge == 0 || file_len > charge.saturating_add(16 * 1024 * 1024) { return Err(bad("charge below file size")) }
+            let triples = input.u64()?;
+            let count = |input: &mut ReadCursor<'_>, each: usize| -> std::io::Result<usize> {
+                let n = usize::try_from(input.u64()?).map_err(|_| bad("count"))?;
+                if n > input.remaining() / each { return Err(bad("count past the end")) }
+                Ok(n)
             };
-            let packed = PackedIds::read(&mut input)?;
-            // `member` and `partition_point` need ascending subjects.
-            if packed.len() as u64 != subjects || (1..packed.len()).any(|i| packed.get(i - 1) >= packed.get(i)) { return Err(bad("subjects")) }
-            // The membership bitset, when present, has exactly the subjects' bits set.
-            if let Some(bits) = &bits {
-                let set: u64 = bits.iter().map(|w| u64::from(w.count_ones())).sum();
-                let each = (0..packed.len()).all(|i| packed.get(i).checked_sub(first).is_some_and(|k| bits.get((k / 64) as usize).is_some_and(|w| w >> (k % 64) & 1 == 1)));
-                if set != subjects || !each { return Err(bad("membership bitset")) }
-            }
-            let mut cols = Vec::with_capacity(meta.columns.len());
-            for m in &meta.columns {
-                let predicate = TermId(take_u64(&mut input)?);
-                let offsets = match take(&mut input, 1)?[0] { 0 => None, 1 => Some(PackedIds::read(&mut input)?), _ => return Err(bad("offsets flag")) };
-                let values = PackedIds::read(&mut input)?;
-                // A column's spans must stay inside its values: offsets are one per subject plus one, and a dense
-                // column has one value per subject.
-                let fits = match &offsets {
-                    None => values.len() == packed.len(),
-                    Some(o) => o.len() == packed.len() + 1 && o.get(0) == 0 && o.get(o.len() - 1) as usize == values.len()
-                        && (1..o.len()).all(|i| o.get(i - 1) <= o.get(i)),
+            let n = count(&mut input, 8)?;
+            let mut covered = std::collections::HashSet::with_capacity(n);
+            for _ in 0..n { covered.insert(TermId(input.u64()?)); }
+            let n_tables = count(&mut input, 8)?;
+            let mut tables = Vec::with_capacity(n_tables);
+            for _ in 0..n_tables {
+                let (subjects, subject_bytes) = (input.u64()?, input.u64()?);
+                let n_columns = count(&mut input, 32)?;
+                let mut columns = Vec::with_capacity(n_columns);
+                for _ in 0..n_columns {
+                    columns.push(ColumnMeta { predicate: TermId(input.u64()?), non_null: input.u64()?,
+                        values: input.u64()?, bytes: input.u64()? });
+                }
+                let meta = TableMeta { subjects, columns, subject_bytes };
+                let first = input.u64()?;
+                let bits = match input.byte()? {
+                    0 => None,
+                    1 => {
+                        let n = count(&mut input, 8)?;
+                        let mut bits = Vec::with_capacity(n);
+                        for _ in 0..n { bits.push(input.u64()?) }
+                        Some(bits)
+                    }
+                    _ => return Err(bad("membership flag")),
                 };
-                if predicate != m.predicate || !fits || values.len() as u64 != m.values { return Err(bad("column shape")) }
-                cols.push(Column { predicate, offsets, values, exact_counts: OnceLock::new() });
+                let packed = PackedIds::read_stream(&mut input)?;
+                if packed.len() as u64 != subjects || (1..packed.len()).any(|i| packed.get(i - 1) >= packed.get(i)) {
+                    return Err(bad("subjects"))
+                }
+                if let Some(bits) = &bits {
+                    let set: u64 = bits.iter().map(|w| u64::from(w.count_ones())).sum();
+                    let each = (0..packed.len()).all(|i| packed.get(i).checked_sub(first)
+                        .is_some_and(|k| bits.get((k / 64) as usize).is_some_and(|w| w >> (k % 64) & 1 == 1)));
+                    if set != subjects || !each { return Err(bad("membership bitset")) }
+                }
+                let mut cols = Vec::with_capacity(meta.columns.len());
+                for m in &meta.columns {
+                    let predicate = TermId(input.u64()?);
+                    let offsets = match input.byte()? {
+                        0 => None,
+                        1 => Some(PackedIds::read_stream(&mut input)?),
+                        _ => return Err(bad("offsets flag")),
+                    };
+                    let values = PackedIds::read_stream(&mut input)?;
+                    let fits = match &offsets {
+                        None => values.len() == packed.len(),
+                        Some(o) => o.len() == packed.len() + 1 && o.get(0) == 0
+                            && o.get(o.len() - 1) as usize == values.len()
+                            && (1..o.len()).all(|i| o.get(i - 1) <= o.get(i)),
+                    };
+                    if predicate != m.predicate || !fits || values.len() as u64 != m.values { return Err(bad("column shape")) }
+                    cols.push(Column { predicate, offsets, values, exact_counts: OnceLock::new() });
+                }
+                tables.push(Table { meta, subjects: packed, columns: cols, first, bits });
             }
-            tables.push(Table { meta, subjects: packed, columns: cols, first, bits });
-        }
-        if !input.is_empty() { return Err(bad("trailing bytes")) }
-        let mut by_predicate: HashMap<TermId, Vec<TableId>> = HashMap::new();
-        for (t, table) in tables.iter().enumerate() {
-            for c in &table.columns { by_predicate.entry(c.predicate).or_default().push(t as TableId) }
-        }
-        Ok(Some((WideTables { tables, by_predicate, triples, covered }, charge)))
+            if input.remaining() != 0 { return Err(bad("trailing bytes")) }
+            let mut by_predicate: HashMap<TermId, Vec<TableId>> = HashMap::new();
+            for (t, table) in tables.iter().enumerate() {
+                for c in &table.columns { by_predicate.entry(c.predicate).or_default().push(t as TableId) }
+            }
+            (WideTables { tables, by_predicate, triples, covered }, charge)
+        };
+        let mut sum = [0u8; 32];
+        hashed.inner.read_exact(&mut sum)?;
+        if hashed.digest.finalize().as_slice() != sum { return Err(bad("checksum mismatch")) }
+        Ok(Some(result))
     }
 
     /// Number of tables.
@@ -561,30 +595,45 @@ pub struct WithTables<S> { inner: S, tables: WideTables, _resident: Option<Reser
 impl<S: Snapshot> WithTables<S> {
     /// Inspect only the fixed header before reserving memory. Missing, old and stale catalogs are optional.
     pub(crate) fn sidecar_charge(inner: &S, dir: &std::path::Path, base: [u8; 32], options: BuildOptions)
-        -> Result<Option<usize>, StorageError> {
+        -> Result<(Option<usize>, &'static str), StorageError> {
         use std::io::Read;
         let rdf_type = inner.lookup(&triplelight_rdf::Term::from(
             triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
-        let Ok(mut file) = std::fs::File::open(dir.join(TABLE_FILE)) else { return Ok(None) };
+        let mut file = match std::fs::File::open(dir.join(TABLE_FILE)) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((None, "no-sidecar")),
+            Err(e) => return Err(e.into()),
+        };
         let mut header = [0u8; 72];
-        if file.read_exact(&mut header).is_err() { return Ok(None) }
-        if &header[..8] != TABLE_FILE_MAGIC || header[8..40] != base { return Ok(None) }
+        if file.read_exact(&mut header).is_err() { return Ok((None, "damaged")) }
+        if &header[..8] != TABLE_FILE_MAGIC || header[8..40] != base { return Ok((None, "no-sidecar")) }
         let value = |at: usize| u64::from_le_bytes(header[at..at + 8].try_into().expect("fixed header"));
         if value(40) != options.min_fill.to_bits() || value(48) != options.min_share.to_bits()
-            || value(56) != rdf_type.map_or(0, |t| t.0) { return Ok(None) }
-        Ok(usize::try_from(value(64)).ok().filter(|&n| n > 0))
+            || value(56) != rdf_type.map_or(0, |t| t.0) { return Ok((None, "no-sidecar")) }
+        let Some(charge) = usize::try_from(value(64)).ok().filter(|&n| n > 0) else { return Ok((None, "damaged")) };
+        let len = usize::try_from(file.metadata()?.len()).map_err(|_| std::io::Error::new(
+            std::io::ErrorKind::InvalidData, "table file too large"))?;
+        if len > charge.saturating_add(16 * 1024 * 1024) { return Ok((None, "damaged")) }
+        Ok((Some(charge), "loaded"))
     }
 
     /// Load an already materialized catalog. A server open never builds or writes one.
     pub(crate) fn load_sidecar_or_inner(inner: S, dir: &std::path::Path, base: [u8; 32], options: BuildOptions)
-        -> Result<Result<Self, S>, StorageError> {
+        -> Result<Result<Self, (S, &'static str)>, StorageError> {
         let rdf_type = inner.lookup(&triplelight_rdf::Term::from(
             triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
-        let Ok(bytes) = std::fs::read(dir.join(TABLE_FILE)) else { return Ok(Err(inner)) };
-        match WideTables::decode(&bytes, base, options, rdf_type) {
+        let file = match std::fs::File::open(dir.join(TABLE_FILE)) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Err((inner, "no-sidecar"))),
+            Err(e) => return Err(e.into()),
+        };
+        let len = usize::try_from(file.metadata()?.len()).map_err(|_| std::io::Error::new(
+            std::io::ErrorKind::InvalidData, "table file too large"))?;
+        match WideTables::decode(std::io::BufReader::new(file), len, base, options, rdf_type) {
             Ok(Some((tables, charge))) if tables.resident_charge_bytes() == charge =>
                 Ok(Ok(WithTables { inner, tables, _resident: None })),
-            _ => Ok(Err(inner)),
+            Ok(None) => Ok(Err((inner, "no-sidecar"))),
+            _ => Ok(Err((inner, "damaged"))),
         }
     }
 
@@ -639,14 +688,18 @@ impl<S: Snapshot> WithTables<S> {
     pub fn open_persisted(inner: S, dir: &std::path::Path, base: [u8; 32], options: BuildOptions, persist: bool) -> Result<(Self, TablesSource), StorageError> {
         let rdf_type = inner.lookup(&triplelight_rdf::Term::from(
             triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
-        let reason = match std::fs::read(dir.join(TABLE_FILE)) {
-            Ok(bytes) => match WideTables::decode(&bytes, base, options, rdf_type) {
+        let reason = match std::fs::File::open(dir.join(TABLE_FILE)) {
+            Ok(file) => {
+                let len = usize::try_from(file.metadata()?.len()).map_err(|_| std::io::Error::new(
+                    std::io::ErrorKind::InvalidData, "table file too large"))?;
+                match WideTables::decode(std::io::BufReader::new(file), len, base, options, rdf_type) {
                 Ok(Some((tables, charge))) if tables.resident_charge_bytes() == charge =>
                     return Ok((WithTables { inner, tables, _resident: None }, TablesSource::Loaded)),
                 Ok(Some(_)) => Rebuild::Damaged,
                 Ok(None) => Rebuild::Stale,
                 Err(_) => Rebuild::Damaged,
-            },
+                }
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Rebuild::Missing,
             Err(_) => Rebuild::Damaged,
         };
@@ -654,10 +707,12 @@ impl<S: Snapshot> WithTables<S> {
         if !persist { return Ok((WithTables { inner, tables, _resident: None }, TablesSource::BuiltUnsaved { reason })) }
         // The decoder's vector capacities define the runtime charge. Derive it from that exact representation
         // before writing the header; the offline builder can use a separate, larger build budget.
-        let provisional = tables.encode(base, options, rdf_type, 0);
-        let (decoded, _) = WideTables::decode(&provisional, base, options, rdf_type)?
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "table identity changed"))?;
-        let charge = decoded.resident_charge_bytes();
+        let charge = {
+            let provisional = tables.encode(base, options, rdf_type, usize::MAX);
+            let (decoded, _) = WideTables::decode(std::io::Cursor::new(&provisional), provisional.len(), base, options, rdf_type)?
+                .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "table identity changed"))?;
+            decoded.resident_charge_bytes()
+        };
         let source = match write_atomically(dir, &tables.encode(base, options, rdf_type, charge)) {
             Ok(()) => TablesSource::Built { reason },
             Err(_) => TablesSource::BuiltUnsaved { reason },

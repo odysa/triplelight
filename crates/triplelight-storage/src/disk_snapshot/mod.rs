@@ -824,6 +824,14 @@ impl DiskSnapshot {
         Ok((with, source))
     }
 
+    /// Offline sidecar materialization uses the builder's memory budget and writes the derived file once.
+    /// No query-time Resident hold is installed while the catalog is being built.
+    pub fn materialize_tables(self, options: crate::wide_tables::BuildOptions)
+        -> io::Result<(crate::wide_tables::WithTables<DiskSnapshot>, crate::wide_tables::TablesSource)> {
+        let (dir, base) = (self.dir.clone(), self.manifest_sha);
+        crate::wide_tables::WithTables::open_persisted(self, &dir, base, options, true)
+    }
+
     /// Optional server access path. Read only the sidecar header, reserve its exact charge, then load it.
     /// Missing, stale or damaged sidecars never trigger an in-process catalog build.
     pub fn with_tables_or_base(self, options: crate::wide_tables::BuildOptions)
@@ -831,9 +839,10 @@ impl DiskSnapshot {
         use crate::memory_manager::Pool;
         let (dir, base) = (self.dir.clone(), self.manifest_sha);
         let memory = std::sync::Arc::clone(&self.memory);
-        let Some(charge) = crate::wide_tables::WithTables::sidecar_charge(&self, &dir, base, options)? else {
+        let (charge, reason) = crate::wide_tables::WithTables::sidecar_charge(&self, &dir, base, options)?;
+        let Some(charge) = charge else {
             let available = memory.limit().saturating_sub(memory.total());
-            return Ok(Err(Box::new((self, "no-sidecar", 0, available))))
+            return Ok(Err(Box::new((self, reason, 0, available))))
         };
         let hold = match memory.reserve(Pool::Resident, charge) {
             Ok(hold) => hold,
@@ -841,10 +850,10 @@ impl DiskSnapshot {
         };
         let mut with = match crate::wide_tables::WithTables::load_sidecar_or_inner(self, &dir, base, options)? {
             Ok(with) => with,
-            Err(base) => {
+            Err((base, reason)) => {
                 drop(hold);
                 let available = memory.limit().saturating_sub(memory.total());
-                return Ok(Err(Box::new((base, "no-sidecar", charge, available))))
+                return Ok(Err(Box::new((base, reason, charge, available))))
             }
         };
         with.retain_precharged(hold)?;
