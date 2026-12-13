@@ -110,6 +110,8 @@ pub struct MemoryManager {
     policy: Policy,
     /// Under `Policy::Fixed`, the caches' fixed share; every other pool together stays within `limit` less this.
     fixed_cache: Option<usize>,
+    /// Resident bytes `hold_resident` counted past the limit (or the fixed share) because nothing could be evicted.
+    forced: AtomicUsize,
 }
 
 /// Bytes held from one pool; released on drop. `Send`, so a worker can grow a reservation the query thread created.
@@ -126,10 +128,15 @@ impl MemoryManager {
     pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
-            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0),
         })
     }
     pub fn policy(&self) -> Policy { self.policy }
+    /// The caches' fixed share under `Policy::Fixed`.
+    pub fn fixed_cache(&self) -> Option<usize> { self.fixed_cache }
+    /// Resident bytes held past the limit (under `Policy::Fixed`, past the other pools' share) so far, by
+    /// `hold_resident`: a receipt shows when the split was forced.
+    pub fn forced_resident(&self) -> usize { self.forced.load(Ordering::Acquire) }
     pub fn limit(&self) -> usize { self.limit }
     pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
     pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
@@ -175,7 +182,13 @@ impl MemoryManager {
         if !self.claim(Pool::Resident, bytes) {
             self.evict((self.total() + bytes).saturating_sub(self.limit));
             self.used[slot(Pool::Resident)].fetch_add(bytes, Ordering::AcqRel);
-            self.total.fetch_add(bytes, Ordering::AcqRel);
+            let total = self.total.fetch_add(bytes, Ordering::AcqRel) + bytes;
+            // Past the limit, or under `Policy::Fixed` past the other pools' share.
+            let over = match self.fixed_cache {
+                Some(cache) => total.saturating_sub(self.used(Pool::Cache)).saturating_sub(self.limit - cache),
+                None => total.saturating_sub(self.limit),
+            };
+            self.forced.fetch_add(over.min(bytes), Ordering::AcqRel);
         }
         Reservation { mm: Arc::clone(self), pool: Pool::Resident, bytes }
     }
@@ -219,6 +232,10 @@ impl MemoryManager {
         Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
     }
 
+    /// What the registered caches hold: all a reservation can take back from them, before the floor.
+    fn recallable(&self) -> usize {
+        self.evictable.lock().unwrap().iter().filter_map(Weak::upgrade).map(|c| c.held()).sum()
+    }
     /// Asks the caches to give back up to `target` bytes, never below the cache floor. Returns what they freed. Under
     /// `Policy::Fixed` the caches give nothing back.
     fn evict(&self, target: usize) -> usize {
@@ -253,9 +270,12 @@ impl Reservation {
     /// How many more bytes `try_grow` could get now: what is free, plus what the caches hold above their floor.
     pub fn grow_room(&self) -> usize {
         let mm = &self.mm;
-        match mm.fixed_cache {
-            Some(cache) => mm.free().min((mm.limit - cache).saturating_sub(mm.total().saturating_sub(mm.used(Pool::Cache)))),
-            None => mm.free() + mm.used(Pool::Cache).saturating_sub(mm.cache_floor),
+        let above_floor = mm.used(Pool::Cache).saturating_sub(mm.cache_floor);
+        match (mm.fixed_cache, mm.policy) {
+            (Some(cache), _) => mm.free().min((mm.limit - cache).saturating_sub(mm.total().saturating_sub(mm.used(Pool::Cache)))),
+            // Only the registered caches give bytes back: the index files' are not among them under this policy.
+            (None, Policy::IndexRecallOff) => mm.free() + above_floor.min(mm.recallable()),
+            (None, _) => mm.free() + above_floor,
         }
     }
     /// Grows the reservation by `more`; never blocks. On `NeedSpill` the reservation is unchanged.
@@ -465,6 +485,38 @@ mod tests {
         assert!(mm.charge_cache(100).is_ok());
         assert!(mm.charge_cache(1).is_err());
         assert_eq!(mm.total(), 800);
+    }
+
+    #[test]
+    fn without_index_recall_grow_room_counts_only_what_can_be_taken_back() {
+        let mm = MemoryManager::with_policy(1000, Policy::IndexRecallOff, 0);
+        // 500 cache bytes no one can recall (index blocks, unregistered) and 300 a registered cache can give back.
+        mm.charge_cache(500).unwrap();
+        let cache = Arc::new(FakeCache { mm: Arc::clone(&mm), held: AtomicUsize::new(0) });
+        mm.charge_cache(300).unwrap();
+        cache.held.store(300, Ordering::Release);
+        let e: Arc<dyn Evictable> = cache.clone();
+        mm.register(&e);
+        let mut r = mm.reserve(Pool::Operator, 100).unwrap();
+        let room = r.grow_room();
+        assert_eq!(room, 400, "the 100 free and the registered cache's 300, not the unregistered 500");
+        r.try_grow(room).unwrap();
+        assert!(r.try_grow(1).is_err(), "grow_room was all try_grow could get");
+        assert_eq!((cache.held(), mm.used(Pool::Cache)), (0, 500));
+    }
+
+    #[test]
+    fn resident_holds_past_the_limit_are_counted() {
+        let mm = MemoryManager::with_policy(1000, Policy::Fixed, 400);
+        let a = mm.hold_resident(700);
+        assert_eq!(mm.forced_resident(), 100, "600 fit the other pools' share, 100 were forced past it");
+        let b = mm.hold_resident(50);
+        assert_eq!(mm.forced_resident(), 150);
+        drop((a, b));
+        let full = MemoryManager::new(1000);
+        let c = full.hold_resident(1200);
+        assert_eq!(full.forced_resident(), 200, "past the limit");
+        drop(c);
     }
 
     #[test]

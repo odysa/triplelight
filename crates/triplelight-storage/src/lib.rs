@@ -67,6 +67,7 @@ pub mod process_limit {
     /// Sets the process limit (`--memory-mb`) before the first store opens; it then wins over the cgroup and RAM defaults.
     pub fn set_memory_limit_mb(mb: usize) -> std::io::Result<()> {
         if mb == 0 { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "memory limit must be nonzero")) }
+        crate::refuse_after_fixed_split("the memory limit")?;
         MEMORY_MB_OVERRIDE.store(mb, Ordering::Relaxed);
         Ok(())
     }
@@ -302,8 +303,7 @@ pub use triplelight_core::memory as memory_manager;
 /// the caches' share, `set_cache_budget_mb`) before the first open. `TRIPLELIGHT_MEMORY_POLICY` picks the policy
 /// (`memory_manager::Policy`).
 pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {
-    static MEMORY: std::sync::OnceLock<std::sync::Arc<crate::memory_manager::MemoryManager>> = std::sync::OnceLock::new();
-    std::sync::Arc::clone(MEMORY.get_or_init(|| {
+    std::sync::Arc::clone(PROCESS_MEMORY.get_or_init(|| {
         let limit = usize::try_from(process_limit::process_limit().bytes).unwrap_or(usize::MAX);
         let policy = crate::memory_manager::Policy::from_env();
         #[cfg(unix)]
@@ -312,6 +312,15 @@ pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> 
         let cache_bytes = 0;
         crate::memory_manager::MemoryManager::with_policy(limit, policy, cache_bytes)
     }))
+}
+static PROCESS_MEMORY: std::sync::OnceLock<std::sync::Arc<crate::memory_manager::MemoryManager>> = std::sync::OnceLock::new();
+/// Refuses a change to the limit or the cache budget once `Policy::Fixed` has fixed the split from them, so an arm
+/// never runs a split other than the one its settings name.
+fn refuse_after_fixed_split(what: &str) -> std::io::Result<()> {
+    if PROCESS_MEMORY.get().is_some_and(|memory| memory.fixed_cache().is_some()) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("{what} is set after the fixed memory split was taken; set it before the first store opens")))
+    }
+    Ok(())
 }
 #[cfg(unix)]
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};

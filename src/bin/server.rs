@@ -104,12 +104,20 @@ fn views_enabled() -> bool {
 }
 
 /// The memory policy (`TRIPLELIGHT_MEMORY_POLICY`, the lifecycle ablation's arm), checked and logged before a store
-/// opens, so a run's log names its arm and a bad setting exits before any work.
+/// opens, with the limit and the caches' share in bytes, so a run's log names its arm and split and a bad setting
+/// exits before any work. `--memory-mb` and `--cache-mb` are applied before this.
 fn log_memory_policy() {
-    match triplelight::storage::memory_manager::Policy::try_from_env() {
-        Ok(policy) => eprintln!("memory policy: {}", policy.name()),
-        Err(why) => { eprintln!("{why}"); std::process::exit(2) }
-    }
+    let policy = triplelight::storage::memory_manager::Policy::try_from_env().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
+    let memory = triplelight::storage::process_memory();
+    let cache = memory.fixed_cache().unwrap_or_else(triplelight::storage::disk_index::cache_budget_bytes);
+    eprintln!("memory policy: {} limit={} cache={cache}", policy.name(), memory.limit());
+}
+
+/// Logs resident bytes held past the limit (or the fixed split) whenever that count has grown, so a receipt shows it.
+fn report_forced_resident() {
+    static REPORTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let now = triplelight::storage::process_memory().forced_resident();
+    if now > REPORTED.fetch_max(now, std::sync::atomic::Ordering::AcqRel) { eprintln!("memory forced_resident_bytes={now}") }
 }
 
 fn query_memory(args: &[String]) -> Option<u64> {
@@ -455,9 +463,11 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let server = listen(port);
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
+    report_forced_resident();
     let (server, store, stats, refresh, views) = (&server, &store, &stats, &refresh, &views);
     std::thread::scope(|scope| for _ in 0..workers { scope.spawn(move || {
         for mut req in server.incoming_requests() {
+            report_forced_resident();
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
             if path == "/store-stats" {

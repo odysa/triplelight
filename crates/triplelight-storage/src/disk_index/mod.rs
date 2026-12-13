@@ -164,6 +164,7 @@ pub fn set_cache_budget_mb(value: usize) -> io::Result<()> {
             "cache budget must be nonzero",
         ));
     }
+    crate::refuse_after_fixed_split("the cache budget")?;
     CACHE_MB_OVERRIDE.store(value, Ordering::Relaxed);
     Ok(())
 }
