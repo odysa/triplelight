@@ -57,17 +57,16 @@ pub(super) fn recognize_stars(patterns: &[[Slot; 3]], all_unbound: bool) -> Vec<
     stars
 }
 
-/// The first, opt-in cost rule for complete, reorderable two-pattern stars with a canonical
-/// object interval. A table visits every subject, while an index can start from
-/// a selective object range. The seven frozen BI cases motivate a provisional
-/// 4% guard; it must be checked against the actual table metadata. Embedded and
-/// longer stars, fixed objects and residuals await their own calibration.
+/// Development-only cost rule for complete, reorderable two-pattern stars.
+/// The coefficients come from the isolated #174 BSBM operator/EXPLAIN controls
+/// on one provisional arm; the selector remains opt-in pending a fresh gate.
 pub(super) fn select_auto(
     catalog: &dyn TableCatalog,
     star: &Star,
     tables: &[TableId],
     index_start_rows: u64,
     intervals: &[Option<(TermId, TermId)>],
+    range_pushed: bool,
 ) -> bool {
     if tables.is_empty() || star.pattern_indices.len() != 2
         || !star.columns.iter().all(|(_, object)| matches!(object, Slot::Var(_))) {
@@ -79,7 +78,48 @@ pub(super) fn select_auto(
     if !intervals.iter().any(Option::is_some) || index_start_rows == 0 { return false }
     let subjects = tables.iter().fold(0u64, |n, &table| n.saturating_add(catalog.meta(table).subjects));
     if subjects == 0 { return false }
-    (index_start_rows as f64) >= 0.04 * subjects as f64
+    let Some(rows) = exact_table_rows(catalog, star, tables, intervals) else { return false };
+    // Development calibration, in nanoseconds. The full-scan path includes a
+    // probe and merge over the broad first pattern. A 10% margin abstains on
+    // close cases rather than claiming a precise machine-independent cost.
+    let table_ns = subjects as f64 * 3.5 + rows as f64 * 72.0;
+    let index_ns = if range_pushed {
+        subjects as f64 * 2.8 + index_start_rows as f64 * 28.0
+    } else {
+        subjects as f64 * 35.0
+    };
+    table_ns * 1.10 < index_ns
+}
+
+/// Exact output rows for the current two-column star, if one bounded column
+/// has a capped value histogram and every table row expands to one output row.
+/// A missing synopsis or a sparse/multivalued column makes the estimate unknown.
+pub(super) fn exact_table_rows(
+    catalog: &dyn TableCatalog,
+    star: &Star,
+    tables: &[TableId],
+    intervals: &[Option<(TermId, TermId)>],
+) -> Option<u64> {
+    if tables.is_empty() || star.columns.len() != 2 || intervals.len() != 2
+        || !star.predicates.iter().any(|&p| catalog.covers_all_subjects(p)) {
+        return None;
+    }
+    let mut bounded = intervals.iter().enumerate().filter_map(|(i, bound)| bound.map(|b| (i, b)));
+    let (column, (lo, hi)) = bounded.next()?;
+    if bounded.next().is_some() || lo >= hi { return None }
+    let mut total = 0u64;
+    for &table in tables {
+        let meta = catalog.meta(table);
+        for &(predicate, _) in &star.columns {
+            let c = meta.column(predicate)?;
+            if c.non_null != meta.subjects || c.values != meta.subjects { return None }
+        }
+        let counts = catalog.exact_value_counts(table, star.columns[column].0)?;
+        let start = counts.partition_point(|(id, _)| *id < lo);
+        let end = counts.partition_point(|(id, _)| *id < hi);
+        for &(_, count) in &counts[start..end] { total = total.checked_add(count)? }
+    }
+    Some(total)
 }
 
 /// A residual estimate must include the indexed BGP over subjects not assigned
@@ -242,6 +282,7 @@ mod tests {
         ids: Vec<TableId>,
         metas: HashMap<TableId, TableMeta>,
         covered: bool,
+        counts: Option<Vec<(TermId, u64)>>,
     }
 
     struct EmptyScan;
@@ -261,6 +302,9 @@ mod tests {
         }
         fn meta(&self, table: TableId) -> &TableMeta {
             &self.metas[&table]
+        }
+        fn exact_value_counts(&self, _: TableId, _: TermId) -> Option<&[(TermId, u64)]> {
+            self.counts.as_deref()
         }
         fn member(&self, _: TableId, _: TermId) -> bool {
             false
@@ -312,6 +356,7 @@ mod tests {
             ids: vec![1, 2],
             metas: HashMap::from([(1, one_table.clone()), (2, one_table)]),
             covered: false,
+            counts: None,
         };
         let residual = Some(ResidualStats {
             indexed_ns: 100.0,
@@ -335,19 +380,24 @@ mod tests {
         let star = recognize_stars(&star(), true).remove(0);
         let mut mock = Mock {
             ids: vec![1],
-            metas: HashMap::from([(1, TableMeta { subjects: 2_850_000, subject_bytes: 0, columns: Vec::new() })]),
+            metas: HashMap::from([(1, TableMeta { subjects: 2_850_000, subject_bytes: 0, columns: vec![
+                ColumnMeta { predicate: TermId(10), non_null: 2_850_000, values: 2_850_000, bytes: 0 },
+                ColumnMeta { predicate: TermId(20), non_null: 2_850_000, values: 2_850_000, bytes: 0 },
+            ] })]),
             covered: true,
+            counts: Some(vec![(TermId(50), 2_561_828), (TermId(150), 288_172)]),
         };
         let intervals = [None, Some((TermId(100), TermId(200)))];
-        assert!(!select_auto(&mock, &star, &[1], 75_963, &intervals));
-        assert!(select_auto(&mock, &star, &[1], 168_210, &intervals));
-        assert!(select_auto(&mock, &star, &[1], 2_850_000, &intervals));
-        assert!(!select_auto(&mock, &star, &[1], 2_850_000, &[None, None]));
+        assert_eq!(exact_table_rows(&mock, &star, &[1], &intervals), Some(288_172));
+        assert!(!select_auto(&mock, &star, &[1], 75_963, &intervals, true));
+        assert!(select_auto(&mock, &star, &[1], 1_052_432, &intervals, true));
+        assert!(select_auto(&mock, &star, &[1], 2_850_000, &intervals, false));
+        assert!(!select_auto(&mock, &star, &[1], 2_850_000, &[None, None], false));
         mock.covered = false;
-        assert!(!select_auto(&mock, &star, &[1], 168_210, &intervals));
+        assert!(!select_auto(&mock, &star, &[1], 1_052_432, &intervals, true));
         let mut fixed = star.clone();
         fixed.columns[0].1 = Slot::Const(Some(TermId(50)));
         mock.covered = true;
-        assert!(!select_auto(&mock, &fixed, &[1], 168_210, &intervals));
+        assert!(!select_auto(&mock, &fixed, &[1], 1_052_432, &intervals, true));
     }
 }

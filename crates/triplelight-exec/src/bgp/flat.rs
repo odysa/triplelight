@@ -311,18 +311,18 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                                     |range| range.rows,
                                 ))
                             }).min().unwrap_or(0);
-                            // The provisional 4% selectivity gate can reject an index plan
-                            // without the extra dictionary and interval work. In particular,
-                            // an empty pushed range has zero rows and needs no table proof.
-                            let subjects = tables.iter().fold(0u64, |n, &table| {
-                                n.saturating_add(catalog.meta(table).subjects)
-                            });
-                            if subjects == 0 || (index_start_rows as f64) < 0.04 * subjects as f64 {
-                                return None;
-                            }
                             let bounds = self.table_intervals(&star.columns, filters);
                             if !bounds.iter().any(Option::is_some) { return None }
-                            if !table_plan::select_auto(catalog, &star, &tables, index_start_rows, &bounds) {
+                            let range_pushed = star.columns.iter().any(|&(predicate, object)| {
+                                matches!(object, Slot::Var(slot) if ranges.contains_key(&(predicate, slot)))
+                            });
+                            if let Some(trace) = tr.as_mut() {
+                                trace.note("index_start_rows", index_start_rows);
+                                trace.note("table_est_rows", table_plan::exact_table_rows(catalog, &star, &tables, &bounds)
+                                    .map_or("unknown".to_string(), |n| n.to_string()));
+                                trace.note("range_pushed", range_pushed);
+                            }
+                            if !table_plan::select_auto(catalog, &star, &tables, index_start_rows, &bounds, range_pushed) {
                                 return None;
                             }
                             intervals = Some(bounds);

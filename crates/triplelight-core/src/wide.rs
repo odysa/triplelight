@@ -85,6 +85,9 @@ pub trait TableCatalog: Send + Sync {
     /// Every table whose columns include all of `predicates` (duplicates allowed), ascending.
     fn tables_with(&self, predicates: &[TermId]) -> Vec<TableId>;
     fn meta(&self, table: TableId) -> &TableMeta;
+    /// Exact sorted value counts for one column, when its distinct-value count fits
+    /// the planner's 64 KiB cap. The slice lives with this catalog generation.
+    fn exact_value_counts(&self, _table: TableId, _predicate: TermId) -> Option<&[(TermId, u64)]> { None }
     /// Whether `subject` is stored in `table` (constant time).
     fn member(&self, table: TableId, subject: TermId) -> bool;
     /// Whether every subject of the view that has `predicate` is in some table (exact, counted at build time). When

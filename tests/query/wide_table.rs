@@ -129,7 +129,9 @@ fn date_interval_filters_table_values_before_expansion() {
         query_with(&wide, query, &Options { auto_wide_tables: true, ..Options::default() }).unwrap()
     });
     assert_eq!(bag(auto_result), expected);
-    assert!(auto_trace.iter().any(|line| line.contains("strategy=wide-auto")), "{auto_trace:?}");
+    // `urn:a` has two date values. The exact one-row-per-subject certificate
+    // does not hold, so the automatic selector keeps the index path.
+    assert!(!auto_trace.iter().any(|line| line.contains("strategy=wide-auto")), "{auto_trace:?}");
     let without_range = Options {
         force_wide_tables: true,
         range_pushdown: false,

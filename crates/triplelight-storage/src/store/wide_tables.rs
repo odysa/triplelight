@@ -8,6 +8,7 @@
 //! one value stores no offsets.
 //! Built by two SPO scans; the view's indexes are untouched, so tables are only an extra access path.
 use std::collections::{BTreeMap, HashMap};
+use std::sync::OnceLock;
 
 use triplelight_core::model::{Perm, TermId};
 use triplelight_core::wide::{ColumnMeta, ScanCounters, TableBatch, TableCatalog, TableId, TableMeta, TableScan, TABLE_BATCH_ROWS};
@@ -40,6 +41,8 @@ struct Column {
     /// subject `i`'s only value, for every subject).
     offsets: Option<PackedIds>,
     values: PackedIds,
+    /// Rebuilt lazily from this immutable catalog; never reused across a table generation.
+    exact_counts: OnceLock<Option<Vec<(TermId, u64)>>>,
 }
 
 impl Column {
@@ -52,6 +55,17 @@ impl Column {
     #[inline]
     fn value(&self, k: usize) -> TermId { TermId(self.values.get(k)) }
     fn bytes(&self) -> u64 { self.values.bytes() + self.offsets.as_ref().map_or(0, PackedIds::bytes) }
+    fn exact_counts(&self) -> Option<&[(TermId, u64)]> {
+        self.exact_counts.get_or_init(|| {
+            let mut counts = BTreeMap::<TermId, u64>::new();
+            for i in 0..self.values.len() {
+                let value = self.value(i);
+                if !counts.contains_key(&value) && counts.len() == 4096 { return None }
+                *counts.entry(value).or_default() += 1;
+            }
+            Some(counts.into_iter().collect())
+        }).as_deref()
+    }
 }
 
 // The dense scan's `lo / BLOCK` names the packing block of a scan block only because the two sizes are equal.
@@ -183,7 +197,7 @@ impl WideTables {
                 let non_null = c.offsets.windows(2).filter(|w| w[1] > w[0]).count() as u64;
                 // every subject exactly one value: no offsets
                 let dense = c.values.len() == n && c.offsets.windows(2).all(|w| w[1] - w[0] == 1);
-                let col = Column { predicate: p, offsets: (!dense).then(|| PackedIds::from_slice(&c.offsets)), values: PackedIds::from_slice(&c.values) };
+                let col = Column { predicate: p, offsets: (!dense).then(|| PackedIds::from_slice(&c.offsets)), values: PackedIds::from_slice(&c.values), exact_counts: OnceLock::new() };
                 metas.push(ColumnMeta { predicate: p, non_null, values: c.values.len() as u64, bytes: col.bytes() });
                 col
             }).collect();
@@ -298,7 +312,7 @@ impl WideTables {
                         && (1..o.len()).all(|i| o.get(i - 1) <= o.get(i)),
                 };
                 if predicate != m.predicate || !fits || values.len() as u64 != m.values { return Err(bad("column shape")) }
-                cols.push(Column { predicate, offsets, values });
+                cols.push(Column { predicate, offsets, values, exact_counts: OnceLock::new() });
             }
             tables.push(Table { meta, subjects: packed, columns: cols, first, bits });
         }
@@ -331,6 +345,10 @@ impl TableCatalog for WideTables {
     }
 
     fn meta(&self, table: TableId) -> &TableMeta { &self.tables[table as usize].meta }
+
+    fn exact_value_counts(&self, table: TableId, predicate: TermId) -> Option<&[(TermId, u64)]> {
+        self.tables.get(table as usize)?.column(predicate)?.exact_counts()
+    }
 
     fn covers_all_subjects(&self, predicate: TermId) -> bool { self.covered.contains(&predicate) }
 
@@ -879,9 +897,17 @@ mod tests {
         assert!(built.table_count() > 0);
         let subjects: Vec<TermId> = built.first_keys(Perm::Spo).unwrap();
         let want = catalog_view(&built.tables, &subjects);
+        let date = built.lookup(&Term::NamedNode(iri("date"))).unwrap().unwrap();
+        let histograms = |tables: &WideTables| {
+            tables.tables_with(&[date]).into_iter().map(|table| {
+                tables.exact_value_counts(table, date).unwrap().to_vec()
+            }).collect::<Vec<_>>()
+        };
+        let want_histograms = histograms(&built.tables);
         let (loaded, source) = WithTables::open_persisted(data(), &dir, BASE, options, true).unwrap();
         assert_eq!(source, TablesSource::Loaded);
         assert_eq!(catalog_view(&loaded.tables, &subjects), want);
+        assert_eq!(histograms(&loaded.tables), want_histograms);
         // other build options: rebuilt (and rewritten), not loaded
         let (_, source) = WithTables::open_persisted(data(), &dir, BASE, BuildOptions { min_fill: 0.5, min_share: 0.0 }, true).unwrap();
         assert_eq!(source, TablesSource::Built { reason: Rebuild::Stale });
