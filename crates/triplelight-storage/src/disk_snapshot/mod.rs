@@ -173,7 +173,7 @@ pub(super) fn kept_orders(dir: &Path) -> io::Result<u8> {
     let mut head = [0u8; 9];
     let mut manifest = File::open(dir.join("MANIFEST"))?;
     manifest.read_exact(&mut head[..8])?;
-    if !matches!(&head[..8], b"RDFSNAP6" | b"RDFSNAP7" | b"RDFSNAP8") { return Ok(ALL_ORDERS) }
+    if !matches!(&head[..8], b"RDFSNAP6" | b"RDFSNAP7" | b"RDFSNAP8" | b"RDFSNAP9") { return Ok(ALL_ORDERS) }
     manifest.read_exact(&mut head[8..])?;
     Ok(head[8])
 }
@@ -370,6 +370,8 @@ impl DiskSnapshot {
             b"RDFSNAP7" => return Err(io::Error::new(io::ErrorKind::Unsupported, "this store holds RDF 1.2 terms; open it with a build that has the rdf-12 feature")),
             // RDFSNAP8 (#192, generation 7): RDFSNAP6's layout plus an RDF 1.2 flag byte, then a statistics trailer.
             b"RDFSNAP8" => 8,
+            // RDFSNAP9 (#177): RDFSNAP8 plus a mandatory seal trailer (`dictionary.seal`, base_format::seal_file).
+            b"RDFSNAP9" => 9,
             _ => return Err(bad("bad snapshot manifest or version")),
         };
         // RDFSNAP6 (task #73): a byte of kept orders (bit i = `Perm::ALL[i]`, at least `REQUIRED_ORDERS`), a byte that
@@ -385,7 +387,7 @@ impl DiskSnapshot {
             (ALL_ORDERS, version == 5)
         };
         // RDFSNAP8: whether the base holds RDF 1.2 terms (RDFSNAP7's meaning), as a third flag byte.
-        let rdf12_base = version == 7 || (version == 8 && {
+        let rdf12_base = version == 7 || (version >= 8 && {
             let mut flag = [0u8];
             manifest.read_exact(&mut flag)?;
             if flag[0] > 1 { return Err(bad("bad RDFSNAP8 flags")) }
@@ -414,8 +416,9 @@ impl DiskSnapshot {
         }
         // RDFSNAP8: the statistics trailer. The statistics file binds to the core prefix read so far (magic, flags and
         // identities), which avoids a manifest <-> stats hash cycle; the base's identity hashes the whole manifest.
-        let stats = if version == 8 {
-            let core: [u8; 32] = manifest.hash.clone().finalize().into();
+        let core_sha: [u8; 32] = manifest.hash.clone().finalize().into();
+        let stats = if version >= 8 {
+            let core = core_sha;
             let mut present = [0u8];
             manifest.read_exact(&mut present)?;
             match present[0] {
@@ -428,6 +431,15 @@ impl DiskSnapshot {
                 }
                 _ => return Err(bad("bad RDFSNAP8 statistics trailer")),
             }
+        } else {
+            None
+        };
+        // RDFSNAP9: the seal trailer (the seal file's length and SHA-256), checked against the dictionary below.
+        let seal_trailer = if version == 9 {
+            let len = number(&mut manifest)?;
+            let mut sha256 = [0u8; 32];
+            manifest.read_exact(&mut sha256)?;
+            Some(super::base_format::seal_file::Written { len, sha256 })
         } else {
             None
         };
@@ -444,6 +456,19 @@ impl DiskSnapshot {
             let unified = LazyIndex::open_shared(&dir.join(UNIFIED_FILE), Order::Unified, std::sync::Arc::clone(&cache))?;
             if unified.identity() != expected[0] {
                 return Err(bad("dictionary directory checksum mismatch"));
+            }
+            // RDFSNAP9: the seal must name exactly this verifier, scope, dictionary and base, or the base does not open
+            // (fail closed, Jianlin 41978a49). Only then may reads skip the per-term parse of unrequested terms.
+            if let Some(trailer) = seal_trailer {
+                use super::lazy_dictionary::{SEAL_SCOPE, VERIFIER_VERSION};
+                let seal = super::base_format::seal_file::read(dir, trailer)?;
+                if seal.version != VERIFIER_VERSION || seal.scope != SEAL_SCOPE {
+                    return Err(bad("dictionary seal: another verifier version or scope"));
+                }
+                if seal.blocks != unified.block_count() || seal.dictionary != unified.identity() || seal.core != core_sha {
+                    return Err(bad("dictionary seal: not this base's dictionary"));
+                }
+                unified.set_sealed();
             }
             lender = Some(cache);
             (DictionaryBackend::Unified(unified), 1)

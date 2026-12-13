@@ -439,6 +439,21 @@ pub(super) struct LazyIndex {
     cache: Arc<DictionaryCache>,
     /// How the file's blocks are encoded, from its magic.
     format: BlockFormat,
+    /// Set by `set_sealed` when the base's manifest carries a seal over exactly this dictionary (`RDFSNAP9`): every
+    /// block passed the full per-term check before the base was published, so a refused miss may walk a block with
+    /// structural checks and parse only the terms it returns (#177, the #167 guard moved to the seal).
+    sealed: std::sync::atomic::AtomicBool,
+}
+/// The version of the full per-term check a seal certifies (`LazyIndex::seal_verify`): a reader accepts a seal only
+/// of its own version. Bump it whenever that check changes.
+pub(super) const VERIFIER_VERSION: u32 = 1;
+/// What a seal certifies: every block decoded with the order, kind and last-text checks of `rows_of`, plus the
+/// whole-dictionary canonical text and order check of `check_text_order`.
+pub(super) const SEAL_SCOPE: u32 = 1;
+/// `TRIPLELIGHT_DICT_FAST_WALK=off` keeps a sealed base on the fully validating read path (the A/B control arm).
+fn fast_walk_allowed() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_DICT_FAST_WALK").as_deref() != Ok("off"))
 }
 fn exact(file: &File, bytes: &mut [u8], offset: u64) -> io::Result<()> {
     exact_traced(file, bytes, offset, None)
@@ -604,8 +619,31 @@ impl LazyIndex {
             identity,
             format,
             cache,
+            sealed: std::sync::atomic::AtomicBool::new(false),
         })
     }
+    /// The full per-term check a seal certifies (`SEAL_SCOPE`), over every block, in parallel: read, checksum, decode
+    /// with the order, kind and last-text checks (`rows_of`), then the canonical-text and order check of the whole
+    /// dictionary (`check_text_order`). Returns the number of blocks checked. Unified order only.
+    pub(super) fn seal_verify(&self) -> io::Result<u64> {
+        use rayon::prelude::*;
+        if !matches!(self.order, Order::Unified) {
+            return Err(bad("wrong dictionary index"));
+        }
+        (0..self.entries.len()).into_par_iter().try_for_each(|index| -> io::Result<()> {
+            let bytes = self.read_verified(index, None)?;
+            self.rows_of(index, &bytes).map(|_| ())
+        })?;
+        self.check_text_order()?;
+        Ok(self.entries.len() as u64)
+    }
+    /// Number of blocks (a seal records it).
+    pub(super) fn block_count(&self) -> u64 { self.entries.len() as u64 }
+    /// Marks this dictionary sealed; `disk_snapshot` calls it only after the seal matched (version, scope, block count,
+    /// dictionary identity and base core).
+    pub(super) fn set_sealed(&self) { self.sealed.store(true, std::sync::atomic::Ordering::Relaxed) }
+    /// Whether a refused miss walks with structural checks only.
+    fn fast(&self) -> bool { self.sealed.load(std::sync::atomic::Ordering::Relaxed) && fast_walk_allowed() }
     /// Bytes this dictionary index keeps resident outside its cache: its block directory, each entry plus the heap
     /// buffers holding the block's last key and last term text (#162).
     pub(super) fn directory_bytes(&self) -> usize {
@@ -883,7 +921,8 @@ impl LazyIndex {
                     }
                 }
                 Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
-                    self.walk_block(block_id, &bytes, &requests[start..end], f)
+                    if self.fast() { self.walk_sealed(block_id, &bytes, &requests[start..end], f) }
+                    else { self.walk_block(block_id, &bytes, &requests[start..end], f) }
                 })?,
             }
             start = end;
@@ -987,6 +1026,69 @@ impl LazyIndex {
         }
         Ok(())
     }
+    /// `walk_block` for a sealed dictionary (`fast`): the same requests, order and errors for a malformed or
+    /// truncated block (the walk's framing checks, ID order against the block and its predecessor, one kind per block
+    /// with every text's first byte agreeing, the block's last ID and last text against the directory, and the first
+    /// text against the previous block's of the same kind), but only the requested terms are parsed: the seal already
+    /// certified every term of every block (`seal_verify`), and the block's checksum ties these bytes to it.
+    fn walk_sealed(
+        &self,
+        index: usize,
+        bytes: &[u8],
+        requests: &[(usize, usize, TermId)],
+        f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
+    ) -> io::Result<()> {
+        let meta = &self.entries[index];
+        let id_of = |key: &[u8]| -> io::Result<u64> {
+            Ok(u64::from_be_bytes(key.try_into().map_err(|_| bad("invalid dictionary block order"))?))
+        };
+        let last = id_of(&meta.last)?;
+        let before = index.checked_sub(1).map(|i| &self.entries[i]);
+        let before_last = before.map(|p| id_of(&p.last)).transpose()?;
+        let (entries, lean) = self.format.entries(bytes)?;
+        let (mut previous, mut kind, mut last_text_matches, mut next, mut missing) = (None::<u64>, None, false, 0, false);
+        term_block_codec::walk(&entries, lean, &mut |id, text| {
+            let first = previous.is_none();
+            if previous.is_some_and(|p| p >= id.0) || (first && before_last.is_some_and(|p| id.0 <= p)) {
+                return Err(bad("invalid dictionary block order"));
+            }
+            previous = Some(id.0);
+            let block_kind = *kind.get_or_insert(id_kind(id.0));
+            if id_kind(id.0) != block_kind || text_kind(text.as_bytes()) != Some(block_kind) {
+                return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
+            }
+            if first
+                && let Some(prev) = before.filter(|p| id_of(&p.last).is_ok_and(|v| id_kind(v) == block_kind))
+                && text.as_bytes() <= prev.last_text.as_slice()
+            {
+                return Err(bad("invalid dictionary block order"));
+            }
+            if id.0 == last {
+                last_text_matches = text.as_bytes() == meta.last_text.as_slice();
+            }
+            while next < requests.len() && requests[next].2 .0 <= id.0 {
+                if requests[next].2 == id {
+                    let mut scratch = None;
+                    let term = triplelight_rdf::TermRef::parse(text, &mut scratch).map_err(|_| bad("invalid RDF term"))?;
+                    if term_kind(term) != block_kind {
+                        return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
+                    }
+                    f(requests[next].1, term)
+                } else {
+                    missing = true
+                }
+                next += 1;
+            }
+            Ok(())
+        })?;
+        if previous != Some(last) || !last_text_matches {
+            return Err(bad("invalid dictionary block order"));
+        }
+        if missing || next < requests.len() {
+            return Err(bad("unknown term ID"));
+        }
+        Ok(())
+    }
     pub(super) fn with_id(
         &self,
         id: TermId,
@@ -1001,6 +1103,20 @@ impl LazyIndex {
             .partition_point(|e| e.last.as_slice() < key.as_slice());
         if i == self.entries.len() {
             return Err(bad("unknown term ID"));
+        }
+        // A sealed base takes the cache's admission decision before decoding, as `with_ids` does, and walks a refused
+        // block to the one term instead of decoding all of it.
+        if self.fast() && matches!(self.order, Order::Unified) {
+            return match self.block_or_bytes(i)? {
+                Ok(rows) => {
+                    let at = rows.partition_point(|(v, _)| v.0 < id.0);
+                    f(rows.get(at).filter(|(v, _)| *v == id).ok_or_else(|| bad("unknown term ID"))?.1.as_ref());
+                    Ok(())
+                }
+                Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
+                    self.walk_sealed(i, &bytes, &[(i, 0, id)], &mut |_, term| f(term))
+                }),
+            };
         }
         let rows = self.block(i)?;
         let at = rows.partition_point(|(v, _)| v.0 < id.0);
@@ -1740,6 +1856,70 @@ mod format_tests {
             let mut got = vec![None; ids.len()];
             index.with_ids(&ids, &mut |p, t| got[p] = Some(t.into_owned())).unwrap();
             assert_eq!(got, rows.iter().rev().map(|(_, t)| Some(t.clone())).collect::<Vec<_>>(), "{format:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #177: a sealed dictionary's walk (`walk_sealed`, which parses only requested terms) hands out exactly what
+    /// `walk_block` and the decoded rows do, in every format, for every term including the first and last of each block
+    /// and the longest literal; refuses an ID the block lacks; and fails the same way on a truncated or reordered block.
+    #[test]
+    fn sealed_walk_answers_and_fails_like_the_full_walk() {
+        let mut terms: Vec<Term> = (0..600).map(|i| NamedNode::new(format!("http://example.org/r/{i:05}")).unwrap().into()).collect();
+        terms.extend((0..40).map(|i| triplelight_rdf::BlankNode::new(format!("b{i}")).unwrap().into()));
+        terms.extend((0..300).map(|i| Literal::new_simple_literal(format!("plain {i:04} tab\there \"q\" \\ nl\n é")).into()));
+        terms.push(Literal::new_simple_literal("x".repeat(20_000)).into());
+        terms.push(Literal::new_language_tagged_literal("hallo", "de").unwrap().into());
+        let dir = std::env::temp_dir().join(format!("rdf-dict-sealed-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, _) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            for block in 0..index.entries.len() {
+                let bytes = index.read_verified(block, None).unwrap();
+                let (decoded, _) = index.rows_of(block, &bytes).unwrap();
+                let requests: Vec<_> = decoded.iter().enumerate().map(|(p, (id, _))| (block, p, *id)).collect();
+                let mut walked = vec![None; decoded.len()];
+                index.walk_sealed(block, &bytes, &requests, &mut |p, t| walked[p] = Some(t.into_owned())).unwrap();
+                assert_eq!(walked, decoded.iter().map(|(_, t)| Some(t.clone())).collect::<Vec<_>>(), "{format:?} block {block}");
+                for one in [0, decoded.len() - 1] {
+                    let mut got = None;
+                    index.walk_sealed(block, &bytes, &[(block, 0, decoded[one].0)], &mut |_, t| got = Some(t.into_owned())).unwrap();
+                    assert_eq!(got.as_ref(), Some(&decoded[one].1), "{format:?} block {block} term {one}");
+                }
+                let absent = TermId(decoded.last().unwrap().0 .0 + 1);
+                assert!(index.walk_sealed(block, &bytes, &[(block, 0, absent)], &mut |_, _| {}).is_err());
+                // A block cut short, and a block offered as its neighbour's (wrong order against the directory), fail
+                // on both walks with the same message.
+                let first = &[(block, 0, decoded[0].0)];
+                let cut = &bytes[..bytes.len() - 1];
+                let full = index.walk_block(block, cut, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                let sealed = index.walk_sealed(block, cut, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                assert!(full.is_err() && full == sealed, "{format:?} block {block}: {full:?} vs {sealed:?}");
+                if block + 1 < index.entries.len() {
+                    let full = index.walk_block(block + 1, &bytes, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                    let sealed = index.walk_sealed(block + 1, &bytes, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                    assert!(full.is_err() && full == sealed, "{format:?} block {block}+1: {full:?} vs {sealed:?}");
+                }
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #177 (Jianlin d7b22f80): the checksum-valid block with an invalid unrequested term now fails the seal's full
+    /// check, so no sealed base can hold it; the sealed walk itself, which trusts the seal, does not parse that term.
+    #[test]
+    fn an_invalid_unrequested_term_fails_the_seal() {
+        let mut terms: Vec<Term> = (0..10).map(|i| NamedNode::new(format!("http://example.org/{i}")).unwrap().into()).collect();
+        terms.push(NamedNode::new_unchecked("http://example.org/not an iri").into());
+        let dir = std::env::temp_dir().join(format!("rdf-dict-seal-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, rows) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            assert!(index.seal_verify().is_err(), "{format:?}");
+            let bytes = index.read_verified(0, None).unwrap();
+            assert!(index.walk_sealed(0, &bytes, &[(0, 0, rows[0].0)], &mut |_, _| {}).is_ok(), "{format:?}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }
