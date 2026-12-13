@@ -7,7 +7,7 @@ use super::{
     fixed_sort::{FixedSort, read_fixed},
 };
 use crate::model::{Perm, TermId};
-#[cfg(feature = "rdf-12")]
+#[cfg(any(feature = "rdf-12", debug_assertions))]
 use triplelight_rdf::Term;
 use triplelight_rdf::Triple;
 use std::{
