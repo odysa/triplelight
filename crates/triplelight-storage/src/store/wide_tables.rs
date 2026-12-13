@@ -601,7 +601,7 @@ impl<S: Snapshot> WithTables<S> {
         let mut file = match std::fs::File::open(dir.join(TABLE_FILE)) {
             Ok(file) => file,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((None, "no-sidecar")),
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(e),
         };
         let mut header = [0u8; 72];
         if file.read_exact(&mut header).is_err() { return Ok((None, "damaged")) }
@@ -624,7 +624,7 @@ impl<S: Snapshot> WithTables<S> {
         let file = match std::fs::File::open(dir.join(TABLE_FILE)) {
             Ok(file) => file,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Err((inner, "no-sidecar"))),
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(e),
         };
         let len = usize::try_from(file.metadata()?.len()).map_err(|_| std::io::Error::new(
             std::io::ErrorKind::InvalidData, "table file too large"))?;

@@ -120,6 +120,7 @@ impl PackedIds {
     /// Reads one `write` encoding from the front of `input` and advances it. Refuses an encoding whose arrays do not
     /// fit together (block count against length, widths over 64, a block's codes running past the words), so a
     /// file that passed its checksum but came from a faulty writer cannot make `get` or a scan read out of bounds.
+    #[cfg(test)]
     pub fn read(input: &mut &[u8]) -> std::io::Result<PackedIds> {
         let bad = |what: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("packed column: {what}"));
         let len = usize::try_from(take_u64(input)?).map_err(|_| bad("length"))?;
@@ -185,6 +186,7 @@ impl PackedIds {
 }
 
 /// The first `n` bytes of `input`, advancing it.
+#[cfg(test)]
 pub(super) fn take<'a>(input: &mut &'a [u8], n: usize) -> std::io::Result<&'a [u8]> {
     if input.len() < n { return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "table file ends early")) }
     let (head, rest) = input.split_at(n);
@@ -193,6 +195,7 @@ pub(super) fn take<'a>(input: &mut &'a [u8], n: usize) -> std::io::Result<&'a [u
 }
 
 /// A little-endian `u64` from the front of `input`, advancing it.
+#[cfg(test)]
 pub(super) fn take_u64(input: &mut &[u8]) -> std::io::Result<u64> { take(input, 8).map(|b| u64::from_le_bytes(b.try_into().unwrap())) }
 
 /// A byte-counted input for streaming table decoding. The caller hashes the bytes read from `reader`.
