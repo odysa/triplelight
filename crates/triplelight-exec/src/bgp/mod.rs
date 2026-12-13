@@ -1192,7 +1192,6 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // Seek split (trace only): per list [align, confirm, reject, end]; candidates proposed in this call.
         let tr = crate::phase::leapfrog_trace_enabled();
         let mut split = if tr { vec![[0u64; 4]; its.len()] } else { Vec::new() };
-        let mut sought = if tr { vec![false; its.len()] } else { Vec::new() };
         let mut candidates = 0u64;
         'outer: loop {
             let (mut agreed, mut i) = (0, 0);
@@ -1204,8 +1203,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                     break 'outer
                 };
                 if tr {
-                    let class = if !sought[i] { 0 } else if y == x { 1 } else { 2 };
-                    sought[i] = true;
+                    // `align` is only the call's first seek (list 0 from the bottom of its range); every other
+                    // seek, a list's first one included, tests the current candidate (research-agent 9d65d2c1).
+                    let class = if seeks == 1 { 0 } else if y == x { 1 } else { 2 };
                     split[i][class] += 1;
                     if y != x { candidates += 1 }
                 }

@@ -157,7 +157,7 @@ pub fn take_leapfrog() -> [u64; 3] { LEAPFROG.each_ref().map(|c| c.swap(0, Relax
 /// usize::MAX) holds `[calls, candidates, emitted, lead_was_smallest, min_size_sum, 0, 0, 0]`. Logging only.
 pub type LeapSplit = std::collections::BTreeMap<(usize, usize), (Option<crate::model::Perm>, [u64; 8])>;
 static LEAP_SPLIT: std::sync::Mutex<LeapSplit> = std::sync::Mutex::new(std::collections::BTreeMap::new());
-static LEAP_ORDER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+static LEAP_ORDER: std::sync::Mutex<std::collections::BTreeMap<String, u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 pub(crate) fn leap_split_add(rows: &[((usize, usize), Option<crate::model::Perm>, [u64; 8])]) {
     let mut m = LEAP_SPLIT.lock().unwrap_or_else(|e| e.into_inner());
     for &(key, perm, ref v) in rows {
@@ -165,9 +165,9 @@ pub(crate) fn leap_split_add(rows: &[((usize, usize), Option<crate::model::Perm>
         for (a, b) in e.1.iter_mut().zip(v) { *a += b }
     }
 }
-/// The variable order and per-pattern permutation of the last leapfrog plan (trace only).
-pub(crate) fn leap_order_set(text: String) { *LEAP_ORDER.lock().unwrap_or_else(|e| e.into_inner()) = Some(text) }
-/// The split and the last plan since the last call, then reset.
-pub fn take_leap_split() -> (LeapSplit, Option<String>) {
-    (std::mem::take(&mut *LEAP_SPLIT.lock().unwrap_or_else(|e| e.into_inner())), LEAP_ORDER.lock().unwrap_or_else(|e| e.into_inner()).take())
+/// Each distinct leapfrog plan (variable order, per-pattern permutation) with how many times it ran (trace only).
+pub(crate) fn leap_order_set(text: String) { *LEAP_ORDER.lock().unwrap_or_else(|e| e.into_inner()).entry(text).or_insert(0) += 1 }
+/// The split and the distinct plans since the last call, then reset.
+pub fn take_leap_split() -> (LeapSplit, std::collections::BTreeMap<String, u64>) {
+    (std::mem::take(&mut *LEAP_SPLIT.lock().unwrap_or_else(|e| e.into_inner())), std::mem::take(&mut *LEAP_ORDER.lock().unwrap_or_else(|e| e.into_inner())))
 }
