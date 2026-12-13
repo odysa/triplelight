@@ -238,8 +238,9 @@ impl Cache {
                 victim = Some(pos);
             }
         }
+        let size = self.remove_at(victim.unwrap_or(last))?;
         super::disk_index::io_total(super::disk_index::IO_EVICTIONS, 1);
-        self.remove_at(victim.unwrap_or(last))
+        Ok(size)
     }
     /// Caches `rows` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
     fn insert(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
