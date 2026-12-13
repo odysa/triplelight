@@ -86,7 +86,7 @@ library formulas, and cumulative `memory.stat` / `/proc/self/io` counters non-de
 
 Design reviewed by the correctness owner (v1) and the storage owner (v2). Qualification v1 was superseded (it lacked the cumulative
 telemetry check) and its registration never run; qualification v2 passed and registration v2 (`a40674ec…`) was
-approved by both and bound to its Raft message before the run. 30/30 phases passed. The correctness owner independently audited
+approved by both and bound to its review message before the run. 30/30 phases passed. The correctness owner independently audited
 the packet: registration and receipt, 30 phases, 60 passes, 105 answer summaries, 120 counter windows and the 15 Q9
 locality records, and recomputed every summary row.
 

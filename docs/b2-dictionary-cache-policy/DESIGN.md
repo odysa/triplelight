@@ -130,7 +130,7 @@ three tab fields, so it saw only the first container on each line and hid a 13.2
 most twice (`gate-v1/evaluate-v0-to-v1.diff`) before the verdict was read. The fixed evaluator is frozen as
 `evaluate-frozen-v1.py` for every later gate run. `gate-v1/control_sampler_parse.py` checks that a 13% sample in a
 non-first field trips the rule, that a quiet line doesn't, and that a failed sample is unavailable. Gate v1's output
-is kept unchanged. Our own long-running services (`raft-review`, `docker-rdf4j-1`) count as outside load under the
+is kept unchanged. Our own long-running services (`review-service`, `docker-rdf4j-1`) count as outside load under the
 rule. If the REPS=4 rerun is also contended, the frequency of such samples is recorded and the merge waits for a
 quiet window, as frozen.
 
