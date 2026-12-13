@@ -18,8 +18,14 @@ impl Dictionary for Backend {
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> { each!(self, s => s.resolve(id)) }
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { each!(self, s => s.with_term(id, f)) }
     fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> { each!(self, s => s.with_terms(ids, f)) }
+    #[cfg(feature = "rdf-12")]
+    fn triple_term_parts(&self, id: TermId) -> Result<Option<[TermId; 3]>, StorageError> { each!(self, s => s.triple_term_parts(id)) }
 }
+/// Forwards every `Snapshot` method, defaulted ones included: a default here would silently turn off what the opened
+/// snapshot provides (the 1.2 results header, the text index, base memory). `backend_forwards_every_trait_method` checks.
 impl Snapshot for Backend {
+    fn is_immutable_default_base(&self) -> bool { each!(self, s => s.is_immutable_default_base()) }
+    fn statistics_memory(&self) -> Option<std::sync::Arc<triplelight::storage::memory_manager::MemoryManager>> { each!(self, s => s.statistics_memory()) }
     fn persisted_stats(&self) -> Option<triplelight::storage::PersistedStats> { each!(self, s => s.persisted_stats()) }
     fn scan<'a>(&'a self, p: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + 'a> { each!(self, s => s.scan(p, prefix)) }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + '_> { each!(self, s => s.scan_for_stats()) }
@@ -32,6 +38,10 @@ impl Snapshot for Backend {
     fn matching_rows(&self, p: Perm, prefix: &[TermId]) -> Option<&[[TermId; 3]]> { each!(self, s => s.matching_rows(p, prefix)) }
     fn matching_tail(&self, p: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> { each!(self, s => s.matching_tail(p, prefix)) }
     fn object_memo(&self) -> Option<&triplelight::storage::ObjectMemo> { each!(self, s => s.object_memo()) }
+    fn has_rdf12_terms(&self) -> bool { each!(self, s => s.has_rdf12_terms()) }
+    fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight::storage::TextCandidates> { each!(self, s => s.text_candidates(tokens, limit)) }
+    fn wide_tables(&self) -> Option<&dyn triplelight_core::wide::TableCatalog> { each!(self, s => s.wide_tables()) }
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { each!(self, s => s.base_memory()) }
 }
 use std::time::Instant;
 
@@ -282,5 +292,43 @@ fn main() {
             --read-only serves an existing store without writing to it (several servers can share one store; a path that is not a store is an error)\n\
             --cache-mb=N bounds one serving base's caches (dictionary and index files together); while a compaction swaps bases the old and new base may hold up to twice that for a moment\n\
             --memory-mb=N is the hard bound on the whole process (default: the cgroup's limit, else half of physical memory); every cache and query charges it"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The names of the methods declared in `block` (a trait or impl body).
+    fn methods(block: &str) -> Vec<&str> {
+        block.split("fn ").skip(1).filter_map(|rest| rest.split(['(', '<']).next()).collect()
+    }
+
+    /// The body of the first `{ ... }` block after `header` in `source`.
+    fn block<'a>(source: &'a str, header: &str) -> &'a str {
+        let start = source.find(header).unwrap_or_else(|| panic!("{header} not found"));
+        let body = &source[start..];
+        let mut depth = 0;
+        for (i, c) in body.char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => { depth -= 1; if depth == 0 { return &body[..i] } }
+                _ => {}
+            }
+        }
+        panic!("{header} is not closed")
+    }
+
+    /// A method `Backend` does not forward falls back to the trait default and silently disables what the opened
+    /// snapshot provides under `serve --disk` (#210), so every method of both traits must appear in its impls.
+    #[test]
+    fn backend_forwards_every_trait_method() {
+        let traits = include_str!("../../crates/triplelight-core/src/storage.rs");
+        let backend = include_str!("triplelight.rs");
+        for (name, imp) in [("Dictionary", "impl Dictionary for Backend"), ("Snapshot", "impl Snapshot for Backend")] {
+            let declared = methods(block(traits, &format!("pub trait {name}")));
+            let forwarded = methods(block(backend, imp));
+            assert!(declared.len() > 4, "{name}: parsed only {declared:?}");
+            let missing: Vec<_> = declared.iter().filter(|m| !forwarded.contains(m)).collect();
+            assert!(missing.is_empty(), "Backend does not forward {name} methods {missing:?}");
+        }
     }
 }
