@@ -234,11 +234,18 @@ impl Cache {
             if entry.referenced {
                 entry.referenced = false;
                 cleared[n] = pos;
-            } else if victim.is_none() && !cleared.contains(&pos) {
+            } else if victim.is_none() && !cleared.contains(&pos) && Arc::strong_count(&entry.rows) == 1 {
                 victim = Some(pos);
             }
         }
-        let size = self.remove_at(victim.unwrap_or(last))?;
+        // Never a block a reader still holds: its charge must follow its bytes until the last reader drops it. With
+        // every sampled block pinned, the first unpinned one; none at all frees nothing (`Ok(0)`).
+        let unpinned = |c: &Self, pos: usize| c.entries.get(&c.keys[pos]).is_some_and(|e| Arc::strong_count(&e.rows) == 1);
+        let victim = match victim.or_else(|| unpinned(self, last).then_some(last)) {
+            Some(pos) => pos,
+            None => match (0..self.keys.len()).find(|&pos| unpinned(self, pos)) { Some(pos) => pos, None => return Ok(0) },
+        };
+        let size = self.remove_at(victim)?;
         super::disk_index::io_total(super::disk_index::IO_EVICTIONS, 1);
         Ok(size)
     }
@@ -275,7 +282,10 @@ impl Cache {
         let mut evicted = 0;
         while self.used + size > budget {
             if self.keys.is_empty() { return Err(bad("dictionary cache invariant")); }
-            self.used -= self.evict_one()?;
+            // Every resident block pinned by a reader: nothing can make room, so the block is not placed.
+            let freed = self.evict_one()?;
+            if freed == 0 { return Ok(evicted) }
+            self.used -= freed;
             evicted += 1;
         }
         self.used += size;
@@ -288,6 +298,7 @@ impl Cache {
         let mut freed = 0;
         while freed < want && !self.keys.is_empty() {
             let Ok(size) = self.evict_one() else { break };
+            if size == 0 { break } // every resident block pinned by a reader
             self.used -= size;
             freed += size;
         }
@@ -316,8 +327,90 @@ pub(super) struct DictionaryCache {
     /// The process's one memory budget (L3): every cached block is charged to it, and a shard admits a block only
     /// into what it holds plus what the budget has free, so the dictionary never takes bytes another pool holds.
     memory: Arc<crate::memory_manager::MemoryManager>,
+    /// The I/O headroom of the bases sharing `memory` (set when the base opens): a miss the limit refuses reads within
+    /// its thread's slot.
+    headroom: std::sync::OnceLock<Arc<crate::memory_manager::ReadHeadroom>>,
+}
+/// What a dictionary miss holds while it reads, verifies, decompresses and decodes a block: a reservation in the
+/// process limit, bytes of this thread's I/O headroom slot (when the limit refused one), or nothing before the base
+/// has opened (no headroom yet, nothing cached).
+pub(super) enum ReadHold {
+    Reserved(crate::memory_manager::Reservation),
+    Slot(usize),
+    Unheld,
+}
+/// A block's rows with what holds their bytes in the limit while a caller reads them: nothing for a cached block (the
+/// cache's charge does, and eviction skips a block a reader holds), the miss's hold for one that was not cached.
+pub(super) struct Held {
+    rows: Arc<Vec<(TermId, Term)>>,
+    _hold: Option<ReadHold>,
+}
+impl Held {
+    fn cached(rows: Arc<Vec<(TermId, Term)>>) -> Self { Held { rows, _hold: None } }
+}
+impl std::ops::Deref for Held {
+    type Target = Vec<(TermId, Term)>;
+    fn deref(&self) -> &Self::Target { &self.rows }
 }
 impl DictionaryCache {
+    /// Sets the I/O headroom (once; later calls are ignored).
+    pub(super) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { let _ = self.headroom.set(headroom); }
+    /// Holds `bytes` for a miss: reserved (evicting caches only when they can cover it all), else after this cache
+    /// gave back its own unpinned blocks, else within this thread's headroom slot. Past the slot, refused: the read
+    /// fails rather than pass the limit.
+    fn hold_read(&self, bytes: usize) -> io::Result<ReadHold> {
+        use crate::memory_manager::Pool;
+        let Some(headroom) = self.headroom.get() else { return Ok(ReadHold::Unheld) };
+        if let Ok(r) = self.memory.reserve(Pool::Pipeline, bytes) { return Ok(ReadHold::Reserved(r)) }
+        crate::memory_manager::Evictable::release(self, bytes);
+        match self.memory.reserve(Pool::Pipeline, bytes) {
+            Ok(r) => Ok(ReadHold::Reserved(r)),
+            Err(_) if bytes <= headroom.slot_bytes() => { headroom.record(bytes); Ok(ReadHold::Slot(bytes)) }
+            Err(need) => Err(io::Error::new(io::ErrorKind::OutOfMemory,
+                format!("dictionary block read of {bytes} bytes refused by the memory limit ({need:?})"))),
+        }
+    }
+    /// Grows `hold` by `more` (a compressed block's unpacked bytes, then its decoded rows): within the reservation,
+    /// else the whole hold moves into this thread's slot when it fits there; else refused.
+    fn grow_read(&self, hold: &mut ReadHold, more: usize) -> io::Result<()> {
+        let slot = self.headroom.get().map_or(0, |h| h.slot_bytes());
+        match hold {
+            ReadHold::Unheld => Ok(()),
+            ReadHold::Slot(used) if *used + more <= slot => { *used += more; Ok(()) }
+            ReadHold::Reserved(r) => {
+                if r.try_grow(more).is_ok() { return Ok(()) }
+                let total = r.bytes() + more;
+                if total > slot { return Err(io::Error::new(io::ErrorKind::OutOfMemory, format!("dictionary block of {total} bytes refused by the memory limit"))) }
+                if let Some(h) = self.headroom.get() { h.record(total) }
+                *hold = ReadHold::Slot(total); // the reservation drops here, after the slot took the bytes
+                Ok(())
+            }
+            ReadHold::Slot(used) => Err(io::Error::new(io::ErrorKind::OutOfMemory,
+                format!("dictionary block of {} bytes passes the I/O headroom slot of {slot}", *used + more))),
+        }
+    }
+    /// Caches a block's charge from a miss's reservation of exactly `size` bytes (`hold` shrunk to it), in one step,
+    /// then mirrors the shard's change (`before` -> `after`: `size` placed, less what placing it evicted).
+    fn charge_claimed(&self, hold: crate::memory_manager::Reservation, size: usize, before: usize, after: usize) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let mut hold = hold;
+        let held = hold.bytes();
+        if held > size { hold.shrink(held - size) }
+        match hold.into_cache() {
+            Ok(_) => {
+                // `size` is charged as cache now; the shard moved by `after - before`, which may be less (evictions).
+                if after >= before {
+                    self.held_total.fetch_add(after - before, Relaxed);
+                    self.memory.uncharge_cache(size - (after - before));
+                } else {
+                    self.held_total.fetch_sub(before - after, Relaxed);
+                    self.memory.uncharge_cache(size + (before - after));
+                }
+            }
+            // A fixed cache share refused the move: account as before (the shard already admitted within its budget).
+            Err(hold) => { drop(hold); self.charge(before, after) }
+        }
+    }
     pub(super) fn new() -> Arc<Self> {
         Self::with_shares(super::disk_index::cache_budget_bytes(), super::disk_index::DEFAULT_SHARES, crate::process_memory())
     }
@@ -332,6 +425,7 @@ impl DictionaryCache {
             base_indexes: std::sync::OnceLock::new(),
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
             memory,
+            headroom: std::sync::OnceLock::new(),
         });
         let evictable: Arc<dyn crate::memory_manager::Evictable> = cache.clone();
         cache.memory.register(&evictable);
@@ -660,7 +754,7 @@ impl LazyIndex {
     pub(super) fn identity(&self) -> [u8; 32] {
         self.identity
     }
-    fn block(&self, index: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
+    fn block(&self, index: usize) -> io::Result<Held> {
         self.block_traced(index, match self.order {
             Order::Term => 6,
             Order::Id | Order::Unified => 7,
@@ -668,7 +762,7 @@ impl LazyIndex {
     }
     /// `trace_slot` only labels the counters (6 = looked up by term, 7 = by ID). Both lookup paths of a unified
     /// dictionary read the same blocks, so they share one cache entry.
-    fn block_traced(&self, index: usize, trace_slot: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
+    fn block_traced(&self, index: usize, trace_slot: usize) -> io::Result<Held> {
         let shard = self.cache.shard(index);
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
         let cache_slot = match self.order {
@@ -677,26 +771,37 @@ impl LazyIndex {
         };
         if let Some(value) = lock()?.get((cache_slot, index)) {
             super::disk_index::trace_dictionary(trace_slot, 0, 1);
-            return Ok(value);
+            return Ok(Held::cached(value));
         }
         super::disk_index::trace_dictionary(trace_slot, 1, 1);
         // A miss reads, checks and decodes without the shard lock (#105), so parallel output decoding does not queue
         // behind one shard's disk read and decode. Two threads missing the same block may both decode it; blocks are
-        // immutable, the first insert wins, and the other's rows are returned without being cached.
-        let (rows, size) = self.read_block(index, Some(trace_slot))?;
+        // immutable, the first insert wins, and the other's rows are returned without being cached. Everything it
+        // holds is inside the limit: the read and unpacked bytes, then the decoded rows (`read_held`, `grow_read`).
+        let (bytes, mut hold) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_held(index, Some(trace_slot)))?;
+        let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
+        self.cache.grow_read(&mut hold, bytes.len().saturating_add(count * (8 + 128)))?;
+        let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
+        drop(bytes);
         let rows = Arc::new(rows);
+        // A block read within the headroom slot is never cached.
+        if matches!(hold, ReadHold::Slot(_)) { return Ok(Held { rows, _hold: Some(hold) }) }
         let mut cache = lock()?;
         if let Some(value) = cache.get((cache_slot, index)) {
-            return Ok(value);
+            return Ok(Held::cached(value));
         }
         let before = cache.used;
         let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.budget(before))?;
-        self.cache.charge(before, cache.used);
+        let after = cache.used;
+        let hold = match hold {
+            ReadHold::Reserved(r) if cache.contains((cache_slot, index)) => { self.cache.charge_claimed(r, size, before, after); None }
+            hold => { self.cache.charge(before, after); Some(hold) }
+        };
         drop(cache);
         if evicted > 0 {
             super::disk_index::trace_dictionary(trace_slot, 4, evicted);
         }
-        Ok(rows)
+        Ok(Held { rows, _hold: hold })
     }
     /// Reads one verified block without admitting it to the query cache.
     fn read_block(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
@@ -706,6 +811,22 @@ impl LazyIndex {
         let bytes = self.read_verified(index, trace_slot)?;
         self.rows_of(index, &bytes)
     }
+    /// `read_verified` under a hold covering the bytes read and, for a compressed block, the bytes `untag` unpacks it
+    /// into (from the frame header, before decompressing). The caller grows the hold for decoded rows it keeps.
+    fn read_held(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<u8>, ReadHold)> {
+        let length = self.entries.get(index).ok_or_else(|| bad("dictionary block absent"))?.length;
+        let mut hold = self.cache.hold_read(length)?;
+        let bytes = self.read_verified(index, trace_slot)?;
+        if self.format == BlockFormat::Tagged && let Some(unpacked) = term_block_codec::unpacked_len(&bytes)? {
+            self.cache.grow_read(&mut hold, unpacked)?;
+        }
+        Ok((bytes, hold))
+    }
+    /// The widest block on disk, and the most a compressed one can unpack to (`MAX_BLOCK` bound aside, the writer's
+    /// own limit): for the I/O headroom slot. Raw blocks unpack to themselves.
+    pub(super) fn widest_block(&self) -> usize { self.entries.iter().map(|m| m.length).max().unwrap_or(0) }
+    /// Sets the I/O headroom this dictionary's misses fall back to.
+    pub(super) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { self.cache.use_headroom(headroom) }
     /// One block's bytes, read and checked against the directory's SHA-256.
     fn read_verified(&self, index: usize, trace_slot: Option<usize>) -> io::Result<Vec<u8>> {
         let meta = self
@@ -927,7 +1048,7 @@ impl LazyIndex {
                         f(position, term.as_ref());
                     }
                 }
-                Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
+                Err((bytes, _hold)) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
                     if self.fast() { self.walk_sealed(block_id, &bytes, &requests[start..end], f) }
                     else { self.walk_block(block_id, &bytes, &requests[start..end], f) }
                 })?,
@@ -939,42 +1060,52 @@ impl LazyIndex {
     /// For output (#167): a cached block's rows, or on a miss the cache's admission decision made before decoding.
     /// An admitted block is decoded and cached as `block` does; a rejected one is returned as its verified bytes, to
     /// be walked in place without building rows it would only drop.
-    fn block_or_bytes(&self, index: usize) -> io::Result<Result<Arc<Vec<(TermId, Term)>>, Vec<u8>>> {
+    fn block_or_bytes(&self, index: usize) -> io::Result<Result<Held, (Vec<u8>, ReadHold)>> {
         const SLOT: usize = 7;
         let key = (SLOT, index);
         let shard = self.cache.shard(index);
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
         if let Some(value) = lock()?.get(key) {
             super::disk_index::trace_dictionary(SLOT, 0, 1);
-            return Ok(Ok(value));
+            return Ok(Ok(Held::cached(value)));
         }
         super::disk_index::trace_dictionary(SLOT, 1, 1);
-        let bytes = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_verified(index, Some(SLOT)))?;
+        let (bytes, mut hold) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_held(index, Some(SLOT)))?;
         // The charge `rows_of` computes, known before decoding: the bytes, an 8-byte ID key and 128 bytes per entry.
         let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
         let size = bytes.len().saturating_add(count * (8 + 128));
         let admitted = {
             let mut cache = lock()?;
             if let Some(value) = cache.get(key) {
-                return Ok(Ok(value));
+                return Ok(Ok(Held::cached(value)));
             }
             let budget = self.cache.budget(cache.used);
             cache.admits(key, size, budget)
         };
-        if !admitted {
-            return Ok(Err(bytes));
+        // Rows to cache are decoded only within the limit: the hold grows by their charge first. A block read within
+        // the headroom slot is never cached; it, and a block the limit cannot hold rows for, is walked in place.
+        if !admitted || matches!(hold, ReadHold::Slot(_)) || self.cache.grow_read(&mut hold, size).is_err() || matches!(hold, ReadHold::Slot(_)) {
+            return Ok(Err((bytes, hold)));
         }
         let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
+        drop(bytes);
         let rows = Arc::new(rows);
         let mut cache = lock()?;
         let before = cache.used;
+        let had = cache.contains(key);
         let evicted = cache.place(key, &rows, size, self.cache.budget(before))?;
-        self.cache.charge(before, cache.used);
+        let after = cache.used;
+        // Placed: the hold becomes the entry's charge in one step; not placed (another reader's, or every resident
+        // pinned): the rows are only returned, and the hold goes with them so it covers them while they are read.
+        let hold = match hold {
+            ReadHold::Reserved(r) if !had && cache.contains(key) => { self.cache.charge_claimed(r, size, before, after); None }
+            hold => { self.cache.charge(before, after); Some(hold) }
+        };
         drop(cache);
         if evicted > 0 {
             super::disk_index::trace_dictionary(SLOT, 4, evicted);
         }
-        Ok(Ok(rows))
+        Ok(Ok(Held { rows, _hold: hold }))
     }
     /// A verified block the cache did not admit, walked in place: every entry parsed and validated and every order
     /// and kind check `rows_of` makes, with the requested terms (`requests`, sorted by ID) handed to `f` borrowed
@@ -1120,7 +1251,7 @@ impl LazyIndex {
                     f(rows.get(at).filter(|(v, _)| *v == id).ok_or_else(|| bad("unknown term ID"))?.1.as_ref());
                     Ok(())
                 }
-                Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
+                Err((bytes, _hold)) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
                     self.walk_sealed(i, &bytes, &[(i, 0, id)], &mut |_, term| f(term))
                 }),
             };

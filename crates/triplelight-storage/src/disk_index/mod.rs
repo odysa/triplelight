@@ -733,6 +733,8 @@ impl SharedBlockBudget {
     }
     /// Sets the cache that borrows these files' unused bytes (once; later calls are ignored).
     pub(crate) fn lend_to(&self, lender: std::sync::Weak<dyn Lender>) { let _ = self.lender.set(lender); }
+    /// The I/O headroom's bytes (0 without one), for receipts.
+    pub(crate) fn headroom_bytes(&self) -> usize { self.headroom.get().map_or(0, |h| h.bytes()) }
     /// Reads through the I/O headroom so far and their bytes (`(0, 0)` without one), for receipts.
     pub(crate) fn headroom_uses(&self) -> (usize, usize) { self.headroom.get().map_or((0, 0), |h| h.uses()) }
     /// Sets the I/O headroom misses fall back to (once; later calls are ignored).
@@ -1114,7 +1116,12 @@ impl<const N: usize> BlockCache<N> {
     fn step_locked(&self, cache: &mut CacheShard<N>) -> Option<bool> {
         let old = cache.clock.pop_front()?;
         let referenced = cache.entries.get(&old).is_some_and(|e| e.referenced.swap(false, Ordering::Relaxed));
-        if referenced {
+        // A block a reader still holds (thread memo, cursor hint, a batch) is not evicted: its charge follows its
+        // bytes until the last reader drops it. It goes round like a referenced one.
+        let pinned = cache.entries.get(&old).is_some_and(|e| {
+            e.rows.as_ref().is_some_and(|r| Arc::strong_count(r) > 1) || e.encoded.as_ref().is_some_and(|x| Arc::strong_count(x) > 1)
+        });
+        if referenced || pinned {
             cache.clock.push_back(old);
             return Some(false);
         }

@@ -1558,6 +1558,44 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
 }
 
 
+/// #243: a compressed literal block whose term is far larger than a thread's I/O headroom slot is read under a
+/// reservation, not the slot, and comes back intact; small blocks and the I/O headroom stay inside the limit.
+#[test]
+fn a_long_literal_reads_under_a_reservation_within_the_limit() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    use triplelight_rdf::Term;
+    let dir = std::env::temp_dir().join(format!("rdf-long-literal-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let long = "z".repeat(4 << 20); // 4 MiB: compresses to a small frame that unpacks past any slot
+    let mut triples: Vec<Triple> = (0..2000).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), Literal::new_simple_literal(format!("v{i} {}", "y".repeat(40))))).collect();
+    triples.push(Triple::new(iri("long"), iri("p"), Literal::new_simple_literal(long.clone())));
+    let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+    crate::external_build::from_dataset_keeping(&dir.join("b"), &src, REQUIRED_ORDERS).unwrap();
+    let memory = MemoryManager::new(64 << 20);
+    let snap = DiskSnapshot::open_in(&dir.join("b"), "MANIFEST", std::sync::Arc::clone(&memory), 64 << 20).unwrap();
+    let headroom = snap.block_budget.0.headroom_bytes();
+    assert!(headroom > 0 && headroom <= memory.used(Pool::Pipeline), "the I/O headroom is charged at open");
+    assert!(headroom / crate::disk_index::reading_threads() < long.len(), "the long literal passes one slot");
+    let long_id = snap.lookup(&Term::Literal(Literal::new_simple_literal(long.clone()))).unwrap().expect("stored");
+    match snap.resolve(long_id).unwrap() {
+        Term::Literal(l) => assert!(l.value() == long, "delivered intact"),
+        other => panic!("not the literal: {other:?}"),
+    }
+    assert!(memory.total() <= memory.limit(), "within the limit: {} of {}", memory.total(), memory.limit());
+    // Squeezed by an operator after the cache filled: everything stays within the limit.
+    let small_id = snap.lookup(&Term::Literal(Literal::new_simple_literal(format!("v7 {}", "y".repeat(40))))).unwrap().expect("stored");
+    snap.resolve(small_id).unwrap();
+    let squeeze = memory.reserve(Pool::Operator, memory.free() + memory.used(Pool::Cache) / 2);
+    assert!(memory.total() <= memory.limit(), "squeezed within the limit: {} of {}", memory.total(), memory.limit());
+    drop(squeeze);
+    drop(snap);
+    assert_eq!(memory.used(Pool::Cache), 0);
+    assert_eq!(memory.total(), 0, "nothing stays charged once the base is gone");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// #177 (Kaiming 6b69023a, Jianlin d7b22f80, Andy 5764526f): a sealed build writes `RDFSNAP9` with `dictionary.seal`;
 /// the base opens and verifies; it refuses to open with the seal missing, of another verifier version, or copied from
 /// a base with the identical dictionary; a dictionary block changed after sealing fails on read (verify); and a

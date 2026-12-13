@@ -285,12 +285,40 @@ pub(super) fn decode_tagged(data: &[u8], canonical: bool) -> io::Result<Vec<(Ter
 pub(super) fn untag(data: &[u8]) -> io::Result<std::borrow::Cow<'_, [u8]>> {
     match data.split_first() {
         Some((&RAW, rest)) => Ok(std::borrow::Cow::Borrowed(rest)),
-        Some((&ZSTD, rest)) => Ok(std::borrow::Cow::Owned(
-            zstd::bulk::decompress(rest, MAX_BLOCK).map_err(|_| bad("invalid compressed term block"))?,
-        )),
+        Some((&ZSTD, rest)) => {
+            let size = unpacked_len(data)?.ok_or_else(|| bad("invalid compressed term block"))?;
+            // One decompression context per thread, allocated once (its bytes are in the thread's I/O headroom slot),
+            // into a buffer of exactly the frame's declared size, which the caller has reserved (`unpacked_len`).
+            DECOMPRESSOR.with(|d| {
+                let mut d = d.borrow_mut();
+                let d = match &mut *d { Some(d) => d, slot => slot.insert(zstd::bulk::Decompressor::new()?) };
+                let mut out = Vec::with_capacity(size);
+                d.decompress_to_buffer(rest, &mut out).map_err(|_| bad("invalid compressed term block"))?;
+                if out.len() != size { return Err(bad("invalid compressed term block")) }
+                Ok(std::borrow::Cow::Owned(out))
+            })
+        }
         _ => Err(bad("invalid term block codec")),
     }
 }
+thread_local! {
+    static DECOMPRESSOR: std::cell::RefCell<Option<zstd::bulk::Decompressor<'static>>> = const { std::cell::RefCell::new(None) };
+}
+/// For an `RDFDID04` block: the bytes `untag` decompresses it into, from the zstd frame header in `data` (no read, no
+/// decompression), so the caller can reserve them first; `None` for a raw block. A frame that does not declare its
+/// size, or declares more than the largest lean block, is invalid.
+pub(super) fn unpacked_len(data: &[u8]) -> io::Result<Option<usize>> {
+    match data.split_first() {
+        Some((&RAW, _)) => Ok(None),
+        Some((&ZSTD, rest)) => match zstd::zstd_safe::get_frame_content_size(rest) {
+            Ok(Some(n)) if n as usize <= MAX_BLOCK => Ok(Some(n as usize)),
+            _ => Err(bad("invalid compressed term block")),
+        },
+        _ => Err(bad("invalid term block codec")),
+    }
+}
+/// The heap one thread's decompression context holds (`untag`), for the I/O headroom slot.
+pub(super) fn decompressor_bytes() -> usize { zstd::zstd_safe::DCtx::create().sizeof() }
 
 #[cfg(test)]
 mod tagged_tests {
