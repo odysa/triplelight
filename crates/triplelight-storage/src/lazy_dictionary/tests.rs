@@ -590,3 +590,165 @@ fn term_text_is_a_fixed_point_of_parse_then_print() {
         assert_eq!(again.to_string(), once, "to_string is not a fixed point for {text}");
     }
 }
+
+/// Enough terms for a hundred-odd blocks in each order (103 unified, 102 in the pair), none a multiple of 4, so 4-entry
+/// leaves end with a partial one: `(kind << 60) | rank` IDs as `sample_terms` gives them.
+fn paged_test_terms() -> Vec<(u64, String)> {
+    let mut texts: Vec<String> = (0..15_500).map(|i| format!("<urn:p{i:05}>")).collect();
+    texts.extend((0..9_000).map(|i| format!("\"v{i:05}\"")));
+    texts.extend((0..1_500).map(|i| format!("_:n{i:04}")));
+    texts.sort();
+    texts.into_iter().enumerate().map(|(n, t)| ((text_kind(t.as_bytes()).unwrap() << 60) | n as u64, t)).collect()
+}
+/// Opens `path` with a paged directory of `k` entries per leaf and a cache of `cap` leaves, or flat for `k == 0`,
+/// whatever the environment says.
+fn open_paged(path: &std::path::Path, order: Order, k: usize, cap: usize) -> LazyIndex {
+    crate::disk_index::paged_directory_on_this_thread(Some((k, cap)));
+    let index = LazyIndex::open(path, order);
+    crate::disk_index::paged_directory_on_this_thread(None);
+    index.unwrap()
+}
+
+/// A paged dictionary directory (resident fences, leaves read on demand) answers every lookup as the flat one does, in
+/// all three orders, over 4-entry leaves with a partial last one through a 2-leaf cache: terms by text and by ID, one
+/// at a time and batched, text lower bounds, absent texts and IDs, scans and the seal's checks. It charges a fraction
+/// of the flat directory, the same figure before and after the reads.
+#[test]
+fn a_paged_dictionary_directory_answers_like_the_flat_one() {
+    let root = std::env::temp_dir().join(format!("rdf-dict-paged-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (a, b) = (root.join("unified"), root.join("pair"));
+    std::fs::create_dir_all(&a).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    let rows = paged_test_terms();
+    let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+    legacy_dictionary(&a, &entries);
+    legacy_dictionary(&b, &entries);
+    convert_unified(&a, true).unwrap();
+    convert_legacy(&b).unwrap();
+    let ids: Vec<TermId> = rows.iter().rev().step_by(3).chain(rows.iter().step_by(5)).map(|(i, _)| TermId(*i)).collect();
+    for (path, order) in [(a.join(UNIFIED_FILE), Order::Unified), (b.join("dictionary.term"), Order::Term), (b.join("dictionary.id"), Order::Id)] {
+        let name = path.display().to_string();
+        let (flat, paged) = (open_paged(&path, order, 0, 0), open_paged(&path, order, 4, 2));
+        assert!(matches!(flat.dir, Directory::Flat(_)) && matches!(paged.dir, Directory::Paged(_)), "{name}");
+        assert!(paged.dir.len() > 100 && paged.dir.len() % 4 != 0, "{name}: {} blocks", paged.dir.len());
+        assert_eq!((flat.block_count(), flat.identity()), (paged.block_count(), paged.identity()), "{name}");
+        let charged = paged.directory_bytes();
+        assert!(charged * 4 < flat.directory_bytes(), "{name}: paged {charged} vs flat {}", flat.directory_bytes());
+        match order {
+            Order::Unified => {
+                for (n, (id, text)) in rows.iter().enumerate() {
+                    let found = flat.find_term(text.as_bytes()).unwrap();
+                    assert_eq!(found.as_ref().map(|r| r.0), Some(TermId(*id)), "{text}");
+                    assert_eq!(found, paged.find_term(text.as_bytes()).unwrap(), "{text}");
+                    if n % 5 == 0 {
+                        for strict in [false, true] {
+                            let kind = id_kind(*id);
+                            assert_eq!(flat.text_lower_bound(kind, text.as_bytes(), strict).unwrap(), paged.text_lower_bound(kind, text.as_bytes(), strict).unwrap(), "{text} {strict}");
+                        }
+                    }
+                }
+                for absent in ["\"", "\"v99999\"", "<urn:p00000", "<urn:p00000>x", "<urn:p99999>", "<", "_:", "_:n0000x", "_:zz", "", "x"] {
+                    assert!(flat.find_term(absent.as_bytes()).unwrap().is_none() && paged.find_term(absent.as_bytes()).unwrap().is_none(), "{absent:?}");
+                    for kind in 1..=3 {
+                        for strict in [false, true] {
+                            assert_eq!(flat.text_lower_bound(kind, absent.as_bytes(), strict).unwrap(), paged.text_lower_bound(kind, absent.as_bytes(), strict).unwrap(), "{absent:?} {kind}");
+                        }
+                    }
+                }
+                let literals = |index: &LazyIndex| {
+                    let mut out = Vec::new();
+                    index.for_each_literal_uncached(&mut |id, l| { out.push((id, l.to_string())); Ok(()) }).unwrap();
+                    out
+                };
+                let lits = literals(&flat);
+                assert_eq!(lits.len(), 9_000);
+                assert_eq!(lits, literals(&paged));
+                assert_eq!(flat.check_text_order().unwrap(), paged.check_text_order().unwrap());
+                assert_eq!(flat.seal_verify().unwrap(), paged.seal_verify().unwrap());
+            }
+            Order::Term => {
+                for (id, text) in &rows {
+                    let found = flat.find(text.as_bytes()).unwrap();
+                    assert_eq!(found.as_ref().map(|r| r.0), Some(TermId(*id)), "{text}");
+                    assert_eq!(found, paged.find(text.as_bytes()).unwrap(), "{text}");
+                }
+                for absent in ["\"", "<urn:p00000", "<urn:p99999>", "_:zz", "~"] {
+                    assert!(flat.find(absent.as_bytes()).unwrap().is_none() && paged.find(absent.as_bytes()).unwrap().is_none(), "{absent:?}");
+                }
+            }
+            Order::Id => {
+                for (id, _) in rows.iter().step_by(7) {
+                    assert_eq!(flat.find(&id.to_be_bytes()).unwrap(), paged.find(&id.to_be_bytes()).unwrap());
+                }
+            }
+        }
+        if !matches!(order, Order::Term) {
+            for (id, text) in &rows {
+                let (mut f, mut p) = (None, None);
+                flat.with_id(TermId(*id), &mut |t| f = Some(t.to_string())).unwrap();
+                paged.with_id(TermId(*id), &mut |t| p = Some(t.to_string())).unwrap();
+                assert_eq!((f.as_deref(), p.as_deref()), (Some(text.as_str()), Some(text.as_str())));
+            }
+            let (mut f, mut p) = (vec![None; ids.len()], vec![None; ids.len()]);
+            flat.with_ids(&ids, &mut |i, t| f[i] = Some(t.into_owned())).unwrap();
+            paged.with_ids(&ids, &mut |i, t| p[i] = Some(t.into_owned())).unwrap();
+            assert!(f.iter().all(Option::is_some) && f == p, "{name}");
+            for odd in [(15u64 << 60) | 5, (3 << 60) | 99_999, 7, u64::MAX] {
+                assert!(flat.with_id(TermId(odd), &mut |_| ()).is_err() && paged.with_id(TermId(odd), &mut |_| ()).is_err(), "{odd:#x}");
+                assert!(paged.with_ids(&[ids[0], TermId(odd)], &mut |_, _| ()).is_err(), "{odd:#x}");
+            }
+        }
+        let scan = |index: &LazyIndex| {
+            let mut out = Vec::new();
+            index.for_each(&mut |id, t| { out.push((id, t.to_string())); Ok(()) }).unwrap();
+            out
+        };
+        let all = scan(&flat);
+        assert_eq!(all.len(), rows.len());
+        assert_eq!(all, scan(&paged), "{name}");
+        assert_eq!(paged.directory_bytes(), charged, "{name}: the charge does not move with the leaves read");
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// A paged dictionary directory checks each leaf it reads against the CRC-32C its fence took at open: a directory byte
+/// changed under the open dictionary fails the read of a leaf not cached yet, while the leaf read before still answers.
+#[test]
+fn a_paged_dictionary_leaf_changed_after_open_fails_its_read() {
+    use std::os::unix::fs::FileExt;
+    let dir = std::env::temp_dir().join(format!("rdf-dict-paged-crc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let rows = paged_test_terms();
+    let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+    legacy_dictionary(&dir, &entries);
+    convert_unified(&dir, true).unwrap();
+    let path = dir.join(UNIFIED_FILE);
+    let index = open_paged(&path, Order::Unified, 4, 1);
+    let Directory::Paged(paged) = &index.dir else { panic!("a paged directory") };
+    let (first, last) = (rows.iter().map(|r| r.0).min().unwrap(), rows.iter().map(|r| r.0).max().unwrap());
+    let term = |id: u64| -> io::Result<Option<String>> {
+        let mut out = None;
+        index.with_id(TermId(id), &mut |t| out = Some(t.to_string())).map(|_| out)
+    };
+    assert!(term(first).unwrap().is_some());
+    let charged = index.directory_bytes();
+    // Flip a byte in the middle of the last leaf, which holds the last block's entry and has not been read.
+    let fence = &paged.fences[paged.fences.len() - 1];
+    let at = fence.at + fence.len as u64 / 2;
+    let file = OpenOptions::new().read(true).write(true).open(&path).unwrap();
+    let mut byte = [0u8];
+    file.read_exact_at(&mut byte, at).unwrap();
+    byte[0] ^= 0xff;
+    file.write_all_at(&byte, at).unwrap();
+    let err = term(last).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::InvalidData);
+    assert!(err.to_string().contains("dictionary directory leaf checksum mismatch"), "{err}");
+    assert!(index.with_ids(&[TermId(first), TermId(last)], &mut |_, _| ()).is_err());
+    assert!(term(first).unwrap().is_some(), "the leaf read before the change still answers");
+    assert_eq!(index.directory_bytes(), charged);
+    // Opened again, the identity hash refuses the changed directory.
+    assert!(LazyIndex::open(&path, Order::Unified).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}

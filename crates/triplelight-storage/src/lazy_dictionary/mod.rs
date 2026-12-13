@@ -5,6 +5,7 @@ use crate::model::{id_tag, TermId};
 use triplelight_rdf::Term;
 use sha2::{Digest, Sha256};
 use std::{
+    borrow::Cow,
     collections::HashMap,
     fs::{File, OpenOptions},
     io::{self, ErrorKind, Write},
@@ -156,6 +157,294 @@ struct Meta {
     offset: u64,
     length: usize,
     hash: [u8; 32],
+}
+/// One on-disk directory entry, borrowed from the directory bytes. The directory sits between the last block and the
+/// 40-byte footer (its length, then SHA-256 of magic + directory, the identity): a u32 count, then per block
+/// `offset u64, length u32, key length u32, key, [text length u32, text,] SHA-256 of the block` (little-endian; the
+/// text in the unified order only). Entries are back to back, so any run of them is a self-contained byte range.
+struct RawEntry<'r> {
+    offset: u64,
+    length: usize,
+    last: &'r [u8],
+    last_text: &'r [u8],
+    hash: &'r [u8; 32],
+}
+/// The entry at `pos` of `raw` and where the next one starts. Bounds only; `open_shared` checks the values.
+fn parse_entry(raw: &[u8], pos: usize, unified: bool) -> io::Result<(RawEntry<'_>, usize)> {
+    let take = |at: usize, n: usize, what: &'static str| at.checked_add(n).filter(|v| *v <= raw.len()).ok_or_else(|| bad(what));
+    let end = take(pos, 16, "truncated dictionary directory entry")?;
+    let offset = u64::from_le_bytes(raw[pos..pos + 8].try_into().unwrap());
+    let length = u32::from_le_bytes(raw[pos + 8..pos + 12].try_into().unwrap()) as usize;
+    let keylen = u32::from_le_bytes(raw[pos + 12..end].try_into().unwrap()) as usize;
+    let keyend = take(end, keylen, "truncated dictionary key")?;
+    // Unified order: each entry carries the block's last term text between the key and the checksum.
+    let (last_text, textend) = if unified {
+        let lenend = take(keyend, 4, "truncated dictionary text length")?;
+        let textend = take(lenend, u32::from_le_bytes(raw[keyend..lenend].try_into().unwrap()) as usize, "truncated dictionary text")?;
+        (&raw[lenend..textend], textend)
+    } else {
+        (&raw[keyend..keyend], keyend)
+    };
+    let hashend = take(textend, 32, "truncated dictionary checksum")?;
+    let hash: &[u8; 32] = raw[textend..hashend].try_into().unwrap();
+    Ok((RawEntry { offset, length, last: &raw[end..keyend], last_text, hash }, hashend))
+}
+/// Kind of a unified directory key (an 8-byte big-endian ID; open checked the length). 0 for any other key.
+fn key_kind(last: &[u8]) -> u64 {
+    <[u8; 8]>::try_from(last).map_or(0, |b| id_kind(u64::from_be_bytes(b)))
+}
+/// Block `index`'s last key and last text, and its predecessor's: borrowed from a flat directory, copied out of a
+/// paged leaf (the previous leaf's last entry from its fence).
+struct Bounds<'a> {
+    last: Cow<'a, [u8]>,
+    last_text: Cow<'a, [u8]>,
+    prev: Option<(Cow<'a, [u8]>, Cow<'a, [u8]>)>,
+}
+/// The block directory. `Flat` keeps every entry resident for the store's life, as always (about 31.5 MB on
+/// BSBM-100: two heap keys and a digest per block). `Paged` keeps one fence per leaf of `leaf_entries` consecutive
+/// entries and reads leaves from the file's own directory on demand into a small bounded cache. The file is
+/// byte-identical either way.
+enum Directory {
+    Flat(Vec<Meta>),
+    Paged(Paged),
+}
+/// Bytes a flat directory keeps resident: each entry plus the heap buffers of its last key and last text (#162).
+fn flat_bytes(entries: &Vec<Meta>) -> usize {
+    entries.capacity() * std::mem::size_of::<Meta>() + entries.iter().map(|m| m.last.capacity() + m.last_text.capacity()).sum::<usize>()
+}
+/// A paged directory's resident summary of one leaf. Leaves hold a fixed count of entries (the index's
+/// `paged_leaf_entries`), not a byte budget: block `i` is in leaf `i / leaf_entries` by arithmetic (so the leaf's first
+/// block is `l * leaf_entries`, not stored), as `span` and `bounds` need on every block read, and a fence search
+/// lands on its leaf's first block the same way. Leaf sizes vary with the keys; the cache is charged at the largest.
+struct Fence {
+    /// File offset and byte length of the leaf's raw directory entries.
+    at: u64,
+    len: usize,
+    /// CRC-32C of those bytes, taken at open after the identity hash verified them: a leaf read later is checked
+    /// against it, so a file changed under an open dictionary reads as an error, never as a wrong directory.
+    crc: u32,
+    /// The leaf's last entry's key and last text in `Paged::fence_keys`: `key_start..last_end`, `last_end..text_end`.
+    key_start: usize,
+    last_end: usize,
+    text_end: usize,
+}
+/// One entry of a parsed leaf; its keys sit in `Leaf::keys` (`key_start..last_end` the key, `last_end..text_end` the
+/// last text). `u32` positions: open pages only directories whose leaves are under 4 GiB of raw bytes.
+#[derive(Clone, Copy)]
+struct LeafEntry {
+    offset: u64,
+    length: u32,
+    key_start: u32,
+    last_end: u32,
+    text_end: u32,
+    hash: [u8; 32],
+}
+/// One leaf of a paged directory: every key in one arena, no per-entry allocation.
+struct Leaf {
+    keys: Box<[u8]>,
+    entries: Box<[LeafEntry]>,
+}
+impl Leaf {
+    fn last(&self, e: &LeafEntry) -> &[u8] { &self.keys[e.key_start as usize..e.last_end as usize] }
+    fn last_text(&self, e: &LeafEntry) -> &[u8] { &self.keys[e.last_end as usize..e.text_end as usize] }
+}
+/// Bytes a cached leaf of `n` entries and `keys` key bytes counts: its entries, its arena, the map slot, the `Arc` and
+/// box headers.
+fn leaf_bytes(n: usize, keys: usize) -> usize { n * std::mem::size_of::<LeafEntry>() + keys + 64 }
+/// Paged dictionaries, to key the thread leaf memo.
+static NEXT_INSTANCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+const LEAF_MEMO_SLOTS: usize = 4;
+thread_local! {
+    /// (dictionary instance, leaf, the leaf) of this thread's last few leaves: leaves are immutable for an instance,
+    /// so no epoch. Up to `LEAF_MEMO_SLOTS` leaves per thread stay pinned outside `directory_bytes` until reused.
+    static LEAF_MEMO: std::cell::RefCell<[Option<(u64, usize, Arc<Leaf>)>; LEAF_MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; LEAF_MEMO_SLOTS]) };
+}
+struct Paged {
+    fences: Box<[Fence]>,
+    /// Every fence's key and last text, back to back.
+    fence_keys: Box<[u8]>,
+    blocks: usize,
+    leaf_entries: usize,
+    unified: bool,
+    file: Arc<File>,
+    instance: u64,
+    /// Leaves read so far, under CLOCK, at most `capacity`. Charged in full: `directory_bytes` counts `capacity`
+    /// leaves of `leaf_charge` bytes, and a base charges that to its Resident pool at open.
+    leaves: Mutex<LeafCache>,
+    capacity: usize,
+    /// The largest leaf's `leaf_bytes`.
+    leaf_charge: usize,
+}
+struct LeafCache {
+    leaves: HashMap<usize, (Arc<Leaf>, bool)>,
+    clock: std::collections::VecDeque<usize>,
+}
+impl Directory {
+    fn len(&self) -> usize {
+        match self { Directory::Flat(e) => e.len(), Directory::Paged(p) => p.blocks }
+    }
+    /// The first block whose (last key, last text) fails `before` (the directory is partitioned by it); `len()` for
+    /// none.
+    #[inline]
+    fn partition_point(&self, before: impl Fn(&[u8], &[u8]) -> bool) -> io::Result<usize> {
+        match self {
+            Directory::Flat(e) => Ok(e.partition_point(|m| before(m.last.as_slice(), m.last_text.as_slice()))),
+            Directory::Paged(p) => p.partition_point(before),
+        }
+    }
+    /// Block `i`'s offset, length and SHA-256.
+    fn span(&self, i: usize) -> io::Result<(u64, usize, [u8; 32])> {
+        match self {
+            Directory::Flat(e) => e.get(i).map(|m| (m.offset, m.length, m.hash)).ok_or_else(|| bad("dictionary block absent")),
+            Directory::Paged(p) => p.span(i),
+        }
+    }
+    fn bounds(&self, i: usize) -> io::Result<Bounds<'_>> {
+        match self {
+            Directory::Flat(e) => {
+                let m = e.get(i).ok_or_else(|| bad("dictionary block absent"))?;
+                let prev = i.checked_sub(1).map(|p| (Cow::Borrowed(e[p].last.as_slice()), Cow::Borrowed(e[p].last_text.as_slice())));
+                Ok(Bounds { last: Cow::Borrowed(m.last.as_slice()), last_text: Cow::Borrowed(m.last_text.as_slice()), prev })
+            }
+            Directory::Paged(p) => p.bounds(i),
+        }
+    }
+    /// Bytes resident for the store's life outside the cache: every entry, or the fences and the leaf cache.
+    fn resident_bytes(&self) -> usize {
+        match self {
+            Directory::Flat(e) => flat_bytes(e),
+            // The leaf cache at its full capacity, not what it holds now: a base charges this once at open (Resident
+            // pool) and gives the same amount back on drop, so the figure must not move while leaves come and go.
+            Directory::Paged(p) => p.fences.len() * std::mem::size_of::<Fence>() + p.fence_keys.len() + p.capacity * p.leaf_charge,
+        }
+    }
+}
+impl Paged {
+    /// Fences over the directory `raw` (starting at file offset `start`) that open has just verified and parsed into
+    /// `entries`; `cuts` are the byte positions in `raw` of every leaf's first entry. `None` when there is nothing to
+    /// page or a leaf is too large for `LeafEntry`'s positions.
+    fn new(raw: &[u8], start: u64, entries: &[Meta], cuts: &[usize], leaf_entries: usize, unified: bool, file: Arc<File>) -> Option<Self> {
+        if entries.is_empty() || cuts.len() != entries.len().div_ceil(leaf_entries) { return None }
+        let (mut fences, mut fence_keys, mut leaf_charge): (Vec<Fence>, Vec<u8>, usize) = (Vec::with_capacity(cuts.len()), Vec::new(), 0);
+        for (l, leaf) in entries.chunks(leaf_entries).enumerate() {
+            let (from, to) = (cuts[l], cuts.get(l + 1).copied().unwrap_or(raw.len()));
+            if to - from > u32::MAX as usize { return None }
+            let last = &leaf[leaf.len() - 1];
+            let key_start = fence_keys.len();
+            fence_keys.extend_from_slice(&last.last);
+            let last_end = fence_keys.len();
+            fence_keys.extend_from_slice(&last.last_text);
+            fences.push(Fence { at: start + from as u64, len: to - from, crc: super::block_codec::crc32c::crc32c(&raw[from..to]), key_start, last_end, text_end: fence_keys.len() });
+            leaf_charge = leaf_charge.max(leaf_bytes(leaf.len(), leaf.iter().map(|m| m.last.len() + m.last_text.len()).sum()));
+        }
+        // Never more leaves than the file has: the capacity is what open charges (`resident_bytes`).
+        let capacity = super::disk_index::leaf_cache_capacity(leaf_charge).min(fences.len()).max(1);
+        Some(Paged {
+            fences: fences.into_boxed_slice(),
+            fence_keys: fence_keys.into_boxed_slice(),
+            blocks: entries.len(),
+            leaf_entries,
+            unified,
+            file,
+            instance: NEXT_INSTANCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            leaves: Mutex::new(LeafCache { leaves: HashMap::new(), clock: Default::default() }),
+            capacity,
+            leaf_charge,
+        })
+    }
+    /// Fence `l`'s key and last text.
+    fn fence(&self, l: usize) -> (&[u8], &[u8]) {
+        let f = &self.fences[l];
+        (&self.fence_keys[f.key_start..f.last_end], &self.fence_keys[f.last_end..f.text_end])
+    }
+    /// `f` over leaf `l`: from this thread's memo without touching the leaf's shared count, else from the cache or the
+    /// file, then memoized. `f` must not reach another paged directory's leaves (the memo is borrowed meanwhile).
+    fn with_leaf<R>(&self, l: usize, f: impl FnOnce(&Leaf) -> R) -> io::Result<R> {
+        let mut f = Some(f);
+        let hit = LEAF_MEMO.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == l).map(|e| (f.take().unwrap())(&*e.2)));
+        if let Some(out) = hit { return Ok(out) }
+        let leaf = self.leaf_shared(l)?;
+        LEAF_MEMO.with(|m| {
+            let mut m = m.borrow_mut();
+            let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); LEAF_MEMO_SLOTS - 1 });
+            m[slot] = Some((self.instance, l, Arc::clone(&leaf)));
+        });
+        Ok((f.take().unwrap())(&*leaf))
+    }
+    /// Leaf `l` from the cache, or read on a miss (outside the lock; concurrent misses may each read it, the first
+    /// insert wins).
+    fn leaf_shared(&self, l: usize) -> io::Result<Arc<Leaf>> {
+        let poisoned = || io::Error::other("dictionary directory leaf cache lock poisoned");
+        if let Some((leaf, referenced)) = self.leaves.lock().map_err(|_| poisoned())?.leaves.get_mut(&l) {
+            *referenced = true;
+            return Ok(Arc::clone(leaf));
+        }
+        let leaf = Arc::new(self.read_leaf(l)?);
+        let mut guard = self.leaves.lock().map_err(|_| poisoned())?;
+        let cache = &mut *guard;
+        if let Some((cached, _)) = cache.leaves.get(&l) { return Ok(Arc::clone(cached)) }
+        while cache.leaves.len() >= self.capacity {
+            let Some(old) = cache.clock.pop_front() else { break };
+            let Some((_, referenced)) = cache.leaves.get_mut(&old) else { continue };
+            if std::mem::take(referenced) { cache.clock.push_back(old); continue }
+            cache.leaves.remove(&old);
+        }
+        cache.leaves.insert(l, (Arc::clone(&leaf), true));
+        cache.clock.push_back(l);
+        Ok(leaf)
+    }
+    /// Reads leaf `l` from the file, checks it against its fence's CRC-32C, and parses its entries into one arena.
+    fn read_leaf(&self, l: usize) -> io::Result<Leaf> {
+        let fence = self.fences.get(l).ok_or_else(|| bad("missing dictionary directory leaf"))?;
+        let mut raw = vec![0u8; fence.len];
+        exact(&self.file, &mut raw, fence.at)?;
+        if super::block_codec::crc32c::crc32c(&raw) != fence.crc {
+            return Err(bad("dictionary directory leaf checksum mismatch"));
+        }
+        let n = (self.blocks - l * self.leaf_entries).min(self.leaf_entries);
+        let (mut keys, mut entries, mut pos): (Vec<u8>, Vec<LeafEntry>, usize) = (Vec::with_capacity(raw.len()), Vec::with_capacity(n), 0);
+        // The bytes are those open verified, so only the framing is re-parsed.
+        while pos < raw.len() {
+            let (e, next) = parse_entry(&raw, pos, self.unified)?;
+            let key_start = keys.len() as u32;
+            keys.extend_from_slice(e.last);
+            let last_end = keys.len() as u32;
+            keys.extend_from_slice(e.last_text);
+            entries.push(LeafEntry { offset: e.offset, length: e.length as u32, key_start, last_end, text_end: keys.len() as u32, hash: *e.hash });
+            pos = next;
+        }
+        if entries.len() != n { return Err(bad("invalid dictionary directory leaf")) }
+        Ok(Leaf { keys: keys.into_boxed_slice(), entries: entries.into_boxed_slice() })
+    }
+    /// Block `i`'s leaf and position in it.
+    fn locate(&self, i: usize) -> io::Result<(usize, usize)> {
+        if i >= self.blocks { return Err(bad("dictionary block absent")) }
+        Ok((i / self.leaf_entries, i % self.leaf_entries))
+    }
+    /// A fence search, then one leaf search.
+    fn partition_point(&self, before: impl Fn(&[u8], &[u8]) -> bool) -> io::Result<usize> {
+        let l = self.fences.partition_point(|f| before(&self.fence_keys[f.key_start..f.last_end], &self.fence_keys[f.last_end..f.text_end]));
+        if l == self.fences.len() { return Ok(self.blocks) }
+        self.with_leaf(l, |leaf| l * self.leaf_entries + leaf.entries.partition_point(|e| before(leaf.last(e), leaf.last_text(e))))
+    }
+    fn span(&self, i: usize) -> io::Result<(u64, usize, [u8; 32])> {
+        let (l, j) = self.locate(i)?;
+        self.with_leaf(l, |leaf| leaf.entries.get(j).map(|e| (e.offset, e.length as usize, e.hash)))?.ok_or_else(|| bad("dictionary block absent"))
+    }
+    fn bounds(&self, i: usize) -> io::Result<Bounds<'_>> {
+        let (l, j) = self.locate(i)?;
+        let (cur, prev) = self.with_leaf(l, |leaf| {
+            let keys = |e: &LeafEntry| (leaf.last(e).to_vec(), leaf.last_text(e).to_vec());
+            (leaf.entries.get(j).map(keys), j.checked_sub(1).and_then(|p| leaf.entries.get(p)).map(keys))
+        })?;
+        let (last, last_text) = cur.ok_or_else(|| bad("dictionary block absent"))?;
+        let prev = match prev {
+            Some((key, text)) => Some((Cow::Owned(key), Cow::Owned(text))),
+            // A leaf's first block follows the previous leaf's last, whose keys its fence holds.
+            None => l.checked_sub(1).map(|p| { let (key, text) = self.fence(p); (Cow::Borrowed(key), Cow::Borrowed(text)) }),
+        };
+        Ok(Bounds { last: Cow::Owned(last), last_text: Cow::Owned(last_text), prev })
+    }
 }
 /// One cached decoded block: its rows, its charged size, its position in `Cache::keys`, and a reference bit set by
 /// hits and cleared by eviction sampling.
@@ -432,9 +721,11 @@ impl Drop for DictionaryCache {
     fn drop(&mut self) { self.memory.uncharge_cache(self.held()) }
 }
 pub(super) struct LazyIndex {
-    file: File,
+    /// Shared with a paged directory, which reads its leaves from it.
+    file: Arc<File>,
     order: Order,
-    entries: Vec<Meta>,
+    /// The block directory, flat or paged (`Directory`).
+    dir: Directory,
     identity: [u8; 32],
     cache: Arc<DictionaryCache>,
     /// How the file's blocks are encoded, from its magic.
@@ -539,85 +830,58 @@ impl LazyIndex {
         }
         let mut pos = 4usize;
         let mut next = 8u64;
+        let unified = matches!(order, Order::Unified);
+        // Paged (`TRIPLELIGHT_DIRECTORY_PAGED=1`): where each leaf's first entry starts in `raw`.
+        let leaf_entries = super::disk_index::paged_leaf_entries();
+        let mut cuts = Vec::new();
         let mut entries: Vec<Meta> = Vec::with_capacity(count);
-        for _ in 0..count {
-            let end = pos
-                .checked_add(16)
-                .filter(|v| *v <= raw.len())
-                .ok_or_else(|| bad("truncated dictionary directory entry"))?;
-            let offset = u64::from_le_bytes(raw[pos..pos + 8].try_into().unwrap());
-            let length = u32::from_le_bytes(raw[pos + 8..pos + 12].try_into().unwrap()) as usize;
-            let keylen = u32::from_le_bytes(raw[pos + 12..end].try_into().unwrap()) as usize;
-            let keyend = end
-                .checked_add(keylen)
-                .filter(|v| *v <= raw.len())
-                .ok_or_else(|| bad("truncated dictionary key"))?;
-            // Unified order: each entry carries the block's last term text between the key and the checksum.
-            let (last_text, textend) = if matches!(order, Order::Unified) {
-                let lenend = keyend
-                    .checked_add(4)
-                    .filter(|v| *v <= raw.len())
-                    .ok_or_else(|| bad("truncated dictionary text length"))?;
-                let textlen = u32::from_le_bytes(raw[keyend..lenend].try_into().unwrap()) as usize;
-                let textend = lenend
-                    .checked_add(textlen)
-                    .filter(|v| *v <= raw.len())
-                    .ok_or_else(|| bad("truncated dictionary text"))?;
-                if !(1..=LIMIT).contains(&textlen) {
-                    return Err(bad("invalid dictionary block metadata"));
-                }
-                (raw[lenend..textend].to_vec(), textend)
-            } else {
-                (Vec::new(), keyend)
-            };
-            let hashend = textend
-                .checked_add(32)
-                .filter(|v| *v <= raw.len())
-                .ok_or_else(|| bad("truncated dictionary checksum"))?;
-            if offset != next
-                || !(2..=LIMIT).contains(&length)
-                || !(1..=LIMIT).contains(&keylen)
-                || (matches!(order, Order::Id | Order::Unified) && keylen != 8)
+        for i in 0..count {
+            if leaf_entries.is_some_and(|k| i % k == 0) { cuts.push(pos) }
+            let (e, hashend) = parse_entry(&raw, pos, unified)?;
+            if e.offset != next
+                || !(2..=LIMIT).contains(&e.length)
+                || !(1..=LIMIT).contains(&e.last.len())
+                || (unified && !(1..=LIMIT).contains(&e.last_text.len()))
+                || (matches!(order, Order::Id | Order::Unified) && e.last.len() != 8)
             {
                 return Err(bad("invalid dictionary block metadata"));
             }
-            let last = raw[end..keyend].to_vec();
-            if entries.last().is_some_and(|e| e.last >= last) {
+            if entries.last().is_some_and(|p| p.last.as_slice() >= e.last) {
                 return Err(bad("unsorted dictionary directory"));
             }
-            if matches!(order, Order::Unified) {
-                let kind = id_kind(u64::from_be_bytes(last.as_slice().try_into().unwrap()));
-                if text_kind(&last_text) != Some(kind) {
+            if unified {
+                let kind = key_kind(e.last);
+                if text_kind(e.last_text) != Some(kind) {
                     return Err(bad("dictionary block kind disagrees with its last term"));
                 }
                 // Inside one kind, block order is term-text order.
-                if let Some(prev) = entries.last() {
-                    let prev_kind = id_kind(u64::from_be_bytes(prev.last.as_slice().try_into().unwrap()));
-                    if prev_kind == kind && prev.last_text >= last_text {
-                        return Err(bad("unsorted dictionary directory"));
-                    }
+                if let Some(prev) = entries.last() && key_kind(&prev.last) == kind && prev.last_text.as_slice() >= e.last_text {
+                    return Err(bad("unsorted dictionary directory"));
                 }
             }
             next = next
-                .checked_add(length as u64)
+                .checked_add(e.length as u64)
                 .filter(|v| *v <= start)
                 .ok_or_else(|| bad("dictionary block bounds"))?;
-            entries.push(Meta {
-                last,
-                last_text,
-                offset,
-                length,
-                hash: raw[textend..hashend].try_into().unwrap(),
-            });
+            entries.push(Meta { last: e.last.to_vec(), last_text: e.last_text.to_vec(), offset: e.offset, length: e.length, hash: *e.hash });
             pos = hashend;
         }
         if pos != raw.len() || next != start {
             return Err(bad("dictionary directory trailing bytes or gaps"));
         }
+        let file = Arc::new(file);
+        // Paged: fences over the directory just verified, then the entries are dropped; kept flat where paging would
+        // charge more.
+        let flat = flat_bytes(&entries);
+        let paged = leaf_entries.and_then(|k| Paged::new(&raw, start, &entries, &cuts, k, unified, Arc::clone(&file))).map(Directory::Paged);
+        let dir = match paged {
+            Some(paged) if paged.resident_bytes() < flat => paged,
+            _ => Directory::Flat(entries),
+        };
         Ok(Self {
             file,
             order,
-            entries,
+            dir,
             identity,
             format,
             cache,
@@ -632,26 +896,24 @@ impl LazyIndex {
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
-        (0..self.entries.len()).into_par_iter().try_for_each(|index| -> io::Result<()> {
+        (0..self.dir.len()).into_par_iter().try_for_each(|index| -> io::Result<()> {
             let bytes = self.read_verified(index, None)?;
             self.rows_of(index, &bytes).map(|_| ())
         })?;
         self.check_text_order()?;
-        Ok(self.entries.len() as u64)
+        Ok(self.dir.len() as u64)
     }
     /// Number of blocks (a seal records it).
-    pub(super) fn block_count(&self) -> u64 { self.entries.len() as u64 }
+    pub(super) fn block_count(&self) -> u64 { self.dir.len() as u64 }
     /// Marks this dictionary sealed; `disk_snapshot` calls it only after the seal matched (version, scope, block count,
     /// dictionary identity and base core).
     pub(super) fn set_sealed(&self) { self.sealed.store(true, std::sync::atomic::Ordering::Relaxed) }
     /// Whether a refused miss walks with structural checks only.
     fn fast(&self) -> bool { self.sealed.load(std::sync::atomic::Ordering::Relaxed) && fast_walk_allowed() }
     /// Bytes this dictionary index keeps resident outside its cache: its block directory, each entry plus the heap
-    /// buffers holding the block's last key and last term text (#162).
-    pub(super) fn directory_bytes(&self) -> usize {
-        self.entries.capacity() * std::mem::size_of::<Meta>()
-            + self.entries.iter().map(|m| m.last.capacity() + m.last_text.capacity()).sum::<usize>()
-    }
+    /// buffers holding the block's last key and last term text (#162), or for a paged directory its fences and its
+    /// leaf cache at capacity. Constant for the index's life: a base charges it once at open.
+    pub(super) fn directory_bytes(&self) -> usize { self.dir.resident_bytes() }
     pub(super) fn identity(&self) -> [u8; 32] {
         self.identity
     }
@@ -703,30 +965,27 @@ impl LazyIndex {
     }
     /// One block's bytes, read and checked against the directory's SHA-256.
     fn read_verified(&self, index: usize, trace_slot: Option<usize>) -> io::Result<Vec<u8>> {
-        let meta = self
-            .entries
-            .get(index)
-            .ok_or_else(|| bad("dictionary block absent"))?;
-        let mut bytes = vec![0; meta.length];
-        exact_traced(&self.file, &mut bytes, meta.offset, trace_slot)?;
-        if Sha256::digest(&bytes).as_slice() != meta.hash {
+        let (offset, length, hash) = self.dir.span(index)?;
+        let mut bytes = vec![0; length];
+        exact_traced(&self.file, &mut bytes, offset, trace_slot)?;
+        if Sha256::digest(&bytes).as_slice() != hash {
             return Err(bad("dictionary block checksum mismatch"));
         }
         Ok(bytes)
     }
     /// A verified block decoded and order-checked, with its cache charge.
     fn rows_of(&self, index: usize, bytes: &[u8]) -> io::Result<(Vec<(TermId, Term)>, usize)> {
-        let meta = &self.entries[index];
+        let b = self.dir.bounds(index)?;
         let rows = self.format.decode(bytes, false)?;
         let keys: Vec<_> = rows.iter().map(|(id, t)| self.order.key(*id, t)).collect();
         if keys.windows(2).any(|w| w[0] >= w[1])
-            || keys.last() != Some(&meta.last)
-            || (index > 0 && keys[0] <= self.entries[index - 1].last)
+            || keys.last().map(Vec::as_slice) != Some(&*b.last)
+            || b.prev.as_ref().is_some_and(|(p, _)| keys[0].as_slice() <= &**p)
         {
             return Err(bad("invalid dictionary block order"));
         }
         if matches!(self.order, Order::Unified) {
-            self.check_unified_block(index, meta, &rows)?;
+            Self::check_unified_block(&b, &rows)?;
         }
         let size = block_heap_bytes(&rows);
         Ok((rows, size))
@@ -734,9 +993,8 @@ impl LazyIndex {
 
     /// Walks unified literal blocks without evicting cached query data.
     pub(super) fn for_each_literal_uncached(&self, f: &mut dyn FnMut(TermId, &triplelight_rdf::Literal) -> io::Result<()>) -> io::Result<()> {
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let first = self.entries.partition_point(|entry| kind_of(entry) < id_tag::LITERAL);
-        let end = self.entries.partition_point(|entry| kind_of(entry) <= id_tag::LITERAL);
+        let first = self.dir.partition_point(|last, _| key_kind(last) < id_tag::LITERAL)?;
+        let end = self.dir.partition_point(|last, _| key_kind(last) <= id_tag::LITERAL)?;
         for index in first..end {
             for (id, term) in self.read_block(index, None)?.0 {
                 let Term::Literal(literal) = term else { return Err(bad("non-literal in literal block")); };
@@ -750,23 +1008,21 @@ impl LazyIndex {
     /// equal to the directory's last text, and continuation of the previous block of the same kind. The strictly
     /// increasing text order inside a block is checked exhaustively by `check_text_order` (used by `verify`), not on
     /// every load, so the ID lookup path does not render each term back to text.
-    fn check_unified_block(&self, index: usize, meta: &Meta, rows: &[(TermId, Term)]) -> io::Result<()> {
+    fn check_unified_block(b: &Bounds<'_>, rows: &[(TermId, Term)]) -> io::Result<()> {
         let kind = id_kind(rows[0].0 .0);
         for (id, term) in rows {
             if id_kind(id.0) != kind || term_kind(term.as_ref()) != kind {
                 return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
             }
         }
-        if rows.last().map(|(_, t)| t.to_string().into_bytes()).as_deref() != Some(meta.last_text.as_slice()) {
+        if rows.last().map(|(_, t)| t.to_string().into_bytes()).as_deref() != Some(&*b.last_text) {
             return Err(bad("invalid dictionary block order"));
         }
-        if index > 0 {
-            let prev = &self.entries[index - 1];
-            if id_kind(u64::from_be_bytes(prev.last.as_slice().try_into().unwrap())) == kind
-                && rows[0].1.to_string().as_bytes() <= prev.last_text.as_slice()
-            {
-                return Err(bad("invalid dictionary block order"));
-            }
+        if let Some((prev, prev_text)) = &b.prev
+            && key_kind(prev) == kind
+            && rows[0].1.to_string().as_bytes() <= &**prev_text
+        {
+            return Err(bad("invalid dictionary block order"));
         }
         Ok(())
     }
@@ -778,13 +1034,8 @@ impl LazyIndex {
         }
         // Canonical text, which the read path does not re-check (`term_block_codec::decode`): every block, read
         // directly (not through the cache) and decoded with the full check.
-        for meta in &self.entries {
-            let mut bytes = vec![0; meta.length];
-            exact(&self.file, &mut bytes, meta.offset)?;
-            if Sha256::digest(&bytes).as_slice() != meta.hash {
-                return Err(bad("dictionary block checksum mismatch"));
-            }
-            self.format.decode(&bytes, true)?;
+        for index in 0..self.dir.len() {
+            self.format.decode(&self.read_verified(index, None)?, true)?;
         }
         let mut previous: Option<(u64, String)> = None;
         let mut count = 0u64;
@@ -813,7 +1064,7 @@ impl LazyIndex {
         &self,
         f: &mut dyn FnMut(TermId, &Term) -> io::Result<()>,
     ) -> io::Result<()> {
-        for index in 0..self.entries.len() {
+        for index in 0..self.dir.len() {
             let rows = self.block(index)?;
             for (id, term) in rows.iter() {
                 f(*id, term)?;
@@ -825,9 +1076,8 @@ impl LazyIndex {
     /// blocks are read.
     #[cfg(feature = "rdf-12")]
     pub(super) fn for_each_of_kind(&self, kind: u64, f: &mut dyn FnMut(TermId, &Term) -> io::Result<()>) -> io::Result<()> {
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let lo = self.entries.partition_point(|e| kind_of(e) < kind);
-        let hi = self.entries.partition_point(|e| kind_of(e) <= kind);
+        let lo = self.dir.partition_point(|last, _| key_kind(last) < kind)?;
+        let hi = self.dir.partition_point(|last, _| key_kind(last) <= kind)?;
         for index in lo..hi {
             for (id, term) in self.block(index)?.iter() {
                 f(*id, term)?;
@@ -836,8 +1086,8 @@ impl LazyIndex {
         Ok(())
     }
     pub(super) fn find(&self, key: &[u8]) -> io::Result<Option<(TermId, Term)>> {
-        let i = self.entries.partition_point(|e| e.last.as_slice() < key);
-        if i == self.entries.len() {
+        let i = self.dir.partition_point(|last, _| last < key)?;
+        if i == self.dir.len() {
             return Ok(None);
         }
         let rows = self.block(i)?;
@@ -847,6 +1097,14 @@ impl LazyIndex {
             .filter(|(id, t)| self.order.key(*id, t) == key)
             .cloned())
     }
+    /// Unified order: `(i, hi)` where `hi` ends `kind`'s run of blocks and `i` is its first block whose last text fails
+    /// `below` (`hi` for none). Inside a kind, block order is text order, so one search over the whole directory finds
+    /// `i`: blocks of a lower kind, then this kind's blocks whose last text is below, pass.
+    fn kind_search(&self, kind: u64, below: impl Fn(&[u8]) -> bool) -> io::Result<(usize, usize)> {
+        let hi = self.dir.partition_point(|last, _| key_kind(last) <= kind)?;
+        let i = self.dir.partition_point(|last, text| { let k = key_kind(last); k < kind || (k == kind && below(text)) })?;
+        Ok((i.min(hi), hi))
+    }
     /// Unified order only: look a term up by its N-Triples text. The first byte gives the kind, whose blocks are a
     /// contiguous run; inside it ID order is text order, so the per-block last text locates the one block to read.
     pub(super) fn find_term(&self, text: &[u8]) -> io::Result<Option<(TermId, Term)>> {
@@ -854,10 +1112,7 @@ impl LazyIndex {
             return Err(bad("wrong dictionary index"));
         }
         let Some(kind) = text_kind(text) else { return Ok(None) };
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let lo = self.entries.partition_point(|e| kind_of(e) < kind);
-        let hi = self.entries.partition_point(|e| kind_of(e) <= kind);
-        let i = lo + self.entries[lo..hi].partition_point(|e| e.last_text.as_slice() < text);
+        let (i, hi) = self.kind_search(kind, |t| t < text)?;
         if i == hi {
             return Ok(None);
         }
@@ -872,12 +1127,9 @@ impl LazyIndex {
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let lo = self.entries.partition_point(|e| kind_of(e) < kind);
-        let hi = self.entries.partition_point(|e| kind_of(e) <= kind);
         let below = |t: &[u8]| if strict { t <= text } else { t < text };
         // The first block of the kind whose last text qualifies holds the answer: every earlier block is below.
-        let i = lo + self.entries[lo..hi].partition_point(|e| below(e.last_text.as_slice()));
+        let (i, hi) = self.kind_search(kind, below)?;
         if i == hi {
             return Ok(None);
         }
@@ -897,10 +1149,8 @@ impl LazyIndex {
         let mut requests = Vec::with_capacity(ids.len());
         for (position, &id) in ids.iter().enumerate() {
             let key = id.0.to_be_bytes();
-            let block = self
-                .entries
-                .partition_point(|e| e.last.as_slice() < key.as_slice());
-            if block == self.entries.len() {
+            let block = self.dir.partition_point(|last, _| last < key.as_slice())?;
+            if block == self.dir.len() {
                 return Err(bad("unknown term ID"));
             }
             requests.push((block, position, id));
@@ -981,13 +1231,13 @@ impl LazyIndex {
         requests: &[(usize, usize, TermId)],
         f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
     ) -> io::Result<()> {
-        let meta = &self.entries[index];
+        let b = self.dir.bounds(index)?;
         let id_of = |key: &[u8]| -> io::Result<u64> {
             Ok(u64::from_be_bytes(key.try_into().map_err(|_| bad("invalid dictionary block order"))?))
         };
-        let last = id_of(&meta.last)?;
-        let before = index.checked_sub(1).map(|i| &self.entries[i]);
-        let before_last = before.map(|p| id_of(&p.last)).transpose()?;
+        let last = id_of(&b.last)?;
+        let before = b.prev.as_ref();
+        let before_last = before.map(|(p, _)| id_of(p)).transpose()?;
         let unified = matches!(self.order, Order::Unified);
         let (entries, lean) = self.format.entries(bytes)?;
         let (mut previous, mut kind, mut last_text_matches, mut next, mut missing) = (None::<u64>, None, false, 0, false);
@@ -1005,13 +1255,13 @@ impl LazyIndex {
                     return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
                 }
                 if first
-                    && let Some(prev) = before.filter(|p| id_of(&p.last).is_ok_and(|v| id_kind(v) == block_kind))
-                    && term.to_string().as_bytes() <= prev.last_text.as_slice()
+                    && let Some((_, prev_text)) = before.filter(|(p, _)| id_of(p).is_ok_and(|v| id_kind(v) == block_kind))
+                    && term.to_string().as_bytes() <= &**prev_text
                 {
                     return Err(bad("invalid dictionary block order"));
                 }
                 if id.0 == last {
-                    last_text_matches = term.to_string().as_bytes() == meta.last_text.as_slice();
+                    last_text_matches = term.to_string().as_bytes() == &*b.last_text;
                 }
             }
             while next < requests.len() && requests[next].2 .0 <= id.0 {
@@ -1040,13 +1290,13 @@ impl LazyIndex {
         requests: &[(usize, usize, TermId)],
         f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
     ) -> io::Result<()> {
-        let meta = &self.entries[index];
+        let b = self.dir.bounds(index)?;
         let id_of = |key: &[u8]| -> io::Result<u64> {
             Ok(u64::from_be_bytes(key.try_into().map_err(|_| bad("invalid dictionary block order"))?))
         };
-        let last = id_of(&meta.last)?;
-        let before = index.checked_sub(1).map(|i| &self.entries[i]);
-        let before_last = before.map(|p| id_of(&p.last)).transpose()?;
+        let last = id_of(&b.last)?;
+        let before = b.prev.as_ref();
+        let before_last = before.map(|(p, _)| id_of(p)).transpose()?;
         let (entries, lean) = self.format.entries(bytes)?;
         let (mut previous, mut kind, mut last_text_matches, mut next, mut missing) = (None::<u64>, None, false, 0, false);
         term_block_codec::walk(&entries, lean, &mut |id, text| {
@@ -1060,13 +1310,13 @@ impl LazyIndex {
                 return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
             }
             if first
-                && let Some(prev) = before.filter(|p| id_of(&p.last).is_ok_and(|v| id_kind(v) == block_kind))
-                && text.as_bytes() <= prev.last_text.as_slice()
+                && let Some((_, prev_text)) = before.filter(|(p, _)| id_of(p).is_ok_and(|v| id_kind(v) == block_kind))
+                && text.as_bytes() <= &**prev_text
             {
                 return Err(bad("invalid dictionary block order"));
             }
             if id.0 == last {
-                last_text_matches = text.as_bytes() == meta.last_text.as_slice();
+                last_text_matches = text.as_bytes() == &*b.last_text;
             }
             while next < requests.len() && requests[next].2 .0 <= id.0 {
                 if requests[next].2 == id {
@@ -1100,10 +1350,8 @@ impl LazyIndex {
             return Err(bad("wrong dictionary index"));
         }
         let key = id.0.to_be_bytes();
-        let i = self
-            .entries
-            .partition_point(|e| e.last.as_slice() < key.as_slice());
-        if i == self.entries.len() {
+        let i = self.dir.partition_point(|last, _| last < key.as_slice())?;
+        if i == self.dir.len() {
             return Err(bad("unknown term ID"));
         }
         // A sealed base takes the cache's admission decision before decoding, as `with_ids` does, and walks a refused
@@ -1842,8 +2090,8 @@ mod format_tests {
         std::fs::create_dir(&dir).unwrap();
         for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
             let (index, rows) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
-            assert!(index.entries.len() > 3, "several blocks");
-            for block in 0..index.entries.len() {
+            assert!(index.dir.len() > 3, "several blocks");
+            for block in 0..index.dir.len() {
                 let bytes = index.read_verified(block, None).unwrap();
                 let (decoded, _) = index.rows_of(block, &bytes).unwrap();
                 let requests: Vec<_> = decoded.iter().enumerate().map(|(p, (id, _))| (block, p, *id)).collect();
@@ -1877,7 +2125,7 @@ mod format_tests {
         std::fs::create_dir(&dir).unwrap();
         for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
             let (index, _) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
-            for block in 0..index.entries.len() {
+            for block in 0..index.dir.len() {
                 let bytes = index.read_verified(block, None).unwrap();
                 let (decoded, _) = index.rows_of(block, &bytes).unwrap();
                 let requests: Vec<_> = decoded.iter().enumerate().map(|(p, (id, _))| (block, p, *id)).collect();
@@ -1898,7 +2146,7 @@ mod format_tests {
                 let full = index.walk_block(block, cut, first, &mut |_, _| {}).map_err(|e| e.to_string());
                 let sealed = index.walk_sealed(block, cut, first, &mut |_, _| {}).map_err(|e| e.to_string());
                 assert!(full.is_err() && full == sealed, "{format:?} block {block}: {full:?} vs {sealed:?}");
-                if block + 1 < index.entries.len() {
+                if block + 1 < index.dir.len() {
                     let full = index.walk_block(block + 1, &bytes, first, &mut |_, _| {}).map_err(|e| e.to_string());
                     let sealed = index.walk_sealed(block + 1, &bytes, first, &mut |_, _| {}).map_err(|e| e.to_string());
                     assert!(full.is_err() && full == sealed, "{format:?} block {block}+1: {full:?} vs {sealed:?}");
