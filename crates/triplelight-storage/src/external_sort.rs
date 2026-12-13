@@ -8,37 +8,6 @@ use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
-/// Page-cache release for finished build scratch files (#176). A scratch run is written once and read again later by
-/// a merge; under a cgroup memory cap its dirty pages are charged to the build and have to be written back before the
-/// kernel can reclaim them, so the writer stalls inside the allocation path. Writing a finished file back and then
-/// dropping its pages keeps the cache charge at about one run. Linux only; elsewhere this does nothing.
-pub(crate) mod pagecache {
-    use std::{
-        fs::File,
-        sync::atomic::{AtomicU64, Ordering},
-    };
-    static RELEASED: AtomicU64 = AtomicU64::new(0);
-    /// Bytes of finished scratch files written back and dropped from the page cache so far (for the build trace).
-    pub(crate) fn released_bytes() -> u64 { RELEASED.load(Ordering::Relaxed) }
-    /// Writes `file` back and drops its cached pages. Advice only: a failure leaves the file as it was and is not counted.
-    pub(crate) fn release(file: &File) {
-        #[cfg(target_os = "linux")]
-        {
-            use std::os::fd::AsRawFd;
-            let Ok(len) = file.metadata().map(|m| m.len()) else { return };
-            let fd = file.as_raw_fd();
-            // SAFETY: `fd` is open for the duration of both calls; they take no pointers. A length of 0 means to the end of the file.
-            let written = unsafe {
-                libc::sync_file_range(fd, 0, 0, libc::SYNC_FILE_RANGE_WAIT_BEFORE | libc::SYNC_FILE_RANGE_WRITE | libc::SYNC_FILE_RANGE_WAIT_AFTER)
-            };
-            if written != 0 { return }
-            // SAFETY: as above.
-            if unsafe { libc::posix_fadvise(fd, 0, 0, libc::POSIX_FADV_DONTNEED) } == 0 { RELEASED.fetch_add(len, Ordering::Relaxed); }
-        }
-        #[cfg(not(target_os = "linux"))]
-        let _ = file;
-    }
-}
 const FAN_IN: usize = 32;
 const BUF: usize = 8192;
 static NONCE: AtomicU64 = AtomicU64::new(0);
@@ -153,7 +122,8 @@ impl ExternalSort {
         for record in &self.pending {
             write_record(&mut out, record)?;
         }
-        pagecache::release(&out.into_inner().map_err(|e| e.into_error())?);
+        out.flush()?;
+        drop(out);
         self.pending.clear();
         self.used = 0;
         self.runs.push(path);
@@ -177,7 +147,7 @@ impl ExternalSort {
     }
     /// Merge width: heads are sized for the largest record actually seen, never narrower than the construction-time
     /// width (which assumed `max_record`).
-    pub(super) fn merge_width(&self) -> usize {
+    fn merge_width(&self) -> usize {
         let per_head = self.observed_max.saturating_add(BUF + 128).max(1);
         (self.merge_budget / per_head).min(FAN_IN).max(self.fan_in)
     }
@@ -218,12 +188,6 @@ impl ExternalSort {
         }
         self.reduce_runs(1)?;
         Ok(self.runs[0].clone())
-    }
-    /// Ends the sort without merging: flushes `pending` and returns every sorted run. For a shard whose runs another
-    /// sorter will import and merge anyway, so the shard does not write its data through a merge of its own first.
-    pub(super) fn finish_runs(&mut self) -> io::Result<Vec<PathBuf>> {
-        self.flush()?;
-        Ok(self.runs.clone())
     }
     /// Like `finish`, but the last merge is not written out: the returned stream yields the sorted records straight
     /// from at most one merge width of runs. The stream borrows the sorter, so the scratch directory outlives it.
@@ -321,8 +285,7 @@ fn merge(paths: &[PathBuf], dest: &Path, max: usize) -> io::Result<()> {
             heap.push(Reverse((next, i)));
         }
     }
-    pagecache::release(&out.into_inner().map_err(|e| e.into_error())?);
-    Ok(())
+    out.flush()
 }
 
 #[cfg(test)]
@@ -444,38 +407,6 @@ mod tests {
         assert_eq!(other.observed_max(), 14 * 1024 * 1024);
     }
 
-    #[test]
-    fn unmerged_shard_runs_import_into_one_cascaded_merge() {
-        let parent = std::env::temp_dir();
-        let mut shards = Vec::new();
-        let mut runs = Vec::new();
-        let mut expected = Vec::new();
-        for shard in 0..3u32 {
-            let mut sort = ExternalSort::new(&parent, 20_000, 1000).unwrap();
-            sort.run_budget = 128;
-            for i in (0..600u32).rev() {
-                let record = ((i * 7 + shard) % 211).to_be_bytes().to_vec();
-                sort.push(record.clone()).unwrap();
-                expected.push(record);
-            }
-            let own = sort.finish_runs().unwrap();
-            assert!(own.len() > 1, "a shard hands over its runs unmerged");
-            runs.extend(own);
-            shards.push(sort);
-        }
-        let mut combined = ExternalSort::new(&parent, 20_000, 1000).unwrap();
-        let max = shards.iter().map(|s| s.observed_max()).max().unwrap();
-        combined.import_sorted(&runs, max).unwrap();
-        assert!(runs.len() > combined.merge_width(), "more runs than one merge can read: {}", runs.len());
-        let mut stream = combined.finish_stream().unwrap();
-        let streamed = drain(&mut stream);
-        expected.sort_unstable();
-        assert_eq!(streamed, expected, "a cascaded merge gives the same records as sorting them all");
-        let scratch = stream.sort.dir.clone();
-        stream.discard().unwrap();
-        assert_eq!(fs::read_dir(&scratch).unwrap().count(), 0);
-        drop(shards);
-    }
     #[test]
     fn truncated_and_oversized_records_fail() {
         assert!(read_record(&mut &[1u8, 0][..], 10).is_err());

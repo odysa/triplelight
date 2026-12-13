@@ -93,7 +93,8 @@ impl<const W: usize> FixedSort<W> {
         let path = self.path();
         let mut out = BufWriter::with_capacity(BUF, OpenOptions::new().write(true).create_new(true).open(&path)?);
         for record in &self.pending { out.write_all(record)? }
-        crate::external_sort::pagecache::release(&out.into_inner().map_err(|e| e.into_error())?);
+        out.flush()?;
+        drop(out);
         self.pending.clear();
         self.runs.push(path);
         Ok(())
@@ -150,8 +151,7 @@ fn merge<const W: usize>(paths: &[PathBuf], dest: &Path) -> io::Result<()> {
         out.write_all(&head)?;
         if read_fixed(&mut readers[i], &mut record)? { heap.push(Reverse((record, i))) }
     }
-    crate::external_sort::pagecache::release(&out.into_inner().map_err(|e| e.into_error())?);
-    Ok(())
+    out.flush()
 }
 
 #[cfg(test)]
