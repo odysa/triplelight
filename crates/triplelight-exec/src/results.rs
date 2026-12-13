@@ -308,9 +308,9 @@ fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &Solution
                 Some(t) => term_json(t, out),
                 None => {
                     let i = if ordered {
-                        while distinct[cursor] < id { cursor += 1; }
-                        debug_assert_eq!(distinct[cursor], id);
-                        cursor
+                        while cursor + 1 < distinct.len() && distinct[cursor] < id { cursor += 1; }
+                        if distinct[cursor] == id { cursor }
+                        else { distinct.binary_search(&id).expect("decoded above") }
                     } else {
                         distinct.binary_search(&id).expect("decoded above")
                     };
@@ -576,6 +576,24 @@ mod tests {
         assert!(unordered.find("http://example/3").unwrap() < unordered.find("http://example/1").unwrap());
         assert_eq!(ordered.matches("http://example/1").count(), 2);
         assert_eq!(unordered.matches("http://example/1").count(), 2);
+
+        let scratch_id = TermId(0xe000_0000_0000_0001);
+        sol.vars = vec![Variable::new_unchecked("x"), Variable::new_unchecked("y")];
+        sol.ids = vec![
+            TermId(1), TermId(2),
+            TermId(2), TermId(3),
+            UNBOUND, scratch_id,
+            TermId(3), TermId(3),
+        ];
+        sol.scratch.insert(scratch_id, NamedNode::new_unchecked("http://example/scratch").into());
+        let multi = serialize_ids_v(&sol, &Dict, false).unwrap();
+        assert_eq!(multi.matches("http://example/1").count(), 1);
+        assert_eq!(multi.matches("http://example/2").count(), 2);
+        assert_eq!(multi.matches("http://example/3").count(), 3);
+        assert_eq!(multi.matches("http://example/scratch").count(), 1);
+        assert!(multi.find("http://example/1").unwrap() < multi.find("http://example/2").unwrap());
+        assert!(multi.find("http://example/2").unwrap() < multi.find("http://example/3").unwrap());
+        assert!(multi.find("http://example/3").unwrap() < multi.find("http://example/scratch").unwrap());
     }
 
     fn iri(s: &str) -> Term { NamedNode::new_unchecked(s).into() }
