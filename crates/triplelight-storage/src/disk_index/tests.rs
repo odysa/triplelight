@@ -28,7 +28,8 @@ fn block_boundaries_cache_and_late_short_read() {
     drop(index);
     std::fs::write(&path, &bytes).unwrap();
     let index = DiskIndex::<3>::open(&path).unwrap();
-    let cut = index.blocks[2].offset as usize + index.block_len(2) / 2;
+    let (offset, len) = index.block_span(2).unwrap();
+    let cut = offset as usize + len / 2;
     std::fs::write(&path, &bytes[..cut]).unwrap();
     assert!(index.get(699).is_err());
     std::fs::remove_file(path).unwrap();
@@ -43,8 +44,10 @@ fn directory_bytes_count_one_entry_per_block() {
         write_index(&mut bytes, data.into_iter()).unwrap();
         std::fs::write(&path, &bytes).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
-        assert_eq!(index.blocks.len() as u64, rows.div_ceil(BLOCK_ROWS));
-        assert!(index.directory_bytes() >= index.blocks.len() * std::mem::size_of::<BlockMeta<3>>(), "{rows} rows");
+        assert_eq!(index.dir.len() as u64, rows.div_ceil(BLOCK_ROWS));
+        if matches!(index.dir, Directory::Flat(_)) {
+            assert!(index.directory_bytes() >= index.dir.len() * std::mem::size_of::<BlockMeta<3>>(), "{rows} rows");
+        }
     }
     std::fs::remove_file(path).unwrap();
 }
@@ -60,7 +63,7 @@ fn first_keys_match_a_scan_across_block_boundaries_and_check_corruption() {
     write_index(&mut bytes, rows.clone().into_iter()).unwrap();
     std::fs::write(&path, &bytes).unwrap();
     let index = DiskIndex::<3>::open(&path).unwrap();
-    assert!(index.blocks.len() > 64, "enough blocks to split across threads");
+    assert!(index.dir.len() > 64, "enough blocks to split across threads");
     let mut expected: Vec<TermId> = rows.iter().map(|r| r[0]).collect();
     expected.dedup();
     assert_eq!(index.first_keys().unwrap(), expected);
@@ -68,7 +71,7 @@ fn first_keys_match_a_scan_across_block_boundaries_and_check_corruption() {
     drop(index);
     let mut bad = bytes.clone();
     let index = DiskIndex::<3>::open(&path).unwrap();
-    let at = index.blocks[70].offset as usize + 3;
+    let at = index.block_span(70).unwrap().0 as usize + 3;
     bad[at] ^= 0xff;
     std::fs::write(&path, &bad).unwrap();
     assert!(index.first_keys().is_err());
@@ -85,7 +88,7 @@ fn uncached_stats_blocks_do_not_pollute_cache_and_check_corruption() {
     assert_eq!(index.block_slice_uncached(256, 512).unwrap(), rows[256..512]);
     assert_eq!(index.cache.used(), 0);
     let mut bad = bytes;
-    bad[index.blocks[1].offset as usize + 3] ^= 0xff;
+    bad[index.block_span(1).unwrap().0 as usize + 3] ^= 0xff;
     std::fs::write(&path, bad).unwrap();
     assert!(index.block_slice_uncached(256, 512).is_err());
     std::fs::remove_file(path).unwrap();
@@ -250,7 +253,7 @@ fn read_ahead_peeks_neither_touch_nor_promote_and_spans_are_contiguous() {
     let budget = SharedBlockBudget::new(64 * BlockCache::<3>::BLOCK_BYTES);
     let index = searchable_in_budget(&dir, "spo", 48, &budget, 0);
     budget.seal();
-    let n = index.blocks.len() as u64;
+    let n = index.dir.len() as u64;
     for b in 0..n - 1 {
         let (o, l) = index.block_span(b).unwrap();
         assert_eq!(o + l as u64, index.block_span(b + 1).unwrap().0, "block {b} ends where {} starts", b + 1);
@@ -351,7 +354,7 @@ fn seeks_on_encoded_blocks_match(format: Format, order: Option<crate::model::Per
     let plain = DiskIndex::<3>::open(&path).unwrap();
     assert!(enc.cache.encoded && !plain.cache.encoded);
     // One miss per block caches it encoded; a later lookup outside the memo is an E hit.
-    let blocks = enc.blocks.len() as u64;
+    let blocks = enc.dir.len() as u64;
     for b in 0..blocks { enc.block_shared(b).unwrap(); }
     // D on miss keeps the first blocks decoded until D's cap; pick one cached E only.
     let e = (0..blocks).find(|&b| enc.cache.cache_holds(b) && !enc.cache.holds_decoded(b)).expect("some block past D's cap");
@@ -428,7 +431,7 @@ fn clear_cache_invalidates_thread_memo() {
     let index = DiskIndex::<3>::open(&path).unwrap();
     assert!(index.get(300).is_ok());
     let mut bad = bytes.clone();
-    let pos = index.blocks[1].offset as usize + 3;
+    let pos = index.block_span(1).unwrap().0 as usize + 3;
     bad[pos] ^= 0xff;
     std::fs::write(&path, &bad).unwrap();
     assert!(index.get(300).is_ok(), "memoized/cached read before invalidation");
@@ -448,7 +451,7 @@ fn read_between_shard_clear_and_epoch_bump_leaves_no_usable_memo() {
     let index = DiskIndex::<3>::open(&path).unwrap();
     assert!(index.get(300).is_ok());
     let mut bad = bytes.clone();
-    bad[index.blocks[1].offset as usize + 3] ^= 0xff;
+    bad[index.block_span(1).unwrap().0 as usize + 3] ^= 0xff;
     std::fs::write(&path, &bad).unwrap();
     CLEAR_HOOK.with(|h| *h.borrow_mut() = Some(Box::new(|ix: &dyn std::any::Any| {
         let ix = ix.downcast_ref::<DiskIndex>().unwrap();
@@ -573,17 +576,17 @@ fn every_format_reads_the_same_rows_and_rejects_a_flipped_block_byte() {
         let path = std::env::temp_dir().join(format!("rdf-index-flip-{format:?}-{}", std::process::id()));
         std::fs::write(&path, &bytes).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
-        assert_eq!(index.blocks.len(), rows.len().div_ceil(BLOCK_ROWS as usize), "{format:?}");
+        assert_eq!(index.dir.len(), rows.len().div_ceil(BLOCK_ROWS as usize), "{format:?}");
         // The directory sits before the 32-byte footer: one entry per block, of this format's size.
-        let directory = bytes.len() - 32 - index.blocks.len() * entry;
+        let directory = bytes.len() - 32 - index.dir.len() * entry;
         assert_eq!(directory as u64, index.data_end, "{format:?} entry size");
         index.validate().unwrap();
         assert_eq!((0..index.len()).map(|i| index.get(i).unwrap()).collect::<Vec<_>>(), rows, "{format:?}");
         // Flip one byte in the middle of block 2's encoded bytes: reading that block fails, the others still read.
-        let (meta, len) = (index.blocks[2], index.block_len(2));
+        let (offset, len) = index.block_span(2).unwrap();
         drop(index);
         let mut bad = bytes.clone();
-        bad[(meta.offset as usize) + len / 2] ^= 0x10;
+        bad[(offset as usize) + len / 2] ^= 0x10;
         std::fs::write(&path, &bad).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
         let err = index.get(2 * BLOCK_ROWS).unwrap_err();
@@ -686,7 +689,7 @@ fn quad_index_matches_a_row_model_and_widths_do_not_mix() {
     assert!(DiskIndex::<4>::open(&path).is_err());
     // Block corruption is detected on read.
     let mut bad = bytes.clone();
-    bad[index.blocks[1].offset as usize + 5] ^= 0xff;
+    bad[index.block_span(1).unwrap().0 as usize + 5] ^= 0xff;
     std::fs::write(&path, &bad).unwrap();
     let corrupt = DiskIndex::<4>::open(&path).unwrap();
     assert!(corrupt.validate().is_err());
@@ -773,4 +776,130 @@ fn dropping_a_base_uncharges_its_block_caches() {
     drop(budget);
     assert_eq!(memory.total(), 0, "nothing stays charged once the base is gone");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+/// Opens `path` with a paged directory of `k` entries per leaf and a cache of `cap` leaves (0: the default), or flat
+/// for `k == 0`, whatever the environment says.
+fn open_paged(path: &Path, k: usize, cap: usize) -> DiskIndex<3> {
+    paged_directory_on_this_thread(Some((k, cap)));
+    let index = DiskIndex::<3>::open(path);
+    paged_directory_on_this_thread(None);
+    index.unwrap()
+}
+/// A paged directory (resident fences, leaves read on demand) answers every lookup as the flat one does, over a file
+/// of several 4-entry leaves with a partial last one, through a 2-leaf cache: single rows, spans, prefix ranges,
+/// first-column ranges, seeks, and cursors probing ahead, galloping and jumping back.
+#[test]
+fn a_paged_directory_answers_like_the_flat_one() {
+    let path = std::env::temp_dir().join(format!("rdf-paged-dir-{}", std::process::id()));
+    let mut rows: Vec<[TermId; 3]> = Vec::new();
+    for p in 1..=3u64 {
+        for s in 1..=900u64 {
+            for o in 0..(s * p) % 5 { rows.push([TermId(p), TermId(s * 2), TermId(o + 1)]) }
+        }
+    }
+    let mut bytes = Vec::new();
+    write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    let (flat, paged) = (open_paged(&path, 0, 0), open_paged(&path, 4, 2));
+    assert!(matches!(flat.dir, Directory::Flat(_)) && matches!(paged.dir, Directory::Paged(_)));
+    let n = flat.dir.len();
+    assert!(n > 5 * 4 && n % 4 != 0, "several leaves, the last one partial: {n} blocks");
+    assert_eq!(paged.dir.len(), n);
+    for b in 0..n as u64 + 2 { assert_eq!(paged.block_span(b), flat.block_span(b), "span {b}") }
+    assert_eq!(paged.block_span(u64::MAX), None);
+    let last = flat.len() - 1;
+    for i in (0..flat.len()).step_by(7).chain([0, 255, 256, 257, 4 * 256 - 1, 4 * 256, last]) {
+        assert_eq!(paged.get(i).unwrap(), flat.get(i).unwrap(), "row {i}");
+        assert_eq!(paged.get(i).unwrap(), rows[i as usize], "row {i}");
+    }
+    for p in 0..=4u64 {
+        for s in (0..1810u64).step_by(3) {
+            let (pid, sid) = (TermId(p), TermId(s));
+            for prefix in [vec![pid], vec![pid, sid], vec![pid, sid, TermId(1 + s % 4)]] {
+                assert_eq!(paged.range(&prefix).unwrap(), flat.range(&prefix).unwrap(), "range {prefix:?}");
+            }
+            assert_eq!(paged.seek_value(&[pid], sid).unwrap(), flat.seek_value(&[pid], sid).unwrap(), "seek {p} {s}");
+            let target = TermId(s % 6);
+            assert_eq!(paged.seek_value(&[pid, sid], target).unwrap(), flat.seek_value(&[pid, sid], target).unwrap(), "seek {p} {s} {target:?}");
+        }
+    }
+    for lo in 0..=4u64 {
+        for hi in 0..=4u64 {
+            assert_eq!(paged.range_between(TermId(lo), TermId(hi)).unwrap(), flat.range_between(TermId(lo), TermId(hi)).unwrap(), "{lo}..{hi}");
+        }
+    }
+    let (mut fc, mut pc) = (flat.cursor(), paged.cursor());
+    let mut state = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next = |m: u64| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (state >> 33) % m };
+    let (mut p, mut s) = (1u64, 0u64);
+    for round in 0..20_000 {
+        // The first quarter ascends only (the same block, or a gallop within or past a leaf); then jumps back too.
+        match next(100) {
+            0 if round > 5_000 => { p = 1 + next(3); s = next(1900) }
+            0..=4 => s += 50 + next(400),
+            _ => s += next(4),
+        }
+        if s > 1900 { p = p % 3 + 1; s = next(10) }
+        let (pid, sid) = (TermId(p), TermId(s));
+        for prefix in [vec![pid], vec![pid, sid], vec![pid, sid, TermId(1 + next(4))]] {
+            assert_eq!(pc.count(&prefix).unwrap(), fc.count(&prefix).unwrap(), "count {prefix:?}");
+        }
+        assert_eq!(pc.seek_value(&[pid], sid).unwrap(), fc.seek_value(&[pid], sid).unwrap(), "seek {p} {s}");
+        let target = TermId(next(6));
+        assert_eq!(pc.seek_value(&[pid, sid], target).unwrap(), fc.seek_value(&[pid, sid], target).unwrap(), "seek {p} {s} {target:?}");
+    }
+    assert_eq!(paged.first_keys().unwrap(), flat.first_keys().unwrap());
+    paged.validate().unwrap();
+    std::fs::remove_file(&path).unwrap();
+}
+/// A leaf is checked against the CRC-32C its fence took at open: a leaf changed on disk after open and read only then
+/// is an error, never a wrong block. (Before open, the footer catches the change.)
+#[test]
+fn a_paged_directory_rejects_a_leaf_changed_after_open() {
+    let path = std::env::temp_dir().join(format!("rdf-paged-leaf-crc-{}", std::process::id()));
+    let rows: Vec<[TermId; 3]> = (1..=40 * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+    let mut bytes = Vec::new();
+    write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    let index = open_paged(&path, 4, 0);
+    // Opening reads no leaf; this reads leaf 0 only (block 0's entry). Leaf 5 holds blocks 20-23.
+    assert_eq!(index.get(0).unwrap(), rows[0]);
+    let entry = 24 + 4 + 8;
+    let directory = bytes.len() - 32 - index.dir.len() * entry;
+    assert_eq!(directory as u64, index.data_end);
+    let mut bad = bytes.clone();
+    bad[directory + 21 * entry + 2] ^= 0x01; // block 21's last row
+    std::fs::write(&path, &bad).unwrap();
+    let err = index.get(21 * BLOCK_ROWS).unwrap_err();
+    assert!(err.to_string().contains("leaf checksum mismatch"), "{err}");
+    assert!(index.range(&[TermId(21 * BLOCK_ROWS + 7)]).is_err(), "a search through the leaf fails too");
+    assert_eq!(index.block_span(21), None, "read-ahead plans nothing there");
+    assert_eq!(index.get(1).unwrap(), rows[1], "block 0 still reads");
+    assert!(DiskIndex::<3>::open(&path).is_err(), "the footer refuses the changed directory at open");
+    std::fs::remove_file(&path).unwrap();
+}
+/// A paged directory keeps its fences and a bounded leaf cache resident: far below the flat directory of a many-leaf
+/// file, also after every block has been read. SHA-256 formats stay flat.
+#[test]
+fn a_paged_directory_keeps_far_less_resident() {
+    let path = std::env::temp_dir().join(format!("rdf-paged-bytes-{}", std::process::id()));
+    let rows: Vec<[TermId; 3]> = (1..=200 * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+    let mut bytes = Vec::new();
+    write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    let (flat, paged) = (open_paged(&path, 0, 0), open_paged(&path, 16, 2));
+    let full = flat.directory_bytes();
+    assert!(full >= 200 * std::mem::size_of::<BlockMeta<3>>());
+    let fences = paged.directory_bytes();
+    assert!(fences * 10 < full, "fences only: {fences} of {full}");
+    paged.validate().unwrap();
+    for i in (0..paged.len()).step_by(97) { assert_eq!(paged.get(i).unwrap(), rows[i as usize]) }
+    let after = paged.directory_bytes();
+    assert!(after > fences && after <= fences + 2 * leaf_bytes::<3>(16), "two leaves cached at most: {after}");
+    assert!(after * 3 < full, "{after} of {full}");
+    let mut sha = Vec::new();
+    write_index_format(&mut sha, rows.len() as u64, rows.iter().copied().map(Ok), Format::ShaRotated, None).unwrap();
+    std::fs::write(&path, &sha).unwrap();
+    assert!(matches!(open_paged(&path, 16, 2).dir, Directory::Flat(_)));
+    std::fs::remove_file(&path).unwrap();
 }
