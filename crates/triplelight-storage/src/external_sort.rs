@@ -147,7 +147,7 @@ impl ExternalSort {
     }
     /// Merge width: heads are sized for the largest record actually seen, never narrower than the construction-time
     /// width (which assumed `max_record`).
-    fn merge_width(&self) -> usize {
+    pub(super) fn merge_width(&self) -> usize {
         let per_head = self.observed_max.saturating_add(BUF + 128).max(1);
         (self.merge_budget / per_head).min(FAN_IN).max(self.fan_in)
     }
