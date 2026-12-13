@@ -35,10 +35,16 @@ fn main() -> io::Result<()> {
         let start = Instant::now();
         let old = DiskIndex::<3>::open(src.join(name))?;
         let n = old.len();
-        let rows = (0..n).step_by(STEP as usize).flat_map(|s| match old.block_slice_uncached(s, (s + STEP).min(n)) {
-            Ok(rows) => rows.into_iter().map(Ok).collect::<Vec<_>>(),
-            Err(e) => vec![Err(e)],
-        });
+        // `block_slice_uncached` returns at most one block, so advance by what it returned.
+        let mut at = 0u64;
+        let rows = std::iter::from_fn(|| {
+            if at >= n { return None }
+            Some(match old.block_slice_uncached(at, (at + STEP).min(n)) {
+                Ok(rows) if !rows.is_empty() => { at += rows.len() as u64; rows.into_iter().map(Ok).collect::<Vec<_>>() }
+                Ok(_) => { at = n; vec![Err(io::Error::new(ErrorKind::InvalidData, "empty block slice"))] }
+                Err(e) => { at = n; vec![Err(e)] }
+            })
+        }).flatten();
         let mut out = BufWriter::new(File::create(dst.join(name))?);
         write_index_stream(&mut out, n, rows)?;
         out.flush()?;
