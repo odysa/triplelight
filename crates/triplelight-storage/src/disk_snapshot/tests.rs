@@ -1276,6 +1276,42 @@ fn roundtrip_prefix_seek_and_checksum() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// #236: leapfrog joins over a disk base, whose probes resume across seeks (same block, gallop, or a full search when
+/// a seek goes backward or switches prefix), answer exactly as over the in-memory source, whose probes are stateless.
+/// Every order holds thousands of rows (many 256-row blocks), and the cyclic patterns walk each pattern's index at
+/// several trie depths, so all three search branches run: the row, count and grouped-count leapfrog paths.
+#[test]
+fn leapfrog_over_a_disk_base_answers_like_memory() {
+    let e = NamedNode::new("urn:e").unwrap();
+    let f = NamedNode::new("urn:f").unwrap();
+    let node = |i: usize| NamedNode::new(format!("urn:n{i}")).unwrap();
+    let mut triples = Vec::new();
+    for i in 0..150usize {
+        for j in 0..150usize {
+            if i != j && (i * 7 + j * 13) % 5 == 0 { triples.push(Triple::new(node(i), e.clone(), node(j))) }
+            if i != j && (i * 3 + j * 11) % 7 == 0 { triples.push(Triple::new(node(i), f.clone(), node(j))) }
+        }
+    }
+    assert!(triples.len() > 4 * 256 * 3, "several blocks per order");
+    let source = MemorySnapshot::from_triples(triples);
+    let dir = std::env::temp_dir().join(format!("rdf-leapfrog-disk-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    DiskSnapshot::create(&dir, &source).unwrap();
+    let disk = DiskSnapshot::open(&dir).unwrap();
+    for query in [
+        "SELECT ?a ?b ?c WHERE { ?a <urn:e> ?b . ?b <urn:e> ?c . ?c <urn:e> ?a } ORDER BY ?a ?b ?c",
+        "SELECT ?a ?b ?c WHERE { ?a <urn:e> ?b . ?b <urn:f> ?c . ?a <urn:f> ?c } ORDER BY ?a ?b ?c",
+        "SELECT (COUNT(*) AS ?n) WHERE { ?a <urn:e> ?b . ?b <urn:e> ?c . ?c <urn:f> ?a }",
+        "SELECT ?a (COUNT(*) AS ?n) WHERE { ?a <urn:f> ?b . ?b <urn:e> ?c . ?c <urn:e> ?a } GROUP BY ?a ORDER BY ?a",
+    ] {
+        let memory = crate::exec::query(&source, query).unwrap();
+        let persisted = crate::exec::query(&disk, query).unwrap();
+        assert_eq!(crate::exec::results::serialize(&memory), crate::exec::results::serialize(&persisted), "{query}");
+    }
+    drop(disk);
+    fs::remove_dir_all(dir).unwrap();
+}
+
 /// A disk base keeps its wide tables beside it: the first `with_tables` builds and writes `tables.v1`, the next
 /// reads it, and a read-only one writes nothing.
 #[test]
