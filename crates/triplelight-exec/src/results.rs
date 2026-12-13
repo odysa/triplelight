@@ -93,7 +93,7 @@ fn term_ref_json(t: TermRef<'_>, out: &mut String) {
 }
 
 /// Shared JSON framing for decoded rows and borrowed dictionary fragments.
-/// Each chunk keeps its leading comma; the combined body drops only the first.
+/// The first row omits its leading comma; every later row includes one.
 struct SolutionsWriter {
     names: Vec<String>,
 }
@@ -107,8 +107,8 @@ impl SolutionsWriter {
         Self { names }
     }
 
-    fn row<T>(&self, row: impl IntoIterator<Item = Option<T>>, out: &mut String, mut term: impl FnMut(T, &mut String)) {
-        out.push_str(",{");
+    fn row<T>(&self, row: impl IntoIterator<Item = Option<T>>, out: &mut String, leading_comma: bool, mut term: impl FnMut(T, &mut String)) {
+        out.push_str(if leading_comma { ",{" } else { "{" });
         let mut first = true;
         for (name, value) in self.names.iter().zip(row) {
             let Some(value) = value else { continue };
@@ -162,7 +162,7 @@ pub fn serialize(r: &QueryResult) -> (&'static str, String) {
             let _ = append_chunks(rows, 4096, &mut out, |chunk| -> Result<String, std::convert::Infallible> {
                 let mut out = String::with_capacity(chunk.len() * 96);
                 for row in chunk {
-                    writer.row(row.iter().map(Option::as_ref), &mut out, term_json);
+                    writer.row(row.iter().map(Option::as_ref), &mut out, true, term_json);
                 }
                 Ok(out)
             });
@@ -258,11 +258,10 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         let window = chunk * rayon::current_num_threads().max(1) * 4;
         let writer = &self.writer;
         let end = (self.next_item + window).min(sol.ids.len());
-        let mut strings: Vec<String> = sol.ids[self.next_item..end].par_chunks(chunk)
-            .map(|c| rows_json(sol, writer, dict, c, w)).collect::<Result<_, _>>()?;
-        if self.first_rows {
-            if let Some(first) = strings.first_mut() { first.remove(0); }
-        }
+        let skip_first = self.first_rows;
+        let strings: Vec<String> = sol.ids[self.next_item..end].par_chunks(chunk)
+            .enumerate().map(|(i, c)| rows_json(sol, writer, dict, c, w, skip_first && i == 0))
+            .collect::<Result<_, _>>()?;
         self.first_rows = false;
         self.pending = strings.into();
         self.next_item = end;
@@ -270,8 +269,8 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
     }
 }
 
-/// The JSON rows of one chunk of ids (each row starts with a comma).
-fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &SolutionsWriter, dict: &D, chunk: &[TermId], w: usize) -> Result<String, crate::storage::StorageError> {
+/// The JSON rows of one chunk of ids. Only the first chunk can omit its first leading comma.
+fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &SolutionsWriter, dict: &D, chunk: &[TermId], w: usize, skip_first_comma: bool) -> Result<String, crate::storage::StorageError> {
     // Decode every distinct stored ID of this chunk with one batched dictionary call (one cache access per
     // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
     // order; an error discards the whole chunk.
@@ -287,8 +286,8 @@ fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &Solution
         span[i] = (start as u32, arena.len() as u32);
     })?;
     let mut out = String::with_capacity(chunk.len() / w * 96);
-    for row in chunk.chunks_exact(w) {
-        writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), &mut out, |id, out| {
+    for (row_index, row) in chunk.chunks_exact(w).enumerate() {
+        writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), &mut out, !(skip_first_comma && row_index == 0), |id, out| {
             match sol.scratch.get(&id) {
                 Some(t) => term_json(t, out),
                 None => { let (a, b) = span[distinct.binary_search(&id).expect("decoded above")]; out.push_str(&arena[a as usize..b as usize]) }
