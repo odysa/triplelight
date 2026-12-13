@@ -8,6 +8,37 @@ use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
+/// Page-cache release for finished build scratch files (#176). A scratch run is written once and read again later by
+/// a merge; under a cgroup memory cap its dirty pages are charged to the build and have to be written back before the
+/// kernel can reclaim them, so the writer stalls inside the allocation path. Writing a finished file back and then
+/// dropping its pages keeps the cache charge at about one run. Linux only; elsewhere this does nothing.
+pub(crate) mod pagecache {
+    use std::{
+        fs::File,
+        sync::atomic::{AtomicU64, Ordering},
+    };
+    static RELEASED: AtomicU64 = AtomicU64::new(0);
+    /// Bytes of finished scratch files written back and dropped from the page cache so far (for the build trace).
+    pub(crate) fn released_bytes() -> u64 { RELEASED.load(Ordering::Relaxed) }
+    /// Writes `file` back and drops its cached pages. Advice only: a failure leaves the file as it was and is not counted.
+    pub(crate) fn release(file: &File) {
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::fd::AsRawFd;
+            let Ok(len) = file.metadata().map(|m| m.len()) else { return };
+            let fd = file.as_raw_fd();
+            // SAFETY: `fd` is open for the duration of both calls; they take no pointers. A length of 0 means to the end of the file.
+            let written = unsafe {
+                libc::sync_file_range(fd, 0, 0, libc::SYNC_FILE_RANGE_WAIT_BEFORE | libc::SYNC_FILE_RANGE_WRITE | libc::SYNC_FILE_RANGE_WAIT_AFTER)
+            };
+            if written != 0 { return }
+            // SAFETY: as above.
+            if unsafe { libc::posix_fadvise(fd, 0, 0, libc::POSIX_FADV_DONTNEED) } == 0 { RELEASED.fetch_add(len, Ordering::Relaxed); }
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = file;
+    }
+}
 const FAN_IN: usize = 32;
 const BUF: usize = 8192;
 static NONCE: AtomicU64 = AtomicU64::new(0);
@@ -122,8 +153,7 @@ impl ExternalSort {
         for record in &self.pending {
             write_record(&mut out, record)?;
         }
-        out.flush()?;
-        drop(out);
+        pagecache::release(&out.into_inner().map_err(|e| e.into_error())?);
         self.pending.clear();
         self.used = 0;
         self.runs.push(path);
@@ -291,7 +321,8 @@ fn merge(paths: &[PathBuf], dest: &Path, max: usize) -> io::Result<()> {
             heap.push(Reverse((next, i)));
         }
     }
-    out.flush()
+    pagecache::release(&out.into_inner().map_err(|e| e.into_error())?);
+    Ok(())
 }
 
 #[cfg(test)]

@@ -591,6 +591,7 @@ impl Builder {
         drop(manifest);
         File::open(dir)?.sync_all()?;
         trace("finish: manifest published");
+        if std::env::var_os("TRIPLELIGHT_BUILD_TRACE").is_some() { eprintln!("[build-trace] page cache released: {} scratch bytes written back and dropped", crate::external_sort::pagecache::released_bytes()); }
         File::open(
             dir.parent()
                 .filter(|p| !p.as_os_str().is_empty())
