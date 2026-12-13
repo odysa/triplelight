@@ -1569,6 +1569,56 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
 }
 
 
+/// #243: with every byte the limit has left taken by an operator and nothing cached, index misses read within the
+/// thread's index slot through the real probe entry (three cursors on one thread), answer exactly as an unpressured
+/// base does, and never pass the limit.
+#[test]
+fn a_full_pool_reads_within_the_headroom_and_answers_exactly() {
+    use crate::memory_manager::{MemoryManager, Policy, Pool};
+    use crate::model::TermId;
+    use triplelight_core::storage::Probe;
+    let dir = std::env::temp_dir().join(format!("rdf-full-pool-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let triples: Vec<Triple> = (0..20_000).map(|i| Triple::new(iri(&format!("s{}", i % 3000)), iri(&format!("p{}", i % 7)), iri(&format!("o{}", i % 1500)))).collect();
+    let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+    crate::external_build::from_dataset_keeping(&dir.join("b"), &src, REQUIRED_ORDERS).unwrap();
+    let reference = DiskSnapshot::open_with_memory(dir.join("b"), MemoryManager::new(1 << 30)).unwrap();
+    let rows: Vec<[TermId; 3]> = reference.scan(Perm::Spo, &[]).flat_map(|b| {
+        let b = b.unwrap();
+        (0..b.len()).map(|i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]).collect::<Vec<_>>()
+    }).collect();
+    let counts = |snap: &DiskSnapshot, peak: &mut usize, memory: Option<&MemoryManager>| -> Vec<u64> {
+        let (mut spo, mut pso, mut osp) = (snap.probe(Perm::Spo), snap.probe(Perm::Pso), snap.probe(Perm::Osp));
+        let mut out = Vec::new();
+        for r in rows.iter().step_by(11) {
+            out.push(spo.count(&[r[0]]).unwrap());
+            out.push(pso.count(&[r[1], r[0]]).unwrap());
+            out.push(osp.count(&[r[2]]).unwrap());
+            if let Some(m) = memory { *peak = (*peak).max(m.total()); }
+        }
+        out
+    };
+    let want = counts(&reference, &mut 0, None);
+    drop(reference);
+    let memory = MemoryManager::with_policy(64 << 20, Policy::IndexRecallOff, 0);
+    let snap = DiskSnapshot::open_with_memory(dir.join("b"), std::sync::Arc::clone(&memory)).unwrap();
+    // The baseline after open: the open's own context probe used the dictionary slot; only query-time uses count.
+    let before = snap.block_budget.0.headroom_uses().0;
+    let squeeze = memory.reserve(Pool::Operator, memory.free()).unwrap();
+    assert_eq!(memory.free(), 0, "every byte the limit has left is taken");
+    let mut peak = 0;
+    let got = counts(&snap, &mut peak, Some(&memory));
+    assert_eq!(got, want, "answers match the unpressured base");
+    assert!(snap.block_budget.0.headroom_uses().0 > before, "query-time misses read within the index slot");
+    assert!(peak <= memory.limit(), "peak {peak} within the limit {}", memory.limit());
+    assert_eq!(crate::disk_index::SLOT_REFUSALS.load(std::sync::atomic::Ordering::Relaxed), 0, "no read needed a second slot");
+    drop((squeeze, snap));
+    assert_eq!(memory.total(), 0);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// #243: a compressed literal block whose term is far larger than a thread's I/O headroom slot is read under a
 /// reservation, not the slot, and comes back intact; small blocks and the I/O headroom stay inside the limit.
 #[test]

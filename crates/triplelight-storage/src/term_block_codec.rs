@@ -350,12 +350,20 @@ pub(super) fn probe_hold() -> usize { 3 * PROBE_BYTES + decompressor_bytes() }
 pub(super) fn check_decompressor() -> io::Result<()> {
     static CHECKED: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
     CHECKED.get_or_init(|| {
-        let len = PROBE_BYTES;
-        let mut sample: Vec<u8> = (0..len).map(|i| (i as u32).wrapping_mul(2654435761).to_le_bytes()[3]).collect();
-        sample[..len / 2].fill(b'x'); // half compressible, half not
-        let packed = zstd::bulk::compress(&sample, ZSTD_LEVEL).map_err(|e| e.to_string())?;
+        // A frame built here, not by the compressor (whose context would sit outside the probe's hold): a single-
+        // segment zstd frame declaring PROBE_BYTES, an RLE block of half that and a raw block of the rest.
+        let half = PROBE_BYTES / 2;
+        let mut sample = vec![b'x'; half];
+        sample.extend((0..PROBE_BYTES - half).map(|i| (i as u32).wrapping_mul(2654435761).to_le_bytes()[3]));
         let mut block = vec![ZSTD];
-        block.extend_from_slice(&packed);
+        block.extend_from_slice(&0xFD2F_B528u32.to_le_bytes());
+        block.push(0b0110_0000); // Frame_Content_Size in 2 bytes (value - 256), Single_Segment, no checksum or dictionary
+        block.extend_from_slice(&((PROBE_BYTES - 256) as u16).to_le_bytes());
+        let header = |size: usize, kind: u32, last: bool| ((size as u32) << 3 | kind << 1 | u32::from(last)).to_le_bytes();
+        block.extend_from_slice(&header(half, 1, false)[..3]); // RLE
+        block.push(b'x');
+        block.extend_from_slice(&header(PROBE_BYTES - half, 0, true)[..3]); // raw, last
+        block.extend_from_slice(&sample[half..]);
         let out = untag(&block).map_err(|e| e.to_string())?;
         if out.as_ref() != sample.as_slice() { return Err("zstd static context probe decoded different bytes".into()) }
         Ok(())
