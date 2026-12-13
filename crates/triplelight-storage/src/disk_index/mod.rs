@@ -850,6 +850,16 @@ pub enum BlockRef<const N: usize> {
 }
 /// Rows `BlockRef::bound_near` counts straight through before galloping on a forward step (#236).
 const SCAN: usize = 16;
+/// `x < key`, or `x <= key` when `upper`, in lexicographic column order, computed with bitwise operations over every
+/// column instead of the short-circuit compare of `<` on arrays (#236): the column that decides varies from row to row
+/// in a leapfrog's search, so each short-circuit is a branch the processor mispredicts about half the time.
+#[inline(always)]
+fn row_before<const N: usize>(x: &[TermId; N], key: &[TermId; N], upper: bool) -> bool {
+    // From the last column back, `acc` is "x's columns c.. come before key's" (all equal: `upper`).
+    let mut acc = upper;
+    for c in (0..N).rev() { acc = (x[c].0 < key[c].0) | ((x[c] == key[c]) & acc) }
+    acc
+}
 impl<const N: usize> BlockRef<N> {
     /// The first row `>= key` (`> key` when `upper`), as a block-relative position: `partition_point` on decoded
     /// rows, a binary search on the encoded bytes otherwise (rows are unique, so at most one equals `key`).
@@ -869,7 +879,7 @@ impl<const N: usize> BlockRef<N> {
     /// eight three-column compares) by one to three. Encoded blocks keep their in-place search.
     fn bound_near(&self, key: &[TermId; N], upper: bool, from: Option<usize>) -> usize {
         let BlockRef::Rows(r) = self else { return self.bound(key, upper) };
-        let before = |x: &[TermId; N]| x < key || (upper && x == key);
+        let before = |x: &[TermId; N]| row_before(x, key, upper);
         let Some(s) = from.filter(|&s| s < r.len()) else {
             let at = r.partition_point(before);
             inblock_trace(INBLOCK_FRESH, at as u64);

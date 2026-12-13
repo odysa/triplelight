@@ -1002,3 +1002,20 @@ fn bound_near_from_any_row_equals_a_full_search() {
         }
     }
 }
+/// #236: the bitwise row compare `row_before` equals `<` (and `<=` for `upper`) on arrays for every ordering of every
+/// column, at widths 3 and 4.
+#[test]
+fn row_before_equals_the_array_compare() {
+    let vals = [TermId(0), TermId(1), TermId(2), TermId(u64::MAX)];
+    for a in 0..64usize {
+        for b in 0..64usize {
+            let x3 = [vals[a & 3], vals[(a >> 2) & 3], vals[(a >> 4) & 3]];
+            let k3 = [vals[b & 3], vals[(b >> 2) & 3], vals[(b >> 4) & 3]];
+            for upper in [false, true] {
+                assert_eq!(row_before(&x3, &k3, upper), x3 < k3 || (upper && x3 == k3), "{x3:?} {k3:?} {upper}");
+                let (x4, k4) = ([x3[0], x3[1], x3[2], vals[a % 3]], [k3[0], k3[1], k3[2], vals[b % 3]]);
+                assert_eq!(row_before(&x4, &k4, upper), x4 < k4 || (upper && x4 == k4), "{x4:?} {k4:?} {upper}");
+            }
+        }
+    }
+}
