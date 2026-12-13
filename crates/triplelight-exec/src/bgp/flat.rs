@@ -196,7 +196,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
-            bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, &mut post, &mut *fold)
+            bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, self.fold_stream_first, &mut post, &mut *fold)
         });
         true
     }

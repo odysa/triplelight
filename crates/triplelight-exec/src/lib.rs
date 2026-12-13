@@ -168,6 +168,9 @@ pub struct Options<'a> {
     /// kept wherever the answer could see it. Never set in production.
     #[doc(hidden)]
     pub fold_reverse_morsels: bool,
+    /// A folded BGP reads its first step's index range in morsels instead of materializing it whole (#175, L6 step B);
+    /// answer-preserving, on by default; `--ablate=stream0` turns it off for the A/B switch.
+    pub fold_stream_first: bool,
     /// Test hook: plan BGPs from this estimated work instead of `MIN_OPTIMIZER_WORK`, so a small test store can
     /// reach planner-dependent paths (the folded GROUP BY). Never set in production.
     #[doc(hidden)]
@@ -213,7 +216,7 @@ pub struct Options<'a> {
     /// The working-memory budget of this query (`MemoryBudget`); `None` is unbounded.
     pub memory_budget: Option<&'a MemoryBudget>,
 }
-impl Default for Options<'_> { fn default() -> Self { Options { range_count_provider: None, stats: None, wcoj: true, raw_ids: false, general_group: false, fold_reverse_morsels: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
+impl Default for Options<'_> { fn default() -> Self { Options { range_count_provider: None, stats: None, wcoj: true, raw_ids: false, general_group: false, fold_reverse_morsels: false, fold_stream_first: true, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
 
 /// The entailment regime of a query's graph matching.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -409,6 +412,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     general_group: bool,
     /// `Options::fold_reverse_morsels`.
     fold_reverse_morsels: bool,
+    /// `Options::fold_stream_first`.
+    fold_stream_first: bool,
     /// `Options::plan_min_work`.
     plan_min_work: Option<f64>,
     /// `Options::count_pushdown`.
@@ -504,6 +509,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             wcoj: opts.wcoj,
             general_group: opts.general_group,
             fold_reverse_morsels: opts.fold_reverse_morsels,
+            fold_stream_first: opts.fold_stream_first,
             plan_min_work: opts.plan_min_work,
             count_pushdown: opts.count_pushdown,
             range_pushdown: opts.range_pushdown,

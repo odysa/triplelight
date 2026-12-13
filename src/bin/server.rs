@@ -695,7 +695,7 @@ pub(crate) fn run(cmd: &str, args: &[String]) {
 }
 
 /// Benchmark ablations, all off by default and answer-preserving:
-/// `--ablate=wcoj,count,fast-group,range,charpairs,sortprobe,csrpaths` disables the leapfrog triejoin, the exact
+/// `--ablate=wcoj,count,fast-group,range,charpairs,sortprobe,stream0,csrpaths` disables the leapfrog triejoin, the exact
 /// index-count aggregates, the ID hash-aggregation fast path, the range-filter pushdown, the planner's
 /// characteristic-pair join estimates, sort-then-probe and the CSR adjacency for single-predicate path closures. (`--no-stats` turns
 /// off the cost-based planner.) Unknown names are refused so a typo cannot silently measure the default.
@@ -710,12 +710,13 @@ fn ablations(args: &[String]) -> Options<'static> {
             "range" => opts.range_pushdown = false,
             "charpairs" => opts.char_pairs = false,
             "sortprobe" => opts.sorted_probe = false,
+            "stream0" => opts.fold_stream_first = false,
             "csrpaths" => opts.csr_paths = false,
-            other => { eprintln!("unknown --ablate name {other:?} (expected wcoj, count, fast-group, range, charpairs, sortprobe, csrpaths)"); std::process::exit(2) }
+            other => { eprintln!("unknown --ablate name {other:?} (expected wcoj, count, fast-group, range, charpairs, sortprobe, stream0, csrpaths)"); std::process::exit(2) }
         }
     }
     if args.iter().any(|a| a.starts_with("--ablate=")) {
-        eprintln!("ablations: wcoj={} count_pushdown={} fast_group={} range_pushdown={} char_pairs={} sorted_probe={} csr_paths={}", opts.wcoj, opts.count_pushdown, !opts.general_group, opts.range_pushdown, opts.char_pairs, opts.sorted_probe, opts.csr_paths);
+        eprintln!("ablations: wcoj={} count_pushdown={} fast_group={} range_pushdown={} char_pairs={} sorted_probe={} fold_stream_first={} csr_paths={}", opts.wcoj, opts.count_pushdown, !opts.general_group, opts.range_pushdown, opts.char_pairs, opts.sorted_probe, opts.fold_stream_first, opts.csr_paths);
     }
     opts
 }
