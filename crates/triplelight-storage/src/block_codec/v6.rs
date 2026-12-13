@@ -121,8 +121,8 @@ fn unpack_fast(w: usize, src: &[u8], from: usize, out: &mut [u64]) {
 }
 
 /// SIMD unpack for `unpack_fast` (#236): a lane per row reads the 8 little-endian bytes at `bit / 8` (a gather),
-/// shifts right by `bit % 8` and masks to `w` bits, exactly as the scalar loop. `TRIPLELIGHT_SIMD=off` (read once)
-/// disables it, for A/B runs.
+/// shifts right by `bit % 8` and masks to `w` bits, exactly as the scalar loop. Opt-in with `TRIPLELIGHT_SIMD=on`
+/// (read once): on n2 (Cascade Lake) the gather was no faster than the width-specialised scalar loop.
 #[cfg(target_arch = "x86_64")]
 mod x86 {
     use std::arch::x86_64::*;
@@ -133,7 +133,7 @@ mod x86 {
     fn level() -> Level {
         static LEVEL: OnceLock<Level> = OnceLock::new();
         *LEVEL.get_or_init(|| {
-            if std::env::var("TRIPLELIGHT_SIMD").as_deref() == Ok("off") { Level::Off }
+            if std::env::var("TRIPLELIGHT_SIMD").as_deref() != Ok("on") { Level::Off }
             else if is_x86_feature_detected!("avx512f") { Level::Avx512 }
             else if is_x86_feature_detected!("avx2") { Level::Avx2 }
             else { Level::Off }
@@ -204,13 +204,23 @@ mod x86 {
             for w in 1..=57usize {
                 for from in [0usize, 1, 3, 7, 13] {
                     let rows = ((src.len() - 8) * 8 / w).saturating_sub(from).min(300);
-                    let mut got = vec![0u64; rows];
-                    let done = super::unpack(w, &src, from, &mut got);
-                    for (k, g) in got[..done].iter().enumerate() {
+                    // Both kernels directly (the dispatcher is opt-in), on the CPUs that have them.
+                    let mut kernels: Vec<(&str, Vec<u64>, usize)> = Vec::new();
+                    if is_x86_feature_detected!("avx2") {
+                        let mut got = vec![0u64; rows];
+                        let done = unsafe { super::avx2(w, &src, from, &mut got) };
+                        kernels.push(("avx2", got, done));
+                    }
+                    if is_x86_feature_detected!("avx512f") {
+                        let mut got = vec![0u64; rows];
+                        let done = unsafe { super::avx512(w, &src, from, &mut got) };
+                        kernels.push(("avx512", got, done));
+                    }
+                    for (name, got, done) in &kernels { for (k, g) in got[..*done].iter().enumerate() {
                         let bit = (from + k) * w;
                         let word = u64::from_le_bytes(src[bit / 8..bit / 8 + 8].try_into().unwrap());
-                        assert_eq!(*g, (word >> (bit % 8)) & (u64::MAX >> (64 - w)), "w={w} from={from} k={k}");
-                    }
+                        assert_eq!(*g, (word >> (bit % 8)) & (u64::MAX >> (64 - w)), "{name} w={w} from={from} k={k}");
+                    } }
                 }
             }
         }
