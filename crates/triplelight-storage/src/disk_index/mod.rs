@@ -477,7 +477,7 @@ where
 pub struct BlockMeta<const N: usize> {
     last: [TermId; N],
     /// CRC-32C of the block (`RDFIDX05`/`RDFQIX03` and later); zero for SHA-256 formats, whose digests are kept in
-    /// `DiskIndex::sha` so the resident entry stays 40 bytes for N = 3 (#162).
+    /// `DiskIndex::sha` (or a paged directory's leaves) so the resident entry stays 40 bytes for N = 3 (#162).
     crc: [u8; 4],
     /// Where the block starts; it ends where the next block starts (blocks are contiguous), or at `data_end`.
     offset: u64,
@@ -487,7 +487,7 @@ const _: () = assert!(std::mem::size_of::<BlockMeta<3>>() == 40);
 /// Directory entries per leaf of a paged directory: 10 KB of entries for triples, read with one `pread`.
 const LEAF_ENTRIES: usize = 256;
 /// Entries per leaf when directories are paged, or `None` to keep them flat: `TRIPLELIGHT_DIRECTORY_PAGED=1` (read
-/// once) pages the directory of CRC-32C files; tests override it per thread (`paged_directory_on_this_thread`).
+/// once) pages the directory of compressed files; tests override it per thread (`paged_directory_on_this_thread`).
 fn paged_leaf_entries() -> Option<usize> {
     #[cfg(test)]
     if let Some((k, _)) = PAGED_ON_THIS_THREAD.with(|c| c.get()) { return (k > 0).then_some(k) }
@@ -505,8 +505,8 @@ fn leaf_cache_capacity(leaf: usize) -> usize {
 }
 #[cfg(test)]
 thread_local! {
-    /// Tests: `Some((k, cap))` pages the directory of every CRC-32C index this thread opens, `k` entries per leaf and
-    /// a cache of `cap` leaves (0: the default); `k == 0` keeps it flat whatever the environment says. `None`
+    /// Tests: `Some((k, cap))` pages the directory of every compressed index this thread opens, `k` entries per leaf
+    /// and a cache of `cap` leaves (0: the default); `k == 0` keeps it flat whatever the environment says. `None`
     /// follows the environment.
     static PAGED_ON_THIS_THREAD: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
 }
@@ -523,11 +523,19 @@ fn leaf_trace(kind: usize, n: u64) { if cache_trace_enabled() { LEAF_TRACE[kind]
 pub fn take_leaf_trace() -> [u64; 3] { LEAF_TRACE.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
 #[doc(hidden)]
 pub const LEAF_MEMO_SLOTS: usize = 4;
-/// (index instance, leaf, its entries). Leaves are immutable for an instance and `clear_cache` leaves them alone (they
-/// were verified against the open-time fences, not the block cache), so no epoch. Up to `LEAF_MEMO_SLOTS` leaves per
-/// thread (10 KB each for triples) stay pinned outside `directory_bytes` until the slot is reused.
+/// (index instance, leaf, its entries and digests). Leaves are immutable for an instance and `clear_cache` leaves them
+/// alone (they were verified against the open-time fences, not the block cache), so no epoch. Up to `LEAF_MEMO_SLOTS`
+/// leaves per thread (10 KB each for triples, 18 KB with SHA-256 digests) stay pinned outside `directory_bytes` until
+/// the slot is reused.
 #[doc(hidden)]
-pub type LeafMemo<const N: usize> = Option<(u64, usize, Arc<[BlockMeta<N>]>)>;
+pub type LeafMemo<const N: usize> = Option<(u64, usize, Arc<Leaf<N>>)>;
+/// One leaf of a paged directory: its entries and, for SHA-256 formats, their blocks' digests (empty for CRC-32C
+/// formats, whose CRC sits in `BlockMeta`). Public only because `LeafMemo` is.
+#[doc(hidden)]
+pub struct Leaf<const N: usize> {
+    metas: Box<[BlockMeta<N>]>,
+    sha: Box<[[u8; 32]]>,
+}
 thread_local! {
     static LEAF_MEMO: std::cell::RefCell<[LeafMemo<3>; LEAF_MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; LEAF_MEMO_SLOTS]) };
     static LEAF_MEMO_QUAD: std::cell::RefCell<[LeafMemo<4>; LEAF_MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; LEAF_MEMO_SLOTS]) };
@@ -554,6 +562,8 @@ struct Paged<const N: usize> {
     /// Where the directory starts, which is also where the block data ends.
     data_end: u64,
     entry_size: usize,
+    /// SHA-256 format: entries carry a 32-byte digest (kept in the leaf) where CRC-32C formats carry 4 bytes.
+    sha: bool,
     file: Arc<File>,
     /// The index's instance, which keys the thread leaf memo.
     instance: u64,
@@ -564,12 +574,15 @@ struct Paged<const N: usize> {
 /// Leaves read so far, under CLOCK. Not charged to a `SharedBlockBudget` yet (a later step); `directory_bytes`
 /// reports it.
 struct LeafCache<const N: usize> {
-    entries: HashMap<usize, (Arc<[BlockMeta<N>]>, bool)>,
+    entries: HashMap<usize, (Arc<Leaf<N>>, bool)>,
     clock: VecDeque<usize>,
     bytes: usize,
 }
-/// Bytes a cached leaf of `n` entries counts in `directory_bytes`: its entries, the map slot and the `Arc` header.
-fn leaf_bytes<const N: usize>(n: usize) -> usize { n * std::mem::size_of::<BlockMeta<N>>() + 64 }
+/// Bytes a cached leaf of `n` entries counts in `directory_bytes`: its entries (and digests for `sha`), the map slot
+/// and the `Arc` header.
+fn leaf_bytes<const N: usize>(n: usize, sha: bool) -> usize {
+    n * (std::mem::size_of::<BlockMeta<N>>() + if sha { 32 } else { 0 }) + 64
+}
 impl<const N: usize> Directory<N>
 where
     Width<N>: SupportedWidth<N>,
@@ -591,7 +604,7 @@ where
             Directory::Flat(blocks) => blocks.capacity() * std::mem::size_of::<BlockMeta<N>>(),
             // The leaf cache at its full capacity, not what it holds now: a base charges this once at open (Resident
             // pool) and gives the same amount back on drop, so the figure must not move while leaves come and go.
-            Directory::Paged(p) => p.fences.len() * std::mem::size_of::<Fence<N>>() + p.capacity * leaf_bytes::<N>(p.leaf_entries),
+            Directory::Paged(p) => p.fences.len() * std::mem::size_of::<Fence<N>>() + p.capacity * leaf_bytes::<N>(p.leaf_entries, p.sha),
         }
     }
 }
@@ -599,8 +612,8 @@ impl<const N: usize> Paged<N>
 where
     Width<N>: SupportedWidth<N>,
 {
-    /// Fences over the directory `raw` that open has just verified and parsed into `entries`.
-    fn new(raw: &[u8], entries: &[BlockMeta<N>], leaf_entries: usize, entry_size: usize, data_end: u64, file: Arc<File>, instance: u64) -> Self {
+    /// Fences over the directory `raw` that open has just verified and parsed into `entries` (`sha`: a SHA-256 format).
+    fn new(raw: &[u8], entries: &[BlockMeta<N>], leaf_entries: usize, entry_size: usize, sha: bool, data_end: u64, file: Arc<File>, instance: u64) -> Self {
         let leaf_entries = leaf_entries.max(1);
         let fences = entries.chunks(leaf_entries).zip(raw.chunks(leaf_entries * entry_size)).map(|(leaf, bytes)| Fence {
             last: leaf[leaf.len() - 1].last,
@@ -614,21 +627,22 @@ where
             leaf_entries,
             data_end,
             entry_size,
+            sha,
             file,
             instance,
             leaves: std::sync::Mutex::new(LeafCache { entries: HashMap::new(), clock: VecDeque::new(), bytes: 0 }),
             // Never more leaves than the file has: the capacity is what open charges (`resident_bytes`).
-            capacity: leaf_cache_capacity(leaf_bytes::<N>(leaf_entries)).min(fence_count).max(1),
+            capacity: leaf_cache_capacity(leaf_bytes::<N>(leaf_entries, sha)).min(fence_count).max(1),
         }
     }
-    /// `f` over leaf `l`'s entries: from this thread's memo without touching the leaf's shared count (an `Arc` clone
-    /// per lookup would contend across threads on a hot leaf, as #349 suspected for blocks), else from the cache or
-    /// the file, then memoized.
-    fn with_leaf<R>(&self, l: usize, f: impl FnOnce(&[BlockMeta<N>]) -> R) -> io::Result<R> {
+    /// `f` over leaf `l`'s entries and digests: from this thread's memo without touching the leaf's shared count (an
+    /// `Arc` clone per lookup would contend across threads on a hot leaf, as #349 suspected for blocks), else from the
+    /// cache or the file, then memoized.
+    fn with_leaf<R>(&self, l: usize, f: impl FnOnce(&Leaf<N>) -> R) -> io::Result<R> {
         let memo = <Width<N> as SupportedWidth<N>>::leaf_memo();
         let mut f = Some(f);
         let hit = memo.with(|m| {
-            m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == l).map(|e| (f.take().unwrap())(&e.2[..]))
+            m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == l).map(|e| (f.take().unwrap())(&*e.2))
         });
         if let Some(out) = hit { return Ok(out) }
         let leaf = self.leaf_shared(l)?;
@@ -637,11 +651,11 @@ where
             let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); LEAF_MEMO_SLOTS - 1 });
             m[slot] = Some((self.instance, l, Arc::clone(&leaf)));
         });
-        Ok((f.take().unwrap())(&leaf[..]))
+        Ok((f.take().unwrap())(&*leaf))
     }
     /// Leaf `l` from the cache, or read on a miss (outside the lock; concurrent misses may each read it, the first
     /// insert wins).
-    fn leaf_shared(&self, l: usize) -> io::Result<Arc<[BlockMeta<N>]>> {
+    fn leaf_shared(&self, l: usize) -> io::Result<Arc<Leaf<N>>> {
         if let Some((leaf, referenced)) = self.leaves.lock().map_err(|_| poisoned())?.entries.get_mut(&l) {
             *referenced = true;
             leaf_trace(LEAF_HITS, 1);
@@ -656,16 +670,16 @@ where
             let Some(old) = cache.clock.pop_front() else { break };
             let Some((_, referenced)) = cache.entries.get_mut(&old) else { continue };
             if std::mem::take(referenced) { cache.clock.push_back(old); continue }
-            if let Some((gone, _)) = cache.entries.remove(&old) { cache.bytes -= leaf_bytes::<N>(gone.len()) }
+            if let Some((gone, _)) = cache.entries.remove(&old) { cache.bytes -= leaf_bytes::<N>(gone.metas.len(), self.sha) }
         }
-        cache.bytes += leaf_bytes::<N>(leaf.len());
+        cache.bytes += leaf_bytes::<N>(leaf.metas.len(), self.sha);
         cache.entries.insert(l, (Arc::clone(&leaf), true));
         cache.clock.push_back(l);
         Ok(leaf)
     }
     /// Reads leaf `l` from the file, checks it against its fence's CRC-32C, and rebuilds its entries' offsets from the
     /// fence's first offset and the entries' lengths (the checks open made on the whole directory, cheaply again).
-    fn read_leaf(&self, l: usize) -> io::Result<Arc<[BlockMeta<N>]>> {
+    fn read_leaf(&self, l: usize) -> io::Result<Arc<Leaf<N>>> {
         let fence = self.fences.get(l).ok_or_else(|| invalid("missing block directory leaf"))?;
         let first = l * self.leaf_entries;
         let n = (self.blocks - first).min(self.leaf_entries);
@@ -675,36 +689,41 @@ where
         if super::block_codec::crc32c::crc32c(&raw) != fence.crc {
             return Err(invalid("index directory leaf checksum mismatch"));
         }
-        // Paged directories are CRC-32C formats only: last row, 4-byte CRC, 8-byte length.
-        let w = row_bytes(N) as usize;
+        // Last row, the block checksum (4-byte CRC-32C, or a 32-byte SHA-256 kept beside the entries), 8-byte length.
+        let (w, sum_len) = (row_bytes(N) as usize, if self.sha { 32 } else { 4 });
         let (mut offset, mut prev) = (fence.first_offset, l.checked_sub(1).map(|p| self.fences[p].last));
         let mut entries = Vec::with_capacity(n);
+        let mut sha: Vec<[u8; 32]> = Vec::with_capacity(if self.sha { n } else { 0 });
         for item in raw.chunks_exact(self.entry_size) {
             let last = decode_row::<N>(&item[..w]);
             if prev.is_some_and(|p| p >= last) { return Err(invalid("invalid block directory leaf")) }
-            entries.push(BlockMeta { last, crc: item[w..w + 4].try_into().unwrap(), offset });
-            let len = u64::from_le_bytes(item[w + 4..w + 12].try_into().unwrap());
+            let mut crc = [0u8; 4];
+            if self.sha { sha.push(item[w..w + 32].try_into().unwrap()) } else { crc.copy_from_slice(&item[w..w + 4]) }
+            entries.push(BlockMeta { last, crc, offset });
+            let len = u64::from_le_bytes(item[w + sum_len..w + sum_len + 8].try_into().unwrap());
             offset = offset.checked_add(len).ok_or_else(|| invalid("invalid block directory leaf"))?;
             prev = Some(last);
         }
         let end = self.fences.get(l + 1).map_or(self.data_end, |f| f.first_offset);
         if offset != end || prev != Some(fence.last) { return Err(invalid("invalid block directory leaf")) }
-        Ok(entries.into())
+        Ok(Arc::new(Leaf { metas: entries.into_boxed_slice(), sha: sha.into_boxed_slice() }))
     }
-    /// Block `i`'s entry and byte length (to the next block's start, the next leaf's, or the end of the data).
-    fn entry_len(&self, i: usize) -> io::Result<(BlockMeta<N>, usize)> {
+    /// Block `i`'s entry, byte length (to the next block's start, the next leaf's, or the end of the data) and, for a
+    /// SHA-256 format, digest: one leaf access.
+    fn entry_len(&self, i: usize) -> io::Result<(BlockMeta<N>, usize, Option<[u8; 32]>)> {
         if i >= self.blocks { return Err(invalid("missing block directory entry")) }
         let (l, j) = (i / self.leaf_entries, i % self.leaf_entries);
         let next_leaf = self.fences.get(l + 1).map_or(self.data_end, |f| f.first_offset);
         self.with_leaf(l, |leaf| {
-            let end = leaf.get(j + 1).map_or(next_leaf, |b| b.offset);
-            (leaf[j], (end - leaf[j].offset) as usize)
+            let (metas, meta) = (&leaf.metas, leaf.metas[j]);
+            let end = metas.get(j + 1).map_or(next_leaf, |b| b.offset);
+            (meta, (end - meta.offset) as usize, leaf.sha.get(j).copied())
         })
     }
     fn prev_last(&self, i: usize) -> io::Result<[TermId; N]> {
         let (l, j) = (i / self.leaf_entries, i % self.leaf_entries);
         if j == 0 { return Ok(self.fences[l - 1].last) }
-        self.with_leaf(l, |leaf| leaf[j - 1].last)
+        self.with_leaf(l, |leaf| leaf.metas[j - 1].last)
     }
     fn partition_point(&self, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<usize> {
         let l = self.fences.partition_point(|f| before(&f.last));
@@ -713,7 +732,7 @@ where
     /// The answer of a search whose first leaf with a last row failing `before` is `l`: a search of that leaf.
     fn within(&self, l: usize, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<usize> {
         if l == self.fences.len() { return Ok(self.blocks) }
-        self.with_leaf(l, |leaf| l * self.leaf_entries + leaf.partition_point(|m| before(&m.last)))
+        self.with_leaf(l, |leaf| l * self.leaf_entries + leaf.metas.partition_point(|m| before(&m.last)))
     }
     /// `DiskIndex::block_for`'s search from hinted block `b`, with the same three cases: the hinted block, a gallop
     /// forward within its leaf (or, when the answer lies past that leaf, a search of the later fences), a full search
@@ -724,6 +743,7 @@ where
             let (l, j) = (b / self.leaf_entries, b % self.leaf_entries);
             let prev_fence = l.checked_sub(1).map(|p| self.fences[p].last);
             let found = self.with_leaf(l, |leaf| {
+                let leaf = &leaf.metas[..];
                 if !before(&leaf[j].last) {
                     let prev_past = if j > 0 { before(&leaf[j - 1].last) } else { prev_fence.is_none_or(|p| before(&p)) };
                     if !prev_past { return Found::Full }
@@ -888,7 +908,8 @@ pub struct DiskIndex<const N: usize = 3> {
     identity: [u8; 32],
     /// The block directory, flat or paged (`Directory`).
     dir: Directory<N>,
-    /// SHA-256 formats only: each block's digest (empty for CRC formats, whose 4-byte CRC sits in `BlockMeta`).
+    /// SHA-256 formats with a flat directory only: each block's digest (empty for CRC formats, whose 4-byte CRC sits
+    /// in `BlockMeta`, and for a paged directory, whose leaves carry them).
     sha: Vec<[u8; 32]>,
     /// Where the block data ends (the directory's start): the last block's end.
     data_end: u64,
@@ -1454,16 +1475,17 @@ where
         }
         let instance = NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed);
         let file = Arc::new(file);
-        // Paged: fences over the directory just verified, then the entries and raw bytes are dropped. CRC-32C formats
-        // only; SHA-256 formats keep every digest resident in `sha` anyway, so they stay flat.
+        // Paged: fences over the directory just verified, then the entries, digests and raw bytes are dropped (a
+        // SHA-256 format's digests are read back with their leaf). Compressed formats only.
         // Paged only where it charges less than the flat directory: a small file's fences plus a leaf cache at
         // capacity can exceed its whole directory.
-        let dir = match paged_leaf_entries().filter(|_| compressed && crc) {
+        let flat_bytes = entries.len() * std::mem::size_of::<BlockMeta<N>>() + sha.len() * 32;
+        let (dir, sha) = match paged_leaf_entries().filter(|_| compressed) {
             Some(k) => {
-                let paged = Directory::Paged(Paged::new(&raw, &entries, k, entry_size as usize, offset, Arc::clone(&file), instance));
-                if paged.resident_bytes() < entries.len() * std::mem::size_of::<BlockMeta<N>>() { paged } else { Directory::Flat(entries) }
+                let paged = Directory::Paged(Paged::new(&raw, &entries, k, entry_size as usize, !crc, offset, Arc::clone(&file), instance));
+                if paged.resident_bytes() < flat_bytes { (paged, Vec::new()) } else { (Directory::Flat(entries), sha) }
             }
-            None => Directory::Flat(entries),
+            None => (Directory::Flat(entries), sha),
         };
         Ok(Self {
             instance,
@@ -1502,21 +1524,21 @@ where
         self.epoch.fetch_add(1, Ordering::AcqRel);
         Ok(())
     }
-    /// Block `id`'s directory entry and byte length: to the next block's start, or to the end of the data for the
-    /// last block. A paged directory may read the leaf holding it.
-    fn block_entry(&self, id: usize) -> io::Result<(BlockMeta<N>, usize)> {
+    /// Block `id`'s directory entry, byte length (to the next block's start, or to the end of the data for the last
+    /// block) and, for a SHA-256 format, digest. A paged directory may read the leaf holding it.
+    fn block_entry(&self, id: usize) -> io::Result<(BlockMeta<N>, usize, Option<[u8; 32]>)> {
         match &self.dir {
             Directory::Flat(blocks) => {
                 let meta = *blocks.get(id).ok_or_else(|| invalid("missing block directory entry"))?;
                 let end = blocks.get(id + 1).map_or(self.data_end, |b| b.offset);
-                Ok((meta, (end - meta.offset) as usize))
+                Ok((meta, (end - meta.offset) as usize, self.sha.get(id).copied()))
             }
             Directory::Paged(paged) => paged.entry_len(id),
         }
     }
     /// Bytes this index keeps resident outside the block cache budget: its block directory, one `BlockMeta` per block
-    /// (#162 memory breakdown, #177), or for a paged directory its fences and cached leaves. Nothing in the cache
-    /// budget counts them.
+    /// and SHA-256 digest (#162 memory breakdown, #177), or for a paged directory its fences and cached leaves (digests
+    /// included). Nothing in the cache budget counts them.
     pub fn directory_bytes(&self) -> usize {
         self.dir.resident_bytes() + self.sha.capacity() * 32
     }
@@ -1633,28 +1655,29 @@ where
             return Err(invalid("block out of range"));
         }
         let n = (self.rows - start).min(BLOCK_ROWS) as usize;
-        let (meta, len) = self.block_entry(id as usize)?;
+        let (meta, len, sha) = self.block_entry(id as usize)?;
         if let Some(bytes) = prefetched
-            && let Ok((rows, layout)) = self.decode_block_bytes(id, n, &meta, len, bytes)
+            && let Ok((rows, layout)) = self.decode_block_bytes(id, n, &meta, len, sha, bytes)
         {
             let encoded = layout.filter(|_| keep).map(|layout| Encoded { bytes: bytes.into(), layout });
             return Ok((rows, encoded));
         }
         let mut bytes = vec![0; len];
         read_exact_at_traced(&self.file, &mut bytes, meta.offset, self.trace_slot)?;
-        let (rows, layout) = self.decode_block_bytes(id, n, &meta, len, &bytes)?;
+        let (rows, layout) = self.decode_block_bytes(id, n, &meta, len, sha, &bytes)?;
         let encoded = layout.filter(|_| keep).map(|layout| Encoded { bytes: bytes.into_boxed_slice(), layout });
         Ok((rows, encoded))
     }
 
-    /// Verify and decode an exact directory span (`len` bytes) from demand or read-ahead.
+    /// Verify and decode an exact directory span (`len` bytes) from demand or read-ahead. `sha`: the block's digest
+    /// (SHA-256 formats).
     fn decode_block_bytes(
-        &self, id: u64, n: usize, meta: &BlockMeta<N>, len: usize, bytes: &[u8],
+        &self, id: u64, n: usize, meta: &BlockMeta<N>, len: usize, sha: Option<[u8; 32]>, bytes: &[u8],
     ) -> io::Result<(Vec<[TermId; N]>, Option<super::block_codec::v6::Layout<N>>)> {
         if bytes.len() != len {
             return Err(invalid("index block length mismatch"));
         }
-        let intact = if self.crc { super::block_codec::crc32c::crc32c(bytes).to_le_bytes() == meta.crc } else { Sha256::digest(bytes).as_slice() == self.sha[id as usize] };
+        let intact = if self.crc { super::block_codec::crc32c::crc32c(bytes).to_le_bytes() == meta.crc } else { sha.is_some_and(|d| Sha256::digest(bytes).as_slice() == d) };
         if !intact {
             return Err(invalid("index block checksum mismatch"));
         }
@@ -1819,7 +1842,7 @@ where
     /// fails to read gives `None` too, which only plans no read-ahead: the block's demand read reports the error.
     pub fn block_span(&self, block: u64) -> Option<(u64, usize)> {
         let id = usize::try_from(block).ok()?;
-        self.block_entry(id).ok().map(|(b, len)| (b.offset, len))
+        self.block_entry(id).ok().map(|(b, len, _)| (b.offset, len))
     }
     /// Read-ahead planning (#187): whether block `block` is in the shared cache, in either tier. A peek: unlike a
     /// read, it marks nothing referenced and promotes nothing. (A thread's own block memo is not consulted.)
