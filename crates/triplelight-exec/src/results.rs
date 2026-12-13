@@ -212,9 +212,9 @@ pub fn serialize_ids_to<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: 
     Ok(())
 }
 
-/// SPARQL JSON for id solutions, pulled one piece at a time: the head, then one parallel window of rows per call, then the
+/// SPARQL JSON for id solutions, pulled one piece at a time: the head, then formatted chunks from one parallel window, then the
 /// closing braces. `S` is `&IdSolutions` or an owned `IdSolutions`, so a response body can own its rows and be read lazily
-/// (peak memory is two windows, the one being returned and the next one formatted meanwhile, and the first piece is available before the later rows are decoded). The pieces concatenate to
+/// (peak memory is one bounded window, and the first piece is available before later rows are decoded). The pieces concatenate to
 /// exactly `serialize_ids_v`. After an `Err` the stream is unusable: the output so far is a truncated body.
 pub struct IdsJsonStream<S> {
     sol: S,
@@ -223,9 +223,9 @@ pub struct IdsJsonStream<S> {
     next_item: usize,
     first_rows: bool,
     finished: bool,
-    /// The next window, formatted on the pool while the previous piece was being joined (its chunk strings and end), or the
-    /// error that formatting it hit, returned on the call after the piece that was already complete.
-    ahead: Option<Result<(Vec<String>, usize), crate::storage::StorageError>>,
+    /// Formatted chunks in the current bounded window. Returning them directly avoids copying every byte
+    /// into a second window string before the HTTP reader consumes it.
+    pending: std::collections::VecDeque<String>,
 }
 
 impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
@@ -235,7 +235,7 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         let version12 = store_has_rdf12 || rows.scratch.values().any(is_rdf12);
         let mut head = String::new();
         let writer = SolutionsWriter::start(&rows.vars, version12, &mut head);
-        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false, ahead: None }
+        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false, pending: std::collections::VecDeque::new() }
     }
 
     /// The next piece of the body, or `None` once the closing braces have been returned.
@@ -243,6 +243,7 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         use rayon::prelude::*;
         if let Some(head) = self.head.take() { return Ok(Some(head)) }
         if self.finished { return Ok(None) }
+        if let Some(piece) = self.pending.pop_front() { return Ok(Some(piece)) }
         let sol: &IdSolutions = self.sol.borrow();
         let w = sol.width();
         if w == 0 {
@@ -256,26 +257,16 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         let chunk = w * 4096;
         let window = chunk * rayon::current_num_threads().max(1) * 4;
         let writer = &self.writer;
-        let format = |from: usize| -> Result<(Vec<String>, usize), crate::storage::StorageError> {
-            let end = (from + window).min(sol.ids.len());
-            let strings = sol.ids[from..end].par_chunks(chunk).map(|c| rows_json(sol, writer, dict, c, w)).collect::<Result<_, _>>()?;
-            Ok((strings, end))
-        };
-        // This window was formatted ahead during the previous call, or (on the first rows call) is formatted now.
-        let (strings, end) = match self.ahead.take() { Some(ready) => ready?, None => format(self.next_item)? };
-        // Joining this window's chunks is serial, so the next window is formatted on the pool meanwhile (#105: the pool
-        // otherwise sat idle through every join). Two windows are alive at once, not one.
-        let first_rows = self.first_rows;
-        let join = || {
-            let mut piece = String::with_capacity(strings.iter().map(String::len).sum());
-            for (i, s) in strings.iter().enumerate() { piece.push_str(if first_rows && i == 0 { s.strip_prefix(',').unwrap_or(s) } else { s }) }
-            piece
-        };
-        let (piece, ahead) = if end < sol.ids.len() { let (p, a) = rayon::join(join, || format(end)); (p, Some(a)) } else { (join(), None) };
+        let end = (self.next_item + window).min(sol.ids.len());
+        let mut strings: Vec<String> = sol.ids[self.next_item..end].par_chunks(chunk)
+            .map(|c| rows_json(sol, writer, dict, c, w)).collect::<Result<_, _>>()?;
+        if self.first_rows {
+            if let Some(first) = strings.first_mut() { first.remove(0); }
+        }
         self.first_rows = false;
-        self.ahead = ahead;
+        self.pending = strings.into();
         self.next_item = end;
-        Ok(Some(piece))
+        Ok(self.pending.pop_front())
     }
 }
 
