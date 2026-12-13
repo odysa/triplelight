@@ -963,13 +963,13 @@ fn a_paged_directory_keeps_far_less_resident() {
     let (flat, paged) = (open_paged(&path, 0, 0), open_paged(&path, 16, 2));
     let full = flat.directory_bytes();
     assert!(full >= 200 * std::mem::size_of::<BlockMeta<3>>());
-    let fences = paged.directory_bytes();
-    assert!(fences * 10 < full, "fences only: {fences} of {full}");
+    let resident = paged.directory_bytes();
+    assert!(resident * 3 < full, "fences + a two-leaf cache: {resident} of {full}");
+    assert!(resident >= 2 * leaf_bytes::<3>(16), "the leaf cache counts at its capacity: {resident}");
     paged.validate().unwrap();
     for i in (0..paged.len()).step_by(97) { assert_eq!(paged.get(i).unwrap(), rows[i as usize]) }
-    let after = paged.directory_bytes();
-    assert!(after > fences && after <= fences + 2 * leaf_bytes::<3>(16), "two leaves cached at most: {after}");
-    assert!(after * 3 < full, "{after} of {full}");
+    // Charged once at open and returned on drop, so it must not move as leaves are read and evicted.
+    assert_eq!(paged.directory_bytes(), resident);
     let mut sha = Vec::new();
     write_index_format(&mut sha, rows.len() as u64, rows.iter().copied().map(Ok), Format::ShaRotated, None).unwrap();
     std::fs::write(&path, &sha).unwrap();

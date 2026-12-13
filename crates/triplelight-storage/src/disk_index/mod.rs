@@ -599,7 +599,9 @@ where
     fn resident_bytes(&self) -> usize {
         match self {
             Directory::Flat(blocks) => blocks.capacity() * std::mem::size_of::<BlockMeta<N>>(),
-            Directory::Paged(p) => p.fences.len() * std::mem::size_of::<Fence<N>>() + p.leaves.lock().unwrap_or_else(|e| e.into_inner()).bytes,
+            // The leaf cache at its full capacity, not what it holds now: a base charges this once at open (Resident
+            // pool) and gives the same amount back on drop, so the figure must not move while leaves come and go.
+            Directory::Paged(p) => p.fences.len() * std::mem::size_of::<Fence<N>>() + p.capacity * leaf_bytes::<N>(p.leaf_entries),
         }
     }
 }
@@ -614,7 +616,8 @@ where
             last: leaf[leaf.len() - 1].last,
             first_offset: leaf[0].offset,
             crc: super::block_codec::crc32c::crc32c(bytes),
-        }).collect();
+        }).collect::<Box<[Fence<N>]>>();
+        let fence_count = fences.len();
         Paged {
             fences,
             blocks: entries.len(),
@@ -624,7 +627,8 @@ where
             file,
             instance,
             leaves: std::sync::Mutex::new(LeafCache { entries: HashMap::new(), clock: VecDeque::new(), bytes: 0 }),
-            capacity: leaf_cache_capacity(leaf_bytes::<N>(leaf_entries)),
+            // Never more leaves than the file has: the capacity is what open charges (`resident_bytes`).
+            capacity: leaf_cache_capacity(leaf_bytes::<N>(leaf_entries)).min(fence_count).max(1),
         }
     }
     /// `f` over leaf `l`'s entries: from this thread's memo without touching the leaf's shared count (an `Arc` clone
