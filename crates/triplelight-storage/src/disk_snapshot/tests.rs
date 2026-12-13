@@ -1501,6 +1501,17 @@ fn a_sealed_base_opens_only_with_its_own_seal() {
     assert_ne!(fs::read(dir.join("a/dictionary.seal")).unwrap(), fs::read(dir.join("b/dictionary.seal")).unwrap(), "seals bind the base");
     let base = DiskSnapshot::open(dir.join("a")).unwrap();
     base.verify().unwrap();
+    // The producer ran on the staged base: a sealed base carries its statistics exactly as an unsealed one does.
+    assert!(dir.join("a").join(STATS_FILE).exists() && !dir.join("a").join(STAGED_MANIFEST).exists());
+    assert_eq!(base.persisted_stats().map(|s| s.payload().to_vec()), Some(b"rows=400".to_vec()));
+    // On the published bytes: RDFSNAP9, a present statistics trailer, and the seal trailer (length and SHA-256 of
+    // `dictionary.seal`) as the manifest's last 40 bytes.
+    let manifest = fs::read(dir.join("a/MANIFEST")).unwrap();
+    let seal = fs::read(dir.join("a/dictionary.seal")).unwrap();
+    assert_eq!(&manifest[..8], b"RDFSNAP9");
+    assert_eq!(&manifest[manifest.len() - 40..manifest.len() - 32], &(seal.len() as u64).to_le_bytes());
+    assert_eq!(&manifest[manifest.len() - 32..], Sha256::digest(&seal).as_slice());
+    assert_eq!(manifest[manifest.len() - 40 - 41], 1, "statistics trailer present");
     drop(base);
     // A copy of `a` with `edit` applied to it must fail to open, with `why` in the error.
     let copy = |label: &str| -> std::path::PathBuf {

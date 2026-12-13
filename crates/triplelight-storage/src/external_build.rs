@@ -568,7 +568,11 @@ impl Builder {
             use sha2::{Digest, Sha256};
             let staged = dir.join(STAGED_MANIFEST);
             let mut f = OpenOptions::new().write(true).create_new(true).open(&staged)?;
-            f.write_all(&core)?;
+            // A sealed core is RDFSNAP8's plus a mandatory seal trailer, and the seal does not exist yet: stage the
+            // same core as RDFSNAP8 so the producer can open it (staging it as RDFSNAP9 failed to read the missing
+            // seal trailer, and sealed bases were published without statistics). The statistics stay bound to the
+            // final core below.
+            if sealed { f.write_all(b"RDFSNAP8")?; f.write_all(&core[8..])?; } else { f.write_all(&core)?; }
             f.write_all(&[0])?;
             f.sync_all()?;
             drop(f);
@@ -578,6 +582,8 @@ impl Builder {
                 Ok(payload) => stats_file::write(dir, Sha256::digest(&core).into(), &payload)?,
                 Err(e) => { eprintln!("warning: planner statistics were not persisted with the new base: {e}"); None }
             };
+            // One line either way, so the trace can attribute this phase's time (a failure must not read as written).
+            trace(if written.is_some() { "finish: statistics written" } else { "finish: statistics not written" });
             match written {
                 None => bytes.push(0),
                 Some(w) => { bytes.push(1); bytes.extend_from_slice(&w.len.to_le_bytes()); bytes.extend_from_slice(&w.sha256) }
