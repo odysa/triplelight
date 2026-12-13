@@ -960,47 +960,71 @@ fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, m
     }
     Ok(DedupShard { rows: rows_path, locals: next, triples: b.triples })
 }
-/// The remap's local-to-global table, charged to the build budget (#206): one shard's table at a time, allocated
-/// once at the largest shard's size and reused, 8 bytes per local ID with no growth slack. Nothing else of the build
-/// is held then but the remap's buffers (the mapping sort returned its run buffer in `FixedSort::finish`), so the
-/// table gets the budget less those. A table over that is an error rather than an allocation past the budget; a
-/// chunked remap would lift it.
-fn remap_table(shards: &[DedupShard], budget: usize) -> io::Result<Vec<u64>> {
-    /// The rows reader (1 MiB) and the assignment reader and row writer.
-    const BUFFERS: usize = (1 << 20) + 2 * 8192;
+/// The remap's buffers: the rows reader (1 MiB), the assignment reader and the row writer.
+const REMAP_BUFFERS: usize = (1 << 20) + 2 * 8192;
+/// A chunked remap's extra buffers: the partial output's reader and writer.
+const CHUNK_BUFFERS: usize = 2 << 20;
+/// The fewest local IDs a chunk may hold: below this the passes over the rows would dominate the build.
+const MIN_CHUNK_LOCALS: u64 = 1 << 16;
+/// The remap's local-to-global table size in local IDs, charged to the build budget (#206): allocated once and
+/// reused, 8 bytes per local ID with no growth slack. Nothing else of the build is held then but the remap's buffers
+/// (the mapping sort returned its run buffer in `FixedSort::finish`), so the table gets the budget less those. It
+/// holds the largest shard's IDs when they fit; otherwise a chunk of as many as the room leaves (#176 lever 4),
+/// each chunk costing one more pass over its shard's rows. Less room than `MIN_CHUNK_LOCALS` is an error rather
+/// than an allocation past the budget.
+fn remap_table(shards: &[DedupShard], budget: usize) -> io::Result<usize> {
     let largest = shards.iter().map(|s| s.locals).max().unwrap_or(0);
     let bytes = largest.saturating_mul(8);
-    let room = budget.saturating_sub(BUFFERS) as u64;
-    if bytes > room {
+    let room = budget.saturating_sub(REMAP_BUFFERS) as u64;
+    if bytes <= room { return Ok(largest as usize) }
+    let chunk = (budget.saturating_sub(REMAP_BUFFERS + CHUNK_BUFFERS) / 8) as u64;
+    if chunk < MIN_CHUNK_LOCALS {
         return Err(io::Error::other(format!(
             "the dedup remap needs a {bytes}-byte table for {largest} local IDs, over the {room} bytes the build \
              budget leaves it; build with TRIPLELIGHT_DEDUP_TERMS=0 or a larger --build-memory-mb"
         )));
     }
-    Ok(Vec::with_capacity(largest as usize))
+    Ok(chunk as usize)
 }
 /// Writes `.triples.raw` rows from the dedup rows files: `assignments` holds one 17-byte record per local ID
-/// `(shard << 56 | local, 0, global ID)`, sorted by local ID, so each shard's IDs arrive dense and in order and its
-/// local-to-global table is read into memory.
+/// `(shard << 56 | local, 0, global ID)`, sorted by local ID, so each shard's IDs arrive dense and in order and are
+/// read into the local-to-global table a chunk at a time.
 fn remap_dedup(assignments: &mut impl Read, shards: &[DedupShard], out: &mut impl Write, triples: u64) -> io::Result<()> {
+    let mut chunk = remap_table(shards, budget_mb().saturating_mul(1_048_576))?;
+    // A diagnostic that only lowers the chunk, so a store-identity check can force several passes on an input whose
+    // table fits (the output bytes are the same for any chunk).
+    if let Some(cap) = std::env::var("TRIPLELIGHT_DEDUP_REMAP_CHUNK").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&n| n > 0) {
+        chunk = chunk.min(cap);
+        eprintln!("dedup remap chunk {chunk} local IDs: lowered by TRIPLELIGHT_DEDUP_REMAP_CHUNK={cap} (diagnostic; not for timed runs)");
+    }
+    remap_chunked(assignments, shards, out, triples, chunk)
+}
+/// `remap_dedup` with a table of `chunk` local IDs. A shard with no more local IDs than that takes one pass over its
+/// rows, straight to `out`. A larger one takes a pass per chunk: each pass fills the row slots whose local ID is in
+/// the chunk into a partial copy of the rows (unfilled slots hold `u64::MAX`), and the last pass writes the finished
+/// rows to `out`. The output is the same bytes for any chunk; the partial copies are removed on success and on error.
+fn remap_chunked(assignments: &mut impl Read, shards: &[DedupShard], out: &mut impl Write, triples: u64, chunk: usize) -> io::Result<()> {
     const LOCAL: u64 = (1 << 56) - 1;
-    let mut table = remap_table(shards, budget_mb().saturating_mul(1_048_576))?;
+    let chunk = chunk.max(1);
+    // Never more than the largest shard's IDs, whatever chunk is asked for.
+    let largest = shards.iter().map(|s| s.locals).max().unwrap_or(0) as usize;
+    let mut table: Vec<u64> = Vec::with_capacity(chunk.min(largest));
+    let mut temps = Scratch(Vec::new());
+    // The shard being read: the first local ID of the chunk in `table`, the partial rows so far, the passes made.
+    let (mut lo, mut partial, mut passes) = (0u64, None::<std::path::PathBuf>, 0u32);
     let mut done = 0usize;
     let mut total = 0u64;
-    let finish_shard = |s: usize, table: &Vec<u64>, out: &mut dyn Write| -> io::Result<u64> {
+    let finish_shard = |s: usize, table: &[u64], lo: u64, partial: Option<std::path::PathBuf>, passes: u32, out: &mut dyn Write, temps: &mut Scratch| -> io::Result<u64> {
         let sh = &shards[s];
-        if table.len() as u64 != sh.locals { return Err(bad("dedup assignments do not cover every local ID")); }
-        let mut input = BufReader::with_capacity(1 << 20, File::open(&sh.rows)?);
-        let mut row = [0u8; 24];
-        for _ in 0..sh.triples {
-            input.read_exact(&mut row)?;
-            for k in 0..3 {
-                let local = u64::from_be_bytes(row[k * 8..k * 8 + 8].try_into().unwrap()) as usize;
-                let global = *table.get(local).ok_or_else(|| bad("dedup row references an unknown local ID"))?;
-                out.write_all(&global.to_be_bytes())?;
-            }
-        }
+        if lo + table.len() as u64 != sh.locals { return Err(bad("dedup assignments do not cover every local ID")); }
+        remap_pass(sh, table, lo, partial.as_deref(), &mut RemapOut::Done(out))?;
+        if let Some(p) = partial { fs::remove_file(&p)?; temps.0.retain(|t| t != &p) }
         fs::remove_file(&sh.rows)?;
+        if std::env::var_os("TRIPLELIGHT_DEDUP_TRACE").is_some() {
+            let row_bytes = sh.triples * 24;
+            eprintln!("[dedup remap shard {s}] chunk_locals={chunk} locals={} passes={} rows_bytes_read={} partial_bytes_read={} partial_bytes_written={} bytes_written={row_bytes}",
+                sh.locals, passes + 1, row_bytes * (passes as u64 + 1), row_bytes * passes as u64, row_bytes * passes as u64);
+        }
         Ok(sh.triples)
     };
     // The mapping is a `FixedSort<17>` output since #90: raw 17-byte records, no length prefix.
@@ -1012,13 +1036,66 @@ fn remap_dedup(assignments: &mut impl Read, shards: &[DedupShard], out: &mut imp
         if r[8] != 0 { return Err(bad("invalid term assignment")); }
         let (shard, local) = ((id >> 56) as usize, id & LOCAL);
         if shard >= shards.len() || shard < done { return Err(bad("unordered term assignment")); }
-        while done < shard { total += finish_shard(done, &table, out)?; table.clear(); done += 1; }
-        if local != table.len() as u64 { return Err(bad("unordered term assignment")); }
+        while done < shard {
+            total += finish_shard(done, &table, lo, partial.take(), passes, out, &mut temps)?;
+            (lo, passes) = (0, 0); table.clear(); done += 1;
+        }
+        if local != lo + table.len() as u64 { return Err(bad("unordered term assignment")); }
+        if table.len() == chunk {
+            // A full chunk with more of the shard to come: fill its slots into the next partial copy.
+            let sh = &shards[shard];
+            let next = sh.rows.with_extension(format!("out{}", passes % 2));
+            temps.0.push(next.clone());
+            remap_pass(sh, &table, lo, partial.as_deref(), &mut RemapOut::Partial(&next))?;
+            if let Some(p) = partial.replace(next) { fs::remove_file(&p)?; temps.0.retain(|t| t != &p) }
+            lo += chunk as u64; passes += 1; table.clear();
+        }
         table.push(u64::from_be_bytes(r[9..17].try_into().unwrap()));
     }
-    while done < shards.len() { total += finish_shard(done, &table, out)?; table.clear(); done += 1; }
+    while done < shards.len() {
+        total += finish_shard(done, &table, lo, partial.take(), passes, out, &mut temps)?;
+        (lo, passes) = (0, 0); table.clear(); done += 1;
+    }
     if total != triples { return Err(bad("dedup triple count mismatch")); }
     Ok(())
+}
+/// Where a remap pass writes: the next partial copy of the rows, or the finished rows.
+enum RemapOut<'a> { Partial(&'a Path), Done(&'a mut dyn Write) }
+/// One pass over a shard's rows: each slot whose local ID is in `lo..lo + table.len()` gets its global ID, every
+/// other slot keeps what `partial` holds for it (`u64::MAX` without one). The finished rows must have no slot left.
+fn remap_pass(sh: &DedupShard, table: &[u64], lo: u64, partial: Option<&Path>, out: &mut RemapOut<'_>) -> io::Result<()> {
+    let hi = lo + table.len() as u64;
+    let mut rows = BufReader::with_capacity(1 << 20, File::open(&sh.rows)?);
+    let mut prev = partial.map(|p| File::open(p).map(|f| BufReader::with_capacity(1 << 20, f))).transpose()?;
+    let mut next = match out {
+        RemapOut::Partial(p) => Some(BufWriter::with_capacity(1 << 20, OpenOptions::new().write(true).create_new(true).open(p)?)),
+        RemapOut::Done(_) => None,
+    };
+    let (mut row, mut slots) = ([0u8; 24], [0u8; 24]);
+    for _ in 0..sh.triples {
+        rows.read_exact(&mut row)?;
+        match prev.as_mut() { Some(p) => p.read_exact(&mut slots)?, None => slots = [0xff; 24] }
+        for k in 0..3 {
+            let local = u64::from_be_bytes(row[k * 8..k * 8 + 8].try_into().unwrap());
+            if local >= sh.locals { return Err(bad("dedup row references an unknown local ID")) }
+            if (lo..hi).contains(&local) { slots[k * 8..k * 8 + 8].copy_from_slice(&table[(local - lo) as usize].to_be_bytes()) }
+        }
+        match (&mut next, &mut *out) {
+            (Some(w), _) => w.write_all(&slots)?,
+            (None, RemapOut::Done(w)) => {
+                if slots.chunks(8).any(|s| s == [0xff; 8]) { return Err(bad("dedup row references an unknown local ID")) }
+                w.write_all(&slots)?
+            }
+            (None, RemapOut::Partial(_)) => unreachable!(),
+        }
+    }
+    if let Some(w) = next { w.into_inner().map_err(|e| e.into_error())?; }
+    Ok(())
+}
+/// Scratch files removed when dropped (on success they are already gone; on an error this cleans up).
+struct Scratch(Vec<std::path::PathBuf>);
+impl Drop for Scratch {
+    fn drop(&mut self) { for p in &self.0 { let _ = fs::remove_file(p); } }
 }
 
 pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
@@ -1098,18 +1175,125 @@ pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// The remap table is charged to the build budget (#206): sized once at the largest shard, and refused, not
-    /// allocated, when that is more than the budget leaves after the remap's buffers.
+    /// The remap table is charged to the build budget (#206): the largest shard's IDs when they fit; otherwise a
+    /// chunk of what the budget leaves after the chunked remap's buffers (lever 4); refused under the least chunk.
     #[test]
-    fn the_remap_table_is_sized_to_the_largest_shard_and_refused_over_budget() {
+    fn the_remap_table_is_the_largest_shard_or_a_chunk_and_refused_under_the_least_chunk() {
         let shard = |locals| DedupShard { rows: std::path::PathBuf::new(), locals, triples: 0 };
         let shards = [shard(10), shard(1000), shard(7)];
-        assert_eq!(remap_table(&shards, 64 << 20).unwrap().capacity(), 1000);
-        let room = (1 << 20) + 2 * 8192 + 8000;
-        assert_eq!(remap_table(&shards, room).unwrap().capacity(), 1000);
+        assert_eq!(remap_table(&shards, 64 << 20).unwrap(), 1000);
+        let room = REMAP_BUFFERS + 8000;
+        assert_eq!(remap_table(&shards, room).unwrap(), 1000);
+        assert_eq!(remap_table(&[], 0).unwrap(), 0);
+        // A shard over the room gets a chunk of what is left after the partial copy's buffers.
+        let big = [shard(10_000_000)];
+        let budget = REMAP_BUFFERS + CHUNK_BUFFERS + 8 * (1 << 20);
+        assert_eq!(remap_table(&big, budget).unwrap(), 1 << 20);
+        assert_eq!(remap_table(&big, REMAP_BUFFERS + CHUNK_BUFFERS + 8 * MIN_CHUNK_LOCALS as usize).unwrap(), MIN_CHUNK_LOCALS as usize);
+        let err = remap_table(&big, REMAP_BUFFERS + CHUNK_BUFFERS + 8 * MIN_CHUNK_LOCALS as usize - 1).unwrap_err();
+        assert!(err.to_string().contains("TRIPLELIGHT_DEDUP_TERMS=0"), "{err}");
         let err = remap_table(&shards, room - 1).unwrap_err();
         assert!(err.to_string().contains("TRIPLELIGHT_DEDUP_TERMS=0"), "{err}");
-        assert_eq!(remap_table(&[], 0).unwrap().capacity(), 0);
+    }
+    /// Shards for the remap tests: each shard's rows file (three local IDs per row), its assignments (local ID ->
+    /// global ID, 17-byte records in order), and the rows the remap must write.
+    struct RemapCase { dir: std::path::PathBuf, locals: Vec<u64>, rows: Vec<Vec<[u64; 3]>> }
+    impl RemapCase {
+        fn new(name: &str, locals: Vec<u64>, rows: Vec<Vec<[u64; 3]>>) -> Self {
+            let dir = std::env::temp_dir().join(format!("rdf-remap-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir(&dir).unwrap();
+            RemapCase { dir, locals, rows }
+        }
+        fn global(s: usize, local: u64) -> u64 { (s as u64 + 1) * 1_000_003 + local * 7 }
+        /// Writes the rows files afresh (the remap removes them) and returns the shards and the assignments.
+        fn inputs(&self) -> (Vec<DedupShard>, Vec<u8>) {
+            let mut shards = Vec::new();
+            let mut assignments = Vec::new();
+            for (s, (&locals, rows)) in self.locals.iter().zip(&self.rows).enumerate() {
+                let path = self.dir.join(format!(".rows-{s}"));
+                let bytes: Vec<u8> = rows.iter().flat_map(|r| r.iter().flat_map(|id| id.to_be_bytes())).collect();
+                fs::write(&path, bytes).unwrap();
+                shards.push(DedupShard { rows: path, locals, triples: rows.len() as u64 });
+                for local in 0..locals {
+                    assignments.extend_from_slice(&((s as u64) << 56 | local).to_be_bytes());
+                    assignments.push(0);
+                    assignments.extend_from_slice(&Self::global(s, local).to_be_bytes());
+                }
+            }
+            (shards, assignments)
+        }
+        fn expected(&self) -> Vec<u8> {
+            self.rows.iter().enumerate().flat_map(|(s, rows)| rows.iter().flat_map(move |r| r.iter().flat_map(move |&l| Self::global(s, l).to_be_bytes()))).collect()
+        }
+        fn run(&self, chunk: usize) -> io::Result<Vec<u8>> {
+            let (shards, assignments) = self.inputs();
+            let triples = shards.iter().map(|s| s.triples).sum();
+            let mut out = Vec::new();
+            remap_chunked(&mut io::Cursor::new(assignments), &shards, &mut out, triples, chunk).map(|()| out)
+        }
+        /// Nothing is left in the scratch directory but the rows files a failed remap did not reach.
+        fn scratch_left(&self) -> Vec<String> {
+            fs::read_dir(&self.dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).filter(|n| n.contains(".out")).collect()
+        }
+    }
+    impl Drop for RemapCase { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.dir); } }
+    /// The chunked remap writes the same bytes as the whole-table remap for any chunk (#176 lever 4, spec 1-3, 7).
+    #[test]
+    fn a_chunked_remap_writes_the_whole_table_rows_for_any_chunk() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = |n: u64| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; if n == 0 { 0 } else { seed % n } };
+        for case in 0..40 {
+            let shards = 1 + next(5) as usize;
+            let locals: Vec<u64> = (0..shards).map(|_| next(201)).collect();
+            let rows: Vec<Vec<[u64; 3]>> = locals.iter().map(|&l| {
+                let n = if l == 0 { 0 } else { next(501) };
+                (0..n).map(|_| { let a = next(l); [a, next(l), if next(4) == 0 { a } else { next(l) }] }).collect()
+            }).collect();
+            let c = RemapCase::new(&format!("eq{case}"), locals, rows);
+            let whole = c.run(usize::MAX >> 8).unwrap();
+            assert_eq!(whole, c.expected(), "case {case}: the whole-table remap");
+            for chunk in [1, 3, 7, 64, 1000] {
+                assert_eq!(c.run(chunk).unwrap(), whole, "case {case}, chunk {chunk}");
+                assert!(c.scratch_left().is_empty(), "case {case}, chunk {chunk}: partial copies left");
+            }
+        }
+        // Boundaries: one row's three IDs in three chunks, IDs at a chunk's first and last local, locals a multiple
+        // of the chunk, a final partial chunk; empty shards and no shards.
+        let c = RemapCase::new("edges", vec![6, 7, 0, 4], vec![vec![[0, 3, 5], [2, 3, 4], [5, 5, 0]], vec![[6, 0, 3]], vec![], vec![]]);
+        for chunk in [1, 2, 3, 6, 7] { assert_eq!(c.run(chunk).unwrap(), c.expected(), "chunk {chunk}") }
+        let none = RemapCase::new("none", vec![], vec![]);
+        assert_eq!(none.run(3).unwrap(), Vec::<u8>::new());
+    }
+    /// The errors keep their text under chunking, and no partial copy is left behind (spec 4, 7).
+    #[test]
+    fn a_chunked_remap_keeps_its_errors_and_leaves_no_partial_copy() {
+        let message = |r: io::Result<Vec<u8>>| r.unwrap_err().to_string();
+        let unknown = RemapCase::new("unknown", vec![5], vec![vec![[0, 1, 2], [4, 5, 0]]]);
+        for chunk in [1, 2, 5] {
+            assert!(message(unknown.run(chunk)).contains("unknown local ID"), "chunk {chunk}");
+            assert!(unknown.scratch_left().is_empty(), "chunk {chunk}");
+        }
+        // Assignments short of the shard's locals.
+        let c = RemapCase::new("cover", vec![6], vec![vec![[0, 1, 2]]]);
+        for chunk in [2, 6] {
+            let (mut shards, assignments) = c.inputs();
+            shards[0].locals = 7;
+            let mut out = Vec::new();
+            let err = remap_chunked(&mut io::Cursor::new(assignments), &shards, &mut out, 1, chunk).unwrap_err();
+            assert!(err.to_string().contains("do not cover every local ID"), "chunk {chunk}: {err}");
+            assert!(c.scratch_left().is_empty(), "chunk {chunk}");
+        }
+        // Assignments out of order.
+        let (shards, mut assignments) = c.inputs();
+        assignments.swap(7, 7 + 17);
+        let err = remap_chunked(&mut io::Cursor::new(assignments), &shards, &mut Vec::new(), 1, 2).unwrap_err();
+        assert!(err.to_string().contains("unordered term assignment"), "{err}");
+        // A triple count that does not match.
+        let (shards, assignments) = c.inputs();
+        let err = remap_chunked(&mut io::Cursor::new(assignments), &shards, &mut Vec::new(), 2, 2).unwrap_err();
+        assert!(err.to_string().contains("triple count mismatch"), "{err}");
+        assert!(c.scratch_left().is_empty());
     }
     #[test]
     fn parallel_index_failure_does_not_publish_manifest() {
