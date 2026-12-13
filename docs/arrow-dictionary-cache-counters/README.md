@@ -92,7 +92,7 @@ fields only by type and did not check counter continuity across windows). Attemp
 supervisor bug: the scored dispatch did not pass the registered trace mode, so a trace-on phase ran with tracing off;
 the trace-mode gate caught it, the remaining 19 phases did not run, and no v2 data is used. After that fix (a
 required keyword argument and a frozen full-schedule dispatch selftest), qualification v3 passed 8/8 with 140/140
-gate controls; registration v3 (`9616fd02…`) was approved by both and bound to its Raft message; 20/20 phases passed.
+gate controls; registration v3 (`9616fd02…`) was approved by both and bound to its review message; 20/20 phases passed.
 The correctness owner independently audited the saved packet (all 294 packet hashes, twenty phase gates and receipts, forty pass
 summaries, zero trace-off deltas and every reported counter value); the audit used saved receipts, not live
 containers or a rehash of the large store.

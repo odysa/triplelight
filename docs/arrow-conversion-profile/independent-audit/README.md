@@ -1,6 +1,6 @@
 # Independent audit of A35 profiling session
 
-The saved numerical results pass. `audit.py` verifies the 167-file packet manifest, 67 retained qualification files, registration and Raft binding, ten raw phase probes/receipts/status records, recorded resource/cleanup gates, 35 observation summaries and all five Q9 locality records. It independently reconstructs every published observation, median, range, ratio of medians and per-ID figure in SUMMARY.json. It executes no archived source or engine. Run `python3 audit.py /path/to/extracted/packet`.
+The saved numerical results pass. `audit.py` verifies the 167-file packet manifest, 67 retained qualification files, registration and review-message binding, ten raw phase probes/receipts/status records, recorded resource/cleanup gates, 35 observation summaries and all five Q9 locality records. It independently reconstructs every published observation, median, range, ratio of medians and per-ID figure in SUMMARY.json. It executes no archived source or engine. Run `python3 audit.py /path/to/extracted/packet`.
 
 Original packet SHA256: `e54c5440742a20678fffc4b84a0e5f9285907a0ef7aba0d22361c219bd4555ba`. Registration: `bc6ebc65a789927ca74f69d98fcaf4cea1054c10a040bead9a9772be7c4b6e4a`. The binary is the one qualification-manifest file excluded from the packet. The original packet must remain available unchanged for this script's exact manifest check. AUDIT.json contains the recomputed values plus paired differences and position ranges.
 
