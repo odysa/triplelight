@@ -825,15 +825,14 @@ impl DiskSnapshot {
     }
 
     /// Optional server access path. Reserve a build envelope before allocating the catalog, so a small process
-    /// budget can keep serving from indexes. The envelope is 32 bytes per stored triple plus fixed metadata room;
-    /// it becomes the exact catalog charge after construction.
+    /// budget can keep serving from indexes. The sizing pass counts the selected groups only; the reservation
+    /// becomes the exact catalog charge after construction.
     pub fn with_tables_or_base(self, options: crate::wide_tables::BuildOptions)
         -> io::Result<Result<(crate::wide_tables::WithTables<Self>, crate::wide_tables::TablesSource), Box<(Self, usize, usize)>>> {
         use crate::memory_manager::Pool;
-        let rows = self.index(Perm::Spo).len() as usize;
-        let envelope = rows.saturating_mul(32).saturating_add(16 * 1024 * 1024);
+        let envelope = crate::wide_tables::WideTables::build_envelope(&self, options)?;
         let memory = std::sync::Arc::clone(&self.memory);
-        eprintln!("wide tables prebuild: rows={rows} envelope={envelope} resident_before={} total_before={}",
+        eprintln!("wide tables prebuild: envelope={envelope} resident_before={} total_before={}",
             memory.used(Pool::Resident), memory.total());
         let hold = match memory.reserve(Pool::Resident, envelope) {
             Ok(hold) => hold,

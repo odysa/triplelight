@@ -132,6 +132,45 @@ fn type_key(rows: &[(TermId, TermId)], rdf_type: TermId) -> Vec<TermId> {
 struct Group { subjects: u64, triples: u64, per_predicate: BTreeMap<TermId, u64> }
 
 impl WideTables {
+    /// A first-pass upper envelope for the selected tables' raw fill arrays and packed form. It uses only the
+    /// groups that satisfy the same fill/share tests as `build`, rather than all triples in the base.
+    pub(crate) fn build_envelope(snap: &dyn Snapshot, options: BuildOptions) -> Result<usize, StorageError> {
+        let rdf_type = snap.lookup(&triplelight_rdf::Term::from(
+            triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
+        let Some(rdf_type) = rdf_type else { return Ok(16 * 1024 * 1024) };
+        let mut groups: HashMap<Vec<TermId>, Group> = HashMap::new();
+        let total = for_each_subject(snap, |s| {
+            let key = type_key(&s.rows, rdf_type);
+            if key.is_empty() { return }
+            let g = groups.entry(key).or_default();
+            g.subjects += 1;
+            g.triples += s.rows.len() as u64;
+            let mut last = None;
+            for &(p, _) in &s.rows {
+                if last != Some(p) { *g.per_predicate.entry(p).or_default() += 1; last = Some(p); }
+            }
+        })?;
+        let mut triples = 0usize;
+        let mut cells = 0usize;
+        let mut subjects = 0usize;
+        let mut columns = 0usize;
+        for g in groups.values() {
+            let c = g.subjects as usize * g.per_predicate.len();
+            let filled: u64 = g.per_predicate.values().sum();
+            if c > 0 && filled as f64 / c as f64 >= options.min_fill
+                && g.triples as f64 >= options.min_share * total as f64 {
+                triples = triples.saturating_add(g.triples as usize);
+                cells = cells.saturating_add(c);
+                subjects = subjects.saturating_add(g.subjects as usize);
+                columns = columns.saturating_add(g.per_predicate.len());
+            }
+        }
+        eprintln!("wide tables sizing: selected_triples={triples} cells={cells} subjects={subjects} columns={columns}");
+        Ok(triples.saturating_mul(24).saturating_add(cells.saturating_mul(24))
+            .saturating_add(subjects.saturating_mul(16))
+            .saturating_add(columns.saturating_mul(256 * 1024))
+            .saturating_add(16 * 1024 * 1024))
+    }
     /// Builds the tables of `snap`. `rdf_type` is the view's ID for `rdf:type` (`None`: no tables).
     pub fn build(snap: &dyn Snapshot, rdf_type: Option<TermId>, options: BuildOptions) -> Result<WideTables, StorageError> {
         let Some(rdf_type) = rdf_type else { return Ok(WideTables { tables: Vec::new(), by_predicate: HashMap::new(), triples: 0, covered: Default::default() }) };
