@@ -528,6 +528,22 @@ impl<const N: usize> BlockRef<N> {
             }
         }
     }
+    /// `bound`, starting from row `from` of this block where the previous search of the same block landed (#236): that
+    /// row itself when it is the answer, a gallop forward when the key is ahead, else a search of the rows before it.
+    /// Leapfrog seeks usually land a few rows past the previous one, so this replaces a search of all 256 rows (about
+    /// eight three-column compares) by one to three. Encoded blocks keep their in-place search.
+    fn bound_near(&self, key: &[TermId; N], upper: bool, from: Option<usize>) -> usize {
+        let BlockRef::Rows(r) = self else { return self.bound(key, upper) };
+        let before = |x: &[TermId; N]| x < key || (upper && x == key);
+        let Some(s) = from.filter(|&s| s < r.len()) else { return r.partition_point(before) };
+        if !before(&r[s]) {
+            // Rows are sorted, so everything from `s` on fails `before`: the answer is `s` or lies before it.
+            return if s == 0 || before(&r[s - 1]) { s } else { r[..s].partition_point(before) };
+        }
+        let (mut lo, mut hi, mut step) = (s + 1, s + 1, 1);
+        while hi < r.len() && before(&r[hi]) { lo = hi + 1; hi = lo + step; step *= 2; }
+        lo + r[lo..hi.min(r.len())].partition_point(before)
+    }
     /// Row `i`, or `None` past the block's end.
     fn row(&self, i: usize) -> Option<[TermId; N]> {
         match self {
@@ -584,8 +600,10 @@ thread_local! {
 /// Where the previous search of one index landed: a block id (`usize::MAX` for none) and, for a cursor (`keep`), its
 /// rows. A one-off search keeps only the id: holding the rows would cost two more atomic updates of a hot block's
 /// shared count per search, which contend across threads (suspected in #349's slower parallel leapfrog on LUBM q9).
-struct Hint<const N: usize> { block: usize, keep: bool, rows: Option<(usize, BlockRef<N>)> }
-impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, keep: false, rows: None } } }
+/// `pos` is the (block, row) the previous search landed on, for `BlockRef::bound_near`; `anchor` the block the last full
+/// search landed on, where a later search behind `block` resumes when it can.
+struct Hint<const N: usize> { block: usize, keep: bool, rows: Option<(usize, BlockRef<N>)>, pos: (usize, usize), anchor: usize }
+impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, keep: false, rows: None, pos: (usize::MAX, 0), anchor: usize::MAX } } }
 /// `DiskIndex::cursor`: `range` and `seek_value` that resume from the previous call's block.
 pub struct Cursor<'a, const N: usize> { index: &'a DiskIndex<N>, hint: Hint<N> }
 impl<const N: usize> Cursor<'_, N>
@@ -598,15 +616,18 @@ where
 /// Block-directory searches by kind (`TRIPLELIGHT_TRACE_BLOCK_CACHE`): the hinted block was the answer, a galloping
 /// search forward from it, a binary search of the whole directory. Process-wide and reset by whoever takes them, so a
 /// per-request reading is exact only when one request runs at a time (as the cache counters); logging only.
-static PROBE_SEARCHES: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+static PROBE_SEARCHES: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 const PROBE_SAME_BLOCK: usize = 0;
 const PROBE_GALLOP: usize = 1;
 const PROBE_FULL: usize = 2;
 /// A search whose block was the one its hint already held, so no cache lookup either (#236).
 const PROBE_ROWS_KEPT: usize = 3;
+/// A search behind its hint that resumed from the block the hint's last full search landed in instead of searching the
+/// whole directory (#236: a leapfrog that restarts under an unchanged prefix seeks back to that prefix's start).
+const PROBE_ANCHOR: usize = 4;
 fn probe_trace(kind: usize) { if cache_trace_enabled() { PROBE_SEARCHES[kind].fetch_add(1, Ordering::Relaxed); } }
-/// Directory searches since the last call, then reset: `[same block, gallop, full, rows kept]`.
-pub fn take_probe_trace() -> [u64; 4] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
+/// Directory searches since the last call, then reset: `[same block, gallop, full, rows kept, anchor]`.
+pub fn take_probe_trace() -> [u64; 5] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
 /// Unique per opened index, so a thread's block memo can never confuse two indexes (no address reuse).
 static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 /// An immutable sorted index of `N`-ID rows (3 for triples, 4 for graph-first quads).
@@ -1403,14 +1424,17 @@ where
     }
     /// The first row `>= key` (`> key` when `upper`), as a position; `hint` is where the previous search landed.
     fn bound_from(&self, hint: &mut Hint<N>, key: [TermId; N], upper: bool) -> io::Result<u64> {
+        let prev = hint.pos;
         let Some((block, rows)) = self.block_for(hint, |m| m < &key || (upper && m == &key))? else { return Ok(self.rows) };
-        Ok(block as u64 * BLOCK_ROWS + rows.bound(&key, upper) as u64)
+        let at = rows.bound_near(&key, upper, (prev.0 == block).then_some(prev.1));
+        hint.pos = (block, at);
+        Ok(block as u64 * BLOCK_ROWS + at as u64)
     }
     /// The first block whose last row fails `before` (the block directory is partitioned by it), with its rows, or
     /// `None` past the end. Starts from `hint`: the hinted block itself when it is the answer, else a galloping search
     /// forward from it when the answer is ahead, else a binary search of the whole directory. Updates `hint`.
     fn block_for(&self, hint: &mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, BlockRef<N>)>> {
-        let (blocks, b) = (&self.blocks, hint.block);
+        let (blocks, b, a) = (&self.blocks, hint.block, hint.anchor);
         let past = |i: usize| before(&blocks[i].last);
         let block = if b < blocks.len() && !past(b) && (b == 0 || past(b - 1)) {
             probe_trace(PROBE_SAME_BLOCK);
@@ -1422,9 +1446,19 @@ where
             while hi < blocks.len() && past(hi) { lo = hi + 1; hi = lo + step; step *= 2; }
             let end = hi.min(blocks.len());
             lo + blocks[lo..end].partition_point(|m| before(&m.last))
+        } else if a < blocks.len() && a < b && (a == 0 || past(a - 1)) {
+            // Behind the hint but not behind the anchor: the answer is the anchor block or ahead of it (gallop).
+            probe_trace(PROBE_ANCHOR);
+            if !past(a) { a } else {
+                let (mut lo, mut hi, mut step) = (a + 1, a + 1, 1);
+                while hi < blocks.len() && past(hi) { lo = hi + 1; hi = lo + step; step *= 2; }
+                lo + blocks[lo..hi.min(blocks.len())].partition_point(|m| before(&m.last))
+            }
         } else {
             probe_trace(PROBE_FULL);
-            blocks.partition_point(|m| before(&m.last))
+            let block = blocks.partition_point(|m| before(&m.last));
+            hint.anchor = block;
+            block
         };
         if block == blocks.len() { return Ok(None) }
         let rows = match &hint.rows {
@@ -1506,8 +1540,11 @@ where
         let mut key = [TermId(0); N];
         key[..prefix.len()].copy_from_slice(prefix);
         key[prefix.len()] = target;
-        let Some((_, rows)) = self.block_for(hint, |m| m < &key)? else { return Ok(None) };
-        let Some(row) = rows.row(rows.bound(&key, false)) else {
+        let prev = hint.pos;
+        let Some((block, rows)) = self.block_for(hint, |m| m < &key)? else { return Ok(None) };
+        let at = rows.bound_near(&key, false, (prev.0 == block).then_some(prev.1));
+        hint.pos = (block, at);
+        let Some(row) = rows.row(at) else {
             return Ok(None);
         };
         if &row[..prefix.len()] == prefix {
