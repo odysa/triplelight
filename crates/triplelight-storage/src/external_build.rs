@@ -97,10 +97,21 @@ const PARSE_OVERHEAD: usize = 96 * 1_048_576;
 /// these does. Measured on BSBM-100 at a 1 GiB cap (#176 F1/F2, #237 run 1), 4 shards: the allowance was 48 MiB, the
 /// parse's own anon beyond the shards' share about 29 MiB, and at the F2 kill the cgroup held anon 989 MiB, 19.8 MiB in
 /// writeback and 15.6 MiB kernel memory (the cap), so about 35 MiB more than anon had to be covered. 128 MiB is that
-/// 35 MiB plus the 29 MiB used, doubled. `TRIPLELIGHT_PARSE_RESERVE_MB=n` overrides it (0: only the per-shard allowance).
+/// 35 MiB plus the 29 MiB used, doubled. `TRIPLELIGHT_PARSE_RESERVE_MB=n` overrides it (0: only the per-shard
+/// allowance); an unparsable value is an error, so a typo cannot quietly turn a measured arm into the stock build. The
+/// held-back total is still at most a quarter of the budget (`parse_overhead`), so a budget under 512 MiB gets less than
+/// the floor: at 256 MiB it is 64 MiB, less than the margin measured above.
 const PARSE_RESERVE_FLOOR: usize = 128 * 1_048_576;
-fn parse_reserve_floor() -> usize {
-    std::env::var("TRIPLELIGHT_PARSE_RESERVE_MB").ok().and_then(|v| v.parse::<usize>().ok()).map_or(PARSE_RESERVE_FLOOR, |mb| mb * 1_048_576)
+fn parse_reserve_floor() -> io::Result<usize> {
+    match std::env::var("TRIPLELIGHT_PARSE_RESERVE_MB") {
+        Ok(v) => v.parse::<usize>().map(|mb| mb * 1_048_576).map_err(|_| bad("TRIPLELIGHT_PARSE_RESERVE_MB is not a number of MiB")),
+        Err(_) => Ok(PARSE_RESERVE_FLOOR),
+    }
+}
+/// What the parallel parse holds back from `budget` for `shards` shards: the per-shard allowance or `floor`, whichever
+/// is larger, and at most a quarter of the budget.
+pub(super) fn parse_overhead(budget: usize, shards: usize, floor: usize) -> usize {
+    (PARSE_OVERHEAD / PARSE_SHARDS_DEFAULT * shards).max(floor).min(budget / 4)
 }
 /// The default most shards a parse uses. `TRIPLELIGHT_PARSE_SHARDS_MAX=n` raises or lowers it (at least 1).
 const PARSE_SHARDS_DEFAULT: usize = 8;
@@ -802,7 +813,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     // binary) comes on top: about 96 MiB over a 1 GiB cap with 8 shards. Take that allowance out of the cap first, so the footprint
     // stays near the cap rather than over it. At most a quarter of a small cap is held back.
     // The allowance grows with the shard count: 12 MiB a shard, which is the 96 MiB measured at 8.
-    let overhead = (PARSE_OVERHEAD / PARSE_SHARDS_DEFAULT * shards).max(parse_reserve_floor()).min(budget / 4);
+    let overhead = parse_overhead(budget, shards, parse_reserve_floor()?);
     let share = (budget - overhead) / shards;
     let (worker_budget, dedup) = split_share(share, minimum, dedup);
     let size = fs::metadata(path)?.len();

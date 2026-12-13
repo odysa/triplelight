@@ -269,3 +269,14 @@ fn auto_dedup_splits_the_shard_share_without_exceeding_it() {
     assert_eq!(split_share(116 * MIB, minimum, Dedup::Off), (116 * MIB, None));
     assert_eq!(split_share(116 * MIB, minimum, Dedup::Map(48 * MIB)), (116 * MIB, Some(48 * MIB)));
 }
+
+/// #237: the parse holds back the per-shard allowance or the fixed reserve floor, whichever is larger, and never more
+/// than a quarter of the budget; a zero floor gives back the old allowance exactly.
+#[test]
+fn parse_overhead_floor_allowance_and_quarter_cap() {
+    const MIB: usize = 1 << 20;
+    assert_eq!(parse_overhead(1024 * MIB, 4, 128 * MIB), 128 * MIB, "the floor beats 4 shards x 12 MiB");
+    assert_eq!(parse_overhead(4096 * MIB, 8, 64 * MIB), 96 * MIB, "the allowance beats a small floor at 8 shards");
+    assert_eq!(parse_overhead(256 * MIB, 4, 128 * MIB), 64 * MIB, "a quarter of a small budget caps the floor");
+    assert_eq!(parse_overhead(1024 * MIB, 4, 0), 48 * MIB, "floor 0 is the old allowance");
+}
