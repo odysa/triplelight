@@ -581,8 +581,8 @@ struct Paged<const N: usize> {
     /// Leaves `leaves` holds at most.
     capacity: usize,
 }
-/// Leaves read so far, under CLOCK. Not charged to a `SharedBlockBudget` yet (a later step); `directory_bytes`
-/// reports it.
+/// Leaves read so far, under CLOCK. Already charged in full: `directory_bytes` counts this cache at its capacity, and a
+/// base charges that to its Resident pool at open, so nothing should charge it again.
 struct LeafCache<const N: usize> {
     entries: HashMap<usize, (Arc<Leaf<N>>, bool)>,
     clock: VecDeque<usize>,
