@@ -333,12 +333,17 @@ fn run_query<S: Snapshot>(snap: &S, dataset: Option<&dyn DatasetView>, q: &Query
     // The provider sees each active graph separately, including the merged default graph for FROM.
     let views = Views::new(provider, snap as &dyn Snapshot, default, dataset, &named).unwrap_or_else(|e| storage_failure(e));
     let mut ctx = Ctx::for_query(snap, dataset, &views, named, q, opts, extensions, path::CsrLimits::default());
-    match q {
+    let result = match q {
         Query::Select { pattern, .. } => run_select(&mut ctx, snap, pattern, opts),
         Query::Ask { pattern, .. } => results::run_ask(&mut ctx, pattern),
         Query::Construct { template, pattern, .. } => results::run_construct(&mut ctx, template, pattern),
         Query::Describe { pattern, .. } => results::run_describe(&mut ctx, pattern),
+    };
+    let fallbacks = ctx.stats_cache_fallbacks.get();
+    if fallbacks > 0 || std::env::var_os("TRIPLELIGHT_TRACE_QUERY_STATS_CACHE").is_some() {
+        eprintln!("query_stats_cache_fallbacks count={fallbacks}");
     }
+    result
 }
 
 fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPattern, opts: &Options<'_>) -> Result<QueryResult, QueryError> {
@@ -388,6 +393,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// Named graphs of the active dataset (catalog, or the FROM NAMED graphs present in it), ascending.
     /// `Options::memory_budget`, charged by the operators (`Ctx::fits`, `Ctx::reserve`).
     budget: Option<&'a MemoryBudget>,
+    /// Bounded planner calls skipped because the query-local statistics cache reservation did not fit.
+    stats_cache_fallbacks: std::cell::Cell<u32>,
     /// `Options::interrupt`, checked by `Ctx::check` and in the long loops.
     interrupt: Option<&'a Interrupt>,
     named: Vec<TermId>,
@@ -490,6 +497,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             views,
             interrupt: opts.interrupt,
             budget: opts.memory_budget,
+            stats_cache_fallbacks: std::cell::Cell::new(0),
             vars: HashMap::new(),
             scratch: RefCell::new(views.seeded_scratch()),
             stats: opts.stats.map(|stats| (stats, snap as &dyn Snapshot)),
@@ -1201,6 +1209,23 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             if trace { eprintln!("planning_profile clone_ns=0 prefix_ns=0 search_ns=0 gate_ns={gate_ns} total_ns={}", elapsed(total_clock)); }
             return None;
         }
+        // The planner clones and fills query-local statistics, then makes a second planning clone. If the query
+        // budget cannot cover their conservative upper bound, use the existing non-DP order instead.
+        let _stats_cache_charge = match self.budget {
+            Some(budget) => match budget.try_charge(stats.query_cache_reservation_bytes(tps.len())) {
+                Ok(charge) => Some(charge),
+                Err(need) => {
+                    self.stats_cache_fallbacks.set(self.stats_cache_fallbacks.get().saturating_add(1));
+                    if trace {
+                        eprintln!("planning_search kind=reservation-fallback requested={} available={} characteristic_sets={} reservation7={}",
+                            need.requested, need.available, stats.characteristic_set_count(),
+                            stats.query_cache_reservation_bytes(opt::planner::MAX_RUNTIME_DP_PATTERNS));
+                    }
+                    return None;
+                }
+            },
+            None => None,
+        };
         let phase = clock();
         let mut st = stats.clone();
         st.set_char_pairs(self.char_pairs);

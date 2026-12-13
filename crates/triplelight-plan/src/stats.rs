@@ -14,6 +14,8 @@ use std::sync::Arc;
 const HISTOGRAM_SIZE: usize = 64;
 const MAX_CARD: f64 = 1e300;
 const MAX_CS_REFINEMENT_ROWS: u64 = 4096;
+/// The largest BGP that uses runtime subset-DP and query-local statistics caches.
+pub const MAX_RUNTIME_DP_PATTERNS: usize = 7;
 /// Characteristic pairs kept per predicate (the rest is summed into `PredicatePairs::other`).
 pub const PAIRS_PER_PREDICATE: usize = 64;
 /// Distinct (predicate, subject CS, object CS) keys counted exactly while building; triples of keys first seen after
@@ -302,6 +304,18 @@ impl Stats {
     pub fn characteristic_set_count(&self) -> usize {
         self.characteristic_sets.len()
     }
+    /// Conservative reservation for query-local statistics copies in one bounded planner call. The fixed part
+    /// covers hash buckets, star-subset keys, B-tree nodes and temporary vectors for at most seven patterns. The
+    /// per-pattern and per-characteristic-set parts cover ordinary entries and optional object/CS refinements,
+    /// including transient copies. Reserve this before cloning or filling the caches.
+    pub fn query_cache_reservation_bytes(&self, patterns: usize) -> u64 {
+        if patterns > MAX_RUNTIME_DP_PATTERNS { return u64::MAX; }
+        let patterns = patterns as u64;
+        (1_u64 << 20)
+            .saturating_add(patterns.saturating_mul(16 << 10))
+            .saturating_add(patterns.saturating_mul(self.characteristic_sets.len() as u64).saturating_mul(64))
+            .saturating_add((self.query_cache_floor_bytes() as u64).saturating_mul(4))
+    }
     /// Use (`true`, the default) or ignore the characteristic pairs in `estimate_bgp` (an ablation switch; with
     /// `false`, or with no pairs, every estimate is the pre-pairs one).
     pub fn set_char_pairs(&mut self, on: bool) {
@@ -379,6 +393,9 @@ impl Stats {
         self.exact_object_cs_counts = exact_object_cs_counts;
         self.star_estimates.clear();
         self.planning_domains.clear();
+        if std::env::var_os("TRIPLELIGHT_TRACE_QUERY_STATS_CACHE").is_some() {
+            self.trace_query_cache("counts", 0);
+        }
         Ok(())
     }
     /// Replace the exact row count of `pattern` with `rows`, the rows the executor will actually scan for it (e.g. an
@@ -389,6 +406,33 @@ impl Stats {
         self.exact_object_cs_counts.remove(&pattern);
         self.star_estimates.clear();
         self.planning_domains.clear();
+    }
+    /// Diagnostic floor: payload and reserved hash buckets, excluding hash control bytes,
+    /// B-tree node headers/unused slots, and allocator rounding. Never use this as a charge.
+    fn query_cache_floor_bytes(&self) -> usize {
+        use std::mem::size_of;
+        self.exact_counts.capacity() * size_of::<(TriplePattern, u64)>()
+            + self.exact_object_cs_counts.capacity() * size_of::<(TriplePattern, Vec<u64>)>()
+            + self.exact_object_cs_counts.values().map(|v| v.capacity() * size_of::<u64>()).sum::<usize>()
+            + self.star_estimates.capacity() * size_of::<(Vec<TriplePattern>, f64)>()
+            + self.star_estimates.keys().map(|k| k.capacity() * size_of::<TriplePattern>()).sum::<usize>()
+            + self.planning_domains.len() * size_of::<(TriplePattern, BTreeMap<u32, f64>)>()
+            + self.planning_domains.values().map(|m| m.len() * size_of::<(u32, f64)>()).sum::<usize>()
+    }
+    fn trace_query_cache(&self, phase: &str, parent_floor_bytes: usize) {
+        let domain_entries: usize = self.planning_domains.values().map(BTreeMap::len).sum();
+        eprintln!(
+            "query_stats_cache phase={phase} floor_bytes={} parent_floor_bytes={parent_floor_bytes} exact={}/{} object_cs={}/{} object_cs_values={} stars={}/{} star_key_capacity={} domains={} domain_entries={domain_entries} characteristic_sets={} reservation7={}",
+            self.query_cache_floor_bytes(),
+            self.exact_counts.len(), self.exact_counts.capacity(),
+            self.exact_object_cs_counts.len(), self.exact_object_cs_counts.capacity(),
+            self.exact_object_cs_counts.values().map(Vec::capacity).sum::<usize>(),
+            self.star_estimates.len(), self.star_estimates.capacity(),
+            self.star_estimates.keys().map(Vec::capacity).sum::<usize>(),
+            self.planning_domains.len(),
+            self.characteristic_set_count(),
+            self.query_cache_reservation_bytes(MAX_RUNTIME_DP_PATTERNS),
+        );
     }
     pub fn estimate_pattern(&self, pattern: &TriplePattern) -> Estimate {
         if let Some(n) = self.exact_counts.get(pattern) {
@@ -880,6 +924,9 @@ impl Stats {
                 };
                 prepared.star_estimates.insert(key, cardinal(rows));
             }
+        }
+        if std::env::var_os("TRIPLELIGHT_TRACE_QUERY_STATS_CACHE").is_some() {
+            prepared.trace_query_cache("planning", self.query_cache_floor_bytes());
         }
         prepared
     }
@@ -1595,11 +1642,18 @@ mod persist_tests {
     thread_local! {
         static TRACK_THIS_THREAD: Cell<bool> = const { Cell::new(false) };
         static LIVE_BYTES: Cell<isize> = const { Cell::new(0) };
+        static PEAK_BYTES: Cell<isize> = const { Cell::new(0) };
     }
     fn account(delta: isize) {
         if MEASURING.load(Ordering::Relaxed) {
             let _ = TRACK_THIS_THREAD.try_with(|track| {
-                if track.get() { let _ = LIVE_BYTES.try_with(|n| n.set(n.get() + delta)); }
+                if track.get() {
+                    let _ = LIVE_BYTES.try_with(|n| {
+                        let live = n.get() + delta;
+                        n.set(live);
+                        let _ = PEAK_BYTES.try_with(|peak| peak.set(peak.get().max(live)));
+                    });
+                }
             });
         }
     }
@@ -1749,6 +1803,67 @@ mod persist_tests {
     fn clone_shares_the_synopsis() {
         let st = sample();
         assert!(Arc::ptr_eq(&st.characteristic_sets, &st.clone().characteristic_sets));
+    }
+    #[test]
+    fn query_cache_reservation_covers_planning_clones() {
+        let base = sample();
+        let patterns: Vec<_> = (1..=7).map(|v| TriplePattern {
+            s: Slot::Var(0), p: Slot::Const(TermId(1000)), o: Slot::Var(v),
+        }).collect();
+        let charge = base.query_cache_reservation_bytes(patterns.len());
+        LIVE_BYTES.with(|n| n.set(0));
+        PEAK_BYTES.with(|n| n.set(0));
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let mut parent = base.clone();
+        for (i, p) in patterns.iter().enumerate() {
+            parent.exact_counts.insert(*p, i as u64);
+            parent.exact_object_cs_counts.insert(*p, vec![1; base.characteristic_set_count()]);
+        }
+        let copied_counts = parent.exact_counts.clone();
+        let copied_cs_counts = parent.exact_object_cs_counts.clone();
+        let prepared = parent.for_planning(&patterns);
+        let peak = PEAK_BYTES.with(Cell::get);
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        assert!(peak > 0 && (peak as u64) <= charge, "peak requested={peak}, charge={charge}");
+        drop((prepared, copied_counts, copied_cs_counts, parent));
+        assert_eq!(base.query_cache_reservation_bytes(8), u64::MAX);
+
+        // Many characteristic sets make the refinement vectors dominate the fixed allowance. Seven same-subject
+        // patterns also populate star subsets and planning domains in the simultaneous planning clone.
+        let mut triples = Vec::new();
+        for s in 1..=2_000 { triples.push([TermId(s), TermId(10_000 + s), TermId(42)]); }
+        for s in 3_000..3_010 {
+            for p in 1_000..1_007 { triples.push([TermId(s), TermId(p), TermId(42)]); }
+        }
+        triples.sort();
+        let large = Stats::from_spo(triples).unwrap();
+        assert!(large.characteristic_set_count() >= 2_000);
+        let patterns: Vec<_> = (1_000..1_007).map(|p| TriplePattern {
+            s: Slot::Var(0), p: Slot::Const(TermId(p)), o: Slot::Const(TermId(42)),
+        }).collect();
+        LIVE_BYTES.with(|n| n.set(0));
+        PEAK_BYTES.with(|n| n.set(0));
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let mut parent = large.clone();
+        for p in &patterns {
+            parent.exact_counts.insert(*p, 10);
+            parent.exact_object_cs_counts.insert(*p, vec![1; large.characteristic_set_count()]);
+        }
+        let copied_counts = parent.exact_counts.clone();
+        let copied_cs_counts = parent.exact_object_cs_counts.clone();
+        let prepared = parent.for_planning(&patterns);
+        let peak = PEAK_BYTES.with(Cell::get);
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        let variable_charge = large.query_cache_reservation_bytes(patterns.len()) - (1 << 20);
+        assert!(peak > 0 && (peak as u64) <= variable_charge,
+            "large-CS peak requested={peak}, variable charge={variable_charge}");
+        assert!(!prepared.star_estimates.is_empty());
+        assert!(!prepared.planning_domains.is_empty());
+        drop((prepared, copied_counts, copied_cs_counts, parent));
     }
     #[test]
     fn persisted_decode_declines_over_cap_and_releases_resident_hold() {
