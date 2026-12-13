@@ -590,16 +590,22 @@ impl DiskSnapshot {
             DictionaryBackend::Lazy { by_term, by_id } => by_term.widest_block().max(by_id.widest_block()),
             DictionaryBackend::Legacy { .. } => 0,
         };
-        super::term_block_codec::check_decompressor()?;
-        let classes = [crate::disk_index::READ_SLOT_BYTES, 2 * widest_dictionary];
+        // The dictionary slot covers a block, what it unpacks to (within twice the widest) and one decode's context.
         let context = super::term_block_codec::decompressor_bytes();
+        let classes = [crate::disk_index::READ_SLOT_BYTES, (2 * widest_dictionary).max(3 * super::term_block_codec::PROBE_BYTES) + context];
         let (index, dictionary) = self.directory_bytes();
-        let headroom = self.memory.read_headroom(readers, classes, context).map_err(|need| io::Error::new(
+        let headroom = self.memory.read_headroom(readers, classes, 0).map_err(|need| io::Error::new(
             io::ErrorKind::OutOfMemory,
             format!("store directories need {} bytes (index {index}, dictionary {dictionary}) beside the I/O headroom ({readers} reading \
-                     threads x (index {} + dictionary {} + zstd context {context}) bytes), over the memory budget of {} bytes ({need:?}): \
+                     threads x (index {} + dictionary {}, which holds one zstd context of {context}) bytes), over the memory budget of {} bytes ({need:?}): \
                      open refused", index + dictionary, classes[0], classes[1], self.memory.limit()),
         ))?;
+        {
+            // The zstd context probe (once per process) runs within this thread's dictionary slot, like any read.
+            let _lease = crate::disk_index::SlotLease::take(&headroom, crate::disk_index::SlotClass::Dictionary, super::term_block_codec::probe_hold())
+                .map_err(io::Error::other)?;
+            super::term_block_codec::check_decompressor()?;
+        }
         self.block_budget.0.use_headroom(std::sync::Arc::clone(&headroom));
         match &self.dictionary {
             DictionaryBackend::Unified(u) => u.use_headroom(std::sync::Arc::clone(&headroom)),

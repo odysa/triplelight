@@ -818,7 +818,8 @@ impl LazyIndex {
         let mut hold = self.cache.hold_read(length)?;
         let bytes = self.read_verified(index, trace_slot)?;
         if self.format == BlockFormat::Tagged && let Some(unpacked) = term_block_codec::unpacked_len(&bytes)? {
-            self.cache.grow_read(&mut hold, unpacked)?;
+            // The unpacked bytes and the decode's static zstd context, both held before decompressing.
+            self.cache.grow_read(&mut hold, unpacked + term_block_codec::decompressor_bytes())?;
         }
         Ok((bytes, hold))
     }
