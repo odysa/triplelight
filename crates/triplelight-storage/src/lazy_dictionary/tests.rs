@@ -662,3 +662,29 @@ fn dictionary_footprint_report() {
     top.sort_by(|a, b| b.1.2.total_cmp(&a.1.2));
     for (prefix, (terms, text, stored)) in top.into_iter().take(15) { println!("  iri_prefix {prefix:?} terms={terms} text_bytes={text} stored_bytes={stored:.0}") }
 }
+
+/// #177 dictionary study: writes every `TRIPLELIGHT_DICT_SAMPLE_EVERY`-th literal block of a unified dictionary, as its
+/// lean (uncompressed, front-coded) bytes, one file per block under `TRIPLELIGHT_DICT_SAMPLE_OUT`, so a trained shared
+/// zstd dictionary can be measured offline against today's one-frame-per-block coding. Read-only on the store.
+#[test]
+#[ignore]
+fn dictionary_literal_block_sample() {
+    let dir = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_FOOTPRINT_STORE").expect("store directory"));
+    let out = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_DICT_SAMPLE_OUT").expect("output directory"));
+    let every: usize = std::env::var("TRIPLELIGHT_DICT_SAMPLE_EVERY").ok().and_then(|v| v.parse().ok()).unwrap_or(16);
+    std::fs::create_dir_all(&out).unwrap();
+    let index = LazyIndex::open(&dir.join("dictionary.unified"), Order::Unified).unwrap();
+    let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
+    let first = index.entries.partition_point(|e| kind_of(e) < id_tag::LITERAL);
+    let end = index.entries.partition_point(|e| kind_of(e) <= id_tag::LITERAL);
+    let (mut files, mut lean_bytes, mut stored_bytes) = (0u64, 0u64, 0u64);
+    for i in (first..end).step_by(every.max(1)) {
+        let bytes = index.read_verified(i, None).unwrap();
+        let (lean, _) = index.format.entries(&bytes).unwrap();
+        std::fs::write(out.join(format!("{i:08}.blk")), &lean[..]).unwrap();
+        files += 1;
+        lean_bytes += lean.len() as u64;
+        stored_bytes += bytes.len() as u64;
+    }
+    println!("dict_sample blocks={files} of {} literal blocks, every={every}, lean_bytes={lean_bytes} stored_bytes={stored_bytes}", end - first);
+}
