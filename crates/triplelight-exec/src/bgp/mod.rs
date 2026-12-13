@@ -369,7 +369,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             for batch in self.snap.scan(perm, &prefix[..n]) {
                 self.check();
                 let batch = batch.unwrap_or_else(|e| storage_failure(e));
-                for i in 0..batch.len() { push_extension(&mut buf, row, pat, &order, n, |k| batch.cols[k][i]); flush(&mut buf, total, false) }
+                #[allow(clippy::needless_range_loop)] // columnar batch: one row across several columns
+            for i in 0..batch.len() { push_extension(&mut buf, row, pat, &order, n, |k| batch.cols[k][i]); flush(&mut buf, total, false) }
             }
         }
         flush(&mut buf, total, true);
@@ -1381,7 +1382,11 @@ pub(crate) mod sorted_probe_tests {
                 let mut got = Vec::new();
                 let mut morsels = 0;
                 bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), false, stream, &mut |_, _, _, _| {}, &mut |rows: &[TermId]| { morsels += 1; got.extend_from_slice(rows) });
-                assert_eq!(got, want, "case {k}, stream={stream}");
+                if got != want {
+                    let at = got.chunks(3).zip(want.chunks(3)).position(|(a, b)| a != b);
+                    panic!("case {k}, stream={stream}: fold {} rows, eval_order {} rows, first difference at row {at:?}: fold {:?} eval_order {:?}",
+                           got.len() / 3, want.len() / 3, at.map(|i| &got[i * 3..i * 3 + 3]), at.map(|i| &want[i * 3..i * 3 + 3]));
+                }
                 if stream && want.len() / 3 > FOLD_MORSEL { assert!(morsels > 1, "case {k}: the stream was not cut") }
             }
         }
