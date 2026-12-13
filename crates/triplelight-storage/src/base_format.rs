@@ -101,6 +101,82 @@ pub(crate) mod stats_file {
     }
 }
 
+pub(crate) mod seal_file {
+    //! The `dictionary.seal` file of an `RDFSNAP9` base (#177; #167's per-term guard moved to publication, Jianlin
+    //! d7b22f80): the record that every block of this exact dictionary passed the full per-term check before the base
+    //! was published. Unlike statistics it is mandatory: an `RDFSNAP9` base whose seal is missing or does not match
+    //! fails to open.
+    //!
+    //! Layout (88 bytes): `TLSEAL01` magic, verifier version (`u32` LE), scope (`u32` LE), block count (`u64` LE), the
+    //! dictionary identity (SHA-256 of its directory), and the SHA-256 of the manifest's core prefix (binds the seal to
+    //! this base, so a seal copied from another base with an identical dictionary is still refused). The manifest's
+    //! trailer records the file's length and SHA-256.
+    use sha2::{Digest, Sha256};
+    use std::io::{self, Write};
+    use std::path::Path;
+
+    pub(crate) const SEAL_FILE: &str = "dictionary.seal";
+    pub(crate) const MAGIC: &[u8; 8] = b"TLSEAL01";
+    pub(crate) const LEN: usize = 8 + 4 + 4 + 8 + 32 + 32;
+
+    /// What a seal certifies.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(crate) struct Seal { pub(crate) version: u32, pub(crate) scope: u32, pub(crate) blocks: u64, pub(crate) dictionary: [u8; 32], pub(crate) core: [u8; 32] }
+    /// The manifest trailer's record of a written seal file.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(crate) struct Written { pub(crate) len: u64, pub(crate) sha256: [u8; 32] }
+
+    fn bytes_of(seal: &Seal) -> Vec<u8> {
+        let mut b = Vec::with_capacity(LEN);
+        b.extend_from_slice(MAGIC);
+        b.extend_from_slice(&seal.version.to_le_bytes());
+        b.extend_from_slice(&seal.scope.to_le_bytes());
+        b.extend_from_slice(&seal.blocks.to_le_bytes());
+        b.extend_from_slice(&seal.dictionary);
+        b.extend_from_slice(&seal.core);
+        b
+    }
+    /// Writes and syncs `dir/dictionary.seal`.
+    pub(crate) fn write(dir: &Path, seal: &Seal) -> io::Result<Written> {
+        let bytes = bytes_of(seal);
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(dir.join(SEAL_FILE))?;
+        f.write_all(&bytes)?;
+        f.sync_all()?;
+        Ok(Written { len: bytes.len() as u64, sha256: Sha256::digest(&bytes).into() })
+    }
+    /// The seal named by `trailer`, checked against it (length, SHA-256, magic). Any failure is an error: the caller
+    /// refuses the base.
+    pub(crate) fn read(dir: &Path, trailer: Written) -> io::Result<Seal> {
+        let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, format!("dictionary seal: {m}"));
+        if trailer.len != LEN as u64 { return Err(bad("unexpected length")) }
+        let bytes = std::fs::read(dir.join(SEAL_FILE)).map_err(|e| bad(&format!("unreadable ({e})")))?;
+        if bytes.len() != LEN || Sha256::digest(&bytes).as_slice() != trailer.sha256 { return Err(bad("does not match the manifest")) }
+        if &bytes[..8] != MAGIC { return Err(bad("bad magic")) }
+        Ok(Seal {
+            version: u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
+            scope: u32::from_le_bytes(bytes[12..16].try_into().unwrap()),
+            blocks: u64::from_le_bytes(bytes[16..24].try_into().unwrap()),
+            dictionary: bytes[24..56].try_into().unwrap(),
+            core: bytes[56..88].try_into().unwrap(),
+        })
+    }
+    /// `TRIPLELIGHT_DICT_SEAL=1`: builds write `RDFSNAP9` (sealed) bases. Off by default until the seal's gates pass.
+    /// Tests run in parallel in one process, so a test turns it on for its own thread (`seal_on_this_thread`).
+    pub(crate) fn enabled() -> bool {
+        #[cfg(test)]
+        { SEAL_ON_THIS_THREAD.with(std::cell::Cell::get) }
+        #[cfg(not(test))]
+        {
+            static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            *ON.get_or_init(|| std::env::var("TRIPLELIGHT_DICT_SEAL").as_deref() == Ok("1"))
+        }
+    }
+    #[cfg(test)]
+    thread_local! { static SEAL_ON_THIS_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    #[cfg(test)]
+    pub(crate) fn seal_on_this_thread(on: bool) { SEAL_ON_THIS_THREAD.with(|c| c.set(on)) }
+}
+
 /// The manifest a build writes so the statistics producer can open the finished base before it is published; it is
 /// removed before the real `MANIFEST` is written, so no reader ever sees it as a base.
 pub(crate) const STAGED_MANIFEST: &str = "MANIFEST.staged";
