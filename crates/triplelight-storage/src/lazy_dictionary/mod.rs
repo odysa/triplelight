@@ -1805,6 +1805,23 @@ mod admission_cache_tests {
         assert!(after - before >= 4, "four 10-byte blocks evicted, counted with tracing off");
     }
 
+    /// Every resident block held by a reader (here all entries share one `Arc`, as a caller holding the rows can make
+    /// them): nothing can be evicted, so a new block is not placed, nothing is evicted and the budget holds.
+    #[test]
+    fn a_shard_whose_blocks_are_all_held_refuses_admission_cleanly() {
+        let mut c = Cache::new(5);
+        let held = rows();
+        for i in 0..10 { c.place((7, i), &held, 10, 100).unwrap(); }
+        assert_eq!(c.used, 100);
+        let before = c.keys.len();
+        assert_eq!(c.place((7, 500), &rows(), 10, 100).unwrap(), 0, "nothing evicted");
+        assert!(!c.entries.contains_key(&(7, 500)), "the new block is not placed");
+        assert_eq!((c.used, c.keys.len()), (100, before), "the budget holds and the residents stay");
+        assert_eq!(c.release(50), 0, "a pool release frees nothing held");
+        drop(held);
+        assert_eq!(c.release(50), 50, "once the reader drops them they go");
+    }
+
     #[test]
     fn clear_resets_contents_and_the_generator() {
         let mut c = Cache::new(5);

@@ -241,8 +241,10 @@ impl MemoryManager {
     /// A thread holds at most one block read through it at a time (such a block is never cached or kept by a
     /// cursor), so the headroom is never passed and nobody waits for it. Refused when the limit cannot hold it.
     pub fn read_headroom(self: &Arc<Self>, slots: usize, class_bytes: [usize; 2], context: usize) -> Result<Arc<ReadHeadroom>, NeedSpill> {
-        let mut current = self.headroom.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(h) = current.upgrade()
+        // Nothing that can panic runs under the registry lock: it is taken to look, released for the reservation,
+        // and taken again to record the new headroom (two opens racing both charge theirs, each released with its
+        // bases).
+        if let Some(h) = self.headroom.lock().unwrap().upgrade()
             && h.slots >= slots && h.class_bytes[0] >= class_bytes[0] && h.class_bytes[1] >= class_bytes[1] && h.context >= context
         {
             return Ok(h);
@@ -252,6 +254,7 @@ impl MemoryManager {
         eprintln!("memory: I/O headroom {} bytes ({slots} reading threads x (index {} + dictionary {} + zstd context {context})), inside the limit of {}",
             slots * per_thread, class_bytes[0], class_bytes[1], self.limit);
         let h = Arc::new(ReadHeadroom { slots, class_bytes, context, uses: AtomicUsize::new(0), use_bytes: AtomicUsize::new(0), _hold: hold });
+        let mut current = self.headroom.lock().unwrap();
         *current = Arc::downgrade(&h);
         Ok(h)
     }
