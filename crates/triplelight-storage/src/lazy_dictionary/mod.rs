@@ -254,6 +254,45 @@ fn leaf_bytes(n: usize, keys: usize) -> usize { n * std::mem::size_of::<LeafEntr
 /// Paged dictionaries, to key the thread leaf memo.
 static NEXT_INSTANCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 const LEAF_MEMO_SLOTS: usize = 4;
+/// Output's window of verified blocks the shared cache refused (#235 step 2): `TRIPLELIGHT_DICT_WINDOW` blocks per
+/// thread (0, the default, turns it off). A refused block is walked in place and dropped, so without it every later
+/// output batch that needs the block reads it and checks its digest again; under a small cache that re-read dominated
+/// a large scan's output (1.07 GB read from a 133 MB store). Each kept block is charged to the process budget with
+/// `try_reserve`, which never evicts: when nothing is free the block is simply not kept.
+fn window_slots() -> usize {
+    static SLOTS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *SLOTS.get_or_init(|| std::env::var("TRIPLELIGHT_DICT_WINDOW").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
+}
+/// (the cache's dictionary, block, its verified bytes, their charge). The `Weak` keys the entry to one dictionary and,
+/// by keeping its allocation alive, guarantees no later dictionary can take its address.
+type WindowEntry = (std::sync::Weak<DictionaryCache>, usize, Arc<Vec<u8>>, crate::memory_manager::Reservation);
+thread_local! {
+    static WINDOW: std::cell::RefCell<std::collections::VecDeque<WindowEntry>> = const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
+}
+/// This thread's window entry for block `index` of `cache`'s dictionary, made most recent.
+fn window_get(cache: &Arc<DictionaryCache>, index: usize) -> Option<Arc<Vec<u8>>> {
+    if window_slots() == 0 { return None }
+    WINDOW.with(|w| {
+        let mut w = w.borrow_mut();
+        let at = w.iter().position(|e| e.1 == index && std::ptr::eq(e.0.as_ptr(), Arc::as_ptr(cache)))?;
+        let entry = w.remove(at)?;
+        let bytes = Arc::clone(&entry.2);
+        w.push_back(entry);
+        Some(bytes)
+    })
+}
+/// Keeps refused block `index`'s verified bytes in this thread's window, if the budget has the bytes free.
+fn window_put(cache: &Arc<DictionaryCache>, index: usize, bytes: &Arc<Vec<u8>>) {
+    let slots = window_slots();
+    if slots == 0 { return }
+    let Some(charge) = cache.memory.try_reserve(crate::memory_manager::Pool::Pipeline, bytes.len()) else { return };
+    WINDOW.with(|w| {
+        let mut w = w.borrow_mut();
+        w.retain(|e| e.0.strong_count() > 0);
+        while w.len() >= slots { w.pop_front(); }
+        w.push_back((Arc::downgrade(cache), index, Arc::clone(bytes), charge));
+    });
+}
 thread_local! {
     /// (dictionary instance, leaf, the leaf) of this thread's last few leaves: leaves are immutable for an instance,
     /// so no epoch. Up to `LEAF_MEMO_SLOTS` leaves per thread stay pinned outside `directory_bytes` until reused.
@@ -1208,7 +1247,7 @@ impl LazyIndex {
     /// For output (#167): a cached block's rows, or on a miss the cache's admission decision made before decoding.
     /// An admitted block is decoded and cached as `block` does; a rejected one is returned as its verified bytes, to
     /// be walked in place without building rows it would only drop.
-    fn block_or_bytes(&self, index: usize) -> io::Result<Result<Arc<Vec<(TermId, Term)>>, Vec<u8>>> {
+    fn block_or_bytes(&self, index: usize) -> io::Result<Result<Arc<Vec<(TermId, Term)>>, Arc<Vec<u8>>>> {
         const SLOT: usize = 7;
         let key = (SLOT, index);
         let shard = self.cache.shard(index);
@@ -1218,6 +1257,7 @@ impl LazyIndex {
             return Ok(Ok(value));
         }
         super::disk_index::trace_dictionary(SLOT, 1, 1);
+        if let Some(bytes) = window_get(&self.cache, index) { return Ok(Err(bytes)) }
         let bytes = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_verified(index, Some(SLOT)))?;
         // The charge `rows_of` computes, known before decoding: the bytes, an 8-byte ID key and 128 bytes per entry.
         let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
@@ -1231,6 +1271,8 @@ impl LazyIndex {
             cache.admits(key, size, budget)
         };
         if !admitted {
+            let bytes = Arc::new(bytes);
+            window_put(&self.cache, index, &bytes);
             return Ok(Err(bytes));
         }
         let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
