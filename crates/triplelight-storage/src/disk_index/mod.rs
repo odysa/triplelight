@@ -910,6 +910,14 @@ fn two_tier_enabled() -> bool {
 }
 #[doc(hidden)]
 pub const MEMO_SLOTS: usize = 8;
+/// The one memo slot block `id` of index `instance` may occupy: direct-mapped, so a lookup is one compare instead of
+/// a scan of every slot (#235: on resident q9 the scan ran on each of 1.7M block changes per request). Two hot blocks
+/// that share a slot alternate through the shared cache, which is only slower.
+fn memo_slot(instance: u64, id: u64) -> usize {
+    // Low bits of the block id, so consecutive blocks never share a slot; offset per index so two indexes' first
+    // blocks don't all collide.
+    (id.wrapping_add(instance.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 61) as usize) & (MEMO_SLOTS - 1)
+}
 /// (index instance, cache epoch, block id, block). Up to `MEMO_SLOTS` blocks per long-lived thread stay pinned outside
 /// the cache budget (about 6 KB decoded, 0.6-1.9 KB encoded), also after the index is dropped, until the slot is
 /// reused.
@@ -1662,16 +1670,15 @@ where
         }
         let bytes = prefetched.filter(|(read_epoch, _)| *read_epoch == epoch).map(|(_, bytes)| bytes);
         let block = self.block_shared_ref(id, bytes)?;
-        memo.with(|m| {
-            let mut m = m.borrow_mut();
-            let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); MEMO_SLOTS - 1 });
-            m[slot] = Some((self.instance, epoch, id, block.clone()));
-        });
+        memo.with(|m| m.borrow_mut()[memo_slot(self.instance, id)] = Some((self.instance, epoch, id, block.clone())));
         Ok(block)
     }
     /// This thread's memo entry for block `id` at `epoch`, if any.
     fn memoized(&self, id: u64, epoch: u64) -> Option<BlockRef<N>> {
-        <Width<N> as SupportedWidth<N>>::memo().with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| e.3.clone()))
+        <Width<N> as SupportedWidth<N>>::memo().with(|m| match &m.borrow()[memo_slot(self.instance, id)] {
+            Some(e) if e.0 == self.instance && e.1 == epoch && e.2 == id => Some(e.3.clone()),
+            _ => None,
+        })
     }
     /// `block_shared` without decoding an E hit, unless the hit promotes it (its second touch keeps it decoded).
     fn block_shared_ref(&self, id: u64, prefetched: Option<&[u8]>) -> io::Result<BlockRef<N>> {

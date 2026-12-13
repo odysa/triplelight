@@ -977,3 +977,15 @@ fn a_paged_directory_keeps_far_less_resident() {
     assert_eq!(paged.get(38 * BLOCK_ROWS).unwrap(), rows[38 * BLOCK_ROWS as usize]);
     std::fs::remove_file(&path).unwrap();
 }
+/// #235: the direct-mapped memo puts any 8 consecutive blocks of one index in 8 different slots, so a cursor walking
+/// forward never evicts its own recent blocks, and a block remembered on one thread is found again by one compare.
+#[test]
+fn consecutive_blocks_take_distinct_memo_slots() {
+    for instance in [1u64, 2, 77, u64::MAX] {
+        for start in [0u64, 5, 1 << 20] {
+            let mut seen = [false; MEMO_SLOTS];
+            for id in start..start + MEMO_SLOTS as u64 { seen[memo_slot(instance, id)] = true; }
+            assert!(seen.iter().all(|&s| s), "instance {instance} start {start}");
+        }
+    }
+}
