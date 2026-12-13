@@ -125,6 +125,30 @@ fn parallel_chunks_keep_row_order_duplicates_and_separators() {
 }
 
 #[test]
+fn streamed_json_keeps_the_separator_across_parallel_windows() {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap();
+    pool.install(|| {
+        // A 2-thread pool makes one window 4096 * 2 * 4 rows.
+        let n = 4096 * 2 * 4 + 1;
+        let dict = two_term_dictionary();
+        let ids = IdSolutions {
+            vars: variables(&["x"]),
+            ids: vec![TermId(1); n],
+            scratch: HashMap::new(),
+            rows: n,
+        };
+        let row = r#"{"x":{"type":"literal","value":"left"}}"#;
+        let expected = format!(
+            "{{\"head\":{{\"vars\":[\"x\"]}},\"results\":{{\"bindings\":[{}]}}}}",
+            vec![row; n].join(","),
+        );
+        let mut sink = CountingWriter { bytes: Vec::new(), writes: 0, limit: usize::MAX };
+        serialize_ids_to(&ids, &dict, false, &mut sink).unwrap();
+        assert_eq!(sink.bytes, expected.as_bytes());
+    });
+}
+
+#[test]
 fn dictionary_failure_discards_partial_json_and_preserves_error() {
     let dict = ReverseDictionary {
         terms: vec![Literal::new_simple_literal("first").into(), Literal::new_simple_literal("second").into()],
