@@ -912,7 +912,7 @@ where
 /// Block-directory searches by kind (`TRIPLELIGHT_TRACE_BLOCK_CACHE`): the hinted block was the answer, a galloping
 /// search forward from it, a binary search of the whole directory. Process-wide and reset by whoever takes them, so a
 /// per-request reading is exact only when one request runs at a time (as the cache counters); logging only.
-static PROBE_SEARCHES: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+static PROBE_SEARCHES: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 thread_local! {
     /// Set by a miss read within the I/O headroom: the block it returned must not be memoized or kept by a cursor
     /// hint, so this thread holds at most one such block (its slot). Read and cleared by the callers that keep blocks.
@@ -921,9 +921,11 @@ thread_local! {
 const PROBE_SAME_BLOCK: usize = 0;
 const PROBE_GALLOP: usize = 1;
 const PROBE_FULL: usize = 2;
+/// A search whose block was the one its hint already held, so no cache lookup either (#236).
+const PROBE_ROWS_KEPT: usize = 3;
 fn probe_trace(kind: usize) { if cache_trace_enabled() { PROBE_SEARCHES[kind].fetch_add(1, Ordering::Relaxed); } }
-/// Directory searches since the last call, then reset: `[same block, gallop, full]`.
-pub fn take_probe_trace() -> [u64; 3] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
+/// Directory searches since the last call, then reset: `[same block, gallop, full, rows kept]`.
+pub fn take_probe_trace() -> [u64; 4] { PROBE_SEARCHES.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
 /// Unique per opened index, so a thread's block memo can never confuse two indexes (no address reuse).
 static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 /// An immutable sorted index of `N`-ID rows (3 for triples, 4 for graph-first quads).
@@ -1954,7 +1956,7 @@ where
         };
         if block == len { return Ok(None) }
         let (rows, transient) = match &hint.rows {
-            Some((id, rows)) if *id == block => (rows.clone(), false),
+            Some((id, rows)) if *id == block => { probe_trace(PROBE_ROWS_KEPT); (rows.clone(), false) }
             _ => {
                 TRANSIENT.with(|t| t.set(false));
                 let rows = self.block_ref(block as u64)?;
