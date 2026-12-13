@@ -243,6 +243,8 @@ pub struct DiskSnapshot {
     /// ascending by ID.
     named: Option<NamedBase>,
     seek_memo: super::derived_order::SeekMemo,
+    /// Spill buffers reserved at open for a base that derives an order (`derived_order::SpillPool`).
+    spill_pool: std::sync::Arc<super::derived_order::SpillPool>,
     /// `Snapshot::object_memo`: a base never changes, so the memo lives as long as it.
     object_memo: triplelight_core::storage::ObjectMemo,
     /// The base holds an RDF 1.2 term (manifest `RDFSNAP7`).
@@ -529,6 +531,7 @@ impl DiskSnapshot {
             read_ahead: matches!(std::env::var("TRIPLELIGHT_SCAN_READ_AHEAD").as_deref(), Ok("1")),
             named,
             seek_memo: Default::default(),
+            spill_pool: super::derived_order::SpillPool::empty(),
             object_memo: Default::default(),
             dir: dir.to_path_buf(),
             rdf12: rdf12_base,
@@ -559,6 +562,8 @@ impl DiskSnapshot {
             )));
         }
         self.resident = Some(self.memory.hold_resident(held));
+        // After the directories: a base that derives an order reserves its spill buffers.
+        if self.indexes.iter().any(Option::is_none) { self.spill_pool = super::derived_order::SpillPool::new(&self.memory) }
         if self.resident_over_threshold() {
             eprintln!(
                 "warning: resident bytes of all open stores ({}; this store's directories: index {index}, dictionary \
@@ -962,6 +967,8 @@ impl triplelight_core::storage::Probe for super::disk_index::Cursor<'_, 3> {
 }
 impl super::derived_order::KeptOrders for DiskSnapshot {
     fn scratch_dir(&self) -> &std::path::Path { &self.dir }
+    fn memory(&self) -> &std::sync::Arc<crate::memory_manager::MemoryManager> { &self.memory }
+    fn spill_pool(&self) -> &std::sync::Arc<super::derived_order::SpillPool> { &self.spill_pool }
     fn has(&self, perm: Perm) -> bool { self.kept(perm).is_some() }
     fn seek_memo(&self) -> &super::derived_order::SeekMemo { &self.seek_memo }
     fn scan_kept<'a>(
@@ -1066,6 +1073,8 @@ impl Snapshot for DiskGraph {
 }
 impl super::derived_order::KeptOrders for DiskGraph {
     fn scratch_dir(&self) -> &std::path::Path { &self.snap.dir }
+    fn memory(&self) -> &std::sync::Arc<crate::memory_manager::MemoryManager> { &self.snap.memory }
+    fn spill_pool(&self) -> &std::sync::Arc<super::derived_order::SpillPool> { &self.snap.spill_pool }
     fn has(&self, perm: Perm) -> bool { self.kept(perm).is_some() }
     fn seek_memo(&self) -> &super::derived_order::SeekMemo { &self.seek_memo }
     fn scan_kept<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
