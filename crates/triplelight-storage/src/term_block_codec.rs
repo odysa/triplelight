@@ -27,7 +27,19 @@ fn get_varint(data: &[u8], pos: &mut usize) -> io::Result<u64> {
     Err(bad("varint overflow"))
 }
 
-/// Encode at most 256 ID/term pairs. The caller determines and validates order.
+/// The most terms a block may hold: 256 by default; `TRIPLELIGHT_DICT_BLOCK_TERMS=1024` writes up to 1024 for the #177
+/// block-size study, so a reader accepts up to 1024 (the count is a u16 and the block's byte cap is unchanged).
+pub(super) const MAX_BLOCK_TERMS: usize = 1024;
+/// Terms per written block (`TRIPLELIGHT_DICT_BLOCK_TERMS`: 256 or 1024; unset is 256). Read once; any other value panics.
+pub(super) fn block_terms() -> usize {
+    static TERMS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *TERMS.get_or_init(|| match std::env::var("TRIPLELIGHT_DICT_BLOCK_TERMS").as_deref() {
+        Err(_) | Ok("256") => 256,
+        Ok("1024") => 1024,
+        Ok(other) => panic!("TRIPLELIGHT_DICT_BLOCK_TERMS is 256 or 1024, not {other:?}"),
+    })
+}
+/// Encode at most `MAX_BLOCK_TERMS` ID/term pairs. The caller determines and validates order.
 ///
 /// `lean` (`RDFDID03`, #105): each entry is `varint(ID - previous ID)` (the block's first entry: `varint(ID)`), then
 /// `varint(prefix)`, `varint(suffix length)` and the suffix bytes. IDs ascend within a block, and 99.6% of entries are
@@ -40,7 +52,7 @@ pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u
 /// `encode` over the canonical texts themselves (the unified conversion already holds them as bytes; it need not parse
 /// each term and print it back). Identical output for the same IDs and texts.
 pub(super) fn encode_texts<S: AsRef<[u8]>>(entries: &[(u64, S)], lean: bool) -> io::Result<Vec<u8>> {
-    if entries.is_empty() || entries.len() > 256 {
+    if entries.is_empty() || entries.len() > MAX_BLOCK_TERMS {
         return Err(bad("invalid term block count"));
     }
     let mut result = Vec::new();
@@ -113,7 +125,7 @@ pub(super) fn count(data: &[u8]) -> io::Result<usize> {
         return Err(bad("truncated term block"));
     }
     let count = u16::from_le_bytes(data[..2].try_into().unwrap()) as usize;
-    if count == 0 || count > 256 {
+    if count == 0 || count > MAX_BLOCK_TERMS {
         return Err(bad("invalid term block count"));
     }
     Ok(count)
@@ -251,7 +263,17 @@ mod tests {
 /// (`docs/literal-compression-v1/`), and only when that is smaller; IRI blocks stay raw.
 pub(super) const RAW: u8 = 0;
 pub(super) const ZSTD: u8 = 1;
-const ZSTD_LEVEL: i32 = 3;
+/// The zstd level literal blocks are written at (`TRIPLELIGHT_DICT_ZSTD_LEVEL`: 3, 9 or 19; unset is 3), for the #177
+/// level study. Decoding is the same at every level. Read once; any other value panics.
+fn zstd_level() -> i32 {
+    static LEVEL: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *LEVEL.get_or_init(|| match std::env::var("TRIPLELIGHT_DICT_ZSTD_LEVEL").as_deref() {
+        Err(_) | Ok("3") => 3,
+        Ok("9") => 9,
+        Ok("19") => 19,
+        Ok(other) => panic!("TRIPLELIGHT_DICT_ZSTD_LEVEL is 3, 9 or 19, not {other:?}"),
+    })
+}
 
 pub(super) fn encode_tagged(entries: &[(TermId, Term)], compress: bool) -> io::Result<Vec<u8>> {
     encode_tagged_from(encode(entries, true)?, compress)
@@ -262,7 +284,7 @@ pub(super) fn encode_tagged_texts<S: AsRef<[u8]>>(entries: &[(u64, S)], compress
 }
 fn encode_tagged_from(lean: Vec<u8>, compress: bool) -> io::Result<Vec<u8>> {
     if compress {
-        let packed = zstd::bulk::compress(&lean, ZSTD_LEVEL)?;
+        let packed = zstd::bulk::compress(&lean, zstd_level())?;
         if packed.len() < lean.len() {
             let mut out = Vec::with_capacity(packed.len() + 1);
             out.push(ZSTD);
@@ -296,6 +318,18 @@ pub(super) fn untag(data: &[u8]) -> io::Result<std::borrow::Cow<'_, [u8]>> {
 mod tagged_tests {
     use super::*;
     use triplelight_rdf::{Literal, NamedNode};
+    /// A 1024-term literal block (the #177 block-size arm) round-trips; one more term is refused.
+    #[test]
+    fn a_block_holds_up_to_max_block_terms() {
+        let lits = |n: u64| -> Vec<(TermId, Term)> {
+            (0..n).map(|i| (TermId((3 << 60) | (i + 1)), Literal::new_simple_literal(format!("value {i:05}")).into())).collect()
+        };
+        let full = lits(MAX_BLOCK_TERMS as u64);
+        let packed = encode_tagged(&full, true).unwrap();
+        assert_eq!(decode_tagged(&packed, true).unwrap(), full);
+        assert_eq!(count(&untag(&packed).unwrap()).unwrap(), MAX_BLOCK_TERMS);
+        assert!(encode_tagged(&lits(MAX_BLOCK_TERMS as u64 + 1), true).is_err());
+    }
     #[test]
     fn literal_blocks_compress_round_trip_and_reject_bad_frames() {
         let words = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"];

@@ -624,7 +624,7 @@ fn dictionary_footprint_report() {
                     let tail = &text[close + 1..];
                     let lexical = close.saturating_sub(1);
                     if let Some(dt) = tail.strip_prefix("^^<") {
-                        let short = dt.rsplit(|c| c == '#' || c == '/').next().unwrap_or(dt).trim_end_matches('>');
+                        let short = dt.rsplit(['#', '/']).next().unwrap_or(dt).trim_end_matches('>');
                         format!("literal typed {short}")
                     } else if tail.starts_with('@') {
                         "literal lang".to_string()
@@ -633,7 +633,7 @@ fn dictionary_footprint_report() {
                 _ => "other".to_string(),
             };
             let prefix = if class == "iri" {
-                let end = text.rfind(|c| c == '/' || c == '#').map_or(text.len(), |e| e + 1);
+                let end = text.rfind(['/', '#']).map_or(text.len(), |e| e + 1);
                 text[..end].to_string()
             } else { String::new() };
             terms.push((class, prefix, t.len() as u64));
@@ -687,4 +687,74 @@ fn dictionary_literal_block_sample() {
         stored_bytes += bytes.len() as u64;
     }
     println!("dict_sample blocks={files} of {} literal blocks, every={every}, lean_bytes={lean_bytes} stored_bytes={stored_bytes}", end - first);
+}
+
+/// #177 level / block-size study (Kaiming 0ec1b0f7, Andy 51bc006a), run by hand on one store:
+///   TRIPLELIGHT_FOOTPRINT_STORE=<store> TRIPLELIGHT_DICT_IDS=<file> cargo test --release -p triplelight-storage --lib \
+///     dict_level_bench -- --ignored --nocapture
+/// If the IDs file does not exist it is written first (every `TRIPLELIGHT_DICT_IDS_EVERY`-th literal ID, default
+/// 4099, from this store), so the first arm pins the IDs and every later arm reads the same ones.
+/// Prints: literal block count and bytes (stored and decompressed), per-block decode ns (decompress plus parse,
+/// bytes already in memory; median and mean over every literal block), and point-lookup ns over the pinned IDs
+/// (`with_id`, pass 1 on an empty dictionary cache, pass 2 warm) with decompressed bytes per lookup on a miss.
+/// Cold I/O is the caller's: drop the OS page cache before a run to make pass 1 cold.
+#[test]
+#[ignore]
+fn dict_level_bench() {
+    use std::time::Instant;
+    let dir = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_FOOTPRINT_STORE").expect("store directory"));
+    let ids_path = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_DICT_IDS").expect("IDs file"));
+    let every: usize = std::env::var("TRIPLELIGHT_DICT_IDS_EVERY").ok().and_then(|v| v.parse().ok()).unwrap_or(4099);
+    let index = LazyIndex::open(&dir.join("dictionary.unified"), Order::Unified).unwrap();
+    let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
+    let first = index.entries.partition_point(|e| kind_of(e) < id_tag::LITERAL);
+    let end = index.entries.partition_point(|e| kind_of(e) <= id_tag::LITERAL);
+    // Per-block decode over every literal block: read and verify first (not timed), then decompress and parse.
+    let (mut stored, mut lean_total, mut terms) = (0u64, 0u64, 0u64);
+    let mut ns: Vec<u64> = Vec::with_capacity(end - first);
+    let mut all_ids: Vec<u64> = Vec::new();
+    let write_ids = !ids_path.exists();
+    for i in first..end {
+        let bytes = index.read_verified(i, None).unwrap();
+        stored += bytes.len() as u64;
+        lean_total += index.format.entries(&bytes).unwrap().0.len() as u64;
+        let t = Instant::now();
+        let rows = index.format.decode(&bytes, false).unwrap();
+        ns.push(t.elapsed().as_nanos() as u64);
+        terms += rows.len() as u64;
+        if write_ids { all_ids.extend(rows.iter().map(|(id, _)| id.0)) }
+    }
+    let blocks = ns.len() as u64;
+    let mean = ns.iter().sum::<u64>() / blocks.max(1);
+    ns.sort_unstable();
+    println!("dict_bench literal_blocks={blocks} terms={terms} stored_bytes={stored} decompressed_bytes={lean_total} \
+              decode_ns_median={} decode_ns_mean={mean} decode_ns_per_term={:.1}",
+             ns[ns.len() / 2], ns.iter().sum::<u64>() as f64 / terms.max(1) as f64);
+    if write_ids {
+        let pinned: Vec<String> = all_ids.iter().step_by(every.max(1)).map(|id| id.to_string()).collect();
+        std::fs::write(&ids_path, pinned.join("\n") + "\n").unwrap();
+        println!("dict_bench wrote {} pinned IDs (every {every}) to {}", pinned.len(), ids_path.display());
+    }
+    let ids: Vec<TermId> = std::fs::read_to_string(&ids_path).unwrap().lines().map(|l| TermId(l.parse().unwrap())).collect();
+    // The decompressed size of the block each ID sits in: what a miss decodes.
+    let block_of = |id: TermId| index.entries.partition_point(|e| e.last.as_slice() < id.0.to_be_bytes().as_slice());
+    let miss_bytes: u64 = ids.iter().map(|&id| {
+        let bytes = index.read_verified(block_of(id), None).unwrap();
+        index.format.entries(&bytes).unwrap().0.len() as u64
+    }).sum();
+    index.clear_cache().unwrap();
+    for pass in 1..=2 {
+        let mut lat: Vec<u64> = Vec::with_capacity(ids.len());
+        let mut found = 0u64;
+        for &id in &ids {
+            let t = Instant::now();
+            index.with_id(id, &mut |_| found += 1).unwrap();
+            lat.push(t.elapsed().as_nanos() as u64);
+        }
+        assert_eq!(found as usize, ids.len(), "every pinned ID resolves");
+        lat.sort_unstable();
+        println!("dict_bench lookup pass={pass} ids={} ns_median={} ns_p90={} ns_mean={} decompressed_bytes_per_miss={}",
+                 ids.len(), lat[lat.len() / 2], lat[lat.len() * 9 / 10], lat.iter().sum::<u64>() / lat.len() as u64,
+                 miss_bytes / ids.len().max(1) as u64);
+    }
 }

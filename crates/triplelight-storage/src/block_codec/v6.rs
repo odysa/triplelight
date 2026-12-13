@@ -260,8 +260,16 @@ pub(crate) struct Sections {
 }
 #[cfg(test)]
 impl<const N: usize> Layout<N> {
+    /// Footprint report (#177): the packed block's bytes by section; `None` for other layouts.
     pub(crate) fn sections(&self, bytes: &[u8]) -> Option<Sections> {
         let Layout::Packed(l) = self else { return None };
+        Some(l.sections(bytes))
+    }
+}
+#[cfg(test)]
+impl<const N: usize> PackedLayout<N> {
+    fn sections(&self, bytes: &[u8]) -> Sections {
+        let l = self;
         let rows = l.rows as usize;
         let mut s = Sections { tag: bytes[0], ..Sections::default() };
         let first = if let Some(r) = &l.runs {
@@ -285,7 +293,7 @@ impl<const N: usize> Layout<N> {
         for c in first..N.min(3) { s.cols[c] = l.cols[c].packed_len(rows) }
         let packed = s.run_vals + s.run_starts + s.dict_vals + s.dict_bases + s.cols.iter().sum::<usize>();
         s.header = bytes.len() - packed;
-        Some(s)
+        s
     }
 }
 

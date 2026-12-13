@@ -1102,7 +1102,7 @@ fn write_index_checked(
         };
         let estimate = text_len.saturating_add(16);
         if !writer.block.is_empty()
-            && (writer.block.len() == 256 || bytes_estimate.saturating_add(estimate) > LIMIT)
+            && (writer.block.len() == term_block_codec::block_terms() || bytes_estimate.saturating_add(estimate) > LIMIT)
         {
             writer.flush()?;
             bytes_estimate = 0;
@@ -1184,7 +1184,7 @@ fn write_unified_texts(path: &Path, rows: impl Iterator<Item = io::Result<(u64, 
             }
         }
         let estimate = text.len().saturating_add(16);
-        if !block.is_empty() && (block.len() == 256 || bytes_estimate.saturating_add(estimate) > LIMIT) {
+        if !block.is_empty() && (block.len() == term_block_codec::block_terms() || bytes_estimate.saturating_add(estimate) > LIMIT) {
             flush(&mut block, &mut out)?;
             bytes_estimate = 0;
         }
