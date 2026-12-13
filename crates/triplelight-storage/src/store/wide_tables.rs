@@ -1082,14 +1082,15 @@ mod tests {
         assert_eq!(source, TablesSource::Built { reason: Rebuild::Stale }, "the file now holds the 0.5 tables");
         let bytes = std::fs::read(dir.join(TABLE_FILE)).unwrap();
         // A flipped byte anywhere: the open still succeeds, the tables are rebuilt and identical, and the indexes
-        // answer as before.
+        // answer as before. Identity fields are classified as stale before the checksum is checked.
         let triples = loaded.count(Perm::Spo, &[]).unwrap();
         for at in [0, 9, 40, bytes.len() / 2, bytes.len() - 1] {
             let mut bad = bytes.clone();
             bad[at] ^= 0x10;
             std::fs::write(dir.join(TABLE_FILE), &bad).unwrap();
             let (again, source) = WithTables::open_persisted(data(), &dir, BASE, options, true).unwrap();
-            assert_eq!(source, TablesSource::Built { reason: Rebuild::Damaged }, "flipped byte {at}");
+            let reason = if at == 9 || at == 40 { Rebuild::Stale } else { Rebuild::Damaged };
+            assert_eq!(source, TablesSource::Built { reason }, "flipped byte {at}");
             assert_eq!(catalog_view(&again.tables, &subjects), want, "flipped byte {at}");
             assert_eq!(again.count(Perm::Spo, &[]).unwrap(), triples);
         }
