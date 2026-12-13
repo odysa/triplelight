@@ -840,7 +840,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if counts.contains(&0) { return Vec::new() }
         let (order, plans) = lf_plan(pats, &counts, given);
         let mut row = row.to_vec();
-        let pr = Probes::new(plans.len());
+        let pr = Probes::new(plans.len() * self.w);
         let first = self.intersect(&plans, order[0], &row, &pr);
         if first.len() >= 64 {
             let prefetch = prefetch::enabled();
@@ -848,7 +848,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 if prefetch { self.prefetch_leapfrog(&plans, &order, &row, vals); }
                 let mut r = row.clone();
                 let mut out = Vec::new();
-                let pr = Probes::new(plans.len());
+                let pr = Probes::new(plans.len() * self.w);
                 for &x in vals { r[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut r, &mut out, &pr); }
                 out
             }).collect();
@@ -918,14 +918,14 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         if pats.iter().all(|p| vars_of(p).is_empty()) { return 1; }
         let (order, plans) = lf_plan(pats, &counts, given);
-        if order.len()==1 { return self.lf_count_depth(&plans,&order,0,&mut vec![UNBOUND;self.w],&Probes::new(plans.len())); }
+        if order.len()==1 { return self.lf_count_depth(&plans,&order,0,&mut vec![UNBOUND;self.w],&Probes::new(plans.len() * self.w)); }
         let row=vec![UNBOUND;self.w];
-        let first=self.intersect(&plans,order[0],&row,&Probes::new(plans.len()));
+        let first=self.intersect(&plans,order[0],&row,&Probes::new(plans.len() * self.w));
         let parallel = first.len() >= 64;
         let prefetch = parallel && prefetch::enabled();
         let part=|values:&[TermId]| {
             if prefetch { self.prefetch_leapfrog(&plans, &order, &row, values); }
-            let mut row=row.clone();let mut sum=0;let pr=Probes::new(plans.len());
+            let mut row=row.clone();let mut sum=0;let pr=Probes::new(plans.len() * self.w);
             for &value in values { row[order[0]]=value;sum=checked_count(sum,self.lf_count_depth(&plans,&order,1,&mut row,&pr)); }
             sum
         };
@@ -952,7 +952,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let (order, plans) = lf_plan(pats, &counts, given);
         let key_depth = order.iter().position(|&v| v == key).expect("group key is bound");
         self.visit_key_depth(
-            (&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit, &Probes::new(plans.len()),
+            (&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit, &Probes::new(plans.len() * self.w),
         );
     }
 
@@ -980,7 +980,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             for (value, &k) in values.iter_mut().zip(keys) { *value = row[k] }
             emit(&values, witnesses);
         };
-        self.visit_keys_depth((&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit_row, &Probes::new(plans.len()));
+        self.visit_keys_depth((&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit_row, &Probes::new(plans.len() * self.w));
     }
 
     fn visit_keys_depth(
@@ -1076,6 +1076,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let mut candidates = Vec::new();
         {
             let mut seekers: Vec<_> = lists.iter().map(|&(perm, _)| self.snap.probe(perm)).collect();
+            // `leap_with` passes each pattern's position in `lists`; that indexes `seekers` because every list contains
+            // `center` (none is skipped).
+            debug_assert!(lists.iter().all(|(_, key)| key.iter().any(|s| matches!(s, Slot::Var(x) if *x == center))));
             self.leap_with(&lists, center, &vec![UNBOUND; self.w], |i, _, prefix, x| {
                 seekers[i].seek(prefix, x).unwrap_or_else(|e| storage_failure(e))
             }, |x| candidates.push(x));
@@ -1140,7 +1143,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 let (j, (perm, key)) = first;
                 let k = key.iter().position(|s| matches!(s, Slot::Var(x) if *x == v)).unwrap();
                 let prefix: Vec<_> = key[..k].iter().map(|s| match s { Slot::Const(c) => c.unwrap(), Slot::Var(x) => row[*x] }).collect();
-                return pr.count(self, j, *perm, &prefix);
+                return pr.count(self, j * self.w + v, *perm, &prefix);
             }
             let mut n = 0u64;
             self.leap(plans, v, row, pr, |_| { n = checked_count(n, 1); });
@@ -1163,9 +1166,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         out
     }
 
-    /// Seeks through `pr`, pattern `j`'s own probe, which resumes from where its previous seek landed (#236).
+    /// Seeks through `pr`: pattern `j`'s probe for variable `v` (slot `j * w + v`), which resumes from where its previous
+    /// seek for `v` landed (#236).
     fn leap(&self, plans: &[(Perm, [Slot; 3])], v: usize, row: &[TermId], pr: &Probes<'a>, emit: impl FnMut(TermId)) {
-        self.leap_with(plans, v, row, |j, perm, prefix, x| pr.seek(self, j, perm, prefix, x), emit)
+        self.leap_with(plans, v, row, |j, perm, prefix, x| pr.seek(self, j * self.w + v, perm, prefix, x), emit)
     }
 
     /// `leap`, seeking through `seek(j, perm, prefix, target)`, where `j` is the pattern's position in `plans` (only
@@ -1207,9 +1211,12 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 }
 
-/// One resumable probe (`Snapshot::probe`) per pattern for one walk of the leapfrog trie (#236). A walk visits each
-/// pattern's index in its key order, so every seek and count resumes from the block the pattern's previous search
-/// landed in instead of searching the whole block directory again. Opened on a pattern's first search; one per worker.
+/// One resumable probe (`Snapshot::probe`) per (pattern, variable) for one walk of the leapfrog trie (#236), at slot
+/// `pattern * w + variable`. Each variable is one trie depth, and under ascending parent values a depth's seeks for one
+/// pattern ascend through its index (longer prefix, then target), so each search gallops on from where that depth's
+/// previous one landed instead of searching the whole block directory again. A single probe per pattern would be pulled
+/// back and forth between depths (each deeper seek behind the shallower one) and fall to full searches. Opened on first
+/// use; one `Probes` per 16-value chunk of the first variable's values.
 struct Probes<'a>(RefCell<Vec<Option<Box<dyn Probe + 'a>>>>);
 impl<'a> Probes<'a> {
     fn new(patterns: usize) -> Self { Probes(RefCell::new((0..patterns).map(|_| None).collect())) }
