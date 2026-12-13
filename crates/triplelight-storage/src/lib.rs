@@ -292,6 +292,8 @@ mod external_build_tests;
 mod derived_order;
 #[cfg(unix)]
 pub use derived_order::trace as derived_trace;
+#[cfg(unix)]
+pub use derived_order::{derived_by_setting, paths as derived_paths};
 
 #[cfg(unix)]
 mod disk_snapshot;

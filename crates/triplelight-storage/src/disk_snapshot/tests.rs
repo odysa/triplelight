@@ -87,7 +87,7 @@ fn scan_batches_are_allocated_at_their_row_count() {
 /// One memory manager shared across compactions (a server's, `open_with_memory`): each cycle builds the next
 /// generation, opens it in the shared manager, reads through every order's block cache, then drops the old base.
 /// After each drop the manager's charged bytes are back at the post-open baseline of the live base: a dropped
-/// base's caches give their bytes back (`BlockCache`'s Drop), as do its resident directories.
+/// base's caches give their bytes back (`BlockCache`'s Drop), as do its resident directories and spill pool.
 #[test]
 fn a_shared_manager_returns_to_its_baseline_across_compactions() {
     use crate::memory_manager::{MemoryManager, Pool};
@@ -120,9 +120,14 @@ fn a_shared_manager_returns_to_its_baseline_across_compactions() {
         if let Some(old) = live.replace(next) {
             let (index, dictionary) = old.directory_bytes();
             let old_cache = old.indexes.iter().flatten().map(DiskIndex::cache_used).sum::<u64>() as usize;
+            // A base missing an order holds a spill pool from open; its drop must hand those bytes back too.
+            let spill = old.spill_pool.bytes();
+            assert_eq!(spill, crate::derived_order::SPILL_POOL_SLOTS * crate::derived_order::SPILL_SORT_FLOOR, "generation {generation}: the old base derives orders, so it holds a full spill pool");
             let before = memory.total();
+            let operator = memory.used(Pool::Operator);
             drop(old);
-            assert_eq!(memory.total(), before - old_cache - index - dictionary, "generation {generation}: the old base gives everything back");
+            assert_eq!(memory.used(Pool::Operator), operator - spill, "generation {generation}: the old base's spill pool is back");
+            assert_eq!(memory.total(), before - old_cache - index - dictionary - spill, "generation {generation}: the old base gives everything back");
         }
         // Only the live base is charged: its directories and caches, nothing from earlier generations.
         let snap = live.as_ref().unwrap();
@@ -131,6 +136,8 @@ fn a_shared_manager_returns_to_its_baseline_across_compactions() {
         assert!(opened >= index + dictionary);
         assert_eq!(memory.used(Pool::Resident), index + dictionary, "generation {generation}");
         assert_eq!(memory.used(Pool::Cache), cache, "generation {generation}: no cache bytes left from dropped bases");
+        assert_eq!(memory.used(Pool::Operator), snap.spill_pool.bytes(), "generation {generation}: only the live base's spill pool");
+        assert_eq!(memory.total(), index + dictionary + cache + snap.spill_pool.bytes(), "generation {generation}: nothing else stays charged");
     }
     drop(live);
     assert_eq!(memory.total(), 0, "nothing stays charged");
@@ -310,6 +317,50 @@ fn a_base_written_in_the_older_index_format_reads_the_same() {
     }
     fs::remove_dir_all(&parent).unwrap();
 }
+/// Each request's path-class line (W9) holds only that request's classes: the counts are dropped at its start and
+/// read at its end, and a line with two requests in flight says so.
+#[test]
+fn each_request_reports_only_its_own_path_classes() {
+    use crate::derived_paths as paths;
+    use crate::model::Change;
+    let iri = |s: String| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let changes: Vec<_> = (0..200u32).map(|i| (Change::Insert, Triple::new(iri(format!("s{}", i % 11)), iri(format!("p{}", i % 3)), iri(format!("o{}", i % 7))))).collect();
+    let source = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([]))).with_changes(&changes).unwrap().0;
+    let dir = std::env::temp_dir().join(format!("rdf-path-classes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    crate::external_build::from_dataset_keeping(&dir, &source, REQUIRED_ORDERS).unwrap();
+    let snap = DiskSnapshot::open(&dir).unwrap();
+    let row = { let b = snap.scan(Perm::Ops, &[]).next().unwrap().unwrap(); [b.cols[0][0], b.cols[1][0], b.cols[2][0]] };
+    let drain = |it: Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_>| it.map(|b| b.unwrap().len()).sum::<usize>();
+    {
+        let _request = paths::enter();
+        paths::take();
+        assert!(drain(snap.scan(Perm::Ops, &row[..2])) > 0);
+        let line = paths::take().expect("a derived path ran");
+        assert!(line.starts_with("remap=1 ") && line.contains(" regroup_mem=0 ") && line.ends_with(" inflight_peak=1"), "{line}");
+    }
+    {
+        let _request = paths::enter();
+        paths::take();
+        let subject = { let b = snap.scan(Perm::Spo, &[]).next().unwrap().unwrap(); b.cols[0][0] };
+        assert!(drain(snap.scan(Perm::Sop, &[subject])) > 0);
+        let line = paths::take().expect("a derived path ran");
+        assert!(line.starts_with("remap=0 ") && line.contains(" regroup_mem=1 ") && line.ends_with(" inflight_peak=1"), "{line}");
+    }
+    {
+        let first = paths::enter();
+        paths::take();
+        let second = paths::enter();
+        assert!(drain(snap.scan(Perm::Ops, &row[..2])) > 0);
+        let line = paths::take().expect("a derived path ran");
+        assert!(line.ends_with(" inflight_peak=2"), "two requests in flight: {line}");
+        drop((first, second));
+    }
+    assert_eq!(paths::take(), None, "nothing ran since the last reading");
+    assert_eq!(paths::take_line().as_deref(), Some("none inflight_peak=0"), "a request's line says none ran");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Task #73: a base without SOP and OPS answers every scan, count and seek on them exactly as the same base with
 /// all six orders, for the default graph and every named graph. The fixture has a subject and an object with more
 /// than one batch (4096 rows) of triples, so regrouped groups span batches.
@@ -329,6 +380,9 @@ fn derived_orders_answer_like_stored_ones() {
         add(Triple::new(iri("hub"), iri(&format!("p{}", i % 3)), iri(&format!("o{i}"))), None);
         add(Triple::new(iri(&format!("in{i}")), iri(&format!("p{}", i % 3)), iri("sink")), Some("g1"));
     }
+    // An object reached only through the first and last predicates, so its POS ranges are not contiguous in
+    // predicate order: the predicate merge must skip the ones between.
+    for i in 0..9u32 { add(Triple::new(iri(&format!("g{i}")), iri(["p0", "p4"][(i % 2) as usize]), iri("gap")), None) }
     let source = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([]))).with_dataset_changes(&changes).unwrap().0;
     let parent = std::env::temp_dir().join(format!("rdf-derived-orders-{}", std::process::id()));
     let _ = fs::remove_dir_all(&parent);
@@ -406,10 +460,24 @@ fn derived_orders_answer_like_stored_ones() {
         }
     };
     check(&*full, &*derived, "default");
+    // One-object OPS by the predicate merge for every object, then by the group for every object, each on a fresh
+    // base so no group or memo cached by an earlier pass serves the request instead.
+    for forced in [true, false] {
+        crate::derived_order::merge_predicates_on_this_thread(Some(forced));
+        let fresh = DiskSnapshot::open(&four).unwrap();
+        crate::derived_order::take_paths_on_this_thread();
+        check(&*full, &fresh, &format!("predicate merge {forced}"));
+        let (merges, group_hits) = crate::derived_order::take_paths_on_this_thread();
+        if forced { assert!(merges > 0 && group_hits == 0, "merge pass: {merges} merges, {group_hits} group hits") }
+        else { assert_eq!(merges, 0, "group pass took the merge") }
+    }
+    crate::derived_order::merge_predicates_on_this_thread(None);
     // Bounded regroup: every group above 1, 7 or 300 rows goes through the external sorter in a private scratch
     // directory; the answers must not change, and no scratch may survive a finished or abandoned scan.
     let scratch = parent.join("spill");
     fs::create_dir(&scratch).unwrap();
+    // The spill passes regroup every one-object OPS request (the predicate merge never spills).
+    crate::derived_order::merge_predicates_on_this_thread(Some(false));
     for limit in [1usize, 7, 300] {
         crate::derived_order::spill_on_this_thread(Some(limit), Some(scratch.clone()));
         check(&*full, &*derived, &format!("spill above {limit}"));
@@ -433,6 +501,35 @@ fn derived_orders_answer_like_stored_ones() {
     check(&*full, &*derived, "spill above 1, default location");
     let after: Vec<_> = fs::read_dir(&four).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(after, before, "the base directory is left as it was");
+    crate::derived_order::merge_predicates_on_this_thread(None);
+    // A budget the base's directories and its spill pool fill exactly: every other reservation is refused, so
+    // regroups run in a pool buffer and spill into another, nothing is cached, and one-key seeks stream their group.
+    // The answers do not change, and no scratch is left behind.
+    {
+        use crate::memory_manager::{MemoryManager, Pool};
+        let probe = MemoryManager::new(1 << 30);
+        let opened = DiskSnapshot::open_with_memory(&four, std::sync::Arc::clone(&probe)).unwrap();
+        let fill = probe.used(Pool::Resident) + probe.used(Pool::Operator);
+        assert!(probe.used(Pool::Operator) > 0, "a four-order base reserves its spill pool at open");
+        drop(opened);
+        let squeezed = std::sync::Arc::new(DiskSnapshot::open_with_memory(&four, MemoryManager::new(fill)).unwrap());
+        crate::derived_order::spill_on_this_thread(Some(300), Some(scratch.clone()));
+        for forced in [false, true] {
+            crate::derived_order::merge_predicates_on_this_thread(Some(forced));
+            check(&*full, &*squeezed, &format!("squeezed budget, merge {forced}"));
+        }
+        // With the pool's buffers all taken, a regroup that needs one fails with a budget error, not an allocation.
+        crate::derived_order::merge_predicates_on_this_thread(Some(false));
+        let taken: Vec<_> = std::iter::from_fn(|| crate::derived_order::take_spill_buffer(&*squeezed)).collect();
+        assert!(!taken.is_empty());
+        let sink = squeezed.lookup(&iri("sink").into()).unwrap().unwrap();
+        let g1 = squeezed.graph_view(squeezed.lookup(&iri("g1").into()).unwrap().unwrap()).unwrap();
+        let err = g1.scan(Perm::Ops, &[sink]).find_map(Result::err).expect("the exhausted pool refuses");
+        assert_eq!(err.kind(), std::io::ErrorKind::OutOfMemory, "{err}");
+        drop(taken);
+        crate::derived_order::merge_predicates_on_this_thread(None);
+        assert_eq!(fs::read_dir(&scratch).unwrap().count(), 0, "scratch left by the squeezed passes");
+    }
     derived.verify().unwrap();
     crate::derived_order::spill_on_this_thread(None, None);
     for g in full.graph_names() {

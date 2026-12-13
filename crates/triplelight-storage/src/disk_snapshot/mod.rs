@@ -243,6 +243,8 @@ pub struct DiskSnapshot {
     /// ascending by ID.
     named: Option<NamedBase>,
     seek_memo: super::derived_order::SeekMemo,
+    /// Spill buffers reserved at open for a base that derives an order (`derived_order::SpillPool`).
+    spill_pool: std::sync::Arc<super::derived_order::SpillPool>,
     /// `Snapshot::object_memo`: a base never changes, so the memo lives as long as it.
     object_memo: triplelight_core::storage::ObjectMemo,
     /// The base holds an RDF 1.2 term (manifest `RDFSNAP7`).
@@ -529,6 +531,7 @@ impl DiskSnapshot {
             read_ahead: matches!(std::env::var("TRIPLELIGHT_SCAN_READ_AHEAD").as_deref(), Ok("1")),
             named,
             seek_memo: Default::default(),
+            spill_pool: super::derived_order::SpillPool::empty(),
             object_memo: Default::default(),
             dir: dir.to_path_buf(),
             rdf12: rdf12_base,
@@ -559,6 +562,9 @@ impl DiskSnapshot {
             )));
         }
         self.resident = Some(self.memory.hold_resident(held));
+        // After the directories: a base that derives an order reserves its spill buffers.
+        let derives = self.indexes.iter().any(Option::is_none) || [Perm::Sop, Perm::Ops].into_iter().any(super::derived_order::derive_by_setting);
+        if derives { self.spill_pool = super::derived_order::SpillPool::new(&self.memory) }
         if self.resident_over_threshold() {
             eprintln!(
                 "warning: resident bytes of all open stores ({}; this store's directories: index {index}, dictionary \
@@ -800,6 +806,8 @@ impl DiskSnapshot {
     fn kept(&self, perm: Perm) -> Option<&DiskIndex> {
         self.indexes[Perm::ALL.iter().position(|x| *x == perm).unwrap()].as_ref()
     }
+    /// A kept order that is served directly: not one `TRIPLELIGHT_DERIVE_ORDERS` has derived.
+    fn served(&self, perm: Perm) -> Option<&DiskIndex> { self.kept(perm).filter(|_| !super::derived_order::derive_by_setting(perm)) }
     /// A kept order. SPO, PSO, POS and OSP are always kept.
     fn index(&self, perm: Perm) -> &DiskIndex {
         self.kept(perm).expect("a base keeps every order it is asked for directly")
@@ -924,7 +932,7 @@ impl Snapshot for DiskSnapshot {
     }
     /// Positioned on a kept order: the first row at or after `(prefix, from)` by the block directory.
     fn scan_from<'a>(&'a self, perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
-        let Some(index) = self.kept(perm) else { return triplelight_core::storage::scan_from_by_scan(self, perm, prefix, from) };
+        let Some(index) = self.served(perm) else { return triplelight_core::storage::scan_from_by_scan(self, perm, prefix, from) };
         if prefix.len() >= 3 { return self.scan(perm, prefix) }
         let mut at = prefix.to_vec();
         at.push(from);
@@ -944,7 +952,7 @@ impl Snapshot for DiskSnapshot {
     }
     /// A kept order resumes each search from the previous probe's block; a derived order answers as `count` / `seek`.
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
-        match self.kept(perm) {
+        match self.served(perm) {
             Some(index) => Box::new(index.cursor()),
             None => Box::new(Derived(self, perm)),
         }
@@ -962,7 +970,9 @@ impl triplelight_core::storage::Probe for super::disk_index::Cursor<'_, 3> {
 }
 impl super::derived_order::KeptOrders for DiskSnapshot {
     fn scratch_dir(&self) -> &std::path::Path { &self.dir }
-    fn has(&self, perm: Perm) -> bool { self.kept(perm).is_some() }
+    fn memory(&self) -> &std::sync::Arc<crate::memory_manager::MemoryManager> { &self.memory }
+    fn spill_pool(&self) -> &std::sync::Arc<super::derived_order::SpillPool> { &self.spill_pool }
+    fn has(&self, perm: Perm) -> bool { self.served(perm).is_some() }
     fn seek_memo(&self) -> &super::derived_order::SeekMemo { &self.seek_memo }
     fn scan_kept<'a>(
         &'a self,
@@ -1036,6 +1046,8 @@ impl DiskGraph {
     fn kept(&self, perm: Perm) -> Option<&DiskIndex<4>> {
         self.snap.named.as_ref().expect("a graph view exists only for RDFSNAP5").quads[Perm::ALL.iter().position(|x| *x == perm).unwrap()].as_ref()
     }
+    /// A kept order that is served directly: not one `TRIPLELIGHT_DERIVE_ORDERS` has derived.
+    fn served(&self, perm: Perm) -> Option<&DiskIndex<4>> { self.kept(perm).filter(|_| !super::derived_order::derive_by_setting(perm)) }
     fn index(&self, perm: Perm) -> &DiskIndex<4> { self.kept(perm).expect("a base keeps every quad order it is asked for directly") }
     fn key(&self, prefix: &[TermId]) -> Vec<TermId> {
         let mut key = Vec::with_capacity(prefix.len() + 1);
@@ -1066,7 +1078,9 @@ impl Snapshot for DiskGraph {
 }
 impl super::derived_order::KeptOrders for DiskGraph {
     fn scratch_dir(&self) -> &std::path::Path { &self.snap.dir }
-    fn has(&self, perm: Perm) -> bool { self.kept(perm).is_some() }
+    fn memory(&self) -> &std::sync::Arc<crate::memory_manager::MemoryManager> { &self.snap.memory }
+    fn spill_pool(&self) -> &std::sync::Arc<super::derived_order::SpillPool> { &self.snap.spill_pool }
+    fn has(&self, perm: Perm) -> bool { self.served(perm).is_some() }
     fn seek_memo(&self) -> &super::derived_order::SeekMemo { &self.seek_memo }
     fn scan_kept<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         let index = self.index(perm);
