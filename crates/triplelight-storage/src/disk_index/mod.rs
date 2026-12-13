@@ -108,6 +108,24 @@ pub(crate) fn timed_read<T>(kind: usize, f: impl FnOnce() -> T) -> T {
 }
 /// Block-read totals in microseconds since the last call, then reset: `[index, dictionary]`.
 pub fn take_read_share() -> [u64; 2] { READ_NS.each_ref().map(|c| c.swap(0, Ordering::Relaxed) / 1000) }
+/// Batched ID-to-term lookups for output (`with_ids`, phase trace only): [nanoseconds inside, IDs, blocks touched].
+/// Summed over threads like `READ_NS`; includes any block reads, which `take_read_share` also counts.
+static WITH_IDS: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+/// Times one `with_ids` batch of `ids` IDs; `f` returns the result and the number of blocks it touched.
+pub(crate) fn timed_with_ids<T>(ids: usize, f: impl FnOnce() -> (T, usize)) -> T {
+    if !read_share_enabled() { return f().0 }
+    let t = std::time::Instant::now();
+    let (out, blocks) = f();
+    WITH_IDS[0].fetch_add(t.elapsed().as_nanos() as u64, Ordering::Relaxed);
+    WITH_IDS[1].fetch_add(ids as u64, Ordering::Relaxed);
+    WITH_IDS[2].fetch_add(blocks as u64, Ordering::Relaxed);
+    out
+}
+/// Batched lookups since the last call, then reset: `[microseconds, IDs, blocks]`.
+pub fn take_with_ids_trace() -> [u64; 3] {
+    let [ns, ids, blocks] = WITH_IDS.each_ref().map(|c| c.swap(0, Ordering::Relaxed));
+    [ns / 1000, ids, blocks]
+}
 /// Decoded index-block bytes cached now, per trace slot (index files only), over every open base: a level, not a
 /// count, for the block-cache trace.
 static RESIDENT: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SLOTS];
