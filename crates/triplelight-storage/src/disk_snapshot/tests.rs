@@ -1483,6 +1483,60 @@ fn a_swap_holds_at_most_two_cache_budgets_and_one_after() {
     assert_eq!(memory.used(Pool::Cache), 0);
     fs::remove_dir_all(&dir).unwrap();
 }
+/// #228: while an old reader still holds the old base after a compaction swap, misses in the new base keep the
+/// charged total within the process limit. The old base caches all it can first, so the new base's inserts fit only
+/// if they take room from the old base's caches. Twice: scans that resolve every term (both caches fill), and scans
+/// of the index files alone (no dictionary to give room back); each with a cache budget equal to the limit and with
+/// one far above it, which the base caps at the limit (above it, the index files' floors alone passed the limit).
+/// The charge is read after every batch and every resolved term (one thread, so each read is settled: no insert is
+/// in flight), and the highest read must stay within the limit, with no slack.
+#[test]
+fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    let dir = std::env::temp_dir().join(format!("rdf-swap-limit-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    for name in ["old", "new"] {
+        let triples: Vec<Triple> = (0..4000).map(|i| Triple::new(iri(&format!("s{i}")), iri(&format!("p{}", i % 5)), Literal::new_simple_literal(format!("{name} {i} {}", "y".repeat(40))))).collect();
+        let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
+    }
+    // Stored orders only: a derived order sorts in the resident pool, which recalls from the caches by design.
+    let touch = |snap: &DiskSnapshot, resolve: bool, step: &mut dyn FnMut()| for (slot, &perm) in Perm::ALL.iter().enumerate() {
+        if REQUIRED_ORDERS & (1 << slot) == 0 { continue }
+        for batch in snap.scan(perm, &[]) {
+            let batch = batch.unwrap();
+            step();
+            if resolve { for col in &batch.cols { for &id in col.iter() { snap.resolve(id).unwrap(); step(); } } }
+        }
+    };
+    let unlimited = 1usize << 40;
+    for (resolve, above) in [(true, false), (false, false), (true, true), (false, true)] {
+        let whole = {
+            let probe = DiskSnapshot::open_in(&dir.join("old"), "MANIFEST", MemoryManager::new(unlimited), unlimited).unwrap();
+            touch(&probe, resolve, &mut || {});
+            probe.memory().used(Pool::Cache)
+        };
+        // A little above what the old base caches, so it fills its caches and still fits.
+        let memory = MemoryManager::new(whole + whole / 50 + (64 << 10));
+        let limit = memory.limit();
+        let budget = if above { unlimited } else { limit };
+        let mut peak = 0;
+        let old = DiskSnapshot::open_in(&dir.join("old"), "MANIFEST", std::sync::Arc::clone(&memory), budget).unwrap();
+        touch(&old, resolve, &mut || peak = peak.max(memory.total()));
+        let held = memory.total();
+        let new = DiskSnapshot::open_in(&dir.join("new"), "MANIFEST", std::sync::Arc::clone(&memory), budget).unwrap();
+        touch(&new, resolve, &mut || peak = peak.max(memory.total()));
+        let total = memory.total();
+        eprintln!("#228 resolve={resolve} above={above}: limit {limit}, old base settled {held}, peak {peak}, final {total} (old index {}, new index {})",
+            old.block_budget.0.used(), new.block_budget.0.used());
+        assert!(peak <= limit && held <= limit && total <= limit, "resolve={resolve} above={above}: peak {peak}, old base {held}, final {total} of limit {limit}");
+        drop((old, new));
+        assert_eq!(memory.used(Pool::Cache), 0);
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
 
 
 /// #177 (Kaiming 6b69023a, Jianlin d7b22f80, Andy 5764526f): a sealed build writes `RDFSNAP9` with `dictionary.seal`;

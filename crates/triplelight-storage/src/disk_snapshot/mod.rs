@@ -352,8 +352,11 @@ impl DiskSnapshot {
         Self::open_in(dir, name, crate::process_memory(), crate::disk_index::cache_budget_bytes())
     }
     /// Opens with `cache_bytes` as this base's cache budget. One split of it: the dictionary takes three of `shares`
-    /// shares and the index files take theirs, from the same bytes, so together they never exceed it.
+    /// shares and the index files take theirs, from the same bytes, so together they never exceed it. The budget is
+    /// capped at `memory`'s limit: above it, the index files' floors alone could pass the limit while an old base is
+    /// still held (#228).
     fn open_in(dir: &Path, name: &str, memory: std::sync::Arc<crate::memory_manager::MemoryManager>, cache_bytes: usize) -> io::Result<Self> {
+        let cache_bytes = cache_bytes.min(memory.limit());
         let mut manifest = ManifestReader {
             input: BufReader::new(File::open(dir.join(name))?),
             hash: Sha256::new(),
