@@ -785,9 +785,9 @@ fn open_paged(path: &Path, k: usize, cap: usize) -> DiskIndex<3> {
     paged_directory_on_this_thread(None);
     index.unwrap()
 }
-/// A paged directory (resident fences, leaves read on demand) answers every lookup as the flat one does, over a file
-/// of several 4-entry leaves with a partial last one, through a 2-leaf cache: single rows, spans, prefix ranges,
-/// first-column ranges, seeks, and cursors probing ahead, galloping and jumping back.
+/// A paged directory (resident fences, leaves read on demand) answers every lookup as the flat one does, over CRC-32C
+/// and SHA-256 files of several 4-entry leaves with a partial last one, through a 2-leaf cache: single rows, spans,
+/// prefix ranges, first-column ranges, seeks, and cursors probing ahead, galloping and jumping back.
 #[test]
 fn a_paged_directory_answers_like_the_flat_one() {
     let path = std::env::temp_dir().join(format!("rdf-paged-dir-{}", std::process::id()));
@@ -797,59 +797,67 @@ fn a_paged_directory_answers_like_the_flat_one() {
             for o in 0..(s * p) % 5 { rows.push([TermId(p), TermId(s * 2), TermId(o + 1)]) }
         }
     }
-    let mut bytes = Vec::new();
-    write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-    std::fs::write(&path, &bytes).unwrap();
-    let (flat, paged) = (open_paged(&path, 0, 0), open_paged(&path, 4, 2));
-    assert!(matches!(flat.dir, Directory::Flat(_)) && matches!(paged.dir, Directory::Paged(_)));
-    let n = flat.dir.len();
-    assert!(n > 5 * 4 && n % 4 != 0, "several leaves, the last one partial: {n} blocks");
-    assert_eq!(paged.dir.len(), n);
-    for b in 0..n as u64 + 2 { assert_eq!(paged.block_span(b), flat.block_span(b), "span {b}") }
-    assert_eq!(paged.block_span(u64::MAX), None);
-    let last = flat.len() - 1;
-    for i in (0..flat.len()).step_by(7).chain([0, 255, 256, 257, 4 * 256 - 1, 4 * 256, last]) {
-        assert_eq!(paged.get(i).unwrap(), flat.get(i).unwrap(), "row {i}");
-        assert_eq!(paged.get(i).unwrap(), rows[i as usize], "row {i}");
-    }
-    for p in 0..=4u64 {
-        for s in (0..1810u64).step_by(3) {
-            let (pid, sid) = (TermId(p), TermId(s));
-            for prefix in [vec![pid], vec![pid, sid], vec![pid, sid, TermId(1 + s % 4)]] {
-                assert_eq!(paged.range(&prefix).unwrap(), flat.range(&prefix).unwrap(), "range {prefix:?}");
+    // A CRC-32C file, then a SHA-256 one, whose paged leaves carry the digests that the flat directory keeps in `sha`.
+    for sha in [false, true] {
+        let mut bytes = Vec::new();
+        if sha {
+            write_index_format(&mut bytes, rows.len() as u64, rows.iter().copied().map(Ok), Format::ShaRotated, None).unwrap();
+        } else {
+            write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+        }
+        std::fs::write(&path, &bytes).unwrap();
+        let (flat, paged) = (open_paged(&path, 0, 0), open_paged(&path, 4, 2));
+        assert!(matches!(flat.dir, Directory::Flat(_)) && matches!(paged.dir, Directory::Paged(_)), "sha {sha}");
+        assert!(paged.sha.is_empty() && flat.sha.is_empty() != sha, "sha {sha}");
+        let n = flat.dir.len();
+        assert!(n > 5 * 4 && n % 4 != 0, "several leaves, the last one partial: {n} blocks");
+        assert_eq!(paged.dir.len(), n);
+        for b in 0..n as u64 + 2 { assert_eq!(paged.block_span(b), flat.block_span(b), "span {b}") }
+        assert_eq!(paged.block_span(u64::MAX), None);
+        let last = flat.len() - 1;
+        for i in (0..flat.len()).step_by(7).chain([0, 255, 256, 257, 4 * 256 - 1, 4 * 256, last]) {
+            assert_eq!(paged.get(i).unwrap(), flat.get(i).unwrap(), "row {i}");
+            assert_eq!(paged.get(i).unwrap(), rows[i as usize], "row {i}");
+        }
+        for p in 0..=4u64 {
+            for s in (0..1810u64).step_by(3) {
+                let (pid, sid) = (TermId(p), TermId(s));
+                for prefix in [vec![pid], vec![pid, sid], vec![pid, sid, TermId(1 + s % 4)]] {
+                    assert_eq!(paged.range(&prefix).unwrap(), flat.range(&prefix).unwrap(), "range {prefix:?}");
+                }
+                assert_eq!(paged.seek_value(&[pid], sid).unwrap(), flat.seek_value(&[pid], sid).unwrap(), "seek {p} {s}");
+                let target = TermId(s % 6);
+                assert_eq!(paged.seek_value(&[pid, sid], target).unwrap(), flat.seek_value(&[pid, sid], target).unwrap(), "seek {p} {s} {target:?}");
             }
-            assert_eq!(paged.seek_value(&[pid], sid).unwrap(), flat.seek_value(&[pid], sid).unwrap(), "seek {p} {s}");
-            let target = TermId(s % 6);
-            assert_eq!(paged.seek_value(&[pid, sid], target).unwrap(), flat.seek_value(&[pid, sid], target).unwrap(), "seek {p} {s} {target:?}");
         }
+        for lo in 0..=4u64 {
+            for hi in 0..=4u64 {
+                assert_eq!(paged.range_between(TermId(lo), TermId(hi)).unwrap(), flat.range_between(TermId(lo), TermId(hi)).unwrap(), "{lo}..{hi}");
+            }
+        }
+        let (mut fc, mut pc) = (flat.cursor(), paged.cursor());
+        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = |m: u64| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (state >> 33) % m };
+        let (mut p, mut s) = (1u64, 0u64);
+        for round in 0..20_000 {
+            // The first quarter ascends only (the same block, or a gallop within or past a leaf); then jumps back too.
+            match next(100) {
+                0 if round > 5_000 => { p = 1 + next(3); s = next(1900) }
+                0..=4 => s += 50 + next(400),
+                _ => s += next(4),
+            }
+            if s > 1900 { p = p % 3 + 1; s = next(10) }
+            let (pid, sid) = (TermId(p), TermId(s));
+            for prefix in [vec![pid], vec![pid, sid], vec![pid, sid, TermId(1 + next(4))]] {
+                assert_eq!(pc.count(&prefix).unwrap(), fc.count(&prefix).unwrap(), "count {prefix:?}");
+            }
+            assert_eq!(pc.seek_value(&[pid], sid).unwrap(), fc.seek_value(&[pid], sid).unwrap(), "seek {p} {s}");
+            let target = TermId(next(6));
+            assert_eq!(pc.seek_value(&[pid, sid], target).unwrap(), fc.seek_value(&[pid, sid], target).unwrap(), "seek {p} {s} {target:?}");
+        }
+        assert_eq!(paged.first_keys().unwrap(), flat.first_keys().unwrap());
+        paged.validate().unwrap();
     }
-    for lo in 0..=4u64 {
-        for hi in 0..=4u64 {
-            assert_eq!(paged.range_between(TermId(lo), TermId(hi)).unwrap(), flat.range_between(TermId(lo), TermId(hi)).unwrap(), "{lo}..{hi}");
-        }
-    }
-    let (mut fc, mut pc) = (flat.cursor(), paged.cursor());
-    let mut state = 0x9e37_79b9_7f4a_7c15u64;
-    let mut next = |m: u64| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (state >> 33) % m };
-    let (mut p, mut s) = (1u64, 0u64);
-    for round in 0..20_000 {
-        // The first quarter ascends only (the same block, or a gallop within or past a leaf); then jumps back too.
-        match next(100) {
-            0 if round > 5_000 => { p = 1 + next(3); s = next(1900) }
-            0..=4 => s += 50 + next(400),
-            _ => s += next(4),
-        }
-        if s > 1900 { p = p % 3 + 1; s = next(10) }
-        let (pid, sid) = (TermId(p), TermId(s));
-        for prefix in [vec![pid], vec![pid, sid], vec![pid, sid, TermId(1 + next(4))]] {
-            assert_eq!(pc.count(&prefix).unwrap(), fc.count(&prefix).unwrap(), "count {prefix:?}");
-        }
-        assert_eq!(pc.seek_value(&[pid], sid).unwrap(), fc.seek_value(&[pid], sid).unwrap(), "seek {p} {s}");
-        let target = TermId(next(6));
-        assert_eq!(pc.seek_value(&[pid, sid], target).unwrap(), fc.seek_value(&[pid, sid], target).unwrap(), "seek {p} {s} {target:?}");
-    }
-    assert_eq!(paged.first_keys().unwrap(), flat.first_keys().unwrap());
-    paged.validate().unwrap();
     std::fs::remove_file(&path).unwrap();
 }
 /// A leaf is checked against the CRC-32C its fence took at open: a leaf changed on disk after open and read only then
@@ -880,7 +888,8 @@ fn a_paged_directory_rejects_a_leaf_changed_after_open() {
     std::fs::remove_file(&path).unwrap();
 }
 /// A paged directory keeps its fences and a bounded leaf cache resident: far below the flat directory of a many-leaf
-/// file, also after every block has been read. SHA-256 formats stay flat.
+/// file, also after every block has been read; for SHA-256 formats also without the flat directory's digests. A
+/// block corrupted on disk is still caught through the digest its leaf carries.
 #[test]
 fn a_paged_directory_keeps_far_less_resident() {
     let path = std::env::temp_dir().join(format!("rdf-paged-bytes-{}", std::process::id()));
@@ -893,7 +902,7 @@ fn a_paged_directory_keeps_far_less_resident() {
     assert!(full >= 200 * std::mem::size_of::<BlockMeta<3>>());
     let resident = paged.directory_bytes();
     assert!(resident * 3 < full, "fences + a two-leaf cache: {resident} of {full}");
-    assert!(resident >= 2 * leaf_bytes::<3>(16), "the leaf cache counts at its capacity: {resident}");
+    assert!(resident >= 2 * leaf_bytes::<3>(16, false), "the leaf cache counts at its capacity: {resident}");
     paged.validate().unwrap();
     for i in (0..paged.len()).step_by(97) { assert_eq!(paged.get(i).unwrap(), rows[i as usize]) }
     // Charged once at open and returned on drop, so it must not move as leaves are read and evicted.
@@ -901,6 +910,28 @@ fn a_paged_directory_keeps_far_less_resident() {
     let mut sha = Vec::new();
     write_index_format(&mut sha, rows.len() as u64, rows.iter().copied().map(Ok), Format::ShaRotated, None).unwrap();
     std::fs::write(&path, &sha).unwrap();
-    assert!(matches!(open_paged(&path, 16, 2).dir, Directory::Flat(_)));
+    let (flat, paged) = (open_paged(&path, 0, 0), open_paged(&path, 16, 2));
+    assert!(matches!(flat.dir, Directory::Flat(_)) && matches!(paged.dir, Directory::Paged(_)));
+    let full = flat.directory_bytes();
+    assert!(full >= 200 * (std::mem::size_of::<BlockMeta<3>>() + 32), "entries + digests: {full}");
+    assert!(paged.sha.is_empty(), "the digests leave memory");
+    let resident = paged.directory_bytes();
+    assert!(resident * 3 < full, "fences + a two-leaf cache: {resident} of {full}");
+    assert!(resident >= 2 * leaf_bytes::<3>(16, true), "cached leaves count their digests: {resident}");
+    paged.validate().unwrap();
+    for i in (0..paged.len()).step_by(97) { assert_eq!(paged.get(i).unwrap(), rows[i as usize]) }
+    assert_eq!(paged.directory_bytes(), resident);
+    // Flip a byte inside block 37 on disk; a fresh open has neither the block nor its leaf cached.
+    let (offset, len) = paged.block_span(37).unwrap();
+    drop((flat, paged));
+    let mut bad = sha.clone();
+    bad[offset as usize + len / 2] ^= 0x10;
+    std::fs::write(&path, &bad).unwrap();
+    let paged = open_paged(&path, 16, 2);
+    assert!(matches!(paged.dir, Directory::Paged(_)));
+    let err = paged.get(37 * BLOCK_ROWS).unwrap_err();
+    assert!(err.to_string().contains("index block checksum mismatch"), "{err}");
+    assert_eq!(paged.get(36 * BLOCK_ROWS).unwrap(), rows[36 * BLOCK_ROWS as usize], "its neighbours still read");
+    assert_eq!(paged.get(38 * BLOCK_ROWS).unwrap(), rows[38 * BLOCK_ROWS as usize]);
     std::fs::remove_file(&path).unwrap();
 }
