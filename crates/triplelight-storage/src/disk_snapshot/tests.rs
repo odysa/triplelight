@@ -227,6 +227,31 @@ fn a_policy_without_index_recall_spills_instead_of_taking_index_blocks() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// An RDFSNAP8 base (a statistics producer is registered, as in the `triplelight` binary) records its order set in
+/// the same byte as RDFSNAP6: compaction must keep four orders, not fall back to six.
+#[test]
+fn compaction_keeps_the_order_set_of_a_generation_7_base() {
+    use crate::model::Change;
+    use crate::store::{Overlay, Store};
+    set_stats_producer_on_this_thread(Some(Box::new(|snap: &DiskSnapshot| Ok(format!("rows={}", snap.count(Perm::Spo, &[])?).into_bytes()))));
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let dir = std::env::temp_dir().join(format!("rdf-compact-orders-g7-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let empty = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([])));
+    crate::external_build::from_dataset_keeping(&dir.join("base-0"), &empty, REQUIRED_ORDERS).unwrap();
+    assert_eq!(&fs::read(dir.join("base-0").join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
+    assert_eq!(kept_orders(&dir.join("base-0")).unwrap(), REQUIRED_ORDERS);
+    fs::write(dir.join("CURRENT"), "base-0\n").unwrap();
+    let store = Store::open_with(&dir, None, Box::new(DiskBase { workers: 1 })).unwrap();
+    store.commit(&[(Change::Insert, Triple::new(iri("a"), iri("p"), iri("o")))]).unwrap();
+    store.compact().unwrap();
+    assert_eq!(kept_orders(&dir.join("base-1")).unwrap(), REQUIRED_ORDERS, "compaction kept four orders");
+    set_stats_producer_on_this_thread(None);
+    drop(store);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn compaction_keeps_the_order_set() {
     use crate::model::{Change, DatasetChange, GraphTarget};
