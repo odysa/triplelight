@@ -296,7 +296,7 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
 /// One SPARQL query against a snapshot, as an HTTP response. Errors: 400 (bad query), 501 (unsupported), 500 (storage);
 /// never an empty result in place of a failure.
 fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Options<'_>, fmt: Format, view: Option<&dyn Fn(&triplelight::sparql::Query) -> CountViewRoute>) -> Reply<'a> {
-    let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::take_memo_hits(); triplelight::storage::disk_index::take_room_trace(); triplelight::storage::disk_index::take_tier_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
+    let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::take_memo_hits(); triplelight::storage::disk_index::take_room_trace(); triplelight::storage::disk_index::take_tier_trace(); triplelight::storage::disk_index::take_dictionary_admission(); triplelight::storage::disk_index::take_dictionary_refused_blocks(); triplelight::storage::disk_index::cache_trace_snapshot() });
     let phases = triplelight::exec::phase::enabled().then(|| { triplelight::exec::phase::take(); triplelight::exec::phase::take_ranges(); Instant::now() });
     let exec_done = std::cell::Cell::new(None::<Instant>);
     let shape = std::cell::Cell::new((0usize, 0usize));
@@ -372,6 +372,10 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
         eprintln!("block_cache_resident_mb spo={} sop={} pso={} pos={} osp={} ops={} quads={}", resident[0] >> 20, resident[1] >> 20, resident[2] >> 20, resident[3] >> 20, resident[4] >> 20, resident[5] >> 20, resident[8] >> 20);
         let [same, gallop, full] = triplelight::storage::disk_index::take_probe_trace();
         eprintln!("probe_trace same_block={same} gallop={gallop} full={full}");
+        let [single_admitted, single_refused, batch_admitted, batch_refused] = triplelight::storage::disk_index::take_dictionary_admission();
+        eprintln!("dictionary_admission single_admitted={single_admitted} single_refused={single_refused} batch_admitted={batch_admitted} batch_refused={batch_refused}");
+        let refused: Vec<String> = triplelight::storage::disk_index::take_dictionary_refused_blocks().iter().map(usize::to_string).collect();
+        eprintln!("dictionary_refused_blocks {}", if refused.is_empty() { "-".to_string() } else { refused.join(",") });
         let [room_calls, room_steps, local_evictions] = triplelight::storage::disk_index::take_room_trace();
         eprintln!("block_cache_room global_calls={room_calls} global_steps={room_steps} local_evictions={local_evictions}");
         let memory = triplelight::storage::process_memory();

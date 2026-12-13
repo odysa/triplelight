@@ -240,6 +240,7 @@ impl Cache {
         self.remove_at(victim.unwrap_or(last))
     }
     /// Caches `rows` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
+    #[cfg(test)]
     fn insert(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
         if !self.admits(key, size, budget) { return Ok(0) }
         self.place(key, rows, size, budget)
@@ -645,7 +646,10 @@ impl LazyIndex {
             return Ok(value);
         }
         let before = cache.used;
-        let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.budget(before))?;
+        let budget = self.cache.budget(before);
+        let admitted = cache.admits((cache_slot, index), size, budget);
+        super::disk_index::trace_dictionary_admission(false, admitted, index);
+        let evicted = if admitted { cache.place((cache_slot, index), &rows, size, budget)? } else { 0 };
         self.cache.charge(before, cache.used);
         drop(cache);
         if evicted > 0 {
@@ -915,6 +919,7 @@ impl LazyIndex {
             let budget = self.cache.budget(cache.used);
             cache.admits(key, size, budget)
         };
+        super::disk_index::trace_dictionary_admission(true, admitted, index);
         if !admitted {
             return Ok(Err(bytes));
         }

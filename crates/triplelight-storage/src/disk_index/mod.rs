@@ -142,6 +142,20 @@ pub fn take_tier_trace() -> [[u64; TRACE_SLOTS]; 3] { TIER.each_ref().map(|t| t.
 pub fn cache_resident_decoded_bytes() -> [u64; TRACE_SLOTS] { RESIDENT_DECODED.each_ref().map(|c| c.load(Ordering::Relaxed)) }
 pub fn take_room_trace() -> [u64; 3] { ROOM.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
 pub fn cache_resident_bytes() -> [u64; TRACE_SLOTS] { RESIDENT.each_ref().map(|c| c.load(Ordering::Relaxed)) }
+/// Dictionary misses by admission and path, for the #177 firing count: `[single-ID admitted, single-ID refused,
+/// batch admitted, batch refused]` since the last call, then reset. Counted only while tracing.
+static DICT_ADMISSION: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+/// The dictionary blocks refused since the last call, in order (with repeats), so a pass can tell a block's first
+/// refusal from a later one.
+static DICT_REFUSED_BLOCKS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+pub(super) fn trace_dictionary_admission(batch: bool, admitted: bool, block: usize) {
+    if cache_trace_enabled() {
+        DICT_ADMISSION[usize::from(batch) * 2 + usize::from(!admitted)].fetch_add(1, Ordering::Relaxed);
+        if !admitted { DICT_REFUSED_BLOCKS.lock().unwrap_or_else(|p| p.into_inner()).push(block) }
+    }
+}
+pub fn take_dictionary_admission() -> [u64; 4] { DICT_ADMISSION.each_ref().map(|c| c.swap(0, Ordering::Relaxed)) }
+pub fn take_dictionary_refused_blocks() -> Vec<usize> { std::mem::take(&mut *DICT_REFUSED_BLOCKS.lock().unwrap_or_else(|p| p.into_inner())) }
 pub fn cache_trace_snapshot() -> [[u64; 5]; TRACE_SLOTS] {
     std::array::from_fn(|i| {
         [
