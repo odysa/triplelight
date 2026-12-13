@@ -590,3 +590,75 @@ fn term_text_is_a_fixed_point_of_parse_then_print() {
         assert_eq!(again.to_string(), once, "to_string is not a fixed point for {text}");
     }
 }
+
+/// #177 dictionary footprint: where a unified dictionary's bytes go, by term class. Run explicitly, read-only:
+/// `TRIPLELIGHT_FOOTPRINT_STORE=<store dir> cargo test -p triplelight-storage --release dictionary_footprint_report -- --ignored --nocapture`.
+/// A block's stored bytes are shared among its terms in proportion to their text bytes; the codec tag byte says
+/// whether the block is stored raw (front-coded) or as one zstd frame.
+#[test]
+#[ignore]
+fn dictionary_footprint_report() {
+    let dir = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_FOOTPRINT_STORE").expect("store directory"));
+    let path = dir.join("dictionary.unified");
+    let index = LazyIndex::open(&path, Order::Unified).unwrap();
+    let file_len = std::fs::metadata(&path).unwrap().len();
+    // class -> (terms, text bytes, attributed stored bytes)
+    let mut classes = std::collections::BTreeMap::<String, (u64, u64, f64)>::new();
+    let mut iri_prefixes = std::collections::HashMap::<String, (u64, u64, f64)>::new();
+    let mut codecs = std::collections::BTreeMap::<(u64, u8), (u64, u64, u64)>::new();
+    let mut data_bytes = 0u64;
+    for i in 0..index.entries.len() {
+        let bytes = index.read_verified(i, None).unwrap();
+        data_bytes += bytes.len() as u64;
+        let (lean_block, lean) = index.format.entries(&bytes).unwrap();
+        let mut terms: Vec<(String, String, u64)> = Vec::new();
+        let mut kind = 0;
+        term_block_codec::walk(&lean_block, lean, &mut |id, text| {
+            kind = id_kind(id.0);
+            let t = text.as_bytes();
+            let class = match t.first() {
+                Some(b'<') => "iri".to_string(),
+                Some(b'_') => "blank".to_string(),
+                Some(b'"') => {
+                    let close = text.rfind('"').unwrap_or(0);
+                    let tail = &text[close + 1..];
+                    let lexical = close.saturating_sub(1);
+                    if let Some(dt) = tail.strip_prefix("^^<") {
+                        let short = dt.rsplit(|c| c == '#' || c == '/').next().unwrap_or(dt).trim_end_matches('>');
+                        format!("literal typed {short}")
+                    } else if tail.starts_with('@') {
+                        "literal lang".to_string()
+                    } else if lexical < 64 { "literal plain <64".to_string() } else { "literal plain >=64".to_string() }
+                }
+                _ => "other".to_string(),
+            };
+            let prefix = if class == "iri" {
+                let end = text.rfind(|c| c == '/' || c == '#').map_or(text.len(), |e| e + 1);
+                text[..end].to_string()
+            } else { String::new() };
+            terms.push((class, prefix, t.len() as u64));
+            Ok(())
+        }).unwrap();
+        let text_total: u64 = terms.iter().map(|t| t.2).sum::<u64>().max(1);
+        let tag = if matches!(index.format, BlockFormat::Tagged) { bytes[0] } else { 255 };
+        let c = codecs.entry((kind, tag)).or_default();
+        c.0 += 1; c.1 += terms.len() as u64; c.2 += bytes.len() as u64;
+        for (class, prefix, len) in terms {
+            let share = bytes.len() as f64 * len as f64 / text_total as f64;
+            let e = classes.entry(class).or_default();
+            e.0 += 1; e.1 += len; e.2 += share;
+            if !prefix.is_empty() {
+                let p = iri_prefixes.entry(prefix).or_default();
+                p.0 += 1; p.1 += len; p.2 += share;
+            }
+        }
+    }
+    let directory = file_len - 8 - data_bytes;
+    println!("dictionary file_bytes={file_len} data_bytes={data_bytes} directory_and_footer={directory} blocks={} resident_directory={} identity={}",
+        index.entries.len(), index.directory_bytes(), index.identity().iter().map(|b| format!("{b:02x}")).collect::<String>());
+    for ((kind, tag), (blocks, terms, bytes)) in codecs { println!("  codec kind={kind} tag={tag} blocks={blocks} terms={terms} bytes={bytes}") }
+    for (class, (terms, text, stored)) in classes { println!("  class {class:?} terms={terms} text_bytes={text} stored_bytes={stored:.0}") }
+    let mut top: Vec<_> = iri_prefixes.into_iter().collect();
+    top.sort_by(|a, b| b.1.2.total_cmp(&a.1.2));
+    for (prefix, (terms, text, stored)) in top.into_iter().take(15) { println!("  iri_prefix {prefix:?} terms={terms} text_bytes={text} stored_bytes={stored:.0}") }
+}
