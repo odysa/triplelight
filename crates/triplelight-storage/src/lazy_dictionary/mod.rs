@@ -1306,24 +1306,35 @@ impl LazyIndex {
         if !matches!(self.order, Order::Id | Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
+        // Sort once (skipped when the batch already ascends, as output in an index order often does), then merge: the
+        // directory is searched once per block the batch touches, not once per ID, and the requests come out ordered
+        // by (block, ID) for the walks below.
+        let mut sorted: Vec<(TermId, usize)> = ids.iter().copied().zip(0..).collect();
+        if !sorted.windows(2).all(|w| w[0].0 .0 <= w[1].0 .0) { sorted.sort_unstable_by_key(|r| r.0 .0) }
         let mut requests = Vec::with_capacity(ids.len());
-        for (position, &id) in ids.iter().enumerate() {
-            let key = id.0.to_be_bytes();
-            let block = self.dir.partition_point(|last, _| last < key.as_slice())?;
-            if block == self.dir.len() {
-                return Err(bad("unknown term ID"));
+        let (mut block, mut last) = (usize::MAX, 0u64);
+        for (id, position) in sorted {
+            if block == usize::MAX || id.0 > last {
+                let key = id.0.to_be_bytes();
+                block = self.dir.partition_point(|l, _| l < key.as_slice())?;
+                if block == self.dir.len() {
+                    return Err(bad("unknown term ID"));
+                }
+                let bounds = self.dir.bounds(block)?;
+                last = u64::from_be_bytes(bounds.last.as_ref().try_into().map_err(|_| bad("invalid dictionary block order"))?);
             }
             requests.push((block, position, id));
         }
-        requests.sort_unstable_by_key(|r| (r.0, r.2 .0));
         let mut start = 0;
         while start < requests.len() {
             let block_id = requests[start].0;
             let end = start + requests[start..].partition_point(|r| r.0 == block_id);
             match self.block_or_bytes(block_id)? {
                 Ok(block) => {
+                    // Requests ascend by ID within a block, so each search starts where the previous one ended.
+                    let mut at = 0;
                     for &(_, position, id) in &requests[start..end] {
-                        let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
+                        at += block[at..].partition_point(|(candidate, _)| candidate.0 < id.0);
                         let term = &block
                             .get(at)
                             .filter(|(candidate, _)| *candidate == id)
