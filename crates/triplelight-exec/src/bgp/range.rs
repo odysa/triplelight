@@ -518,6 +518,34 @@ mod tests {
         }
     }
 
+    /// The invariant `Bgp::reorder_ok` relies on (#175): a range is only pushed into a BGP whose solution order cannot
+    /// reach the answers. Order-sensitive consumers (SUM/AVG/MIN/MAX/SAMPLE groups, a LIMIT without ORDER BY, a LIMIT
+    /// under an ORDER BY with ties) must leave the BGP unmarked; COUNT-only groups and the top level mark it.
+    #[test]
+    fn ranges_only_reach_order_free_bgps() {
+        let marked = |q: &str| -> bool {
+            let query = crate::parse_query(q).unwrap();
+            let crate::sparql::Query::Select { pattern, .. } = &query else { panic!("{q}") };
+            let mut out = HashSet::new();
+            reorderable_bgps(pattern, true, &|_| true, &mut out);
+            !out.is_empty()
+        };
+        let bgp = "?r <http://ex/for> ?p . ?r <http://ex/date> ?d FILTER(?d >= \"2008-03-01\"^^<http://www.w3.org/2001/XMLSchema#date>)";
+        for q in [
+            format!("SELECT ?p (SUM(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?p (MIN(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?p (SAMPLE(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?r WHERE {{ {bgp} }} LIMIT 5"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 5"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p ORDER BY DESC(?n) LIMIT 5"),
+        ] { assert!(!marked(&q), "order-sensitive, must not get a range: {q}") }
+        for q in [
+            format!("SELECT ?r ?p WHERE {{ {bgp} }}"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p ORDER BY DESC(?n) ?p LIMIT 5"),
+        ] { assert!(marked(&q), "order-free, may get a range: {q}") }
+    }
+
     /// The ordering argument of the module documentation, checked on the texts themselves: for canonical dates,
     /// N-Triples text order is lexical-form order.
     #[test]

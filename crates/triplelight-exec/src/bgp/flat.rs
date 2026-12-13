@@ -109,7 +109,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             w: width,
             ranges: (!ranges.is_empty()).then_some(ranges),
             sorted_probe: self.sorted_probe,
-            order_free: false, density_rows: Default::default(),
+            order_free: false, density_rows: Default::default(), whole_plan: false,
             interrupt: self.interrupt,
             budget: self.budget,
         };
@@ -192,11 +192,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
                 order_free,
-                density_rows: Default::default(),
+                density_rows: Default::default(), whole_plan: self.fold_stream_first,
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
-            bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, &mut post, &mut *fold)
+            bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, self.fold_stream_first, &mut post, &mut *fold)
         });
         true
     }
@@ -222,7 +222,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
-                order_free: false, density_rows: Default::default(),
+                order_free: false, density_rows: Default::default(), whole_plan: false,
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
@@ -275,7 +275,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
-                order_free: false, density_rows: Default::default(),
+                order_free: false, density_rows: Default::default(), whole_plan: false,
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
