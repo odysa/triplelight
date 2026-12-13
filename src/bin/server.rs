@@ -740,6 +740,9 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 /// Entry point for `serve` (in-memory, read-only) and `serve-store` (persistent, with /update).
 pub(crate) fn run(cmd: &str, args: &[String]) {
     if cmd == "serve-store" {
+        if args.iter().any(|a| a == "--auto-wide-tables") {
+            eprintln!("--auto-wide-tables requires serve --disk"); std::process::exit(2);
+        }
         let auth = UpdateAuth::from_args(args, &bind_host()).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
         eprintln!("updates: {}", match &auth { UpdateAuth::ReadOnly => "disabled (set TRIPLELIGHT_UPDATE_TOKEN to enable)", UpdateAuth::Token(_) => "require TRIPLELIGHT_UPDATE_TOKEN", UpdateAuth::Open => "open to local clients without a browser Origin (--allow-unauthenticated-updates)" });
         return serve_store(args, &auth);
@@ -755,6 +758,10 @@ pub(crate) fn run(cmd: &str, args: &[String]) {
 fn ablations(args: &[String]) -> Options<'static> {
     // Not an ablation: the default entailment regime of requests that name none (`request_entailment`).
     let mut opts = Options { entailment: crate::entailment_arg(args), ..Options::default() };
+    if args.iter().any(|a| a == "--auto-wide-tables") {
+        opts.auto_wide_tables = true;
+        eprintln!("auto wide tables: on");
+    }
     for name in args.iter().filter_map(|a| a.strip_prefix("--ablate=")).flat_map(|v| v.split(',')).filter(|n| !n.is_empty()) {
         match name {
             "wcoj" => opts.wcoj = false,

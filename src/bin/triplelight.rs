@@ -2,6 +2,7 @@
 //! With the `server` feature: `triplelight serve` / `serve-store` speak the SPARQL 1.1 protocol (see `server.rs`).
 use triplelight::exec::{Entailment, Options, query_with, results::serialize};
 use triplelight::storage::{MemorySnapshot, DiskSnapshot, Dictionary, Snapshot, StorageError};
+use triplelight::storage::wide_tables::{BuildOptions as WideBuildOptions, WithTables};
 use triplelight::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::{Term, TermRef};
 
@@ -9,9 +10,9 @@ use triplelight_rdf::{Term, TermRef};
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-pub(crate) enum Backend { Memory(MemorySnapshot), Disk(DiskSnapshot) }
+pub(crate) enum Backend { Memory(MemorySnapshot), Disk(DiskSnapshot), DiskWide(WithTables<DiskSnapshot>) }
 /// Forwards a call to whichever snapshot the CLI opened.
-macro_rules! each { ($self:ident, $s:ident => $e:expr) => { match $self { Backend::Memory($s) => $e, Backend::Disk($s) => $e } } }
+macro_rules! each { ($self:ident, $s:ident => $e:expr) => { match $self { Backend::Memory($s) => $e, Backend::Disk($s) => $e, Backend::DiskWide($s) => $e } } }
 impl Dictionary for Backend {
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { each!(self, s => s.lookup(term)) }
     fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> { each!(self, s => s.literal_text_bound(text, strict)) }
@@ -66,8 +67,21 @@ pub(crate) fn load(path: &str, args: &[String]) -> Backend {
     let t = Instant::now();
     if args.iter().any(|a| a == "--disk") {
         let snap = DiskSnapshot::open(path).unwrap_or_else(|e| open_failed(&format!("disk snapshot {path}"), &e));
+        if args.iter().any(|a| a == "--auto-wide-tables") {
+            if args.get(1).is_none_or(|cmd| cmd != "serve") {
+                eprintln!("--auto-wide-tables requires serve --disk"); std::process::exit(2);
+            }
+            let (wide, source) = snap.with_tables(WideBuildOptions::default(), false)
+                .unwrap_or_else(|e| open_failed(&format!("wide tables for {path}"), &e));
+            eprintln!("wide tables: {source:?}");
+            eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
+            return Backend::DiskWide(wide);
+        }
         eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
         return Backend::Disk(snap);
+    }
+    if args.iter().any(|a| a == "--auto-wide-tables") {
+        eprintln!("--auto-wide-tables requires serve --disk"); std::process::exit(2);
     }
     let configured = args.iter().find_map(|arg| arg.strip_prefix("--parallel-load="));
     let workers = configured.map(|v| v.parse::<usize>().expect("parallel-load requires a nonzero integer"))

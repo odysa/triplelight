@@ -628,6 +628,8 @@ impl<S: Snapshot> crate::Dictionary for WithTables<S> {
 }
 
 impl<S: Snapshot> Snapshot for WithTables<S> {
+    fn is_immutable_default_base(&self) -> bool { self.inner.is_immutable_default_base() }
+    fn persisted_stats(&self) -> Option<crate::PersistedStats> { self.inner.persisted_stats() }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.inner.scan(perm, prefix) }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + '_> { self.inner.scan_for_stats() }
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> { self.inner.first_keys(perm) }
