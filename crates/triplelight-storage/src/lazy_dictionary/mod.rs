@@ -336,7 +336,7 @@ pub(super) struct DictionaryCache {
 /// has opened (no headroom yet, nothing cached).
 pub(super) enum ReadHold {
     Reserved(crate::memory_manager::Reservation),
-    Slot(usize),
+    Slot(super::disk_index::SlotLease),
     Unheld,
 }
 /// A block's rows with what holds their bytes in the limit while a caller reads them: nothing for a cached block (the
@@ -365,28 +365,28 @@ impl DictionaryCache {
         crate::memory_manager::Evictable::release(self, bytes);
         match self.memory.reserve(Pool::Pipeline, bytes) {
             Ok(r) => Ok(ReadHold::Reserved(r)),
-            Err(_) if bytes <= headroom.slot_bytes() => { headroom.record(bytes); Ok(ReadHold::Slot(bytes)) }
-            Err(need) => Err(io::Error::new(io::ErrorKind::OutOfMemory,
-                format!("dictionary block read of {bytes} bytes refused by the memory limit ({need:?})"))),
+            Err(need) => {
+                let lease = super::disk_index::SlotLease::take(headroom, bytes).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory,
+                    format!("dictionary block read of {bytes} bytes refused by the memory limit ({need:?}): {e}")))?;
+                Ok(ReadHold::Slot(lease))
+            }
         }
     }
     /// Grows `hold` by `more` (a compressed block's unpacked bytes, then its decoded rows): within the reservation,
     /// else the whole hold moves into this thread's slot when it fits there; else refused.
     fn grow_read(&self, hold: &mut ReadHold, more: usize) -> io::Result<()> {
-        let slot = self.headroom.get().map_or(0, |h| h.slot_bytes());
         match hold {
             ReadHold::Unheld => Ok(()),
-            ReadHold::Slot(used) if *used + more <= slot => { *used += more; Ok(()) }
+            ReadHold::Slot(lease) => lease.grow(more).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory, e)),
             ReadHold::Reserved(r) => {
                 if r.try_grow(more).is_ok() { return Ok(()) }
                 let total = r.bytes() + more;
-                if total > slot { return Err(io::Error::new(io::ErrorKind::OutOfMemory, format!("dictionary block of {total} bytes refused by the memory limit"))) }
-                if let Some(h) = self.headroom.get() { h.record(total) }
-                *hold = ReadHold::Slot(total); // the reservation drops here, after the slot took the bytes
+                let headroom = self.headroom.get().ok_or_else(|| io::Error::new(io::ErrorKind::OutOfMemory, "dictionary block refused by the memory limit"))?;
+                let lease = super::disk_index::SlotLease::take(headroom, total).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory,
+                    format!("dictionary block of {total} bytes refused by the memory limit: {e}")))?;
+                *hold = ReadHold::Slot(lease); // the reservation drops here, after the slot took the bytes
                 Ok(())
             }
-            ReadHold::Slot(used) => Err(io::Error::new(io::ErrorKind::OutOfMemory,
-                format!("dictionary block of {} bytes passes the I/O headroom slot of {slot}", *used + more))),
         }
     }
     /// Caches a block's charge from a miss's reservation of exactly `size` bytes (`hold` shrunk to it), in one step,
@@ -804,9 +804,7 @@ impl LazyIndex {
         Ok(Held { rows, _hold: hold })
     }
     /// Reads one verified block without admitting it to the query cache.
-    fn read_block(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
-        super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_block_untimed(index, trace_slot))
-    }
+    #[cfg(test)]
     fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
         let bytes = self.read_verified(index, trace_slot)?;
         self.rows_of(index, &bytes)
@@ -864,7 +862,13 @@ impl LazyIndex {
         let first = self.entries.partition_point(|entry| kind_of(entry) < id_tag::LITERAL);
         let end = self.entries.partition_point(|entry| kind_of(entry) <= id_tag::LITERAL);
         for index in first..end {
-            for (id, term) in self.read_block(index, None)?.0 {
+            // Held like any miss (read, unpacked and decoded bytes inside the limit), for this block only.
+            let (bytes, mut hold) = self.read_held(index, None)?;
+            let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
+            self.cache.grow_read(&mut hold, bytes.len().saturating_add(count * (8 + 128)))?;
+            let (rows, _) = self.rows_of(index, &bytes)?;
+            drop(bytes);
+            for (id, term) in rows {
                 let Term::Literal(literal) = term else { return Err(bad("non-literal in literal block")); };
                 f(id, &literal)?;
             }

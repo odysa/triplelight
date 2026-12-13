@@ -788,3 +788,27 @@ fn io_totals_count_every_pread_without_tracing() {
     assert!(after[IO_PREAD_BYTES] - before[IO_PREAD_BYTES] >= 4096);
     std::fs::remove_file(&path).unwrap();
 }
+
+/// #243: one I/O headroom slot per thread: while a block read within it is live, a second read on the same thread is
+/// refused rather than sharing the slot; once the first drops, the slot is free again. The payload limit leaves the
+/// thread's zstd context its room.
+#[test]
+fn a_thread_holds_one_headroom_slot_at_a_time() {
+    let memory = crate::memory_manager::MemoryManager::new(64 << 20);
+    let slot = READ_SLOT_BYTES + crate::term_block_codec::decompressor_bytes();
+    let headroom = memory.read_headroom(2, slot).unwrap();
+    assert_eq!(memory.total(), 2 * slot, "charged inside the limit at once");
+    let mut first = SlotLease::take(&headroom, 1024).unwrap();
+    assert!(first.grow(READ_SLOT_BYTES - 1024).is_ok(), "the payload covers the widest index block read and decoded");
+    assert!(first.grow(1).is_err(), "nothing past the payload: the zstd context keeps its room");
+    assert!(SlotLease::take(&headroom, 16).is_err(), "a second read on this thread is refused while the first is live");
+    drop(first);
+    let again = SlotLease::take(&headroom, 16).expect("free once the first dropped");
+    // Another thread has its own slot.
+    let h = std::sync::Arc::clone(&headroom);
+    std::thread::spawn(move || assert!(SlotLease::take(&h, 16).is_ok())).join().unwrap();
+    drop(again);
+    assert_eq!(headroom.uses().0, 3);
+    drop(headroom);
+    assert_eq!(memory.total(), 0, "released with the last holder");
+}

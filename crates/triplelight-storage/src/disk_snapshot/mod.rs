@@ -581,17 +581,15 @@ impl DiskSnapshot {
     fn hold_directories(mut self) -> io::Result<Self> {
         // First, before the directories and any cache: the I/O headroom a read the limit refuses otherwise falls back
         // to (one slot per thread that can read), shared with the other bases on this budget.
-        // A slot holds the widest index block read and decoded, or the widest dictionary block read with what it
-        // unpacks and decodes to beside the thread's decompression context; a compressed block past that reads under
-        // a reservation, not the slot.
+        // A slot holds the widest index block read and decoded, or twice the widest dictionary block, beside the
+        // thread's decompression context; a compressed block that unpacks past that reads under a reservation.
         let readers = crate::disk_index::reading_threads();
         let widest_dictionary = match &self.dictionary {
             DictionaryBackend::Unified(u) => u.widest_block(),
             DictionaryBackend::Lazy { by_term, by_id } => by_term.widest_block().max(by_id.widest_block()),
             DictionaryBackend::Legacy { .. } => 0,
         };
-        let slot = crate::disk_index::READ_SLOT_BYTES
-            .max(2 * widest_dictionary + super::term_block_codec::decompressor_bytes());
+        let slot = crate::disk_index::READ_SLOT_BYTES.max(2 * widest_dictionary) + super::term_block_codec::decompressor_bytes();
         let headroom = self.memory.read_headroom(readers, slot).map_err(|need| io::Error::new(
             io::ErrorKind::OutOfMemory,
             format!("the I/O headroom ({readers} reading threads x {slot} bytes) does not fit the memory budget of {} bytes ({need:?}): open refused",

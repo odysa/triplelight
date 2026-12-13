@@ -137,6 +137,9 @@ pub struct MemoryManager {
     fixed_cache: Option<usize>,
     /// Resident bytes `hold_resident` counted past the limit (or the fixed share) because nothing could be evicted.
     forced: AtomicUsize,
+    /// Charges that evicted cache bytes and were still refused (the caches freed less than `reclaimable` said: pinned
+    /// blocks). Counted, so a gate run shows how often it happens.
+    evicted_then_refused: AtomicUsize,
     /// The I/O headroom the open bases share (`read_headroom`), while any of them holds it.
     headroom: Mutex<Weak<ReadHeadroom>>,
 }
@@ -155,7 +158,7 @@ impl MemoryManager {
     pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
-            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), headroom: Mutex::new(Weak::new()),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), evicted_then_refused: AtomicUsize::new(0), headroom: Mutex::new(Weak::new()),
         })
     }
     pub fn policy(&self) -> Policy { self.policy }
@@ -164,6 +167,8 @@ impl MemoryManager {
     /// Resident bytes held past the limit (under `Policy::Fixed`, past the other pools' share) so far, by
     /// `hold_resident`: a receipt shows when the split was forced.
     pub fn forced_resident(&self) -> usize { self.forced.load(Ordering::Acquire) }
+    /// Charges refused after evicting (see the field), so far.
+    pub fn evicted_then_refused(&self) -> usize { self.evicted_then_refused.load(Ordering::Relaxed) }
     pub fn limit(&self) -> usize { self.limit }
     pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
     pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
@@ -279,6 +284,7 @@ impl MemoryManager {
         }
         self.evict(shortfall);
         if self.claim(pool, bytes) { return Ok(()) }
+        self.evicted_then_refused.fetch_add(1, Ordering::Relaxed);
         Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
     }
 
@@ -291,7 +297,9 @@ impl MemoryManager {
         if shortfall == 0 { return true }
         if shortfall > self.reclaimable() { return false }
         self.evict(shortfall);
-        self.total() + need <= self.limit
+        let fits = self.total() + need <= self.limit;
+        if !fits { self.evicted_then_refused.fetch_add(1, Ordering::Relaxed); }
+        fits
     }
 
     /// What `evict` could free now: the caches' bytes above the floor (only the registered caches' under

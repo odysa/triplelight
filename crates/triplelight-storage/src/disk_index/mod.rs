@@ -832,6 +832,33 @@ impl crate::memory_manager::Evictable for SharedBlockBudget {
 const CACHE_SHARDS: usize = 16;
 /// One reading thread's slot of the I/O headroom: the widest index block's bytes read and decoded at once.
 pub(crate) const READ_SLOT_BYTES: usize = 2 * (BLOCK_ROWS * row_bytes(4)) as usize;
+thread_local! {
+    /// Whether this thread's I/O headroom slot holds a block now (`SlotLease`): one at a time, so a nested read that
+    /// would need a second slot is refused instead of sharing it.
+    static SLOT_BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// This thread's I/O headroom slot, held while a block read within it is live; the slot frees when the lease drops.
+/// Its payload limit leaves room for the thread's zstd context, which the slot also holds.
+pub(crate) struct SlotLease { bytes: usize, payload: usize }
+impl SlotLease {
+    /// Takes this thread's slot for `bytes`, counting a headroom use; refused if the slot is in use or too small.
+    pub(crate) fn take(headroom: &crate::memory_manager::ReadHeadroom, bytes: usize) -> Result<Self, String> {
+        let payload = headroom.slot_bytes().saturating_sub(crate::term_block_codec::decompressor_bytes());
+        if bytes > payload { return Err(format!("{bytes} bytes pass the I/O headroom slot's {payload}")) }
+        if SLOT_BUSY.with(|b| b.replace(true)) { return Err("this thread's I/O headroom slot is in use".into()) }
+        headroom.record(bytes);
+        Ok(SlotLease { bytes, payload })
+    }
+    /// Grows the lease within the slot's payload.
+    pub(crate) fn grow(&mut self, more: usize) -> Result<(), String> {
+        if self.bytes + more > self.payload { return Err(format!("{} bytes pass the I/O headroom slot's {}", self.bytes + more, self.payload)) }
+        self.bytes += more;
+        Ok(())
+    }
+}
+impl Drop for SlotLease {
+    fn drop(&mut self) { SLOT_BUSY.with(|b| b.set(false)) }
+}
 /// Threads that can read a block at once: the Rayon workers, as many request threads as cores, the response writer
 /// and the spill/merge reader.
 pub(crate) fn reading_threads() -> usize {
@@ -1436,8 +1463,13 @@ where
                     self.cache.evict_own(need as u64);
                     match budget.memory.reserve(Pool::Pipeline, need) {
                         Ok(h) => hold = Some(h),
-                        Err(need_spill) => headroom = Some(budget.headroom.get().ok_or_else(|| io::Error::new(ErrorKind::OutOfMemory,
-                            format!("index block read refused by the memory limit ({need_spill:?}) and the base has no I/O headroom")))?),
+                        Err(need_spill) => {
+                            let h = budget.headroom.get().ok_or_else(|| io::Error::new(ErrorKind::OutOfMemory,
+                                format!("index block read refused by the memory limit ({need_spill:?}) and the base has no I/O headroom")))?;
+                            // Read and decode within this thread's slot; the lease frees it once the block is decoded.
+                            headroom = Some(SlotLease::take(h, READ_SLOT_BYTES).map_err(|e| io::Error::new(ErrorKind::OutOfMemory,
+                                format!("index block read refused by the memory limit ({need_spill:?}): {e}")))?);
+                        }
                     }
                 }
             }
@@ -1447,8 +1479,9 @@ where
         })?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
-        if let Some(headroom) = headroom {
-            headroom.record(need);
+        if headroom.is_some() {
+            // The rows leave with the caller, never cached, memoized or kept by a hint (`TRANSIENT`): they are dropped
+            // within the seek that asked for them, before this thread's next read.
             TRANSIENT.with(|t| t.set(true));
             return Ok(Arc::new(rows));
         }

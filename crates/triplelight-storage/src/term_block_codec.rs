@@ -317,8 +317,20 @@ pub(super) fn unpacked_len(data: &[u8]) -> io::Result<Option<usize>> {
         _ => Err(bad("invalid term block codec")),
     }
 }
-/// The heap one thread's decompression context holds (`untag`), for the I/O headroom slot.
-pub(super) fn decompressor_bytes() -> usize { zstd::zstd_safe::DCtx::create().sizeof() }
+/// The heap one thread's decompression context holds once it has decoded a block (`untag`: single-shot, straight
+/// into the output, so no window buffer), measured once per process on a frame of the largest block, for the I/O
+/// headroom slot.
+pub(super) fn decompressor_bytes() -> usize {
+    static BYTES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *BYTES.get_or_init(|| {
+        let sample = vec![b'x'; MAX_BLOCK.min(1 << 20)];
+        let packed = zstd::bulk::compress(&sample, ZSTD_LEVEL).unwrap_or_default();
+        let mut ctx = zstd::zstd_safe::DCtx::create();
+        let mut out2 = Vec::with_capacity(sample.len());
+        let _ = ctx.decompress(&mut out2, &packed);
+        ctx.sizeof()
+    })
+}
 
 #[cfg(test)]
 mod tagged_tests {
