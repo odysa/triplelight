@@ -130,3 +130,20 @@ pub(crate) fn capture<T>(f: impl FnOnce() -> T) -> (T, [u64; PHASES]) {
     CAPTURE.with(|capture| *capture.borrow_mut() = scope.0.take());
     (out, totals.map(|ns| (ns / 1000) as u64))
 }
+
+/// Leapfrog intersection counters (#236 q9 floor; `TRIPLELIGHT_TRACE_LEAPFROG`): `[seeks, emitted values, member
+/// probes]`. A member probe is one list's confirmation of one emitted value: any correct intersection must look each
+/// emitted value up in every list, so `member probes` is a lower bound on the seeks of the emitted part, and
+/// `seeks - member probes` is the work spent proving the values that were not emitted. Process-wide; logging only.
+static LEAPFROG: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+pub fn leapfrog_trace_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("TRIPLELIGHT_TRACE_LEAPFROG").is_some())
+}
+pub(crate) fn leapfrog_add(seeks: u64, emitted: u64, lists: u64) {
+    LEAPFROG[0].fetch_add(seeks, Relaxed);
+    LEAPFROG[1].fetch_add(emitted, Relaxed);
+    LEAPFROG[2].fetch_add(emitted * lists, Relaxed);
+}
+/// The leapfrog counters since the last call, then reset.
+pub fn take_leapfrog() -> [u64; 3] { LEAPFROG.each_ref().map(|c| c.swap(0, Relaxed)) }
