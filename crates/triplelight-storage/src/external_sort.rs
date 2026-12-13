@@ -147,7 +147,7 @@ impl ExternalSort {
     }
     /// Merge width: heads are sized for the largest record actually seen, never narrower than the construction-time
     /// width (which assumed `max_record`).
-    fn merge_width(&self) -> usize {
+    pub(super) fn merge_width(&self) -> usize {
         let per_head = self.observed_max.saturating_add(BUF + 128).max(1);
         (self.merge_budget / per_head).min(FAN_IN).max(self.fan_in)
     }
@@ -188,6 +188,12 @@ impl ExternalSort {
         }
         self.reduce_runs(1)?;
         Ok(self.runs[0].clone())
+    }
+    /// Ends the sort without merging: flushes `pending` and returns every sorted run. For a shard whose runs another
+    /// sorter will import and merge anyway, so the shard does not write its data through a merge of its own first.
+    pub(super) fn finish_runs(&mut self) -> io::Result<Vec<PathBuf>> {
+        self.flush()?;
+        Ok(self.runs.clone())
     }
     /// Like `finish`, but the last merge is not written out: the returned stream yields the sorted records straight
     /// from at most one merge width of runs. The stream borrows the sorter, so the scratch directory outlives it.
@@ -407,6 +413,38 @@ mod tests {
         assert_eq!(other.observed_max(), 14 * 1024 * 1024);
     }
 
+    #[test]
+    fn unmerged_shard_runs_import_into_one_cascaded_merge() {
+        let parent = std::env::temp_dir();
+        let mut shards = Vec::new();
+        let mut runs = Vec::new();
+        let mut expected = Vec::new();
+        for shard in 0..3u32 {
+            let mut sort = ExternalSort::new(&parent, 20_000, 1000).unwrap();
+            sort.run_budget = 128;
+            for i in (0..600u32).rev() {
+                let record = ((i * 7 + shard) % 211).to_be_bytes().to_vec();
+                sort.push(record.clone()).unwrap();
+                expected.push(record);
+            }
+            let own = sort.finish_runs().unwrap();
+            assert!(own.len() > 1, "a shard hands over its runs unmerged");
+            runs.extend(own);
+            shards.push(sort);
+        }
+        let mut combined = ExternalSort::new(&parent, 20_000, 1000).unwrap();
+        let max = shards.iter().map(|s| s.observed_max()).max().unwrap();
+        combined.import_sorted(&runs, max).unwrap();
+        assert!(runs.len() > combined.merge_width(), "more runs than one merge can read: {}", runs.len());
+        let mut stream = combined.finish_stream().unwrap();
+        let streamed = drain(&mut stream);
+        expected.sort_unstable();
+        assert_eq!(streamed, expected, "a cascaded merge gives the same records as sorting them all");
+        let scratch = stream.sort.dir.clone();
+        stream.discard().unwrap();
+        assert_eq!(fs::read_dir(&scratch).unwrap().count(), 0);
+        drop(shards);
+    }
     #[test]
     fn truncated_and_oversized_records_fail() {
         assert!(read_record(&mut &[1u8, 0][..], 10).is_err());

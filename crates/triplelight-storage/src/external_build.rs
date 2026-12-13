@@ -233,11 +233,14 @@ impl Builder {
     /// Counts one triple whose terms the deduplicating parse recorded itself (`dedup_shard`).
     fn count_triple(&mut self) { self.triples += 1 }
     fn push_term_record(&mut self, record: Vec<u8>) -> io::Result<()> { self.terms.push(record) }
-    /// Ends this shard's term sort: its sorted run file, the largest record it saw, and its triple count.
-    fn finish_shard(&mut self) -> io::Result<(std::path::PathBuf, usize, u64)> {
-        let path = self.terms.finish()?;
-        Ok((path, self.terms.observed_max(), self.triples))
+    /// Ends this shard's term sort: its sorted runs (not merged here; the combined builder's merge reads them all),
+    /// the largest record it saw, and its triple count.
+    fn finish_shard(&mut self) -> io::Result<(Vec<std::path::PathBuf>, usize, u64)> {
+        let runs = self.terms.finish_runs()?;
+        Ok((runs, self.terms.observed_max(), self.triples))
     }
+    /// How many runs one merge reads at once (traced next to the imported run count).
+    fn merge_width(&self) -> usize { self.terms.merge_width() }
     /// The builder that merges the shards' sorted term runs and writes the base.
     fn merging(dir: &Path, runs: &[std::path::PathBuf], observed: usize, triples: u64, dedup_rows: Option<Vec<DedupShard>>, index_workers: usize, validated_input: bool) -> io::Result<Self> {
         let mut b = Self::new(dir)?;
@@ -772,7 +775,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         let mut handles = Vec::new();
         for (shard, limits) in boundaries.windows(2).enumerate() {
             let (start, end) = (limits[0], limits[1]);
-            handles.push(scope.spawn(move || -> io::Result<(Builder, (std::path::PathBuf, usize, u64), Option<DedupShard>)> {
+            handles.push(scope.spawn(move || -> io::Result<(Builder, (Vec<std::path::PathBuf>, usize, u64), Option<DedupShard>)> {
                 let mut b = Builder::with_budget(dir, worker_budget)?;
                 b.mark_reader_fed(); // this shard is fed only by the reader (`add_parsed_with_id`, `dedup_shard`)
                 let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
@@ -806,12 +809,12 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     let mut count = 0u64;
     for (_, (path, max, triples)) in &builders {
         count = count.checked_add(*triples).ok_or_else(|| bad("too many triples"))?;
-        paths.push(path.clone());
+        paths.extend(path.iter().cloned());
         observed = observed.max(*max);
     }
     let validated = builders.iter().all(|(b, _)| b.is_reader_fed());
     let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3), validated)?;
-    trace("parallel parse: runs imported");
+    trace(&format!("parallel parse: runs imported ({} runs from {} shards, merge width {})", paths.len(), builders.len(), combined.merge_width()));
     drop(builders);
     combined.finish(dir)
 }
