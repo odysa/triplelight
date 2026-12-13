@@ -1257,21 +1257,50 @@ fn optional_wide_tables_fall_back_before_build_when_budget_is_small() {
     use crate::wide_tables::BuildOptions;
     let dir = std::env::temp_dir().join(format!("rdf-base-tables-budget-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
-    let nt = b"<urn:s> <urn:p> <urn:o> .\n<urn:s> <urn:q> <urn:x> .\n";
+    let nt = b"<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:Class> .\n<urn:s> <urn:p> <urn:o> .\n<urn:s> <urn:q> <urn:x> .\n";
     write_disk_snapshot(&dir, &MemorySnapshot::from_ntriples(&nt[..]).unwrap()).unwrap();
+    let base = DiskSnapshot::open(&dir).unwrap();
+    let plain_count = base.count(Perm::Spo, &[]).unwrap();
+    let (base, reason, _, _) = *base.with_tables_or_base(BuildOptions::default()).unwrap().err()
+        .expect("missing sidecar should serve plain indexes");
+    assert_eq!(reason, "no-sidecar");
+    assert_eq!(base.count(Perm::Spo, &[]).unwrap(), plain_count);
+    assert!(!dir.join(crate::wide_tables::TABLE_FILE).exists());
+    drop(base);
+    DiskSnapshot::open(&dir).unwrap().with_tables(BuildOptions::default(), true).unwrap();
     let memory = MemoryManager::new(1024 * 1024);
     let base = DiskSnapshot::open_with_memory(&dir, std::sync::Arc::clone(&memory)).unwrap();
     let resident_before = memory.used(Pool::Resident);
     let plain_count = base.count(Perm::Spo, &[]).unwrap();
-    let (fallback, requested, _) = match base.with_tables_or_base(BuildOptions::default()).unwrap() {
+    let available = memory.limit() - memory.total();
+    let pressure = memory.reserve(Pool::Resident, available - 1).unwrap();
+    let (fallback, reason, requested, remaining) = match base.with_tables_or_base(BuildOptions::default()).unwrap() {
         Ok(_) => panic!("small budget should skip optional catalog"),
         Err(fallback) => *fallback,
     };
-    assert!(requested > memory.limit());
+    assert_eq!(reason, "budget");
+    assert!(requested > remaining);
     assert_eq!(fallback.count(Perm::Spo, &[]).unwrap(), plain_count);
-    assert_eq!(memory.used(Pool::Resident), resident_before);
-    assert!(!dir.join(crate::wide_tables::TABLE_FILE).exists());
+    assert_eq!(memory.used(Pool::Resident), resident_before + available - 1);
+    assert!(dir.join(crate::wide_tables::TABLE_FILE).exists());
     drop(fallback);
+    drop(pressure);
+    let loaded = DiskSnapshot::open_with_memory(&dir, std::sync::Arc::clone(&memory)).unwrap()
+        .with_tables_or_base(BuildOptions::default()).unwrap().ok().expect("sidecar fits once pressure is released").0;
+    assert_eq!(loaded.count(Perm::Spo, &[]).unwrap(), plain_count);
+    drop(loaded);
+    let path = dir.join(crate::wide_tables::TABLE_FILE);
+    let original = fs::read(&path).unwrap();
+    for at in [0, 8] { // wrong format version, then stale base identity
+        let mut stale = original.clone();
+        stale[at] ^= 1;
+        fs::write(&path, &stale).unwrap();
+        let (base, reason, _, _) = *DiskSnapshot::open(&dir).unwrap()
+            .with_tables_or_base(BuildOptions::default()).unwrap().err().expect("stale sidecar must fall back");
+        assert_eq!(reason, "no-sidecar");
+        assert_eq!(base.count(Perm::Spo, &[]).unwrap(), plain_count);
+        assert_eq!(fs::read(&path).unwrap(), stale, "server open must not rebuild the sidecar");
+    }
     fs::remove_dir_all(&dir).unwrap();
 }
 /// Views v2 (#192): every snapshot of a disk store can open a view's rows inside its base's block budget, after a

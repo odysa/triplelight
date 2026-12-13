@@ -81,8 +81,8 @@ pub(crate) fn load(path: &str, args: &[String]) -> Backend {
                     return Backend::DiskWide(wide);
                 }
                 Err(fallback) => {
-                    let (base, charge, available) = *fallback;
-                    eprintln!("selector=off reason=budget charge={charge} available={available} build_or_load_seconds={:.2}",
+                    let (base, reason, charge, available) = *fallback;
+                    eprintln!("selector=off reason={reason} charge={charge} available={available} build_or_load_seconds={:.2}",
                         wide_started.elapsed().as_secs_f64());
                     eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
                     return Backend::Disk(base);
@@ -127,6 +127,21 @@ fn print_query<E: std::fmt::Display>(query: impl FnOnce() -> Result<triplelight:
         Ok(result) => { println!("{}", serialize(&result).1); eprintln!("query {:.3} ms", t.elapsed().as_secs_f64() * 1e3) }
         Err(e) => { eprintln!("error: {e}"); std::process::exit(1) }
     }
+}
+
+fn build_wide_sidecar(directory: &str) {
+    let started = Instant::now();
+    let snap = DiskSnapshot::open(directory).unwrap_or_else(|e| open_failed("disk snapshot for table index", &e));
+    let (wide, source) = snap.with_tables(WideBuildOptions::default(), true)
+        .unwrap_or_else(|e| open_failed("table index", &e));
+    if matches!(source, triplelight::storage::wide_tables::TablesSource::BuiltUnsaved { .. }) {
+        eprintln!("cannot persist table index beside {directory}");
+        std::process::exit(1);
+    }
+    let path = std::path::Path::new(directory).join(triplelight::storage::wide_tables::TABLE_FILE);
+    let size = std::fs::metadata(path).expect("table index size").len();
+    eprintln!("wide tables: source={source:?} build_or_load_seconds={:.2} sidecar_bytes={size} resident_charge_bytes={}",
+        started.elapsed().as_secs_f64(), wide.resident_charge_bytes());
 }
 
 fn main() {
@@ -182,14 +197,15 @@ fn main() {
         }
         Some("build-disk") => {
             if args.iter().skip(2).any(|arg| arg == "--help" || arg == "-h") {
-                println!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N] [--build-memory-mb=N] [--build-external] [--orders=4|6]\n\
+                println!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N] [--build-memory-mb=N] [--build-external] [--orders=4|6] [--wide-tables]\n\
                     --parallel-load=N  Ingestion workers; defaults to available cores, 1 forces serial.\n\
                     External N-Triples parsing uses at most 8 workers and 3 index builders.\n\
                     --build-memory-mb=N  Advisory strategy/run-buffer target, not a process RSS limit.\n\
                     Temporary files, caches, allocator overhead and concurrent work add memory.\n\
                     --build-external  Force the scratch-backed N-Triples builder.\n\
                     --orders=4|6  Index orders to build. 4 (default, N-Triples only) keeps SPO, PSO, POS and OSP and serves\n\
-                    SOP and OPS from them; 6 keeps all six, a layout older versions can open. Turtle always builds six.");
+                    SOP and OPS from them; 6 keeps all six, a layout older versions can open. Turtle always builds six.\n\
+                    --wide-tables  Materialize the optional tables.v1 sidecar after building the store.");
                 return;
             }
             if args.len() < 4 || args.iter().any(|a| a == "--disk") {
@@ -210,6 +226,11 @@ fn main() {
                     .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
                 triplelight::storage::build_disk_snapshot_with_workers(&args[3], Some(std::path::Path::new(&args[2])), workers).expect("create disk snapshot");
             }
+            if args.iter().any(|a| a == "--wide-tables") { build_wide_sidecar(&args[3]); }
+        }
+        Some("table-index") => {
+            if args.len() != 3 { eprintln!("usage: triplelight table-index <existing-store-directory>"); std::process::exit(2); }
+            build_wide_sidecar(&args[2]);
         }
         Some("query") => {
             let path = &args[2];

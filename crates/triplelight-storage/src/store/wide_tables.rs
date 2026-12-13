@@ -21,7 +21,7 @@ use sha2::{Digest, Sha256};
 
 /// The table file's name inside a disk base's directory, and its first bytes.
 pub const TABLE_FILE: &str = "tables.v1";
-const TABLE_FILE_MAGIC: &[u8; 8] = b"RDFTBL01";
+const TABLE_FILE_MAGIC: &[u8; 8] = b"RDFTBL02";
 
 /// Which groups become tables.
 #[derive(Debug, Clone, Copy)]
@@ -132,45 +132,6 @@ fn type_key(rows: &[(TermId, TermId)], rdf_type: TermId) -> Vec<TermId> {
 struct Group { subjects: u64, triples: u64, per_predicate: BTreeMap<TermId, u64> }
 
 impl WideTables {
-    /// A first-pass upper envelope for the selected tables' raw fill arrays and packed form. It uses only the
-    /// groups that satisfy the same fill/share tests as `build`, rather than all triples in the base.
-    pub(crate) fn build_envelope(snap: &dyn Snapshot, options: BuildOptions) -> Result<usize, StorageError> {
-        let rdf_type = snap.lookup(&triplelight_rdf::Term::from(
-            triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
-        let Some(rdf_type) = rdf_type else { return Ok(16 * 1024 * 1024) };
-        let mut groups: HashMap<Vec<TermId>, Group> = HashMap::new();
-        let total = for_each_subject(snap, |s| {
-            let key = type_key(&s.rows, rdf_type);
-            if key.is_empty() { return }
-            let g = groups.entry(key).or_default();
-            g.subjects += 1;
-            g.triples += s.rows.len() as u64;
-            let mut last = None;
-            for &(p, _) in &s.rows {
-                if last != Some(p) { *g.per_predicate.entry(p).or_default() += 1; last = Some(p); }
-            }
-        })?;
-        let mut triples = 0usize;
-        let mut cells = 0usize;
-        let mut subjects = 0usize;
-        let mut columns = 0usize;
-        for g in groups.values() {
-            let c = g.subjects as usize * g.per_predicate.len();
-            let filled: u64 = g.per_predicate.values().sum();
-            if c > 0 && filled as f64 / c as f64 >= options.min_fill
-                && g.triples as f64 >= options.min_share * total as f64 {
-                triples = triples.saturating_add(g.triples as usize);
-                cells = cells.saturating_add(c);
-                subjects = subjects.saturating_add(g.subjects as usize);
-                columns = columns.saturating_add(g.per_predicate.len());
-            }
-        }
-        eprintln!("wide tables sizing: selected_triples={triples} cells={cells} subjects={subjects} columns={columns}");
-        Ok(triples.saturating_mul(24).saturating_add(cells.saturating_mul(24))
-            .saturating_add(subjects.saturating_mul(16))
-            .saturating_add(columns.saturating_mul(256 * 1024))
-            .saturating_add(16 * 1024 * 1024))
-    }
     /// Builds the tables of `snap`. `rdf_type` is the view's ID for `rdf:type` (`None`: no tables).
     pub fn build(snap: &dyn Snapshot, rdf_type: Option<TermId>, options: BuildOptions) -> Result<WideTables, StorageError> {
         let Some(rdf_type) = rdf_type else { return Ok(WideTables { tables: Vec::new(), by_predicate: HashMap::new(), triples: 0, covered: Default::default() }) };
@@ -256,11 +217,11 @@ impl WideTables {
     }
 
     /// The file form (`tables.v1`), little-endian: magic, the base's manifest SHA-256, the build options and the
-    /// `rdf:type` ID they were built with, the view's triple count, the covered predicates, then per table its meta,
+    /// `rdf:type` ID they were built with, the exact decoded Resident charge, the view's triple count and covered predicates, then per table its meta,
     /// membership bitset and packed subjects, and per column its predicate, offsets (unless dense) and values. A
     /// SHA-256 of everything before it ends the file. The packed arrays are stored as they are held, so reading is
     /// a copy, not a rebuild.
-    fn encode(&self, base: [u8; 32], options: BuildOptions, rdf_type: Option<TermId>) -> Vec<u8> {
+    fn encode(&self, base: [u8; 32], options: BuildOptions, rdf_type: Option<TermId>, charge: usize) -> Vec<u8> {
         let mut out = Vec::new();
         let u = |out: &mut Vec<u8>, v: u64| out.extend_from_slice(&v.to_le_bytes());
         out.extend_from_slice(TABLE_FILE_MAGIC);
@@ -268,6 +229,7 @@ impl WideTables {
         u(&mut out, options.min_fill.to_bits());
         u(&mut out, options.min_share.to_bits());
         u(&mut out, rdf_type.map_or(0, |t| t.0));
+        u(&mut out, charge as u64);
         u(&mut out, self.triples);
         let mut covered: Vec<TermId> = self.covered.iter().copied().collect();
         covered.sort();
@@ -298,7 +260,7 @@ impl WideTables {
 
     /// Reads `encode`'s form. `Ok(None)` when the file is for another base, other build options or another
     /// `rdf:type` ID (the tables must be rebuilt); an error when it is damaged.
-    fn decode(bytes: &[u8], base: [u8; 32], options: BuildOptions, rdf_type: Option<TermId>) -> std::io::Result<Option<WideTables>> {
+    fn decode(bytes: &[u8], base: [u8; 32], options: BuildOptions, rdf_type: Option<TermId>) -> std::io::Result<Option<(WideTables, usize)>> {
         let bad = |what: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("table file: {what}"));
         if bytes.len() < TABLE_FILE_MAGIC.len() + 32 + 32 || &bytes[..TABLE_FILE_MAGIC.len()] != TABLE_FILE_MAGIC { return Err(bad("not a table file")) }
         let (body, sum) = bytes.split_at(bytes.len() - 32);
@@ -307,6 +269,7 @@ impl WideTables {
         if take(&mut input, 32)? != base { return Ok(None) }
         let (fill, share, ty) = (take_u64(&mut input)?, take_u64(&mut input)?, take_u64(&mut input)?);
         if fill != options.min_fill.to_bits() || share != options.min_share.to_bits() || ty != rdf_type.map_or(0, |t| t.0) { return Ok(None) }
+        let charge = usize::try_from(take_u64(&mut input)?).map_err(|_| bad("charge"))?;
         let triples = take_u64(&mut input)?;
         let count = |input: &mut &[u8], each: usize| -> std::io::Result<usize> {
             let n = usize::try_from(take_u64(input)?).map_err(|_| bad("count"))?;
@@ -361,7 +324,7 @@ impl WideTables {
         for (t, table) in tables.iter().enumerate() {
             for c in &table.columns { by_predicate.entry(c.predicate).or_default().push(t as TableId) }
         }
-        Ok(Some(WideTables { tables, by_predicate, triples, covered }))
+        Ok(Some((WideTables { tables, by_predicate, triples, covered }, charge)))
     }
 
     /// Number of tables.
@@ -596,6 +559,35 @@ impl Scan<'_> {
 pub struct WithTables<S> { inner: S, tables: WideTables, _resident: Option<Reservation> }
 
 impl<S: Snapshot> WithTables<S> {
+    /// Inspect only the fixed header before reserving memory. Missing, old and stale catalogs are optional.
+    pub(crate) fn sidecar_charge(inner: &S, dir: &std::path::Path, base: [u8; 32], options: BuildOptions)
+        -> Result<Option<usize>, StorageError> {
+        use std::io::Read;
+        let rdf_type = inner.lookup(&triplelight_rdf::Term::from(
+            triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
+        let Ok(mut file) = std::fs::File::open(dir.join(TABLE_FILE)) else { return Ok(None) };
+        let mut header = [0u8; 72];
+        if file.read_exact(&mut header).is_err() { return Ok(None) }
+        if &header[..8] != TABLE_FILE_MAGIC || header[8..40] != base { return Ok(None) }
+        let value = |at: usize| u64::from_le_bytes(header[at..at + 8].try_into().expect("fixed header"));
+        if value(40) != options.min_fill.to_bits() || value(48) != options.min_share.to_bits()
+            || value(56) != rdf_type.map_or(0, |t| t.0) { return Ok(None) }
+        Ok(usize::try_from(value(64)).ok().filter(|&n| n > 0))
+    }
+
+    /// Load an already materialized catalog. A server open never builds or writes one.
+    pub(crate) fn load_sidecar_or_inner(inner: S, dir: &std::path::Path, base: [u8; 32], options: BuildOptions)
+        -> Result<Result<Self, S>, StorageError> {
+        let rdf_type = inner.lookup(&triplelight_rdf::Term::from(
+            triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
+        let Ok(bytes) = std::fs::read(dir.join(TABLE_FILE)) else { return Ok(Err(inner)) };
+        match WideTables::decode(&bytes, base, options, rdf_type) {
+            Ok(Some((tables, charge))) if tables.resident_charge_bytes() == charge =>
+                Ok(Ok(WithTables { inner, tables, _resident: None })),
+            _ => Ok(Err(inner)),
+        }
+    }
+
     /// Recover the base snapshot when an optional table catalog cannot fit.
     pub fn into_inner(self) -> S { self.inner }
     /// Catalog size for diagnostics, without exposing the mutable access-path representation.
@@ -649,7 +641,9 @@ impl<S: Snapshot> WithTables<S> {
             triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
         let reason = match std::fs::read(dir.join(TABLE_FILE)) {
             Ok(bytes) => match WideTables::decode(&bytes, base, options, rdf_type) {
-                Ok(Some(tables)) => return Ok((WithTables { inner, tables, _resident: None }, TablesSource::Loaded)),
+                Ok(Some((tables, charge))) if tables.resident_charge_bytes() == charge =>
+                    return Ok((WithTables { inner, tables, _resident: None }, TablesSource::Loaded)),
+                Ok(Some(_)) => Rebuild::Damaged,
                 Ok(None) => Rebuild::Stale,
                 Err(_) => Rebuild::Damaged,
             },
@@ -658,7 +652,13 @@ impl<S: Snapshot> WithTables<S> {
         };
         let tables = WideTables::build(&inner, rdf_type, options)?;
         if !persist { return Ok((WithTables { inner, tables, _resident: None }, TablesSource::BuiltUnsaved { reason })) }
-        let source = match write_atomically(dir, &tables.encode(base, options, rdf_type)) {
+        // The decoder's vector capacities define the runtime charge. Derive it from that exact representation
+        // before writing the header; the offline builder can use a separate, larger build budget.
+        let provisional = tables.encode(base, options, rdf_type, 0);
+        let (decoded, _) = WideTables::decode(&provisional, base, options, rdf_type)?
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "table identity changed"))?;
+        let charge = decoded.resident_charge_bytes();
+        let source = match write_atomically(dir, &tables.encode(base, options, rdf_type, charge)) {
             Ok(()) => TablesSource::Built { reason },
             Err(_) => TablesSource::BuiltUnsaved { reason },
         };

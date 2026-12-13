@@ -824,31 +824,31 @@ impl DiskSnapshot {
         Ok((with, source))
     }
 
-    /// Optional server access path. Reserve a build envelope before allocating the catalog, so a small process
-    /// budget can keep serving from indexes. The sizing pass counts the selected groups only; the reservation
-    /// becomes the exact catalog charge after construction.
+    /// Optional server access path. Read only the sidecar header, reserve its exact charge, then load it.
+    /// Missing, stale or damaged sidecars never trigger an in-process catalog build.
     pub fn with_tables_or_base(self, options: crate::wide_tables::BuildOptions)
-        -> io::Result<Result<(crate::wide_tables::WithTables<Self>, crate::wide_tables::TablesSource), Box<(Self, usize, usize)>>> {
+        -> io::Result<Result<(crate::wide_tables::WithTables<Self>, crate::wide_tables::TablesSource), Box<(Self, &'static str, usize, usize)>>> {
         use crate::memory_manager::Pool;
-        let envelope = crate::wide_tables::WideTables::build_envelope(&self, options)?;
-        let memory = std::sync::Arc::clone(&self.memory);
-        eprintln!("wide tables prebuild: envelope={envelope} resident_before={} total_before={}",
-            memory.used(Pool::Resident), memory.total());
-        let hold = match memory.reserve(Pool::Resident, envelope) {
-            Ok(hold) => hold,
-            Err(e) => return Ok(Err(Box::new((self, envelope, e.available)))),
-        };
         let (dir, base) = (self.dir.clone(), self.manifest_sha);
-        let (mut with, source) = crate::wide_tables::WithTables::open_persisted(self, &dir, base, options, false)?;
-        if let Err(e) = with.retain_precharged(hold) {
-            if e.kind() == io::ErrorKind::OutOfMemory {
-                let requested = with.resident_charge_bytes();
+        let memory = std::sync::Arc::clone(&self.memory);
+        let Some(charge) = crate::wide_tables::WithTables::sidecar_charge(&self, &dir, base, options)? else {
+            let available = memory.limit().saturating_sub(memory.total());
+            return Ok(Err(Box::new((self, "no-sidecar", 0, available))))
+        };
+        let hold = match memory.reserve(Pool::Resident, charge) {
+            Ok(hold) => hold,
+            Err(e) => return Ok(Err(Box::new((self, "budget", charge, e.available)))),
+        };
+        let mut with = match crate::wide_tables::WithTables::load_sidecar_or_inner(self, &dir, base, options)? {
+            Ok(with) => with,
+            Err(base) => {
+                drop(hold);
                 let available = memory.limit().saturating_sub(memory.total());
-                return Ok(Err(Box::new((with.into_inner(), requested, available))));
+                return Ok(Err(Box::new((base, "no-sidecar", charge, available))))
             }
-            return Err(e);
-        }
-        Ok(Ok((with, source)))
+        };
+        with.retain_precharged(hold)?;
+        Ok(Ok((with, crate::wide_tables::TablesSource::Loaded)))
     }
 
     /// Visits stored literals in ID order without populating the query dictionary cache.
