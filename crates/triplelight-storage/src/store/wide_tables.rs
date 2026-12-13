@@ -8,7 +8,7 @@
 //! one value stores no offsets.
 //! Built by two SPO scans; the view's indexes are untouched, so tables are only an extra access path.
 use std::collections::{BTreeMap, HashMap};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use triplelight_core::model::{Perm, TermId};
 use triplelight_core::wide::{ColumnMeta, ScanCounters, TableBatch, TableCatalog, TableId, TableMeta, TableScan, TABLE_BATCH_ROWS};
@@ -16,6 +16,7 @@ use triplelight_core::wide::{ColumnMeta, ScanCounters, TableBatch, TableCatalog,
 use super::packed_ids::{take, take_u64, PackedIds, BLOCK};
 
 use crate::{Snapshot, StorageError};
+use crate::memory_manager::{MemoryManager, Pool, Reservation};
 use sha2::{Digest, Sha256};
 
 /// The table file's name inside a disk base's directory, and its first bytes.
@@ -333,6 +334,30 @@ impl WideTables {
     pub fn table_triples(&self) -> u64 { self.tables.iter().map(|t| t.meta.columns.iter().map(|c| c.values).sum::<u64>()).sum() }
     /// Bytes of all tables.
     pub fn bytes(&self) -> u64 { self.tables.iter().map(|t| t.meta.subject_bytes + t.meta.columns.iter().map(|c| c.bytes).sum::<u64>()).sum() }
+
+    /// Conservative resident charge: allocated vector capacity, hash buckets and the maximum lazy exact-count
+    /// materialization. The latter is reserved up front so a query cannot grow the catalog outside the budget.
+    fn resident_charge_bytes(&self) -> usize {
+        let mut bytes = self.tables.capacity() * std::mem::size_of::<Table>();
+        for table in &self.tables {
+            bytes += table.meta.columns.capacity() * std::mem::size_of::<ColumnMeta>();
+            bytes += table.columns.capacity() * std::mem::size_of::<Column>();
+            bytes += table.subjects.allocated_bytes();
+            bytes += table.bits.as_ref().map_or(0, |bits| bits.capacity() * std::mem::size_of::<u64>());
+            for column in &table.columns {
+                bytes += column.values.allocated_bytes();
+                bytes += column.offsets.as_ref().map_or(0, PackedIds::allocated_bytes);
+                // exact_counts may retain 4,096 pairs. This also covers its temporary BTreeMap
+                // while it materializes, before the final Vec replaces the tree.
+                bytes += 256 * 1024;
+            }
+        }
+        // HashMap/HashSet include control bytes and alignment beyond their key/value payload.
+        bytes += self.by_predicate.capacity() * (std::mem::size_of::<(TermId, Vec<TableId>)>() + 16);
+        bytes += self.by_predicate.values().map(|ids| ids.capacity() * std::mem::size_of::<TableId>()).sum::<usize>();
+        bytes += self.covered.capacity() * (std::mem::size_of::<TermId>() + 16);
+        bytes.max(self.bytes() as usize)
+    }
 }
 
 impl TableCatalog for WideTables {
@@ -527,13 +552,15 @@ impl Scan<'_> {
 
 /// A view with wide tables attached: every read goes to `inner`, and `wide_tables` returns `tables`. The tables must
 /// have been built from `inner` itself (same contents), which is the caller's promise; this is how embedded use and
-/// the A/B harness get tables before the disk format carries them.
-pub struct WithTables<S> { inner: S, tables: WideTables }
+/// the A/B harness get tables before the disk format carries them. DiskSnapshot::with_tables
+/// installs a Resident reservation; in-memory callers can opt into the same reservation.
+pub struct WithTables<S> { inner: S, tables: WideTables, _resident: Option<Reservation> }
 
 impl<S: Snapshot> WithTables<S> {
     /// Catalog size for diagnostics, without exposing the mutable access-path representation.
     pub fn table_count(&self) -> usize { self.tables.len() }
     pub fn table_bytes(&self) -> u64 { self.tables.bytes() }
+    pub fn resident_charge_bytes(&self) -> usize { self.tables.resident_charge_bytes() }
     pub fn table_triples(&self) -> u64 { self.tables.table_triples() }
     pub fn view_triples(&self) -> u64 { self.tables.view_triples() }
 
@@ -542,7 +569,7 @@ impl<S: Snapshot> WithTables<S> {
         let rdf_type = inner.lookup(&triplelight_rdf::Term::from(
             triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
         let tables = WideTables::build(&inner, rdf_type, options)?;
-        Ok(WithTables { inner, tables })
+        Ok(WithTables { inner, tables, _resident: None })
     }
 }
 
@@ -581,7 +608,7 @@ impl<S: Snapshot> WithTables<S> {
             triplelight_rdf::NamedNode::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#type").expect("valid IRI")))?;
         let reason = match std::fs::read(dir.join(TABLE_FILE)) {
             Ok(bytes) => match WideTables::decode(&bytes, base, options, rdf_type) {
-                Ok(Some(tables)) => return Ok((WithTables { inner, tables }, TablesSource::Loaded)),
+                Ok(Some(tables)) => return Ok((WithTables { inner, tables, _resident: None }, TablesSource::Loaded)),
                 Ok(None) => Rebuild::Stale,
                 Err(_) => Rebuild::Damaged,
             },
@@ -589,12 +616,25 @@ impl<S: Snapshot> WithTables<S> {
             Err(_) => Rebuild::Damaged,
         };
         let tables = WideTables::build(&inner, rdf_type, options)?;
-        if !persist { return Ok((WithTables { inner, tables }, TablesSource::BuiltUnsaved { reason })) }
+        if !persist { return Ok((WithTables { inner, tables, _resident: None }, TablesSource::BuiltUnsaved { reason })) }
         let source = match write_atomically(dir, &tables.encode(base, options, rdf_type)) {
             Ok(()) => TablesSource::Built { reason },
             Err(_) => TablesSource::BuiltUnsaved { reason },
         };
-        Ok((WithTables { inner, tables }, source))
+        Ok((WithTables { inner, tables, _resident: None }, source))
+    }
+
+    /// Keep the catalog charged to the base's Resident pool for this wrapper's lifetime. A catalog that cannot
+    /// fit refuses the open; it never silently exceeds the budget.
+    pub fn reserve_resident(&mut self, memory: &Arc<MemoryManager>) -> Result<(), StorageError> {
+        if self._resident.is_some() { return Ok(()) }
+        let bytes = self.resident_charge_bytes();
+        let hold = memory.reserve(Pool::Resident, bytes).map_err(|e| {
+            std::io::Error::new(std::io::ErrorKind::OutOfMemory,
+                format!("wide table catalog needs {bytes} resident bytes; available {}", e.available))
+        })?;
+        self._resident = Some(hold);
+        Ok(())
     }
 }
 
@@ -653,12 +693,28 @@ mod tests {
     use super::*;
     use crate::MemorySnapshot;
     use crate::Dictionary;
+    use crate::memory_manager::{MemoryManager, Pool};
     use triplelight_rdf::{Literal, NamedNode, Term, Triple};
 
     fn iri(s: &str) -> NamedNode { NamedNode::new(format!("urn:{s}")).unwrap() }
     const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
     fn data() -> MemorySnapshot { data_with(Vec::new()) }
+
+    #[test]
+    fn resident_catalog_refuses_when_it_cannot_fit_and_releases_its_hold() {
+        let mut wide = WithTables::build(data(), BuildOptions { min_fill: 0.6, min_share: 0.0 }).unwrap();
+        assert!(wide.table_count() > 0);
+        let bytes = wide.resident_charge_bytes();
+        let too_small = MemoryManager::new(bytes - 1);
+        assert_eq!(wide.reserve_resident(&too_small).unwrap_err().kind(), std::io::ErrorKind::OutOfMemory);
+        assert_eq!(too_small.used(Pool::Resident), 0);
+        let budget = MemoryManager::new(bytes);
+        wide.reserve_resident(&budget).unwrap();
+        assert_eq!(budget.used(Pool::Resident), bytes);
+        drop(wide);
+        assert_eq!(budget.used(Pool::Resident), 0);
+    }
 
     fn data_with(extra: Vec<Triple>) -> MemorySnapshot {
         let ty = NamedNode::new(TYPE).unwrap();

@@ -47,6 +47,14 @@ impl PackedIds {
     /// Heap bytes of the encoding.
     pub fn bytes(&self) -> u64 { (self.base.len() * 8 + self.width.len() + self.start.len() * 4 + self.words.len() * 8) as u64 }
 
+    /// Allocated heap capacity, including unused vector slots.
+    pub fn allocated_bytes(&self) -> usize {
+        self.base.capacity() * std::mem::size_of::<u64>()
+            + self.width.capacity() * std::mem::size_of::<u8>()
+            + self.start.capacity() * std::mem::size_of::<u32>()
+            + self.words.capacity() * std::mem::size_of::<u64>()
+    }
+
     #[inline]
     fn code(&self, b: usize, j: usize) -> u64 {
         let w = self.width[b] as usize;

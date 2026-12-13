@@ -818,7 +818,10 @@ impl DiskSnapshot {
     pub fn with_tables(self, options: crate::wide_tables::BuildOptions, persist: bool)
         -> io::Result<(crate::wide_tables::WithTables<DiskSnapshot>, crate::wide_tables::TablesSource)> {
         let (dir, base) = (self.dir.clone(), self.manifest_sha);
-        crate::wide_tables::WithTables::open_persisted(self, &dir, base, options, persist)
+        let memory = std::sync::Arc::clone(&self.memory);
+        let (mut with, source) = crate::wide_tables::WithTables::open_persisted(self, &dir, base, options, persist)?;
+        with.reserve_resident(&memory)?;
+        Ok((with, source))
     }
 
     /// Visits stored literals in ID order without populating the query dictionary cache.

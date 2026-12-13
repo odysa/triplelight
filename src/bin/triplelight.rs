@@ -71,9 +71,11 @@ pub(crate) fn load(path: &str, args: &[String]) -> Backend {
             if args.get(1).is_none_or(|cmd| cmd != "serve") {
                 eprintln!("--auto-wide-tables requires serve --disk"); std::process::exit(2);
             }
+            let wide_started = Instant::now();
             let (wide, source) = snap.with_tables(WideBuildOptions::default(), false)
                 .unwrap_or_else(|e| open_failed(&format!("wide tables for {path}"), &e));
-            eprintln!("wide tables: {source:?}");
+            eprintln!("wide tables: {source:?} build_or_load_seconds={:.2} catalog_bytes={} resident_charge_bytes={}",
+                wide_started.elapsed().as_secs_f64(), wide.table_bytes(), wide.resident_charge_bytes());
             eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
             return Backend::DiskWide(wide);
         }
