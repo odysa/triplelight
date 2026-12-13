@@ -758,3 +758,97 @@ fn dict_level_bench() {
                  miss_bytes / ids.len().max(1) as u64);
     }
 }
+
+/// #177 decode screen (Kaiming 8f1f681a, Andy 25ad3379): where a dictionary miss spends its time, per pinned literal ID,
+/// with the block's bytes already read and verified (resident file pages, empty decoded-block cache):
+///   full      decompress and parse the whole block, then search (today's `with_id` miss)
+///   walkblock today's `walk_block` (front-decode every term, parse and check each)
+///   walk      decompress, front-decode up to the target, parse only the target
+///   untag     decompress only (the floor while blocks are zstd frames)
+/// and the same paths for the target's block re-cut into smaller blocks (64 and 128 terms, zstd at the write level),
+/// with the stored bytes of the re-cut blocks against the originals. Medians, p90, and walk by the target's position
+/// in its block (quartiles). Cold file pages are the caller's (drop the page cache; not on this laptop).
+///   TRIPLELIGHT_FOOTPRINT_STORE=<store> TRIPLELIGHT_DICT_IDS=<file> cargo test --release -p triplelight-storage --lib \
+///     lazy_dictionary::tests::dict_decode_screen -- --ignored --exact --nocapture
+#[test]
+#[ignore]
+fn dict_decode_screen() {
+    use std::time::Instant;
+    let dir = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_FOOTPRINT_STORE").expect("store directory"));
+    let ids_path = std::path::PathBuf::from(std::env::var("TRIPLELIGHT_DICT_IDS").expect("IDs file"));
+    let index = LazyIndex::open(&dir.join("dictionary.unified"), Order::Unified).unwrap();
+    let ids: Vec<TermId> = std::fs::read_to_string(&ids_path).unwrap().lines().map(|l| TermId(l.parse().unwrap())).collect();
+    let block_of = |id: TermId| index.entries.partition_point(|e| e.last.as_slice() < id.0.to_be_bytes().as_slice());
+    let stop = || io::Error::other("found");
+    // walk: decompress, front-decode to the target, parse it alone.
+    let walk_to = |bytes: &[u8], id: TermId, found: &mut usize| {
+        let (entries, lean) = index.format.entries(bytes).unwrap();
+        let r = term_block_codec::walk(&entries, lean, &mut |v, text| {
+            if v.0 < id.0 { return Ok(()) }
+            let mut scratch = None;
+            let term = triplelight_rdf::TermRef::parse(text, &mut scratch).map_err(|_| bad("invalid RDF term"))?;
+            if v == id { std::hint::black_box(term); *found += 1 }
+            Err(stop())
+        });
+        assert!(r.is_err(), "the walk stops at the target");
+    };
+    let pct = |v: &mut Vec<u64>, q: usize| { v.sort_unstable(); v[(v.len() - 1) * q / 100] };
+    let (mut full, mut wblock, mut walk, mut untag) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut by_quartile: [Vec<u64>; 4] = Default::default();
+    let mut found = 0usize;
+    let mut recut: std::collections::BTreeMap<usize, (Vec<u64>, Vec<u64>, Vec<u64>, u64)> = Default::default();
+    let mut original_stored = 0u64;
+    for &id in &ids {
+        let i = block_of(id);
+        let bytes = index.read_verified(i, None).unwrap();
+        original_stored += bytes.len() as u64;
+        let t = Instant::now();
+        let rows = index.format.decode(&bytes, false).unwrap();
+        let at = rows.partition_point(|(v, _)| v.0 < id.0);
+        std::hint::black_box(&rows[at]);
+        full.push(t.elapsed().as_nanos() as u64);
+        let t = Instant::now();
+        index.walk_block(i, &bytes, &[(0, 0, id)], &mut |_, term| { std::hint::black_box(term); }).unwrap();
+        wblock.push(t.elapsed().as_nanos() as u64);
+        let t = Instant::now();
+        walk_to(&bytes, id, &mut found);
+        let ns = t.elapsed().as_nanos() as u64;
+        walk.push(ns);
+        by_quartile[(at * 4 / rows.len()).min(3)].push(ns);
+        let t = Instant::now();
+        std::hint::black_box(index.format.entries(&bytes).unwrap());
+        untag.push(t.elapsed().as_nanos() as u64);
+        for size in [64usize, 128] {
+            let chunk = &rows[at / size * size..((at / size + 1) * size).min(rows.len())];
+            let mut stored_all = 0u64;
+            for c in rows.chunks(size) { stored_all += term_block_codec::encode_tagged(c, true).unwrap().len() as u64 }
+            let small = term_block_codec::encode_tagged(chunk, true).unwrap();
+            let e = recut.entry(size).or_default();
+            let t = Instant::now();
+            let r = term_block_codec::decode_tagged(&small, false).unwrap();
+            std::hint::black_box(&r[r.partition_point(|(v, _)| v.0 < id.0)]);
+            e.0.push(t.elapsed().as_nanos() as u64);
+            let t = Instant::now();
+            walk_to(&small, id, &mut found);
+            e.1.push(t.elapsed().as_nanos() as u64);
+            let t = Instant::now();
+            std::hint::black_box(term_block_codec::untag(&small).unwrap());
+            e.2.push(t.elapsed().as_nanos() as u64);
+            e.3 += stored_all;
+        }
+    }
+    assert_eq!(found, ids.len() * 3, "every pinned ID was found by every walk");
+    println!("decode_screen ids={} block_terms=256(stored) original_stored_bytes={original_stored}", ids.len());
+    for (name, v) in [("full", &mut full), ("walkblock", &mut wblock), ("walk", &mut walk), ("untag", &mut untag)] {
+        println!("decode_screen size=256 path={name} ns_median={} ns_p90={}", pct(v, 50), pct(v, 90));
+    }
+    for (q, v) in by_quartile.iter_mut().enumerate() {
+        if !v.is_empty() { println!("decode_screen size=256 path=walk position_quartile={} n={} ns_median={}", q + 1, v.len(), pct(v, 50)) }
+    }
+    for (size, (f, w, u, stored)) in recut.iter_mut() {
+        println!("decode_screen size={size} path=full ns_median={} ns_p90={}", pct(f, 50), pct(f, 90));
+        println!("decode_screen size={size} path=walk ns_median={} ns_p90={}", pct(w, 50), pct(w, 90));
+        println!("decode_screen size={size} path=untag ns_median={} ns_p90={}", pct(u, 50), pct(u, 90));
+        println!("decode_screen size={size} stored_bytes={stored} vs_256={:.4}", *stored as f64 / original_stored as f64);
+    }
+}
