@@ -330,6 +330,13 @@ pub(super) struct DictionaryCache {
     /// its thread's slot.
     headroom: std::sync::OnceLock<Arc<crate::memory_manager::ReadHeadroom>>,
 }
+/// The largest amount by which a block's decoded rows outweighed `rows_bound` (0 when the bound always held), for
+/// receipts; such a block is never cached.
+pub(crate) static BOUND_SHORTFALL_MAX: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+fn note_bound_shortfall(by: usize) {
+    BOUND_SHORTFALL_MAX.fetch_max(by, std::sync::atomic::Ordering::Relaxed);
+    debug_assert!(false, "decoded dictionary rows outweighed their bound by {by} bytes");
+}
 /// What a dictionary miss holds while it reads, verifies, decompresses and decodes a block: a reservation in the
 /// process limit, bytes of this thread's I/O headroom slot (when the limit refused one), or nothing before the base
 /// has opened (no headroom yet, nothing cached).
@@ -779,13 +786,15 @@ impl LazyIndex {
         // immutable, the first insert wins, and the other's rows are returned without being cached. Everything it
         // holds is inside the limit: the read and unpacked bytes, then the decoded rows (`read_held`, `grow_read`).
         let (bytes, mut hold) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_held(index, Some(trace_slot)))?;
-        let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
-        self.cache.grow_read(&mut hold, bytes.len().saturating_add(count * (8 + 128)))?;
+        let bound = self.rows_bound(&bytes)?;
+        self.cache.grow_read(&mut hold, bound)?;
         let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
         drop(bytes);
         let rows = Arc::new(rows);
-        // A block read within the headroom slot is never cached.
-        if matches!(hold, ReadHold::Slot(_)) { return Ok(Held { rows, _hold: Some(hold) }) }
+        // A block read within the headroom slot, or (never, by the bound; counted if so) one whose rows outweigh what
+        // was held for them, is not cached.
+        if size > bound { note_bound_shortfall(size - bound) }
+        if matches!(hold, ReadHold::Slot(_)) || size > bound { return Ok(Held { rows, _hold: Some(hold) }) }
         let mut cache = lock()?;
         if let Some(value) = cache.get((cache_slot, index)) {
             return Ok(Held::cached(value));
@@ -820,6 +829,16 @@ impl LazyIndex {
             self.cache.grow_read(&mut hold, unpacked + term_block_codec::decompressor_bytes())?;
         }
         Ok((bytes, hold))
+    }
+    /// An upper bound on the heap a verified block's decoded rows take (`block_heap_bytes`), from its framing alone,
+    /// known before decoding: the row vector at the capacity pushing `count` rows can reach, and twice each term's
+    /// text (a parsed term's strings are at most its text, and a string built by pushing reaches at most twice its
+    /// length). A miss holds this much for the rows before it decodes them.
+    fn rows_bound(&self, bytes: &[u8]) -> io::Result<usize> {
+        let (entries, lean) = self.format.entries(bytes)?;
+        let (count, text) = term_block_codec::text_len(&entries, lean)?;
+        let arc_header = 2 * std::mem::size_of::<usize>() + std::mem::size_of::<Vec<(TermId, Term)>>();
+        Ok(arc_header + count.next_power_of_two() * std::mem::size_of::<(TermId, Term)>() + 2 * text)
     }
     /// The widest block on disk, and the most a compressed one can unpack to (`MAX_BLOCK` bound aside, the writer's
     /// own limit): for the I/O headroom slot. Raw blocks unpack to themselves.
@@ -865,8 +884,8 @@ impl LazyIndex {
         for index in first..end {
             // Held like any miss (read, unpacked and decoded bytes inside the limit), for this block only.
             let (bytes, mut hold) = self.read_held(index, None)?;
-            let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
-            self.cache.grow_read(&mut hold, bytes.len().saturating_add(count * (8 + 128)))?;
+            let bound = self.rows_bound(&bytes)?;
+            self.cache.grow_read(&mut hold, bound)?;
             let (rows, _) = self.rows_of(index, &bytes)?;
             drop(bytes);
             for (id, term) in rows {
@@ -1076,9 +1095,8 @@ impl LazyIndex {
         }
         super::disk_index::trace_dictionary(SLOT, 1, 1);
         let (bytes, mut hold) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_held(index, Some(SLOT)))?;
-        // The charge `rows_of` computes, known before decoding: the bytes, an 8-byte ID key and 128 bytes per entry.
-        let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
-        let size = bytes.len().saturating_add(count * (8 + 128));
+        // An upper bound on the charge `rows_of` computes, known before decoding (`rows_bound`).
+        let size = self.rows_bound(&bytes)?;
         let admitted = {
             let mut cache = lock()?;
             if let Some(value) = cache.get(key) {
@@ -1092,9 +1110,15 @@ impl LazyIndex {
         if !admitted || matches!(hold, ReadHold::Slot(_)) || self.cache.grow_read(&mut hold, size).is_err() || matches!(hold, ReadHold::Slot(_)) {
             return Ok(Err((bytes, hold)));
         }
+        let bound = size;
         let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
         drop(bytes);
         let rows = Arc::new(rows);
+        if size > bound {
+            // Never, by the bound; counted, and the rows stay uncached with their hold.
+            note_bound_shortfall(size - bound);
+            return Ok(Ok(Held { rows, _hold: Some(hold) }));
+        }
         let mut cache = lock()?;
         let before = cache.used;
         let had = cache.contains(key);

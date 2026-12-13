@@ -104,6 +104,31 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
     })?;
     Ok(result)
 }
+/// A block's entry count and the total length of its rebuilt term texts (prefix plus suffix of every entry), read
+/// from the framing alone (no text rebuilt, no term parsed), with `walk`'s bounds checks. `lean` as for `walk`.
+pub(super) fn text_len(data: &[u8], lean: bool) -> io::Result<(usize, usize)> {
+    let count = count(data)?;
+    let mut pos = 2usize;
+    let mut total = 0usize;
+    for _ in 0..count {
+        let (prefix, suffix, header) = if lean {
+            let mut p = pos;
+            get_varint(data, &mut p)?;
+            let prefix = usize::try_from(get_varint(data, &mut p)?).map_err(|_| bad("term too large"))?;
+            let suffix = usize::try_from(get_varint(data, &mut p)?).map_err(|_| bad("term too large"))?;
+            (prefix, suffix, p)
+        } else {
+            let header = pos.checked_add(16).filter(|v| *v <= data.len()).ok_or_else(|| bad("truncated term header"))?;
+            let prefix = u32::from_le_bytes(data[pos + 8..pos + 12].try_into().unwrap()) as usize;
+            let suffix = u32::from_le_bytes(data[pos + 12..header].try_into().unwrap()) as usize;
+            (prefix, suffix, header)
+        };
+        let len = prefix.checked_add(suffix).filter(|v| *v <= MAX_TERM).ok_or_else(|| bad("term too large"))?;
+        total = total.saturating_add(len);
+        pos = header.checked_add(suffix).filter(|v| *v <= data.len()).ok_or_else(|| bad("truncated term suffix"))?;
+    }
+    Ok((count, total))
+}
 /// The entry count a block's header declares, checked as `walk` checks it.
 pub(super) fn count(data: &[u8]) -> io::Result<usize> {
     if data.len() > MAX_BLOCK {

@@ -1560,7 +1560,8 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
             old.block_budget.0.used(), new.block_budget.0.used());
         assert!(peak <= limit && held <= limit && total <= limit, "resolve={resolve} above={above}: peak {peak}, old base {held}, final {total} of limit {limit}");
         let headroom = new.block_budget.0.headroom_uses();
-        eprintln!("#228 resolve={resolve} above={above}: I/O headroom uses {headroom:?}");
+        eprintln!("#228 resolve={resolve} above={above}: I/O headroom uses {headroom:?}, largest decoded-rows bound shortfall {}",
+            crate::lazy_dictionary::BOUND_SHORTFALL_MAX.load(std::sync::atomic::Ordering::Relaxed));
         drop((old, new));
         assert_eq!(memory.used(Pool::Cache), 0);
     }
@@ -1641,6 +1642,8 @@ fn a_long_literal_reads_under_a_reservation_within_the_limit() {
         Term::Literal(l) => assert!(l.value() == long, "delivered intact"),
         other => panic!("not the literal: {other:?}"),
     }
+    // Every block decoded so far, compressed ones included, weighed no more than what was held for it before decoding.
+    assert_eq!(crate::lazy_dictionary::BOUND_SHORTFALL_MAX.load(std::sync::atomic::Ordering::Relaxed), 0, "decoded rows within their bound");
     assert!(memory.total() <= memory.limit(), "within the limit: {} of {}", memory.total(), memory.limit());
     // Squeezed by an operator after the cache filled: everything stays within the limit.
     let small_id = snap.lookup(&Term::Literal(Literal::new_simple_literal(format!("v7 {}", "y".repeat(40))))).unwrap().expect("stored");
