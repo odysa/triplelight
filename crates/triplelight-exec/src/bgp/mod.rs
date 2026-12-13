@@ -82,6 +82,19 @@ impl ProjectedBgp {
 const MORSEL: usize = 1024;
 /// Rows per morsel when a BGP is folded into an aggregate (`eval_order_fold`): large enough for the merge steps.
 const FOLD_MORSEL: usize = 1 << 18;
+
+#[cfg(test)]
+thread_local! {
+    /// Test hook: a smaller fold morsel, so tests reach the many-morsel case on small data.
+    static TEST_FOLD_MORSEL: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Rows per fold morsel (`FOLD_MORSEL`, or the test hook's size).
+fn fold_morsel() -> usize {
+    #[cfg(test)]
+    if let Some(n) = TEST_FOLD_MORSEL.with(|c| c.get()) { return n }
+    FOLD_MORSEL
+}
 /// Input rows from which a probe join sorts its rows by the probe key first (`Bgp::sorted_probe`).
 const SORTED_PROBE_MIN_ROWS: usize = 16 * 1024;
 /// Cost of one index probe (a seek plus a short range read) in scanned rows, for choosing between one probe per input
@@ -191,6 +204,14 @@ fn push_extension(out: &mut Vec<TermId>, row: &[TermId], pat: &[Slot; 3], order:
 impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { self.snap.count(perm, prefix).unwrap_or_else(|e| storage_failure(e)) }
+    /// The rows a join step's access-path choice is made for: the whole step's input (`density_rows`, set by a fold
+    /// for every morsel of a step) when it is larger than `n`, the rows at hand. A fold's morsels then take the path the
+    /// whole input would take, so no choice depends on where a morsel boundary falls (#175).
+    fn plan_rows(&self, n: usize) -> usize { n.max(self.density_rows.load(std::sync::atomic::Ordering::Relaxed)) }
+    /// Whether a join step may change row order: the consumer declared it order-free, or the BGP has a pushed range,
+    /// which `object_ranges` only computes for BGPs whose solution order cannot reach the answers
+    /// (`range::reorderable_bgps`: under a Slice only with a tie-free ORDER BY, under a Group only with COUNTs).
+    fn reorder_ok(&self) -> bool { self.order_free || self.ranges.is_some() }
     fn seek(&self, perm: Perm, prefix: &[TermId], t: TermId) -> Option<TermId> {
         self.snap.seek(perm, prefix, t).unwrap_or_else(|e| storage_failure(e))
     }
@@ -328,7 +349,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// first step's total row estimate. `false`, having emitted nothing, if the step is fully bound.
     fn stream_unit(&self, pat: &[Slot; 3], row: &[TermId], emit: &mut dyn FnMut(Vec<TermId>, usize)) -> bool {
         let w = self.w;
-        let cap = w * FOLD_MORSEL;
+        let cap = w * fold_morsel();
         let mut buf: Vec<TermId> = Vec::new();
         let mut flush = |buf: &mut Vec<TermId>, total: usize, force: bool| {
             if buf.len() >= cap || (force && !buf.is_empty()) { emit(std::mem::take(buf), total) }
@@ -391,9 +412,12 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             self.density_rows.store(0, std::sync::atomic::Ordering::Relaxed);
             post(&mut out, bound, &b, first);
             if reverse && rest.is_empty() { let w = self.w.max(1); let rows: Vec<&[TermId]> = out.chunks(w).rev().collect(); out = rows.concat(); }
-            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, None, &mut *post, fold) }
+            // The next step's whole input, estimated from this morsel's fan-out over this step's whole input.
+            let w = self.w.max(1);
+            let next = ((out.len() / w) as u128 * total as u128 / (part.len() / w).max(1) as u128).max((out.len() / w) as u128) as usize;
+            if !out.is_empty() { self.fold_steps(pats, rest, &out, &b, reverse, false, Some(next), &mut *post, fold) }
         };
-        let morsel = if reverse { self.w.max(1) * 64 } else { self.w.max(1) * FOLD_MORSEL };
+        let morsel = if reverse { self.w.max(1) * 64 } else { self.w.max(1) * fold_morsel() };
         if reverse { for part in rows.chunks(morsel).rev() { step(part) } } else { for part in rows.chunks(morsel) { step(part) } }
     }
 
@@ -494,7 +518,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let w = self.w;
         if w == 0 { return None }
         let n = rows.len() / w;
-        if n < MERGE_MIN_ROWS { return None }
+        if self.plan_rows(n) < MERGE_MIN_ROWS { return None }
         let first = &rows[..w];
         let (mut cpos, mut kpos, mut fpos) = (None, None, None);
         for (i, s) in pat.iter().enumerate() {
@@ -564,13 +588,14 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if w == 0 { return None }
         let n = rows.len() / w;
         // Cheap exits first: the full check below needs a scan of every row and an index count.
-        if !sort_merge_applies(self.ranges.is_some() || self.order_free, n as u64, PROBE_ROWS * n as u64) { return None }
+        let np = self.plan_rows(n) as u64;
+        if !sort_merge_applies(self.reorder_ok(), np, PROBE_ROWS * np) { return None }
         let first = rows.get(..w)?;
         let (cpos, kpos, fpos) = sort_merge_shape(pat, |v| first[v] != UNBOUND)?;
         let (Slot::Const(Some(c)), Slot::Var(kv), Slot::Var(fv)) = (pat[cpos], pat[kpos], pat[fpos]) else { return None };
         if rows.chunks_exact(w).any(|r| r[kv] == UNBOUND || r[fv] != UNBOUND) { return None }
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
-        if !sort_merge_applies(self.ranges.is_some() || self.order_free, n as u64, self.count(perm, &[c])) { return None }
+        if !sort_merge_applies(self.reorder_ok(), np, self.count(perm, &[c])) { return None }
         let mut order: Vec<u32> = (0..n as u32).collect();
         order.par_sort_unstable_by_key(|&i| rows[i as usize * w + kv]);
         let mut sorted = Vec::with_capacity(rows.len());
@@ -585,7 +610,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn extend_member_set(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 { return None }
-        let n_rows = rows.len() / w;
+        let n_rows = self.plan_rows(rows.len() / w);
         if n_rows < 1024 { return None }
         let vars: Vec<(usize, usize)> = pat.iter().enumerate().filter_map(|(i, s)| match s { Slot::Var(v) => Some((i, *v)), _ => None }).collect();
         let [(pos, v)] = vars.as_slice() else { return None };
@@ -617,7 +642,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn extend_hash(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 { return None }
-        let n_rows = rows.len() / w;
+        let n_here = rows.len() / w;
+        let n_rows = self.plan_rows(n_here);
         if n_rows < 1024 { return None }
         let first = &rows[..w];
         let (mut cpos, mut kpos, mut fpos) = (None, None, None);
@@ -640,10 +666,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // where today's plan would have scanned both patterns): when one probe per row would cost more than one
         // scan of the constant's range, scan it once and keep only the keys some row has. Memory is the kept
         // entries, so the 2^24 cap of the whole-range table does not apply.
-        let semi = !whole && (self.ranges.is_some() || self.order_free) && total <= PROBE_ROWS * n_rows as u64 && total <= u64::from(u32::MAX);
+        let semi = !whole && self.reorder_ok() && total <= PROBE_ROWS * n_rows as u64 && total <= u64::from(u32::MAX);
         if !whole && !semi { return None }
         let keys: Option<crate::id_hash::FastSet<TermId>> = semi.then(|| rows.chunks_exact(w).map(|r| r[kv]).collect());
-        let mut vals: Vec<TermId> = Vec::with_capacity(if semi { n_rows } else { total as usize });
+        let mut vals: Vec<TermId> = Vec::with_capacity(if semi { n_here } else { total as usize });
         let mut index: crate::id_hash::IdMap<(u32, u32)> = crate::id_hash::IdMap::default();
         for b in self.snap.scan(perm, &[c]) {
             let b = b.unwrap_or_else(|e| storage_failure(e));
@@ -679,7 +705,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let w = self.w;
         if !self.sorted_probe || w == 0 { return None }
         let n = rows.len() / w;
-        if n < SORTED_PROBE_MIN_ROWS || n > u32::MAX as usize { return None }
+        if self.plan_rows(n) < SORTED_PROBE_MIN_ROWS || n > u32::MAX as usize { return None }
         let first = &rows[..w];
         let mut key = None;
         for s in pat {
@@ -1344,12 +1370,13 @@ pub(crate) mod sorted_probe_tests {
         }
     }
 
-    /// The fold with its first step streamed (#175) hands over exactly `eval_order`'s rows, in order, as does the fold
-    /// materializing that step: over a first step longer than one fold morsel, for a probe-read first step and for a
-    /// pushed object range (both the dense-scan and the per-object read), with a repeated variable and an empty tail.
+    /// The fold, its first step streamed or not (#175), at several morsel sizes down to a tiny one (so the second
+    /// morsel case always hits): without a pushed range it hands over exactly `eval_order`'s rows, in order; with one
+    /// (order-free by construction, `reorder_ok`) the same bag, and the streamed rows equal the materialized rows at
+    /// the same morsel size. Probe-read first step, repeated variable, dense and per-object ranges, empty tail.
     #[test]
     fn streamed_first_step_folds_exactly_eval_orders_rows() {
-        let n = (FOLD_MORSEL + FOLD_MORSEL / 2) as u64;
+        let n = 20_000u64;
         let mut t: Vec<[u64; 3]> = Vec::new();
         for r in 0..n {
             let s = 1_000_000 + r;
@@ -1368,8 +1395,10 @@ pub(crate) mod sorted_probe_tests {
              Some(ObjRange { objects: vec![TermId(700), TermId(701)], rows: 0 })),
             (vec![[Slot::Var(0), c(10), Slot::Var(1)], [Slot::Var(0), c(99), Slot::Var(2)]], vec![0, 1], None),
         ];
+        let sorted = |v: &[TermId]| { let mut rows: Vec<&[TermId]> = v.chunks(3).collect(); rows.sort(); rows.concat() };
         for (k, (pats, order, range)) in cases.into_iter().enumerate() {
             let mut ranges = Ranges::default();
+            let ranged = range.is_some();
             if let Some(mut r) = range {
                 r.rows = r.objects.iter().map(|&o| snap.count(Perm::Pos, &[TermId(11), o]).unwrap()).sum();
                 ranges.insert((TermId(11), 2), r);
@@ -1378,17 +1407,25 @@ pub(crate) mod sorted_probe_tests {
                             density_rows: Default::default(), interrupt: None, budget: None };
             let unit = vec![UNBOUND; 3];
             let want = bgp.eval_order(&pats, &order, unit.clone(), &mut |_, _| {}, None);
-            for stream in [false, true] {
-                let mut got = Vec::new();
-                let mut morsels = 0;
-                bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), false, stream, &mut |_, _, _, _| {}, &mut |rows: &[TermId]| { morsels += 1; got.extend_from_slice(rows) });
-                if got != want {
-                    let at = got.chunks(3).zip(want.chunks(3)).position(|(a, b)| a != b);
-                    panic!("case {k}, stream={stream}: fold {} rows, eval_order {} rows, first difference at row {at:?}: fold {:?} eval_order {:?}",
-                           got.len() / 3, want.len() / 3, at.map(|i| &got[i * 3..i * 3 + 3]), at.map(|i| &want[i * 3..i * 3 + 3]));
+            for morsel in [FOLD_MORSEL, 4096, 1000, 7] {
+                TEST_FOLD_MORSEL.with(|m| m.set(Some(morsel)));
+                let mut runs = Vec::new();
+                for stream in [false, true] {
+                    let mut got = Vec::new();
+                    let mut morsels = 0;
+                    bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), false, stream, &mut |_, _, _, _| {}, &mut |rows: &[TermId]| { morsels += 1; got.extend_from_slice(rows) });
+                    if stream && want.len() / 3 > morsel { assert!(morsels > 1, "case {k}, morsel {morsel}: the stream was not cut") }
+                    if ranged { assert_eq!(sorted(&got), sorted(&want), "case {k}, morsel {morsel}, stream={stream}: bag") }
+                    else if got != want {
+                        let at = got.chunks(3).zip(want.chunks(3)).position(|(a, b)| a != b);
+                        panic!("case {k}, morsel {morsel}, stream={stream}: fold {} rows, eval_order {} rows, first difference at row {at:?}",
+                               got.len() / 3, want.len() / 3);
+                    }
+                    runs.push(got);
                 }
-                if stream && want.len() / 3 > FOLD_MORSEL { assert!(morsels > 1, "case {k}: the stream was not cut") }
+                assert_eq!(runs[0], runs[1], "case {k}, morsel {morsel}: streamed rows differ from materialized rows");
             }
+            TEST_FOLD_MORSEL.with(|m| m.set(None));
         }
     }
 
