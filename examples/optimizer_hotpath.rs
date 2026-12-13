@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         wcoj: true,
                         raw_ids: false,
                         general_group: false,
-                        fold_reverse_morsels: false,
+                        fold_reverse_morsels: false, fold_stream_first: true,
                         plan_min_work: None,
                         count_pushdown: true,
                         range_pushdown: true, numeric_range_pushdown: false,

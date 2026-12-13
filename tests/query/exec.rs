@@ -120,7 +120,7 @@ fn union_distinct_group_ask() {
 #[test]
 fn leapfrog_matches_bind_join() {
     let q = "SELECT ?a ?b ?c WHERE { ?a <http://ex/knows> ?b . ?b <http://ex/knows> ?c . ?c <http://ex/knows> ?a }";
-    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { range_count_provider: None, stats: None, wcoj, raw_ids: false, general_group: false, fold_reverse_morsels: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
+    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { range_count_provider: None, stats: None, wcoj, raw_ids: false, general_group: false, fold_reverse_morsels: false, fold_stream_first: true, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
         QueryResult::Solutions { rows, .. } => { let mut v: Vec<String> = rows.iter().map(|r| format!("{r:?}")).collect(); v.sort(); v }
         _ => unreachable!(),
     };
@@ -1737,5 +1737,48 @@ fn folded_group_over_a_filtered_bgp_matches_the_general_path() {
         if q.contains("LIMIT") || q.contains("SUM") { assert_eq!(folded, general, "{q}") } else {
             let (mut a, mut b) = (folded, general); a.sort(); b.sort(); assert_eq!(a, b, "{q}");
         }
+    }
+}
+
+/// A fold's first step streamed from the index in morsels (`fold_stream_first`, #175) gives the same answer row for
+/// row as the same fold materializing that step whole, and as the general path: order-sensitive double sums, MIN/MAX
+/// ties, group order, a LIMIT (early exit) and a pushed date range on the first step. The first step holds more than
+/// one fold morsel (1 << 18 rows), so the stream really is cut.
+#[test]
+fn streamed_first_fold_step_matches_materialized_row_for_row() {
+    let mut data = String::new();
+    let int = "http://www.w3.org/2001/XMLSchema#integer";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    let date = "http://www.w3.org/2001/XMLSchema#date";
+    let n = 300_000;
+    for r in 0..n {
+        let p = r * 7 % 97;
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        let d = if r % 3 == 0 { "1.0E16".to_string() } else { format!("{}.5E0", r % 11) };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n"));
+        let k = if r % 2 == 0 { "1" } else { "01" };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/k> \"{k}\"^^<{int}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/date> \"2008-{:02}-{:02}\"^^<{date}> .\n", 1 + r % 12, 1 + r % 28));
+    }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let run = |q: &str, general_group: bool, fold_stream_first: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_stream_first, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let bgp = "?r <http://ex/for> ?p . ?r <http://ex/d> ?d . ?r <http://ex/k> ?k";
+    let ranged = format!("?r <http://ex/for> ?p . ?r <http://ex/date> ?t . ?r <http://ex/d> ?d FILTER(?t >= \"2008-03-01\"^^<{date}> && ?t < \"2008-11-01\"^^<{date}>)");
+    for q in [
+        format!("SELECT ?p (SUM(?d) AS ?s) (AVG(?d) AS ?a) WHERE {{ {bgp} }} GROUP BY ?p"),
+        format!("SELECT ?p (MIN(?k) AS ?lo) (MAX(?k) AS ?hi) (SAMPLE(?k) AS ?any) (COUNT(*) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
+        format!("SELECT ?p (SUM(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 5"),
+        format!("SELECT (COUNT(*) AS ?n) (SUM(?d) AS ?s) WHERE {{ {bgp} }}"),
+        format!("SELECT ?p (SUM(?d) AS ?s) (COUNT(?r) AS ?n) WHERE {{ {ranged} }} GROUP BY ?p"),
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {ranged} }} GROUP BY ?p LIMIT 3"),
+    ] {
+        let general = run(&q, true, true);
+        assert!(!general.is_empty(), "{q}");
+        assert_eq!(run(&q, false, false), general, "materialized fold, {q}");
+        assert_eq!(run(&q, false, true), general, "streamed fold, {q}");
     }
 }
