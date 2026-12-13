@@ -9,7 +9,8 @@ use super::pattern::{vars_of, Slot};
 pub(crate) mod range;
 use range::{ObjRange, Ranges};
 use crate::model::{Perm, TermId, TripleBatch};
-use crate::storage::Snapshot;
+use crate::storage::{Probe, Snapshot};
+use std::cell::RefCell;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use triplelight_sparql::algebra::{GraphPattern, OrderExpression, TriplePattern};
@@ -227,9 +228,6 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// which `object_ranges` only computes for BGPs whose solution order cannot reach the answers
     /// (`range::reorderable_bgps`: under a Slice only with a tie-free ORDER BY, under a Group only with COUNTs).
     fn reorder_ok(&self) -> bool { self.order_free || self.ranges.is_some() }
-    fn seek(&self, perm: Perm, prefix: &[TermId], t: TermId) -> Option<TermId> {
-        self.snap.seek(perm, prefix, t).unwrap_or_else(|e| storage_failure(e))
-    }
 
     /// Variables bound in every row of `rows`.
     fn bound_in_every_row(&self, rows: &[TermId]) -> HashSet<usize> {
@@ -842,20 +840,22 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if counts.contains(&0) { return Vec::new() }
         let (order, plans) = lf_plan(pats, &counts, given);
         let mut row = row.to_vec();
-        let first = self.intersect(&plans, order[0], &row);
+        let pr = Probes::new(plans.len());
+        let first = self.intersect(&plans, order[0], &row, &pr);
         if first.len() >= 64 {
             let prefetch = prefetch::enabled();
             let parts: Vec<Vec<TermId>> = first.par_chunks(16).map(|vals| {
                 if prefetch { self.prefetch_leapfrog(&plans, &order, &row, vals); }
                 let mut r = row.clone();
                 let mut out = Vec::new();
-                for &x in vals { r[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut r, &mut out); }
+                let pr = Probes::new(plans.len());
+                for &x in vals { r[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut r, &mut out, &pr); }
                 out
             }).collect();
             parts.concat()
         } else {
             let mut out = Vec::new();
-            for x in first { row[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut row, &mut out); }
+            for x in first { row[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut row, &mut out, &pr); }
             out
         }
     }
@@ -918,15 +918,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         if pats.iter().all(|p| vars_of(p).is_empty()) { return 1; }
         let (order, plans) = lf_plan(pats, &counts, given);
-        if order.len()==1 { return self.lf_count_depth(&plans,&order,0,&mut vec![UNBOUND;self.w]); }
+        if order.len()==1 { return self.lf_count_depth(&plans,&order,0,&mut vec![UNBOUND;self.w],&Probes::new(plans.len())); }
         let row=vec![UNBOUND;self.w];
-        let first=self.intersect(&plans,order[0],&row);
+        let first=self.intersect(&plans,order[0],&row,&Probes::new(plans.len()));
         let parallel = first.len() >= 64;
         let prefetch = parallel && prefetch::enabled();
         let part=|values:&[TermId]| {
             if prefetch { self.prefetch_leapfrog(&plans, &order, &row, values); }
-            let mut row=row.clone();let mut sum=0;
-            for &value in values { row[order[0]]=value;sum=checked_count(sum,self.lf_count_depth(&plans,&order,1,&mut row)); }
+            let mut row=row.clone();let mut sum=0;let pr=Probes::new(plans.len());
+            for &value in values { row[order[0]]=value;sum=checked_count(sum,self.lf_count_depth(&plans,&order,1,&mut row,&pr)); }
             sum
         };
         if parallel { first.par_chunks(16).map(part).reduce(||0,checked_count) } else { part(&first) }
@@ -952,7 +952,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let (order, plans) = lf_plan(pats, &counts, given);
         let key_depth = order.iter().position(|&v| v == key).expect("group key is bound");
         self.visit_key_depth(
-            (&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit,
+            (&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit, &Probes::new(plans.len()),
         );
     }
 
@@ -980,7 +980,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             for (value, &k) in values.iter_mut().zip(keys) { *value = row[k] }
             emit(&values, witnesses);
         };
-        self.visit_keys_depth((&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit_row);
+        self.visit_keys_depth((&plans, &order, key_depth), 0, &mut vec![UNBOUND; self.w], &mut emit_row, &Probes::new(plans.len()));
     }
 
     fn visit_keys_depth(
@@ -989,21 +989,22 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         depth: usize,
         row: &mut Vec<TermId>,
         emit: &mut impl FnMut(&[TermId], u64),
+        pr: &Probes<'a>,
     ) {
         let (plans, order, key_depth) = plan;
         let variable = order[depth];
-        self.leap(plans, variable, &row.clone(), |value| {
+        self.leap(plans, variable, &row.clone(), pr, |value| {
             self.check();
             row[variable] = value;
             if depth == key_depth {
                 let witnesses = if depth + 1 == order.len() {
                     1
                 } else {
-                    self.lf_count_depth(plans, order, depth + 1, row)
+                    self.lf_count_depth(plans, order, depth + 1, row, pr)
                 };
                 if witnesses != 0 { emit(&row[..], witnesses); }
             } else {
-                self.visit_keys_depth(plan, depth + 1, row, emit);
+                self.visit_keys_depth(plan, depth + 1, row, emit, pr);
             }
         });
         row[variable] = UNBOUND;
@@ -1015,21 +1016,22 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         depth: usize,
         row: &mut Vec<TermId>,
         emit: &mut impl FnMut(TermId, u64),
+        pr: &Probes<'a>,
     ) {
         let (plans, order, key_depth) = plan;
         let variable = order[depth];
-        self.leap(plans, variable, &row.clone(), |value| {
+        self.leap(plans, variable, &row.clone(), pr, |value| {
             self.check();
             row[variable] = value;
             if depth == key_depth {
                 let witnesses = if depth + 1 == order.len() {
                     1
                 } else {
-                    self.lf_count_depth(plans, order, depth + 1, row)
+                    self.lf_count_depth(plans, order, depth + 1, row, pr)
                 };
                 if witnesses != 0 { emit(value, witnesses); }
             } else {
-                self.visit_key_depth(plan, depth + 1, row, emit);
+                self.visit_key_depth(plan, depth + 1, row, emit, pr);
             }
         });
         row[variable] = UNBOUND;
@@ -1129,60 +1131,61 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         total + flush(&mut window)
     }
 
-    fn lf_count_depth(&self, plans: &[(Perm, [Slot; 3])], order: &[usize], depth: usize, row: &mut Vec<TermId>) -> u64 {
+    fn lf_count_depth(&self, plans: &[(Perm, [Slot; 3])], order: &[usize], depth: usize, row: &mut Vec<TermId>, pr: &Probes<'a>) -> u64 {
         let v = order[depth];
         if depth + 1 == order.len() {
-            let mut sources = plans.iter().filter(|(_, key)| key.iter().any(|s| matches!(s, Slot::Var(x) if *x == v)));
+            let mut sources = plans.iter().enumerate().filter(|(_, (_, key))| key.iter().any(|s| matches!(s, Slot::Var(x) if *x == v)));
             let first = sources.next().expect("count variable has an index source");
             if sources.next().is_none() {
-                let (perm, key) = first;
+                let (j, (perm, key)) = first;
                 let k = key.iter().position(|s| matches!(s, Slot::Var(x) if *x == v)).unwrap();
                 let prefix: Vec<_> = key[..k].iter().map(|s| match s { Slot::Const(c) => c.unwrap(), Slot::Var(x) => row[*x] }).collect();
-                return self.count(*perm, &prefix);
+                return pr.count(self, j, *perm, &prefix);
             }
             let mut n = 0u64;
-            self.leap(plans, v, row, |_| { n = checked_count(n, 1); });
+            self.leap(plans, v, row, pr, |_| { n = checked_count(n, 1); });
             return n;
         }
         let mut total = 0;
         let prefix = row.clone();
-        self.leap(plans, v, &prefix, |value| {
+        self.leap(plans, v, &prefix, pr, |value| {
             row[v] = value;
-            total = checked_count(total, self.lf_count_depth(plans, order, depth + 1, row));
+            total = checked_count(total, self.lf_count_depth(plans, order, depth + 1, row, pr));
         });
         row[v] = UNBOUND;
         total
     }
 
     /// All values of `v` on which every pattern containing it agrees, given the bound prefix in `row`.
-    fn intersect(&self, plans: &[(Perm, [Slot; 3])], v: usize, row: &[TermId]) -> Vec<TermId> {
+    fn intersect(&self, plans: &[(Perm, [Slot; 3])], v: usize, row: &[TermId], pr: &Probes<'a>) -> Vec<TermId> {
         let mut out = Vec::new();
-        self.leap(plans, v, row, |x| out.push(x));
+        self.leap(plans, v, row, pr, |x| out.push(x));
         out
     }
 
-    fn leap(&self, plans: &[(Perm, [Slot; 3])], v: usize, row: &[TermId], emit: impl FnMut(TermId)) {
-        self.leap_with(plans, v, row, |_, perm, prefix, x| self.seek(perm, prefix, x), emit)
+    /// Seeks through `pr`, pattern `j`'s own probe, which resumes from where its previous seek landed (#236).
+    fn leap(&self, plans: &[(Perm, [Slot; 3])], v: usize, row: &[TermId], pr: &Probes<'a>, emit: impl FnMut(TermId)) {
+        self.leap_with(plans, v, row, |j, perm, prefix, x| pr.seek(self, j, perm, prefix, x), emit)
     }
 
-    /// `leap`, seeking through `seek(i, perm, prefix, target)`, where `i` numbers the plans that contain `v` in order;
-    /// each one's seek targets ascend.
+    /// `leap`, seeking through `seek(j, perm, prefix, target)`, where `j` is the pattern's position in `plans` (only
+    /// patterns that contain `v` seek); each one's seek targets ascend.
     fn leap_with(&self, plans: &[(Perm, [Slot; 3])], v: usize, row: &[TermId], mut seek: impl FnMut(usize, Perm, &[TermId], TermId) -> Option<TermId>, mut emit: impl FnMut(TermId)) {
-        let mut its: Vec<(Perm, [TermId; 3], usize)> = Vec::with_capacity(plans.len());
-        for (perm, key) in plans {
+        let mut its: Vec<(Perm, [TermId; 3], usize, usize)> = Vec::with_capacity(plans.len());
+        for (j, (perm, key)) in plans.iter().enumerate() {
             let Some(k) = key.iter().position(|s| matches!(s, Slot::Var(x) if *x == v)) else { continue };
             let mut prefix = [UNBOUND; 3];
-            for (j, s) in key[..k].iter().enumerate() {
-                prefix[j] = match s { Slot::Const(c) => c.unwrap(), Slot::Var(x) => row[*x] };
+            for (m, s) in key[..k].iter().enumerate() {
+                prefix[m] = match s { Slot::Const(c) => c.unwrap(), Slot::Var(x) => row[*x] };
             }
-            its.push((*perm, prefix, k));
+            its.push((*perm, prefix, k, j));
         }
         let mut x = TermId(1);
         'outer: loop {
             let (mut agreed, mut i) = (0, 0);
             while agreed < its.len() {
-                let (perm, prefix, k) = &its[i];
-                let Some(y) = seek(i, *perm, &prefix[..*k], x) else { break 'outer };
+                let (perm, prefix, k, j) = &its[i];
+                let Some(y) = seek(*j, *perm, &prefix[..*k], x) else { break 'outer };
                 if y == x { agreed += 1 } else { x = y; agreed = 1 }
                 i = (i + 1) % its.len();
             }
@@ -1192,15 +1195,31 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
     }
 
-    fn lf_depth(&self, plans: &[(Perm, [Slot; 3])], order: &[usize], d: usize, row: &mut Vec<TermId>, out: &mut Vec<TermId>) {
+    fn lf_depth(&self, plans: &[(Perm, [Slot; 3])], order: &[usize], d: usize, row: &mut Vec<TermId>, out: &mut Vec<TermId>, pr: &Probes<'a>) {
         if d == order.len() { out.extend_from_slice(row); return }
         let v = order[d];
-        let vals = self.intersect(plans, v, row);
+        let vals = self.intersect(plans, v, row, pr);
         for x in vals {
             row[v] = x;
-            self.lf_depth(plans, order, d + 1, row, out);
+            self.lf_depth(plans, order, d + 1, row, out, pr);
         }
         row[v] = UNBOUND;
+    }
+}
+
+/// One resumable probe (`Snapshot::probe`) per pattern for one walk of the leapfrog trie (#236). A walk visits each
+/// pattern's index in its key order, so every seek and count resumes from the block the pattern's previous search
+/// landed in instead of searching the whole block directory again. Opened on a pattern's first search; one per worker.
+struct Probes<'a>(RefCell<Vec<Option<Box<dyn Probe + 'a>>>>);
+impl<'a> Probes<'a> {
+    fn new(patterns: usize) -> Self { Probes(RefCell::new((0..patterns).map(|_| None).collect())) }
+    fn seek<S: Snapshot + ?Sized>(&self, ex: &Bgp<'a, S>, j: usize, perm: Perm, prefix: &[TermId], x: TermId) -> Option<TermId> {
+        let mut p = self.0.borrow_mut();
+        p[j].get_or_insert_with(|| ex.snap.probe(perm)).seek(prefix, x).unwrap_or_else(|e| storage_failure(e))
+    }
+    fn count<S: Snapshot + ?Sized>(&self, ex: &Bgp<'a, S>, j: usize, perm: Perm, prefix: &[TermId]) -> u64 {
+        let mut p = self.0.borrow_mut();
+        p[j].get_or_insert_with(|| ex.snap.probe(perm)).count(prefix).unwrap_or_else(|e| storage_failure(e))
     }
 }
 
