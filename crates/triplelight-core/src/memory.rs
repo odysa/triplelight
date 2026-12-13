@@ -309,6 +309,16 @@ impl Reservation {
         self.bytes += more;
         Ok(())
     }
+    /// Hands these bytes to the caches (`Pool::Cache`) without releasing them first, so no other claimant can take
+    /// them in between: a miss's read buffer whose block a cache then keeps. Refused (the reservation comes back
+    /// unchanged) when it would pass the caches' fixed share under `Policy::Fixed`.
+    pub fn into_cache(mut self) -> Result<usize, Reservation> {
+        if let Some(cache) = self.mm.fixed_cache && self.mm.used(Pool::Cache) + self.bytes > cache { return Err(self) }
+        let bytes = std::mem::take(&mut self.bytes);
+        self.mm.used[slot(self.pool)].fetch_sub(bytes, Ordering::AcqRel);
+        self.mm.used[slot(Pool::Cache)].fetch_add(bytes, Ordering::AcqRel);
+        Ok(bytes)
+    }
     /// Gives back `less` bytes (for example after an operator spilled a partition).
     pub fn shrink(&mut self, less: usize) {
         let less = less.min(self.bytes);

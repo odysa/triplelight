@@ -949,6 +949,34 @@ mod group_cache_tests {
         assert!(mm.total() <= mm.limit(), "within the limit: {} of {}", mm.total(), mm.limit());
     }
 
+    /// Across bases (#228): a new base's cache that asks the manager for room (`make_cache_room`) takes back the old
+    /// base's unread group but never the one a cursor there is draining, and the total stays within the limit.
+    #[test]
+    fn cross_base_room_skips_the_group_being_read() {
+        let mm = MemoryManager::new(4 * bytes(10_000));
+        let old = SeekMemo::default();
+        let read: Arc<Vec<[TermId; 3]>> = Arc::new((0..10_000u64).map(|i| [TermId(7), TermId(i), TermId(i)]).collect());
+        assert!(old.insert_group(&mm, Perm::Sop, TermId(7), Arc::clone(&read), 1 << 20));
+        assert!(old.insert_group(&mm, Perm::Sop, TermId(8), rows(10_000), 1 << 20));
+        drop(read);
+        let mut cursor = group_batches(old.group(Perm::Sop, TermId(7)).expect("cached"), None);
+        let first = cursor.next().unwrap().unwrap();
+        // The new base holds 1.5 groups' worth (an operator stands in for its other pools), then a miss needs one more
+        // group: the shortfall is half a group, which only the old base's unread group can cover.
+        let _new_base = mm.reserve(Pool::Operator, 3 * bytes(10_000) / 2).unwrap();
+        assert!(mm.make_cache_room(bytes(10_000)), "the unread group covers the shortfall");
+        assert!(old.group(Perm::Sop, TermId(8)).is_none(), "the old base's unread group was taken back");
+        assert_eq!(mm.used(Pool::Cache), bytes(10_000), "the group being read stays charged");
+        assert!(mm.total() + bytes(10_000) <= mm.limit(), "the miss fits: {} + {} of {}", mm.total(), bytes(10_000), mm.limit());
+        // Asking for more than the unpinned caches hold evicts nothing and says no.
+        assert!(!mm.make_cache_room(3 * bytes(10_000)), "the drained group cannot be taken");
+        assert_eq!(mm.used(Pool::Cache), bytes(10_000));
+        let mut seen = first.len();
+        for b in cursor.by_ref() { let b = b.unwrap(); assert_eq!(b.cols[1][0], TermId(seen as u64)); seen += b.len() }
+        assert_eq!(seen, 10_000, "the drained group was whole");
+        assert!(mm.total() <= mm.limit());
+    }
+
     /// The per-row and per-value reservation constants cover what the structures they reserve for really request
     /// (the allocator's count, peak included): a regroup's row vector grown by push, and a seek's distinct-value set
     /// filled in arbitrary order, each reserved in its steps.

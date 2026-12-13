@@ -875,6 +875,13 @@ impl<const N: usize> BlockCache<N> {
         }
         if let Some((budget, _)) = &self.shared { budget.charge(bytes) }
     }
+    /// `charge` for bytes the memory manager already counts as cache (a read buffer's reservation turned into the
+    /// entry's charge): here and in the shared budget's own count only.
+    fn charge_claimed(&self, bytes: u64) {
+        self.bytes.fetch_add(bytes, Ordering::Relaxed);
+        if cache_trace_enabled() && let Some(i) = self.trace_slot { RESIDENT[i].fetch_add(bytes, Ordering::Relaxed); }
+        if let Some((budget, _)) = &self.shared { budget.used.fetch_add(bytes, Ordering::Relaxed); }
+    }
     /// Counts decoded bytes of the two-tier cache in or out of the budget's D tier (already in `charge`).
     fn charge_decoded(&self, bytes: i64) {
         if let Some((budget, _)) = &self.shared {
@@ -938,7 +945,10 @@ impl<const N: usize> BlockCache<N> {
     /// only) for a two-tier one. Alone, a full shard (`capacity` blocks) evicts its own cold blocks; in a shared
     /// budget, room is made as `room` says. A block another miss inserted meanwhile wins; a clear since
     /// `generation` leaves it uncached. Returns the rows the caller should use.
-    fn insert(&self, id: u64, rows: Arc<Vec<[TermId; N]>>, encoded: Option<Encoded<N>>, generation: u64, capacity: usize) -> io::Result<Arc<Vec<[TermId; N]>>> {
+    fn insert(
+        &self, id: u64, rows: Arc<Vec<[TermId; N]>>, encoded: Option<Encoded<N>>, generation: u64, capacity: usize,
+        hold: Option<crate::memory_manager::Reservation>,
+    ) -> io::Result<Arc<Vec<[TermId; N]>>> {
         let encoded = encoded.filter(|_| self.encoded);
         // D on miss (#144 report): the miss already decoded the rows to validate the block, so while D is under its
         // cap they are kept as D straight away, with E beside them (inclusive, as after a promotion). Otherwise the
@@ -947,6 +957,13 @@ impl<const N: usize> BlockCache<N> {
         let d_on_miss = encoded.is_some()
             && self.shared.as_ref().is_some_and(|(b, _)| b.decoded_fits(Self::BLOCK_BYTES));
         let bytes = encoded.as_ref().map_or(Self::BLOCK_BYTES, Encoded::charged) + if d_on_miss { Self::BLOCK_BYTES } else { 0 };
+        // The read buffer's reservation, sized to what the entry charges: the process bytes are claimed already (a
+        // grow evicts only what the caches can cover), so admission below cannot pass the limit. Refused: uncached.
+        let mut hold = hold;
+        if let Some(h) = &mut hold {
+            let held = h.bytes();
+            if bytes as usize > held { if h.try_grow(bytes as usize - held).is_err() { return Ok(rows) } } else { h.shrink(held - bytes as usize) }
+        }
         let local = self.room(bytes);
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
         if let Some(entry) = cache.entries.get(&id) {
@@ -961,7 +978,7 @@ impl<const N: usize> BlockCache<N> {
             }
         }
         let evicted = local && self.evict_local(&mut cache, bytes);
-        if let Some((budget, _)) = &self.shared && !budget.fits_process(bytes) {
+        if hold.is_none() && let Some((budget, _)) = &self.shared && !budget.fits_process(bytes) {
             // Room-making could not bring the process within its limit: serve this read uncached rather than charge
             // past the limit. Retry once with the room taken globally (other caches included), outside the lock.
             drop(cache);
@@ -980,10 +997,17 @@ impl<const N: usize> BlockCache<N> {
             Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
             None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
         };
+        match hold {
+            // The reservation becomes the entry's cache charge in one step; refused (a fixed cache share): uncached.
+            Some(h) => match h.into_cache() {
+                Ok(_) => self.charge_claimed(bytes),
+                Err(_) => return Ok(rows),
+            },
+            None => self.charge(bytes as i64),
+        }
         cache.entries.insert(id, entry);
         cache.clock.push_back(id);
         if d_on_miss { cache.decoded.push_back(id) }
-        self.charge(bytes as i64);
         if d_on_miss {
             self.charge_decoded(Self::BLOCK_BYTES as i64);
             if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[1][i].fetch_add(1, Ordering::Relaxed); }
@@ -1001,12 +1025,17 @@ impl<const N: usize> BlockCache<N> {
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
         let Some(entry) = cache.entries.get_mut(&id) else { return Ok(()) };
         if entry.rows.is_some() { return Ok(()) }
-        // The D tier never charges past the process limit: the rows are only returned, the entry stays E.
-        if !budget.fits_process(Self::BLOCK_BYTES) { return Ok(()) }
+        // The D tier never charges past the process limit: the bytes are claimed atomically (no eviction) before the
+        // rows are kept; refused, the rows are only returned and the entry stays E.
+        if budget.sealed.get().is_some() {
+            if budget.memory.charge_cache(Self::BLOCK_BYTES as usize).is_err() { return Ok(()) }
+            self.charge_claimed(Self::BLOCK_BYTES);
+        } else {
+            self.charge(Self::BLOCK_BYTES as i64);
+        }
         entry.rows = Some(Arc::clone(rows));
         entry.charged += Self::BLOCK_BYTES;
         cache.decoded.push_back(id);
-        self.charge(Self::BLOCK_BYTES as i64);
         self.charge_decoded(Self::BLOCK_BYTES as i64);
         if cache_trace_enabled() && let Some(i) = self.trace_slot { TIER[1][i].fetch_add(1, Ordering::Relaxed); }
         // Demote oldest-promoted first (FIFO: D is small and refilled by second touches), never the block just kept.
@@ -1351,12 +1380,19 @@ where
     fn block_miss(
         &self, id: u64, generation: u64, prefetched: Option<&[u8]>,
     ) -> io::Result<Arc<Vec<[TermId; N]>>> {
+        // In a shared budget the read buffer is held in the process limit for the whole read: a reservation that a
+        // kept block turns into its cache charge. One that cannot be granted fails the read rather than pass the cap.
+        let hold = match &self.cache.shared {
+            Some((budget, _)) if budget.sealed.get().is_some() => Some(budget.memory.reserve(crate::memory_manager::Pool::Pipeline, BlockCache::<N>::BLOCK_BYTES as usize)
+                .map_err(|need| io::Error::other(format!("index block read refused by the memory limit: {need:?}")))?),
+            _ => None,
+        };
         let (rows, encoded) = timed_read(READ_INDEX, || {
             self.read_block_parts(id, self.cache.encoded, prefetched)
         })?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
-        self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity)
+        self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity, hold)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
