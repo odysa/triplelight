@@ -106,6 +106,16 @@ pub(crate) fn timed_read<T>(kind: usize, f: impl FnOnce() -> T) -> T {
     READ_NS[kind].fetch_add(t.elapsed().as_nanos() as u64, Ordering::Relaxed);
     out
 }
+/// Always-on storage I/O totals for `/io-stats`: `pread` calls and bytes for index and dictionary blocks, and blocks
+/// evicted from the index and dictionary caches. Bumped only on the miss and evict paths, where a syscall or a cache
+/// lock is already paid, never on a hit. Process-wide and cumulative: a client reads them before and after a request.
+static IO_TOTALS: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+pub(crate) const IO_PREADS: usize = 0;
+pub(crate) const IO_PREAD_BYTES: usize = 1;
+pub(crate) const IO_EVICTIONS: usize = 2;
+pub(crate) fn io_total(kind: usize, n: u64) { IO_TOTALS[kind].fetch_add(n, Ordering::Relaxed); }
+/// `[pread calls, pread bytes, evicted blocks]` since the process started.
+pub fn io_totals() -> [u64; 3] { IO_TOTALS.each_ref().map(|c| c.load(Ordering::Relaxed)) }
 /// Block-read totals in microseconds since the last call, then reset: `[index, dictionary]`.
 pub fn take_read_share() -> [u64; 2] { READ_NS.each_ref().map(|c| c.swap(0, Ordering::Relaxed) / 1000) }
 /// Decoded index-block bytes cached now, per trace slot (index files only), over every open base: a level, not a
@@ -1027,6 +1037,7 @@ impl<const N: usize> BlockCache<N> {
             self.charge(-(entry.charged as i64));
             if entry.rows.is_some() && entry.encoded.is_some() { self.charge_decoded(-(Self::BLOCK_BYTES as i64)) }
         }
+        io_total(IO_EVICTIONS, 1);
         if cache_trace_enabled() && let Some(i) = self.trace_slot { EVICTIONS[i].fetch_add(1, Ordering::Relaxed); }
         Some(true)
     }
@@ -1629,9 +1640,11 @@ fn read_exact_at_traced(
         if cache_trace_enabled() && let Some(i) = slot {
             READS[i].fetch_add(1, Ordering::Relaxed);
         }
+        io_total(IO_PREADS, 1);
         match file.read_at(buf, offset) {
             Ok(0) => return Err(io::Error::new(ErrorKind::UnexpectedEof, "short index read")),
             Ok(n) => {
+                io_total(IO_PREAD_BYTES, n as u64);
                 if cache_trace_enabled() && let Some(i) = slot {
                     BYTES[i].fetch_add(n as u64, Ordering::Relaxed);
                 }

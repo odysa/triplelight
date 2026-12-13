@@ -468,6 +468,7 @@ fn exact_traced(
         if let Some(slot) = slot {
             super::disk_index::trace_dictionary(slot, 2, 1);
         }
+        super::disk_index::io_total(super::disk_index::IO_PREADS, 1);
         match file.read_at(bytes, offset) {
             Ok(0) => {
                 return Err(io::Error::new(
@@ -476,6 +477,7 @@ fn exact_traced(
                 ));
             }
             Ok(n) => {
+                super::disk_index::io_total(super::disk_index::IO_PREAD_BYTES, n as u64);
                 if let Some(slot) = slot {
                     super::disk_index::trace_dictionary(slot, 3, n as u64);
                 }
@@ -689,6 +691,7 @@ impl LazyIndex {
         self.cache.charge(before, cache.used);
         drop(cache);
         if evicted > 0 {
+            super::disk_index::io_total(super::disk_index::IO_EVICTIONS, evicted);
             super::disk_index::trace_dictionary(trace_slot, 4, evicted);
         }
         Ok(rows)
@@ -967,6 +970,7 @@ impl LazyIndex {
         self.cache.charge(before, cache.used);
         drop(cache);
         if evicted > 0 {
+            super::disk_index::io_total(super::disk_index::IO_EVICTIONS, evicted);
             super::disk_index::trace_dictionary(SLOT, 4, evicted);
         }
         Ok(Ok(rows))

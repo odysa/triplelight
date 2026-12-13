@@ -149,6 +149,15 @@ fn log_memory_policy() {
     eprintln!("memory policy: {} limit={} cache={cache}", policy.name(), memory.limit());
 }
 
+/// `GET /io-stats`: cumulative storage reads (`pread` calls and bytes, index and dictionary blocks) and blocks evicted
+/// from the block and dictionary caches since the server started. Always on and trace-free, so a client can diff it
+/// around a streamed request to get the bytes that request read and the cache it displaced.
+fn io_stats() -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
+    let [preads, pread_bytes, evictions] = triplelight::storage::disk_index::io_totals();
+    tiny_http::Response::from_string(format!("{{\"pread_calls\":{preads},\"pread_bytes\":{pread_bytes},\"evicted_blocks\":{evictions}}}"))
+        .with_header(tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap())
+}
+
 /// Logs resident bytes held past the limit (or the fixed split) whenever that count has grown, so a receipt shows it.
 fn report_forced_resident() {
     static REPORTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -557,6 +566,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
             report_forced_resident();
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
+            if path == "/io-stats" { let _ = req.respond(io_stats()); continue }
             if path == "/store-stats" {
                 // L3 backpressure counters: the update delta's bytes in the memory budget, the commits it refused, and the
                 // compactions refused because the new base did not fit beside the old one.
@@ -842,6 +852,7 @@ fn serve_memory(args: &[String]) {
             for _ in 0..workers { scope.spawn(move || {
             for mut req in server.incoming_requests() {
                 let url = req.url().to_string();
+                if url.split('?').next() == Some("/io-stats") { let _ = req.respond(io_stats()); continue }
                 if url.split('?').next() == Some("/explain") {
                     let st = stats.read().unwrap().clone();
                     let opts = Options { stats: st.as_deref(), ..ablations };

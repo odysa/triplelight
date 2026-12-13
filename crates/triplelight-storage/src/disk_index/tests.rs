@@ -774,3 +774,17 @@ fn dropping_a_base_uncharges_its_block_caches() {
     assert_eq!(memory.total(), 0, "nothing stays charged once the base is gone");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+#[test]
+fn io_totals_count_every_pread_without_tracing() {
+    let path = std::env::temp_dir().join(format!("rdf-io-totals-{}", std::process::id()));
+    std::fs::write(&path, vec![7u8; 10_000]).unwrap();
+    let file = File::open(&path).unwrap();
+    let before = io_totals();
+    let mut buf = vec![0u8; 4096];
+    read_exact_at(&file, &mut buf, 100).unwrap();
+    let after = io_totals();
+    // Other tests read in parallel, so the totals can only have grown by at least this read.
+    assert!(after[IO_PREADS] > before[IO_PREADS]);
+    assert!(after[IO_PREAD_BYTES] - before[IO_PREAD_BYTES] >= 4096);
+    std::fs::remove_file(&path).unwrap();
+}
