@@ -91,6 +91,17 @@ pub fn force_external_build() {
 }
 /// Memory the parallel parse uses outside its shards' sorters and maps, held back from the build budget.
 const PARSE_OVERHEAD: usize = 96 * 1_048_576;
+/// The least the parallel parse holds back from the build budget for memory the budget cannot see: kernel memory the
+/// cgroup charges to the process (slab, page tables), file pages in writeback that reclaim cannot drop, and allocator
+/// slack on top of what the shards report. The per-shard allowance below scales with the shard count, but none of
+/// these does. Measured on BSBM-100 at a 1 GiB cap (#176 F1/F2, #237 run 1), 4 shards: the allowance was 48 MiB, the
+/// parse's own anon beyond the shards' share about 29 MiB, and at the F2 kill the cgroup held anon 989 MiB, 19.8 MiB in
+/// writeback and 15.6 MiB kernel memory (the cap), so about 35 MiB more than anon had to be covered. 128 MiB is that
+/// 35 MiB plus the 29 MiB used, doubled. `TRIPLELIGHT_PARSE_RESERVE_MB=n` overrides it (0: only the per-shard allowance).
+const PARSE_RESERVE_FLOOR: usize = 128 * 1_048_576;
+fn parse_reserve_floor() -> usize {
+    std::env::var("TRIPLELIGHT_PARSE_RESERVE_MB").ok().and_then(|v| v.parse::<usize>().ok()).map_or(PARSE_RESERVE_FLOOR, |mb| mb * 1_048_576)
+}
 /// The default most shards a parse uses. `TRIPLELIGHT_PARSE_SHARDS_MAX=n` raises or lowers it (at least 1).
 const PARSE_SHARDS_DEFAULT: usize = 8;
 fn parse_shards_max() -> usize {
@@ -791,7 +802,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     // binary) comes on top: about 96 MiB over a 1 GiB cap with 8 shards. Take that allowance out of the cap first, so the footprint
     // stays near the cap rather than over it. At most a quarter of a small cap is held back.
     // The allowance grows with the shard count: 12 MiB a shard, which is the 96 MiB measured at 8.
-    let overhead = (PARSE_OVERHEAD / PARSE_SHARDS_DEFAULT * shards).min(budget / 4);
+    let overhead = (PARSE_OVERHEAD / PARSE_SHARDS_DEFAULT * shards).max(parse_reserve_floor()).min(budget / 4);
     let share = (budget - overhead) / shards;
     let (worker_budget, dedup) = split_share(share, minimum, dedup);
     let size = fs::metadata(path)?.len();
