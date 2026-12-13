@@ -848,6 +848,8 @@ pub enum BlockRef<const N: usize> {
     Rows(Arc<Vec<[TermId; N]>>),
     Encoded(Arc<Encoded<N>>),
 }
+/// Rows `BlockRef::bound_near` counts straight through before galloping on a forward step (#236).
+const SCAN: usize = 16;
 impl<const N: usize> BlockRef<N> {
     /// The first row `>= key` (`> key` when `upper`), as a block-relative position: `partition_point` on decoded
     /// rows, a binary search on the encoded bytes otherwise (rows are unique, so at most one equals `key`).
@@ -880,9 +882,16 @@ impl<const N: usize> BlockRef<N> {
             inblock_trace(INBLOCK_BACK, (s - at) as u64);
             return at
         }
-        let (mut lo, mut hi, mut step) = (s + 1, s + 1, 1);
-        while hi < r.len() && before(&r[hi]) { lo = hi + 1; hi = lo + step; step *= 2; }
-        let at = lo + r[lo..hi.min(r.len())].partition_point(before);
+        // Forward steps are short (q9: 14 rows on average), so the next `SCAN` rows are counted straight through: rows are
+        // sorted, so the rows failing `before` there are a suffix and the count is the answer's offset, with no branch
+        // per row to mispredict. Only a step past them gallops on from their end.
+        let scan_end = (s + 1 + SCAN).min(r.len());
+        let n = r[s + 1..scan_end].iter().map(|x| before(x) as usize).sum::<usize>();
+        let at = if s + 1 + n < scan_end || scan_end == r.len() { s + 1 + n } else {
+            let (mut lo, mut hi, mut step) = (scan_end, scan_end, 1);
+            while hi < r.len() && before(&r[hi]) { lo = hi + 1; hi = lo + step; step *= 2; }
+            lo + r[lo..hi.min(r.len())].partition_point(before)
+        };
         inblock_trace(INBLOCK_FORWARD, (at - s) as u64);
         at
     }
