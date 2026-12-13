@@ -460,6 +460,31 @@ fn the_dictionary_borrows_unclaimed_cache_budget_and_gives_it_back() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// With the dictionary kept to its share (`Policy::DictRecallOff`, and `Policy::Fixed`), the same idle index files
+/// lend nothing: the dictionary stays within its three shares, plus at most a block per shard.
+#[test]
+fn a_policy_without_lending_keeps_the_dictionary_to_its_share() {
+    use crate::memory_manager::{MemoryManager, Policy};
+    let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-noborrow-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let entries: Vec<(TermId, Term)> = (0..40_000).map(|i| (TermId(1 + i), NamedNode::new(format!("urn:t{i:05}")).unwrap().into())).collect();
+    let path = dir.join("id");
+    write_index(&path, Order::Id, entries.clone().into_iter().map(Ok)).unwrap();
+    let ids: Vec<TermId> = entries.iter().map(|e| e.0).collect();
+    let full = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 9, MemoryManager::new(1 << 30))).unwrap(); i.with_ids(&ids, &mut |_, _| {}).unwrap(); i.cache.held() };
+    let block = { let i = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(1 << 30, 9, MemoryManager::new(1 << 30))).unwrap(); i.with_ids(&ids[..1], &mut |_, _| {}).unwrap(); i.cache.held() };
+    let cache_bytes = full + full / 4;
+    let share = cache_bytes * 3 / 9;
+    for policy in [Policy::DictRecallOff, Policy::Fixed] {
+        let mm = MemoryManager::with_policy(1 << 30, policy, cache_bytes);
+        let index = LazyIndex::open_shared(&path, Order::Id, DictionaryCache::with_shares(cache_bytes, 9, Arc::clone(&mm))).unwrap();
+        for _ in 0..2 { index.with_ids(&ids, &mut |_, _| {}).unwrap() }
+        assert!(index.cache.held() <= share + 16 * block, "{policy:?}: held {} of share {share}", index.cache.held());
+        assert!(index.cache.held() < full, "{policy:?}: the whole dictionary would need borrowing");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 use crate::test_heap as requested;
 
 /// The cache charge of a decoded block is the heap it holds, within 5% of the requested bytes: every term kind

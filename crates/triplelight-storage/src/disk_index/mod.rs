@@ -690,7 +690,8 @@ impl SharedBlockBudget {
     #[cfg(test)]
     pub(crate) fn new(capacity: u64) -> Arc<Self> { Self::in_memory(capacity, crate::memory_manager::MemoryManager::new(capacity as usize)) }
     /// `capacity` cache bytes, charged to `memory` too, so the caches leave room for what it grants elsewhere (L3).
-    /// It registers with `memory`, so a reservation that finds no free bytes can take index blocks back.
+    /// It registers with `memory`, so a reservation that finds no free bytes can take index blocks back, unless the
+    /// memory policy keeps them (`Policy::index_recalled`).
     pub(crate) fn in_memory(capacity: u64, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
         let budget = Arc::new(SharedBlockBudget {
             capacity,
@@ -705,8 +706,10 @@ impl SharedBlockBudget {
             memory,
             lender: OnceLock::new(),
         });
-        let evictable: Arc<dyn crate::memory_manager::Evictable> = budget.clone();
-        budget.memory.register(&evictable);
+        if budget.memory.policy().index_recalled() {
+            let evictable: Arc<dyn crate::memory_manager::Evictable> = budget.clone();
+            budget.memory.register(&evictable);
+        }
         budget
     }
     /// Sets the cache that borrows these files' unused bytes (once; later calls are ignored).

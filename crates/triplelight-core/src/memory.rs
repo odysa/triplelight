@@ -32,6 +32,60 @@ pub enum Pool {
 const POOLS: [Pool; 7] = [Pool::Cache, Pool::Resident, Pool::Overlay, Pool::Build, Pool::Operator, Pool::Pipeline, Pool::Output];
 fn slot(p: Pool) -> usize { POOLS.iter().position(|&q| q == p).unwrap() }
 
+/// How the pools share the process budget. One binary runs every arm of the lifecycle ablation (#92); the arm is the
+/// `TRIPLELIGHT_MEMORY_POLICY` setting, read once by `Policy::from_env`. Only `Full` is the shipped policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Policy {
+    /// Pools lend and recall: the dictionary uses cache budget its base's index files leave unclaimed and repays it
+    /// when they need it, and a reservation that finds no free bytes takes cache blocks back, down to the cache floor.
+    Full,
+    /// A static split: the caches hold at most the cache budget, every other pool shares the rest of the limit, and
+    /// nothing is lent or recalled between them.
+    Fixed,
+    /// As `Full`, except the dictionary never borrows past its share, so the index files never recall from it.
+    DictRecallOff,
+    /// As `Full`, except the index files' block caches never give bytes back to another pool: a reservation that
+    /// does not fit in what is free and what the dictionary can give spills instead.
+    IndexRecallOff,
+}
+impl Policy {
+    /// `TRIPLELIGHT_MEMORY_POLICY`: unset, `full`, `fixed`, `dict-recall-off` or `index-recall-off`. Any other value
+    /// panics, so an arm never runs under the wrong policy (a server checks `try_from_env` first and exits cleanly).
+    pub fn from_env() -> Policy {
+        static POLICY: std::sync::OnceLock<Policy> = std::sync::OnceLock::new();
+        *POLICY.get_or_init(|| Policy::try_from_env().unwrap_or_else(|why| panic!("{why}")))
+    }
+    /// The setting, or why it is not one.
+    pub fn try_from_env() -> Result<Policy, String> {
+        let value = std::env::var("TRIPLELIGHT_MEMORY_POLICY").ok();
+        Policy::parse(value.as_deref()).map_err(|bad| {
+            format!("TRIPLELIGHT_MEMORY_POLICY must be full, fixed, dict-recall-off or index-recall-off, not {bad:?}")
+        })
+    }
+    fn parse(value: Option<&str>) -> Result<Policy, String> {
+        match value {
+            None | Some("full") => Ok(Policy::Full),
+            Some("fixed") => Ok(Policy::Fixed),
+            Some("dict-recall-off") => Ok(Policy::DictRecallOff),
+            Some("index-recall-off") => Ok(Policy::IndexRecallOff),
+            Some(other) => Err(other.to_string()),
+        }
+    }
+    /// The setting's name, for startup logs and receipts.
+    pub fn name(self) -> &'static str {
+        match self {
+            Policy::Full => "full",
+            Policy::Fixed => "fixed",
+            Policy::DictRecallOff => "dict-recall-off",
+            Policy::IndexRecallOff => "index-recall-off",
+        }
+    }
+    /// Whether the dictionary may borrow cache budget its index files leave unclaimed.
+    pub fn dictionary_borrows(self) -> bool { matches!(self, Policy::Full | Policy::IndexRecallOff) }
+    /// Whether a reservation may take the index files' cache blocks back.
+    pub fn index_recalled(self) -> bool { matches!(self, Policy::Full | Policy::DictRecallOff) }
+}
+
 /// Returned when a reservation cannot be granted even after the caches gave back what they could.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NeedSpill { pub requested: usize, pub available: usize }
@@ -53,6 +107,9 @@ pub struct MemoryManager {
     total: AtomicUsize,
     used: [AtomicUsize; 7],
     evictable: Mutex<Vec<Weak<dyn Evictable>>>,
+    policy: Policy,
+    /// Under `Policy::Fixed`, the caches' fixed share; every other pool together stays within `limit` less this.
+    fixed_cache: Option<usize>,
 }
 
 /// Bytes held from one pool; released on drop. `Send`, so a worker can grow a reservation the query thread created.
@@ -64,11 +121,15 @@ pub struct Reservation {
 }
 
 impl MemoryManager {
-    pub fn new(limit: usize) -> Arc<Self> {
+    pub fn new(limit: usize) -> Arc<Self> { Self::with_policy(limit, Policy::Full, 0) }
+    /// A budget of `limit` bytes run under `policy`; `cache_bytes` is the caches' share that `Policy::Fixed` fixes.
+    pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)),
         })
     }
+    pub fn policy(&self) -> Policy { self.policy }
     pub fn limit(&self) -> usize { self.limit }
     pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
     pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
@@ -78,11 +139,20 @@ impl MemoryManager {
         let mut cur = self.total.load(Ordering::Acquire);
         loop {
             let Some(next) = cur.checked_add(bytes).filter(|&n| n <= self.limit) else { return false };
+            if self.over_fixed_share(pool, bytes, next) { return false }
             match self.total.compare_exchange_weak(cur, next, Ordering::AcqRel, Ordering::Acquire) {
                 Ok(_) => { self.used[slot(pool)].fetch_add(bytes, Ordering::AcqRel); return true }
                 Err(seen) => cur = seen,
             }
         }
+    }
+    /// Whether claiming `bytes` for `pool`, for a total of `next`, would pass that side's fixed share (`Policy::Fixed`):
+    /// the caches' share, or the rest of the limit for every other pool. The caches' bytes are read beside the total,
+    /// not with it; the caches also stay within their own budgets.
+    fn over_fixed_share(&self, pool: Pool, bytes: usize, next: usize) -> bool {
+        let Some(cache) = self.fixed_cache else { return false };
+        let cached = self.used(Pool::Cache);
+        if pool == Pool::Cache { cached + bytes > cache } else { next.saturating_sub(cached) > self.limit - cache }
     }
     fn release(&self, pool: Pool, bytes: usize) {
         self.used[slot(pool)].fetch_sub(bytes, Ordering::AcqRel);
@@ -136,7 +206,8 @@ impl MemoryManager {
 
     /// How many bytes the caches may hold right now: what they hold plus what is free.
     pub fn cache_room(&self) -> usize {
-        self.limit.saturating_sub(self.total()) + self.used(Pool::Cache)
+        let room = self.limit.saturating_sub(self.total()) + self.used(Pool::Cache);
+        self.fixed_cache.map_or(room, |cache| room.min(cache))
     }
 
     fn charge(&self, pool: Pool, bytes: usize) -> Result<(), NeedSpill> {
@@ -148,8 +219,10 @@ impl MemoryManager {
         Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
     }
 
-    /// Asks the caches to give back up to `target` bytes, never below the cache floor. Returns what they freed.
+    /// Asks the caches to give back up to `target` bytes, never below the cache floor. Returns what they freed. Under
+    /// `Policy::Fixed` the caches give nothing back.
     fn evict(&self, target: usize) -> usize {
+        if self.fixed_cache.is_some() { return 0 }
         let above_floor = self.used(Pool::Cache).saturating_sub(self.cache_floor);
         let mut want = target.min(above_floor);
         let mut freed = 0;
@@ -179,7 +252,11 @@ impl Reservation {
     pub fn pool(&self) -> Pool { self.pool }
     /// How many more bytes `try_grow` could get now: what is free, plus what the caches hold above their floor.
     pub fn grow_room(&self) -> usize {
-        self.mm.free() + self.mm.used(Pool::Cache).saturating_sub(self.mm.cache_floor)
+        let mm = &self.mm;
+        match mm.fixed_cache {
+            Some(cache) => mm.free().min((mm.limit - cache).saturating_sub(mm.total().saturating_sub(mm.used(Pool::Cache)))),
+            None => mm.free() + mm.used(Pool::Cache).saturating_sub(mm.cache_floor),
+        }
     }
     /// Grows the reservation by `more`; never blocks. On `NeedSpill` the reservation is unchanged.
     pub fn try_grow(&mut self, more: usize) -> Result<(), NeedSpill> {
@@ -354,6 +431,40 @@ mod tests {
         assert_eq!(mm.cache_room(), 50, "what the other pools leave");
         assert!(mm.charge_cache(50).is_ok());
         assert!(mm.charge_cache(1).is_err(), "the cap holds for caches too");
+    }
+
+    #[test]
+    fn policy_settings_parse_and_unknown_ones_are_refused() {
+        assert_eq!(Policy::parse(None), Ok(Policy::Full));
+        for p in [Policy::Full, Policy::Fixed, Policy::DictRecallOff, Policy::IndexRecallOff] {
+            assert_eq!(Policy::parse(Some(p.name())), Ok(p));
+        }
+        assert!(Policy::parse(Some("fixed-split")).is_err());
+        assert!(Policy::parse(Some("")).is_err());
+    }
+
+    #[test]
+    fn a_fixed_split_neither_lends_nor_recalls() {
+        let mm = MemoryManager::with_policy(1000, Policy::Fixed, 400);
+        let cache = Arc::new(FakeCache { mm: Arc::clone(&mm), held: AtomicUsize::new(0) });
+        mm.charge_cache(300).unwrap();
+        cache.held.store(300, Ordering::Release);
+        let e: Arc<dyn Evictable> = cache.clone();
+        mm.register(&e);
+        // The other pools share 600 bytes, though 700 are free: the caches' unused 100 are not lent.
+        let mut r = mm.reserve(Pool::Operator, 500).unwrap();
+        assert_eq!(r.grow_room(), 100);
+        r.try_grow(100).unwrap();
+        assert_eq!(r.grow_room(), 0);
+        assert_eq!(mm.reserve(Pool::Pipeline, 1).unwrap_err().requested, 1);
+        assert!(mm.try_reserve(Pool::Output, 1).is_none());
+        assert_eq!(cache.held(), 300, "nothing was recalled from the caches");
+        // The caches may fill their share and no more, though the limit has room after the operator shrinks.
+        r.shrink(200);
+        assert_eq!(mm.cache_room(), 400);
+        assert!(mm.charge_cache(100).is_ok());
+        assert!(mm.charge_cache(1).is_err());
+        assert_eq!(mm.total(), 800);
     }
 
     #[test]

@@ -103,6 +103,15 @@ fn views_enabled() -> bool {
     }
 }
 
+/// The memory policy (`TRIPLELIGHT_MEMORY_POLICY`, the lifecycle ablation's arm), checked and logged before a store
+/// opens, so a run's log names its arm and a bad setting exits before any work.
+fn log_memory_policy() {
+    match triplelight::storage::memory_manager::Policy::try_from_env() {
+        Ok(policy) => eprintln!("memory policy: {}", policy.name()),
+        Err(why) => { eprintln!("{why}"); std::process::exit(2) }
+    }
+}
+
 fn query_memory(args: &[String]) -> Option<u64> {
     let v = args.iter().find_map(|a| a.strip_prefix("--query-memory-mb="))?;
     match v.parse::<u64>() {
@@ -401,6 +410,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let timeout = query_timeout(args);
     let memory = query_memory(args);
     if memory.is_some() { sweep_stale_spills() }
+    log_memory_policy();
     let t = Instant::now();
     let disk = args.iter().any(|a| a == "--disk");
     let views = declared_views(args);
@@ -702,6 +712,7 @@ fn ablations(args: &[String]) -> Options<'static> {
 
 /// `triplelight serve <data> [port]`: load a file into memory and answer queries (no updates).
 fn serve_memory(args: &[String]) {
+            log_memory_policy();
             let snap = load(&args[2], args);
             let port = args.get(3).map(String::as_str).unwrap_or("7878");
             // Optimizer statistics (on by default, --no-stats disables) are built on a background thread so the

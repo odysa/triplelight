@@ -188,6 +188,45 @@ fn index_caches_leave_room_a_memory_reservation_holds() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Under `Policy::IndexRecallOff` and `Policy::Fixed` a demand reservation takes no index blocks back: it spills
+/// (`NeedSpill`) and the cache keeps what it holds.
+#[test]
+fn a_policy_without_index_recall_spills_instead_of_taking_index_blocks() {
+    use crate::disk_index::{DiskIndex, SharedBlockBudget, write_index};
+    use crate::memory_manager::{MemoryManager, Policy, Pool};
+    use crate::model::TermId;
+    use std::sync::Arc;
+    let dir = std::env::temp_dir().join(format!("rdf-l3-norecall-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let rows: Vec<[TermId; 3]> = (1..=40 * 256).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+    let mut bytes = Vec::new();
+    write_index(&mut bytes, rows.into_iter()).unwrap();
+    std::fs::write(dir.join("f"), &bytes).unwrap();
+    let probe_memory = MemoryManager::new(1 << 30);
+    let probe = SharedBlockBudget::in_memory(1 << 30, Arc::clone(&probe_memory));
+    let p = DiskIndex::<3>::open_in_budget(dir.join("f"), 1, &probe, 0).unwrap();
+    probe.seal();
+    p.get(0).unwrap();
+    let block = probe_memory.used(Pool::Cache);
+    drop(p);
+    for policy in [Policy::IndexRecallOff, Policy::Fixed] {
+        // Under `Fixed` the caches' share is the whole limit here, so the other pools have none to start with.
+        let memory = MemoryManager::with_policy(20 * block, policy, 20 * block);
+        let budget = SharedBlockBudget::in_memory((20 * block) as u64, Arc::clone(&memory));
+        let index = DiskIndex::<3>::open_in_budget(dir.join("f"), 1, &budget, (2 * block) as u64).unwrap();
+        budget.seal();
+        for _ in 0..3 { for i in 0..20 { index.get(i * 256).unwrap(); } }
+        let before = memory.used(Pool::Cache);
+        assert!(before > 13 * block, "{policy:?}: the scan filled the cache: {} blocks", before / block);
+        let spill = memory.reserve(Pool::Operator, 6 * block).unwrap_err();
+        assert_eq!(spill.requested, 6 * block);
+        assert_eq!(memory.used(Pool::Cache), before, "{policy:?}: no index block was taken back");
+        drop(index);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn compaction_keeps_the_order_set() {
     use crate::model::{Change, DatasetChange, GraphTarget};

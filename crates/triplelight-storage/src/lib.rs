@@ -299,11 +299,18 @@ pub use triplelight_core::memory as memory_manager;
 /// The process's one memory budget (L3), sized by the process limit (`process_limit`) when first used: every store
 /// opened with `DiskSnapshot::open` holds its directories and charges its caches here, and overlays and query operators
 /// charge it too, so everything in the process shares one limit. Set `process_limit::set_memory_limit_mb` (and, to cap
-/// the caches' share, `set_cache_budget_mb`) before the first open.
+/// the caches' share, `set_cache_budget_mb`) before the first open. `TRIPLELIGHT_MEMORY_POLICY` picks the policy
+/// (`memory_manager::Policy`).
 pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {
     static MEMORY: std::sync::OnceLock<std::sync::Arc<crate::memory_manager::MemoryManager>> = std::sync::OnceLock::new();
     std::sync::Arc::clone(MEMORY.get_or_init(|| {
-        crate::memory_manager::MemoryManager::new(usize::try_from(process_limit::process_limit().bytes).unwrap_or(usize::MAX))
+        let limit = usize::try_from(process_limit::process_limit().bytes).unwrap_or(usize::MAX);
+        let policy = crate::memory_manager::Policy::from_env();
+        #[cfg(unix)]
+        let cache_bytes = crate::disk_index::cache_budget_bytes();
+        #[cfg(not(unix))]
+        let cache_bytes = 0;
+        crate::memory_manager::MemoryManager::with_policy(limit, policy, cache_bytes)
     }))
 }
 #[cfg(unix)]

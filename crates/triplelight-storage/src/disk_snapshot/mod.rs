@@ -469,7 +469,8 @@ impl DiskSnapshot {
         let index_files = order_count + if named_graphs { order_count } else { 0 };
         let share = cache_bytes as u64 / shares.max(1) as u64;
         let budget = crate::disk_index::SharedBlockBudget::in_memory(share * index_files as u64, std::sync::Arc::clone(&memory));
-        if let Some(cache) = &lender {
+        // Under a policy where the dictionary keeps its share (`Policy::dictionary_borrows`), nothing is lent.
+        if let Some(cache) = lender.as_ref().filter(|_| memory.policy().dictionary_borrows()) {
             // Each side sees the other through a `Weak`, so neither keeps the other alive.
             let indexes = std::sync::Arc::downgrade(&budget);
             cache.count_base_indexes(Box::new(move || indexes.upgrade().map_or(0, |budget| budget.used() as usize)));

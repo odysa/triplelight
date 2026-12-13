@@ -343,8 +343,10 @@ impl DictionaryCache {
     }
     /// What a shard holding `used` bytes may hold now. Above its share it may use the part of this base's cache budget
     /// its index files leave unclaimed (they rarely fill theirs), and it shrinks back toward its share as they grow;
-    /// either way it is capped by what the process budget leaves it.
+    /// either way it is capped by what the process budget leaves it. A policy that keeps the dictionary to its share
+    /// (`Policy::dictionary_borrows`) stops at the share.
     fn budget(&self, used: usize) -> usize {
+        if !self.memory.policy().dictionary_borrows() { return self.shard_budget.min(used + self.memory.free()) }
         let unclaimed = (used + self.cache_bytes).saturating_sub(self.base_use());
         self.shard_budget.max(unclaimed).min(used + self.memory.free())
     }
