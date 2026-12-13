@@ -241,7 +241,7 @@ impl MemoryManager {
     /// A thread holds at most one block read through it at a time (such a block is never cached or kept by a
     /// cursor), so the headroom is never passed and nobody waits for it. Refused when the limit cannot hold it.
     pub fn read_headroom(self: &Arc<Self>, slots: usize, class_bytes: [usize; 2], context: usize) -> Result<Arc<ReadHeadroom>, NeedSpill> {
-        let mut current = self.headroom.lock().unwrap();
+        let mut current = self.headroom.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(h) = current.upgrade()
             && h.slots >= slots && h.class_bytes[0] >= class_bytes[0] && h.class_bytes[1] >= class_bytes[1] && h.context >= context
         {
@@ -296,7 +296,7 @@ impl MemoryManager {
         if shortfall > self.reclaimable() {
             // What could be granted: the limit plus what the caches could give back, less what is counted now (which
             // may already pass the limit, by forced resident bytes).
-            return Err(NeedSpill { requested: bytes, available: (self.limit + self.reclaimable()).saturating_sub(self.total()) });
+            return Err(NeedSpill { requested: bytes, available: self.limit.saturating_add(self.reclaimable()).saturating_sub(self.total()) });
         }
         let freed = self.evict(shortfall);
         if self.claim(pool, bytes) { return Ok(()) }

@@ -1543,7 +1543,6 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
         // within the limit, a block read within the I/O headroom never kept by a cursor.
         {
             use crate::model::TermId;
-            use triplelight_core::storage::Probe;
             let rows: Vec<[TermId; 3]> = new.scan(Perm::Spo, &[]).flat_map(|b| {
                 let b = b.unwrap();
                 (0..b.len()).map(|i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]).collect::<Vec<_>>()
@@ -1576,7 +1575,6 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
 fn a_full_pool_reads_within_the_headroom_and_answers_exactly() {
     use crate::memory_manager::{MemoryManager, Policy, Pool};
     use crate::model::TermId;
-    use triplelight_core::storage::Probe;
     let dir = std::env::temp_dir().join(format!("rdf-full-pool-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir(&dir).unwrap();

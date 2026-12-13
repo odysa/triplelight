@@ -109,8 +109,9 @@ fn a_shared_budget_gives_a_hot_file_the_idle_files_room_down_to_its_floor() {
     };
     let (hot, idle) = (open("hot"), open("idle"));
     budget.seal();
-    // the idle file is read once, end to end: it fills its half
-    for i in 0..10 { idle.get(i * BLOCK_ROWS).unwrap(); }
+    // the idle file is read once, end to end, on another thread (whose block memo, which holds blocks it read,
+    // ends with it): it fills its half, and nothing holds its blocks afterwards
+    std::thread::scope(|t| { t.spawn(|| for i in 0..10 { idle.get(i * BLOCK_ROWS).unwrap(); }); });
     // the hot file reads 16 blocks over and over (more than its old share of 10)
     for _ in 0..4 { for i in 0..16 { hot.block_shared(i).unwrap(); } }
     let (h, d) = (hot.cache.used() / block, idle.cache.used() / block);
