@@ -147,3 +147,27 @@ pub(crate) fn leapfrog_add(seeks: u64, emitted: u64, lists: u64) {
 }
 /// The leapfrog counters since the last call, then reset.
 pub fn take_leapfrog() -> [u64; 3] { LEAPFROG.each_ref().map(|c| c.swap(0, Relaxed)) }
+
+/// Per-(variable, pattern) leapfrog seek split (#236/#235, Kaiming b8fa7061; same switch). Every seek of `leap_with` is
+/// classed by what it did: `align` (a list's first seek in the call, which only positions its cursor at the start of the
+/// prefix range), `confirm` (landed on the candidate), `reject` (landed past it: this list ruled the candidate out and
+/// raised it) or `end` (the list ran out, ending the call). Per call it also records each list's size in its prefix
+/// range (a snapshot count, trace only), which list leads the rounds (the first in pattern order), and which is smallest.
+/// Values per (v, j): `[align, confirm, reject, end, calls, lead, smallest, size_sum]`; the per-variable row (j =
+/// usize::MAX) holds `[calls, candidates, emitted, lead_was_smallest, min_size_sum, 0, 0, 0]`. Logging only.
+pub type LeapSplit = std::collections::BTreeMap<(usize, usize), (Option<crate::model::Perm>, [u64; 8])>;
+static LEAP_SPLIT: std::sync::Mutex<LeapSplit> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+static LEAP_ORDER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+pub(crate) fn leap_split_add(rows: &[((usize, usize), Option<crate::model::Perm>, [u64; 8])]) {
+    let mut m = LEAP_SPLIT.lock().unwrap_or_else(|e| e.into_inner());
+    for &(key, perm, ref v) in rows {
+        let e = m.entry(key).or_insert((perm, [0; 8]));
+        for (a, b) in e.1.iter_mut().zip(v) { *a += b }
+    }
+}
+/// The variable order and per-pattern permutation of the last leapfrog plan (trace only).
+pub(crate) fn leap_order_set(text: String) { *LEAP_ORDER.lock().unwrap_or_else(|e| e.into_inner()) = Some(text) }
+/// The split and the last plan since the last call, then reset.
+pub fn take_leap_split() -> (LeapSplit, Option<String>) {
+    (std::mem::take(&mut *LEAP_SPLIT.lock().unwrap_or_else(|e| e.into_inner())), LEAP_ORDER.lock().unwrap_or_else(|e| e.into_inner()).take())
+}

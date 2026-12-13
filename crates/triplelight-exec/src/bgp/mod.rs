@@ -839,6 +839,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let counts: Vec<_> = self.const_counts(pats).collect();
         if counts.contains(&0) { return Vec::new() }
         let (order, plans) = lf_plan(pats, &counts, given);
+        if crate::phase::leapfrog_trace_enabled() {
+            crate::phase::leap_order_set(format!("order={order:?} plans={:?} const_counts={counts:?}", plans.iter().map(|(p, k)| (p, k.map(|s| match s { Slot::Var(x) => format!("?{x}"), Slot::Const(c) => format!("{}", c.map_or(0, |c| c.0)) }))).collect::<Vec<_>>()));
+        }
         let mut row = row.to_vec();
         let pr = Probes::new(plans.len() * self.w);
         let first = self.intersect(&plans, order[0], &row, &pr);
@@ -1186,12 +1189,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         let mut x = TermId(1);
         let (mut seeks, mut emitted) = (0u64, 0u64);
+        // Seek split (trace only): per list [align, confirm, reject, end]; candidates proposed in this call.
+        let tr = crate::phase::leapfrog_trace_enabled();
+        let mut split = if tr { vec![[0u64; 4]; its.len()] } else { Vec::new() };
+        let mut sought = if tr { vec![false; its.len()] } else { Vec::new() };
+        let mut candidates = 0u64;
         'outer: loop {
             let (mut agreed, mut i) = (0, 0);
             while agreed < its.len() {
                 let (perm, prefix, k, j) = &its[i];
                 seeks += 1;
-                let Some(y) = seek(*j, *perm, &prefix[..*k], x) else { break 'outer };
+                let Some(y) = seek(*j, *perm, &prefix[..*k], x) else {
+                    if tr { split[i][3] += 1 }
+                    break 'outer
+                };
+                if tr {
+                    let class = if !sought[i] { 0 } else if y == x { 1 } else { 2 };
+                    sought[i] = true;
+                    split[i][class] += 1;
+                    if y != x { candidates += 1 }
+                }
                 if y == x { agreed += 1 } else { x = y; agreed = 1 }
                 i = (i + 1) % its.len();
             }
@@ -1200,7 +1217,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             if x.0 == u64::MAX { break }
             x = TermId(x.0 + 1);
         }
-        if crate::phase::leapfrog_trace_enabled() { crate::phase::leapfrog_add(seeks, emitted, its.len() as u64) }
+        if tr {
+            crate::phase::leapfrog_add(seeks, emitted, its.len() as u64);
+            let sizes: Vec<u64> = its.iter().map(|(perm, prefix, k, _)| self.count(*perm, &prefix[..*k])).collect();
+            let min = sizes.iter().copied().min().unwrap_or(0);
+            let smallest = sizes.iter().position(|&n| n == min).unwrap_or(0);
+            let mut rows: Vec<_> = its.iter().enumerate().map(|(i, (perm, _, _, j))| {
+                let [a, c, r, e] = split[i];
+                ((v, *j), Some(*perm), [a, c, r, e, 1, u64::from(i == 0), u64::from(i == smallest), sizes[i]])
+            }).collect();
+            rows.push(((v, usize::MAX), None, [1, candidates, emitted, u64::from(smallest == 0), min, 0, 0, 0]));
+            crate::phase::leap_split_add(&rows);
+        }
     }
 
     fn lf_depth(&self, plans: &[(Perm, [Slot; 3])], order: &[usize], d: usize, row: &mut Vec<TermId>, out: &mut Vec<TermId>, pr: &Probes<'a>) {

@@ -412,6 +412,15 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
     if triplelight::exec::phase::leapfrog_trace_enabled() {
         let [seeks, emitted, member] = triplelight::exec::phase::take_leapfrog();
         eprintln!("leapfrog_trace seeks={seeks} emitted={emitted} member_probes={member}");
+        let (split, order) = triplelight::exec::phase::take_leap_split();
+        if let Some(order) = order { eprintln!("leapfrog_plan {order}") }
+        for ((v, j), (perm, n)) in split {
+            if j == usize::MAX {
+                eprintln!("leapfrog_var v={v} calls={} candidates={} emitted={} lead_smallest={} min_size_sum={}", n[0], n[1], n[2], n[3], n[4]);
+            } else {
+                eprintln!("leapfrog_split v={v} pat={j} perm={perm:?} align={} confirm={} reject={} end={} calls={} lead={} smallest={} size_sum={}", n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7]);
+            }
+        }
     }
     if let Some(t0) = phases {
         let end = Instant::now();
