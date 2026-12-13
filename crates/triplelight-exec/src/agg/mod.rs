@@ -381,7 +381,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
                 if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(r.to_vec()); } None => *n += 1 }
+                    // Look the row up by slice first: a repeated row costs a hash, not an allocation.
+                    match set { Some(set) => if !set.contains(r) { set.insert(r.to_vec()); }, None => *n += 1 }
                     continue;
                 }
                 let id = r[s.col];
