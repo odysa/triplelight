@@ -557,6 +557,8 @@ impl Scan<'_> {
 pub struct WithTables<S> { inner: S, tables: WideTables, _resident: Option<Reservation> }
 
 impl<S: Snapshot> WithTables<S> {
+    /// Recover the base snapshot when an optional table catalog cannot fit.
+    pub fn into_inner(self) -> S { self.inner }
     /// Catalog size for diagnostics, without exposing the mutable access-path representation.
     pub fn table_count(&self) -> usize { self.tables.len() }
     pub fn table_bytes(&self) -> u64 { self.tables.bytes() }
@@ -624,8 +626,7 @@ impl<S: Snapshot> WithTables<S> {
         Ok((WithTables { inner, tables, _resident: None }, source))
     }
 
-    /// Keep the catalog charged to the base's Resident pool for this wrapper's lifetime. A catalog that cannot
-    /// fit refuses the open; it never silently exceeds the budget.
+    /// Keep the catalog charged to the base's Resident pool for this wrapper's lifetime.
     pub fn reserve_resident(&mut self, memory: &Arc<MemoryManager>) -> Result<(), StorageError> {
         if self._resident.is_some() { return Ok(()) }
         let bytes = self.resident_charge_bytes();
@@ -633,6 +634,21 @@ impl<S: Snapshot> WithTables<S> {
             std::io::Error::new(std::io::ErrorKind::OutOfMemory,
                 format!("wide table catalog needs {bytes} resident bytes; available {}", e.available))
         })?;
+        self._resident = Some(hold);
+        Ok(())
+    }
+
+    /// Retain a reservation taken before construction, releasing the unused upper-bound bytes.
+    pub(crate) fn retain_precharged(&mut self, mut hold: Reservation) -> Result<(), StorageError> {
+        let bytes = self.resident_charge_bytes();
+        if bytes > hold.bytes() {
+            hold.try_grow(bytes - hold.bytes()).map_err(|e| std::io::Error::new(
+                std::io::ErrorKind::OutOfMemory,
+                format!("wide table catalog needs {bytes} resident bytes; available {}", e.available),
+            ))?;
+        } else {
+            hold.shrink(hold.bytes() - bytes);
+        }
         self._resident = Some(hold);
         Ok(())
     }

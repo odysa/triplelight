@@ -824,6 +824,32 @@ impl DiskSnapshot {
         Ok((with, source))
     }
 
+    /// Optional server access path. Reserve a build envelope before allocating the catalog, so a small process
+    /// budget can keep serving from indexes. The envelope is 32 bytes per stored triple plus fixed metadata room;
+    /// it becomes the exact catalog charge after construction.
+    pub fn with_tables_or_base(self, options: crate::wide_tables::BuildOptions)
+        -> io::Result<Result<(crate::wide_tables::WithTables<Self>, crate::wide_tables::TablesSource), (Self, usize, usize)>> {
+        use crate::memory_manager::Pool;
+        let rows = self.index(Perm::Spo).len() as usize;
+        let envelope = rows.saturating_mul(32).saturating_add(16 * 1024 * 1024);
+        let memory = std::sync::Arc::clone(&self.memory);
+        let hold = match memory.reserve(Pool::Resident, envelope) {
+            Ok(hold) => hold,
+            Err(e) => return Ok(Err((self, envelope, e.available))),
+        };
+        let (dir, base) = (self.dir.clone(), self.manifest_sha);
+        let (mut with, source) = crate::wide_tables::WithTables::open_persisted(self, &dir, base, options, false)?;
+        if let Err(e) = with.retain_precharged(hold) {
+            if e.kind() == io::ErrorKind::OutOfMemory {
+                let requested = with.resident_charge_bytes();
+                let available = memory.limit().saturating_sub(memory.total());
+                return Ok(Err((with.into_inner(), requested, available)));
+            }
+            return Err(e);
+        }
+        Ok(Ok((with, source)))
+    }
+
     /// Visits stored literals in ID order without populating the query dictionary cache.
     pub(crate) fn visit_unified_literals(&self, visit: &mut dyn FnMut(TermId, &triplelight_rdf::Literal) -> io::Result<()>) -> io::Result<()> {
         match &self.dictionary {

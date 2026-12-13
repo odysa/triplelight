@@ -1250,6 +1250,30 @@ fn a_disk_base_keeps_its_wide_tables_beside_it() {
     assert_eq!((loaded.table_count(), loaded.table_triples()), (built.table_count(), built.table_triples()));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn optional_wide_tables_fall_back_before_build_when_budget_is_small() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    use crate::wide_tables::BuildOptions;
+    let dir = std::env::temp_dir().join(format!("rdf-base-tables-budget-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let nt = b"<urn:s> <urn:p> <urn:o> .\n<urn:s> <urn:q> <urn:x> .\n";
+    write_disk_snapshot(&dir, &MemorySnapshot::from_ntriples(&nt[..]).unwrap()).unwrap();
+    let memory = MemoryManager::new(1024 * 1024);
+    let base = DiskSnapshot::open_with_memory(&dir, std::sync::Arc::clone(&memory)).unwrap();
+    let resident_before = memory.used(Pool::Resident);
+    let plain_count = base.count(Perm::Spo, &[]).unwrap();
+    let (fallback, requested, _) = match base.with_tables_or_base(BuildOptions::default()).unwrap() {
+        Ok(_) => panic!("small budget should skip optional catalog"),
+        Err(fallback) => fallback,
+    };
+    assert!(requested > memory.limit());
+    assert_eq!(fallback.count(Perm::Spo, &[]).unwrap(), plain_count);
+    assert_eq!(memory.used(Pool::Resident), resident_before);
+    assert!(!dir.join(crate::wide_tables::TABLE_FILE).exists());
+    drop(fallback);
+    fs::remove_dir_all(&dir).unwrap();
+}
 /// Views v2 (#192): every snapshot of a disk store can open a view's rows inside its base's block budget, after a
 /// write and after a compaction (then in the new base's budget); a snapshot over a memory base has none to join. A
 /// view opened before a compaction keeps the old base's budget (the join holds only that budget), so it still reads
