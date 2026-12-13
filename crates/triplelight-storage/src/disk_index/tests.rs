@@ -641,6 +641,48 @@ fn a_cursor_answers_like_the_stateless_searches() {
     }
     std::fs::remove_file(&path).unwrap();
 }
+
+/// #236: a leapfrog restarts its walk under an unchanged prefix (each new parent value seeks the prefix's first value
+/// again, behind where the cursor stands) and then climbs in small steps within a block. Those searches resume from the
+/// anchor block of the last full search and from the row the previous search landed on; every answer must still equal
+/// the sorted-row model, also when the restart lands rows or blocks behind, or the prefix changes in between. Run over
+/// the flat directory and over paged ones of 1-, 3- and 4-entry leaves (a gallop from the anchor crosses leaves).
+#[test]
+fn a_cursor_restarting_under_one_prefix_answers_like_the_model() {
+    let path = std::env::temp_dir().join(format!("rdf-index-restart-{}", std::process::id()));
+    // One wide prefix (predicate 1: 3000 subjects, many blocks) and a narrow one (predicate 2: every 7th subject).
+    let mut rows: Vec<[TermId; 3]> = Vec::new();
+    for s in 1..=3000u64 { rows.push([TermId(1), TermId(s * 3), TermId(1 + s % 4)]) }
+    for s in (1..=3000u64).step_by(7) { rows.push([TermId(2), TermId(s * 3), TermId(1)]) }
+    let mut bytes = Vec::new();
+    write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    let model = |prefix: &[TermId], target: TermId| {
+        rows.iter().filter(|r| r[..prefix.len()] == *prefix && r[prefix.len()] >= target).map(|r| r[prefix.len()]).min()
+    };
+    for (k, cap) in [(0, 0), (1, 2), (3, 2), (4, 0)] {
+        let index = open_paged(&path, k, cap);
+        let mut cursor = index.cursor();
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut next = |m: u64| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (state >> 33) % m };
+        for _ in 0..400 {
+            let p = TermId(1 + next(2));
+            // A restart: back to the prefix's first value, then a climb of small and occasional larger steps.
+            let mut t = TermId(next(3));
+            for _ in 0..(5 + next(60)) {
+                assert_eq!(cursor.seek_value(&[p], t).unwrap(), model(&[p], t), "leaf {k}: seek {p:?} {t:?}");
+                t = TermId(t.0 + if next(10) == 0 { 300 + next(2000) } else { 1 + next(9) });
+            }
+            // Sometimes a deeper seek under a value of this prefix, as the next trie depth would do.
+            if next(3) == 0 {
+                let s = TermId(3 * (1 + next(3000)));
+                let o = TermId(next(6));
+                assert_eq!(cursor.seek_value(&[p, s], o).unwrap(), model(&[p, s], o), "leaf {k}: seek {p:?} {s:?} {o:?}");
+            }
+        }
+    }
+    std::fs::remove_file(&path).unwrap();
+}
 /// A graph-first quad index answers `range`, `seek_value`, `get` and block reads like a sorted row model, across
 /// block boundaries, and each width refuses the other's files.
 #[test]
