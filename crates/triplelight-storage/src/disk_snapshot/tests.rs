@@ -329,6 +329,9 @@ fn derived_orders_answer_like_stored_ones() {
         add(Triple::new(iri("hub"), iri(&format!("p{}", i % 3)), iri(&format!("o{i}"))), None);
         add(Triple::new(iri(&format!("in{i}")), iri(&format!("p{}", i % 3)), iri("sink")), Some("g1"));
     }
+    // An object reached only through the first and last predicates, so its POS ranges are not contiguous in
+    // predicate order: the predicate merge must skip the ones between.
+    for i in 0..9u32 { add(Triple::new(iri(&format!("g{i}")), iri(["p0", "p4"][(i % 2) as usize]), iri("gap")), None) }
     let source = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([]))).with_dataset_changes(&changes).unwrap().0;
     let parent = std::env::temp_dir().join(format!("rdf-derived-orders-{}", std::process::id()));
     let _ = fs::remove_dir_all(&parent);
@@ -406,10 +409,24 @@ fn derived_orders_answer_like_stored_ones() {
         }
     };
     check(&*full, &*derived, "default");
+    // One-object OPS by the predicate merge for every object, then by the group for every object, each on a fresh
+    // base so no group or memo cached by an earlier pass serves the request instead.
+    for forced in [true, false] {
+        crate::derived_order::merge_predicates_on_this_thread(Some(forced));
+        let fresh = DiskSnapshot::open(&four).unwrap();
+        crate::derived_order::take_paths_on_this_thread();
+        check(&*full, &fresh, &format!("predicate merge {forced}"));
+        let (merges, group_hits) = crate::derived_order::take_paths_on_this_thread();
+        if forced { assert!(merges > 0 && group_hits == 0, "merge pass: {merges} merges, {group_hits} group hits") }
+        else { assert_eq!(merges, 0, "group pass took the merge") }
+    }
+    crate::derived_order::merge_predicates_on_this_thread(None);
     // Bounded regroup: every group above 1, 7 or 300 rows goes through the external sorter in a private scratch
     // directory; the answers must not change, and no scratch may survive a finished or abandoned scan.
     let scratch = parent.join("spill");
     fs::create_dir(&scratch).unwrap();
+    // The spill passes regroup every one-object OPS request (the predicate merge never spills).
+    crate::derived_order::merge_predicates_on_this_thread(Some(false));
     for limit in [1usize, 7, 300] {
         crate::derived_order::spill_on_this_thread(Some(limit), Some(scratch.clone()));
         check(&*full, &*derived, &format!("spill above {limit}"));
@@ -433,6 +450,7 @@ fn derived_orders_answer_like_stored_ones() {
     check(&*full, &*derived, "spill above 1, default location");
     let after: Vec<_> = fs::read_dir(&four).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(after, before, "the base directory is left as it was");
+    crate::derived_order::merge_predicates_on_this_thread(None);
     derived.verify().unwrap();
     crate::derived_order::spill_on_this_thread(None, None);
     for g in full.graph_names() {

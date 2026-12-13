@@ -5,6 +5,10 @@
 //!
 //! - With the first two key columns bound, SOP `[s,o,..]` is OSP `[o,s,..]` and OPS `[o,p,..]` is POS `[p,o,..]`:
 //!   the third column is the same and already sorted, so scans, counts and seeks cost what they do on a kept order.
+//! - OPS with only the object bound is, for that object, the POS ranges `[p, o]` in ascending `p`: they are read one
+//!   predicate at a time (walking POS's first column), already in order, in O(1) memory. Each predicate costs one seek,
+//!   so this is chosen only while the base's predicates times log(rows) stay below the object's rows; otherwise the
+//!   object's group is regrouped as below. Both give the same rows.
 //! - Otherwise the request is read from the kept order with the same first column (SPO for SOP, OSP for OPS),
 //!   one first-column group at a time, and each group is sorted by the wanted key. Groups ascend by the shared first
 //!   column, so the concatenation is sorted. Memory is one group; time is the rows read plus the group sorts. With
@@ -30,7 +34,7 @@ pub mod trace {
             s.pop(); s
         }
     } }
-    counters!(REMAP_CALLS, REGROUP_SCANS, REGROUP_ROWS, REGROUP_GROUPS, MAX_GROUP, MEMO_HITS, MEMO_MISSES, MEMO_ROWS, SORT_NS,
+    counters!(REMAP_CALLS, PREDICATE_MERGES, PREDICATE_PROBES, REGROUP_SCANS, REGROUP_ROWS, REGROUP_GROUPS, MAX_GROUP, MEMO_HITS, MEMO_MISSES, MEMO_ROWS, SORT_NS,
               REGROUP_SPILLS, SPILL_ROWS, PEAK_SPILL_BYTES, GROUP_HITS, GROUP_MISSES);
     pub(crate) fn add(c: &AtomicU64, n: u64) { if on() { c.fetch_add(n, Relaxed); } }
     pub(crate) fn max(c: &AtomicU64, n: u64) { if on() { c.fetch_max(n, Relaxed); } }
@@ -61,10 +65,18 @@ pub(super) trait KeptOrders {
 pub(super) struct SeekMemo(
     std::sync::Mutex<Option<(Perm, TermId, std::sync::Arc<Vec<TermId>>)>>,
     std::sync::Mutex<std::collections::VecDeque<(Perm, TermId, std::sync::Arc<Vec<[TermId; 3]>>)>>,
+    /// The base's distinct predicates and rows, counted once, for choosing the predicate merge (`merge_predicates`).
+    std::sync::OnceLock<(u64, u64)>,
 );
 /// The most groups the regrouped-group cache holds, whatever their size.
 const GROUP_CACHE_ENTRIES: usize = 8;
 impl SeekMemo {
+    /// The base's distinct predicates and rows: `count` once, then remembered.
+    fn shape(&self, count: impl FnOnce() -> Result<(u64, u64), StorageError>) -> Result<(u64, u64), StorageError> {
+        if let Some(&shape) = self.2.get() { return Ok(shape) }
+        let shape = count()?;
+        Ok(*self.2.get_or_init(|| shape))
+    }
     /// The memoized distinct second-column values of `key`'s group on `perm`, if that is the group last read.
     fn values(&self, perm: Perm, key: TermId) -> Option<std::sync::Arc<Vec<TermId>>> {
         self.0.lock().unwrap().as_ref().filter(|(p, g, _)| *p == perm && *g == key).map(|(.., v)| std::sync::Arc::clone(v))
@@ -125,6 +137,74 @@ fn regroup_in_memory<O: KeptOrders>(o: &O, perm: Perm, sibling: Perm, key: TermI
     Ok(Some(rows))
 }
 
+/// Whether OPS with only object `o` bound is served by merging POS over predicates: while its predicate seeks (one
+/// per predicate, each about log2(rows) steps) cost less than reading the object's `group` rows.
+fn merge_predicates<O: KeptOrders>(o: &O, group: u64) -> Result<bool, StorageError> {
+    #[cfg(test)]
+    if let Some(forced) = MERGE_ON_THIS_THREAD.with(|c| c.get()) { return Ok(forced) }
+    let (predicates, rows) = o.seek_memo().shape(|| {
+        let (mut n, mut p) = (0u64, o.seek_kept(Perm::Pos, &[], TermId(0))?);
+        while let Some(id) = p {
+            n += 1;
+            p = match id.0.checked_add(1) { Some(next) => o.seek_kept(Perm::Pos, &[], TermId(next))?, None => None };
+        }
+        Ok((n, o.count_kept(Perm::Pos, &[])?))
+    })?;
+    let steps = u64::from(u64::BITS - rows.leading_zeros()).max(1);
+    Ok(predicates.saturating_mul(steps) < group)
+}
+
+/// The predicate after `p` in POS's first column, or `None` past the last.
+fn next_predicate<O: KeptOrders>(o: &O, p: TermId) -> Result<Option<TermId>, StorageError> {
+    trace::add(&trace::PREDICATE_PROBES, 1);
+    match p.0.checked_add(1) { Some(next) => o.seek_kept(Perm::Pos, &[], TermId(next)), None => Ok(None) }
+}
+
+/// OPS rows of one object: its POS range `[p, o]` for each predicate `p` in ascending order, with the first two
+/// columns swapped back. Each range is already sorted by subject, so the concatenation is in OPS order.
+struct PredicateMerge<'a, O: KeptOrders> {
+    o: &'a O,
+    object: TermId,
+    /// The predicate whose range is being read, and that range; `None` once past the last predicate.
+    predicate: Option<TermId>,
+    range: Option<Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>>,
+}
+impl<O: KeptOrders> Iterator for PredicateMerge<'_, O> {
+    type Item = Result<TripleBatch, StorageError>;
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            if let Some(range) = &mut self.range {
+                match range.next() {
+                    Some(Ok(mut b)) => { b.cols.swap(0, 1); return Some(Ok(b)) }
+                    Some(Err(e)) => { self.predicate = None; self.range = None; return Some(Err(e)) }
+                    None => {
+                        self.range = None;
+                        match self.predicate.map(|p| next_predicate(self.o, p)).transpose() {
+                            Ok(next) => self.predicate = next.flatten(),
+                            Err(e) => { self.predicate = None; return Some(Err(e)) }
+                        }
+                    }
+                }
+            }
+            let p = self.predicate?;
+            self.range = Some(self.o.scan_kept(Perm::Pos, &[p, self.object]));
+        }
+    }
+}
+
+/// The smallest predicate `>= target` with a POS row `[p, object]`: OPS's successor with only the object bound.
+fn seek_predicate<O: KeptOrders>(o: &O, object: TermId, target: TermId) -> Result<Option<TermId>, StorageError> {
+    trace::add(&trace::PREDICATE_PROBES, 1);
+    #[cfg(test)]
+    count_path(true);
+    let mut p = o.seek_kept(Perm::Pos, &[], target)?;
+    while let Some(id) = p {
+        if o.seek_kept(Perm::Pos, &[id], object)? == Some(object) { return Ok(Some(id)) }
+        p = next_predicate(o, id)?;
+    }
+    Ok(None)
+}
+
 /// How a missing order is served: `twin` holds the same rows with its first two key columns swapped; `sibling`
 /// shares the first key column, and the other two are swapped.
 fn route(perm: Perm) -> (Perm, Perm) {
@@ -148,18 +228,37 @@ pub(super) fn scan<'a, O: KeptOrders>(o: &'a O, perm: Perm, prefix: &[TermId]) -
         trace::add(&trace::REMAP_CALLS, 1);
         return Box::new(o.scan_kept(twin, &swapped(prefix, 0, 1)).map(|b| b.map(|mut b| { b.cols.swap(0, 1); b })));
     }
-    trace::add(&trace::REGROUP_SCANS, 1);
     if let [key] = *prefix {
         if let Some(rows) = o.seek_memo().group(perm, key) {
             trace::add(&trace::GROUP_HITS, 1);
+            #[cfg(test)]
+            if perm == Perm::Ops { count_path(false) }
             return Box::new(group_batches(rows));
         }
+        if perm == Perm::Ops {
+            match o.count_kept(sibling, prefix).and_then(|group| merge_predicates(o, group)) {
+                Ok(true) => {
+                    trace::add(&trace::PREDICATE_MERGES, 1);
+                    #[cfg(test)]
+                    count_path(true);
+                    return match o.seek_kept(Perm::Pos, &[], TermId(0)) {
+                        Ok(predicate) => Box::new(PredicateMerge { o, object: key, predicate, range: None }),
+                        Err(e) => Box::new(std::iter::once(Err(e))),
+                    };
+                }
+                Ok(false) => {}
+                Err(e) => return Box::new(std::iter::once(Err(e))),
+            }
+        }
+        trace::add(&trace::REGROUP_SCANS, 1);
         trace::add(&trace::GROUP_MISSES, 1);
         match regroup_in_memory(o, perm, sibling, key, spill_rows()) {
             Ok(Some(rows)) => return Box::new(group_batches(rows)),
             Ok(None) => {}
             Err(e) => return Box::new(std::iter::once(Err(e))),
         }
+    } else {
+        trace::add(&trace::REGROUP_SCANS, 1);
     }
     Box::new(Regroup::new(o.scan_kept(sibling, prefix), spill_dir(o.scratch_dir())))
 }
@@ -182,9 +281,15 @@ pub(super) fn seek<O: KeptOrders>(o: &O, perm: Perm, prefix: &[TermId], target: 
             let cached = memo.values(perm, prefix[0]);
             let values = match cached {
                 Some(v) => { trace::add(&trace::MEMO_HITS, 1); v }
+                // A memoized object was regrouped once; otherwise a small object or many predicates read the group.
+                None if perm == Perm::Ops && memo.group(perm, prefix[0]).is_none() && merge_predicates(o, o.count_kept(sibling, prefix)?)? => {
+                    return seek_predicate(o, prefix[0], target)
+                }
                 None => if let Some(rows) = o.seek_memo().group(perm, prefix[0]) {
                     // The regrouped group is cached: its second column is already sorted.
                     trace::add(&trace::GROUP_HITS, 1);
+                    #[cfg(test)]
+                    if perm == Perm::Ops { count_path(false) }
                     let mut v: Vec<TermId> = rows.iter().map(|r| r[1]).collect();
                     v.dedup();
                     let v = std::sync::Arc::new(v);
@@ -251,6 +356,21 @@ thread_local! {
     static SPILL_ROWS_ON_THIS_THREAD: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     static SPILL_DIR_ON_THIS_THREAD: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
 }
+#[cfg(test)]
+thread_local! {
+    static MERGE_ON_THIS_THREAD: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    /// Predicate merges and OPS regrouped-group cache hits on this thread (tests read which path served).
+    static PATHS_ON_THIS_THREAD: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+}
+#[cfg(test)]
+fn count_path(merge: bool) { PATHS_ON_THIS_THREAD.with(|c| { let (m, g) = c.get(); c.set(if merge { (m + 1, g) } else { (m, g + 1) }) }) }
+/// Tests: the predicate merges and group-cache hits on this thread since the last call, then reset.
+#[cfg(test)]
+pub(super) fn take_paths_on_this_thread() -> (u64, u64) { PATHS_ON_THIS_THREAD.with(|c| c.replace((0, 0))) }
+/// Tests: serve every one-object OPS request by the predicate merge (`Some(true)`), by the group (`Some(false)`), or
+/// by cost (`None`).
+#[cfg(test)]
+pub(crate) fn merge_predicates_on_this_thread(forced: Option<bool>) { MERGE_ON_THIS_THREAD.with(|c| c.set(forced)) }
 /// Tests: spill every group of more than `rows` rows that regroups on this thread, into `dir` (default: TMPDIR).
 #[cfg(test)]
 pub(super) fn spill_on_this_thread(rows: Option<usize>, dir: Option<std::path::PathBuf>) {

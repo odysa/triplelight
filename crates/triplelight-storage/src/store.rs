@@ -1953,10 +1953,12 @@ mod dataset_wal_tests {
             store.commit(&changes).unwrap();
             store.compact().unwrap();
             crate::derived_order::spill_on_this_thread(Some(1), None);
+            crate::derived_order::merge_predicates_on_this_thread(Some(false)); // regroup, as the predicate merge never spills
             let snap = store.snapshot();
             let o = snap.lookup(&iri("o".into()).into()).unwrap().unwrap();
             let rows: usize = snap.base().scan(Perm::Ops, &[o]).map(|b| b.unwrap().len()).sum();
             crate::derived_order::spill_on_this_thread(None, None);
+            crate::derived_order::merge_predicates_on_this_thread(None);
             assert_eq!(rows, 3000);
             let scratch = dir.join(SCRATCH_DIR);
             assert!(scratch.is_dir(), "the spill used the store's scratch directory");
