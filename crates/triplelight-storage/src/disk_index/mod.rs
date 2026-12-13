@@ -497,8 +497,9 @@ const _: () = assert!(std::mem::size_of::<BlockMeta<3>>() == 40);
 /// Directory entries per leaf of a paged directory: 10 KB of entries for triples, read with one `pread`.
 const LEAF_ENTRIES: usize = 256;
 /// Entries per leaf when directories are paged, or `None` to keep them flat: `TRIPLELIGHT_DIRECTORY_PAGED=1` (read
-/// once) pages the directory of compressed files; tests override it per thread (`paged_directory_on_this_thread`).
-fn paged_leaf_entries() -> Option<usize> {
+/// once) pages the directory of compressed files and of dictionaries (`lazy_dictionary`); tests override it per thread
+/// (`paged_directory_on_this_thread`).
+pub(crate) fn paged_leaf_entries() -> Option<usize> {
     #[cfg(test)]
     if let Some((k, _)) = PAGED_ON_THIS_THREAD.with(|c| c.get()) { return (k > 0).then_some(k) }
     static ON: OnceLock<bool> = OnceLock::new();
@@ -506,7 +507,7 @@ fn paged_leaf_entries() -> Option<usize> {
 }
 /// Leaves one paged directory caches: `TRIPLELIGHT_DIRECTORY_LEAF_CACHE_KB` (default 1024, read once) of `leaf`-byte
 /// leaves, at least 8.
-fn leaf_cache_capacity(leaf: usize) -> usize {
+pub(crate) fn leaf_cache_capacity(leaf: usize) -> usize {
     #[cfg(test)]
     if let Some((_, cap)) = PAGED_ON_THIS_THREAD.with(|c| c.get()) && cap > 0 { return cap }
     static KB: OnceLock<usize> = OnceLock::new();
@@ -515,13 +516,13 @@ fn leaf_cache_capacity(leaf: usize) -> usize {
 }
 #[cfg(test)]
 thread_local! {
-    /// Tests: `Some((k, cap))` pages the directory of every compressed index this thread opens, `k` entries per leaf
-    /// and a cache of `cap` leaves (0: the default); `k == 0` keeps it flat whatever the environment says. `None`
-    /// follows the environment.
+    /// Tests: `Some((k, cap))` pages the directory of every compressed index and dictionary this thread opens, `k`
+    /// entries per leaf and a cache of `cap` leaves (0: the default); `k == 0` keeps it flat whatever the environment
+    /// says. `None` follows the environment.
     static PAGED_ON_THIS_THREAD: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
 }
 #[cfg(test)]
-fn paged_directory_on_this_thread(paged: Option<(usize, usize)>) { PAGED_ON_THIS_THREAD.with(|c| c.set(paged)) }
+pub(crate) fn paged_directory_on_this_thread(paged: Option<(usize, usize)>) { PAGED_ON_THIS_THREAD.with(|c| c.set(paged)) }
 /// Paged-directory leaf lookups (`TRIPLELIGHT_TRACE_BLOCK_CACHE`): leaf-cache hits, misses, bytes read. A thread memo
 /// hit is not counted (the hot path, as for blocks). Process-wide; logging only.
 static LEAF_TRACE: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
@@ -588,10 +589,10 @@ struct LeafCache<const N: usize> {
     clock: VecDeque<usize>,
     bytes: usize,
 }
-/// Bytes a cached leaf of `n` entries counts in `directory_bytes`: its entries (and digests for `sha`), the map slot
-/// and the `Arc` header.
+/// Bytes a cached leaf of `n` entries counts in `directory_bytes`: its entries (and digests for `sha`), plus 96 for the
+/// `Arc` header, the two boxed-slice pointers, the map slot and the CLOCK entry.
 fn leaf_bytes<const N: usize>(n: usize, sha: bool) -> usize {
-    n * (std::mem::size_of::<BlockMeta<N>>() + if sha { 32 } else { 0 }) + 64
+    n * (std::mem::size_of::<BlockMeta<N>>() + if sha { 32 } else { 0 }) + 96
 }
 impl<const N: usize> Directory<N>
 where
