@@ -112,6 +112,8 @@ pub struct MemoryManager {
     fixed_cache: Option<usize>,
     /// Resident bytes `hold_resident` counted past the limit (or the fixed share) because nothing could be evicted.
     forced: AtomicUsize,
+    /// Transient read bytes `force_reserve` counted past the limit (uncached index blocks read after a refusal).
+    forced_reads: AtomicUsize,
 }
 
 /// Bytes held from one pool; released on drop. `Send`, so a worker can grow a reservation the query thread created.
@@ -128,7 +130,7 @@ impl MemoryManager {
     pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
-            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), forced_reads: AtomicUsize::new(0),
         })
     }
     pub fn policy(&self) -> Policy { self.policy }
@@ -137,6 +139,8 @@ impl MemoryManager {
     /// Resident bytes held past the limit (under `Policy::Fixed`, past the other pools' share) so far, by
     /// `hold_resident`: a receipt shows when the split was forced.
     pub fn forced_resident(&self) -> usize { self.forced.load(Ordering::Acquire) }
+    /// Bytes `force_reserve` has counted past the limit so far (0 when every read got its reservation).
+    pub fn forced_reads(&self) -> usize { self.forced_reads.load(Ordering::Acquire) }
     pub fn limit(&self) -> usize { self.limit }
     pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
     pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
@@ -193,6 +197,19 @@ impl MemoryManager {
         Reservation { mm: Arc::clone(self), pool: Pool::Resident, bytes }
     }
 
+    /// Counts `bytes` for `pool` even past the limit, evicting nothing, and records what passed it in `forced_reads`: for a
+    /// transient buffer a read cannot do without once room-making failed (an uncached index block). The receipt's
+    /// forced count shows every such byte; nothing that holds bytes long uses this.
+    pub fn force_reserve(self: &Arc<Self>, pool: Pool, bytes: usize) -> Reservation {
+        debug_assert!(pool != Pool::Cache, "caches use charge_cache");
+        if !self.claim(pool, bytes) {
+            self.used[slot(pool)].fetch_add(bytes, Ordering::AcqRel);
+            let total = self.total.fetch_add(bytes, Ordering::AcqRel) + bytes;
+            self.forced_reads.fetch_add(total.saturating_sub(self.limit).min(bytes), Ordering::AcqRel);
+        }
+        Reservation { mm: Arc::clone(self), pool, bytes }
+    }
+
     /// Reserves `bytes` only if they are free now: never evicts a cache entry. For speculative work (L3b read-ahead)
     /// that should fall back to the demand path under pressure rather than displace blocks a scan may still use.
     pub fn try_reserve(self: &Arc<Self>, pool: Pool, bytes: usize) -> Option<Reservation> {
@@ -231,7 +248,9 @@ impl MemoryManager {
         // that fails anyway only makes the next query read them again.
         let shortfall = (self.total() + bytes).saturating_sub(self.limit);
         if shortfall > self.reclaimable() {
-            return Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) + self.reclaimable() });
+            // What could be granted: the limit plus what the caches could give back, less what is counted now (which
+            // may already pass the limit, by forced resident bytes).
+            return Err(NeedSpill { requested: bytes, available: (self.limit + self.reclaimable()).saturating_sub(self.total()) });
         }
         self.evict(shortfall);
         if self.claim(pool, bytes) { return Ok(()) }

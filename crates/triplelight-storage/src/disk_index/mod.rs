@@ -1017,6 +1017,19 @@ impl<const N: usize> BlockCache<N> {
         if local && !evicted && let Some((budget, _)) = &self.shared { budget.make_room(0) }
         Ok(rows)
     }
+    /// Gives back this file's own cold blocks until `need` bytes are freed or every shard is empty (second chances
+    /// included, below the floor too): the explicit eviction a miss makes before it may read past a refusal.
+    fn evict_own(&self, need: u64) -> u64 {
+        let before = self.bytes.load(Ordering::Relaxed);
+        for shard in &self.shards {
+            let Ok(mut cache) = shard.write() else { continue };
+            for _ in 0..=2 * cache.clock.len() {
+                if before.saturating_sub(self.bytes.load(Ordering::Relaxed)) >= need { return need }
+                if self.step_locked(&mut cache).is_none() { break }
+            }
+        }
+        before.saturating_sub(self.bytes.load(Ordering::Relaxed))
+    }
     /// Keeps `rows`, decoded from E entry `id` by a promoting hit, as its D tier, then demotes this shard's oldest
     /// decoded entries while D is over its share. Two threads promoting one entry decode it twice; the first keeps
     /// its rows, the other's are only returned.
@@ -1381,18 +1394,30 @@ where
         &self, id: u64, generation: u64, prefetched: Option<&[u8]>,
     ) -> io::Result<Arc<Vec<[TermId; N]>>> {
         // In a shared budget the read buffer is held in the process limit for the whole read: a reservation that a
-        // kept block turns into its cache charge. One that cannot be granted fails the read rather than pass the cap.
+        // kept block turns into its cache charge. Refused, this file first gives back its own cold blocks (explicitly,
+        // below its floor if need be) and asks again; still refused, the block is read uncached under a forced hold,
+        // which the memory receipt counts, and never cached.
+        use crate::memory_manager::Pool;
+        let need = BlockCache::<N>::BLOCK_BYTES as usize;
         let hold = match &self.cache.shared {
-            Some((budget, _)) if budget.sealed.get().is_some() => Some(budget.memory.reserve(crate::memory_manager::Pool::Pipeline, BlockCache::<N>::BLOCK_BYTES as usize)
-                .map_err(|need| io::Error::other(format!("index block read refused by the memory limit: {need:?}")))?),
-            _ => None,
+            Some((budget, _)) if budget.sealed.get().is_some() => match budget.memory.reserve(Pool::Pipeline, need) {
+                Ok(h) => Ok(h),
+                Err(_) => {
+                    self.cache.evict_own(need as u64);
+                    budget.memory.reserve(Pool::Pipeline, need).map_err(|_| budget.memory.force_reserve(Pool::Pipeline, need))
+                }
+            }.map(Some),
+            _ => Ok(None),
         };
         let (rows, encoded) = timed_read(READ_INDEX, || {
             self.read_block_parts(id, self.cache.encoded, prefetched)
         })?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
-        self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity, hold)
+        match hold {
+            Ok(hold) => self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity, hold),
+            Err(_forced) => Ok(Arc::new(rows)),
+        }
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
