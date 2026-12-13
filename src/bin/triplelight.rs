@@ -80,7 +80,8 @@ pub(crate) fn load(path: &str, args: &[String]) -> Backend {
                     eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
                     return Backend::DiskWide(wide);
                 }
-                Err((base, charge, available)) => {
+                Err(fallback) => {
+                    let (base, charge, available) = *fallback;
                     eprintln!("selector=off reason=budget charge={charge} available={available} build_or_load_seconds={:.2}",
                         wide_started.elapsed().as_secs_f64());
                     eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());

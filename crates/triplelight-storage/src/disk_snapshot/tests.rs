@@ -1265,7 +1265,7 @@ fn optional_wide_tables_fall_back_before_build_when_budget_is_small() {
     let plain_count = base.count(Perm::Spo, &[]).unwrap();
     let (fallback, requested, _) = match base.with_tables_or_base(BuildOptions::default()).unwrap() {
         Ok(_) => panic!("small budget should skip optional catalog"),
-        Err(fallback) => fallback,
+        Err(fallback) => *fallback,
     };
     assert!(requested > memory.limit());
     assert_eq!(fallback.count(Perm::Spo, &[]).unwrap(), plain_count);
