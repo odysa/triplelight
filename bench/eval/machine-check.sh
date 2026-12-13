@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Machine qualification before a scored run (task #130 phase 6; owner Alex). About 3 minutes; `--quick` about 30 s.
+# Machine qualification before a scored run (task #130 phase 6). About 3 minutes; `--quick` about 30 s.
 # It measures and records, it never tunes (provision.sh tunes); its only write is a temporary file on the data disk.
 # Run with no benchmark or build running:
 #   machine-check.sh <out-dir> [--data <dir>] [--min-mem-gb N] [--min-read-mbps N] [--min-write-mbps N] [--quick]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate (or fetch) the evaluation datasets on the dedicated machine (docs/eval-plan/RUNBOOK.md; owner Alex).
+# Generate (or fetch) the evaluation datasets on the dedicated machine (docs/eval-plan/RUNBOOK.md).
 # Run after provision.sh, as any user that can write $DATA:   . /data/eval.env; bench/eval/datasets.sh <name>...
 # Names: lubm1000 lubm8000 bsbm100m bsbm1b watdiv-sf1000 wdbench=<archive path or direct URL>; for a qualification at a
 # small size: lubm:<universities> bsbm:<products> watdiv:<scale factor>

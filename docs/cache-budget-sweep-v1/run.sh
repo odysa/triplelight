@@ -8,7 +8,7 @@ SHA=a03774f2
 WORK=/tmp/sweep83
 log() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$OUT/progress.log"; }
 mkdir /tmp/rdf-bench.lock || { log "lock held, abort"; exit 3; }
-echo "Alex-Chi #83 cache sweep" > /tmp/rdf-bench.lock/owner
+echo "#83 cache sweep" > /tmp/rdf-bench.lock/owner
 trap 'rm -rf /tmp/rdf-bench.lock' EXIT
 rm -rf "$WORK"; git -C "$REPO" worktree prune; mkdir -p "$WORK"
 git -C "$REPO" worktree add -q --detach "$WORK/tree" $SHA || exit 4

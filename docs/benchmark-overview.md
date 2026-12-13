@@ -1,5 +1,7 @@
 # Benchmark overview
 
+For the latest same-host GCP development comparison against QLever, including query-level tables and methodology, see [development measurements](benchmarks-development.md). These warm measurements are separate from the historical sessions below and are not final paper results.
+
 Each table describes one workload and session. Embedded measurements use the named language API. Server
 measurements include HTTP and JSON transfer. The [index inventory](embedded-store-inventory.md#index-layouts-in-the-benchmarks)
 records which layouts are established for the tested profiles.

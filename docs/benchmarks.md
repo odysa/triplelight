@@ -1,5 +1,7 @@
 # Benchmarks
 
+A newer [same-host development comparison](benchmarks-development.md) reports warm full-response results on GCP. It is a separate experiment from the historical sessions below and is not a final paper result.
+
 Older evidence uses the name `rdfdb` for earlier versions of TripleLight.
 
 - HTTP timings run from query submission through receipt of the complete JSON response. Embedded timings run

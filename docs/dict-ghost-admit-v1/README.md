@@ -1,7 +1,7 @@
 # Dictionary cache: admit a block on its second miss (#105, storage lane)
 
 **The problem:** in the #105 baseline, LUBM-1000 q13 (2,604 output rows, one term per dictionary block) took 41–55 ms,
-almost all of it output. In a fresh server, the same query's repeats take 2.4–4 ms (WindowsXP's trace). The cause is
+almost all of it output. In a fresh server, the same query's repeats take 2.4–4 ms (server trace). The cause is
 the dictionary cache's admission rule:
 - A miss into a full shard is admitted only with probability 1/4 (`ADMIT_ONE_IN`, the scan resistance added in B2).
 - By the time q13 runs, q1–q12 have filled the shards. Each q13 run then admits only about a quarter of the blocks it
@@ -44,14 +44,14 @@ misses fewer blocks than on main (2,985 against 3,798). Over q14's three timed r
 small-result query is 6×. A frequency-based admission (a TinyLFU sketch comparing the candidate with the victim) could
 recover q14's cost and is the follow-up if it matters.
 
-**Accepted as a documented trade (Kaiming, #105).** The q14 cost comes from sharing the cache between two queries, not
+**Accepted as a documented trade (#105).** The q14 cost comes from sharing the cache between two queries, not
 from extra work on q14's path, and the net is strongly positive. The TinyLFU sketch is the named follow-up, to be done
 if a rental suite shows the q14 pattern mattering. The replay times are curl to `/dev/null`, timed to the last byte
 with no hashing, the same as #205's drained timing.
 
 ## Scan resistance: q13 × 4, Q6 × 4, q13 × 4, Q14 × 4, q13 × 4 (`replay-scan.sh`, ABBA)
 
-This is Kaiming's test: does one large pass between q13 runs flush q13's blocks?
+This is the reviewer's test: does one large pass between q13 runs flush q13's blocks?
 
 - **Cache of 6,144 MB (`scan-6144/`):** a fresh server's shards never fill, so every block stays and both arms are
   equal. There are no q13 misses after the first pass.

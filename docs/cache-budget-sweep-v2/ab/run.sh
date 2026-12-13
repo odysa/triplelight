@@ -9,7 +9,7 @@ DATA=${DATA:?set DATA; on the test laptop it was <workspace>/rdfdb/bench/tools}
 OLD=a03774f2; NEW=${NEW:-$(git -C $REPO rev-parse --short=8 origin/main)}; W=/tmp/abb4
 log() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$OUT/progress.log"; }
 mkdir /tmp/rdf-bench.lock || { log "lock held, abort"; exit 3; }
-echo "Alex-Chi B4 A/B ($OLD vs $NEW)" > /tmp/rdf-bench.lock/owner
+echo "B4 A/B ($OLD vs $NEW)" > /tmp/rdf-bench.lock/owner
 trap 'rm -rf /tmp/rdf-bench.lock' EXIT
 rm -rf $W; mkdir -p $W; git -C $REPO worktree prune
 for sha in $OLD $NEW; do

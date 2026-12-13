@@ -1,7 +1,7 @@
 # #34 Phase B2: scan-resistant dictionary block cache (design draft v1)
 
-Owner: Alex (storage). Executor and measurement review: Kaiming. Audit: Jianlin.
-Status: FROZEN v1 (Kaiming approved #34 msg 1d9b7494; merge-gate details pinned per that review). Nothing has been built or run.
+Owner: storage. Executor and measurement review: executor owner. Audit: correctness owner.
+Status: FROZEN v1 (executor owner approved, #34 msg 1d9b7494; merge-gate details pinned per that review). Nothing has been built or run.
 
 ## Hypothesis (from A2, untested)
 
@@ -28,7 +28,7 @@ shard samples 8 resident blocks, clears the reference bits of those it samples, 
 (the last sample if all were referenced), repeating until the block fits. A non-admitted miss returns the decoded
 block uncached. A shard with room admits every miss. Each shard has its own fixed-seed xorshift generator.
 
-v0 used plain random eviction. Kaiming's review pointed out that it gives a small hot set no protection, whereas
+v0 used plain random eviction. The executor review pointed out that it gives a small hot set no protection, whereas
 LRU does. The reference bit restores that protection, as the skewed traces below show.
 
 ### Simulation (`sim2.py`: 16 shards, equal-size blocks, block % 16 sharding)
@@ -110,12 +110,12 @@ Pool capacities are `budget_mb × 1024 × 1024 / 3` bytes: 1.40 / 2.10 / 2.80 GB
 reports per shard. Q14's mean charge per block must lie between 27.5 KB and 41 KB. Step 2's predictions stand,
 apart from capacity / working-set ratios that now read 0.67 / 1.0 / 1.33 for Q9.
 
-## Amendment 1 (2026-11-21, before any gate run; Kaiming #34 msg 2ef2fcab)
+## Amendment 1 (2026-11-21, before any gate run; executor owner #34 msg 2ef2fcab)
 
 Outside-load detection samples the CPU of every non-ours container every 10 s throughout each phase, not only
 before and after it. The 5% rule applies to the maximum sampled value over the phase.
 
-## Amendment 2 (2026-11-21, before Step 1 runs; Kaiming #34 msg 6ca46cf4)
+## Amendment 2 (2026-11-21, before Step 1 runs; executor owner #34 msg 6ca46cf4)
 
 Registered Step 1 bounds, assuming no shard skew. Q9 thrashes at 1.5× and fits at 2×, so its mean charge per
 Id-order block lies between 2.10 GB / 54,231 ≈ 38.7 KB and 2.80 GB / 54,231 ≈ 51.6 KB. Q14's lies between
@@ -123,7 +123,7 @@ Id-order block lies between 2.10 GB / 54,231 ≈ 38.7 KB and 2.80 GB / 54,231 �
 shard's charged working set exceeds its 1/16 share. Step 1 reports each shard's occupancy for that check. This
 supersedes the earlier 35–43 KB range.
 
-## Amendment 3 (2026-11-21, after gate v1 ran, before its verdict was read; Kaiming #34 msg 6051e32e)
+## Amendment 3 (2026-11-21, after gate v1 ran, before its verdict was read; executor owner #34 msg 6051e32e)
 
 The gate evaluator was written after gate v1's phases ran. Its first version split each sampler line into only
 three tab fields, so it saw only the first container on each line and hid a 13.2% sample. It was fixed to split at
@@ -134,7 +134,7 @@ is kept unchanged. Our own long-running services (`raft-review`, `docker-rdf4j-1
 rule. If the REPS=4 rerun is also contended, the frequency of such samples is recorded and the merge waits for a
 quiet window, as frozen.
 
-## Amendment 4 (2026-11-21, prospective, before gate v3; Kaiming #34 28f329ce, Jianlin 59a8c4d3)
+## Amendment 4 (2026-11-21, prospective, before gate v3; executor owner #34 28f329ce, correctness owner 59a8c4d3)
 
 A gate phase is classified by `contended.py`. Its coverage window is [start − 12 s, end + 12 s], the sampler period.
 The phase is contended if any available sample in the window has a container above 5% CPU, unclassified if the window
@@ -147,7 +147,7 @@ slot with the frozen rule (per family, median of 4 per binary; fail if > 5% and 
 failure. Reported, not deciding: replacements per binary, flagged if unequal; and a sensitivity verdict computed on
 the first attempt of every slot, so both binaries keep their original balance.
 
-## Amendment 5 (2026-11-21, prospective, before gate v4; Kaiming #34 ca30c9da, Jianlin 11b8bb17)
+## Amendment 5 (2026-11-21, prospective, before gate v4; executor owner #34 ca30c9da, correctness owner 11b8bb17)
 
 Gate v3's FAIL stands and stays in the evidence (BI q3 +11.9% / +68 ms; replacements old 8, new 2). Two
 diagnostics followed. The q3 trace counters were identical for old and new: q3 is all hits, 30k–136k per instance,
@@ -181,7 +181,7 @@ explains the end-to-end v3 result. Gate v4 is the qualifying gate. It differs fr
   this gate.
 - **Locking:** `run-gate-v4-locked.sh` takes `/tmp/rdf-bench.lock` before any step and releases it at the end.
 
-## Amendment 6 (2026-11-21, prospective; Jianlin #34 3e6d986a, 7cb519fe; Kaiming 951c570a, 1ad87882) — CPU-time gate
+## Amendment 6 (2026-11-21, prospective; correctness owner #34 3e6d986a, 7cb519fe; executor owner 951c570a, 1ad87882) — CPU-time gate
 
 Gate v4 gave no decision for its run and protocol (slot 11 exhausted replacements; the Docker sampler fired on
 5 of 31 samples, the host sampler on 2 of 73). B2 is unqualified, and v3's failure stays in the evidence. The
@@ -211,7 +211,7 @@ qualifying method from here on is a CPU-time gate, which replaces the wall-time 
   outside the timed requests.
 - **Locking:** `run-cpu-gate-locked.sh aa|ab` takes the lock before any step.
 
-### Amendment 6 revisions (2026-11-21, before any CPU-gate run; Kaiming a8c0215a, Jianlin 746b1591)
+### Amendment 6 revisions (2026-11-21, before any CPU-gate run; executor owner a8c0215a, correctness owner 746b1591)
 
 - **Persisted statistics, no scan.** Every fresh root gets the prepared statistics sidecar (BI10M
   `e460b114…`, LUBM-100 `efb01547…`). These are byte-identical to the files every earlier gate process wrote for
@@ -226,14 +226,14 @@ qualifying method from here on is a CPU-time gate, which replaces the wall-time 
 - **A/A band.** The ±2% test applies to every family whose median reaches 50 ms CPU under either label.
 - **Stated limits, added.** Whole-process CPU includes V8 compiler and GC threads. Their cost is recorded as part
   of the total and isn't assumed to be identical between builds.
-- **Startup CPU receipt** (Kaiming 84811040, Jianlin a589e424). The CPU app records whole-process
+- **Startup CPU receipt** (executor owner 84811040, correctness owner a589e424). The CPU app records whole-process
   `process.cpuUsage()` and wall time from process start to `stats_ready`, before the count query and the pre-warm
   (`meta.engine_info.cpu_ms_to_stats_ready`, `wall_ms_to_stats_ready`). This corroborates the persisted path: a
   BI10M statistics scan costs seconds of CPU, while loading the sidecar costs milliseconds. A process above 500 ms of
   CPU before `stats_ready` fails the gate. The app diff (`run.js` + `engines.js` vs the frozen app) is
   `cpu-app-run.js.diff`.
 
-## Amendment 7 (2026-11-21, prospective) — Gate D, deterministic qualification (Kaiming 33733518, 60b61ef8; Jianlin 2da7c979)
+## Amendment 7 (2026-11-21, prospective) — Gate D, deterministic qualification (executor owner 33733518, 60b61ef8; correctness owner 2da7c979)
 
 The CPU-time A/A null run failed (BI q3 0.969 and q6 1.027 against itself, outside ±2%; one process at 535 ms of
 startup CPU against a limit I set without a baseline). So the CPU A/B gate wasn't run. End-to-end timing for B2 is
@@ -267,7 +267,7 @@ decode_ms divided by slot-7 misses for Q9 and Q14 at 1×.
 **Already in the evidence:** a38, the q3 counters and the hit-path microbenchmark (old 25.63 vs new 24.58 ns).
 Gate D passes when D1 passes and D3 is under its ceiling. D2 is descriptive.
 
-### Amendment 7 addition — D1b, warm schedules (Kaiming e8bf5762)
+### Amendment 7 addition — D1b, warm schedules (executor owner e8bf5762)
 
 Cold single requests can't separate the policies while a shard still has room, because both admit every miss then.
 So D1b also runs each full frozen schedule in one warm single-reader process: BI10M's 60 requests and agg72/LUBM's

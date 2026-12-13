@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S1 per-query block-cache report for TripleLight (owner Alex; docs/eval-plan/PLAN.md "S1", #92/#105).
+"""S1 per-query block-cache report for TripleLight (docs/eval-plan/PLAN.md "S1", #92/#105).
   python3 -I s1-cache.py <queries-dir> triplelight.warm.json triplelight.server.log > triplelight.s1-cache.json
 
 The server, run with TRIPLELIGHT_TRACE_BLOCK_CACHE=1 and TRIPLELIGHT_TRACE_PHASES=1, prints after every request nine

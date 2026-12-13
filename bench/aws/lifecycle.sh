@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One benchmark session on a rented AWS host: launch -> provision -> qualify -> run -> copy results -> terminate
-# (task #130 phase 6; owner Alex). Runs on the operator's machine with the operator's own AWS profile; no credential,
+# (task #130 phase 6). Runs on the operator's machine with the operator's own AWS profile; no credential,
 # token or profile is ever copied to the instance. The instance gets only a git bundle of the commit under test and
 # the commands below, over SSH.
 #

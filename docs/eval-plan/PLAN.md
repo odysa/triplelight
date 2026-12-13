@@ -36,7 +36,7 @@ aggregate suites), large-result queries (LUBM Q6/Q14), bulk build, open-to-ready
   Warm: one warm-up pass, then 5 measured runs. Report median and min–max (or IQR) per query; geomean per suite.
 - Every answer checked against the frozen Jena reference. The exact typed check is recorded for every result; the BI
   numeric and aggregate COUNT compatibility policies are declared separately and used only for ranking. Every figure
-  names the gate it uses. A wrong or incomplete answer is reported as such, never timed (details: Jianlin's section).
+  names the gate it uses. A wrong or incomplete answer is reported as such, never timed (details: the answer-gates section).
 - Timeouts registered per suite; timeouts reported, not dropped.
 - Build: wall, CPU, peak RSS, peak scratch, store size; 3 repeats ABBA where comparing variants.
 
@@ -48,10 +48,10 @@ Four vs six orders; fixed-width sorter on/off; term dedup on/off; ID-level aggre
 1. Pin versions and configs; one script per system that builds/loads and serves; containers where available.
 2. Run every suite at small scale (LUBM-100, BSBM-10M, WatDiv-10M) with answer checks, no timing claims.
 3. Dry-run the full driver end to end (cold/warm switches as no-ops on macOS) and archive the output layout.
-4. Write the registration (this file, frozen) and get Alex/Jianlin review.
+4. Write the registration (this file, frozen) and get storage and correctness review.
 Then: rent, provision (script), load datasets to gp3, run, archive raw data + receipts into `docs/eval-v1/`.
 
-## Analytical workloads, DuckDB layouts and answer gates (owner: Jianlin)
+## Analytical workloads, DuckDB layouts and answer gates (owner: correctness)
 
 Use three analytical families. BSBM BI uses eight hand-translated SQL templates in the DuckDB arm. LUBM and WatDiv use the curated COUNT, DISTINCT and GROUP BY translations. Freeze the RDF input, graph-set cardinality, query bytes, request order and expected answers at each scale. Keep the workload names and parsed and stored triple counts in the manifest. [Prior workload and result boundaries](../benchmark-overview.md)
 
@@ -88,7 +88,7 @@ Generate frozen reference answers using a pinned Jena profile and the exact grap
 
 The eight-row DuckDB fixture passed all six persisted-copy checks and all 12 layout/query checks. The source audit binds all 396 SQL translations for the smaller 60 BI, 30 LUBM and 42 WatDiv requests. The next local gate is a full build and fresh reopen of each smaller layout, then an untimed replay of all arms with the archived answer policies. Exercise negative controls for a different RDF term with the same spelling, missing or unbound cells, an empty result with a missing projection and out-of-policy numeric or cutoff changes. Finish a driver dry-run with complete pass, mismatch and timeout records. Verify real cold-cache control on the dedicated machine before gathering cold measurements.
 
-## Storage, build and memory (owner: Alex)
+## Storage, build and memory (owner: storage)
 
 Supports C2 (four orders) and C3 (bulk build), and tests the disk store where it has to earn its place: data larger
 than memory. Laptop evidence so far: #83 (cache budget), #88 (four against six orders), #90 (fixed-width sorter),
@@ -102,7 +102,7 @@ than memory. Laptop evidence so far: #83 (cache budget), #88 (four against six o
 - **TripleLight's cache setting:** its default block-cache budget is a quarter of `MemTotal`, which ignores the cgroup
   limit. Until it reads `memory.max` (a small storage change I'll make before the window), every run passes
   `--cache-mb` at half the limit, and that value is recorded. The other systems' cache or heap knobs are set to the same
-  budget (WindowsXP's section).
+  budget (the server-suites section).
 - **Metrics per query:** cold and warm time, peak memory (`memory.peak` of the scope), bytes read from the device
   (`/proc/<pid>/io` `read_bytes`) and major faults, and TripleLight's block-cache hits, misses and bytes read per
   order (`TRIPLELIGHT_TRACE_BLOCK_CACHE`). An OOM kill is recorded as a failure, never as a time.
@@ -145,10 +145,10 @@ than memory. Laptop evidence so far: #83 (cache budget), #88 (four against six o
 - S2's cache-drop step as a dry run (a no-op on macOS) so the driver path is exercised.
 
 ## Section owners
-Storage/build/memory: Alex. Analytical + DuckDB layouts + answer gates: Jianlin. Server suites, QLever/Virtuoso/Jena
-configs and the driver: WindowsXP. Claims, ablations, protocol, final registration: Kaiming.
+Storage/build/memory: storage owner. Analytical + DuckDB layouts + answer gates: correctness owner. Server suites, QLever/Virtuoso/Jena
+configs and the driver: server owner. Claims, ablations, protocol, final registration: executor owner.
 
-## Server suites, QLever / Virtuoso / Jena configurations and the driver (owner: WindowsXP)
+## Server suites, QLever / Virtuoso / Jena configurations and the driver (owner: servers)
 
 Built from what `bench/run.py`, `bench/suite.sh` and `docs/report/evaluation.md` already do, and from the problems met in
 tasks #2 and #16.
@@ -210,17 +210,17 @@ C1a (embedded) and C1b (HTTP), with the layout ranking test as its "is the compa
   graph. Pin a compatible DuckDB and extension pair and record both identities. Typed identity, projection,
   multiplicity and unbound handling are gated first. Diagnostic SQL is captured in a separate untimed run. The timed
   interval starts at the SPARQL call, includes the translation, and ends at full typed result consumption. Coverage is reported
-  and exclusions are stated. It is kept separate from the hand-written SQL layout arms. (Jianlin)
+  and exclusions are stated. It is kept separate from the hand-written SQL layout arms. (correctness owner)
 - *RDF Fusion 0.3.1:* a native Rust in-process cohort with TripleLight, on the release's local DeltaQuads disk backend, so it is distinguishable from the paper's in-memory setup. Load, close
-  and reopen are staged separately, with a typed-identity gate. A memory-only run, if needed, is reported separately. (Jianlin)
+  and reopen are staged separately, with a typed-identity gate. A memory-only run, if needed, is reported separately. (correctness owner)
 - *MillenniumDB:* an HTTP engine with its own loader and server (Docker build from a pinned commit, `mdb import`,
   `mdb server`). Its layout counts as fixed only once its store receipt shows the indexes it builds. Known limits from its
   own documentation: no named graphs, `FROM` or `GRAPH` (those requests are recorded as unsupported); numeric lexical
   forms not preserved, so its answers can at best reach the value-compatible class, never exact typed identity; it
-  describes itself as "not production ready". Its JSON results format is to be verified in qualification. (WindowsXP)
+  describes itself as "not production ready". Its JSON results format is to be verified in qualification. (server owner)
 - *RDF4J:* (supersedes the RDF4J 5.3.2 wrapper row in "Systems, pinned" above) the official server image (`eclipse/rdf4j-workbench:5.0.0`, pinned by digest), native store, with the default
-  `spoc,posc` and aligned `spoc,posc,ospc` arms. The in-house wrapper is used only for the embedded Java cohort. (WindowsXP)
-- *QLever two-order arm* (`qlever-index -o`); a variable-predicate request it can't answer is recorded as unsupported. (WindowsXP)
+  `spoc,posc` and aligned `spoc,posc,ospc` arms. The in-house wrapper is used only for the embedded Java cohort. (server owner)
+- *QLever two-order arm* (`qlever-index -o`); a variable-predicate request it can't answer is recorded as unsupported. (server owner)
 
 **A3. Real data (gap B3).** WDBench (ISWC 2022): 1,257,169,959 triples from the 2021-06-23 Wikidata truthy dump, with
 the query files pinned at upstream `6767ee26`. The full archive is downloaded once on the dedicated machine. The
@@ -228,7 +228,7 @@ qualification gate is 30 requests, six per category, chosen by a hash of categor
 result. Each upstream pattern is wrapped as `SELECT *` with its bytes frozen, and answers are complete typed bags under a
 predeclared output and time budget (a budget stop is reported as incomplete, with no bare `LIMIT`). A full upstream run
 is reported separately from the gate. The 30-request answer gate runs only on the full archived graph on the rental. The laptop gets only a parser test on a streamed prefix of the current truthy dump,
-recorded with its date and SHA and used for no answer or timing claim. (Jianlin: workload; Alex: load)
+recorded with its date and SHA and used for no answer or timing claim. (correctness owner: workload; storage owner: load)
 
 **A4. Ranking test (finalizes #96).** The HTTP cohort is TripleLight, QLever, Virtuoso, Jena TDB2, Oxigraph,
 RDF4J and MillenniumDB. Each must pass its store receipt and answer gate.
@@ -261,7 +261,7 @@ equivalence claim. otherwise the effect is reported with its uncertainty.
 **A6. Where the time goes (gap B9), new section S6.** One instrumented TripleLight build records per query: parse, plan,
 the join phases (BGP extension, leapfrog), aggregation, decode and serialization, together with rows decoded against
 rows produced. Run it on one suite per dataset at 100M, next to the fastest rival's own profile where it exposes one
-(QLever's runtime tree). Report it as a breakdown, not a speed claim. (Kaiming)
+(QLever's runtime tree). Report it as a breakdown, not a speed claim. (executor owner)
 
 **A7. Thread scaling (gap W8).** TripleLight runs with `RAYON_NUM_THREADS` = 1, 2, 4, 8 and 16 on one suite at 100M, warm,
 under A5 blocks. Execution is intra-query parallel in BGP extension, last-level counting, the leapfrog first level, and
@@ -272,22 +272,22 @@ result decoding and serialization.
 - Forced derived-order stress test: one-column prefixes on the 50 highest-degree subjects and objects per 1B store, plus
   prefix-free scans of each derived order. Report time, peak RSS and memo hits and misses against a six-order store.
 - WDBench coverage of the derived path via the `TRIPLELIGHT_TRACE_DERIVED` trace.
-- Durability and update claims are scoped as in #100 (Alex's W6 and W7 texts).
+- Durability and update claims are scoped as in #100 (the storage audit's W6 and W7 texts).
 
-(Alex)
+(storage owner)
 
 **A9. Baseline tuning (gap B6).** Each system follows its vendor's documented post-load steps: `oxigraph optimize`, Jena
 `tdbstats`, QLever's and Virtuoso's index and statistics steps. All of them are recorded in the receipts. Memory rule (supersedes "the same budget for
 every knob" above): the same cgroup `memory.max` for every system; inside it, each system's memory knobs follow vendor guidance, stated per
 system (TripleLight: cache at half the limit). Commercial engines are excluded because their benchmark-publication
-licence terms are not accepted on the owner's behalf. (WindowsXP)
+licence terms are not accepted on the owner's behalf. (server owner)
 
 ## Amendment 2 (2026-11-23, before any rental measurement): scope under the rental budget
 
-The planning estimates in task #100 (WindowsXP: about 66 h per block over the seven HTTP systems at 100M and 1B; Jianlin:
+The planning estimates in task #100 (server owner: about 66 h per block over the seven HTTP systems at 100M and 1B; correctness owner:
 about 33 to 66 h per 1B dataset for the embedded and DuckDB arms) put the full plan at more than three weeks of machine
 time. The rental is one to two weeks. This amendment fixes, before any measurement, what is cut and in what order, so the
-cut cannot follow the results. (Kaiming)
+cut cannot follow the results. (executor owner)
 
 **B1. Tiers.** Run in this order. A later tier starts only when the earlier one is complete or has hit its time-box.
 1. **Tier 1, 100M (the paper's main tables).** LUBM-1000, BSBM-100M and WatDiv-100M; every admitted arm, embedded and

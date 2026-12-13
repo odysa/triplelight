@@ -10,7 +10,7 @@ DATA=${DATA:?set DATA; on the test laptop it was <workspace>/rdfdb/bench/tools}
 SHA=9770ceb3; W=/tmp/abba91
 log() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$OUT/progress.log"; }
 mkdir /tmp/rdf-bench.lock || { log "lock held, abort"; exit 3; }
-echo "Alex-Chi #91 LUBM-1000 ABBA" > /tmp/rdf-bench.lock/owner
+echo "#91 LUBM-1000 ABBA" > /tmp/rdf-bench.lock/owner
 trap 'rm -rf /tmp/rdf-bench.lock; [ -n "${SAMPLER:-}" ] && kill $SAMPLER 2>/dev/null' EXIT
 rm -rf $W; mkdir -p $W; git -C $REPO worktree prune
 git -C $REPO worktree add -q --detach $W/tree $SHA || exit 4

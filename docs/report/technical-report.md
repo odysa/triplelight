@@ -36,6 +36,8 @@ CI requires the W3C SPARQL 1.1 query suite to stay at 323 passing tests ([floor]
 
 ## 2. What is measured
 
+A later [same-host development comparison](../benchmarks-development.md) reports warm full-response measurements on GCP; it is separate from the historical results in this report and is not a final paper result.
+
 All numbers are in [benchmarks.md](../benchmarks.md) and [evaluation.md](evaluation.md), with method and raw data.
 Systems are always compared in the same session on the same host, and server and in-process numbers are never
 mixed.

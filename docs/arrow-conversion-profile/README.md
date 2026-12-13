@@ -82,11 +82,11 @@ and the qualification manifest were re-verified before and after the run.
 
 ## Process and evidence
 
-Plan reviewed by Alex Chi and Jianlin Su (v0–v3). Qualification v1 failed on a gate field path (data correct);
+Plan reviewed by the storage and correctness owners (v0–v3). Qualification v1 failed on a gate field path (data correct);
 v2 was superseded after review found the two totals ended at different points (the control reader was dropped
 inside its total, the profiled reader after it) and three missing locality checks; qualification v3 passed 6/6 with
 92/92 offline gate controls. Registration v1 was never run; registration v2 (`bc6ebc65…`) was approved by both and
-bound to its Raft message; 10/10 phases passed. Jianlin Su independently audited the saved packet (all 167 packet
+bound to its Raft message; 10/10 phases passed. The correctness owner independently audited the saved packet (all 167 packet
 hashes, 67 qualification files, ten phase records, 35 observation summaries, five locality records and every summary
 value); the audit used saved receipts, not live containers or a rehash of the large store. Its note, script and
 recomputed values are in [independent-audit/](independent-audit/README.md); `audit.py` reproduces `AUDIT.json` on

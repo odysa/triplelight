@@ -107,6 +107,8 @@ curl -s http://127.0.0.1:7878/sparql --data-urlencode 'query=SELECT * WHERE { ?s
 
 ## Performance
 
+A [same-host development comparison](docs/benchmarks-development.md) reports warm, full-response measurements against QLever on GCP at 12 and 28 GiB. These are development measurements, not final paper results.
+
 - [Benchmark overview](docs/benchmark-overview.md) gives the embedded Python, Node.js, and JVM results and the HTTP charts.
 - [Benchmark methodology and full results](docs/benchmarks.md) links the query sets, answer checks, timings, and raw evidence.
 - [Embedded-store inventory](docs/embedded-store-inventory.md) tracks which engines and storage modes have been evaluated.

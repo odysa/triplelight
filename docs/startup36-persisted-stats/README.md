@@ -58,9 +58,9 @@ measurements.
 
 ## Process and history
 
-- Design, supervisor, probe, launcher and qualification were reviewed by Alex Chi and Jianlin Su before
-  registration; Jianlin independently audited the completed attempt (653 packet hashes, all 45 answer, condition
-  and resource gates, 15 q010 order checks, all 15 metric rows recomputed). His audit note and script are in the
+- Design, supervisor, probe, launcher and qualification were reviewed by the storage and correctness owners before
+  registration; the correctness owner independently audited the completed attempt (653 packet hashes, all 45 answer, condition
+  and resource gates, 15 q010 order checks, all 15 metric rows recomputed). The audit note and script are in the
   packet under `independent-audit/`; it reviewed saved receipts, not live Docker state or a rehash of the original
   multi-GB stores.
 - Registration v1 (`33fc9ae9…`) was never bound: the binding check expected a space after the author handle, the
