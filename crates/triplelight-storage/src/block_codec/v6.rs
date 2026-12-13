@@ -634,6 +634,28 @@ mod tests {
 
     fn rng(seed: &mut u64) -> u64 { *seed ^= *seed << 13; *seed ^= *seed >> 7; *seed ^= *seed << 17; *seed }
 
+    /// #236: `unpack_column` (the width-specialised loop plus its bounded tail) reads, for every width 0..=64, every
+    /// start row and length, exactly what a bit-at-a-time reader reads, also when the column ends the buffer (the
+    /// last 8-byte windows would run past it) and when it starts mid-buffer at an odd byte.
+    #[test]
+    fn unpack_column_matches_a_bit_reader_at_every_width_start_and_tail() {
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        for w in 0..=64usize {
+            for (at, n) in [(0usize, 1usize), (0, 9), (3, 37), (5, 256)] {
+                let mut bytes: Vec<u8> = (0..at).map(|_| rng(&mut seed) as u8).collect();
+                bytes.extend((0..(n * w).div_ceil(8)).map(|_| rng(&mut seed) as u8));
+                let want = |i: usize| -> u64 {
+                    (0..w).fold(0u64, |v, b| { let bit = i * w + b; v | (((bytes[at + bit / 8] >> (bit % 8)) & 1) as u64) << b })
+                };
+                for from in [0, 1, n / 2, n - 1] {
+                    let mut out = vec![u64::MAX; n - from];
+                    unpack_column(&bytes, at, w as u8, from, &mut out);
+                    for (k, &got) in out.iter().enumerate() { assert_eq!(got, want(from + k), "width {w} at {at} n {n} row {}", from + k) }
+                }
+            }
+        }
+    }
+
     /// Sorted unique rows shaped like real orders: `runs` distinct first values (spo-like when few), second and third
     /// columns drawn from `spread`, some with the high tag bits of literals so rotation is exercised.
     fn block<const N: usize>(seed: &mut u64, len: usize, runs: u64, spread: u64) -> Vec<[TermId; N]> {

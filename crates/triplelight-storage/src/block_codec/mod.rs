@@ -292,6 +292,30 @@ mod tests {
             0b10, 0b10, // packed columns 0 and 1 (two 1-bit values each); column 2 has width 0
         ]);
     }
+    /// #236: decode unpacks each column with a loop specialised per width, through 8-byte windows that end at the
+    /// block (the last rows fall back to a bounded read). Every column width 0..=64, at block sizes that put the last
+    /// value on and off byte and window boundaries, decodes to exactly the encoded rows.
+    #[test]
+    fn every_column_width_round_trips_through_the_specialised_unpack() {
+        let mut rng = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = || { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; rng };
+        for w in 0..=64u32 {
+            let top = if w == 0 { 0 } else { u64::MAX >> (64 - w) };
+            for count in [1usize, 2, 7, 8, 9, 63, 64, 65, 255, 256] {
+                // Column 1 spans exactly `w` bits above its base (the first row holds the base, the second the
+                // maximum); column 2 likewise, unless the encoder rotates its tag bits; column 0 climbs by small
+                // steps, so its width stays narrow and its sum cannot overflow.
+                let mut first = 1u64;
+                let rows: Vec<[TermId; 3]> = (0..count).map(|i| {
+                    first += next() & 7;
+                    let v = |r: u64| match i { 0 => 0, 1 => top, _ => r & top };
+                    [TermId(first), TermId(v(next())), TermId(1 + v(next()).min(u64::MAX - 1))]
+                }).collect();
+                let data = encode(&rows, true).unwrap();
+                assert_eq!(decode::<3>(&data, count, true).unwrap(), rows, "width {w} count {count}");
+            }
+        }
+    }
     fn first_base<const N: usize>(rows: &[[TermId; N]]) -> [u8; 8] { rows[0][0].0.to_le_bytes() }
     #[test]
     fn extremes_and_zero_width_round_trip() {
