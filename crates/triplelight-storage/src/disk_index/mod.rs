@@ -779,6 +779,14 @@ impl SharedBlockBudget {
             if m.used() <= m.floor() { continue }
             m.clock_step();
         }
+        // This base's files are at their floors and the process limit is still short: the room can only come from
+        // other caches (another base held across a swap, #228). Asked explicitly; `insert` skips the block if not.
+        if self.used.load(Ordering::Relaxed) + need <= self.capacity { self.memory.make_cache_room(need as usize); }
+    }
+    /// Whether `need` more bytes fit the process limit now (the cache budget may still overshoot by a block; the
+    /// process limit may not). Before `seal` everything fits, as for `fits`.
+    fn fits_process(&self, need: u64) -> bool {
+        self.sealed.get().is_none() || self.memory.total() + need as usize <= self.memory.limit()
     }
     /// Whether `need` more bytes fit now. Before `seal` everything fits (no room-making while the base opens).
     fn fits(&self, need: u64) -> bool {
@@ -953,6 +961,20 @@ impl<const N: usize> BlockCache<N> {
             }
         }
         let evicted = local && self.evict_local(&mut cache, bytes);
+        if let Some((budget, _)) = &self.shared && !budget.fits_process(bytes) {
+            // Room-making could not bring the process within its limit: serve this read uncached rather than charge
+            // past the limit. Retry once with the room taken globally (other caches included), outside the lock.
+            drop(cache);
+            budget.make_room(bytes);
+            if !budget.fits_process(bytes) { return Ok(rows) }
+            cache = self.shard(id).write().map_err(|_| poisoned())?;
+            if let Some(entry) = cache.entries.get(&id) {
+                entry.referenced.store(true, Ordering::Relaxed);
+                if let Some(cached) = &entry.rows { return Ok(Arc::clone(cached)) }
+                return Ok(rows);
+            }
+            if cache.generation != generation { return Ok(rows) }
+        }
         let entry = match encoded {
             Some(e) if d_on_miss => Entry { rows: Some(Arc::clone(&rows)), encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(true) },
             Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
@@ -979,6 +1001,8 @@ impl<const N: usize> BlockCache<N> {
         let mut cache = self.shard(id).write().map_err(|_| poisoned())?;
         let Some(entry) = cache.entries.get_mut(&id) else { return Ok(()) };
         if entry.rows.is_some() { return Ok(()) }
+        // The D tier never charges past the process limit: the rows are only returned, the entry stays E.
+        if !budget.fits_process(Self::BLOCK_BYTES) { return Ok(()) }
         entry.rows = Some(Arc::clone(rows));
         entry.charged += Self::BLOCK_BYTES;
         cache.decoded.push_back(id);

@@ -238,6 +238,18 @@ impl MemoryManager {
         Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
     }
 
+    /// For a cache that made what room it could within its own entries and still cannot fit `need` more bytes in the
+    /// limit: asks every registered cache (other bases' included, each skipping what a reader pins) for the shortfall,
+    /// but only when they can cover all of it above the floor, so nothing is evicted for a block that would not fit
+    /// anyway. Returns whether `need` fits now; when it does not, the caller must not admit the block.
+    pub fn make_cache_room(&self, need: usize) -> bool {
+        let shortfall = (self.total() + need).saturating_sub(self.limit);
+        if shortfall == 0 { return true }
+        if shortfall > self.reclaimable() { return false }
+        self.evict(shortfall);
+        self.total() + need <= self.limit
+    }
+
     /// What `evict` could free now: the caches' bytes above the floor (only the registered caches' under
     /// `Policy::IndexRecallOff`), nothing under a fixed cache.
     fn reclaimable(&self) -> usize {
