@@ -579,14 +579,24 @@ impl DiskSnapshot {
     /// already holds resident, exceed its limit: a store that cannot fit its own directories fails cleanly at open
     /// instead of being killed later (#192, the 480 MiB startup run).
     fn hold_directories(mut self) -> io::Result<Self> {
+        // First, before the directories and any cache: the I/O headroom a read the limit refuses otherwise falls back
+        // to (one slot per thread that can read), shared with the other bases on this budget.
+        let readers = crate::disk_index::reading_threads();
+        let headroom = self.memory.read_headroom(readers, crate::disk_index::READ_SLOT_BYTES).map_err(|need| io::Error::new(
+            io::ErrorKind::OutOfMemory,
+            format!("the I/O headroom ({readers} reading threads x {} bytes) does not fit the memory budget of {} bytes ({need:?}): open refused",
+                crate::disk_index::READ_SLOT_BYTES, self.memory.limit()),
+        ))?;
+        self.block_budget.0.use_headroom(std::sync::Arc::clone(&headroom));
         let (index, dictionary) = self.directory_bytes();
         let held = index + dictionary;
         // Check and hold are not one atomic step: two opens racing can both pass. Opens are rare (start, compaction).
         let already = self.memory.used(crate::memory_manager::Pool::Resident);
-        if already.saturating_add(held) > self.memory.limit() {
+        if already.saturating_add(held).saturating_add(headroom.bytes()) > self.memory.limit() {
             return Err(io::Error::new(io::ErrorKind::OutOfMemory, format!(
                 "store directories need {held} bytes (index {index}, dictionary {dictionary}) beside {already} already \
-                 resident, over the memory budget of {} bytes: open refused",
+                 resident and the {} byte I/O headroom, over the memory budget of {} bytes: open refused",
+                headroom.bytes(),
                 self.memory.limit()
             )));
         }

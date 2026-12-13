@@ -609,6 +609,11 @@ where
 /// search forward from it, a binary search of the whole directory. Process-wide and reset by whoever takes them, so a
 /// per-request reading is exact only when one request runs at a time (as the cache counters); logging only.
 static PROBE_SEARCHES: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+thread_local! {
+    /// Set by a miss read within the I/O headroom: the block it returned must not be memoized or kept by a cursor
+    /// hint, so this thread holds at most one such block (its slot). Read and cleared by the callers that keep blocks.
+    static TRANSIENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 const PROBE_SAME_BLOCK: usize = 0;
 const PROBE_GALLOP: usize = 1;
 const PROBE_FULL: usize = 2;
@@ -671,6 +676,8 @@ pub(crate) struct SharedBlockBudget {
     memory: Arc<crate::memory_manager::MemoryManager>,
     /// The dictionary, which borrows what these files leave unused; asked to repay before each insert.
     lender: OnceLock<std::sync::Weak<dyn Lender>>,
+    /// The I/O headroom of the bases sharing the memory manager: a miss the limit refuses reads within it.
+    headroom: OnceLock<Arc<crate::memory_manager::ReadHeadroom>>,
 }
 /// A cache outside the budget (the dictionary) that may borrow the index files' unused bytes, and repays them when
 /// an index file needs them: `repay` frees up to what `need` more bytes require, and returns what it freed.
@@ -716,6 +723,7 @@ impl SharedBlockBudget {
             decoded_cap: capacity / 100 * decoded_share_percent(),
             memory,
             lender: OnceLock::new(),
+            headroom: OnceLock::new(),
         });
         if budget.memory.policy().index_recalled() {
             let evictable: Arc<dyn crate::memory_manager::Evictable> = budget.clone();
@@ -725,6 +733,10 @@ impl SharedBlockBudget {
     }
     /// Sets the cache that borrows these files' unused bytes (once; later calls are ignored).
     pub(crate) fn lend_to(&self, lender: std::sync::Weak<dyn Lender>) { let _ = self.lender.set(lender); }
+    /// Reads through the I/O headroom so far and their bytes (`(0, 0)` without one), for receipts.
+    pub(crate) fn headroom_uses(&self) -> (usize, usize) { self.headroom.get().map_or((0, 0), |h| h.uses()) }
+    /// Sets the I/O headroom misses fall back to (once; later calls are ignored).
+    pub(crate) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { let _ = self.headroom.set(headroom); }
     /// Has the borrower give back what `need` more bytes require, before an insert.
     fn recall(&self, need: u64) {
         if let Some(lender) = self.lender.get().and_then(std::sync::Weak::upgrade) { lender.repay(need); }
@@ -816,6 +828,13 @@ impl crate::memory_manager::Evictable for SharedBlockBudget {
 }
 /// Shards per index cache.
 const CACHE_SHARDS: usize = 16;
+/// One reading thread's slot of the I/O headroom: the widest index block's bytes read and decoded at once.
+pub(crate) const READ_SLOT_BYTES: usize = 2 * (BLOCK_ROWS * row_bytes(4)) as usize;
+/// Threads that can read a block at once: the Rayon workers, as many request threads as cores, the response writer
+/// and the spill/merge reader.
+pub(crate) fn reading_threads() -> usize {
+    rayon::current_num_threads() + std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get) + 2
+}
 /// In a full shared budget, a file above its floor takes room through the global hand on one miss in this many and
 /// from its own shard on the rest (#144: the global hand on every miss cost BI's churn queries 4-7%).
 const GLOBAL_EVERY: u64 = 8;
@@ -1349,7 +1368,9 @@ where
             return Ok(block);
         }
         let bytes = prefetched.filter(|(read_epoch, _)| *read_epoch == epoch).map(|(_, bytes)| bytes);
+        TRANSIENT.with(|t| t.set(false));
         let block = self.block_shared_ref(id, bytes)?;
+        if TRANSIENT.with(|t| t.get()) { return Ok(block) }
         memo.with(|m| {
             let mut m = m.borrow_mut();
             let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); MEMO_SLOTS - 1 });
@@ -1395,29 +1416,36 @@ where
     ) -> io::Result<Arc<Vec<[TermId; N]>>> {
         // In a shared budget the read buffer is held in the process limit for the whole read: a reservation that a
         // kept block turns into its cache charge. Refused, this file first gives back its own cold blocks (explicitly,
-        // below its floor if need be) and asks again; still refused, the block is read uncached under a forced hold,
-        // which the memory receipt counts, and never cached.
+        // below its floor if need be) and asks again; still refused, the block is read within this thread's slot of
+        // the I/O headroom the base charged at open, and is never cached or kept by a cursor (`TRANSIENT`).
         use crate::memory_manager::Pool;
         let need = BlockCache::<N>::BLOCK_BYTES as usize;
-        let hold = match &self.cache.shared {
-            Some((budget, _)) if budget.sealed.get().is_some() => match budget.memory.reserve(Pool::Pipeline, need) {
-                Ok(h) => Ok(h),
+        let mut hold = None;
+        let mut headroom = None;
+        if let Some((budget, _)) = &self.cache.shared && budget.sealed.get().is_some() {
+            match budget.memory.reserve(Pool::Pipeline, need) {
+                Ok(h) => hold = Some(h),
                 Err(_) => {
                     self.cache.evict_own(need as u64);
-                    budget.memory.reserve(Pool::Pipeline, need).map_err(|_| budget.memory.force_reserve(Pool::Pipeline, need))
+                    match budget.memory.reserve(Pool::Pipeline, need) {
+                        Ok(h) => hold = Some(h),
+                        Err(need_spill) => headroom = Some(budget.headroom.get().ok_or_else(|| io::Error::new(ErrorKind::OutOfMemory,
+                            format!("index block read refused by the memory limit ({need_spill:?}) and the base has no I/O headroom")))?),
+                    }
                 }
-            }.map(Some),
-            _ => Ok(None),
-        };
+            }
+        }
         let (rows, encoded) = timed_read(READ_INDEX, || {
-            self.read_block_parts(id, self.cache.encoded, prefetched)
+            self.read_block_parts(id, self.cache.encoded && headroom.is_none(), prefetched)
         })?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
-        match hold {
-            Ok(hold) => self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity, hold),
-            Err(_forced) => Ok(Arc::new(rows)),
+        if let Some(headroom) = headroom {
+            headroom.record(need);
+            TRANSIENT.with(|t| t.set(true));
+            return Ok(Arc::new(rows));
         }
+        self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity, hold)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
@@ -1521,12 +1549,17 @@ where
             blocks.partition_point(|m| before(&m.last))
         };
         if block == blocks.len() { return Ok(None) }
-        let rows = match &hint.rows {
-            Some((id, rows)) if *id == block => rows.clone(),
-            _ => self.block_ref(block as u64)?,
+        let (rows, transient) = match &hint.rows {
+            Some((id, rows)) if *id == block => (rows.clone(), false),
+            _ => {
+                TRANSIENT.with(|t| t.set(false));
+                let rows = self.block_ref(block as u64)?;
+                (rows, TRANSIENT.with(|t| t.replace(false)))
+            }
         };
         hint.block = block;
-        if hint.keep { hint.rows = Some((block, rows.clone())) }
+        // A block read within the I/O headroom is not kept: the cursor keeps only its position (`block`).
+        if hint.keep { hint.rows = if transient { None } else { Some((block, rows.clone())) } }
         Ok(Some((block, rows)))
     }
     pub fn range(&self, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> { self.range_from(&mut Hint::default(), prefix) }

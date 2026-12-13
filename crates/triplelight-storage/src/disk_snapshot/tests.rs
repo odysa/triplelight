@@ -1528,10 +1528,29 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
         let held = memory.total();
         let new = DiskSnapshot::open_in(&dir.join("new"), "MANIFEST", std::sync::Arc::clone(&memory), budget).unwrap();
         touch(&new, resolve, &mut || peak = peak.max(memory.total()));
+        // Multi-cursor seeks across many blocks with the pool full (q9-shaped: three cursors on one thread): no hang,
+        // within the limit, a block read within the I/O headroom never kept by a cursor.
+        {
+            use crate::model::TermId;
+            use triplelight_core::storage::Probe;
+            let rows: Vec<[TermId; 3]> = new.scan(Perm::Spo, &[]).flat_map(|b| {
+                let b = b.unwrap();
+                (0..b.len()).map(|i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]).collect::<Vec<_>>()
+            }).collect();
+            let (mut spo, mut pso, mut osp) = (new.probe(Perm::Spo), new.probe(Perm::Pso), new.probe(Perm::Osp));
+            for r in rows.iter().step_by(7) {
+                assert!(spo.count(&[r[0]]).unwrap() >= 1);
+                assert!(pso.count(&[r[1], r[0]]).unwrap() >= 1);
+                assert!(osp.count(&[r[2]]).unwrap() >= 1);
+                peak = peak.max(memory.total());
+            }
+        }
         let total = memory.total();
         eprintln!("#228 resolve={resolve} above={above}: limit {limit}, old base settled {held}, peak {peak}, final {total} (old index {}, new index {})",
             old.block_budget.0.used(), new.block_budget.0.used());
         assert!(peak <= limit && held <= limit && total <= limit, "resolve={resolve} above={above}: peak {peak}, old base {held}, final {total} of limit {limit}");
+        let headroom = new.block_budget.0.headroom_uses();
+        eprintln!("#228 resolve={resolve} above={above}: I/O headroom uses {headroom:?}");
         drop((old, new));
         assert_eq!(memory.used(Pool::Cache), 0);
     }

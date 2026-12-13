@@ -90,6 +90,31 @@ impl Policy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NeedSpill { pub requested: usize, pub available: usize }
 
+/// `MemoryManager::read_headroom`: reading threads' buffers held inside the limit for the life of the bases sharing
+/// it, so a block read the cap refuses otherwise (cache full of pinned or floor bytes) is read within it.
+#[derive(Debug)]
+pub struct ReadHeadroom {
+    slots: usize,
+    slot_bytes: usize,
+    uses: AtomicUsize,
+    use_bytes: AtomicUsize,
+    _hold: Reservation,
+}
+impl ReadHeadroom {
+    /// The bytes held for it.
+    pub fn bytes(&self) -> usize { self.slots * self.slot_bytes }
+    /// One thread's buffer.
+    pub fn slot_bytes(&self) -> usize { self.slot_bytes }
+    /// Counts one read through the headroom of `bytes` (at most `slot_bytes`).
+    pub fn record(&self, bytes: usize) {
+        debug_assert!(bytes <= self.slot_bytes, "a read through the headroom fits one slot");
+        self.uses.fetch_add(1, Ordering::Relaxed);
+        self.use_bytes.fetch_add(bytes, Ordering::Relaxed);
+    }
+    /// Reads through the headroom so far, and their bytes.
+    pub fn uses(&self) -> (usize, usize) { (self.uses.load(Ordering::Relaxed), self.use_bytes.load(Ordering::Relaxed)) }
+}
+
 /// A consumer that can give memory back under pressure (the caches). `release` frees at least as much as it can up to
 /// `target` bytes and returns what it freed; it must not call back into the manager while holding its own locks in a
 /// way that could reserve.
@@ -112,8 +137,8 @@ pub struct MemoryManager {
     fixed_cache: Option<usize>,
     /// Resident bytes `hold_resident` counted past the limit (or the fixed share) because nothing could be evicted.
     forced: AtomicUsize,
-    /// Transient read bytes `force_reserve` counted past the limit (uncached index blocks read after a refusal).
-    forced_reads: AtomicUsize,
+    /// The I/O headroom the open bases share (`read_headroom`), while any of them holds it.
+    headroom: Mutex<Weak<ReadHeadroom>>,
 }
 
 /// Bytes held from one pool; released on drop. `Send`, so a worker can grow a reservation the query thread created.
@@ -130,7 +155,7 @@ impl MemoryManager {
     pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
-            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), forced_reads: AtomicUsize::new(0),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), headroom: Mutex::new(Weak::new()),
         })
     }
     pub fn policy(&self) -> Policy { self.policy }
@@ -139,8 +164,6 @@ impl MemoryManager {
     /// Resident bytes held past the limit (under `Policy::Fixed`, past the other pools' share) so far, by
     /// `hold_resident`: a receipt shows when the split was forced.
     pub fn forced_resident(&self) -> usize { self.forced.load(Ordering::Acquire) }
-    /// Bytes `force_reserve` has counted past the limit so far (0 when every read got its reservation).
-    pub fn forced_reads(&self) -> usize { self.forced_reads.load(Ordering::Acquire) }
     pub fn limit(&self) -> usize { self.limit }
     pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
     pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
@@ -197,17 +220,19 @@ impl MemoryManager {
         Reservation { mm: Arc::clone(self), pool: Pool::Resident, bytes }
     }
 
-    /// Counts `bytes` for `pool` even past the limit, evicting nothing, and records what passed it in `forced_reads`: for a
-    /// transient buffer a read cannot do without once room-making failed (an uncached index block). The receipt's
-    /// forced count shows every such byte; nothing that holds bytes long uses this.
-    pub fn force_reserve(self: &Arc<Self>, pool: Pool, bytes: usize) -> Reservation {
-        debug_assert!(pool != Pool::Cache, "caches use charge_cache");
-        if !self.claim(pool, bytes) {
-            self.used[slot(pool)].fetch_add(bytes, Ordering::AcqRel);
-            let total = self.total.fetch_add(bytes, Ordering::AcqRel) + bytes;
-            self.forced_reads.fetch_add(total.saturating_sub(self.limit).min(bytes), Ordering::AcqRel);
-        }
-        Reservation { mm: Arc::clone(self), pool, bytes }
+    /// The I/O headroom for reads the cap refuses otherwise: `slots` buffers of `slot_bytes`, one per thread that can
+    /// read, charged inside the limit (`Pool::Pipeline`) when the first base opens, before its directories, caches or
+    /// any operator, and shared by every later base on this manager (a larger request replaces it for later opens).
+    /// A thread holds at most one block read through it at a time (such a block is never cached or kept by a
+    /// cursor), so the headroom is never passed and nobody waits for it. Refused when the limit cannot hold it.
+    pub fn read_headroom(self: &Arc<Self>, slots: usize, slot_bytes: usize) -> Result<Arc<ReadHeadroom>, NeedSpill> {
+        let mut current = self.headroom.lock().unwrap();
+        if let Some(h) = current.upgrade() && h.slots >= slots && h.slot_bytes >= slot_bytes { return Ok(h) }
+        let hold = self.reserve(Pool::Pipeline, slots * slot_bytes)?;
+        eprintln!("memory: I/O headroom {} bytes ({slots} reading threads x {slot_bytes} bytes), inside the limit of {}", slots * slot_bytes, self.limit);
+        let h = Arc::new(ReadHeadroom { slots, slot_bytes, uses: AtomicUsize::new(0), use_bytes: AtomicUsize::new(0), _hold: hold });
+        *current = Arc::downgrade(&h);
+        Ok(h)
     }
 
     /// Reserves `bytes` only if they are free now: never evicts a cache entry. For speculative work (L3b read-ahead)
