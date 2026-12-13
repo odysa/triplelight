@@ -313,6 +313,11 @@ pub use triplelight_core::memory as memory_manager;
 /// reader), which sizes the I/O headroom a base charges at open. Set once at startup by the server from its own
 /// thread counts; an embedder that never sets it reads on one thread.
 pub fn set_reading_threads(threads: usize) { READING_THREADS.store(threads.max(1), std::sync::atomic::Ordering::Relaxed) }
+/// `set_reading_threads` for a server with `request_threads` request threads: the effective Rayon pool's workers
+/// (whatever it was configured to), those request threads, the response writer and the spill reader.
+pub fn set_reading_threads_for_server(request_threads: usize) {
+    set_reading_threads(rayon::current_num_threads() + request_threads + 2)
+}
 static READING_THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 pub(crate) fn reading_threads() -> usize { READING_THREADS.load(std::sync::atomic::Ordering::Relaxed) }
 pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {

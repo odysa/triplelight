@@ -506,7 +506,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
     // Every thread that can read a block at once sizes the I/O headroom each base charges inside the memory limit:
     // the Rayon workers, the request threads, the response writer and the spill reader.
-    triplelight::storage::set_reading_threads(2 * workers + 2); // the Rayon pool sizes itself to the cores as well
+    triplelight::storage::set_reading_threads_for_server(workers);
     let ablations = ablations(args);
     let timeout = query_timeout(args);
     let memory = query_memory(args);
