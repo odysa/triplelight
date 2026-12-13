@@ -89,6 +89,12 @@ thread_local! {
     static TEST_FOLD_MORSEL: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Test hook: how many times a join step scanned a constant's whole range to build a table (`extend_hash`).
+    static FULL_RANGE_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Rows per fold morsel (`FOLD_MORSEL`, or the test hook's size).
 fn fold_morsel() -> usize {
     #[cfg(test)]
@@ -209,8 +215,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { self.snap.count(perm, prefix).unwrap_or_else(|e| storage_failure(e)) }
     /// The rows a join step's access-path choice is made for: the whole step's input (`density_rows`, set by a fold
-    /// for every morsel of a step) when it is larger than `n`, the rows at hand. A fold's morsels then take the path the
-    /// whole input would take, so no choice depends on where a morsel boundary falls (#175).
+    /// for every morsel of a step) when it is larger than `n`, the rows at hand. Only for paths whose per-call cost
+    /// shrinks with the morsel (the merge density check, the sorted probe). Paths that scan the constant's whole range
+    /// on every call (member set, hash, sort-merge) keep the morsel's own rows: in a fold they run once per morsel, so
+    /// comparing one range scan against the whole input would scan it ceil(N / morsel) times (#175).
     fn plan_rows(&self, n: usize) -> usize {
         if !self.whole_plan { return n }
         n.max(self.density_rows.load(std::sync::atomic::Ordering::Relaxed))
@@ -342,8 +350,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 if let Some(b) = self.budget && (out.len() as u64 * 8) > b.available() {
                     super::limits::over_budget(super::OverBudget { requested: out.len() as u64 * 8, available: b.available() })
                 }
+                let before = (out.len() / self.w).max(1);
                 post(&mut out, &bound, &after, true);
-                if !out.is_empty() { self.fold_steps(pats, rest, &out, &after, false, false, Some(total), &mut *post, &mut *fold) }
+                // The step's whole output after its filters, estimated from this morsel's survival.
+                let total = (total as u128 * (out.len() / self.w) as u128 / before as u128) as usize;
+                if !out.is_empty() { self.fold_steps(pats, rest, &out, &after, false, false, Some(total.max(out.len() / self.w)), &mut *post, &mut *fold) }
             });
             if streamed { return }
         }
@@ -595,7 +606,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if w == 0 { return None }
         let n = rows.len() / w;
         // Cheap exits first: the full check below needs a scan of every row and an index count.
-        let np = self.plan_rows(n) as u64;
+        let np = n as u64;
         if !sort_merge_applies(self.reorder_ok(), np, PROBE_ROWS * np) { return None }
         let first = rows.get(..w)?;
         let (cpos, kpos, fpos) = sort_merge_shape(pat, |v| first[v] != UNBOUND)?;
@@ -617,7 +628,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn extend_member_set(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 { return None }
-        let n_rows = self.plan_rows(rows.len() / w);
+        let n_rows = rows.len() / w;
         if n_rows < 1024 { return None }
         let vars: Vec<(usize, usize)> = pat.iter().enumerate().filter_map(|(i, s)| match s { Slot::Var(v) => Some((i, *v)), _ => None }).collect();
         let [(pos, v)] = vars.as_slice() else { return None };
@@ -649,8 +660,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn extend_hash(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 { return None }
-        let n_here = rows.len() / w;
-        let n_rows = self.plan_rows(n_here);
+        let n_rows = rows.len() / w;
         if n_rows < 1024 { return None }
         let first = &rows[..w];
         let (mut cpos, mut kpos, mut fpos) = (None, None, None);
@@ -676,8 +686,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let semi = !whole && self.reorder_ok() && total <= PROBE_ROWS * n_rows as u64 && total <= u64::from(u32::MAX);
         if !whole && !semi { return None }
         let keys: Option<crate::id_hash::FastSet<TermId>> = semi.then(|| rows.chunks_exact(w).map(|r| r[kv]).collect());
-        let mut vals: Vec<TermId> = Vec::with_capacity(if semi { n_here } else { total as usize });
+        let mut vals: Vec<TermId> = Vec::with_capacity(if semi { n_rows } else { total as usize });
         let mut index: crate::id_hash::IdMap<(u32, u32)> = crate::id_hash::IdMap::default();
+        #[cfg(test)]
+        FULL_RANGE_BUILDS.with(|c| c.set(c.get() + 1));
         for b in self.snap.scan(perm, &[c]) {
             let b = b.unwrap_or_else(|e| storage_failure(e));
             for i in 0..b.len() {
@@ -1434,6 +1446,31 @@ pub(crate) mod sorted_probe_tests {
             }
             TEST_FOLD_MORSEL.with(|m| m.set(None));
         }
+    }
+
+    /// A fold over many morsels never builds a constant's whole-range table once per morsel because of the whole
+    /// input's size: the hash path decides from the morsel's own rows (#175). Here the second pattern's
+    /// constant range (30,000) is under twice the whole input (2 x 20,000) but over twice a morsel (2 x 4,096): the
+    /// old whole-input rule built the table in each of the 5 morsels; the morsel rule probes instead.
+    #[test]
+    fn fold_never_rebuilds_a_whole_range_table_per_morsel() {
+        let mut t: Vec<[u64; 3]> = Vec::new();
+        for r in 0..20_000u64 { t.push([1_000_000 + r, 10, 100 + r % 37]) }
+        for x in 0..30_000u64 { t.push([1_000_000 + x, 13, 5_000_000 + x]) }
+        let snap = Triples::new(&t);
+        let c = |id| Slot::Const(Some(TermId(id)));
+        let pats = vec![[Slot::Var(0), c(10), Slot::Var(1)], [Slot::Var(0), c(13), Slot::Var(2)]];
+        let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false,
+                        density_rows: Default::default(), whole_plan: true, interrupt: None, budget: None };
+        let unit = vec![UNBOUND; 3];
+        let want = bgp.eval_order(&pats, &[0, 1], unit.clone(), &mut |_, _| {}, None);
+        TEST_FOLD_MORSEL.with(|m| m.set(Some(4096)));
+        FULL_RANGE_BUILDS.with(|b| b.set(0));
+        let mut got = Vec::new();
+        bgp.eval_order_fold_filtered(&pats, &[0, 1], unit, false, true, &mut |_, _, _, _| {}, &mut |rows: &[TermId]| got.extend_from_slice(rows));
+        TEST_FOLD_MORSEL.with(|m| m.set(None));
+        assert_eq!(got, want);
+        assert_eq!(FULL_RANGE_BUILDS.with(|b| b.get()), 0, "a whole-range table was built per morsel");
     }
 
     #[test]
