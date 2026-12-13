@@ -100,6 +100,7 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
         return Err(invalid("invalid column bit width"));
     }
     let mut rows = vec![[TermId(0); N]; count];
+    let mut deltas = [0u64; 256];
     let mut cursor = header_len(N);
     for col in 0..N {
         let width = widths[col] as usize;
@@ -108,30 +109,24 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
             .checked_add(len)
             .filter(|&v| v <= data.len())
             .ok_or_else(|| invalid("truncated compressed column"))?;
-        let slice = &data[cursor..end];
-        let (mut acc, mut bits, mut at) = (0u128, 0usize, 0usize);
-        let mask = (1u128 << width) - 1; // width <= 64, checked above
-        let mut last = base[col];
-        for row in &mut rows {
-            while bits < width {
-                acc |= (slice[at] as u128) << bits;
-                bits += 8;
-                at += 1;
-            }
-            let delta = (acc & mask) as u64;
-            acc >>= width;
-            bits -= width;
-            let value = if col == 0 {
-                last.checked_add(delta)
-            } else {
-                base[col].checked_add(delta)
-            }
-            .ok_or_else(|| invalid("compressed ID overflow"))?;
-            row[col] = TermId(value);
-            last = value;
-        }
-        if acc != 0 {
+        // #236: the column unpacked by one width-specialised loop (`v6::unpack_column`), then the base added; the
+        // overflow check is one maximum per column instead of a checked add per value.
+        let vals = &mut deltas[..count];
+        v6::unpack_column(data, cursor, width as u8, 0, vals);
+        let used = count * width;
+        if !used.is_multiple_of(8) && data[cursor + used / 8] >> (used % 8) != 0 {
             return Err(invalid("nonzero compressed padding"));
+        }
+        if col == 0 {
+            let mut last = base[0];
+            for (row, &d) in rows.iter_mut().zip(vals.iter()) {
+                last = last.checked_add(d).ok_or_else(|| invalid("compressed ID overflow"))?;
+                row[0] = TermId(last);
+            }
+        } else {
+            let b = base[col];
+            if vals.iter().fold(0, |m, &v| m.max(v)) > u64::MAX - b { return Err(invalid("compressed ID overflow")) }
+            for (row, &d) in rows.iter_mut().zip(vals.iter()) { row[col] = TermId(b + d) }
         }
         // Undo the tag rotation in a separate pass, so the unpacking loop stays branch-free for every column.
         if rotated[col] {
@@ -143,6 +138,34 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
         return Err(invalid("compressed block trailing bytes"));
     }
     Ok(rows)
+}
+
+/// The bit-at-a-time column loop `decode` used before #236, for the decode microbenchmark's A/B only (no checks).
+#[cfg(feature = "bench")]
+pub(crate) fn decode_bytewise<const N: usize>(data: &[u8], count: usize) -> Vec<[TermId; N]> {
+    let base: [u64; N] = std::array::from_fn(|i| u64::from_le_bytes(data[i * 8..i * 8 + 8].try_into().unwrap()));
+    let flags: [u8; N] = std::array::from_fn(|i| data[N * 8 + i]);
+    let mut rows = vec![[TermId(0); N]; count];
+    let mut cursor = header_len(N);
+    for col in 0..N {
+        let width = (flags[col] & !ROTATED) as usize;
+        let slice = &data[cursor..cursor + (count * width).div_ceil(8)];
+        let (mut acc, mut bits, mut at) = (0u128, 0usize, 0usize);
+        let mask = (1u128 << width) - 1;
+        let mut last = base[col];
+        for row in &mut rows {
+            while bits < width { acc |= (slice[at] as u128) << bits; bits += 8; at += 1 }
+            let delta = (acc & mask) as u64;
+            acc >>= width;
+            bits -= width;
+            let value = if col == 0 { last.checked_add(delta) } else { base[col].checked_add(delta) }.unwrap();
+            row[col] = TermId(value);
+            last = value;
+        }
+        if flags[col] & ROTATED != 0 { for row in &mut rows { row[col] = TermId(row[col].0.rotate_right(TAG_BITS)) } }
+        cursor += slice.len();
+    }
+    rows
 }
 
 /// CRC-32C (Castagnoli), the per-block checksum of `RDFIDX05`/`RDFQIX03` index files: 0.2-1.2 ns per row in

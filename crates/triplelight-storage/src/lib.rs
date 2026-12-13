@@ -266,7 +266,26 @@ pub mod bench_v6 {
         pub fn decode(&self) -> Vec<[TermId; 3]> { self.layout.view(&self.bytes).decode().expect("bench block decodes") }
         /// The first row `>= key` (the product's `View::lower_bound`).
         pub fn lower_bound(&self, key: &[TermId]) -> usize { self.layout.view(&self.bytes).lower_bound(key) }
+        /// Rows `from..to` read in place (the product's `View::rows_into`, column-at-a-time since #236).
+        pub fn rows_into(&self, from: usize, to: usize, out: &mut Vec<[TermId; 3]>) { self.layout.view(&self.bytes).rows_into(from, to, out) }
+        /// The row-at-a-time path `rows_into` replaced (#236 A/B).
+        pub fn rows_into_rowwise(&self, from: usize, to: usize, out: &mut Vec<[TermId; 3]>) {
+            match self.layout.view(&self.bytes) { v6::View::Packed(p) => p.rows_into_rowwise(from, to, out), v @ v6::View::Delta(_) => v.rows_into(from, to, out) }
+        }
+        /// Column `c` of rows `from..to` as IDs (#236 `column_into`); a delta block reads row by row.
+        pub fn column_into(&self, c: usize, from: usize, to: usize, out: &mut [u64]) {
+            match self.layout.view(&self.bytes) {
+                v6::View::Packed(p) => p.column_into(c, from..to, out),
+                v6::View::Delta(d) => for (o, i) in out.iter_mut().zip(from..to) { *o = d.row(i)[c] },
+            }
+        }
     }
+    /// The default (`RDFIDX05`) block of `rows`, as the writer encodes it (#236 A/B).
+    pub fn legacy_encode(rows: &[[TermId; 3]]) -> Vec<u8> { crate::block_codec::encode(rows, true).expect("bench rows encode") }
+    /// The product's checked decode of a default block (#236: width-specialised unpack).
+    pub fn legacy_decode(bytes: &[u8], rows: usize) -> Vec<[TermId; 3]> { crate::block_codec::decode(bytes, rows, true).expect("bench block decodes") }
+    /// The bit-at-a-time loop the decode used before #236 (A/B only).
+    pub fn legacy_decode_bytewise(bytes: &[u8], rows: usize) -> Vec<[TermId; 3]> { crate::block_codec::decode_bytewise(bytes, rows) }
     /// Every layout of `rows` (sorted, unique, 1-256 rows), tag-rotated as the writer does: `[FOR, runs, dictionary]`.
     pub fn encode_each(rows: &[[TermId; 3]]) -> [Option<Block>; 3] {
         v6::encode_each(rows, true).expect("bench rows encode").map(|b| b.map(|bytes| {

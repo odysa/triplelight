@@ -24,6 +24,7 @@
 //! Tag rotation (`ROTATED`) is as in today's codec: a column whose kinds mix is stored rotated when that is narrower.
 use crate::model::TermId;
 use std::io::{self, ErrorKind};
+use std::ops::Range;
 
 pub(crate) const TAG_FOR: u8 = 0;
 pub(crate) const TAG_RUNS: u8 = 1;
@@ -70,8 +71,46 @@ impl Col {
     }
     #[inline(always)]
     fn get(&self, bytes: &[u8], i: usize) -> u64 { unrot(self.base.wrapping_add(self.raw(bytes, i)), self.rotated) }
+    /// The packed values (without the base) of rows `from..from + out.len()`, column-at-a-time (#236): one loop per
+    /// width, so the shift and mask are constants and no row branches. Rows whose 8-byte window would run past the
+    /// block, and widths over 57 (a value can then straddle nine bytes), read through `raw`.
+    fn unpack_into(&self, bytes: &[u8], from: usize, out: &mut [u64]) {
+        let w = self.width as usize;
+        if w == 0 { out.fill(0); return }
+        let at = self.at as usize;
+        // Row r's window starts at byte at + r*w/8 and needs 8 bytes: r <= ((len - at - 8 + 1) * 8 - 1) / w.
+        let fast = match bytes.len().checked_sub(at + 8) {
+            Some(room) if w <= 57 => (((room + 1) * 8 - 1) / w + 1).saturating_sub(from).min(out.len()),
+            _ => 0,
+        };
+        unpack_fast(w, &bytes[at..], from, &mut out[..fast]);
+        for (k, o) in out.iter_mut().enumerate().skip(fast) { *o = self.raw(bytes, from + k) }
+    }
     /// Places the column at `*at` (for `values` values) and advances `*at` past it.
     fn place(&mut self, at: &mut usize, values: usize) { self.at = *at as u32; *at += self.packed_len(values) }
+}
+
+/// The `width`-bit values of rows `from..from + out.len()` of a column packed from byte `at` of `bytes` (#236): the
+/// legacy codec's decode shares `Col::unpack_into`.
+pub(super) fn unpack_column(bytes: &[u8], at: usize, width: u8, from: usize, out: &mut [u64]) {
+    Col { base: 0, at: at as u32, width, rotated: false }.unpack_into(bytes, from, out)
+}
+
+/// `w`-bit values of rows `from..from + out.len()` from `src` (the column's first byte), every 8-byte window in
+/// bounds (`Col::unpack_into` checks that), dispatched to a loop compiled for that width.
+fn unpack_fast(w: usize, src: &[u8], from: usize, out: &mut [u64]) {
+    #[inline(always)]
+    fn by<const W: usize>(src: &[u8], from: usize, out: &mut [u64]) {
+        let mask = u64::MAX >> (64 - W);
+        for (k, o) in out.iter_mut().enumerate() {
+            let bit = (from + k) * W;
+            let word = u64::from_le_bytes(src[bit / 8..bit / 8 + 8].try_into().unwrap());
+            *o = (word >> (bit % 8)) & mask;
+        }
+    }
+    macro_rules! widths { ($($n:literal)*) => { match w { $($n => by::<$n>(src, from, out),)* _ => debug_assert!(out.is_empty()) } } }
+    widths!(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+        40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57)
 }
 
 /// Column 0 as a run table: run values, run starts (base 0) and the run count.
@@ -274,23 +313,71 @@ impl<const N: usize> PackedView<'_, N> {
         let base = out.len();
         out.resize(base + (to - from), [TermId(0); N]);
         let dst = &mut out[base..];
+        let mut buf = [0u64; MAX_ROWS];
+        let col = &mut buf[..to - from];
+        for c in 0..N {
+            self.column_into(c, from..to, col);
+            for (r, &v) in dst.iter_mut().zip(col.iter()) { r[c] = TermId(v) }
+        }
+    }
+
+    /// The row-at-a-time `rows_into` this replaced (#236), kept for the decode microbenchmark's A/B only.
+    #[cfg(feature = "bench")]
+    pub(crate) fn rows_into_rowwise(&self, from: usize, to: usize, out: &mut Vec<[TermId; N]>) {
+        let base = out.len();
+        out.resize(base + (to - from), [TermId(0); N]);
+        let dst = &mut out[base..];
         match &self.runs {
             None => for (k, r) in dst.iter_mut().enumerate() { r[0] = TermId(self.other(0, from + k)) },
-            Some(runs) => {
-                // The run holding row `from`, then forward run by run.
-                let (mut lo, mut hi) = (0usize, runs.n as usize);
-                while hi - lo > 1 { let m = (lo + hi) / 2; if self.run_start(runs, m) <= from { lo = m } else { hi = m } }
-                let (mut j, mut i) = (lo, from);
-                while i < to {
-                    let end = self.run_start(runs, j + 1).min(to);
-                    let v = TermId(runs.vals.get(self.bytes, j));
-                    for r in &mut dst[i - from..end - from] { r[0] = v }
-                    i = end;
-                    j += 1;
-                }
-            }
+            Some(_) => for (k, r) in dst.iter_mut().enumerate() { r[0] = self.row(from + k)[0] },
         }
         for c in 1..N { for (k, r) in dst.iter_mut().enumerate() { r[c] = TermId(self.other(c, from + k)) } }
+    }
+
+    /// Column `c` of rows `rows` as final IDs into `out` (`out.len() == rows.len()`), column-at-a-time from the
+    /// encoded bytes (#236): run table and per-block dictionary expanded, base added, rotation undone, one
+    /// width-specialised unpack per packed column and no per-row branch on the layout. Reads only (the block was
+    /// fully checked when it was cached).
+    pub(crate) fn column_into(&self, c: usize, rows: Range<usize>, out: &mut [u64]) {
+        debug_assert!(c < N && rows.end <= self.rows && out.len() == rows.len());
+        let from = rows.start;
+        if c == 0 && let Some(runs) = &self.runs {
+            // The run holding row `from`, then forward run by run.
+            let (mut lo, mut hi) = (0usize, runs.n as usize);
+            while hi - lo > 1 { let m = (lo + hi) / 2; if self.run_start(runs, m) <= from { lo = m } else { hi = m } }
+            let (mut j, mut i) = (lo, from);
+            while i < rows.end {
+                let end = self.run_start(runs, j + 1).min(rows.end);
+                out[i - from..end - from].fill(runs.vals.get(self.bytes, j));
+                i = end;
+                j += 1;
+            }
+            return
+        }
+        if let Some(d) = &self.dict && c <= 2 {
+            // Column 1 is one table lookup per row and column 2 one add per row, both tables unpacked once.
+            let n = d.n as usize;
+            let mut idx = [0u64; MAX_ROWS];
+            let idx = &mut idx[..out.len()];
+            self.cols[1].unpack_into(self.bytes, from, idx);
+            let mut table = [0u64; MAX_ROWS];
+            if c == 1 {
+                d.vals.unpack_into(self.bytes, 0, &mut table[..n]);
+                for (o, &k) in out.iter_mut().zip(idx.iter()) { *o = d.vals.base.wrapping_add(table[k as usize & (MAX_ROWS - 1)]) }
+            } else {
+                d.bases.unpack_into(self.bytes, 0, &mut table[..n]);
+                let off = self.cols[2];
+                off.unpack_into(self.bytes, from, out);
+                let b0 = d.bases.base;
+                for (o, &k) in out.iter_mut().zip(idx.iter()) { *o = b0.wrapping_add(table[k as usize & (MAX_ROWS - 1)]).wrapping_add(*o) }
+                if off.rotated { for o in out.iter_mut() { *o = o.rotate_right(TAG_BITS) } }
+            }
+            return
+        }
+        let col = self.cols[c];
+        col.unpack_into(self.bytes, from, out);
+        for o in out.iter_mut() { *o = col.base.wrapping_add(*o) }
+        if col.rotated { for o in out.iter_mut() { *o = o.rotate_right(TAG_BITS) } }
     }
 
     /// Row `i`.
@@ -591,6 +678,16 @@ mod tests {
             view.rows_into(from, to, &mut got);
             assert_eq!(&got[1..], &rows[from..to], "{from}..{to}");
         }
+        // Column-at-a-time (#236): every column of every slice equals that column of the rows.
+        if let View::Packed(p) = &view {
+            for c in 0..N {
+                for (from, to) in [(0, rows.len()), (rows.len() / 3, rows.len()), (rows.len() - 1, rows.len()), (1.min(rows.len()), (rows.len() * 2 / 3).max(1))] {
+                    let mut got = vec![7u64; to - from];
+                    p.column_into(c, from..to, &mut got);
+                    assert!(got.iter().zip(&rows[from..to]).all(|(g, r)| *g == r[c].0), "column {c} rows {from}..{to}");
+                }
+            }
+        }
         bytes[0]
     }
 
@@ -600,7 +697,8 @@ mod tests {
     fn blocks_round_trip_and_seek_like_partition_point() {
         let mut seed = 0x9e37_79b9_7f4a_7c15;
         let mut tags = [0usize; 4];
-        for (len, runs, spread) in [(256, 3, 50_000), (256, 40, 1 << 40), (256, 256, 300), (1, 1, 10), (37, 5, 9), (200, 1, 1 << 20)] {
+        // (256, 256, 1 << 62): columns wider than 57 bits, which `unpack_into` reads through `raw`.
+        for (len, runs, spread) in [(256, 3, 50_000), (256, 40, 1 << 40), (256, 256, 300), (1, 1, 10), (37, 5, 9), (200, 1, 1 << 20), (256, 256, 1 << 62)] {
             tags[check::<3>(&block::<3>(&mut seed, len, runs, spread)) as usize] += 1;
             tags[check::<4>(&block::<4>(&mut seed, len, runs, spread)) as usize] += 1;
         }
