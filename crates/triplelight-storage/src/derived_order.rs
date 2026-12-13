@@ -931,17 +931,22 @@ mod group_cache_tests {
         drop(read);
         let mut cursor = group_batches(memo.group(Perm::Sop, TermId(7)).expect("cached"), None);
         let first = cursor.next().unwrap().unwrap();
-        // Room for 4 groups' worth of operator bytes needs both groups back; only the unread one can go.
-        let operator = mm.reserve(Pool::Operator, 4 * bytes(10_000));
+        // 3.5 groups' worth of operator bytes needs both groups back (the floor, a tenth of the limit, leaves 1.6 groups
+        // reclaimable, so the request is coverable and eviction runs); only the unread one can go, so it still fails.
+        let want = 7 * bytes(10_000) / 2;
+        let operator = mm.reserve(Pool::Operator, want);
         assert!(operator.is_err(), "the group being read was not taken");
         assert!(memo.group(Perm::Sop, TermId(8)).is_none(), "the unread group was taken back");
         assert_eq!(mm.used(Pool::Cache), bytes(10_000), "the group being read stays charged");
+        assert!(mm.total() <= mm.limit(), "within the limit: {} of {}", mm.total(), mm.limit());
         let mut seen = first.len();
         for b in cursor.by_ref() { let b = b.unwrap(); assert_eq!(b.cols[1][0], TermId(seen as u64)); seen += b.len() }
         assert_eq!(seen, 10_000, "the drained group was whole");
         drop(cursor);
-        assert!(mm.reserve(Pool::Operator, 4 * bytes(10_000)).is_ok(), "once read, the group can go too");
+        let operator = mm.reserve(Pool::Operator, want);
+        assert!(operator.is_ok(), "once read, the group can go too");
         assert_eq!(mm.used(Pool::Cache), 0);
+        assert!(mm.total() <= mm.limit(), "within the limit: {} of {}", mm.total(), mm.limit());
     }
 
     /// The per-row and per-value reservation constants cover what the structures they reserve for really request
