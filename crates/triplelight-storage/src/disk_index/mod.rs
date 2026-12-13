@@ -524,13 +524,20 @@ pub struct Encoded<const N: usize> {
 pub enum BlockRef<const N: usize> {
     Rows(Arc<Vec<[TermId; N]>>),
     Encoded(Arc<Encoded<N>>),
+    /// A block read within this thread's index slot of the I/O headroom (the limit refused a reservation): the rows
+    /// with the slot's lease, which frees when the last holder drops them. Never cached, memoized or kept by a hint.
+    Leased(Arc<Leased<N>>),
 }
+/// `BlockRef::Leased`'s rows and lease.
+#[doc(hidden)]
+pub struct Leased<const N: usize> { rows: Vec<[TermId; N]>, _lease: SlotLease }
 impl<const N: usize> BlockRef<N> {
     /// The first row `>= key` (`> key` when `upper`), as a block-relative position: `partition_point` on decoded
     /// rows, a binary search on the encoded bytes otherwise (rows are unique, so at most one equals `key`).
     fn bound(&self, key: &[TermId; N], upper: bool) -> usize {
         match self {
             BlockRef::Rows(r) => r.partition_point(|x| x < key || (upper && x == key)),
+            BlockRef::Leased(l) => l.rows.partition_point(|x| x < key || (upper && x == key)),
             BlockRef::Encoded(e) => {
                 let view = e.layout.view(&e.bytes);
                 let at = view.lower_bound(&key[..]);
@@ -542,12 +549,17 @@ impl<const N: usize> BlockRef<N> {
     fn row(&self, i: usize) -> Option<[TermId; N]> {
         match self {
             BlockRef::Rows(r) => r.get(i).copied(),
+            BlockRef::Leased(l) => l.rows.get(i).copied(),
             BlockRef::Encoded(e) => (i < e.layout.rows()).then(|| e.layout.view(&e.bytes).row(i)),
         }
     }
     /// All rows, decoding an E block.
     fn rows(&self) -> io::Result<Arc<Vec<[TermId; N]>>> {
-        match self { BlockRef::Rows(r) => Ok(Arc::clone(r)), BlockRef::Encoded(e) => Ok(Arc::new(timed_read(READ_INDEX, || e.decode())?)) }
+        match self {
+            BlockRef::Rows(r) => Ok(Arc::clone(r)),
+            BlockRef::Encoded(e) => Ok(Arc::new(timed_read(READ_INDEX, || e.decode())?)),
+            BlockRef::Leased(_) => Err(io::Error::other("a block read within the I/O headroom is not handed out as shared rows")),
+        }
     }
 }
 impl<const N: usize> Encoded<N> {
@@ -734,8 +746,10 @@ impl SharedBlockBudget {
     /// Sets the cache that borrows these files' unused bytes (once; later calls are ignored).
     pub(crate) fn lend_to(&self, lender: std::sync::Weak<dyn Lender>) { let _ = self.lender.set(lender); }
     /// The I/O headroom's bytes (0 without one), for receipts.
+    #[cfg(test)]
     pub(crate) fn headroom_bytes(&self) -> usize { self.headroom.get().map_or(0, |h| h.bytes()) }
     /// Reads through the I/O headroom so far and their bytes (`(0, 0)` without one), for receipts.
+    #[cfg(test)]
     pub(crate) fn headroom_uses(&self) -> (usize, usize) { self.headroom.get().map_or((0, 0), |h| h.uses()) }
     /// Sets the I/O headroom misses fall back to (once; later calls are ignored).
     pub(crate) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { let _ = self.headroom.set(headroom); }
@@ -830,24 +844,35 @@ impl crate::memory_manager::Evictable for SharedBlockBudget {
 }
 /// Shards per index cache.
 const CACHE_SHARDS: usize = 16;
-/// One reading thread's slot of the I/O headroom: the widest index block's bytes read and decoded at once.
+/// One reading thread's index slot of the I/O headroom: the widest index block's bytes read and decoded at once.
 pub(crate) const READ_SLOT_BYTES: usize = 2 * (BLOCK_ROWS * row_bytes(4)) as usize;
+/// A class of read that has its own slot per thread: an index block, a dictionary block. One of each can be live on a
+/// thread at once (a dictionary block held while the same thread takes an index miss), never two of one class.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum SlotClass { Index = 0, Dictionary = 1 }
 thread_local! {
-    /// Whether this thread's I/O headroom slot holds a block now (`SlotLease`): one at a time, so a nested read that
-    /// would need a second slot is refused instead of sharing it.
-    static SLOT_BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether this thread's slot of each class holds a block now (`SlotLease`). Shared through an `Arc`, so a lease
+    /// dropped on another thread (rows handed to a worker) clears its owner's flag, never the dropping thread's.
+    static SLOT_BUSY: [Arc<AtomicBool>; 2] = [Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false))];
 }
-/// This thread's I/O headroom slot, held while a block read within it is live; the slot frees when the lease drops.
-/// Its payload limit leaves room for the thread's zstd context, which the slot also holds.
-pub(crate) struct SlotLease { bytes: usize, payload: usize }
+/// This thread's I/O headroom slot of one class, held while a block read within it is live; the slot frees when the
+/// lease drops. Leases travel with the bytes they cover (`Held`, `BlockRef::Leased`).
+#[derive(Debug)]
+pub(crate) struct SlotLease { bytes: usize, payload: usize, busy: Arc<AtomicBool> }
 impl SlotLease {
-    /// Takes this thread's slot for `bytes`, counting a headroom use; refused if the slot is in use or too small.
-    pub(crate) fn take(headroom: &crate::memory_manager::ReadHeadroom, bytes: usize) -> Result<Self, String> {
-        let payload = headroom.slot_bytes().saturating_sub(crate::term_block_codec::decompressor_bytes());
-        if bytes > payload { return Err(format!("{bytes} bytes pass the I/O headroom slot's {payload}")) }
-        if SLOT_BUSY.with(|b| b.replace(true)) { return Err("this thread's I/O headroom slot is in use".into()) }
+    /// Takes this thread's slot of `class` for `bytes`, counting a headroom use. Refused if the slot is in use (a
+    /// second read of the same class nested in a live one, which the pressure tests show no query path makes) or
+    /// too small.
+    pub(crate) fn take(headroom: &crate::memory_manager::ReadHeadroom, class: SlotClass, bytes: usize) -> Result<Self, String> {
+        let payload = headroom.class_bytes(class as usize);
+        if bytes > payload { return Err(format!("{bytes} bytes pass the {class:?} I/O headroom slot's {payload}")) }
+        let busy = SLOT_BUSY.with(|b| Arc::clone(&b[class as usize]));
+        if busy.swap(true, Ordering::AcqRel) {
+            SLOT_REFUSALS.fetch_add(1, Ordering::Relaxed);
+            return Err(format!("this thread's {class:?} I/O headroom slot is in use"));
+        }
         headroom.record(bytes);
-        Ok(SlotLease { bytes, payload })
+        Ok(SlotLease { bytes, payload, busy })
     }
     /// Grows the lease within the slot's payload.
     pub(crate) fn grow(&mut self, more: usize) -> Result<(), String> {
@@ -857,13 +882,12 @@ impl SlotLease {
     }
 }
 impl Drop for SlotLease {
-    fn drop(&mut self) { SLOT_BUSY.with(|b| b.set(false)) }
+    fn drop(&mut self) { self.busy.store(false, Ordering::Release) }
 }
-/// Threads that can read a block at once: the Rayon workers, as many request threads as cores, the response writer
-/// and the spill/merge reader.
-pub(crate) fn reading_threads() -> usize {
-    rayon::current_num_threads() + std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get) + 2
-}
+/// Slot takes refused because the thread's slot of that class was in use: 0 in every query test (the guard's case).
+pub(crate) static SLOT_REFUSALS: AtomicU64 = AtomicU64::new(0);
+/// Threads that can read a block at once, as the process configured them (`crate::set_reading_threads`).
+pub(crate) fn reading_threads() -> usize { crate::reading_threads() }
 /// In a full shared budget, a file above its floor takes room through the global hand on one miss in this many and
 /// from its own shard on the rest (#144: the global hand on every miss cost BI's churn queries 4-7%).
 const GLOBAL_EVERY: u64 = 8;
@@ -1369,6 +1393,8 @@ where
     fn block(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         match self.block_ref(id)? {
             BlockRef::Rows(rows) => Ok(rows),
+            // Read within the headroom slot: verified by the read; its rows are not handed out as shared rows.
+            BlockRef::Leased(_) => Ok(Arc::new(Vec::new())),
             encoded => {
                 let rows = encoded.rows()?;
                 let epoch = self.epoch.load(Ordering::Acquire);
@@ -1426,7 +1452,7 @@ where
                 self.cache.promote(id, &rows)?;
                 Ok(BlockRef::Rows(rows))
             }
-            Err(generation) => Ok(BlockRef::Rows(self.block_miss(id, generation, prefetched)?)),
+            Err(generation) => self.block_miss(id, generation, prefetched),
         }
     }
     #[cfg(test)]
@@ -1441,13 +1467,16 @@ where
             }
             Err(generation) => generation,
         };
-        self.block_miss(id, generation, None)
+        match self.block_miss(id, generation, None)? {
+            BlockRef::Rows(rows) => Ok(rows),
+            _ => Err(io::Error::other("a block read within the I/O headroom is not handed out as shared rows")),
+        }
     }
     /// A miss: read, verify and decode without holding the lock. Concurrent misses on one block may each read and
     /// decode it (first insert wins), so decoded blocks can transiently exceed the nominal cache budget.
     fn block_miss(
         &self, id: u64, generation: u64, prefetched: Option<&[u8]>,
-    ) -> io::Result<Arc<Vec<[TermId; N]>>> {
+    ) -> io::Result<BlockRef<N>> {
         // In a shared budget the read buffer is held in the process limit for the whole read: a reservation that a
         // kept block turns into its cache charge. Refused, this file first gives back its own cold blocks (explicitly,
         // below its floor if need be) and asks again; still refused, the block is read within this thread's slot of
@@ -1456,7 +1485,10 @@ where
         let need = BlockCache::<N>::BLOCK_BYTES as usize;
         let mut hold = None;
         let mut headroom = None;
-        if let Some((budget, _)) = &self.cache.shared && budget.sealed.get().is_some() {
+        // Under `Policy::Fixed` the caches keep to their own share, as before: no read reservation from the others'.
+        if let Some((budget, _)) = &self.cache.shared && budget.sealed.get().is_some()
+            && budget.memory.policy() != crate::memory_manager::Policy::Fixed
+        {
             match budget.memory.reserve(Pool::Pipeline, need) {
                 Ok(h) => hold = Some(h),
                 Err(_) => {
@@ -1467,7 +1499,7 @@ where
                             let h = budget.headroom.get().ok_or_else(|| io::Error::new(ErrorKind::OutOfMemory,
                                 format!("index block read refused by the memory limit ({need_spill:?}) and the base has no I/O headroom")))?;
                             // Read and decode within this thread's slot; the lease frees it once the block is decoded.
-                            headroom = Some(SlotLease::take(h, READ_SLOT_BYTES).map_err(|e| io::Error::new(ErrorKind::OutOfMemory,
+                            headroom = Some(SlotLease::take(h, SlotClass::Index, READ_SLOT_BYTES).map_err(|e| io::Error::new(ErrorKind::OutOfMemory,
                                 format!("index block read refused by the memory limit ({need_spill:?}): {e}")))?);
                         }
                     }
@@ -1479,13 +1511,12 @@ where
         })?;
         #[cfg(test)]
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
-        if headroom.is_some() {
-            // The rows leave with the caller, never cached, memoized or kept by a hint (`TRANSIENT`): they are dropped
-            // within the seek that asked for them, before this thread's next read.
+        if let Some(lease) = headroom {
+            // The rows leave with their lease, never cached, memoized or kept by a hint (`TRANSIENT`).
             TRANSIENT.with(|t| t.set(true));
-            return Ok(Arc::new(rows));
+            return Ok(BlockRef::Leased(Arc::new(Leased { rows, _lease: lease })));
         }
-        self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity, hold)
+        self.cache.insert(id, Arc::new(rows), encoded, generation, self.shard_capacity, hold).map(BlockRef::Rows)
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
@@ -1646,6 +1677,7 @@ where
         // promotion (#144: the storage gate's timed runs decoded ~400 E blocks per watdiv query this way).
         match self.block_ref_with(start / BLOCK_ROWS, prefetched)? {
             BlockRef::Rows(rows) => Ok(rows[from..from + count].to_vec()),
+            BlockRef::Leased(l) => Ok(l.rows.get(from..from + count).ok_or_else(|| invalid("index block shorter than its directory"))?.to_vec()),
             BlockRef::Encoded(e) => {
                 if from + count > e.layout.rows() { return Err(invalid("index block shorter than its directory")) }
                 let mut out = Vec::with_capacity(count);

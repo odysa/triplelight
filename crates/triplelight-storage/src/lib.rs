@@ -309,6 +309,12 @@ pub use triplelight_core::memory as memory_manager;
 /// charge it too, so everything in the process shares one limit. Set `process_limit::set_memory_limit_mb` (and, to cap
 /// the caches' share, `set_cache_budget_mb`) before the first open. `TRIPLELIGHT_MEMORY_POLICY` picks the policy
 /// (`memory_manager::Policy`).
+/// Threads that can read a block at once in this process (query workers, request and response threads, the spill
+/// reader), which sizes the I/O headroom a base charges at open. Set once at startup by the server from its own
+/// thread counts; an embedder that never sets it reads on one thread.
+pub fn set_reading_threads(threads: usize) { READING_THREADS.store(threads.max(1), std::sync::atomic::Ordering::Relaxed) }
+static READING_THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+pub(crate) fn reading_threads() -> usize { READING_THREADS.load(std::sync::atomic::Ordering::Relaxed) }
 pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {
     std::sync::Arc::clone(PROCESS_MEMORY.get_or_init(|| {
         let limit = usize::try_from(process_limit::process_limit().bytes).unwrap_or(usize::MAX);

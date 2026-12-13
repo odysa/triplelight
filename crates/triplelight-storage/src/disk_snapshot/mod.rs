@@ -581,19 +581,24 @@ impl DiskSnapshot {
     fn hold_directories(mut self) -> io::Result<Self> {
         // First, before the directories and any cache: the I/O headroom a read the limit refuses otherwise falls back
         // to (one slot per thread that can read), shared with the other bases on this budget.
-        // A slot holds the widest index block read and decoded, or twice the widest dictionary block, beside the
-        // thread's decompression context; a compressed block that unpacks past that reads under a reservation.
+        // Per thread: an index slot (the widest index block read and decoded), a dictionary slot (twice the widest
+        // dictionary block) and the decompression context; a compressed block that unpacks past its slot reads under
+        // a reservation.
         let readers = crate::disk_index::reading_threads();
         let widest_dictionary = match &self.dictionary {
             DictionaryBackend::Unified(u) => u.widest_block(),
             DictionaryBackend::Lazy { by_term, by_id } => by_term.widest_block().max(by_id.widest_block()),
             DictionaryBackend::Legacy { .. } => 0,
         };
-        let slot = crate::disk_index::READ_SLOT_BYTES.max(2 * widest_dictionary) + super::term_block_codec::decompressor_bytes();
-        let headroom = self.memory.read_headroom(readers, slot).map_err(|need| io::Error::new(
+        super::term_block_codec::check_decompressor()?;
+        let classes = [crate::disk_index::READ_SLOT_BYTES, 2 * widest_dictionary];
+        let context = super::term_block_codec::decompressor_bytes();
+        let (index, dictionary) = self.directory_bytes();
+        let headroom = self.memory.read_headroom(readers, classes, context).map_err(|need| io::Error::new(
             io::ErrorKind::OutOfMemory,
-            format!("the I/O headroom ({readers} reading threads x {slot} bytes) does not fit the memory budget of {} bytes ({need:?}): open refused",
-                self.memory.limit()),
+            format!("store directories need {} bytes (index {index}, dictionary {dictionary}) beside the I/O headroom ({readers} reading \
+                     threads x (index {} + dictionary {} + zstd context {context}) bytes), over the memory budget of {} bytes ({need:?}): \
+                     open refused", index + dictionary, classes[0], classes[1], self.memory.limit()),
         ))?;
         self.block_budget.0.use_headroom(std::sync::Arc::clone(&headroom));
         match &self.dictionary {
@@ -601,7 +606,6 @@ impl DiskSnapshot {
             DictionaryBackend::Lazy { by_term, by_id } => { by_term.use_headroom(std::sync::Arc::clone(&headroom)); by_id.use_headroom(std::sync::Arc::clone(&headroom)) }
             DictionaryBackend::Legacy { .. } => {}
         }
-        let (index, dictionary) = self.directory_bytes();
         let held = index + dictionary;
         // Check and hold are not one atomic step: two opens racing can both pass. Opens are rare (start, compaction).
         let already = self.memory.used(crate::memory_manager::Pool::Resident);

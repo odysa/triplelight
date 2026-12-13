@@ -12,10 +12,13 @@ fn open_holds_the_resident_directories_in_the_memory_budget() {
     let dir = std::env::temp_dir().join(format!("rdf-resident-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir(&dir).unwrap();
-    let triples: Vec<Triple> = (0..2000).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 97)))).collect();
+    // Large enough that a limit of 8x the directories also holds the one-reader I/O headroom every open charges.
+    let triples: Vec<Triple> = (0..60_000).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 97)))).collect();
     let src = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
     crate::external_build::from_dataset_keeping(&dir.join("base"), &src, REQUIRED_ORDERS).unwrap();
     let snap = DiskSnapshot::open(dir.join("base")).unwrap();
+    let headroom = snap.block_budget.0.headroom_bytes();
+    assert!(headroom > 0, "an open charges the I/O headroom");
     let (index, dictionary) = snap.directory_bytes();
     assert!(index > 0 && dictionary > 0, "{index} {dictionary}");
     assert!(snap.memory().total() >= index + dictionary, "held: total {} < {}", snap.memory().total(), index + dictionary);
@@ -27,11 +30,12 @@ fn open_holds_the_resident_directories_in_the_memory_budget() {
     // A given manager: a limit of 8x the directories is at the threshold, one byte less crosses it, and the
     // hold is released when the snapshot drops.
     let held = index + dictionary;
+    assert!(held * 7 >= headroom, "the fixture's directories ({held}) dominate the headroom ({headroom})");
     for (limit, over) in [(held * 8, false), (held * 8 - 1, true)] {
         let memory = crate::memory_manager::MemoryManager::new(limit);
         let snap = DiskSnapshot::open_with_memory(dir.join("base"), std::sync::Arc::clone(&memory)).unwrap();
         assert!(std::sync::Arc::ptr_eq(snap.memory(), &memory));
-        assert!(memory.total() >= held, "held: total {} < {held}", memory.total());
+        assert!(memory.total() >= held + headroom, "held: total {} < {held} + {headroom}", memory.total());
         assert_eq!(snap.resident_over_threshold(), over, "limit {limit}");
         drop(snap);
         assert_eq!(memory.total(), 0, "released on drop");
@@ -152,7 +156,9 @@ fn a_shared_manager_returns_to_its_baseline_across_compactions() {
         assert_eq!(memory.used(Pool::Resident), index + dictionary, "generation {generation}");
         assert_eq!(memory.used(Pool::Cache), cache, "generation {generation}: no cache bytes left from dropped bases");
         assert_eq!(memory.used(Pool::Operator), snap.spill_pool.bytes(), "generation {generation}: only the live base's spill pool");
-        assert_eq!(memory.total(), index + dictionary + cache + snap.spill_pool.bytes(), "generation {generation}: nothing else stays charged");
+        let headroom = snap.block_budget.0.headroom_bytes();
+        assert!(headroom > 0 && memory.used(Pool::Pipeline) == headroom, "generation {generation}: only the live base's I/O headroom");
+        assert_eq!(memory.total(), index + dictionary + cache + snap.spill_pool.bytes() + headroom, "generation {generation}: nothing else stays charged");
     }
     drop(live);
     assert_eq!(memory.total(), 0, "nothing stays charged");
@@ -238,6 +244,11 @@ fn a_policy_without_index_recall_spills_instead_of_taking_index_blocks() {
         let budget = SharedBlockBudget::in_memory((20 * block) as u64, Arc::clone(&memory));
         let index = DiskIndex::<3>::open_in_budget(dir.join("f"), 1, &budget, (2 * block) as u64).unwrap();
         budget.seal();
+        // A base installs its I/O headroom at open; this bare budget gets a one-reader one where the other pools have
+        // room (under `Fixed` the caches' share is the whole limit and misses keep to it, as before).
+        if policy == Policy::IndexRecallOff {
+            budget.use_headroom(memory.read_headroom(1, [crate::disk_index::READ_SLOT_BYTES, 0], 0).unwrap());
+        }
         for _ in 0..3 { for i in 0..20 { index.get(i * 256).unwrap(); } }
         let before = memory.used(Pool::Cache);
         assert!(before > 13 * block, "{policy:?}: the scan filled the cache: {} blocks", before / block);
@@ -644,13 +655,13 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     drop(stats);
     assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before, "released with the holds");
     // Over limit/8 of the budget: not read, nothing held, the caller recomputes. The budget must still hold the
-    // base's directories (an open that cannot is refused), so this case needs a payload larger than limit/8 of a
-    // budget the directories fit in: 4 KiB of statistics against 4 KiB (cap 512 bytes).
-    set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Ok(vec![7u8; 4096]))));
+    // base's directories and its I/O headroom (an open that cannot is refused), so this case needs a payload larger
+    // than limit/8 of a budget those fit in: 128 KiB of statistics against 512 KiB (cap 64 KiB).
+    set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Ok(vec![7u8; 128 << 10]))));
     let big = parent.join("big");
     crate::external_build::from_dataset_keeping(&big, &source(), REQUIRED_ORDERS).unwrap();
-    let small = crate::memory_manager::MemoryManager::new(4096);
-    assert!(stats_cap(small.limit()) < 4096);
+    let small = crate::memory_manager::MemoryManager::new(512 << 10);
+    assert!(stats_cap(small.limit()) < 128 << 10);
     let capped = DiskSnapshot::open_with_memory(&big, std::sync::Arc::clone(&small)).unwrap();
     let held = small.used(crate::memory_manager::Pool::Resident);
     assert!(capped.persisted_stats().is_none());

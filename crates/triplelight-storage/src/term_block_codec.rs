@@ -287,22 +287,42 @@ pub(super) fn untag(data: &[u8]) -> io::Result<std::borrow::Cow<'_, [u8]>> {
         Some((&RAW, rest)) => Ok(std::borrow::Cow::Borrowed(rest)),
         Some((&ZSTD, rest)) => {
             let size = unpacked_len(data)?.ok_or_else(|| bad("invalid compressed term block"))?;
-            // One decompression context per thread, allocated once (its bytes are in the thread's I/O headroom slot),
-            // into a buffer of exactly the frame's declared size, which the caller has reserved (`unpacked_len`).
-            DECOMPRESSOR.with(|d| {
+            // Into a buffer of exactly the frame's declared size, which the caller has reserved (`unpacked_len`), with
+            // this thread's static context (`decompressor_bytes`), which cannot allocate past its workspace.
+            let mut out: Vec<u8> = Vec::with_capacity(size);
+            DCTX.with(|d| -> io::Result<()> {
                 let mut d = d.borrow_mut();
-                let d = match &mut *d { Some(d) => d, slot => slot.insert(zstd::bulk::Decompressor::new()?) };
-                let mut out = Vec::with_capacity(size);
-                d.decompress_to_buffer(rest, &mut out).map_err(|_| bad("invalid compressed term block"))?;
-                if out.len() != size { return Err(bad("invalid compressed term block")) }
-                Ok(std::borrow::Cow::Owned(out))
-            })
+                let ctx = match &*d { Some(c) => c.ctx, None => d.insert(StaticDctx::new()?).ctx };
+                use zstd::zstd_safe::zstd_sys::{ZSTD_decompressDCtx, ZSTD_isError};
+                // SAFETY: `ctx` is this thread's live static context; `out` has `size` bytes of capacity and the source
+                // is a valid slice; the length is set only to what zstd reports it wrote, checked against `size`.
+                let written = unsafe { ZSTD_decompressDCtx(ctx, out.as_mut_ptr().cast(), size, rest.as_ptr().cast(), rest.len()) };
+                if unsafe { ZSTD_isError(written) } != 0 || written != size { return Err(bad("invalid compressed term block")) }
+                unsafe { out.set_len(written) };
+                Ok(())
+            })?;
+            Ok(std::borrow::Cow::Owned(out))
         }
         _ => Err(bad("invalid term block codec")),
     }
 }
+/// One thread's zstd decompression context in a fixed workspace (`ZSTD_initStaticDCtx`): single-shot decoding into
+/// the caller's buffer needs no window buffer, and a static context cannot allocate past its workspace, so its memory
+/// is exactly `decompressor_bytes`, a bound known before any decode.
+struct StaticDctx { _workspace: Box<[u64]>, ctx: *mut zstd::zstd_safe::zstd_sys::ZSTD_DCtx }
+impl StaticDctx {
+    fn new() -> io::Result<Self> {
+        let words = decompressor_bytes() / 8;
+        let mut workspace = vec![0u64; words].into_boxed_slice();
+        // SAFETY: the workspace is 8-byte aligned, `words * 8` bytes long, and outlives the context (both live in this
+        // value, dropped together; zstd frees nothing of a static context).
+        let ctx = unsafe { zstd::zstd_safe::zstd_sys::ZSTD_initStaticDCtx(workspace.as_mut_ptr().cast(), words * 8) };
+        if ctx.is_null() { return Err(io::Error::other("zstd static decompression context")) }
+        Ok(StaticDctx { _workspace: workspace, ctx })
+    }
+}
 thread_local! {
-    static DECOMPRESSOR: std::cell::RefCell<Option<zstd::bulk::Decompressor<'static>>> = const { std::cell::RefCell::new(None) };
+    static DCTX: std::cell::RefCell<Option<StaticDctx>> = const { std::cell::RefCell::new(None) };
 }
 /// For an `RDFDID04` block: the bytes `untag` decompresses it into, from the zstd frame header in `data` (no read, no
 /// decompression), so the caller can reserve them first; `None` for a raw block. A frame that does not declare its
@@ -317,19 +337,32 @@ pub(super) fn unpacked_len(data: &[u8]) -> io::Result<Option<usize>> {
         _ => Err(bad("invalid term block codec")),
     }
 }
-/// The heap one thread's decompression context holds once it has decoded a block (`untag`: single-shot, straight
-/// into the output, so no window buffer), measured once per process on a frame of the largest block, for the I/O
-/// headroom slot.
+/// The bytes one thread's static decompression context occupies (`ZSTD_estimateDCtxSize`, rounded to whole words):
+/// fixed for this zstd build, independent of what it decodes (single-shot decoding keeps no window). Checked once per
+/// process (`check_decompressor`) by decoding a mixed 1 MiB frame through a static context of exactly this size.
 pub(super) fn decompressor_bytes() -> usize {
     static BYTES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *BYTES.get_or_init(|| {
-        let sample = vec![b'x'; MAX_BLOCK.min(1 << 20)];
-        let packed = zstd::bulk::compress(&sample, ZSTD_LEVEL).unwrap_or_default();
-        let mut ctx = zstd::zstd_safe::DCtx::create();
-        let mut out2 = Vec::with_capacity(sample.len());
-        let _ = ctx.decompress(&mut out2, &packed);
-        ctx.sizeof()
+        // SAFETY: a pure size query.
+        unsafe { zstd::zstd_safe::zstd_sys::ZSTD_estimateDCtxSize() }.div_ceil(8) * 8
     })
+}
+/// The probe `decompressor_bytes` documents: a static context of that size decodes a mixed frame (the context's
+/// size does not depend on the frame's, so 1 MiB stands for every block). A base refuses to open if it fails.
+pub(super) fn check_decompressor() -> io::Result<()> {
+    static CHECKED: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+    CHECKED.get_or_init(|| {
+        let len = MAX_BLOCK.min(1 << 20);
+        let mut sample: Vec<u8> = (0..len).map(|i| (i as u32).wrapping_mul(2654435761).to_le_bytes()[3]).collect();
+        sample[..len / 2].fill(b'x'); // half compressible, half not
+        let packed = zstd::bulk::compress(&sample, ZSTD_LEVEL).map_err(|e| e.to_string())?;
+        let mut block = vec![ZSTD];
+        block.extend_from_slice(&packed);
+        let out = untag(&block).map_err(|e| e.to_string())?;
+        if out.as_ref() != sample.as_slice() { return Err("zstd static context probe decoded different bytes".into()) }
+        Ok(())
+    }).clone().map_err(io::Error::other)
+}
 }
 
 #[cfg(test)]

@@ -789,26 +789,29 @@ fn io_totals_count_every_pread_without_tracing() {
     std::fs::remove_file(&path).unwrap();
 }
 
-/// #243: one I/O headroom slot per thread: while a block read within it is live, a second read on the same thread is
-/// refused rather than sharing the slot; once the first drops, the slot is free again. The payload limit leaves the
-/// thread's zstd context its room.
+/// #243: one I/O headroom slot per class per thread: while an index block read within it is live, a second index
+/// read on the same thread is refused rather than sharing the slot, while a dictionary read still has its own; once
+/// the first drops, the slot is free again; a lease dropped on another thread frees its owner's slot.
 #[test]
-fn a_thread_holds_one_headroom_slot_at_a_time() {
+fn a_thread_holds_one_headroom_slot_per_class_at_a_time() {
     let memory = crate::memory_manager::MemoryManager::new(64 << 20);
-    let slot = READ_SLOT_BYTES + crate::term_block_codec::decompressor_bytes();
-    let headroom = memory.read_headroom(2, slot).unwrap();
-    assert_eq!(memory.total(), 2 * slot, "charged inside the limit at once");
-    let mut first = SlotLease::take(&headroom, 1024).unwrap();
-    assert!(first.grow(READ_SLOT_BYTES - 1024).is_ok(), "the payload covers the widest index block read and decoded");
-    assert!(first.grow(1).is_err(), "nothing past the payload: the zstd context keeps its room");
-    assert!(SlotLease::take(&headroom, 16).is_err(), "a second read on this thread is refused while the first is live");
-    drop(first);
-    let again = SlotLease::take(&headroom, 16).expect("free once the first dropped");
-    // Another thread has its own slot.
-    let h = std::sync::Arc::clone(&headroom);
-    std::thread::spawn(move || assert!(SlotLease::take(&h, 16).is_ok())).join().unwrap();
-    drop(again);
-    assert_eq!(headroom.uses().0, 3);
+    let context = crate::term_block_codec::decompressor_bytes();
+    let headroom = memory.read_headroom(2, [READ_SLOT_BYTES, 8192], context).unwrap();
+    assert_eq!(memory.total(), 2 * (READ_SLOT_BYTES + 8192 + context), "charged inside the limit at once");
+    let mut index = SlotLease::take(&headroom, SlotClass::Index, 1024).unwrap();
+    assert!(index.grow(READ_SLOT_BYTES - 1024).is_ok(), "the index payload covers the widest index block read and decoded");
+    assert!(index.grow(1).is_err(), "nothing past the payload");
+    let refusals = SLOT_REFUSALS.load(Ordering::Relaxed);
+    assert!(SlotLease::take(&headroom, SlotClass::Index, 16).is_err(), "a second index read on this thread is refused");
+    assert_eq!(SLOT_REFUSALS.load(Ordering::Relaxed), refusals + 1, "and counted");
+    let dictionary = SlotLease::take(&headroom, SlotClass::Dictionary, 8192).expect("the dictionary slot is its own");
+    drop(index);
+    let again = SlotLease::take(&headroom, SlotClass::Index, 16).expect("free once the first dropped");
+    // Dropped on another thread: the owner's slot frees, not that thread's.
+    std::thread::spawn(move || drop(again)).join().unwrap();
+    let after = SlotLease::take(&headroom, SlotClass::Index, 16).expect("the owner's slot was freed by the remote drop");
+    drop((after, dictionary));
+    assert_eq!(headroom.uses().0, 4);
     drop(headroom);
     assert_eq!(memory.total(), 0, "released with the last holder");
 }

@@ -361,12 +361,14 @@ impl DictionaryCache {
     fn hold_read(&self, bytes: usize) -> io::Result<ReadHold> {
         use crate::memory_manager::Pool;
         let Some(headroom) = self.headroom.get() else { return Ok(ReadHold::Unheld) };
+        // Under `Policy::Fixed` the caches keep to their own share, as before.
+        if self.memory.policy() == crate::memory_manager::Policy::Fixed { return Ok(ReadHold::Unheld) }
         if let Ok(r) = self.memory.reserve(Pool::Pipeline, bytes) { return Ok(ReadHold::Reserved(r)) }
         crate::memory_manager::Evictable::release(self, bytes);
         match self.memory.reserve(Pool::Pipeline, bytes) {
             Ok(r) => Ok(ReadHold::Reserved(r)),
             Err(need) => {
-                let lease = super::disk_index::SlotLease::take(headroom, bytes).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory,
+                let lease = super::disk_index::SlotLease::take(headroom, super::disk_index::SlotClass::Dictionary, bytes).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory,
                     format!("dictionary block read of {bytes} bytes refused by the memory limit ({need:?}): {e}")))?;
                 Ok(ReadHold::Slot(lease))
             }
@@ -382,7 +384,7 @@ impl DictionaryCache {
                 if r.try_grow(more).is_ok() { return Ok(()) }
                 let total = r.bytes() + more;
                 let headroom = self.headroom.get().ok_or_else(|| io::Error::new(io::ErrorKind::OutOfMemory, "dictionary block refused by the memory limit"))?;
-                let lease = super::disk_index::SlotLease::take(headroom, total).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory,
+                let lease = super::disk_index::SlotLease::take(headroom, super::disk_index::SlotClass::Dictionary, total).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory,
                     format!("dictionary block of {total} bytes refused by the memory limit: {e}")))?;
                 *hold = ReadHold::Slot(lease); // the reservation drops here, after the slot took the bytes
                 Ok(())

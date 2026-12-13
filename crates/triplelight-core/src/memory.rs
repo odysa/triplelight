@@ -95,19 +95,25 @@ pub struct NeedSpill { pub requested: usize, pub available: usize }
 #[derive(Debug)]
 pub struct ReadHeadroom {
     slots: usize,
-    slot_bytes: usize,
+    /// Each thread's slot per class of read (index, dictionary), payload only.
+    class_bytes: [usize; 2],
+    /// Each thread's decompression context, beside its slots.
+    context: usize,
     uses: AtomicUsize,
     use_bytes: AtomicUsize,
     _hold: Reservation,
 }
 impl ReadHeadroom {
-    /// The bytes held for it.
-    pub fn bytes(&self) -> usize { self.slots * self.slot_bytes }
-    /// One thread's buffer.
-    pub fn slot_bytes(&self) -> usize { self.slot_bytes }
-    /// Counts one read through the headroom of `bytes` (at most `slot_bytes`).
+    /// The bytes held for it: every thread's slots and context.
+    pub fn bytes(&self) -> usize { self.slots * self.per_thread() }
+    /// One thread's share: a slot per class and its decompression context.
+    pub fn per_thread(&self) -> usize { self.class_bytes[0] + self.class_bytes[1] + self.context }
+    /// One thread's slot payload for read class `class` (0 index, 1 dictionary).
+    pub fn class_bytes(&self, class: usize) -> usize { self.class_bytes[class] }
+    /// One thread's decompression context allowance.
+    pub fn context_bytes(&self) -> usize { self.context }
+    /// Counts one read through the headroom of `bytes`.
     pub fn record(&self, bytes: usize) {
-        debug_assert!(bytes <= self.slot_bytes, "a read through the headroom fits one slot");
         self.uses.fetch_add(1, Ordering::Relaxed);
         self.use_bytes.fetch_add(bytes, Ordering::Relaxed);
     }
@@ -140,6 +146,8 @@ pub struct MemoryManager {
     /// Charges that evicted cache bytes and were still refused (the caches freed less than `reclaimable` said: pinned
     /// blocks). Counted, so a gate run shows how often it happens.
     evicted_then_refused: AtomicUsize,
+    /// What those evictions freed in all (0 when every one found only pinned or floor bytes).
+    evicted_then_refused_bytes: AtomicUsize,
     /// The I/O headroom the open bases share (`read_headroom`), while any of them holds it.
     headroom: Mutex<Weak<ReadHeadroom>>,
 }
@@ -158,7 +166,7 @@ impl MemoryManager {
     pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
-            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), evicted_then_refused: AtomicUsize::new(0), headroom: Mutex::new(Weak::new()),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), evicted_then_refused: AtomicUsize::new(0), evicted_then_refused_bytes: AtomicUsize::new(0), headroom: Mutex::new(Weak::new()),
         })
     }
     pub fn policy(&self) -> Policy { self.policy }
@@ -168,7 +176,9 @@ impl MemoryManager {
     /// `hold_resident`: a receipt shows when the split was forced.
     pub fn forced_resident(&self) -> usize { self.forced.load(Ordering::Acquire) }
     /// Charges refused after evicting (see the field), so far.
-    pub fn evicted_then_refused(&self) -> usize { self.evicted_then_refused.load(Ordering::Relaxed) }
+    pub fn evicted_then_refused(&self) -> (usize, usize) {
+        (self.evicted_then_refused.load(Ordering::Relaxed), self.evicted_then_refused_bytes.load(Ordering::Relaxed))
+    }
     pub fn limit(&self) -> usize { self.limit }
     pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
     pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
@@ -230,12 +240,18 @@ impl MemoryManager {
     /// any operator, and shared by every later base on this manager (a larger request replaces it for later opens).
     /// A thread holds at most one block read through it at a time (such a block is never cached or kept by a
     /// cursor), so the headroom is never passed and nobody waits for it. Refused when the limit cannot hold it.
-    pub fn read_headroom(self: &Arc<Self>, slots: usize, slot_bytes: usize) -> Result<Arc<ReadHeadroom>, NeedSpill> {
+    pub fn read_headroom(self: &Arc<Self>, slots: usize, class_bytes: [usize; 2], context: usize) -> Result<Arc<ReadHeadroom>, NeedSpill> {
         let mut current = self.headroom.lock().unwrap();
-        if let Some(h) = current.upgrade() && h.slots >= slots && h.slot_bytes >= slot_bytes { return Ok(h) }
-        let hold = self.reserve(Pool::Pipeline, slots * slot_bytes)?;
-        eprintln!("memory: I/O headroom {} bytes ({slots} reading threads x {slot_bytes} bytes), inside the limit of {}", slots * slot_bytes, self.limit);
-        let h = Arc::new(ReadHeadroom { slots, slot_bytes, uses: AtomicUsize::new(0), use_bytes: AtomicUsize::new(0), _hold: hold });
+        if let Some(h) = current.upgrade()
+            && h.slots >= slots && h.class_bytes[0] >= class_bytes[0] && h.class_bytes[1] >= class_bytes[1] && h.context >= context
+        {
+            return Ok(h);
+        }
+        let per_thread = class_bytes[0] + class_bytes[1] + context;
+        let hold = self.reserve(Pool::Pipeline, slots * per_thread)?;
+        eprintln!("memory: I/O headroom {} bytes ({slots} reading threads x (index {} + dictionary {} + zstd context {context})), inside the limit of {}",
+            slots * per_thread, class_bytes[0], class_bytes[1], self.limit);
+        let h = Arc::new(ReadHeadroom { slots, class_bytes, context, uses: AtomicUsize::new(0), use_bytes: AtomicUsize::new(0), _hold: hold });
         *current = Arc::downgrade(&h);
         Ok(h)
     }
@@ -282,9 +298,10 @@ impl MemoryManager {
             // may already pass the limit, by forced resident bytes).
             return Err(NeedSpill { requested: bytes, available: (self.limit + self.reclaimable()).saturating_sub(self.total()) });
         }
-        self.evict(shortfall);
+        let freed = self.evict(shortfall);
         if self.claim(pool, bytes) { return Ok(()) }
         self.evicted_then_refused.fetch_add(1, Ordering::Relaxed);
+        self.evicted_then_refused_bytes.fetch_add(freed, Ordering::Relaxed);
         Err(NeedSpill { requested: bytes, available: self.limit.saturating_sub(self.total()) })
     }
 
@@ -296,9 +313,12 @@ impl MemoryManager {
         let shortfall = (self.total() + need).saturating_sub(self.limit);
         if shortfall == 0 { return true }
         if shortfall > self.reclaimable() { return false }
-        self.evict(shortfall);
+        let freed = self.evict(shortfall);
         let fits = self.total() + need <= self.limit;
-        if !fits { self.evicted_then_refused.fetch_add(1, Ordering::Relaxed); }
+        if !fits {
+            self.evicted_then_refused.fetch_add(1, Ordering::Relaxed);
+            self.evicted_then_refused_bytes.fetch_add(freed, Ordering::Relaxed);
+        }
         fits
     }
 

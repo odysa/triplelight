@@ -504,6 +504,9 @@ impl<B: Read> Drop for ClassedBody<B> {
 fn serve_store(args: &[String], auth: &UpdateAuth) {
     let init = args.iter().position(|a| a == "--init").map(|i| std::path::PathBuf::from(&args[i + 1]));
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
+    // Every thread that can read a block at once sizes the I/O headroom each base charges inside the memory limit:
+    // the Rayon workers, the request threads, the response writer and the spill reader.
+    triplelight::storage::set_reading_threads(rayon::current_num_threads() + workers + 2);
     let ablations = ablations(args);
     let timeout = query_timeout(args);
     let memory = query_memory(args);
