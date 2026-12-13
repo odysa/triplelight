@@ -1680,11 +1680,16 @@ mod persist_tests {
     }
     #[global_allocator]
     static ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
+    /// `MEASURING` is process-wide, so a test that switches it off would stop another test's count midway: every test
+    /// that measures holds this lock for its whole run.
+    static MEASURE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn measure_alone() -> std::sync::MutexGuard<'static, ()> { MEASURE_LOCK.lock().unwrap_or_else(|p| p.into_inner()) }
 
     // Runs in ordinary CI through the actual decoder, so a change to its map
     // construction or to the toolchain's B-tree splits is caught here.
     #[test]
     fn sorted_tree_charge_matches_allocator() {
+        let _alone = measure_alone();
         fn requested_bytes<T>(decode: impl FnOnce() -> T) -> usize {
             LIVE_BYTES.with(|bytes| bytes.set(0));
             TRACK_THIS_THREAD.with(|track| track.set(true));
@@ -1725,6 +1730,7 @@ mod persist_tests {
         (before - LIVE_BYTES.with(|n| n.get())) as usize
     }
     fn measured_charge(path_env: &str, expected_hash: &str, expected_len: usize) {
+        let _alone = measure_alone();
         let path = std::env::var(path_env).expect("pin a raw TLSTATS2 payload");
         let hash_output = std::process::Command::new("shasum").args(["-a", "256", &path]).output().unwrap();
         assert!(hash_output.status.success());
@@ -1806,6 +1812,7 @@ mod persist_tests {
     }
     #[test]
     fn query_cache_reservation_covers_planning_clones() {
+        let _alone = measure_alone();
         let base = sample();
         let patterns: Vec<_> = (1..=7).map(|v| TriplePattern {
             s: Slot::Var(0), p: Slot::Const(TermId(1000)), o: Slot::Var(v),
