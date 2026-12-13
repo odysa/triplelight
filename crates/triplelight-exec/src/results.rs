@@ -285,7 +285,12 @@ fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &Solution
     // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
     // order; an error discards the whole chunk.
     let mut distinct: Vec<TermId> = chunk.iter().copied().filter(|id| *id != UNBOUND && !sol.scratch.contains_key(id)).collect();
-    distinct.sort_unstable();
+    // An ordered scan can collapse repeats in one pass; other result shapes
+    // still need the sort.
+    let ordered = distinct.windows(2).all(|pair| pair[0] <= pair[1]);
+    if !ordered {
+        distinct.sort_unstable();
+    }
     distinct.dedup();
     // Fragments go into one arena string (no allocation per term); `span[i]` locates term i.
     let mut arena = String::with_capacity(distinct.len() * 64);
@@ -296,11 +301,22 @@ fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &Solution
         span[i] = (start as u32, arena.len() as u32);
     })?;
     let mut out = String::with_capacity(chunk.len() / w * 96);
+    let mut cursor = 0;
     for row in chunk.chunks_exact(w) {
         writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), &mut out, |id, out| {
             match sol.scratch.get(&id) {
                 Some(t) => term_json(t, out),
-                None => { let (a, b) = span[distinct.binary_search(&id).expect("decoded above")]; out.push_str(&arena[a as usize..b as usize]) }
+                None => {
+                    let i = if ordered {
+                        while distinct[cursor] < id { cursor += 1; }
+                        debug_assert_eq!(distinct[cursor], id);
+                        cursor
+                    } else {
+                        distinct.binary_search(&id).expect("decoded above")
+                    };
+                    let (a, b) = span[i];
+                    out.push_str(&arena[a as usize..b as usize]);
+                }
             }
         });
     }
@@ -533,6 +549,34 @@ pub(super) fn run_describe<S: Snapshot>(ctx: &mut Ctx<'_, S>, pattern: &GraphPat
 mod tests {
     use super::*;
     use triplelight_rdf::{BlankNode, Literal, NamedNode};
+
+    #[test]
+    fn id_json_keeps_row_order_for_ordered_and_unordered_chunks() {
+        struct Dict;
+        impl Dictionary for Dict {
+            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
+            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
+                Ok(NamedNode::new_unchecked(format!("http://example/{}", id.0)).into())
+            }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                f(self.resolve(id)?.as_ref());
+                Ok(())
+            }
+        }
+        let mut sol = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(1), TermId(1), TermId(2), TermId(3)],
+            scratch: Default::default(),
+            rows: 4,
+        };
+        let ordered = serialize_ids_v(&sol, &Dict, false).unwrap();
+        assert!(ordered.find("http://example/1").unwrap() < ordered.find("http://example/2").unwrap());
+        sol.ids = vec![TermId(3), TermId(1), TermId(2), TermId(1)];
+        let unordered = serialize_ids_v(&sol, &Dict, false).unwrap();
+        assert!(unordered.find("http://example/3").unwrap() < unordered.find("http://example/1").unwrap());
+        assert_eq!(ordered.matches("http://example/1").count(), 2);
+        assert_eq!(unordered.matches("http://example/1").count(), 2);
+    }
 
     fn iri(s: &str) -> Term { NamedNode::new_unchecked(s).into() }
     fn lit(s: &str) -> Term { Literal::new_simple_literal(s).into() }
