@@ -474,6 +474,15 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let views = declared_views(args);
     let views_on = views_enabled();
     if views.is_some() && !disk { eprintln!("declared count views require --disk"); std::process::exit(2) }
+    let compact = args.iter().any(|a| a == "--compact");
+    if compact && (!disk || args.iter().any(|a| a == "--read-only")) {
+        eprintln!("--compact requires a writable --disk store");
+        std::process::exit(2);
+    }
+    if compact && args.iter().any(|a| a == "--build-views") {
+        eprintln!("--compact rebuilds declared views; omit --build-views");
+        std::process::exit(2);
+    }
     let store = if args.iter().any(|a| a == "--read-only") {
         // `--read-only` serves the store without writing to it: a shared lock (any number of readers, no writer), no recovery, no truncation,
         // no cleanup. Several processes can serve one store this way, each with its own cache.
@@ -498,6 +507,13 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
             store.build_views();
             eprintln!("count views built for the current base in {:.2}s", t.elapsed().as_secs_f64());
         }
+    }
+    // An explicit maintenance step for a writable store: compact the pending WAL and rebuild declared views
+    // against the new base before serving any query. A failed compaction must not open a stale view arm.
+    if compact {
+        let t = Instant::now();
+        store.compact().unwrap_or_else(|e| { eprintln!("compaction failed: {e}"); std::process::exit(1) });
+        eprintln!("store compacted in {:.2}s", t.elapsed().as_secs_f64());
     }
     // Statistics describe the base; they plan while the pending changes stay small (`statistics_cover`, #111), and
     // compaction rebuilds them.
