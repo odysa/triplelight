@@ -398,15 +398,14 @@ impl DictionaryCache {
         let held = hold.bytes();
         if held > size { hold.shrink(held - size) }
         match hold.into_cache() {
-            Ok(_) => {
-                // `size` is charged as cache now; the shard moved by `after - before`, which may be less (evictions).
-                if after >= before {
-                    self.held_total.fetch_add(after - before, Relaxed);
-                    self.memory.uncharge_cache(size - (after - before));
-                } else {
-                    self.held_total.fetch_sub(before - after, Relaxed);
-                    self.memory.uncharge_cache(size + (before - after));
-                }
+            // `claimed` bytes are cache now (the hold, at most `size`: the decoded rows may weigh more than the hold's
+            // estimate); the shard moved from `before` to `after` (placing less what that evicted). Settle the rest.
+            Ok(claimed) => {
+                let (moved_up, moved) = if after >= before { (true, after - before) } else { (false, before - after) };
+                if moved_up { self.held_total.fetch_add(moved, Relaxed); } else { self.held_total.fetch_sub(moved, Relaxed); }
+                let target = if moved_up { claimed as i128 - moved as i128 } else { claimed as i128 + moved as i128 };
+                // target > 0: more is charged than the shard holds; < 0: the shard holds more than is charged.
+                if target > 0 { self.memory.uncharge_cache(target as usize) } else if target < 0 { self.memory.charge_cache_admitted((-target) as usize) }
             }
             // A fixed cache share refused the move: account as before (the shard already admitted within its budget).
             Err(hold) => { drop(hold); self.charge(before, after) }

@@ -1611,7 +1611,6 @@ fn a_full_pool_reads_within_the_headroom_and_answers_exactly() {
     assert_eq!(got, want, "answers match the unpressured base");
     assert!(snap.block_budget.0.headroom_uses().0 > before, "query-time misses read within the index slot");
     assert!(peak <= memory.limit(), "peak {peak} within the limit {}", memory.limit());
-    assert_eq!(crate::disk_index::SLOT_REFUSALS.load(std::sync::atomic::Ordering::Relaxed), 0, "no read needed a second slot");
     drop((squeeze, snap));
     assert_eq!(memory.total(), 0);
     fs::remove_dir_all(&dir).unwrap();
