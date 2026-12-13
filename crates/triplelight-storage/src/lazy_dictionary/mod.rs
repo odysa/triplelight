@@ -219,7 +219,8 @@ impl Cache {
         }
         Ok(self.entries.remove(&key).ok_or_else(|| bad("dictionary cache invariant"))?.size)
     }
-    /// Evicts one block chosen by reference-bit sampling; returns its charged size.
+    /// Evicts one block chosen by reference-bit sampling; returns its charged size. Every dictionary eviction (an
+    /// insert making room, or the pool reclaiming through `release`/`repay`) comes through here and is counted.
     fn evict_one(&mut self) -> io::Result<usize> {
         let mut victim = None;
         let mut last = 0;
@@ -237,6 +238,7 @@ impl Cache {
                 victim = Some(pos);
             }
         }
+        super::disk_index::io_total(super::disk_index::IO_EVICTIONS, 1);
         self.remove_at(victim.unwrap_or(last))
     }
     /// Caches `rows` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
@@ -691,7 +693,6 @@ impl LazyIndex {
         self.cache.charge(before, cache.used);
         drop(cache);
         if evicted > 0 {
-            super::disk_index::io_total(super::disk_index::IO_EVICTIONS, evicted);
             super::disk_index::trace_dictionary(trace_slot, 4, evicted);
         }
         Ok(rows)
@@ -970,7 +971,6 @@ impl LazyIndex {
         self.cache.charge(before, cache.used);
         drop(cache);
         if evicted > 0 {
-            super::disk_index::io_total(super::disk_index::IO_EVICTIONS, evicted);
             super::disk_index::trace_dictionary(SLOT, 4, evicted);
         }
         Ok(Ok(rows))
@@ -1657,6 +1657,18 @@ mod admission_cache_tests {
             survived += u32::from(d.entries.contains_key(&(7, 0)));
         }
         assert!(survived >= 199, "referenced block evicted in {} of 200 sweeps", 200 - survived);
+    }
+
+    #[test]
+    fn a_pool_release_counts_its_evictions_without_tracing() {
+        let mut c = Cache::new(5);
+        let r = rows();
+        for i in 0..10 { c.insert((6, i), &r, 10, 100).unwrap(); }
+        let before = crate::disk_index::io_totals()[crate::disk_index::IO_EVICTIONS];
+        // What `Evictable::release` and `repay` do for each shard when the pool takes cache back.
+        assert_eq!(c.release(35), 40);
+        let after = crate::disk_index::io_totals()[crate::disk_index::IO_EVICTIONS];
+        assert!(after - before >= 4, "four 10-byte blocks evicted, counted with tracing off");
     }
 
     #[test]
