@@ -10,7 +10,7 @@ use crate::limits::spill;
 use crate::model::TermId;
 use crate::sparql::{Expression, OrderExpression};
 use crate::storage::Snapshot;
-use crate::{storage_failure, Ctx, Row, UNBOUND};
+use crate::{storage_failure, Ctx, IdTable, Row, UNBOUND};
 use std::cmp::Ordering;
 use crate::id_hash::FastMap;
 use triplelight_rdf::Term;
@@ -30,9 +30,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         &self,
         expression: &[OrderExpression],
         limit: Option<usize>,
-        rows: Vec<Row>,
+        rows: IdTable,
         alias: Option<(&Expression, usize)>,
-    ) -> Vec<Row> {
+    ) -> IdTable {
         let keys_by_column: Vec<KeyColumn<'_>> = expression.iter().map(|key| {
             let e = match key { OrderExpression::Asc(e) | OrderExpression::Desc(e) => e };
             let column = match e {
@@ -49,7 +49,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // Column keys decode once per distinct ID. Other expressions are evaluated per row.
         let mut memo: FastMap<TermId, Option<Term>> = FastMap::default();
         let mut computed = 0usize;
-        let mut key_of = |r: &Row, (e, column): KeyColumn<'_>| -> Option<Term> {
+        let mut key_of = |r: &[TermId], (e, column): KeyColumn<'_>| -> Option<Term> {
             computed += 1;
             if computed.is_multiple_of(4096) { self.check() }
             match column {
@@ -60,13 +60,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         // Sort keys: one decoded term and its cached number per row and key, at most.
         let _keys = self.reserve(keys);
-        let idx = order(rows.len(), &desc, limit, |i, k| key_of(&rows[i], keys_by_column[k]));
-        let mut rows: Vec<Option<Row>> = rows.into_iter().map(Some).collect();
-        idx.into_iter().map(|i| rows[i].take().unwrap()).collect()
+        let idx = order(rows.len(), &desc, limit, |i, k| key_of(rows.row(i), keys_by_column[k]));
+        // The rows are put in that order in place: no second table.
+        let mut sorted = rows;
+        sorted.reorder(idx);
+        sorted
     }
 
     /// One row's key `k`, with no memo (the spilled sort keeps its key memory bounded).
-    fn sort_key(&self, r: &Row, (e, column): KeyColumn<'_>) -> Option<Term> {
+    fn sort_key(&self, r: &[TermId], (e, column): KeyColumn<'_>) -> Option<Term> {
         match column {
             Some(i) if r[i] == UNBOUND => None,
             Some(i) => Some(self.resolve(r[i])),
@@ -74,7 +76,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
     }
 
-    fn sort_spilled(&self, keys: &[KeyColumn<'_>], desc: &[bool], rows: Vec<Row>) -> Vec<Row> {
+    fn sort_spilled(&self, keys: &[KeyColumn<'_>], desc: &[bool], rows: IdTable) -> IdTable {
         let budget = self.budget.expect("spill needs a budget");
         let dir = budget.scratch_dir().expect("spill needs a scratch directory");
         let n = rows.len();
@@ -91,10 +93,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let _buffers = self.reserve((files * buffer) as u64);
             // One run's keys are held while it is sorted; runs are sorted one at a time, as the writer reaches them.
             let _run = self.reserve(run_rows as u64 * desc.len() as u64 * KEY_BYTES);
-            let records = rows.chunks(run_rows).enumerate().flat_map(|(c, chunk)| {
-                let idx = order(chunk.len(), desc, None, |i, k| self.sort_key(&chunk[i], keys[k]));
-                let start = (c * run_rows) as u64;
-                idx.into_iter().map(move |i| (c, start + i as u64, chunk[i].as_slice()))
+            // Run `c` is input rows `c * run_rows ..`, at most `run_rows` of them.
+            let table = &rows;
+            let records = (0..files).flat_map(|c| {
+                let start = c * run_rows;
+                let len = run_rows.min(n - start);
+                let idx = order(len, desc, None, |i, k| self.sort_key(table.row(start + i), keys[k]));
+                idx.into_iter().map(move |i| (c, (start + i) as u64, table.row(start + i)))
             });
             spill::Spill::write(dir, self.vars.len(), (files, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
         };
@@ -103,7 +108,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Merges sorted runs: the smallest head by key, then by input position, repeatedly.
-    fn merge_runs(&self, runs: &spill::Spill, keys: &[KeyColumn<'_>], desc: &[bool], n: usize) -> Vec<Row> {
+    fn merge_runs(&self, runs: &spill::Spill, keys: &[KeyColumn<'_>], desc: &[bool], n: usize) -> IdTable {
         let k = runs.files();
         let _heads = self.reserve(k as u64 * (desc.len() as u64 * KEY_BYTES + self.row_bytes() + (16 << 10)));
         let mut readers: Vec<_> = (0..k).map(|r| runs.read(r, 16 << 10).unwrap_or_else(|e| storage_failure(e))).collect();
@@ -120,7 +125,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             a.1 < b.1
         };
-        let mut out = Vec::with_capacity(n);
+        let mut out = IdTable::with_capacity(self.vars.len(), n);
         loop {
             if out.len().is_multiple_of(4096) { self.check() }
             let mut best: Option<usize> = None;
@@ -131,7 +136,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let Some(b) = best else { break };
             let next = head(&mut readers[b]);
             let (_, _, row) = std::mem::replace(&mut heads[b], next).unwrap();
-            out.push(row);
+            out.push(&row);
         }
         out
     }

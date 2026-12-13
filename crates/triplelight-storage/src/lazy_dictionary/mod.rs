@@ -45,6 +45,23 @@ impl BlockFormat {
             Self::Tagged => term_block_codec::decode_tagged(bytes, canonical),
         }
     }
+    /// A verified block's front-coded entries (`term_block_codec::walk` input): the block itself, or for `RDFDID04`
+    /// the lean block behind its codec tag. Returns them with their framing (`lean`).
+    fn entries<'b>(self, bytes: &'b [u8]) -> io::Result<(std::borrow::Cow<'b, [u8]>, bool)> {
+        match self {
+            Self::Fixed => Ok((std::borrow::Cow::Borrowed(bytes), false)),
+            Self::Lean => Ok((std::borrow::Cow::Borrowed(bytes), true)),
+            Self::Tagged => Ok((term_block_codec::untag(bytes)?, true)),
+        }
+    }
+    /// `encode` for a block of canonical texts, in ID order. Byte-identical to encoding the parsed terms.
+    fn encode_texts(self, block: &[(u64, Vec<u8>)]) -> io::Result<Vec<u8>> {
+        match self {
+            Self::Fixed => term_block_codec::encode_texts(block, false),
+            Self::Lean => term_block_codec::encode_texts(block, true),
+            Self::Tagged => term_block_codec::encode_tagged_texts(block, block.first().is_some_and(|(id, _)| id_kind(*id) == 3)),
+        }
+    }
     /// Literal blocks are compressed: their text is most of a dictionary and front coding barely shrinks it.
     fn encode(self, block: &[(TermId, Term)]) -> io::Result<Vec<u8>> {
         match self {
@@ -109,6 +126,16 @@ impl Order {
 /// Kind tag of a dictionary ID (1 IRI, 2 blank node, 3 literal).
 fn id_kind(id: u64) -> u64 {
     id >> 60
+}
+/// Kind tag of a parsed term's variant, as `id_kind` reads an ID's.
+fn term_kind(term: triplelight_rdf::TermRef<'_>) -> u64 {
+    match term {
+        triplelight_rdf::TermRef::NamedNode(_) => id_tag::IRI,
+        triplelight_rdf::TermRef::BlankNode(_) => id_tag::BLANK_NODE,
+        triplelight_rdf::TermRef::Literal(_) => id_tag::LITERAL,
+        #[cfg(feature = "rdf-12")]
+        triplelight_rdf::TermRef::Triple(_) => id_tag::TRIPLE_TERM,
+    }
 }
 /// Kind implied by an N-Triples term text, by its first byte (an RDF 1.2 triple term by its `<<(` opening: no IRI
 /// starts with `<<`, since `<` cannot occur inside an IRI).
@@ -214,8 +241,14 @@ impl Cache {
     }
     /// Caches `rows` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
     fn insert(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
+        if !self.admits(key, size, budget) { return Ok(0) }
+        self.place(key, rows, size, budget)
+    }
+    /// The admission decision for a block of `size` bytes, made before it is decoded (a rejected miss is never
+    /// decoded into rows). A rejection is remembered as a ghost.
+    fn admits(&mut self, key: (usize, usize), size: usize, budget: usize) -> bool {
         if size > budget || self.entries.contains_key(&key) {
-            return Ok(0);
+            return false;
         }
         if self.used + size > budget && !self.ghost.remove(&key) && !self.next().is_multiple_of(ADMIT_ONE_IN) {
             // Rejected: remember the key, so its next miss is admitted.
@@ -226,6 +259,14 @@ impl Cache {
             while self.ghost.len() > cap || self.ghost_order.len() > 2 * cap {
                 match self.ghost_order.pop_front() { Some(old) => { self.ghost.remove(&old); } None => break }
             }
+            return false;
+        }
+        true
+    }
+    /// Caches an admitted block, evicting until it fits; returns the number of evicted blocks. A block another reader
+    /// placed meanwhile, or one that no longer fits the budget, is not placed.
+    fn place(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
+        if size > budget || self.entries.contains_key(&key) {
             return Ok(0);
         }
         let mut evicted = 0;
@@ -239,6 +280,16 @@ impl Cache {
         self.keys.push(key);
         Ok(evicted)
     }
+    /// Evicts sampled blocks until at least `want` bytes are freed or the shard is empty; returns the bytes freed.
+    fn release(&mut self, want: usize) -> usize {
+        let mut freed = 0;
+        while freed < want && !self.keys.is_empty() {
+            let Ok(size) = self.evict_one() else { break };
+            self.used -= size;
+            freed += size;
+        }
+        freed
+    }
     fn clear(&mut self) {
         self.entries.clear();
         self.keys.clear();
@@ -250,17 +301,135 @@ impl Cache {
 }
 pub(super) struct DictionaryCache {
     shards: Vec<Mutex<Cache>>,
+    /// Each shard's floor: its sixteenth of the dictionary's three shares.
     shard_budget: usize,
+    /// The whole cache budget (`--cache-mb`), shared with the index files' block caches.
+    cache_bytes: usize,
+    /// Bytes all shards hold, kept beside the shards so the borrow checks read one number, not sixteen locks.
+    held_total: std::sync::atomic::AtomicUsize,
+    /// What the same base's index files hold (their block budget), set once the base has opened them: with it,
+    /// borrowing and repaying weigh this base's own use against `cache_bytes`, never other bases' caches.
+    base_indexes: std::sync::OnceLock<Box<dyn Fn() -> usize + Send + Sync>>,
+    /// The process's one memory budget (L3): every cached block is charged to it, and a shard admits a block only
+    /// into what it holds plus what the budget has free, so the dictionary never takes bytes another pool holds.
+    memory: Arc<crate::memory_manager::MemoryManager>,
 }
 impl DictionaryCache {
-    pub(super) fn new() -> Arc<Self> { Self::with_shares(super::disk_index::DEFAULT_SHARES) }
-    /// The dictionary's three of `shares` budget shares (see `DiskIndex::open_with_share`).
-    pub(super) fn with_shares(shares: usize) -> Arc<Self> {
-        Arc::new(Self {
-            shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
-            shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
-        })
+    pub(super) fn new() -> Arc<Self> {
+        Self::with_shares(super::disk_index::cache_budget_bytes(), super::disk_index::DEFAULT_SHARES, crate::process_memory())
     }
+    /// The dictionary's three of `shares` shares of `cache_bytes` (the base's split, see `DiskSnapshot::open`), charged
+    /// to `memory`. It registers with `memory`, so a reservation that finds no free bytes can take dictionary blocks
+    /// back.
+    pub(super) fn with_shares(cache_bytes: usize, shares: usize, memory: Arc<crate::memory_manager::MemoryManager>) -> Arc<Self> {
+        let cache = Arc::new(Self {
+            shard_budget: cache_bytes.saturating_mul(3) / shares.max(3) / 16,
+            cache_bytes,
+            held_total: Default::default(),
+            base_indexes: std::sync::OnceLock::new(),
+            shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
+            memory,
+        });
+        let evictable: Arc<dyn crate::memory_manager::Evictable> = cache.clone();
+        cache.memory.register(&evictable);
+        cache
+    }
+    /// Counts the base's index files in (`base_use`); set once, when the base has opened them.
+    pub(super) fn count_base_indexes(&self, held: Box<dyn Fn() -> usize + Send + Sync>) { let _ = self.base_indexes.set(held); }
+    /// This base's own cache use: the dictionary plus its index files. Other bases sharing the process budget (an
+    /// old base during a compaction, a second store) are not counted; the process budget bounds them all together.
+    fn base_use(&self) -> usize {
+        self.held_total.load(std::sync::atomic::Ordering::Relaxed) + self.base_indexes.get().map_or(0, |held| held())
+    }
+    /// What a shard holding `used` bytes may hold now. Above its share it may use the part of this base's cache budget
+    /// its index files leave unclaimed (they rarely fill theirs), and it shrinks back toward its share as they grow;
+    /// either way it is capped by what the process budget leaves it. A policy that keeps the dictionary to its share
+    /// (`Policy::dictionary_borrows`) stops at the share.
+    fn budget(&self, used: usize) -> usize {
+        if !self.memory.policy().dictionary_borrows() { return self.shard_budget.min(used + self.memory.free()) }
+        let unclaimed = (used + self.cache_bytes).saturating_sub(self.base_use());
+        self.shard_budget.max(unclaimed).min(used + self.memory.free())
+    }
+    /// The shard that caches block `index`.
+    fn shard(&self, index: usize) -> &Mutex<Cache> { &self.shards[index % self.shards.len()] }
+    /// Gives back borrowed bytes so `need` more cache bytes fit both the cache budget and the process budget. The
+    /// floor is per shard: each shard repays only what it holds above its sixteenth of the share, and eviction frees
+    /// whole blocks, so the dictionary keeps its share less at most one block per shard. Returns the bytes freed.
+    fn repay(&self, need: usize) -> usize {
+        let over_cache = (self.base_use() + need).saturating_sub(self.cache_bytes);
+        let over_process = (self.memory.total() + need).saturating_sub(self.memory.limit());
+        let mut want = over_cache.max(over_process);
+        let mut freed = 0;
+        for shard in &self.shards {
+            if want == 0 { break }
+            // Never wait: an index file asks while holding its own shard, and a busy dictionary shard is skipped.
+            let Ok(mut cache) = shard.try_lock() else { continue };
+            let borrowed = cache.used.saturating_sub(self.shard_budget);
+            if borrowed == 0 { continue }
+            let before = cache.used;
+            cache.release(want.min(borrowed));
+            // Eviction frees whole blocks, so a shard can end up to one block under its share.
+            self.charge(before, cache.used);
+            let given = before - cache.used;
+            freed += given;
+            want = want.saturating_sub(given);
+        }
+        freed
+    }
+    /// Empties every shard and gives their bytes back to the shared budget.
+    fn clear(&self) -> io::Result<()> {
+        for shard in &self.shards {
+            let mut cache = shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"))?;
+            self.charge(cache.used, 0);
+            cache.clear();
+        }
+        Ok(())
+    }
+    /// Bytes the shards hold now.
+    fn held(&self) -> usize { self.shards.iter().map(|s| s.lock().map_or(0, |c| c.used)).sum() }
+    /// Mirrors a shard's change in held bytes into the shared budget.
+    fn charge(&self, before: usize, after: usize) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if after > before {
+            self.held_total.fetch_add(after - before, Relaxed);
+            self.memory.charge_cache_admitted(after - before)
+        } else {
+            self.held_total.fetch_sub(before - after, Relaxed);
+            self.memory.uncharge_cache(before - after)
+        }
+    }
+}
+/// Under pressure (an operator or another store's reservation), the dictionary gives back blocks chosen by each
+/// shard's own eviction sampling, shard by shard, until `target` bytes are freed or it is empty. The manager keeps
+/// the caches above their floor.
+impl crate::memory_manager::Evictable for DictionaryCache {
+    fn release(&self, target: usize) -> usize {
+        let mut freed = 0;
+        for shard in &self.shards {
+            if freed >= target { break }
+            let Ok(mut cache) = shard.lock() else { continue };
+            let before = cache.used;
+            cache.release(target - freed);
+            self.charge(before, cache.used);
+            freed += before - cache.used;
+        }
+        freed
+    }
+    fn held(&self) -> usize { DictionaryCache::held(self) }
+}
+/// The index files' shared budget asks the dictionary to repay what it borrowed before admitting a block.
+impl crate::disk_index::Lender for DictionaryCache {
+    fn repay(&self, need: u64) -> u64 { DictionaryCache::repay(self, need as usize) as u64 }
+}
+/// The heap a decoded block holds once cached, in requested bytes: the row vector (its capacity), every term's
+/// string buffers, and the `Arc` it is shared through. Only what stays cached is counted; the encoded bytes and the
+/// order-check keys are dropped after decoding.
+fn block_heap_bytes(rows: &Vec<(TermId, Term)>) -> usize {
+    let arc_header = 2 * std::mem::size_of::<usize>() + std::mem::size_of::<Vec<(TermId, Term)>>();
+    arc_header + rows.capacity() * std::mem::size_of::<(TermId, Term)>() + rows.iter().map(|(_, term)| term.heap_bytes()).sum::<usize>()
+}
+impl Drop for DictionaryCache {
+    fn drop(&mut self) { self.memory.uncharge_cache(self.held()) }
 }
 pub(super) struct LazyIndex {
     file: File,
@@ -270,6 +439,21 @@ pub(super) struct LazyIndex {
     cache: Arc<DictionaryCache>,
     /// How the file's blocks are encoded, from its magic.
     format: BlockFormat,
+    /// Set by `set_sealed` when the base's manifest carries a seal over exactly this dictionary (`RDFSNAP9`): every
+    /// block passed the full per-term check before the base was published, so a refused miss may walk a block with
+    /// structural checks and parse only the terms it returns (#177, the #167 guard moved to the seal).
+    sealed: std::sync::atomic::AtomicBool,
+}
+/// The version of the full per-term check a seal certifies (`LazyIndex::seal_verify`): a reader accepts a seal only
+/// of its own version. Bump it whenever that check changes.
+pub(super) const VERIFIER_VERSION: u32 = 1;
+/// What a seal certifies: every block decoded with the order, kind and last-text checks of `rows_of`, plus the
+/// whole-dictionary canonical text and order check of `check_text_order`.
+pub(super) const SEAL_SCOPE: u32 = 1;
+/// `TRIPLELIGHT_DICT_FAST_WALK=off` keeps a sealed base on the fully validating read path (the A/B control arm).
+fn fast_walk_allowed() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_DICT_FAST_WALK").as_deref() != Ok("off"))
 }
 fn exact(file: &File, bytes: &mut [u8], offset: u64) -> io::Result<()> {
     exact_traced(file, bytes, offset, None)
@@ -308,8 +492,13 @@ impl LazyIndex {
     pub(super) fn open(path: &Path, order: Order) -> io::Result<Self> {
         Self::open_shared(path, order, DictionaryCache::new())
     }
+    /// Bytes its cache holds (tests).
+    #[cfg(test)]
+    pub(super) fn cached_bytes(&self) -> usize { self.cache.held() }
+    /// Bytes its cache has charged to the memory budget, read without taking the shard locks.
+    pub(super) fn cache_held(&self) -> usize { self.cache.held_total.load(std::sync::atomic::Ordering::Relaxed) }
     pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
-        let file = File::open(path)?;
+        let file = super::disk_index::open_data_file(path)?;
         let len = file.metadata()?.len();
         if len < 52 {
             return Err(bad("truncated dictionary index"));
@@ -432,7 +621,36 @@ impl LazyIndex {
             identity,
             format,
             cache,
+            sealed: std::sync::atomic::AtomicBool::new(false),
         })
+    }
+    /// The full per-term check a seal certifies (`SEAL_SCOPE`), over every block, in parallel: read, checksum, decode
+    /// with the order, kind and last-text checks (`rows_of`), then the canonical-text and order check of the whole
+    /// dictionary (`check_text_order`). Returns the number of blocks checked. Unified order only.
+    pub(super) fn seal_verify(&self) -> io::Result<u64> {
+        use rayon::prelude::*;
+        if !matches!(self.order, Order::Unified) {
+            return Err(bad("wrong dictionary index"));
+        }
+        (0..self.entries.len()).into_par_iter().try_for_each(|index| -> io::Result<()> {
+            let bytes = self.read_verified(index, None)?;
+            self.rows_of(index, &bytes).map(|_| ())
+        })?;
+        self.check_text_order()?;
+        Ok(self.entries.len() as u64)
+    }
+    /// Number of blocks (a seal records it).
+    pub(super) fn block_count(&self) -> u64 { self.entries.len() as u64 }
+    /// Marks this dictionary sealed; `disk_snapshot` calls it only after the seal matched (version, scope, block count,
+    /// dictionary identity and base core).
+    pub(super) fn set_sealed(&self) { self.sealed.store(true, std::sync::atomic::Ordering::Relaxed) }
+    /// Whether a refused miss walks with structural checks only.
+    fn fast(&self) -> bool { self.sealed.load(std::sync::atomic::Ordering::Relaxed) && fast_walk_allowed() }
+    /// Bytes this dictionary index keeps resident outside its cache: its block directory, each entry plus the heap
+    /// buffers holding the block's last key and last term text (#162).
+    pub(super) fn directory_bytes(&self) -> usize {
+        self.entries.capacity() * std::mem::size_of::<Meta>()
+            + self.entries.iter().map(|m| m.last.capacity() + m.last_text.capacity()).sum::<usize>()
     }
     pub(super) fn identity(&self) -> [u8; 32] {
         self.identity
@@ -446,7 +664,7 @@ impl LazyIndex {
     /// `trace_slot` only labels the counters (6 = looked up by term, 7 = by ID). Both lookup paths of a unified
     /// dictionary read the same blocks, so they share one cache entry.
     fn block_traced(&self, index: usize, trace_slot: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
-        let shard = &self.cache.shards[index % self.cache.shards.len()];
+        let shard = self.cache.shard(index);
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
         let cache_slot = match self.order {
             Order::Term => 6,
@@ -466,7 +684,10 @@ impl LazyIndex {
         if let Some(value) = cache.get((cache_slot, index)) {
             return Ok(value);
         }
-        let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.shard_budget)?;
+        let before = cache.used;
+        let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.budget(before))?;
+        self.cache.charge(before, cache.used);
+        drop(cache);
         if evicted > 0 {
             super::disk_index::trace_dictionary(trace_slot, 4, evicted);
         }
@@ -477,6 +698,11 @@ impl LazyIndex {
         super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_block_untimed(index, trace_slot))
     }
     fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+        let bytes = self.read_verified(index, trace_slot)?;
+        self.rows_of(index, &bytes)
+    }
+    /// One block's bytes, read and checked against the directory's SHA-256.
+    fn read_verified(&self, index: usize, trace_slot: Option<usize>) -> io::Result<Vec<u8>> {
         let meta = self
             .entries
             .get(index)
@@ -486,7 +712,12 @@ impl LazyIndex {
         if Sha256::digest(&bytes).as_slice() != meta.hash {
             return Err(bad("dictionary block checksum mismatch"));
         }
-        let rows = self.format.decode(&bytes, false)?;
+        Ok(bytes)
+    }
+    /// A verified block decoded and order-checked, with its cache charge.
+    fn rows_of(&self, index: usize, bytes: &[u8]) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+        let meta = &self.entries[index];
+        let rows = self.format.decode(bytes, false)?;
         let keys: Vec<_> = rows.iter().map(|(id, t)| self.order.key(*id, t)).collect();
         if keys.windows(2).any(|w| w[0] >= w[1])
             || keys.last() != Some(&meta.last)
@@ -497,10 +728,7 @@ impl LazyIndex {
         if matches!(self.order, Order::Unified) {
             self.check_unified_block(index, meta, &rows)?;
         }
-        let size = bytes
-            .len()
-            .saturating_add(keys.iter().map(Vec::len).sum::<usize>())
-            .saturating_add(rows.len() * 128);
+        let size = block_heap_bytes(&rows);
         Ok((rows, size))
     }
 
@@ -525,14 +753,7 @@ impl LazyIndex {
     fn check_unified_block(&self, index: usize, meta: &Meta, rows: &[(TermId, Term)]) -> io::Result<()> {
         let kind = id_kind(rows[0].0 .0);
         for (id, term) in rows {
-            let variant = match term {
-                Term::NamedNode(_) => id_tag::IRI,
-                Term::BlankNode(_) => id_tag::BLANK_NODE,
-                Term::Literal(_) => id_tag::LITERAL,
-                #[cfg(feature = "rdf-12")]
-                Term::Triple(_) => id_tag::TRIPLE_TERM,
-            };
-            if id_kind(id.0) != kind || variant != kind {
+            if id_kind(id.0) != kind || term_kind(term.as_ref()) != kind {
                 return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
             }
         }
@@ -586,13 +807,7 @@ impl LazyIndex {
         Ok(count)
     }
     pub(super) fn clear_cache(&self) -> io::Result<()> {
-        for shard in &self.cache.shards {
-            let mut cache = shard
-                .lock()
-                .map_err(|_| io::Error::other("dictionary cache lock poisoned"))?;
-            cache.clear();
-        }
-        Ok(())
+        self.cache.clear()
     }
     pub(super) fn for_each(
         &self,
@@ -690,22 +905,189 @@ impl LazyIndex {
             }
             requests.push((block, position, id));
         }
-        requests.sort_unstable_by_key(|r| r.0);
+        requests.sort_unstable_by_key(|r| (r.0, r.2 .0));
         let mut start = 0;
         while start < requests.len() {
             let block_id = requests[start].0;
             let end = start + requests[start..].partition_point(|r| r.0 == block_id);
-            let block = self.block(block_id)?;
-            for &(_, position, id) in &requests[start..end] {
-                let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
-                let term = &block
-                    .get(at)
-                    .filter(|(candidate, _)| *candidate == id)
-                    .ok_or_else(|| bad("unknown term ID"))?
-                    .1;
-                f(position, term.as_ref());
+            match self.block_or_bytes(block_id)? {
+                Ok(block) => {
+                    for &(_, position, id) in &requests[start..end] {
+                        let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
+                        let term = &block
+                            .get(at)
+                            .filter(|(candidate, _)| *candidate == id)
+                            .ok_or_else(|| bad("unknown term ID"))?
+                            .1;
+                        f(position, term.as_ref());
+                    }
+                }
+                Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
+                    if self.fast() { self.walk_sealed(block_id, &bytes, &requests[start..end], f) }
+                    else { self.walk_block(block_id, &bytes, &requests[start..end], f) }
+                })?,
             }
             start = end;
+        }
+        Ok(())
+    }
+    /// For output (#167): a cached block's rows, or on a miss the cache's admission decision made before decoding.
+    /// An admitted block is decoded and cached as `block` does; a rejected one is returned as its verified bytes, to
+    /// be walked in place without building rows it would only drop.
+    fn block_or_bytes(&self, index: usize) -> io::Result<Result<Arc<Vec<(TermId, Term)>>, Vec<u8>>> {
+        const SLOT: usize = 7;
+        let key = (SLOT, index);
+        let shard = self.cache.shard(index);
+        let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
+        if let Some(value) = lock()?.get(key) {
+            super::disk_index::trace_dictionary(SLOT, 0, 1);
+            return Ok(Ok(value));
+        }
+        super::disk_index::trace_dictionary(SLOT, 1, 1);
+        let bytes = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_verified(index, Some(SLOT)))?;
+        // The charge `rows_of` computes, known before decoding: the bytes, an 8-byte ID key and 128 bytes per entry.
+        let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
+        let size = bytes.len().saturating_add(count * (8 + 128));
+        let admitted = {
+            let mut cache = lock()?;
+            if let Some(value) = cache.get(key) {
+                return Ok(Ok(value));
+            }
+            let budget = self.cache.budget(cache.used);
+            cache.admits(key, size, budget)
+        };
+        if !admitted {
+            return Ok(Err(bytes));
+        }
+        let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
+        let rows = Arc::new(rows);
+        let mut cache = lock()?;
+        let before = cache.used;
+        let evicted = cache.place(key, &rows, size, self.cache.budget(before))?;
+        self.cache.charge(before, cache.used);
+        drop(cache);
+        if evicted > 0 {
+            super::disk_index::trace_dictionary(SLOT, 4, evicted);
+        }
+        Ok(Ok(rows))
+    }
+    /// A verified block the cache did not admit, walked in place: every entry parsed and validated and every order
+    /// and kind check `rows_of` makes, with the requested terms (`requests`, sorted by ID) handed to `f` borrowed
+    /// from the walk's buffer. No rows are built.
+    fn walk_block(
+        &self,
+        index: usize,
+        bytes: &[u8],
+        requests: &[(usize, usize, TermId)],
+        f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
+    ) -> io::Result<()> {
+        let meta = &self.entries[index];
+        let id_of = |key: &[u8]| -> io::Result<u64> {
+            Ok(u64::from_be_bytes(key.try_into().map_err(|_| bad("invalid dictionary block order"))?))
+        };
+        let last = id_of(&meta.last)?;
+        let before = index.checked_sub(1).map(|i| &self.entries[i]);
+        let before_last = before.map(|p| id_of(&p.last)).transpose()?;
+        let unified = matches!(self.order, Order::Unified);
+        let (entries, lean) = self.format.entries(bytes)?;
+        let (mut previous, mut kind, mut last_text_matches, mut next, mut missing) = (None::<u64>, None, false, 0, false);
+        term_block_codec::walk(&entries, lean, &mut |id, text| {
+            let mut scratch = None;
+            let term = triplelight_rdf::TermRef::parse(text, &mut scratch).map_err(|_| bad("invalid RDF term"))?;
+            let first = previous.is_none();
+            if previous.is_some_and(|p| p >= id.0) || (first && before_last.is_some_and(|p| id.0 <= p)) {
+                return Err(bad("invalid dictionary block order"));
+            }
+            previous = Some(id.0);
+            if unified {
+                let block_kind = *kind.get_or_insert(id_kind(id.0));
+                if id_kind(id.0) != block_kind || term_kind(term) != block_kind {
+                    return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
+                }
+                if first
+                    && let Some(prev) = before.filter(|p| id_of(&p.last).is_ok_and(|v| id_kind(v) == block_kind))
+                    && term.to_string().as_bytes() <= prev.last_text.as_slice()
+                {
+                    return Err(bad("invalid dictionary block order"));
+                }
+                if id.0 == last {
+                    last_text_matches = term.to_string().as_bytes() == meta.last_text.as_slice();
+                }
+            }
+            while next < requests.len() && requests[next].2 .0 <= id.0 {
+                if requests[next].2 == id { f(requests[next].1, term) } else { missing = true }
+                next += 1;
+            }
+            Ok(())
+        })?;
+        if previous != Some(last) || (unified && !last_text_matches) {
+            return Err(bad("invalid dictionary block order"));
+        }
+        if missing || next < requests.len() {
+            return Err(bad("unknown term ID"));
+        }
+        Ok(())
+    }
+    /// `walk_block` for a sealed dictionary (`fast`): the same requests, order and errors for a malformed or
+    /// truncated block (the walk's framing checks, ID order against the block and its predecessor, one kind per block
+    /// with every text's first byte agreeing, the block's last ID and last text against the directory, and the first
+    /// text against the previous block's of the same kind), but only the requested terms are parsed: the seal already
+    /// certified every term of every block (`seal_verify`), and the block's checksum ties these bytes to it.
+    fn walk_sealed(
+        &self,
+        index: usize,
+        bytes: &[u8],
+        requests: &[(usize, usize, TermId)],
+        f: &mut dyn FnMut(usize, triplelight_rdf::TermRef<'_>),
+    ) -> io::Result<()> {
+        let meta = &self.entries[index];
+        let id_of = |key: &[u8]| -> io::Result<u64> {
+            Ok(u64::from_be_bytes(key.try_into().map_err(|_| bad("invalid dictionary block order"))?))
+        };
+        let last = id_of(&meta.last)?;
+        let before = index.checked_sub(1).map(|i| &self.entries[i]);
+        let before_last = before.map(|p| id_of(&p.last)).transpose()?;
+        let (entries, lean) = self.format.entries(bytes)?;
+        let (mut previous, mut kind, mut last_text_matches, mut next, mut missing) = (None::<u64>, None, false, 0, false);
+        term_block_codec::walk(&entries, lean, &mut |id, text| {
+            let first = previous.is_none();
+            if previous.is_some_and(|p| p >= id.0) || (first && before_last.is_some_and(|p| id.0 <= p)) {
+                return Err(bad("invalid dictionary block order"));
+            }
+            previous = Some(id.0);
+            let block_kind = *kind.get_or_insert(id_kind(id.0));
+            if id_kind(id.0) != block_kind || text_kind(text.as_bytes()) != Some(block_kind) {
+                return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
+            }
+            if first
+                && let Some(prev) = before.filter(|p| id_of(&p.last).is_ok_and(|v| id_kind(v) == block_kind))
+                && text.as_bytes() <= prev.last_text.as_slice()
+            {
+                return Err(bad("invalid dictionary block order"));
+            }
+            if id.0 == last {
+                last_text_matches = text.as_bytes() == meta.last_text.as_slice();
+            }
+            while next < requests.len() && requests[next].2 .0 <= id.0 {
+                if requests[next].2 == id {
+                    let mut scratch = None;
+                    let term = triplelight_rdf::TermRef::parse(text, &mut scratch).map_err(|_| bad("invalid RDF term"))?;
+                    if term_kind(term) != block_kind {
+                        return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
+                    }
+                    f(requests[next].1, term)
+                } else {
+                    missing = true
+                }
+                next += 1;
+            }
+            Ok(())
+        })?;
+        if previous != Some(last) || !last_text_matches {
+            return Err(bad("invalid dictionary block order"));
+        }
+        if missing || next < requests.len() {
+            return Err(bad("unknown term ID"));
         }
         Ok(())
     }
@@ -723,6 +1105,20 @@ impl LazyIndex {
             .partition_point(|e| e.last.as_slice() < key.as_slice());
         if i == self.entries.len() {
             return Err(bad("unknown term ID"));
+        }
+        // A sealed base takes the cache's admission decision before decoding, as `with_ids` does, and walks a refused
+        // block to the one term instead of decoding all of it.
+        if self.fast() && matches!(self.order, Order::Unified) {
+            return match self.block_or_bytes(i)? {
+                Ok(rows) => {
+                    let at = rows.partition_point(|(v, _)| v.0 < id.0);
+                    f(rows.get(at).filter(|(v, _)| *v == id).ok_or_else(|| bad("unknown term ID"))?.1.as_ref());
+                    Ok(())
+                }
+                Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
+                    self.walk_sealed(i, &bytes, &[(i, 0, id)], &mut |_, term| f(term))
+                }),
+            };
         }
         let rows = self.block(i)?;
         let at = rows.partition_point(|(v, _)| v.0 < id.0);
@@ -834,7 +1230,11 @@ fn write_index_checked(
         writer.block.push((id, t));
     }
     writer.flush()?;
-    let BlockWriter { mut out, entries, .. } = writer;
+    let BlockWriter { out, entries, .. } = writer;
+    finish_index(out, header, entries, order)
+}
+/// Directory, its length and the identity hash after the last block; syncs the file.
+fn finish_index(mut out: std::io::BufWriter<File>, header: &[u8; 8], entries: Vec<BlockEntry>, order: Order) -> io::Result<()> {
     let mut dir = Vec::new();
     let count = u32::try_from(entries.len()).map_err(|_| bad("too many dictionary blocks"))?;
     dir.extend_from_slice(&count.to_le_bytes());
@@ -859,6 +1259,62 @@ fn write_index_checked(
     out.get_ref().sync_all()
 }
 
+/// `write_index_checked` for the unified order over canonical term texts in ID order, with no `Term` in between.
+/// Output is byte-identical (same block boundaries, directory and hashes); the same key, kind and text-order checks run.
+fn write_unified_texts(path: &Path, rows: impl Iterator<Item = io::Result<(u64, Vec<u8>)>>) -> io::Result<()> {
+    let order = Order::Unified;
+    let format = order.write_format();
+    let mut out = std::io::BufWriter::new(OpenOptions::new().write(true).create_new(true).open(path)?);
+    let header = order.write_magic();
+    out.write_all(header)?;
+    let mut entries: Vec<BlockEntry> = Vec::new();
+    let mut offset = 8u64;
+    let mut block: Vec<(u64, Vec<u8>)> = Vec::new();
+    let mut flush = |block: &mut Vec<(u64, Vec<u8>)>, out: &mut std::io::BufWriter<File>| -> io::Result<()> {
+        if block.is_empty() {
+            return Ok(());
+        }
+        let bytes = format.encode_texts(block)?;
+        let (id, text) = block.last().unwrap();
+        out.write_all(&bytes)?;
+        entries.push(BlockEntry { key: id.to_be_bytes().to_vec(), last_text: text.clone(), offset, len: bytes.len(), hash: Sha256::digest(&bytes).into() });
+        offset = offset.checked_add(bytes.len() as u64).ok_or_else(|| bad("dictionary size overflow"))?;
+        block.clear();
+        Ok(())
+    };
+    let mut previous_id = 0u64;
+    let mut previous_text: Vec<u8> = Vec::new();
+    let mut bytes_estimate = 0usize;
+    for row in rows {
+        let (id, text) = row?;
+        if id == 0 || previous_id >= id {
+            return Err(bad("dictionary keys not unique and sorted"));
+        }
+        if text_kind(&text) != Some(id_kind(id)) {
+            return Err(bad("dictionary term disagrees with its kind"));
+        }
+        if previous_id != 0 {
+            if id_kind(previous_id) != id_kind(id) {
+                flush(&mut block, &mut out)?;
+                bytes_estimate = 0;
+            } else if previous_text >= text {
+                return Err(bad("dictionary keys not unique and sorted"));
+            }
+        }
+        let estimate = text.len().saturating_add(16);
+        if !block.is_empty() && (block.len() == 256 || bytes_estimate.saturating_add(estimate) > LIMIT) {
+            flush(&mut block, &mut out)?;
+            bytes_estimate = 0;
+        }
+        bytes_estimate = bytes_estimate.saturating_add(estimate);
+        previous_id = id;
+        previous_text.clear();
+        previous_text.extend_from_slice(&text);
+        block.push((id, text));
+    }
+    flush(&mut block, &mut out)?;
+    finish_index(out, header, entries, order)
+}
 /// Test-only: writes a unified dictionary without checking the text order inside a kind.
 #[cfg(test)]
 pub(super) fn write_unified_without_text_check(path: &Path, rows: impl Iterator<Item = io::Result<(TermId, Term)>>) -> io::Result<()> {
@@ -966,21 +1422,54 @@ fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, 
     }
     Ok((id, text, term))
 }
+/// Whether record `index` gets the full `Term` parse and print-back check.
+fn needs_full_parse(validated_input: bool, index: u64, test_build: bool) -> bool { !validated_input || test_build || index.is_multiple_of(4096) }
+/// One legacy record as bytes: ID and text, checked for length, NUL and UTF-8. When `validated_input` is set (every term
+/// came from the N-Triples/Turtle reader and was written as `Term::to_string` of the term it parsed), the per-term parse and
+/// print-back are skipped except for every 4096th record (every record in tests) to catch a writer regression. When it is
+/// not set (SPARQL update, quads, graph names, a snapshot copy), every record gets the full `Term` check, in release too.
+fn read_legacy_raw(input: &mut std::io::BufReader<File>, text: &mut Vec<u8>, index: u64, validated_input: bool) -> io::Result<u64> {
+    use std::io::Read;
+    let mut header = [0u8; 16];
+    input.read_exact(&mut header)?;
+    let id = u64::from_le_bytes(header[..8].try_into().unwrap());
+    if id == 0 {
+        return Err(bad("zero dictionary ID"));
+    }
+    let len = usize::try_from(u64::from_le_bytes(header[8..].try_into().unwrap())).map_err(|_| bad("dictionary term length"))?;
+    if len > MAX_TERM {
+        return Err(bad("dictionary term too long"));
+    }
+    text.resize(len, 0);
+    input.read_exact(text)?;
+    if text.contains(&0) {
+        return Err(bad("invalid dictionary text"));
+    }
+    let str_text = std::str::from_utf8(text).map_err(|_| bad("invalid dictionary UTF-8"))?;
+    if needs_full_parse(validated_input, index, cfg!(test)) {
+        let term: Term = str_text.parse().map_err(|_| bad("invalid dictionary term"))?;
+        if term.to_string().as_bytes() != &text[..] {
+            return Err(bad("noncanonical dictionary term"));
+        }
+    }
+    Ok(id)
+}
 /// Unified conversion for a legacy dictionary already in strictly increasing term-text order (the external build
 /// writes it that way). Term text starts with `"` (literal), `<` (IRI) or `_` (blank node), so each kind is one
 /// contiguous run of the file. The unified file wants ID order, which is kind 1, 2, 3 and, inside a kind, the same
 /// text order: the runs are read back in that order. No sort is involved; `write_index` rejects any term that
 /// breaks the order or its kind.
-pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
+pub(super) fn convert_unified(dir: &Path, validated_input: bool) -> io::Result<[u8; 32]> {
     use std::io::{BufReader, Read, Seek, SeekFrom};
     let legacy = dir.join("dictionary");
     let (mut input, count) = open_legacy(&legacy)?;
     // Pass 1: where each kind's run starts and how many records it holds; every kind must be one run.
     let mut runs: Vec<(u64, u64, u64)> = Vec::new(); // (kind, byte offset, records)
     let mut offset = 16u64;
-    for _ in 0..count {
+    let mut text = Vec::new();
+    for n in 0..count {
         let at = offset;
-        let (id, text, _) = read_legacy_record(&mut input)?;
+        let id = read_legacy_raw(&mut input, &mut text, n, validated_input)?;
         offset += 16 + text.len() as u64;
         let kind = id_kind(id);
         if text_kind(&text) != Some(kind) {
@@ -1009,7 +1498,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
         failed: bool,
     }
     impl Iterator for Unified {
-        type Item = io::Result<(TermId, Term)>;
+        type Item = io::Result<(u64, Vec<u8>)>;
         fn next(&mut self) -> Option<Self::Item> {
             if self.failed {
                 return None;
@@ -1023,8 +1512,11 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
                 self.left = n;
             }
             self.left -= 1;
-            match read_legacy_record(&mut self.input) {
-                Ok((id, _, term)) => Some(Ok((TermId(id), term))),
+            let mut text = Vec::new();
+            // Pass 1 already checked every record (fully when the input was not validated, sampled otherwise), so pass 2
+            // passes a constant index and `true`: it re-reads for the unified writer, not to validate.
+            match read_legacy_raw(&mut self.input, &mut text, 1, true) {
+                Ok(id) => Some(Ok((id, text))),
                 Err(e) => {
                     self.failed = true;
                     Some(Err(e))
@@ -1033,7 +1525,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
         }
     }
     let path = dir.join(UNIFIED_FILE);
-    write_index(&path, Order::Unified, Unified { input, runs: runs.into_iter(), left: 0, failed: false })?;
+    write_unified_texts(&path, Unified { input, runs: runs.into_iter(), left: 0, failed: false })?;
     let identity = LazyIndex::open(&path, Order::Unified)?.identity();
     std::fs::remove_file(&legacy)?;
     Ok(identity)
@@ -1099,317 +1591,7 @@ pub(super) fn convert_legacy(dir: &Path) -> io::Result<([u8; 32], [u8; 32])> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use triplelight_rdf::{Literal, NamedNode};
-    fn legacy_dictionary(dir: &std::path::Path, entries: &[(u64, &str)]) {
-        let mut bytes = b"RDFDIC01".to_vec();
-        bytes.extend_from_slice(&(entries.len() as u64).to_le_bytes());
-        for (id, text) in entries {
-            bytes.extend_from_slice(&id.to_le_bytes());
-            bytes.extend_from_slice(&(text.len() as u64).to_le_bytes());
-            bytes.extend_from_slice(text.as_bytes());
-        }
-        std::fs::write(dir.join("dictionary"), bytes).unwrap();
-    }
-
-    /// Terms in the text order the external build writes: literals (`"`), IRIs (`<`), blank nodes (`_`), with IDs
-    /// `(kind << 60) | rank`, the rank rising in that global text order.
-    fn sample_terms() -> Vec<(u64, String)> {
-        let mut texts: Vec<String> = (0..700).map(|i| format!("<urn:t{i:04}>")).collect();
-        texts.extend((0..300).map(|i| format!("\"lit{i:04}\"")));
-        texts.extend((0..40).map(|i| format!("_:b{i:02}")));
-        // The same lexical value in its plain, language-tagged and typed forms, and an adjacent lang/typed pair.
-        texts.extend(["\"a\"", "\"a\"@en", "\"a\"@en-us", "\"a\"^^<http://example.org/dt>", "\"a\"^^<http://www.w3.org/2001/XMLSchema#integer>"].map(String::from));
-        texts.sort();
-        texts.dedup();
-        texts
-            .into_iter()
-            .enumerate()
-            .map(|(n, t)| {
-                let kind = match t.as_bytes()[0] {
-                    b'<' => 1u64,
-                    b'_' => 2,
-                    _ => 3,
-                };
-                ((kind << 60) | n as u64, t)
-            })
-            .collect()
-    }
-
-    #[test]
-    fn unified_dictionary_answers_both_lookups_like_the_two_file_pair() {
-        let root = std::env::temp_dir().join(format!("rdf-unified-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let (a, b) = (root.join("unified"), root.join("pair"));
-        std::fs::create_dir_all(&a).unwrap();
-        std::fs::create_dir_all(&b).unwrap();
-        let rows = sample_terms();
-        let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
-        legacy_dictionary(&a, &entries);
-        legacy_dictionary(&b, &entries);
-        convert_unified(&a).unwrap();
-        convert_legacy(&b).unwrap();
-        assert!(!a.join("dictionary").exists(), "legacy file removed");
-        assert_eq!(std::fs::read_dir(&a).unwrap().count(), 1, "only the unified file remains");
-        let unified = LazyIndex::open(&a.join(UNIFIED_FILE), Order::Unified).unwrap();
-        let by_term = LazyIndex::open(&b.join("dictionary.term"), Order::Term).unwrap();
-        let by_id = LazyIndex::open(&b.join("dictionary.id"), Order::Id).unwrap();
-        for (id, text) in &rows {
-            let from_unified = unified.find_term(text.as_bytes()).unwrap().expect("present");
-            let from_pair = by_term.find(text.as_bytes()).unwrap().expect("present");
-            assert_eq!(from_unified, from_pair, "{text}");
-            assert_eq!(from_unified.0, TermId(*id));
-            let (mut u, mut p) = (None, None);
-            unified.with_id(TermId(*id), &mut |t| u = Some(t.into_owned())).unwrap();
-            by_id.with_id(TermId(*id), &mut |t| p = Some(t.into_owned())).unwrap();
-            assert_eq!(u, p, "{text}");
-        }
-        // Batched lookups in a scrambled order.
-        let ids: Vec<TermId> = rows.iter().rev().step_by(7).map(|(i, _)| TermId(*i)).collect();
-        let (mut got, mut want) = (vec![None; ids.len()], vec![None; ids.len()]);
-        unified.with_ids(&ids, &mut |i, t| got[i] = Some(t.into_owned())).unwrap();
-        by_id.with_ids(&ids, &mut |i, t| want[i] = Some(t.into_owned())).unwrap();
-        assert_eq!(got, want);
-        // Absent terms: before everything, between neighbours, after the last of a kind, wrong kind, empty and odd text.
-        for absent in ["\"", "\"a\"@fr", "\"a\"^^<http://example.org/other>", "\"zzz\"", "<urn:t0000", "<urn:t0000>x", "<urn:t9999>", "<", "_:b00x", "_:zz", "_:", "", "x", "\"a"] {
-            assert_eq!(unified.find_term(absent.as_bytes()).unwrap(), by_term.find(absent.as_bytes()).unwrap(), "{absent:?}");
-            assert!(unified.find_term(absent.as_bytes()).unwrap().is_none(), "{absent:?}");
-        }
-        assert!(unified.with_id(TermId((1 << 60) | 99_999), &mut |_| ()).is_err());
-        // IDs outside every dictionary run, such as the inline kind (15), are errors in both layouts: inline IDs never
-        // reach the disk dictionary, they are resolved before it is consulted.
-        for odd in [(15u64 << 60) | 5, 7, u64::MAX] {
-            assert!(unified.with_id(TermId(odd), &mut |_| ()).is_err(), "{odd:#x}");
-            assert!(by_id.with_id(TermId(odd), &mut |_| ()).is_err(), "{odd:#x}");
-        }
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn unified_dictionary_with_a_missing_kind_still_finds_the_others() {
-        let dir = std::env::temp_dir().join(format!("rdf-unified-missing-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        // No blank nodes at all, and the literal run is a single block.
-        legacy_dictionary(&dir, &[((3 << 60) | 1, "\"x\""), ((1 << 60) | 2, "<urn:a>"), ((1 << 60) | 3, "<urn:b>")]);
-        convert_unified(&dir).unwrap();
-        let u = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified).unwrap();
-        assert_eq!(u.find_term(b"<urn:b>").unwrap().unwrap().0, TermId((1 << 60) | 3));
-        assert_eq!(u.find_term(b"\"x\"").unwrap().unwrap().0, TermId((3 << 60) | 1));
-        assert!(u.find_term(b"_:b1").unwrap().is_none());
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn unified_conversion_rejects_disordered_or_mislabelled_input() {
-        let root = std::env::temp_dir().join(format!("rdf-unified-bad-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        for (name, entries) in [
-            // Text out of order inside a kind.
-            ("unsorted", vec![((1u64 << 60) | 1, "<urn:b>"), ((1 << 60) | 2, "<urn:a>")]),
-            // IRI text carrying a literal kind tag.
-            ("mislabelled", vec![((3u64 << 60) | 1, "<urn:a>")]),
-            // A kind split into two runs.
-            ("split", vec![((1u64 << 60) | 1, "<urn:a>"), ((2 << 60) | 2, "_:b"), ((1 << 60) | 3, "<urn:c>")]),
-        ] {
-            let dir = root.join(name);
-            std::fs::create_dir_all(&dir).unwrap();
-            legacy_dictionary(&dir, &entries);
-            assert!(convert_unified(&dir).is_err(), "{name} must be rejected");
-        }
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn broken_text_order_fails_verify_but_id_lookups_still_work() {
-        let dir = std::env::temp_dir().join(format!("rdf-unified-order-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        // Valid IDs, kinds and last text, but the text order inside the block is broken.
-        let rows: Vec<io::Result<(TermId, Term)>> = [(1u64, "urn:c"), (2, "urn:a"), (3, "urn:b")]
-            .iter()
-            .map(|(n, iri)| Ok((TermId((1 << 60) | n), triplelight_rdf::NamedNode::new(*iri).unwrap().into())))
-            .collect();
-        let path = dir.join(UNIFIED_FILE);
-        write_index_checked(&path, Order::Unified, rows.into_iter(), false).unwrap();
-        let u = LazyIndex::open(&path, Order::Unified).unwrap();
-        // The cheap load-time guard (kind, IDs, last text) holds, so ID lookups still answer.
-        let mut seen = None;
-        u.with_id(TermId((1 << 60) | 2), &mut |t| seen = Some(t.to_string())).unwrap();
-        assert_eq!(seen.as_deref(), Some("<urn:a>"));
-        // The exhaustive check, used by `verify`, rejects it.
-        assert!(u.check_text_order().is_err());
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn unified_dictionary_reports_a_corrupt_directory_or_block() {
-        let dir = std::env::temp_dir().join(format!("rdf-unified-corrupt-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let rows = sample_terms();
-        let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
-        legacy_dictionary(&dir, &entries);
-        convert_unified(&dir).unwrap();
-        let path = dir.join(UNIFIED_FILE);
-        let good = std::fs::read(&path).unwrap();
-        // A flipped byte inside the first block: the directory still opens, the block read fails.
-        let mut bad_block = good.clone();
-        bad_block[20] ^= 0xff;
-        std::fs::write(&path, &bad_block).unwrap();
-        let u = LazyIndex::open(&path, Order::Unified).unwrap();
-        assert!(u.find_term(rows.iter().find(|(_, t)| t.starts_with('<')).unwrap().1.as_bytes()).is_err() || u.for_each(&mut |_, _| Ok(())).is_err());
-        // A flipped byte in the directory fails at open; truncation fails at open.
-        let mut bad_dir = good.clone();
-        let n = bad_dir.len();
-        bad_dir[n - 60] ^= 0xff;
-        std::fs::write(&path, &bad_dir).unwrap();
-        assert!(LazyIndex::open(&path, Order::Unified).is_err());
-        std::fs::write(&path, &good[..good.len() / 2]).unwrap();
-        assert!(LazyIndex::open(&path, Order::Unified).is_err());
-        // The old two-file readers refuse a unified file and vice versa.
-        std::fs::write(&path, &good).unwrap();
-        assert!(LazyIndex::open(&path, Order::Id).is_err());
-        assert!(LazyIndex::open(&path, Order::Term).is_err());
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    /// Dictionary lookup A/B at the layer the Arrow decode uses (`with_ids` over result-sized batches, plus term
-    /// lookups): a two-file store (`TL_BENCH_OLD`) against a unified one (`TL_BENCH_NEW`) built from the same data.
-    /// `TL_BENCH_OLD=... TL_BENCH_NEW=... cargo test --release -p triplelight-storage dictionary_lookup_bench -- --ignored --nocapture`
-    #[test]
-    #[ignore]
-    fn dictionary_lookup_bench_two_file_vs_unified() {
-        use std::time::Instant;
-        let old_dir = std::path::PathBuf::from(std::env::var("TL_BENCH_OLD").expect("TL_BENCH_OLD"));
-        let new_dir = std::path::PathBuf::from(std::env::var("TL_BENCH_NEW").expect("TL_BENCH_NEW"));
-        let old_id = LazyIndex::open(&old_dir.join("dictionary.id"), Order::Id).unwrap();
-        let old_term = LazyIndex::open(&old_dir.join("dictionary.term"), Order::Term).unwrap();
-        let unified = LazyIndex::open(&new_dir.join(UNIFIED_FILE), Order::Unified).unwrap();
-        // A deterministic sample of IDs and their texts, in scrambled order like a join result.
-        let mut ids = Vec::new();
-        let mut n = 0u64;
-        old_id.for_each(&mut |id, _| { n += 1; if n.is_multiple_of(13) { ids.push(id); } Ok(()) }).unwrap();
-        let mut x = 0x9e37_79b9_7f4a_7c15u64;
-        for i in (1..ids.len()).rev() {
-            x ^= x << 13; x ^= x >> 7; x ^= x << 17;
-            ids.swap(i, (x % (i as u64 + 1)) as usize);
-        }
-        let mut texts = vec![String::new(); ids.len()];
-        old_id.with_ids(&ids, &mut |i, t| texts[i] = t.to_string()).unwrap();
-        // Same answers first.
-        let mut a = vec![None; ids.len()];
-        let mut b = vec![None; ids.len()];
-        old_id.with_ids(&ids, &mut |i, t| a[i] = Some(t.into_owned())).unwrap();
-        unified.with_ids(&ids, &mut |i, t| b[i] = Some(t.into_owned())).unwrap();
-        assert_eq!(a, b);
-        for text in texts.iter().step_by(97) {
-            assert_eq!(old_term.find(text.as_bytes()).unwrap(), unified.find_term(text.as_bytes()).unwrap());
-        }
-        let by_id = |ix: &LazyIndex, cold: bool| -> f64 {
-            if cold { ix.clear_cache().unwrap(); }
-            let t = Instant::now();
-            for chunk in ids.chunks(4096) { ix.with_ids(chunk, &mut |_, t| { std::hint::black_box(t); }).unwrap(); }
-            t.elapsed().as_nanos() as f64 / ids.len() as f64
-        };
-        let by_text = |find: &dyn Fn(&[u8]), cold: Option<&LazyIndex>| -> f64 {
-            if let Some(ix) = cold { ix.clear_cache().unwrap(); }
-            let t = Instant::now();
-            for text in &texts { find(text.as_bytes()); }
-            t.elapsed().as_nanos() as f64 / texts.len() as f64
-        };
-        // Blocks read and bytes read per cold by-ID pass (needs TRIPLELIGHT_TRACE_BLOCK_CACHE=1); slot 7 serves both.
-        for (name, ix) in [("two-file", &old_id), ("unified", &unified)] {
-            ix.clear_cache().unwrap();
-            let before = super::super::disk_index::cache_trace_snapshot()[7];
-            for chunk in ids.chunks(4096) { ix.with_ids(chunk, &mut |_, t| { std::hint::black_box(t); }).unwrap(); }
-            let after = super::super::disk_index::cache_trace_snapshot()[7];
-            eprintln!("cold by-ID pass, {name}: block misses {}, bytes read {} (trace slot 7)", after[1] - before[1], after[3] - before[3]);
-        }
-        let mut rows: Vec<(&str, Vec<f64>, Vec<f64>)> = vec![("by ID cold", vec![], vec![]), ("by ID warm", vec![], vec![]), ("by term cold", vec![], vec![]), ("by term warm", vec![], vec![])];
-        for round in 0..5 {
-            for variant in if round % 2 == 0 { [0, 1] } else { [1, 0] } {
-                let (c1, w1, c2, w2) = if variant == 0 {
-                    (by_id(&old_id, true), by_id(&old_id, false),
-                     by_text(&|k| { std::hint::black_box(old_term.find(k).unwrap()); }, Some(&old_term)),
-                     by_text(&|k| { std::hint::black_box(old_term.find(k).unwrap()); }, None))
-                } else {
-                    (by_id(&unified, true), by_id(&unified, false),
-                     by_text(&|k| { std::hint::black_box(unified.find_term(k).unwrap()); }, Some(&unified)),
-                     by_text(&|k| { std::hint::black_box(unified.find_term(k).unwrap()); }, None))
-                };
-                for (r, v) in rows.iter_mut().zip([c1, w1, c2, w2]) { if variant == 0 { r.1.push(v) } else { r.2.push(v) } }
-            }
-        }
-        for (name, mut o, mut n) in rows {
-            o.sort_by(f64::total_cmp);
-            n.sort_by(f64::total_cmp);
-            eprintln!("{name}: ns per lookup, median of 5 interleaved: two-file {:.0}, unified {:.0}, ratio {:.3}", o[2], n[2], n[2] / o[2]);
-        }
-    }
-
-    #[test]
-    fn dual_indexes_roundtrip_cross_blocks_and_report_corruption() {
-        let dir = std::env::temp_dir().join(format!("rdf-lazy-dict-{}", std::process::id()));
-        std::fs::create_dir(&dir).unwrap();
-        let mut entries: Vec<(TermId, Term)> = (0..600)
-            .map(|i| {
-                (
-                    TermId(1 + i),
-                    NamedNode::new(format!("urn:t{i:04}")).unwrap().into(),
-                )
-            })
-            .collect();
-        entries.push((
-            TermId(u64::MAX),
-            Literal::new_simple_literal("short").into(),
-        ));
-        let id_path = dir.join("id");
-        let term_path = dir.join("term");
-        entries.sort_unstable_by_key(|(id, _)| id.0);
-        write_index(&id_path, Order::Id, entries.clone().into_iter().map(Ok)).unwrap();
-        entries.sort_unstable_by_key(|(_, t)| t.to_string());
-        write_index(&term_path, Order::Term, entries.clone().into_iter().map(Ok)).unwrap();
-        let shared = DictionaryCache::new();
-        let ids = LazyIndex::open_shared(&id_path, Order::Id, Arc::clone(&shared)).unwrap();
-        let terms = LazyIndex::open_shared(&term_path, Order::Term, shared).unwrap();
-        for (id, term) in &entries {
-            assert_eq!(
-                terms.find(term.to_string().as_bytes()).unwrap(),
-                Some((*id, term.clone()))
-            );
-            ids.with_id(*id, &mut |t| assert_eq!(t.into_owned(), *term))
-                .unwrap();
-        }
-        let batch = [TermId(u64::MAX), TermId(1), TermId(599), TermId(1)];
-        let mut found = vec![None; batch.len()];
-        ids.with_ids(&batch, &mut |i, t| found[i] = Some(t.into_owned()))
-            .unwrap();
-        for (position, id) in batch.iter().enumerate() {
-            assert_eq!(
-                found[position],
-                entries
-                    .iter()
-                    .find(|(candidate, _)| candidate == id)
-                    .map(|(_, t)| t.clone())
-            );
-        }
-        let mut called = false;
-        assert!(ids.with_id(TermId(0), &mut |_| called = true).is_err());
-        assert!(!called);
-        assert!(terms.find(b"<urn:missing>").unwrap().is_none());
-        drop(ids);
-        drop(terms);
-        let mut bytes = std::fs::read(&term_path).unwrap();
-        bytes[8] ^= 1;
-        std::fs::write(&term_path, &bytes).unwrap();
-        let terms = LazyIndex::open(&term_path, Order::Term).unwrap();
-        assert!(terms.find(entries[0].1.to_string().as_bytes()).is_err());
-        drop(terms);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod tests;
 
 #[cfg(test)]
 mod admission_cache_tests {
@@ -1542,7 +1724,7 @@ mod b2_hit_bench {
         println!("b2 hit path: old FIFO get {o:.2} ns/lookup, new ref-bit get {n:.2} ns/lookup, delta {:+.2} ns ({:+.1}%), sink {sink}", n - o, 100.0 * (n - o) / o);
     }
 
-    /// Gate D item 3 (Kaiming 33733518): the miss path into a full shard. Old: FIFO pop_front + remove + insert (the
+    /// Gate D item 3 (review 33733518): the miss path into a full shard. Old: FIFO pop_front + remove + insert (the
     /// pre-B2 code path). New: `Cache::insert` with admission coin and 8-sample reference-bit sweep. Every lookup is a
     /// miss on a key not resident; both shards are full at the same capacity. Reports ns per miss (cache bookkeeping
     /// only; the decode a miss also pays is excluded and measured separately in a38).
@@ -1626,6 +1808,140 @@ mod format_tests {
             sizes.push(std::fs::metadata(&path).unwrap().len());
         }
         assert!(sizes[1] < sizes[0] && sizes[2] < sizes[1], "each format is smaller than the last: {sizes:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Writes `terms` as a unified dictionary in `format`: each kind's terms in text order, numbered in that order.
+    fn unified_index(path: &Path, format: BlockFormat, terms: Vec<Term>) -> (LazyIndex, Vec<(TermId, Term)>) {
+        let mut texts: Vec<(u64, String, Term)> =
+            terms.into_iter().map(|t| (text_kind(t.to_string().as_bytes()).unwrap(), t.to_string(), t)).collect();
+        texts.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        let rows: Vec<(TermId, Term)> = texts.into_iter().enumerate().map(|(i, (k, _, t))| (TermId((k << 60) | (i as u64 + 1)), t)).collect();
+        FORMAT_OVERRIDE.with(|c| c.set(Some(format)));
+        write_index(path, Order::Unified, rows.iter().cloned().map(Ok)).unwrap();
+        FORMAT_OVERRIDE.with(|c| c.set(None));
+        (LazyIndex::open(path, Order::Unified).unwrap(), rows)
+    }
+
+    /// #167: a block the cache does not admit is walked in place; in every format it hands out exactly the terms the
+    /// decoded rows hold, IRIs, blank nodes and plain, tagged, typed and escaped literals alike, and an ID the block
+    /// lacks is refused.
+    #[test]
+    fn walked_blocks_answer_like_decoded_rows() {
+        let mut terms: Vec<Term> = (0..600).map(|i| NamedNode::new(format!("http://example.org/r/{i:05}")).unwrap().into()).collect();
+        terms.push(NamedNode::new("http://example.org/é").unwrap().into());
+        terms.extend((0..40).map(|i| triplelight_rdf::BlankNode::new(format!("b{i}")).unwrap().into()));
+        let xsd_int = NamedNode::new("http://www.w3.org/2001/XMLSchema#integer").unwrap();
+        terms.extend((0..300).map(|i| Literal::new_simple_literal(format!("plain {i:04} tab\there \"q\" \\ nl\n é")).into()));
+        terms.extend([
+            Literal::new_language_tagged_literal("hallo", "de").unwrap().into(),
+            Literal::new_typed_literal("5", xsd_int).into(),
+        ]);
+        let dir = std::env::temp_dir().join(format!("rdf-dict-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, rows) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            assert!(index.entries.len() > 3, "several blocks");
+            for block in 0..index.entries.len() {
+                let bytes = index.read_verified(block, None).unwrap();
+                let (decoded, _) = index.rows_of(block, &bytes).unwrap();
+                let requests: Vec<_> = decoded.iter().enumerate().map(|(p, (id, _))| (block, p, *id)).collect();
+                let mut walked = vec![None; decoded.len()];
+                index.walk_block(block, &bytes, &requests, &mut |p, t| walked[p] = Some(t.into_owned())).unwrap();
+                assert_eq!(walked, decoded.iter().map(|(_, t)| Some(t.clone())).collect::<Vec<_>>(), "{format:?} block {block}");
+                let absent = TermId(decoded.last().unwrap().0 .0 + 1);
+                assert!(index.walk_block(block, &bytes, &[(block, 0, absent)], &mut |_, _| {}).is_err(), "{format:?} block {block}");
+            }
+            // The output path, whatever the cache admits, resolves every ID to its term.
+            let ids: Vec<TermId> = rows.iter().map(|(id, _)| *id).rev().collect();
+            let mut got = vec![None; ids.len()];
+            index.with_ids(&ids, &mut |p, t| got[p] = Some(t.into_owned())).unwrap();
+            assert_eq!(got, rows.iter().rev().map(|(_, t)| Some(t.clone())).collect::<Vec<_>>(), "{format:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #177: a sealed dictionary's walk (`walk_sealed`, which parses only requested terms) hands out exactly what
+    /// `walk_block` and the decoded rows do, in every format, for every term including the first and last of each block
+    /// and the longest literal; refuses an ID the block lacks; and fails the same way on a truncated or reordered block.
+    #[test]
+    fn sealed_walk_answers_and_fails_like_the_full_walk() {
+        let mut terms: Vec<Term> = (0..600).map(|i| NamedNode::new(format!("http://example.org/r/{i:05}")).unwrap().into()).collect();
+        terms.extend((0..40).map(|i| triplelight_rdf::BlankNode::new(format!("b{i}")).unwrap().into()));
+        terms.extend((0..300).map(|i| Literal::new_simple_literal(format!("plain {i:04} tab\there \"q\" \\ nl\n é")).into()));
+        terms.push(Literal::new_simple_literal("x".repeat(20_000)).into());
+        terms.push(Literal::new_language_tagged_literal("hallo", "de").unwrap().into());
+        let dir = std::env::temp_dir().join(format!("rdf-dict-sealed-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, _) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            for block in 0..index.entries.len() {
+                let bytes = index.read_verified(block, None).unwrap();
+                let (decoded, _) = index.rows_of(block, &bytes).unwrap();
+                let requests: Vec<_> = decoded.iter().enumerate().map(|(p, (id, _))| (block, p, *id)).collect();
+                let mut walked = vec![None; decoded.len()];
+                index.walk_sealed(block, &bytes, &requests, &mut |p, t| walked[p] = Some(t.into_owned())).unwrap();
+                assert_eq!(walked, decoded.iter().map(|(_, t)| Some(t.clone())).collect::<Vec<_>>(), "{format:?} block {block}");
+                for one in [0, decoded.len() - 1] {
+                    let mut got = None;
+                    index.walk_sealed(block, &bytes, &[(block, 0, decoded[one].0)], &mut |_, t| got = Some(t.into_owned())).unwrap();
+                    assert_eq!(got.as_ref(), Some(&decoded[one].1), "{format:?} block {block} term {one}");
+                }
+                let absent = TermId(decoded.last().unwrap().0 .0 + 1);
+                assert!(index.walk_sealed(block, &bytes, &[(block, 0, absent)], &mut |_, _| {}).is_err());
+                // A block cut short, and a block offered as its neighbour's (wrong order against the directory), fail
+                // on both walks with the same message.
+                let first = &[(block, 0, decoded[0].0)];
+                let cut = &bytes[..bytes.len() - 1];
+                let full = index.walk_block(block, cut, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                let sealed = index.walk_sealed(block, cut, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                assert!(full.is_err() && full == sealed, "{format:?} block {block}: {full:?} vs {sealed:?}");
+                if block + 1 < index.entries.len() {
+                    let full = index.walk_block(block + 1, &bytes, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                    let sealed = index.walk_sealed(block + 1, &bytes, first, &mut |_, _| {}).map_err(|e| e.to_string());
+                    assert!(full.is_err() && full == sealed, "{format:?} block {block}+1: {full:?} vs {sealed:?}");
+                }
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #177 (audit d7b22f80): the checksum-valid block with an invalid unrequested term now fails the seal's full
+    /// check, so no sealed base can hold it; the sealed walk itself, which trusts the seal, does not parse that term.
+    #[test]
+    fn an_invalid_unrequested_term_fails_the_seal() {
+        let mut terms: Vec<Term> = (0..10).map(|i| NamedNode::new(format!("http://example.org/{i}")).unwrap().into()).collect();
+        terms.push(NamedNode::new_unchecked("http://example.org/not an iri").into());
+        let dir = std::env::temp_dir().join(format!("rdf-dict-seal-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, rows) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            assert!(index.seal_verify().is_err(), "{format:?}");
+            let bytes = index.read_verified(0, None).unwrap();
+            assert!(index.walk_sealed(0, &bytes, &[(0, 0, rows[0].0)], &mut |_, _| {}).is_ok(), "{format:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #167, audit 100f4a05: a checksum-valid block holding an invalid term fails to load on both paths, even when
+    /// only a valid term of it is requested.
+    #[test]
+    fn an_invalid_unrequested_term_fails_the_walk_and_the_decode() {
+        let mut terms: Vec<Term> = (0..10).map(|i| NamedNode::new(format!("http://example.org/{i}")).unwrap().into()).collect();
+        terms.push(NamedNode::new_unchecked("http://example.org/not an iri").into());
+        let dir = std::env::temp_dir().join(format!("rdf-dict-walk-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        for format in [BlockFormat::Fixed, BlockFormat::Lean, BlockFormat::Tagged] {
+            let (index, rows) = unified_index(&dir.join(format!("{format:?}")), format, terms.clone());
+            let bytes = index.read_verified(0, None).unwrap();
+            assert!(index.rows_of(0, &bytes).is_err(), "{format:?}");
+            assert!(index.walk_block(0, &bytes, &[(0, 0, rows[0].0)], &mut |_, _| {}).is_err(), "{format:?}");
+            assert!(index.with_ids(&[rows[0].0], &mut |_, _| {}).is_err(), "{format:?}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

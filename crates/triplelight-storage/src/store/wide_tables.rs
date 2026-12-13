@@ -613,6 +613,7 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.inner.scan(perm, prefix) }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + '_> { self.inner.scan_for_stats() }
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> { self.inner.first_keys(perm) }
+    fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize { self.inner.prefetch(probes, depth) }
     fn scan_from<'a>(&'a self, perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.inner.scan_from(perm, prefix, from) }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { self.inner.count(perm, prefix) }
     // forward the cursor too: the default would wrap `self` statelessly and lose `inner`'s cursor (#349)
@@ -624,6 +625,7 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> { self.inner.text_candidates(tokens, limit) }
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> { self.inner.object_memo() }
     fn wide_tables(&self) -> Option<&dyn TableCatalog> { (!self.tables.is_empty()).then_some(&self.tables) }
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { self.inner.base_memory() }
 }
 
 #[cfg(test)]

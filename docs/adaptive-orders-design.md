@@ -1,8 +1,8 @@
-# Usage-driven index orders (design; owner: Alex)
+# Usage-driven index orders (design; owner: storage)
 
 **Status:** this is a design, with no code yet. Implementation waits for the first round of #105. The owner's request
 is that users should not have to choose index orders, and that orders should be built and evicted according to usage
-(`(internal discussion)` msg 13d5c812 and a454ac44; Kaiming's scope is in #105).
+(`(internal discussion)` msg 13d5c812 and a454ac44; the executor scope is in #105).
 
 ## 1. What exists today
 
@@ -201,5 +201,5 @@ Related work to cite and compare:
 - adaptive indexing and database cracking (Idreos, Kersten, Manegold);
 - RDF-3X and Hexastore, which keep all six permutations;
 - QLever, which keeps two by default;
-- emergent schemas and characteristic sets (Pham and Boncz). Kaiming is measuring this. If it pans out, the ledger
+- emergent schemas and characteristic sets (Pham and Boncz). The project lead is measuring this. If it pans out, the ledger
   extends to characteristic-set tables.

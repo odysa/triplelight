@@ -34,6 +34,12 @@ fn get_varint(data: &[u8], pos: &mut usize) -> io::Result<u64> {
 /// the previous ID + 1, so the framing is usually 3 bytes instead of 16. Otherwise (`RDFDID01`/`RDFDID02`): an 8-byte
 /// ID and two 4-byte lengths.
 pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u8>> {
+    let texts: Vec<(u64, String)> = entries.iter().map(|(id, term)| (id.0, term.to_string())).collect();
+    encode_texts(&texts, lean)
+}
+/// `encode` over the canonical texts themselves (the unified conversion already holds them as bytes; it need not parse
+/// each term and print it back). Identical output for the same IDs and texts.
+pub(super) fn encode_texts<S: AsRef<[u8]>>(entries: &[(u64, S)], lean: bool) -> io::Result<Vec<u8>> {
     if entries.is_empty() || entries.len() > 256 {
         return Err(bad("invalid term block count"));
     }
@@ -41,12 +47,12 @@ pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u
     result.extend_from_slice(&(entries.len() as u16).to_le_bytes());
     let mut previous = Vec::new();
     let mut previous_id: Option<u64> = None;
-    for (id, term) in entries {
+    for (id, text) in entries {
+        let id = TermId(*id);
         if id.0 == 0 {
             return Err(bad("zero term ID"));
         }
-        let text = term.to_string();
-        let text = text.as_bytes();
+        let text = text.as_ref();
         if text.len() > MAX_TERM {
             return Err(bad("term too large"));
         }
@@ -87,6 +93,19 @@ pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u
 /// block. If a store's text were ever noncanonical (an old or buggy writer), the read path would still decode it, but
 /// lookups of a term's canonical form could miss its ID; that is why `verify` refuses such a store.
 pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec<(TermId, Term)>> {
+    let mut result = Vec::new();
+    walk(data, lean, &mut |id, strval| {
+        let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+        if canonical && term.to_string() != strval {
+            return Err(bad("noncanonical RDF term"));
+        }
+        result.push((id, term));
+        Ok(())
+    })?;
+    Ok(result)
+}
+/// The entry count a block's header declares, checked as `walk` checks it.
+pub(super) fn count(data: &[u8]) -> io::Result<usize> {
     if data.len() > MAX_BLOCK {
         return Err(bad("term block too large"));
     }
@@ -97,9 +116,14 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
     if count == 0 || count > 256 {
         return Err(bad("invalid term block count"));
     }
+    Ok(count)
+}
+/// Every entry of a complete bounded block in order, as its ID and UTF-8 text, rebuilt in one reused buffer; the
+/// framing checks of `decode`, without parsing the terms. `lean` as for `encode`.
+pub(super) fn walk(data: &[u8], lean: bool, f: &mut dyn FnMut(TermId, &str) -> io::Result<()>) -> io::Result<()> {
+    let count = count(data)?;
     let mut pos = 2usize;
-    let mut previous = Vec::new();
-    let mut result = Vec::with_capacity(count);
+    let mut previous: Vec<u8> = Vec::new();
     let mut previous_id: Option<u64> = None;
     for _ in 0..count {
         let (id, prefix, suffix, header) = if lean {
@@ -127,29 +151,22 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
             .checked_add(suffix)
             .filter(|v| *v <= data.len())
             .ok_or_else(|| bad("truncated term suffix"))?;
-        let length = prefix
+        prefix
             .checked_add(suffix)
             .filter(|v| *v <= MAX_TERM)
             .ok_or_else(|| bad("term too large"))?;
         if id.0 == 0 || prefix > previous.len() {
             return Err(bad("invalid term block prefix or ID"));
         }
-        let mut text = Vec::with_capacity(length);
-        text.extend_from_slice(&previous[..prefix]);
-        text.extend_from_slice(&data[header..end]);
-        let strval = std::str::from_utf8(&text).map_err(|_| bad("invalid term UTF-8"))?;
-        let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
-        if canonical && term.to_string() != strval {
-            return Err(bad("noncanonical RDF term"));
-        }
-        result.push((id, term));
-        previous = text;
+        previous.truncate(prefix);
+        previous.extend_from_slice(&data[header..end]);
+        f(id, std::str::from_utf8(&previous).map_err(|_| bad("invalid term UTF-8"))?)?;
         pos = end;
     }
     if pos != data.len() {
         return Err(bad("trailing term block bytes"));
     }
-    Ok(result)
+    Ok(())
 }
 #[cfg(test)]
 mod tests {
@@ -237,7 +254,13 @@ pub(super) const ZSTD: u8 = 1;
 const ZSTD_LEVEL: i32 = 3;
 
 pub(super) fn encode_tagged(entries: &[(TermId, Term)], compress: bool) -> io::Result<Vec<u8>> {
-    let lean = encode(entries, true)?;
+    encode_tagged_from(encode(entries, true)?, compress)
+}
+/// `encode_tagged` over canonical texts (see `encode_texts`).
+pub(super) fn encode_tagged_texts<S: AsRef<[u8]>>(entries: &[(u64, S)], compress: bool) -> io::Result<Vec<u8>> {
+    encode_tagged_from(encode_texts(entries, true)?, compress)
+}
+fn encode_tagged_from(lean: Vec<u8>, compress: bool) -> io::Result<Vec<u8>> {
     if compress {
         let packed = zstd::bulk::compress(&lean, ZSTD_LEVEL)?;
         if packed.len() < lean.len() {
@@ -255,12 +278,16 @@ pub(super) fn encode_tagged(entries: &[(TermId, Term)], compress: bool) -> io::R
 
 /// Decodes an `RDFDID04` block; `canonical` as for `decode`. A zstd frame may not expand past the largest lean block.
 pub(super) fn decode_tagged(data: &[u8], canonical: bool) -> io::Result<Vec<(TermId, Term)>> {
+    decode(&untag(data)?, true, canonical)
+}
+/// The lean block inside an `RDFDID04` block: borrowed when stored raw, decompressed when zstd. A zstd frame may not
+/// expand past the largest lean block.
+pub(super) fn untag(data: &[u8]) -> io::Result<std::borrow::Cow<'_, [u8]>> {
     match data.split_first() {
-        Some((&RAW, rest)) => decode(rest, true, canonical),
-        Some((&ZSTD, rest)) => {
-            let lean = zstd::bulk::decompress(rest, MAX_BLOCK).map_err(|_| bad("invalid compressed term block"))?;
-            decode(&lean, true, canonical)
-        }
+        Some((&RAW, rest)) => Ok(std::borrow::Cow::Borrowed(rest)),
+        Some((&ZSTD, rest)) => Ok(std::borrow::Cow::Owned(
+            zstd::bulk::decompress(rest, MAX_BLOCK).map_err(|_| bad("invalid compressed term block"))?,
+        )),
         _ => Err(bad("invalid term block codec")),
     }
 }

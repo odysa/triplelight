@@ -6,11 +6,12 @@
 //! Semantics are those of `Ctx::aggregate`, operation for operation: same numeric typing and overflow-as-error for
 //! SUM/AVG, same tie rules for MIN (first) and MAX (last) under `order_cmp`, same first-appearance group order.
 //! Anything else (expressions other than a plain variable, GROUP_CONCAT, custom aggregates) uses the general path.
+pub mod count_views;
 mod count;
 mod flat;
 mod general;
 mod spilled;
-use super::{expr, Ctx, Row, UNBOUND};
+use super::{expr, Ctx, IdTable, UNBOUND};
 use crate::model::TermId;
 use crate::storage::Snapshot;
 use expr::Num;
@@ -24,7 +25,9 @@ use crate::id_hash::{FastMap, FastSet};
 #[derive(Clone, Copy)]
 enum Kind { CountAll { distinct: bool }, Count, Sum, Avg, Min, Max, Sample }
 
-struct Spec { kind: Kind, col: usize, distinct: bool, out: usize }
+/// One aggregate of the ID hash aggregation: its kind, the column it reads, and for a folded SUM/AVG over a
+/// one-variable expression (`fast_specs` with `expressions`), that expression of the column's variable.
+struct Spec<'e> { kind: Kind, col: usize, distinct: bool, out: usize, expr: Option<&'e Expression> }
 
 enum State {
     CountAll(u64, Option<FastSet<Vec<TermId>>>),
@@ -39,7 +42,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Evaluate single-variable expressions on the query thread, where the local term dictionary lives.
     pub(super) fn try_parallel_expression_group(
         &self,
-        groups: &[(Vec<TermId>, Vec<Row>)],
+        groups: &[(Vec<TermId>, Vec<&[TermId]>)],
         aggs: &[(Variable, AggregateExpression)],
     ) -> Option<(usize, Vec<Option<Num>>)> {
         let [(out, AggregateExpression::FunctionCall { name, expr, distinct: false })] = aggs else {
@@ -87,7 +90,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// GROUP BY one key with one COUNT(*) (`value_col` `None`) or COUNT(?v), over rows given as ID slices.
-    fn count_one_key<'r>(&self, rows: impl IntoIterator<Item = &'r [TermId]>, key_col: usize, value_col: Option<usize>, out_col: usize) -> Vec<Row> {
+    fn count_one_key<'r>(&self, rows: impl IntoIterator<Item = &'r [TermId]>, key_col: usize, value_col: Option<usize>, out_col: usize) -> IdTable {
         let mut positions = FastMap::default();
         let mut groups: Vec<(TermId, i64)> = Vec::new();
         let bytes_per_group = 64 + 8 + 32;
@@ -108,21 +111,153 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Self::resize(&mut held, groups.len() as u64 * bytes_per_group);
         // Counts repeat across groups (most are small), so each distinct count becomes a term once.
         let mut terms: FastMap<i64, TermId> = FastMap::default();
-        groups.into_iter().map(|(key, count)| {
+        let mut grouped = IdTable::with_capacity(self.vars.len(), groups.len());
+        for (key, count) in groups {
             let mut out = self.empty_row();
             out[key_col] = key;
             out[out_col] = *terms.entry(count).or_insert_with(|| self.intern(&Literal::from(count).into()));
-            out
-        }).collect()
+            grouped.push(&out);
+        }
+        grouped
     }
 
-    /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
-    pub(super) fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
+    /// GROUP BY over a filter-free BGP, aggregated while the BGP is joined morsel by morsel (step 3a), so the join's
+    /// rows are never held together. One key with one non-DISTINCT COUNT is counted here, and may let the join reorder;
+    /// every other shape the ID hash aggregation covers goes to `fold_fast_group`. Same groups, values and group order
+    /// as aggregating the evaluated rows. `None` when the shape or the BGP's plan isn't covered.
+    pub(crate) fn try_fold_group(&self, inner: &crate::sparql::GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: &IdTable) -> Option<IdTable> {
+        if self.general_group || !input.is_unbound_unit() { return None }
+        use crate::sparql::GraphPattern;
+        // A filter-free BGP, or `FILTER(BGP)` whose conjuncts all push into the BGP (BI q3's dated counts, step 3c).
+        // Unifiable equalities and conjuncts left for after the BGP keep `eval_filter`'s general path.
+        let (patterns, filters) = match inner {
+            GraphPattern::Bgp { patterns } => (patterns, Vec::new()),
+            GraphPattern::Filter { expr, inner: bgp } if matches!(&**bgp, GraphPattern::Bgp { .. }) => {
+                let GraphPattern::Bgp { patterns } = &**bgp else { return None };
+                if crate::conjuncts(expr).iter().any(|c| self.unifiable_equality(c, patterns).is_some()) { return None }
+                let (early, late) = self.pushed_filters(expr, bgp);
+                if !late.is_empty() { return None }
+                (patterns, early)
+            }
+            _ => return self.fold_join_group(inner, keys, aggs),
+        };
+        // Further aggregates equal to the first are aliases of its count, such as the COUNT that HAVING repeats
+        // (BI q3's `HAVING (count(?review) > 0)`), as `try_fast_group` treats them.
+        let one_count = match (keys, aggs) {
+            ([key], [(out_var, first), aliases @ ..]) if aliases.iter().all(|(_, a)| a == first) => match first {
+                AggregateExpression::CountSolutions { distinct: false } => Some((key, out_var, None, aliases)),
+                AggregateExpression::FunctionCall { name: AggregateFunction::Count, expr: Expression::Variable(x), distinct: false } =>
+                    Some((key, out_var, Some(*self.vars.get(x.as_str())?), aliases)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some((key, out_var, value_col, aliases)) = one_count else {
+            let w = self.vars.len();
+            return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold_filtered(patterns, &filters, false, &mut |rows: &[TermId]| add(rows, rows.len() / w)));
+        };
+        let (w, key_col, out_col) = (self.vars.len(), self.var(key), self.var(out_var));
+        // The join may reorder its rows only if that cannot change the answer: nothing above observes the group order,
+        // or an ORDER BY above sorts on the group key. Groups have distinct keys, but distinct literals can compare
+        // equal (`1` and `01`), so under ORDER BY that holds only for IRI and blank-node keys: a fold that meets any
+        // other key is redone keeping the row order. (One key and COUNT only: order-dependent aggregates such as
+        // SAMPLE or GROUP_CONCAT never take this path.)
+        let (order_free, needs_total_keys) = match &*self.row_order.borrow() {
+            crate::RowOrder::Free => (true, false),
+            crate::RowOrder::Sliced => (false, false),
+            crate::RowOrder::OrderedBy(keys) => (keys.contains(&key_col), true),
+        };
+        let run = |order_free: bool| -> Option<Vec<(TermId, i64)>> {
+            let mut positions: FastMap<TermId, usize> = FastMap::default();
+            let mut groups: Vec<(TermId, i64)> = Vec::new();
+            let mut held = self.reserve(0);
+            let mut seen = 0usize;
+            let folded = self.eval_bgp_fold_filtered(patterns, &filters, order_free, &mut |rows: &[TermId]| {
+                for row in rows.chunks_exact(w) {
+                    if seen.is_multiple_of(4096) { self.check() }
+                    seen += 1;
+                    let k = row[key_col];
+                    let index = *positions.entry(k).or_insert_with(|| {
+                        groups.push((k, 0));
+                        if groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 + 32)) }
+                        groups.len() - 1
+                    });
+                    groups[index].1 += i64::from(value_col.is_none_or(|c| row[c] != UNBOUND));
+                }
+            });
+            folded.then_some(groups)
+        };
+        let mut groups = run(order_free)?;
+        let total_keys = |g: &[(TermId, i64)]| g.iter().all(|&(k, _)| k == UNBOUND
+            || matches!(crate::model::id_tag::of(k), crate::model::id_tag::IRI | crate::model::id_tag::BLANK_NODE));
+        let redone = order_free && needs_total_keys && !total_keys(&groups);
+        if redone { groups = run(false)? }
+        // `/explain` shows the fold and whether it ran order-free, kept order, or was redone keeping order (the cost of
+        // a literal-key GROUP BY under ORDER BY: two joins instead of one).
+        if crate::plan_trace::enabled() {
+            let mut tr = crate::plan_trace::Trace::new(patterns, 1);
+            tr.note("order", if redone { "redone-kept" } else if order_free { "free" } else { "kept" });
+            tr.finish("fold-count", groups.len());
+        }
+        let alias_cols: Vec<usize> = aliases.iter().map(|(v, _)| self.var(v)).collect();
+        let mut terms: FastMap<i64, TermId> = FastMap::default();
+        let mut grouped = IdTable::with_capacity(w, groups.len());
+        for (k, count) in groups {
+            let mut out = self.empty_row();
+            out[key_col] = k;
+            out[out_col] = *terms.entry(count).or_insert_with(|| self.intern(&Literal::from(count).into()));
+            for &c in &alias_cols { out[c] = out[out_col] }
+            grouped.push(&out);
+        }
+        Some(grouped)
+    }
+
+    /// Any other GROUP BY that the ID hash aggregation covers (several keys or none; COUNT, SUM, AVG, MIN, MAX, SAMPLE,
+    /// DISTINCT) over a filter-free BGP, aggregated while the BGP joins morsel by morsel (step 3a). The join keeps its
+    /// row order: SUM and AVG over doubles, the MIN/MAX/SAMPLE tie rules and the groups' first-appearance order all
+    /// depend on the order rows arrive in, so the answer is `try_fast_group`'s over the evaluated rows. Out of budget
+    /// where `group_rows` could spill, it gives up (`None`) and the caller evaluates and spills as usual.
+    fn fold_fast_group(&self, patterns: &[crate::sparql::TriplePattern], keys: &[Variable], aggs: &[(Variable, AggregateExpression)],
+                       run: impl FnOnce(&mut dyn FnMut(&[TermId], usize)) -> bool) -> Option<IdTable> {
+        let specs = self.fast_specs(aggs, true)?;
+        let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
+        let grouped = self.in_memory_or_spill(!kidx.is_empty(), || self.fast_group_rows(specs, &kidx, run))??;
+        if crate::plan_trace::enabled() {
+            let mut tr = crate::plan_trace::Trace::new(patterns, 1);
+            tr.note("order", "kept");
+            tr.finish("fold-group", grouped.len());
+        }
+        Some(grouped)
+    }
+
+    /// GROUP BY over `[FILTER](Join(left, BGP))`, such as BI q4's NOT EXISTS subquery. `left` is evaluated, then the
+    /// BGP is joined sideways from its rows morsel by morsel in the order `eval_bgp_flat` would take for them
+    /// (`eval_bgp_fold_rows`), as `eval_op`'s Join does. Each morsel is filtered as `eval_filter` filters a join's
+    /// rows (`filter_evaluated`) and aggregated (`fold_fast_group`). Row order is kept, so the answer is the general
+    /// path's. `None` (the caller evaluates as usual, `left` once more) when the shape or the BGP's path isn't covered.
+    fn fold_join_group(&self, inner: &crate::sparql::GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
+        use crate::sparql::GraphPattern;
+        let (filter, join) = match inner { GraphPattern::Filter { expr, inner } => (Some(expr), &**inner), p => (None, p) };
+        let GraphPattern::Join { left, right } = join else { return None };
+        let GraphPattern::Bgp { patterns } = &**right else { return None };
+        // The shape check first, so nothing is evaluated for a GROUP BY the fold can't take.
+        self.fast_specs(aggs, true)?;
+        let left_rows = self.eval(left, self.unit());
+        let w = self.vars.len();
+        self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold_rows(patterns, left_rows, &mut |rows: &[TermId]| match filter {
+            None => add(rows, rows.len() / w),
+            Some(e) => { let kept = self.filter_evaluated(e, IdTable::from_flat(w, rows.len() / w, rows.to_vec())); add(kept.flat(), kept.len()) }
+        }))
+    }
+
+    /// The `Spec` of each aggregate for the ID hash aggregation (`try_fast_group`, `fold_fast_group`); `None` if some
+    /// aggregate isn't supported there (an expression other than a plain variable, GROUP_CONCAT, a custom aggregate).
+    fn fast_specs<'e>(&self, aggs: &'e [(Variable, AggregateExpression)], expressions: bool) -> Option<Vec<Spec<'e>>> {
         let mut specs = Vec::with_capacity(aggs.len());
         for (v, a) in aggs {
             let out = self.var(v);
             specs.push(match a {
-                AggregateExpression::CountSolutions { distinct } => Spec { kind: Kind::CountAll { distinct: *distinct }, col: 0, distinct: *distinct, out },
+                AggregateExpression::CountSolutions { distinct } => Spec { kind: Kind::CountAll { distinct: *distinct }, col: 0, distinct: *distinct, out, expr: None },
                 AggregateExpression::FunctionCall { name, expr: Expression::Variable(x), distinct } => {
                     let col = *self.vars.get(x.as_str())?;
                     let kind = match name {
@@ -134,12 +269,27 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         AggregateFunction::Sample => Kind::Sample,
                         _ => return None,
                     };
-                    Spec { kind, col, distinct: *distinct, out }
+                    Spec { kind, col, distinct: *distinct, out, expr: None }
+                }
+                // SUM/AVG of a pure expression of one variable, e.g. `AVG(xsd:float(xsd:string(?price)))`: its value is
+                // a function of that variable's ID, evaluated once per distinct ID (as `try_parallel_expression_group`).
+                AggregateExpression::FunctionCall { name: name @ (AggregateFunction::Sum | AggregateFunction::Avg), expr, distinct: false }
+                    if expressions && !super::impure(expr) => {
+                    let variables = super::expr_vars(expr);
+                    let [var] = variables.as_slice() else { return None };
+                    let kind = if matches!(name, AggregateFunction::Sum) { Kind::Sum } else { Kind::Avg };
+                    Spec { kind, col: *self.vars.get(var)?, distinct: false, out, expr: Some(expr) }
                 }
                 _ => return None,
             });
         }
-        if let ([key_col], [Spec { kind, col, distinct: false, out }, aliases @ ..]) =
+        Some(specs)
+    }
+
+    /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
+    pub(super) fn try_fast_group(&self, rows: &IdTable, kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<IdTable> {
+        let specs = self.fast_specs(aggs, false)?;
+        if let ([key_col], [Spec { kind, col, distinct: false, out, expr: None }, aliases @ ..]) =
             (kidx, specs.as_slice())
             && aggs[1..].iter().all(|(_, aggregate)| aggregate == &aggs[0].1)
             && let Some(value_col) = match kind {
@@ -148,9 +298,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 _ => None,
             }
         {
-            let mut grouped = self.count_one_key(
-                rows.iter().map(Vec::as_slice), *key_col, value_col, *out,
-            );
+            let mut grouped = self.count_one_key(rows.iter(), *key_col, value_col, *out);
             // The input rows and output slots stay intact when HAVING reuses the projected COUNT.
             if !aliases.is_empty() {
                 for (i, row) in grouped.iter_mut().enumerate() {
@@ -163,9 +311,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             return Some(grouped);
         }
+        self.fast_group_rows(specs, kidx, |add| { add(rows.flat(), rows.len()); true })
+    }
+
+    /// The ID hash aggregation of `try_fast_group` over the rows `feed` hands to its callback, in that order; `None`
+    /// if `feed` returns `false` (it produced no complete input). A folded BGP feeds its rows as it joins them
+    /// (`fold_fast_group`), so the same groups come out without the rows ever being held together.
+    fn fast_group_rows(&self, specs: Vec<Spec<'_>>, kidx: &[usize], feed: impl FnOnce(&mut dyn FnMut(&[TermId], usize)) -> bool) -> Option<IdTable> {
         let nums: RefCell<FastMap<TermId, Option<Num>>> = RefCell::new(FastMap::default());
         let terms: RefCell<FastMap<TermId, Term>> = RefCell::new(FastMap::default());
         let num = |id: TermId| *nums.borrow_mut().entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
+        // A one-variable expression's numeric value per (aggregate, variable ID); past `MEMO_CAP` IDs it is evaluated
+        // without being remembered. An evaluation error is `None`, and poisons the SUM/AVG as in `aggregate`.
+        let mut expr_nums: Vec<FastMap<TermId, Option<Num>>> = specs.iter().map(|_| FastMap::default()).collect();
         let cmp = |a: TermId, b: TermId| -> Ordering {
             let mut t = terms.borrow_mut();
             let ta = t.entry(a).or_insert_with(|| self.resolve(a)).clone();
@@ -183,18 +341,35 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // Per group and aggregate: the distinct values already folded (only for DISTINCT aggregates over a variable).
         let mut groups: Vec<(Vec<TermId>, Vec<State>, Vec<Option<FastSet<TermId>>>)> = Vec::new();
         let mut pos: FastMap<Vec<TermId>, usize> = FastMap::default();
+        // One group key (the common case): hash the `TermId` itself, with no per-row key vector.
+        let mut pos_one: FastMap<TermId, usize> = FastMap::default();
+        let one_key = (kidx.len() == 1).then(|| kidx[0]);
         let mut key: Vec<TermId> = Vec::with_capacity(kidx.len());
         // MIN/MAX per (group, aggregate) that met an error.
         let mut poisoned: Vec<bool> = Vec::new();
         let mut held = self.reserve(0);
-        for (n, r) in rows.iter().enumerate() {
+        let mut n = 0usize;
+        let mut add_row = |r: &[TermId]| {
             if n.is_multiple_of(4096) { self.check() }
-            key.clear();
-            key.extend(kidx.iter().map(|&i| r[i]));
-            let g = match pos.get(key.as_slice()) {
-                Some(&g) => g,
+            n += 1;
+            let found = match one_key {
+                Some(k) => pos_one.get(&r[k]).copied(),
                 None => {
-                    pos.insert(key.clone(), groups.len());
+                    key.clear();
+                    key.extend(kidx.iter().map(|&i| r[i]));
+                    pos.get(key.as_slice()).copied()
+                }
+            };
+            let g = match found {
+                Some(g) => g,
+                None => {
+                    if let Some(k) = one_key {
+                        key.clear();
+                        key.push(r[k]);
+                        pos_one.insert(r[k], groups.len());
+                    } else {
+                        pos.insert(key.clone(), groups.len());
+                    }
                     let seen = specs.iter().map(|s| (s.distinct && !matches!(s.kind, Kind::CountAll { .. })).then(FastSet::default)).collect();
                     groups.push((key.clone(), fresh(), seen));
                     // A key, its aggregate states and a table entry per group, charged every 4096 groups.
@@ -206,10 +381,25 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
                 if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(r.clone()); } None => *n += 1 }
+                    // Look the row up by slice first: a repeated row costs a hash, not an allocation.
+                    match set { Some(set) => if !set.contains(r) { set.insert(r.to_vec()); }, None => *n += 1 }
                     continue;
                 }
                 let id = r[s.col];
+                if let (Some(e), State::Sum(acc, n)) = (s.expr, &mut states[i]) {
+                    let memo = &mut expr_nums[i];
+                    let x = match memo.get(&id) {
+                        Some(&x) => x,
+                        None => {
+                            let x = self.value(e, r).as_ref().and_then(expr::term_num);
+                            if memo.len() < super::MEMO_CAP { memo.insert(id, x); }
+                            x
+                        }
+                    };
+                    *n += 1;
+                    *acc = match (*acc, x) { (Some(a), Some(x)) => expr::num_add(a, x), _ => None };
+                    continue;
+                }
                 if id == UNBOUND {
                     // An unbound value is an evaluation error: it poisons SUM/AVG/MIN/MAX (COUNT and SAMPLE skip it).
                     match (&mut states[i], s.kind) {
@@ -232,13 +422,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     _ => {}
                 }
             }
-        }
+        };
+        // `feed` hands over whole batches (`n` rows, flat): one dynamic call per batch, the per-row loop inlined. The
+        // row width comes from the batch, and width-0 rows (no stored columns) are counted.
+        let mut add = |flat: &[TermId], n: usize| {
+            let rw = flat.len().checked_div(n).unwrap_or(0);
+            if rw == 0 { for _ in 0..n { add_row(&[]) } } else { for r in flat.chunks_exact(rw) { add_row(r) } }
+        };
+        if !feed(&mut add) { return None }
         if groups.is_empty() && kidx.is_empty() {
             groups.push((vec![], fresh(), specs.iter().map(|_| None).collect()));
             poisoned.extend(std::iter::repeat_n(false, specs.len()));
         }
         let nspec = specs.len();
-        Some(groups.into_iter().enumerate().map(|(gi, (k, states, _))| {
+        let mut grouped = IdTable::with_capacity(self.vars.len(), groups.len());
+        for (gi, (k, states, _)) in groups.into_iter().enumerate() {
             let mut out = self.empty_row();
             for (i, &ki) in kidx.iter().enumerate() { out[ki] = k[i]; }
             for (si, (s, st)) in specs.iter().zip(states).enumerate() {
@@ -257,7 +455,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 };
                 if let Some(v) = v { out[s.out] = v }
             }
-            out
-        }).collect())
+            grouped.push(&out);
+        }
+        Some(grouped)
     }
 }

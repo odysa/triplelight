@@ -1,4 +1,4 @@
-//! Derived-order stress test (plan amendment 1, A8 / gap W9; owner Alex). Runs the expensive paths of SOP and OPS on a
+//! Derived-order stress test (plan amendment 1, A8 / gap W9; owner: storage). Runs the expensive paths of SOP and OPS on a
 //! disk store, so a four-order store (SOP and OPS derived, `derived_order.rs`) can be compared with a six-order store of
 //! the same data (both stored), call for call:
 //!

@@ -31,6 +31,18 @@ enum LiteralContent {
 }
 
 impl Literal {
+    /// Heap bytes this literal holds: its value, language tag and datatype buffers' capacities.
+    #[inline]
+    pub fn heap_bytes(&self) -> usize {
+        match &self.0 {
+            LiteralContent::String(value) => value.capacity(),
+            LiteralContent::LanguageTaggedString { value, language } => value.capacity() + language.capacity(),
+            #[cfg(feature = "rdf-12")]
+            LiteralContent::DirectionalLanguageTaggedString { value, language, .. } => value.capacity() + language.capacity(),
+            LiteralContent::TypedLiteral { value, datatype } => value.capacity() + datatype.heap_bytes(),
+        }
+    }
+
     #[inline]
     pub fn new_simple_literal(value: impl Into<String>) -> Self {
         Self(LiteralContent::String(value.into()))

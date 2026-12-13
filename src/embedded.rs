@@ -120,6 +120,12 @@ pub enum StatsOrigin {
 #[derive(Clone)]
 enum Backend { Disk(Arc<Store>), Memory(Arc<MemoryStore>) }
 struct MemoryStore { current: RwLock<Arc<Overlay>>, writer: Mutex<()> }
+impl MemoryStore {
+    /// The current read snapshot.
+    fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().clone() }
+    /// Makes `next` the read snapshot.
+    fn publish(&self, next: Arc<Overlay>) { *self.current.write().unwrap() = next; }
+}
 
 impl Database {
     /// Opens an existing database, or creates an empty database at `dir`.
@@ -133,6 +139,7 @@ impl Database {
     /// That failure (`DatabaseError::Locked`) is reported after a bounded wait of about 250 ms, which rides out a
     /// just-closed database whose lock descriptor a concurrently spawned child process still holds until it execs.
     pub fn open_with(dir: impl AsRef<Path>, options: DatabaseOptions) -> Result<Self, DatabaseError> {
+        crate::register_stats_producer();
         if options.import_workers == 0 {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "import_workers must be positive").into());
         }
@@ -153,7 +160,7 @@ impl Database {
     }
 
     fn snapshot(&self) -> Arc<Overlay> {
-        match &self.store { Backend::Disk(s) => s.snapshot(), Backend::Memory(s) => s.current.read().unwrap().clone() }
+        match &self.store { Backend::Disk(s) => s.snapshot(), Backend::Memory(s) => s.snapshot() }
     }
 
     /// Statistics for the current base from its persisted file, if one exists and verifies. `Ok(false)` means
@@ -163,7 +170,15 @@ impl Database {
         let start = std::time::Instant::now();
         let (generation, snap) = store.generation_snapshot();
         let base_triples = snap.base_triples()?;
-        let Some(loaded) = store.with_generation(generation, |dir| stats_file::load(dir, generation, base_triples)).flatten() else { return Ok(false) };
+        let loaded = snap.persisted_base_stats()
+            .and_then(|persisted| {
+                let bytes = persisted.payload().len() as u64;
+                Stats::decode_persisted(persisted, base_triples).map(|stats| (stats, bytes))
+            })
+            .or_else(|| store.with_generation(generation, |dir| {
+                stats_file::load(dir, generation, base_triples, snap.statistics_memory().as_ref())
+            }).flatten());
+        let Some(loaded) = loaded else { return Ok(false) };
         let (stats, bytes) = loaded;
         let mut target = self.stats.write().unwrap();
         *self.origin.lock().unwrap() = Some((snap.base_id(), StatsOrigin::Persisted { bytes, load_ms: start.elapsed().as_secs_f64() * 1e3 }));
@@ -180,13 +195,12 @@ impl Database {
                 let store = Arc::clone(store);
                 std::thread::spawn(move || {
                     let start = std::time::Instant::now();
-                    if let Ok(st) = Stats::from_scans(|| snap.scan_base_for_stats()) {
-                        let current = store.current.read().unwrap();
-                        if current.base_id() == snap.base_id() {
-                            let mut target = target.write().unwrap();
-                            *origin.lock().unwrap() = Some((snap.base_id(), StatsOrigin::Scanned { scan_ms: start.elapsed().as_secs_f64() * 1e3, persist_ms: None }));
-                            *target = Some((snap, Arc::new(st)));
-                        }
+                    if let Ok(st) = Stats::from_scans(|| snap.scan_base_for_stats())
+                        && store.snapshot().base_id() == snap.base_id()
+                    {
+                        let mut target = target.write().unwrap();
+                        *origin.lock().unwrap() = Some((snap.base_id(), StatsOrigin::Scanned { scan_ms: start.elapsed().as_secs_f64() * 1e3, persist_ms: None }));
+                        *target = Some((snap, Arc::new(st)));
                     }
                 });
             }
@@ -414,9 +428,9 @@ impl Database {
             Backend::Disk(store) => Ok(crate::store::store_update_with(store, sparql, compute)?),
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 let (next, _, count) = compute(&current, sparql)?;
-                if let Some(next) = next { *store.current.write().unwrap() = Arc::new(next); }
+                if let Some(next) = next { store.publish(Arc::new(next)); }
                 Ok(count)
             }
         }
@@ -441,7 +455,7 @@ impl Database {
         let open = || -> Result<_, DatabaseError> { Ok(std::io::BufReader::new(std::fs::File::open(path)?)) };
         if let Backend::Memory(store) = &self.store {
             let writer = store.writer.lock().unwrap();
-            let current = store.current.read().unwrap().clone();
+            let current = store.snapshot();
             if current.count(Perm::Spo, &[])? == 0 && !current.has_named_graphs() {
                 let mut scope = BlankScope::default();
                 let built = if ext == "nt" {
@@ -450,7 +464,7 @@ impl Database {
                     MemorySnapshot::try_from_triples(crate::turtle::read_turtle(open()?).map(|t| t.map(|t| scope.rewrite(t))))
                 }.map_err(read_error)?;
                 let count = built.count(Perm::Spo, &[])?;
-                *store.current.write().unwrap() = Arc::new(Overlay::from_base(Arc::new(built)));
+                store.publish(Arc::new(Overlay::from_base(Arc::new(built))));
                 drop(writer);
                 self.refresh_stats();
                 return Ok(count as usize);
@@ -469,18 +483,18 @@ impl Database {
             }
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 if current.count(Perm::Spo, &[])? == 0 && !current.has_named_graphs() {
                     let base = MemorySnapshot::from_triples(triples);
                     let count = base.count(Perm::Spo, &[])?;
-                    *store.current.write().unwrap() = Arc::new(Overlay::from_base(Arc::new(base)));
+                    store.publish(Arc::new(Overlay::from_base(Arc::new(base))));
                     drop(_writer);
                     self.refresh_stats();
                     Ok(count as usize)
                 } else {
                     let changes: Vec<_> = triples.into_iter().map(|t| (Change::Insert, t)).collect();
                     let (next, count) = current.with_changes(&changes)?;
-                    *store.current.write().unwrap() = Arc::new(next);
+                    store.publish(Arc::new(next));
                     Ok(count)
                 }
             }
@@ -500,9 +514,9 @@ impl Database {
             Backend::Disk(store) => Ok(store.commit_dataset(&changes).map_err(crate::store::storage_error)?),
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 let (next, count) = current.with_dataset_changes(&changes)?;
-                *store.current.write().unwrap() = Arc::new(next);
+                store.publish(Arc::new(next));
                 Ok(count)
             }
         }
@@ -514,7 +528,7 @@ impl Database {
             Backend::Disk(store) => store.compact()?,
             Backend::Memory(store) => {
                 let _writer = store.writer.lock().unwrap();
-                let current = store.current.read().unwrap().clone();
+                let current = store.snapshot();
                 let mut triples = Vec::new();
                 for batch in current.scan(Perm::Spo, &[]) {
                     let batch = batch?;
@@ -531,7 +545,7 @@ impl Database {
                 let mut fresh = Overlay::from_base(Arc::new(base));
                 // Named graphs carry over, re-interned into the new base's dictionary.
                 if current.has_named_graphs() { fresh = fresh.with_dataset_changes(&current.named_graph_changes()?)?.0 }
-                *store.current.write().unwrap() = Arc::new(fresh);
+                store.publish(Arc::new(fresh));
             }
         }
         self.refresh_stats(); Ok(())
@@ -663,6 +677,11 @@ impl ReadSnapshot {
     pub fn with_terms(&self, ids: &[crate::model::TermId], f: &mut dyn FnMut(usize, crate::rdf::TermRef<'_>)) -> Result<(), DatabaseError> {
         Ok(self.snapshot.with_terms(ids, f)?)
     }
+    /// What this snapshot's base holds in the process memory budget now, `(resident, cache, spill)` bytes: the bytes
+    /// the base gives back once its last snapshot is dropped (statistics are held apart and not included). For
+    /// measurements that check a retired base returns its charges; `(0, 0, 0)` for an in-memory database.
+    #[doc(hidden)]
+    pub fn base_memory(&self) -> (usize, usize, usize) { self.snapshot.base_memory().unwrap_or((0, 0, 0)) }
     /// Serializes SELECT IDs returned by this snapshot with batched dictionary access.
     pub fn serialize_ids(&self, ids: &exec::IdSolutions) -> Result<String, DatabaseError> {
         Ok(exec::results::serialize_ids_v(ids, &*self.snapshot, crate::storage::Snapshot::has_rdf12_terms(&*self.snapshot))?)
@@ -765,6 +784,8 @@ mod memory_tests {
 /// is ignored (the caller rescans) and replaced by the next scan.
 mod stats_file {
     use super::Stats;
+    use triplelight_core::memory::{MemoryManager, PersistedStats};
+    use std::sync::Arc;
     use sha2::{Digest, Sha256};
     use std::io::Write;
     use std::path::{Path, PathBuf};
@@ -780,17 +801,30 @@ mod stats_file {
     }
 
     /// The statistics and the file size, or `None` if the file is missing, foreign, stale or malformed.
-    pub(super) fn load(dir: &Path, generation: u64, base_triples: u64) -> Option<(Stats, u64)> {
+    pub(super) fn load(dir: &Path, generation: u64, base_triples: u64, memory: Option<&Arc<MemoryManager>>) -> Option<(Stats, u64)> {
         let p = path(dir, generation);
-        if std::fs::metadata(&p).ok()?.len() > MAX_FILE { return None }
-        let buf = std::fs::read(&p).ok()?;
+        let cap = memory.map_or(MAX_FILE, |mm| ((mm.limit() / 8) as u64).min(MAX_FILE));
+        let size = std::fs::metadata(&p).ok()?.len();
+        if size > cap { return None }
+        let mut hold = memory.map(|mm| mm.hold_resident(size as usize));
+        let mut buf = std::fs::read(&p).ok()?;
+        if buf.len() as u64 > cap || buf.len() as u64 > size { return None }
+        if let Some(hold) = hold.as_mut() { hold.shrink(hold.bytes().saturating_sub(buf.len())); }
         if buf.len() < HEADER || &buf[..8] != MAGIC { return None }
         let field = |a: usize| u64::from_le_bytes(buf[a..a + 8].try_into().unwrap());
         if field(8) != generation || buf[16..48] != manifest_sha(dir, generation).ok()? { return None }
         let len = usize::try_from(field(48)).ok()?;
         let payload = buf.get(HEADER..)?;
         if payload.len() != len || buf[56..88] != Sha256::digest(payload)[..] { return None }
-        Some((Stats::decode(payload, base_triples).ok()?, buf.len() as u64))
+        let bytes = buf.len() as u64;
+        let payload = buf.split_off(HEADER);
+        let stats = if let Some(mut hold) = hold {
+            hold.shrink(HEADER);
+            Stats::decode_persisted(PersistedStats::new(payload, hold, cap), base_triples)?
+        } else {
+            Stats::decode(&payload, base_triples).ok()?
+        };
+        Some((stats, bytes))
     }
 
     /// Writes the file for `generation` (unique temp name, fsync, rename, fsync of the directory) and removes
@@ -854,27 +888,41 @@ mod stale_scan_tests {
     /// A scan of base 0 that publishes after compaction (and after base 1's own scan has installed its statistics)
     /// must not replace them or write a file: identity check, persistence and installation are generation-locked.
     /// The pause point sits between the scan and publication, so the interleaving is forced, not timed.
-    #[test]
-    fn stale_scan_never_replaces_newer_statistics() {
-        let dir = std::env::temp_dir().join(format!("triplelight-stale-scan-{}", std::process::id()));
+    fn check_stale_scan(embedded: bool) {
+        let dir = std::env::temp_dir().join(format!("triplelight-stale-scan-{}-{embedded}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let nt = dir.join("init.nt");
         std::fs::write(&nt, "<http://e/s> <http://e/p> <http://e/o> .\n<http://e/t> <http://e/p> <http://e/o> .\n").unwrap();
         let db_dir = dir.join("db");
-        // Create the database and let its first scan write stats-0, then remove it so the next open scans again.
+        // The initial RDFSNAP8 base carries statistics in base-0/stats.
         let db = Database::open_with(&db_dir, DatabaseOptions { initial: Some(nt), ..Default::default() }).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        while db.stats_origin().is_none() && std::time::Instant::now() < deadline { std::thread::sleep(std::time::Duration::from_millis(2)) }
+        assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. })));
         drop(db);
-        std::fs::remove_file(db_dir.join("stats-0.v1")).unwrap();
+        assert!(db_dir.join("base-0/stats").exists());
+        if !embedded {
+            // A base without its embedded payload takes the legacy sidecar path. Let one scan write that sidecar,
+            // then remove it so reopening starts the scan whose publication this test will delay.
+            std::fs::remove_file(db_dir.join("base-0/stats")).unwrap();
+            let db = Database::open(&db_dir).unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+            while !matches!(db.stats_origin(), Some(StatsOrigin::Scanned { persist_ms: Some(_), .. }))
+                && std::time::Instant::now() < deadline { std::thread::sleep(std::time::Duration::from_millis(2)) }
+            assert!(db_dir.join("stats-0.v1").exists(), "the legacy sidecar was written");
+            drop(db);
+            std::fs::remove_file(db_dir.join("stats-0.v1")).unwrap();
+        }
 
         let (reached_tx, reached_rx) = mpsc::channel();
         let (resume_tx, resume_rx) = mpsc::channel();
         let (finished_tx, finished_rx) = mpsc::channel();
         *test_hooks::PAUSE.lock().unwrap() = Some(test_hooks::Pause { reached: reached_tx, resume: resume_rx, finished: finished_tx });
-        let db = Database::open(&db_dir).unwrap(); // scan A of base 0 starts and will pause
-        reached_rx.recv().unwrap(); // A has scanned base 0 and is about to publish
+        let db = Database::open(&db_dir).unwrap();
+        if embedded {
+            assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. })));
+            db.refresh_stats(); // explicitly start scan A while the embedded statistics remain available
+        }
+        reached_rx.recv_timeout(std::time::Duration::from_secs(20)).expect("scan A reached the pause point");
         db.update("INSERT DATA { <http://e/u> <http://e/p> <http://e/o> }").unwrap();
         db.compact().unwrap(); // base 1; scan B starts (the hook is already taken, so it does not pause)
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
@@ -883,13 +931,25 @@ mod stale_scan_tests {
         let installed = db.stats.read().unwrap().as_ref().map(|(_, st)| st.triple_count);
         assert_eq!(installed, Some(3));
         assert!(matches!(db.stats_origin(), Some(StatsOrigin::Scanned { persist_ms: Some(_), .. })));
+        assert!(db_dir.join("base-1/stats").exists(), "the new RDFSNAP8 base carries embedded statistics");
+        if embedded {
+            assert!(db.load_persisted_stats().unwrap(), "base 1 loads its embedded statistics");
+            assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. })));
+        }
         resume_tx.send(()).unwrap(); // let stale scan A try to publish
         finished_rx.recv_timeout(std::time::Duration::from_secs(20)).expect("stale scan thread finished");
         assert!(db.stats_ready(), "a stale scan must not replace the current statistics");
         assert_eq!(db.stats.read().unwrap().as_ref().map(|(_, st)| st.triple_count), Some(3));
+        if embedded { assert!(matches!(db.stats_origin(), Some(StatsOrigin::Persisted { .. }))); }
         let files: Vec<_> = std::fs::read_dir(&db_dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("stats-")).collect();
         assert_eq!(files, ["stats-1.v1"]);
         drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    #[test]
+    fn stale_legacy_scan_never_replaces_newer_statistics() { check_stale_scan(false); }
+
+    #[test]
+    fn stale_scan_never_replaces_embedded_statistics() { check_stale_scan(true); }
 }

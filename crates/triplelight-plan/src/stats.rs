@@ -14,6 +14,8 @@ use std::sync::Arc;
 const HISTOGRAM_SIZE: usize = 64;
 const MAX_CARD: f64 = 1e300;
 const MAX_CS_REFINEMENT_ROWS: u64 = 4096;
+/// The largest BGP that uses runtime subset-DP and query-local statistics caches.
+pub const MAX_RUNTIME_DP_PATTERNS: usize = 7;
 /// Characteristic pairs kept per predicate (the rest is summed into `PredicatePairs::other`).
 pub const PAIRS_PER_PREDICATE: usize = 64;
 /// Distinct (predicate, subject CS, object CS) keys counted exactly while building; triples of keys first seen after
@@ -143,6 +145,9 @@ pub struct Stats {
     planning_domains: HashMap<TriplePattern, BTreeMap<u32, f64>>,
     /// Characteristic pairs by predicate (empty for statistics loaded from a `TLSTATS1` payload).
     char_pairs: Arc<BTreeMap<TermId, PredicatePairs>>,
+    /// Keeps the Resident charge for a decoded persisted payload alive for as
+    /// long as any query still holds this statistics object.
+    loaded_hold: Option<Arc<triplelight_core::memory::PersistedStats>>,
     /// Ablation switch: when set, `estimate_bgp` ignores `char_pairs` (the pre-pairs estimates, bit for bit).
     char_pairs_off: bool,
 }
@@ -178,7 +183,72 @@ pub struct Estimate {
     pub exact: bool,
 }
 
+// Reader::properties inserts ascending keys. A rightmost split leaves six
+// keys in the old leaf and five in the new one; seven further inserts split it.
+fn sorted_tree_bytes<K, V>(len: usize) -> usize {
+    if len == 0 { return 0 }
+    const B: usize = 6;
+    let leaf_size = 16 + (2 * B - 1) * (std::mem::size_of::<K>() + std::mem::size_of::<V>());
+    let inner_size = leaf_size + 2 * B * std::mem::size_of::<usize>();
+    let mut nodes = if len < 2 * B { 1 } else { 2 + (len - 2 * B) / (B + 1) };
+    let mut bytes = nodes * leaf_size;
+    while nodes > 1 {
+        nodes = if nodes <= 2 * B { 1 } else { 2 + (nodes - (2 * B + 1)) / (B + 1) };
+        bytes += nodes * inner_size;
+    }
+    bytes
+}
+
 impl Stats {
+    /// Retained heap of a decoded synopsis. B-trees are decoded by ascending
+    /// insertion, so their rightmost splits leave six keys on the left and five
+    /// on the right: the next split takes seven more inserts (B=6);
+    /// vectors and hash tables use their actual capacities. The independent
+    /// allocation check on the pinned LUBM fixture must validate this estimate.
+    fn decoded_heap_breakdown(&self) -> [usize; 4] {
+        fn props(m: &BTreeMap<TermId, Property>) -> usize {
+            sorted_tree_bytes::<TermId, Property>(m.len()) + m.values().map(|p| sorted_tree_bytes::<TermId, u64>(p.frequencies.counts.len())).sum::<usize>()
+        }
+        let sets = &*self.characteristic_sets;
+        let lookup = &*self.cs_lookup;
+        let pairs = &*self.char_pairs;
+        let arc = 2 * std::mem::size_of::<usize>();
+        let set_bytes = arc + std::mem::size_of::<Vec<CharacteristicSet>>() + sets.capacity() * std::mem::size_of::<CharacteristicSet>()
+            + sets.iter().map(|cs| cs.predicates.capacity() * std::mem::size_of::<TermId>() + props(&cs.properties)).sum::<usize>();
+        let lookup_bytes = arc + std::mem::size_of::<HashMap<Vec<TermId>, usize>>()
+            + lookup.capacity() * (std::mem::size_of::<(Vec<TermId>, usize)>() + 1)
+            + lookup.keys().map(|k| k.capacity() * std::mem::size_of::<TermId>()).sum::<usize>();
+        let pred_bytes = arc + std::mem::size_of::<BTreeMap<TermId, Property>>() + props(&self.predicates);
+        let pair_bytes = arc + std::mem::size_of::<BTreeMap<TermId, PredicatePairs>>()
+            + sorted_tree_bytes::<TermId, PredicatePairs>(pairs.len())
+            + pairs.values().map(|p| p.pairs.capacity() * std::mem::size_of::<(u32, u32, u64)>()).sum::<usize>();
+        [set_bytes, lookup_bytes, pred_bytes, pair_bytes]
+    }
+
+    fn decoded_heap_bytes(&self) -> usize {
+        std::mem::size_of::<Self>() + self.decoded_heap_breakdown().into_iter().sum::<usize>()
+    }
+
+    /// Decode a verified base payload while retaining its Resident charge.
+    /// A conservative admission hold covers decoding allocations, then the
+    /// hold is resized to the decoded synopsis. Either refusal takes the scan path.
+    pub fn decode_persisted(persisted: triplelight_core::memory::PersistedStats, base_triples: u64) -> Option<Self> {
+        let preflight = persisted.payload().len().saturating_mul(16).saturating_add(std::mem::size_of::<Self>());
+        Self::decode_persisted_with_preflight(persisted, base_triples, preflight)
+    }
+
+    fn decode_persisted_with_preflight(mut persisted: triplelight_core::memory::PersistedStats, base_triples: u64, preflight: usize) -> Option<Self> {
+        static WARN: std::sync::Once = std::sync::Once::new();
+        let refuse = || WARN.call_once(|| eprintln!("warning: decoded persisted statistics exceed the Resident share; recomputing"));
+        if !persisted.hold_for_decode(preflight) { refuse(); return None }
+        let mut stats = Self::decode(persisted.payload(), base_triples).ok()?;
+        if !persisted.hold_decoded(stats.decoded_heap_bytes()) {
+            refuse();
+            return None;
+        }
+        stats.loaded_hold = Some(Arc::new(persisted));
+        Some(stats)
+    }
     /// Input must be lexicographically sorted SPO. Adjacent duplicate triples are ignored.
     /// The input is buffered: characteristic pairs need a second pass (see `from_snapshot`).
     pub fn from_spo(triples: impl IntoIterator<Item = [TermId; 3]>) -> Result<Self, StatsError> {
@@ -194,9 +264,9 @@ impl Stats {
         stats.char_pairs = Arc::new(pairs.finish());
         Ok(stats)
     }
-    /// Two SPO passes. The first builds everything but the characteristic pairs, keeping each subject's set index
-    /// (12 bytes per subject, the pairs' only large auxiliary memory); the second counts the pairs, looking the
-    /// object's set up by binary search. Auxiliary memory is otherwise bounded object sketches + CS/property
+    /// Two SPO passes. The first builds everything but the characteristic pairs and keeps a subject-to-set lookup:
+    /// a rank bitmap plus one `u32` per subject when IDs are dense enough, or sorted IDs for sparse inputs. The
+    /// second counts pairs using that lookup. Other auxiliary memory is bounded object sketches + CS/property
     /// summaries + the largest subject group + at most `MAX_PAIR_KEYS` pair counters.
     pub fn from_snapshot(snapshot: &dyn Snapshot) -> Result<Self, StatsError> {
         Self::from_scans(|| snapshot.scan_for_stats())
@@ -233,6 +303,18 @@ impl Stats {
     /// Number of characteristic sets (distinct predicate sets of the subjects) in the synopsis.
     pub fn characteristic_set_count(&self) -> usize {
         self.characteristic_sets.len()
+    }
+    /// Conservative reservation for query-local statistics copies in one bounded planner call. The fixed part
+    /// covers hash buckets, star-subset keys, B-tree nodes and temporary vectors for at most seven patterns. The
+    /// per-pattern and per-characteristic-set parts cover ordinary entries and optional object/CS refinements,
+    /// including transient copies. Reserve this before cloning or filling the caches.
+    pub fn query_cache_reservation_bytes(&self, patterns: usize) -> u64 {
+        if patterns > MAX_RUNTIME_DP_PATTERNS { return u64::MAX; }
+        let patterns = patterns as u64;
+        (1_u64 << 20)
+            .saturating_add(patterns.saturating_mul(16 << 10))
+            .saturating_add(patterns.saturating_mul(self.characteristic_sets.len() as u64).saturating_mul(64))
+            .saturating_add((self.query_cache_floor_bytes() as u64).saturating_mul(4))
     }
     /// Use (`true`, the default) or ignore the characteristic pairs in `estimate_bgp` (an ablation switch; with
     /// `false`, or with no pairs, every estimate is the pre-pairs one).
@@ -311,6 +393,9 @@ impl Stats {
         self.exact_object_cs_counts = exact_object_cs_counts;
         self.star_estimates.clear();
         self.planning_domains.clear();
+        if std::env::var_os("TRIPLELIGHT_TRACE_QUERY_STATS_CACHE").is_some() {
+            self.trace_query_cache("counts", 0);
+        }
         Ok(())
     }
     /// Replace the exact row count of `pattern` with `rows`, the rows the executor will actually scan for it (e.g. an
@@ -321,6 +406,33 @@ impl Stats {
         self.exact_object_cs_counts.remove(&pattern);
         self.star_estimates.clear();
         self.planning_domains.clear();
+    }
+    /// Diagnostic floor: payload and reserved hash buckets, excluding hash control bytes,
+    /// B-tree node headers/unused slots, and allocator rounding. Never use this as a charge.
+    fn query_cache_floor_bytes(&self) -> usize {
+        use std::mem::size_of;
+        self.exact_counts.capacity() * size_of::<(TriplePattern, u64)>()
+            + self.exact_object_cs_counts.capacity() * size_of::<(TriplePattern, Vec<u64>)>()
+            + self.exact_object_cs_counts.values().map(|v| v.capacity() * size_of::<u64>()).sum::<usize>()
+            + self.star_estimates.capacity() * size_of::<(Vec<TriplePattern>, f64)>()
+            + self.star_estimates.keys().map(|k| k.capacity() * size_of::<TriplePattern>()).sum::<usize>()
+            + self.planning_domains.len() * size_of::<(TriplePattern, BTreeMap<u32, f64>)>()
+            + self.planning_domains.values().map(|m| m.len() * size_of::<(u32, f64)>()).sum::<usize>()
+    }
+    fn trace_query_cache(&self, phase: &str, parent_floor_bytes: usize) {
+        let domain_entries: usize = self.planning_domains.values().map(BTreeMap::len).sum();
+        eprintln!(
+            "query_stats_cache phase={phase} floor_bytes={} parent_floor_bytes={parent_floor_bytes} exact={}/{} object_cs={}/{} object_cs_values={} stars={}/{} star_key_capacity={} domains={} domain_entries={domain_entries} characteristic_sets={} reservation7={}",
+            self.query_cache_floor_bytes(),
+            self.exact_counts.len(), self.exact_counts.capacity(),
+            self.exact_object_cs_counts.len(), self.exact_object_cs_counts.capacity(),
+            self.exact_object_cs_counts.values().map(Vec::capacity).sum::<usize>(),
+            self.star_estimates.len(), self.star_estimates.capacity(),
+            self.star_estimates.keys().map(Vec::capacity).sum::<usize>(),
+            self.planning_domains.len(),
+            self.characteristic_set_count(),
+            self.query_cache_reservation_bytes(MAX_RUNTIME_DP_PATTERNS),
+        );
     }
     pub fn estimate_pattern(&self, pattern: &TriplePattern) -> Estimate {
         if let Some(n) = self.exact_counts.get(pattern) {
@@ -813,6 +925,9 @@ impl Stats {
                 prepared.star_estimates.insert(key, cardinal(rows));
             }
         }
+        if std::env::var_os("TRIPLELIGHT_TRACE_QUERY_STATS_CACHE").is_some() {
+            prepared.trace_query_cache("planning", self.query_cache_floor_bytes());
+        }
         prepared
     }
     pub(crate) fn variable_domains(&self, patterns: &[TriplePattern]) -> BTreeMap<u32, f64> {
@@ -866,9 +981,9 @@ struct Builder {
     last: Option<[TermId; 3]>,
     current: Vec<[TermId; 3]>,
     cs_index: BTreeMap<Vec<TermId>, usize>,
-    /// Every subject in SPO order, and its characteristic set (for the characteristic-pair pass).
-    subjects: Vec<TermId>,
-    subject_sets: Vec<u32>,
+    /// Subject-to-set lookup for the characteristic-pair pass. A dense rank bitmap avoids
+    /// retaining eight bytes of subject ID for every subject in dictionary-ID stores.
+    subject_sets: SubjectSets,
 }
 impl Builder {
     fn push(&mut self, t: [TermId; 3]) -> Result<(), StatsError> {
@@ -921,15 +1036,14 @@ impl Builder {
             });
             self.stats.characteristic_sets.len() - 1
         });
-        self.subjects.push(self.current[0][0]);
-        self.subject_sets.push(index as u32);
+        self.subject_sets.push(self.current[0][0], index as u32);
         let cs = &mut Arc::make_mut(&mut self.stats.characteristic_sets)[index];
         cs.subjects += 1;
         for t in self.current.drain(..) {
             cs.properties.entry(t[1]).or_default().add(t);
         }
     }
-    /// The statistics without pairs, and the pair pass seeded with every subject's set.
+    /// The statistics without pairs, and the pair pass seeded with the subject-to-set lookup.
     fn finish(mut self) -> (Stats, PairBuilder) {
         self.flush_subject();
         self.stats.cs_lookup = Arc::new(
@@ -940,22 +1054,91 @@ impl Builder {
                 .map(|(i, cs)| (cs.predicates.clone(), i))
                 .collect(),
         );
-        let pairs = PairBuilder {
-            subjects: self.subjects,
-            subject_sets: self.subject_sets,
-            ..PairBuilder::default()
-        };
+        let pairs = PairBuilder { subject_sets: self.subject_sets.finish(), ..PairBuilder::default() };
         (self.stats, pairs)
     }
 }
 
 /// Second pass over the same sorted SPO input: counts characteristic pairs.
+/// A rank bitmap maps a stored subject ID to its ordinal in `sets`. Sparse or widely separated
+/// IDs fall back to the original sorted-ID lookup, so the bitmap never grows with the ID span.
+#[derive(Default)]
+enum SubjectIds {
+    #[default]
+    Empty,
+    Dense { base: u64, words: Vec<u64>, ranks: Vec<usize> },
+    Sparse(Vec<TermId>),
+}
+#[derive(Default)]
+struct SubjectSets {
+    ids: SubjectIds,
+    sets: Vec<u32>,
+    last: Option<TermId>,
+}
+impl SubjectSets {
+    fn push(&mut self, id: TermId, set: u32) {
+        debug_assert!(self.last.is_none_or(|last| last < id), "subjects must arrive in SPO order");
+        self.last = Some(id);
+        let n = self.sets.len();
+        match &mut self.ids {
+            SubjectIds::Empty => self.ids = SubjectIds::Dense { base: id.0, words: vec![1], ranks: Vec::new() },
+            SubjectIds::Dense { base, words, .. } => {
+                let needed = id.0.checked_sub(*base).and_then(|d| usize::try_from(d / 64 + 1).ok());
+                // At most four bytes of bitmap/rank storage per subject. The floor keeps a
+                // sparse first few IDs from triggering a large allocation or a conversion.
+                if let Some(needed) = needed.filter(|&w| w <= 1024.max((n + 1) / 4)) {
+                    words.resize(needed, 0);
+                    let delta = id.0 - *base;
+                    words[(delta / 64) as usize] |= 1 << (delta % 64);
+                } else {
+                    let mut sparse = Vec::with_capacity(n + 1);
+                    for (word, &bits) in words.iter().enumerate() {
+                        let mut bits = bits;
+                        while bits != 0 {
+                            let bit = bits.trailing_zeros() as u64;
+                            sparse.push(TermId(*base + word as u64 * 64 + bit));
+                            bits &= bits - 1;
+                        }
+                    }
+                    sparse.push(id);
+                    self.ids = SubjectIds::Sparse(sparse);
+                }
+            }
+            SubjectIds::Sparse(ids) => ids.push(id),
+        }
+        self.sets.push(set);
+    }
+    fn finish(mut self) -> Self {
+        if let SubjectIds::Dense { words, ranks, .. } = &mut self.ids {
+            ranks.reserve(words.len());
+            let mut count = 0usize;
+            for &word in words.iter() {
+                ranks.push(count);
+                count += word.count_ones() as usize;
+            }
+        }
+        self
+    }
+    fn get(&self, id: TermId) -> Option<u32> {
+        let ordinal = match &self.ids {
+            SubjectIds::Empty => return None,
+            SubjectIds::Sparse(ids) => ids.binary_search(&id).ok()?,
+            SubjectIds::Dense { base, words, ranks } => {
+                let delta = id.0.checked_sub(*base)?;
+                let word = usize::try_from(delta / 64).ok()?;
+                let bit = (delta % 64) as u32;
+                let bits = *words.get(word)?;
+                if bits & (1 << bit) == 0 { return None }
+                ranks[word] + (bits & ((1 << bit) - 1)).count_ones() as usize
+            }
+        };
+        self.sets.get(ordinal).copied()
+    }
+}
+
 #[derive(Default)]
 struct PairBuilder {
-    subjects: Vec<TermId>,
-    subject_sets: Vec<u32>,
-    /// Position of the current subject in `subjects` (the pass visits subjects in the same order).
-    at: usize,
+    subject_sets: SubjectSets,
     last: Option<[TermId; 3]>,
     counts: HashMap<(TermId, u32, u32), u64>,
     other: BTreeMap<TermId, u64>,
@@ -966,17 +1149,12 @@ impl PairBuilder {
             return;
         }
         self.last = Some(t);
-        while self.at < self.subjects.len() && self.subjects[self.at] < t[0] {
-            self.at += 1;
-        }
-        // The first pass saw the same input, so the subject is always found; skip rather than panic if not.
-        if self.subjects.get(self.at) != Some(&t[0]) {
-            return;
-        }
-        let Ok(o) = self.subjects.binary_search(&t[2]) else {
+        // The first pass saw the same input, so the source subject always has a set.
+        let Some(from) = self.subject_sets.get(t[0]) else {
             return;
         };
-        let key = (t[1], self.subject_sets[self.at], self.subject_sets[o]);
+        let Some(to) = self.subject_sets.get(t[2]) else { return };
+        let key = (t[1], from, to);
         if let Some(n) = self.counts.get_mut(&key) {
             *n += 1;
         } else if self.counts.len() < MAX_PAIR_KEYS {
@@ -1080,6 +1258,34 @@ pub fn q_error(estimate: f64, actual: u64) -> f64 {
 #[cfg(test)]
 mod sketch_tests {
     use super::*;
+    #[test]
+    fn subject_set_lookup_handles_dense_ids_and_sparse_fallback() {
+        let base = 1u64 << 60;
+        let mut subjects = SubjectSets::default();
+        for i in 0..2_000u64 {
+            subjects.push(TermId(base + 2 * i), (i % 7) as u32);
+        }
+        let subjects = subjects.finish();
+        assert!(matches!(subjects.ids, SubjectIds::Dense { .. }));
+        for i in 0..2_000u64 {
+            assert_eq!(subjects.get(TermId(base + 2 * i)), Some((i % 7) as u32));
+            assert_eq!(subjects.get(TermId(base + 2 * i + 1)), None);
+        }
+        assert_eq!(subjects.get(TermId(base - 1)), None);
+
+        let mut subjects = SubjectSets::default();
+        for i in 0..100u64 {
+            subjects.push(TermId(base + i), (i % 3) as u32);
+        }
+        subjects.push(TermId(base + 1_000_000), 9);
+        let subjects = subjects.finish();
+        assert!(matches!(subjects.ids, SubjectIds::Sparse(_)));
+        for i in 0..100u64 {
+            assert_eq!(subjects.get(TermId(base + i)), Some((i % 3) as u32));
+        }
+        assert_eq!(subjects.get(TermId(base + 1_000_000)), Some(9));
+        assert_eq!(subjects.get(TermId(base + 999_999)), None);
+    }
     #[test]
     fn compiled_star_subsets_preserve_estimate_bits() {
         for seed in 0..12u64 {
@@ -1425,6 +1631,152 @@ impl Stats {
 #[cfg(test)]
 mod persist_tests {
     use super::*;
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    // The LUBM fixture check counts requested allocator bytes still live after
+    // decode, independent of the container formula used for the Resident hold.
+    struct MeasuringAllocator;
+    static MEASURING: AtomicBool = AtomicBool::new(false);
+    thread_local! {
+        static TRACK_THIS_THREAD: Cell<bool> = const { Cell::new(false) };
+        static LIVE_BYTES: Cell<isize> = const { Cell::new(0) };
+        static PEAK_BYTES: Cell<isize> = const { Cell::new(0) };
+    }
+    fn account(delta: isize) {
+        if MEASURING.load(Ordering::Relaxed) {
+            let _ = TRACK_THIS_THREAD.try_with(|track| {
+                if track.get() {
+                    let _ = LIVE_BYTES.try_with(|n| {
+                        let live = n.get() + delta;
+                        n.set(live);
+                        let _ = PEAK_BYTES.try_with(|peak| peak.set(peak.get().max(live)));
+                    });
+                }
+            });
+        }
+    }
+    unsafe impl GlobalAlloc for MeasuringAllocator {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc(layout) };
+            if !p.is_null() { account(layout.size() as isize) }
+            p
+        }
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc_zeroed(layout) };
+            if !p.is_null() { account(layout.size() as isize) }
+            p
+        }
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            account(-(layout.size() as isize));
+            unsafe { System.dealloc(ptr, layout) }
+        }
+        unsafe fn realloc(&self, ptr: *mut u8, old: Layout, new_size: usize) -> *mut u8 {
+            let p = unsafe { System.realloc(ptr, old, new_size) };
+            if !p.is_null() { account(new_size as isize - old.size() as isize) }
+            p
+        }
+    }
+    #[global_allocator]
+    static ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
+    /// `MEASURING` is process-wide, so a test that switches it off would stop another test's count midway: every test
+    /// that measures holds this lock for its whole run.
+    static MEASURE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn measure_alone() -> std::sync::MutexGuard<'static, ()> { MEASURE_LOCK.lock().unwrap_or_else(|p| p.into_inner()) }
+
+    // Runs in ordinary CI through the actual decoder, so a change to its map
+    // construction or to the toolchain's B-tree splits is caught here.
+    #[test]
+    fn sorted_tree_charge_matches_allocator() {
+        let _alone = measure_alone();
+        fn requested_bytes<T>(decode: impl FnOnce() -> T) -> usize {
+            LIVE_BYTES.with(|bytes| bytes.set(0));
+            TRACK_THIS_THREAD.with(|track| track.set(true));
+            MEASURING.store(true, Ordering::Release);
+            let decoded = decode();
+            MEASURING.store(false, Ordering::Release);
+            TRACK_THIS_THREAD.with(|track| track.set(false));
+            let real = LIVE_BYTES.with(|bytes| bytes.get()) as usize;
+            drop(decoded);
+            real
+        }
+        let check = |kind: &str, n: usize, real: usize, estimated: usize| {
+            if real == 0 { assert_eq!(estimated, 0, "{kind} n={n}"); }
+            else { assert!(real.abs_diff(estimated) * 20 <= real, "{kind} n={n}: real={real} estimated={estimated}"); }
+        };
+        for n in [0, 1, 11, 12, 18, 19, 100, 1_000, 5_000] {
+            let mut writer = Writer(Vec::new());
+            writer.u64(n as u64);
+            for i in 0..n { writer.u64(i as u64); writer.property(&Property::default()); }
+            let wire = writer.0;
+            let real = requested_bytes(|| Reader { buf: &wire, at: 0, max_entries: n as u64 }.properties().unwrap());
+            check("property", n, real, sorted_tree_bytes::<TermId, Property>(n));
+        }
+        for n in [0, 1, 11, 12, 18, 19, HISTOGRAM_SIZE] {
+            let mut prop = Property::default();
+            for i in 0..n { prop.frequencies.counts.insert(TermId(i as u64), 1); }
+            let mut writer = Writer(Vec::new());
+            writer.property(&prop);
+            let wire = writer.0;
+            let real = requested_bytes(|| Reader { buf: &wire, at: 0, max_entries: n as u64 }.property().unwrap());
+            check("frequency", n, real, sorted_tree_bytes::<TermId, u64>(n));
+        }
+    }
+
+    fn released<T>(value: T) -> usize {
+        let before = LIVE_BYTES.with(|n| n.get());
+        drop(value);
+        (before - LIVE_BYTES.with(|n| n.get())) as usize
+    }
+    fn measured_charge(path_env: &str, expected_hash: &str, expected_len: usize) {
+        let _alone = measure_alone();
+        let path = std::env::var(path_env).expect("pin a raw TLSTATS2 payload");
+        let hash_output = std::process::Command::new("shasum").args(["-a", "256", &path]).output().unwrap();
+        assert!(hash_output.status.success());
+        let hash_line = String::from_utf8(hash_output.stdout).unwrap();
+        let hash = hash_line.split_whitespace().next().unwrap();
+        assert_eq!(hash, expected_hash);
+        let payload = std::fs::read(path).unwrap();
+        assert_eq!(payload.len(), expected_len);
+        assert!(payload.len() >= 16);
+        let triples = u64::from_le_bytes(payload[8..16].try_into().unwrap());
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        LIVE_BYTES.with(|n| n.set(0));
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let stats = Stats::decode(&payload, triples).unwrap();
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        let real = LIVE_BYTES.with(|n| n.get()) as usize + std::mem::size_of::<Stats>();
+        let estimated = stats.decoded_heap_breakdown();
+        let charged = stats.decoded_heap_bytes();
+        let Stats { characteristic_sets, cs_lookup, predicates, char_pairs, .. } = stats;
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let actual = [released(characteristic_sets), released(cs_lookup), released(predicates), released(char_pairs)];
+        let unclassified = LIVE_BYTES.with(|n| n.get());
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        println!("payload_sha256={hash} real_requested_bytes={real} charged_bytes={charged}");
+        for (name, (estimate, actual)) in ["sets", "lookup", "predicates", "pairs"].into_iter().zip(estimated.into_iter().zip(actual)) {
+            println!("component={name} estimated_bytes={estimate} real_requested_bytes={actual}");
+        }
+        println!("unclassified_live_bytes={unclassified}");
+        assert!(real.abs_diff(charged) * 20 <= real, "real={real} charged={charged} ratio={:.4}", real as f64 / charged as f64);
+    }
+    /// Run explicitly with TRIPLELIGHT_LUBM1000_STATS_PAYLOAD set to the pinned raw TLSTATS2 payload.
+    #[test]
+    #[ignore]
+    fn measured_charge_lubm1000() {
+        measured_charge("TRIPLELIGHT_LUBM1000_STATS_PAYLOAD", "4fa004a5f4a4b71d74f3a33d49a10006ddc9f7c2dac49f98dc8ccd86fe2edca2", 63_640);
+    }
+    /// Independent BSBM payload: a formula change must not fit only LUBM-1000.
+    #[test]
+    #[ignore]
+    fn measured_charge_bsbm() {
+        measured_charge("TRIPLELIGHT_BSBM_STATS_PAYLOAD", "d228fb2240e00218c11c8fae6fcf833bf404c63741627be0dc62639fef0643ca", 540_672);
+    }
     fn sample() -> Stats {
         let mut t: Vec<[TermId; 3]> = Vec::new();
         for s in 1..200u64 {
@@ -1457,6 +1809,99 @@ mod persist_tests {
     fn clone_shares_the_synopsis() {
         let st = sample();
         assert!(Arc::ptr_eq(&st.characteristic_sets, &st.clone().characteristic_sets));
+    }
+    #[test]
+    fn query_cache_reservation_covers_planning_clones() {
+        let _alone = measure_alone();
+        let base = sample();
+        let patterns: Vec<_> = (1..=7).map(|v| TriplePattern {
+            s: Slot::Var(0), p: Slot::Const(TermId(1000)), o: Slot::Var(v),
+        }).collect();
+        let charge = base.query_cache_reservation_bytes(patterns.len());
+        LIVE_BYTES.with(|n| n.set(0));
+        PEAK_BYTES.with(|n| n.set(0));
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let mut parent = base.clone();
+        for (i, p) in patterns.iter().enumerate() {
+            parent.exact_counts.insert(*p, i as u64);
+            parent.exact_object_cs_counts.insert(*p, vec![1; base.characteristic_set_count()]);
+        }
+        let copied_counts = parent.exact_counts.clone();
+        let copied_cs_counts = parent.exact_object_cs_counts.clone();
+        let prepared = parent.for_planning(&patterns);
+        let peak = PEAK_BYTES.with(Cell::get);
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        assert!(peak > 0 && (peak as u64) <= charge, "peak requested={peak}, charge={charge}");
+        drop((prepared, copied_counts, copied_cs_counts, parent));
+        assert_eq!(base.query_cache_reservation_bytes(8), u64::MAX);
+
+        // Many characteristic sets make the refinement vectors dominate the fixed allowance. Seven same-subject
+        // patterns also populate star subsets and planning domains in the simultaneous planning clone.
+        let mut triples = Vec::new();
+        for s in 1..=2_000 { triples.push([TermId(s), TermId(10_000 + s), TermId(42)]); }
+        for s in 3_000..3_010 {
+            for p in 1_000..1_007 { triples.push([TermId(s), TermId(p), TermId(42)]); }
+        }
+        triples.sort();
+        let large = Stats::from_spo(triples).unwrap();
+        assert!(large.characteristic_set_count() >= 2_000);
+        let patterns: Vec<_> = (1_000..1_007).map(|p| TriplePattern {
+            s: Slot::Var(0), p: Slot::Const(TermId(p)), o: Slot::Const(TermId(42)),
+        }).collect();
+        LIVE_BYTES.with(|n| n.set(0));
+        PEAK_BYTES.with(|n| n.set(0));
+        TRACK_THIS_THREAD.with(|t| t.set(true));
+        MEASURING.store(true, Ordering::Release);
+        let mut parent = large.clone();
+        for p in &patterns {
+            parent.exact_counts.insert(*p, 10);
+            parent.exact_object_cs_counts.insert(*p, vec![1; large.characteristic_set_count()]);
+        }
+        let copied_counts = parent.exact_counts.clone();
+        let copied_cs_counts = parent.exact_object_cs_counts.clone();
+        let prepared = parent.for_planning(&patterns);
+        let peak = PEAK_BYTES.with(Cell::get);
+        MEASURING.store(false, Ordering::Release);
+        TRACK_THIS_THREAD.with(|t| t.set(false));
+        let variable_charge = large.query_cache_reservation_bytes(patterns.len()) - (1 << 20);
+        assert!(peak > 0 && (peak as u64) <= variable_charge,
+            "large-CS peak requested={peak}, variable charge={variable_charge}");
+        assert!(!prepared.star_estimates.is_empty());
+        assert!(!prepared.planning_domains.is_empty());
+        drop((prepared, copied_counts, copied_cs_counts, parent));
+    }
+    #[test]
+    fn persisted_decode_declines_over_cap_and_releases_resident_hold() {
+        use triplelight_core::memory::{MemoryManager, Pool, PersistedStats};
+        let st = sample();
+        let payload = st.encode();
+        let charge = Stats::decode(&payload, st.triple_count).unwrap().decoded_heap_bytes();
+        let admission = payload.len().saturating_mul(16).saturating_add(std::mem::size_of::<Stats>());
+        let make = |cap: u64, mm: &Arc<MemoryManager>| {
+            let hold = mm.hold_resident(payload.len());
+            PersistedStats::new(payload.clone(), hold, cap)
+        };
+        let mm = MemoryManager::new(charge.saturating_mul(2));
+        let before = mm.used(Pool::Resident);
+        assert!(Stats::decode_persisted(make((admission - 1) as u64, &mm), st.triple_count).is_none());
+        assert_eq!(mm.used(Pool::Resident), before);
+        // A test-only smaller admission hold reaches the second refusal after decoding.
+        assert!(charge > payload.len(), "sample must have a decoded footprint above its payload");
+        assert!(Stats::decode_persisted_with_preflight(make((charge - 1) as u64, &mm), st.triple_count, payload.len()).is_none());
+        assert_eq!(mm.used(Pool::Resident), before);
+        let loaded = Stats::decode_persisted(make(admission.max(charge) as u64, &mm), st.triple_count).unwrap();
+        assert_eq!(loaded.triple_count, st.triple_count);
+        let held = loaded.loaded_hold.as_ref().unwrap();
+        assert!(held.payload().is_empty(), "encoded payload is freed after decode");
+        assert_eq!(held.held(), charge, "the Resident hold covers exactly the retained synopsis");
+        assert_eq!(mm.used(Pool::Resident), before + charge);
+        let clone = loaded.clone();
+        drop(loaded);
+        assert_eq!(mm.used(Pool::Resident), before + charge);
+        drop(clone);
+        assert_eq!(mm.used(Pool::Resident), before);
     }
     #[test]
     fn version_1_payload_decodes_without_pairs() {
@@ -1517,7 +1962,7 @@ mod persist_tests {
         assert!(matches!(Stats::decode(&skew.encode(), n_t), Err(DecodeError::Malformed(_))));
         let mut skew = st.clone(); skew.equality[0] += 1;
         assert!(matches!(Stats::decode(&skew.encode(), n_t), Err(DecodeError::Malformed(_))));
-        // Jianlin's control: a predicate's frequency table cleared without rounds would report an exact zero for an
+        // An audit control: a predicate's frequency table cleared without rounds would report an exact zero for an
         // object that exists; the Misra-Gries total must reject it.
         let mut cleared = st.clone();
         Arc::make_mut(&mut cleared.predicates).get_mut(&TermId(1000)).unwrap().frequencies.counts.clear();

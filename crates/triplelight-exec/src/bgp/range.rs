@@ -56,9 +56,9 @@
 //! applied only to BGPs whose solution order cannot reach the answers (`reorderable_bgps`, computed once per query):
 //! not under SUM, AVG, MIN, MAX, SAMPLE, GROUP_CONCAT or a custom aggregate, nor under a LIMIT/OFFSET unless the
 //! ORDER BY it slices is provably tie-free (`tie_free`).
-use super::pattern::Slot;
-use super::{storage_failure, Ctx, UNBOUND};
-use super::expr;
+use crate::pattern::Slot;
+use crate::{storage_failure, Ctx, UNBOUND};
+use crate::expr;
 use crate::model::{id_tag, Perm, TermId};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern};
 use crate::storage::Snapshot;
@@ -81,13 +81,13 @@ const NUMERIC_MARKER: &str = "ordered integer/decimal objects";
 
 /// The objects a ranged pattern scans (ascending: the literal ID interval, then every unordered ID) and the number of
 /// its triples with those objects.
-pub(super) struct ObjRange {
+pub(crate) struct ObjRange {
     pub objects: Vec<TermId>,
     pub rows: u64,
 }
 
 /// Ranged patterns of one BGP, by (predicate, object variable column).
-pub(super) type Ranges = HashMap<(TermId, usize), ObjRange>;
+pub(crate) type Ranges = HashMap<(TermId, usize), ObjRange>;
 
 /// The datatypes whose canonical forms are fixed-width and sort like their values, with that form's test. Adding
 /// xsd:dateTime needs a fixed-width form (no fractional seconds, one timezone convention) and this table entry.
@@ -118,7 +118,7 @@ fn ordered_constant(l: &Literal, allow_numeric: bool) -> Option<&'static str> {
 /// a custom aggregate is unknown. A Group's own output order follows its input, so its input is free only if the
 /// group's output is. Everything else passes `free` down; EXISTS patterns and anything this walk does not reach
 /// (rewritten patterns) are never marked, so they keep the unranged plan.
-pub(super) fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&NamedNode) -> bool, out: &mut HashSet<usize>) {
+pub(crate) fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&NamedNode) -> bool, out: &mut HashSet<usize>) {
     match p {
         GraphPattern::Bgp { patterns } => { if free && !patterns.is_empty() { out.insert(patterns.as_ptr() as usize); } }
         GraphPattern::Path { .. } | GraphPattern::Values { .. } => {}
@@ -140,7 +140,7 @@ pub(super) fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&Nam
     }
 }
 
-pub(super) fn slice_input(mut p: &GraphPattern) -> &GraphPattern {
+pub(crate) fn slice_input(mut p: &GraphPattern) -> &GraphPattern {
     while let GraphPattern::Project { inner, .. } | GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } = p {
         p = inner;
     }
@@ -152,7 +152,7 @@ pub(super) fn slice_input(mut p: &GraphPattern) -> &GraphPattern {
 /// no object may be at or above the next tag (blank nodes, literals, triple terms, and delta, scratch and inline IDs
 /// all are, so any of those refuses; tag 0 is never a stored ID but refuses too). Two seeks, memoized per snapshot
 /// in its `object_memo`. An absent predicate binds nothing, so it qualifies.
-pub(super) fn iri_objects<S: Snapshot + ?Sized>(snap: &S, p: &NamedNode) -> bool {
+pub(crate) fn iri_objects<S: Snapshot + ?Sized>(snap: &S, p: &NamedNode) -> bool {
     let Ok(found) = snap.lookup(&p.clone().into()) else { return false };
     let Some(pid) = found else { return true };
     let key = (pid, "iri-only objects");
@@ -221,7 +221,7 @@ fn unique_on(p: &GraphPattern) -> Option<Vec<(&str, &GraphPattern)>> {
         // Each key must be bound in every group: an unbound key joins with any value, so two groups (UNBOUND and
         // <x>) could meet one <x> group on the other side and give two rows with the same final key.
         GraphPattern::Group { inner, variables, .. } => {
-            let bound = super::certainly_bound(inner);
+            let bound = crate::certainly_bound(inner);
             variables.iter().all(|v| bound.contains(v.as_str())).then(|| variables.iter().map(|v| (v.as_str(), &**inner)).collect())
         }
         GraphPattern::Filter { inner, .. } | GraphPattern::Extend { inner, .. } | GraphPattern::Distinct { inner }
@@ -289,7 +289,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// is off, inside GRAPH / FROM (the active graph is not `snap`), or nothing applies.
     /// Patterns whose subject or object `first` (the first input row) binds are skipped: they are read through the
     /// bound value, and computing their range would only cost (e.g. once per row of an EXISTS).
-    pub(super) fn object_ranges(&self, patterns: &[crate::sparql::TriplePattern], pats: &[[Slot; 3]], filters: &[(&Expression, Vec<usize>)], first: &[TermId]) -> Ranges {
+    pub(crate) fn object_ranges(&self, patterns: &[crate::sparql::TriplePattern], pats: &[[Slot; 3]], filters: &[(&Expression, Vec<usize>)], first: &[TermId]) -> Ranges {
         let mut out = Ranges::new();
         if !self.range_pushdown || filters.is_empty() || self.data.get().is_some() { return out }
         // Only BGPs whose solution order cannot reach the answers (`reorderable_bgps`).
@@ -312,7 +312,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Conservative ID intervals for a wide-table star, in its column order. Unlike the index path, a dense
     /// interval is useful here: the scan already visits each subject and can reject values before row expansion.
     /// A single interval cannot also include unordered overlay IDs, so any such object leaves that column unbounded.
-    pub(super) fn table_intervals(&self, columns: &[(TermId, Slot)], filters: &[(&Expression, Vec<usize>)]) -> Vec<Option<(TermId, TermId)>> {
+    pub(crate) fn table_intervals(&self, columns: &[(TermId, Slot)], filters: &[(&Expression, Vec<usize>)]) -> Vec<Option<(TermId, TermId)>> {
         let mut out = vec![None; columns.len()];
         // A fixed object is always an exact single-ID interval. Unlike a
         // FILTER range, it does not depend on dictionary text ordering.
@@ -359,7 +359,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let frac = if total == 0 { 0.0 } else { rows as f64 / total as f64 };
         let pushed = rows <= limit;
-        super::phase::range_decision(pushed, frac);
+        crate::phase::range_decision(pushed, frac);
         pushed.then_some(ObjRange { objects, rows })
     }
 
@@ -392,6 +392,32 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let literals = self.ordered_literal_objects(p, datatype)?;
         Some((lo, hi, literals))
+    }
+
+    /// The ID-interval proof alone, for a declared range view (views v2): the half-open base-ID interval `[lo, hi)`
+    /// that holds every stored object of `<p>` able to satisfy `conjuncts`, all of which must be `xsd:date` bounds
+    /// on column `col`. It is a superset: the caller still evaluates the whole original FILTER once per distinct ID.
+    ///
+    /// Unlike `object_ranges` there is no `range_pushdown` switch, selectivity gate or `reorderable` check: those
+    /// decide whether a ranged *scan* pays off, not whether the interval is sound. Refused (`Err`) inside GRAPH /
+    /// FROM, for numeric or non-canonical bounds, for any conjunct that is not such a bound, when the date proof of
+    /// `<p>`'s objects fails, and when `<p>` has unordered (delta, scratch, inline) objects that no base-ID interval
+    /// can cover. No conjunct at all is the whole ID space. `lo >= hi` is a proven empty interval.
+    pub(crate) fn interval_proof(&self, p: TermId, col: usize, conjuncts: &[&Expression]) -> Result<(TermId, TermId), &'static str> {
+        if self.data.get().is_some() { return Err("graph_scope") }
+        let mut bounds = Vec::with_capacity(conjuncts.len());
+        for e in conjuncts {
+            match self.range_bound(e, false) {
+                Some((c, b)) if c == col => bounds.push(b),
+                _ => return Err("not_a_range_bound"),
+            }
+        }
+        if bounds.is_empty() { return Ok((TermId(0), TermId(u64::MAX))) }
+        if self.snap.seek(Perm::Pos, &[p], FIRST_UNORDERED).unwrap_or_else(|e| storage_failure(e)).is_some() {
+            return Err("unordered_objects");
+        }
+        let (lo, hi, _) = self.literal_interval(p, &bounds).ok_or("interval_unproven")?;
+        Ok((lo, hi))
     }
 
     /// Binary-search the monotone, cached numeric IDs. The first query pays for the bounded proof; later bounds
@@ -490,6 +516,34 @@ mod tests {
         for bad in ["2007-10-10Z", " 2007-10-10", "2007-10-10 ", "-2007-10-10", "12007-10-10", "2007-1-10", "2007/10/10", "2007-10-10+01:00", ""] {
             assert!(!canonical_date(bad), "{bad:?}")
         }
+    }
+
+    /// The invariant `Bgp::reorder_ok` relies on (#175): a range is only pushed into a BGP whose solution order cannot
+    /// reach the answers. Order-sensitive consumers (SUM/AVG/MIN/MAX/SAMPLE groups, a LIMIT without ORDER BY, a LIMIT
+    /// under an ORDER BY with ties) must leave the BGP unmarked; COUNT-only groups and the top level mark it.
+    #[test]
+    fn ranges_only_reach_order_free_bgps() {
+        let marked = |q: &str| -> bool {
+            let query = crate::parse_query(q).unwrap();
+            let crate::sparql::Query::Select { pattern, .. } = &query else { panic!("{q}") };
+            let mut out = HashSet::new();
+            reorderable_bgps(pattern, true, &|_| true, &mut out);
+            !out.is_empty()
+        };
+        let bgp = "?r <http://ex/for> ?p . ?r <http://ex/date> ?d FILTER(?d >= \"2008-03-01\"^^<http://www.w3.org/2001/XMLSchema#date>)";
+        for q in [
+            format!("SELECT ?p (SUM(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?p (MIN(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?p (SAMPLE(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?r WHERE {{ {bgp} }} LIMIT 5"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 5"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p ORDER BY DESC(?n) LIMIT 5"),
+        ] { assert!(!marked(&q), "order-sensitive, must not get a range: {q}") }
+        for q in [
+            format!("SELECT ?r ?p WHERE {{ {bgp} }}"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
+            format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p ORDER BY DESC(?n) ?p LIMIT 5"),
+        ] { assert!(marked(&q), "order-free, may get a range: {q}") }
     }
 
     /// The ordering argument of the module documentation, checked on the texts themselves: for canonical dates,

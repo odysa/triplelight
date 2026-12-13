@@ -9,6 +9,18 @@ pub use triplelight_sparql as sparql;
 #[cfg(feature = "shacl")]
 pub use triplelight_shacl as shacl;
 
+/// Register the planner's statistics producer before a disk base is built.
+pub fn register_stats_producer() {
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+    REGISTER.call_once(|| {
+        let _ = triplelight_storage::set_stats_producer(Box::new(|base| {
+            opt::stats::Stats::from_snapshot(base)
+                .map(|stats| stats.encode())
+                .map_err(std::io::Error::other)
+        }));
+    });
+}
+
 /// Storage traits and implementations.
 pub mod storage {
     pub use triplelight_core::storage::*;
@@ -53,7 +65,10 @@ pub mod store {
     /// absent one) is the request's fault, so it keeps its own kind instead of becoming a storage error.
     pub fn storage_error(e: std::io::Error) -> crate::exec::QueryError {
         use crate::exec::{QueryError, QueryErrorKind};
-        let kind = if e.get_ref().is_some_and(|inner| inner.is::<GraphStateError>()) { QueryErrorKind::GraphState } else { QueryErrorKind::Storage };
+        // An overlay the memory budget cannot hold (L3 backpressure) is a resource limit: retrying after compaction works.
+        let kind = if e.get_ref().is_some_and(|inner| inner.is::<GraphStateError>()) { QueryErrorKind::GraphState }
+            else if e.kind() == std::io::ErrorKind::OutOfMemory { QueryErrorKind::ResourceLimit }
+            else { QueryErrorKind::Storage };
         QueryError::new(kind, e.to_string())
     }
 
@@ -107,6 +122,13 @@ pub mod store {
     }
 }
 
+/// Declared count views: the registry, the builder and view storage wired together as the store's view builder.
+#[cfg(unix)]
+pub mod count_views;
+pub mod count_view_query;
+/// The stored side of a range-count view for the executor (views v2).
+#[cfg(unix)]
+pub mod range_view_source;
 pub mod extension;
 #[cfg(unix)]
 pub mod embedded;

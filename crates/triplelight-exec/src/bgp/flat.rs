@@ -4,6 +4,9 @@ use crate::*;
 use std::time::Instant;
 use triplelight_core::wide::{TableCatalog, TableId};
 
+/// Rows `Bgp::greedy_order` may visit while finding greedy's order for a folded sideways join.
+const FOLD_ORDER_BUDGET: usize = 1 << 20;
+
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// The first, explicitly forced physical path. It unions every matching table
     /// with the ordinary BGP restricted to subjects absent from those tables.
@@ -106,6 +109,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             w: width,
             ranges: (!ranges.is_empty()).then_some(ranges),
             sorted_probe: self.sorted_probe,
+            order_free: false, density_rows: Default::default(), whole_plan: false,
             interrupt: self.interrupt,
             budget: self.budget,
         };
@@ -134,10 +138,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 &mut numeric_memo,
             );
         };
-        let initial = vec![vec![UNBOUND; width]];
         // A partial star is renumbered locally. Its pattern IDs do not match
         // the full BGP trace, so omit per-pattern residual trace in that case.
-        let residual = match self.planned_order_est(patterns, &initial, ranges, whole_bgp && trace.is_some()) {
+        // The residual starts from one all-unbound row.
+        let residual = match self.planned_order_est(patterns, true, ranges, whole_bgp && trace.is_some()) {
             Some((order, estimates)) => {
                 if let Some(trace) = trace.as_deref_mut().filter(|_| whole_bgp) {
                     trace.planned(&order, estimates);
@@ -151,14 +155,96 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
-    /// `eval_bgp_slots` for a query with at least one variable, as one flat buffer of rows (`vars.len()` IDs each),
-    /// so a consumer that reads the rows once (`agg::flat`) skips building a `Row` per solution.
+    /// A BGP evaluated from the single all-unbound row, its rows handed to `fold` morsel by morsel
+    /// (`Bgp::eval_order_fold_filtered`). `filters` are the FILTER conjuncts `eval_filter` would push into it
+    /// (`pushed_filters`'s early list, empty for a filter-free BGP): the same ranges and planned order as
+    /// `eval_bgp_flat` with them, each applied per morsel right after the step that binds its last variable, as
+    /// `eval_bgp_flat`'s `post` does (step 3c). `false` if the BGP needs a path the fold does not cover (wide tables,
+    /// leapfrog, no planned order, triple terms); then nothing was folded and the caller evaluates it as usual.
+    pub(crate) fn eval_bgp_fold_filtered(&self, patterns: &[TriplePattern], filters: &[(&Expression, Vec<usize>)], order_free: bool, fold: &mut dyn FnMut(&[TermId])) -> bool {
+        #[cfg(feature = "rdf-12")]
+        if patterns.iter().any(crate::triple_term::has_triple_term) { return false }
+        let w = self.vars.len();
+        if w == 0 || self.force_wide_tables || self.auto_wide_tables { return false }
+        let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
+        // A constant absent from the dictionary can never match: no rows.
+        if pats.iter().any(|p| p.iter().any(|s| matches!(s, Slot::Const(None)))) { return true }
+        if self.wcoj && pats.len() >= 3 && pats.iter().all(pattern::no_repeated_var) && pattern::cyclic(&pats) { return false }
+        let unit = vec![UNBOUND; w];
+        let ranges = self.object_ranges(patterns, &pats, filters, &unit);
+        let Some((order, _)) = self.planned_order_est(&pats, true, &ranges, false) else { return false };
+        let mut numeric_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
+        // Per morsel and step: the filters whose variables this step completed (or, at the first step, every filter
+        // already evaluable), which is where `apply_filters` under `eval_bgp_flat`'s `post` applies them.
+        let mut post = |rows: &mut Vec<TermId>, before: &HashSet<usize>, after: &HashSet<usize>, first: bool| {
+            if filters.is_empty() || rows.is_empty() { return }
+            let mut applied: Vec<bool> = filters.iter().map(|(_, vs)| {
+                let now = vs.iter().all(|v| after.contains(v));
+                let earlier = !first && vs.iter().all(|v| before.contains(v));
+                !now || earlier
+            }).collect();
+            self.apply_filters(rows, w, filters, after, &mut applied, &mut numeric_memo);
+        };
+        on_data!(self, |g| {
+            let bgp = Bgp {
+                snap: g,
+                w,
+                ranges: (!ranges.is_empty()).then_some(&ranges),
+                sorted_probe: self.sorted_probe,
+                order_free,
+                density_rows: Default::default(), whole_plan: self.fold_stream_first,
+                interrupt: self.interrupt,
+                budget: self.budget,
+            };
+            bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), order_free && self.fold_reverse_morsels, self.fold_stream_first, &mut post, &mut *fold)
+        });
+        true
+    }
+
+    /// `eval_bgp_fold_filtered` from the rows of a sideways join (`fold_join_group`), keeping row order. The order is the one
+    /// `eval_bgp_flat` takes for these rows: planned, else greedy's (`Bgp::greedy_order`, found without the join).
+    /// `false` if the BGP needs a path the fold does not cover, or finding greedy's order would cost too much.
+    pub(crate) fn eval_bgp_fold_rows(&self, patterns: &[TriplePattern], rows: IdTable, fold: &mut dyn FnMut(&[TermId])) -> bool {
+        #[cfg(feature = "rdf-12")]
+        if patterns.iter().any(crate::triple_term::has_triple_term) { return false }
+        let w = self.vars.len();
+        if w == 0 || self.force_wide_tables || self.auto_wide_tables || rows.is_unbound_unit() { return false }
+        if rows.is_empty() { return true }
+        let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
+        // A constant absent from the dictionary can never match: no rows.
+        if pats.iter().any(|p| p.iter().any(|s| matches!(s, Slot::Const(None)))) { return true }
+        let ranges = self.object_ranges(patterns, &pats, &[], rows.row(0));
+        let planned = self.planned_order_est(&pats, false, &ranges, false).map(|(order, _)| order);
+        let mut flat = Some(rows.into_flat());
+        on_data!(self, |g| {
+            let bgp = Bgp {
+                snap: g,
+                w,
+                ranges: (!ranges.is_empty()).then_some(&ranges),
+                sorted_probe: self.sorted_probe,
+                order_free: false, density_rows: Default::default(), whole_plan: false,
+                interrupt: self.interrupt,
+                budget: self.budget,
+            };
+            let flat = flat.take().expect("one data view");
+            let order = match planned.clone() { Some(order) => Ok(Some(order)), None => bgp.greedy_order(&pats, &flat, FOLD_ORDER_BUDGET) };
+            match order {
+                Ok(Some(order)) => { bgp.eval_order_fold(&pats, &order, flat, false, &mut *fold); true }
+                // Greedy's search found the join empty: there is nothing to fold.
+                Ok(None) => true,
+                Err(()) => false,
+            }
+        })
+    }
+
+    /// `eval_bgp_slots` for a query with at least one variable: the join's flat buffer of rows (`vars.len()` IDs
+    /// each) is the result table as is.
     pub(crate) fn eval_bgp_flat(
         &self,
         patterns: &[TriplePattern],
-        rows: Vec<Row>,
+        rows: IdTable,
         filters: &[(&Expression, Vec<usize>)],
-    ) -> Vec<TermId> {
+    ) -> IdTable {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
         let mut tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, rows.len()));
         // A constant absent from the dictionary can never match.
@@ -170,12 +256,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             if let Some(tr) = tr {
                 tr.finish("empty", 0)
             }
-            return Vec::new();
+            return IdTable::new(self.vars.len());
         }
         let w = self.vars.len();
-        let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
-        let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
-        let flat: Vec<TermId> = rows.concat();
+        let unbound_start = rows.is_unbound_unit();
+        let ranges = self.object_ranges(patterns, &pats, filters, rows.row(0));
+        let flat: Vec<TermId> = rows.into_flat();
         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
         // values for the whole BGP instead of resolving and parsing them again for every predicate.
         let mut numeric_filter_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
@@ -189,6 +275,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 w,
                 ranges: (!ranges.is_empty()).then_some(&ranges),
                 sorted_probe: self.sorted_probe,
+                order_free: false, density_rows: Default::default(), whole_plan: false,
                 interrupt: self.interrupt,
                 budget: self.budget,
             };
@@ -317,7 +404,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         &mut numeric_filter_memo,
                     )
                 };
-                match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
+                match self.planned_order_est(&pats, unbound_start, &ranges, tr.is_some()) {
                     Some((order, est)) => {
                         if let Some(tr) = tr.as_mut() {
                             tr.planned(&order, est)
@@ -341,6 +428,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if let Some(tr) = tr {
             tr.finish(strategy, out.len() / w)
         }
-        out
+        IdTable::from_flat(w, out.len() / w, out)
     }
 }

@@ -1,6 +1,6 @@
 //! Joins of materialized solution sets (subquery results joined back into the outer rows, OPTIONAL's merge).
 mod spilled;
-use crate::{Row, UNBOUND};
+use crate::{IdTable, UNBOUND};
 use crate::model::TermId;
 use crate::id_hash::FastMap;
 
@@ -8,38 +8,37 @@ use crate::id_hash::FastMap;
 /// every row on both sides are a sound hash key: two compatible mappings must agree there. The remaining columns are
 /// merged with the usual compatibility check. Without such a column (partial or unbound mappings), the nested-loop
 /// join is used.
-pub(crate) fn join_rows(left: Vec<Row>, right: Vec<Row>) -> Vec<Row> {
-    if left.is_empty() || right.is_empty() { return Vec::new() }
-    let key = join_key(&left, &right);
+pub(crate) fn join_rows(left: &IdTable, right: &IdTable) -> IdTable {
+    let mut out = IdTable::new(left.width());
+    if left.is_empty() || right.is_empty() { return out }
+    let key = join_key(left, right);
     if !key.is_empty() && left.len().saturating_mul(right.len()) > 64 {
         if let [column] = key.as_slice() {
-            return join_one_bound_column(&left, &right, *column);
+            return join_one_bound_column(left, right, *column);
         }
         let mut table: FastMap<Vec<TermId>, Vec<usize>> = FastMap::default();
         for (j, b) in right.iter().enumerate() { table.entry(key.iter().map(|&i| b[i]).collect()).or_default().push(j) }
-        let mut out = Vec::new();
         let mut k: Vec<TermId> = Vec::with_capacity(key.len());
-        for a in &left {
+        for a in left.iter() {
             k.clear(); k.extend(key.iter().map(|&i| a[i]));
             let Some(matches) = table.get(k.as_slice()) else { continue };
-            out.extend(matches.iter().filter_map(|&j| merge_compatible(a, &right[j])));
+            for &j in matches { merge_compatible(a, right.row(j), &mut out); }
         }
         return out;
     }
-    let mut out = Vec::new();
-    for a in &left {
-        out.extend(right.iter().filter_map(|b| merge_compatible(a, b)));
+    for a in left.iter() {
+        for b in right.iter() { merge_compatible(a, b, &mut out); }
     }
     out
 }
 
 /// The columns bound in every row on both sides: a sound hash key for `join_rows`.
-pub(crate) fn join_key(left: &[Row], right: &[Row]) -> Vec<usize> {
-    let width = left.first().or(right.first()).map_or(0, Vec::len);
+pub(crate) fn join_key(left: &IdTable, right: &IdTable) -> Vec<usize> {
+    let width = if left.is_empty() && right.is_empty() { 0 } else { left.width() };
     (0..width).filter(|&i| left.iter().all(|r| r[i] != UNBOUND) && right.iter().all(|r| r[i] != UNBOUND)).collect()
 }
 
-fn join_one_bound_column(left: &[Row], right: &[Row], column: usize) -> Vec<Row> {
+fn join_one_bound_column(left: &IdTable, right: &IdTable, column: usize) -> IdTable {
     const END: usize = usize::MAX;
     let mut first = FastMap::default();
     let mut next = vec![END; right.len()];
@@ -47,34 +46,47 @@ fn join_one_bound_column(left: &[Row], right: &[Row], column: usize) -> Vec<Row>
     for (i, row) in right.iter().enumerate().rev() {
         next[i] = first.insert(row[column], i).unwrap_or(END);
     }
-    let mut out = Vec::new();
-    for row in left {
+    let mut out = IdTable::new(left.width());
+    for row in left.iter() {
         let mut i = first.get(&row[column]).copied().unwrap_or(END);
         while i != END {
-            if let Some(merged) = merge_compatible(row, &right[i]) {
-                out.push(merged);
-            }
+            merge_compatible(row, right.row(i), &mut out);
             i = next[i];
         }
     }
     out
 }
 
-/// Merge two mappings: `a` extended with every binding of `b`, or `None` when they disagree on a variable both bind.
+/// Merge two mappings: appends `a` extended with every binding of `b` to `out` and returns true, or returns false
+/// (appending nothing) when they disagree on a variable both bind.
 #[inline(always)]
-pub(crate) fn merge_compatible(a: &Row, b: &Row) -> Option<Row> {
-    let mut r = a.clone();
-    for (i, &y) in b.iter().enumerate() {
-        if y == UNBOUND { continue }
-        if r[i] == UNBOUND { r[i] = y } else if r[i] != y { return None }
+pub(crate) fn merge_compatible(a: &[TermId], b: &[TermId], out: &mut IdTable) -> bool {
+    if a.iter().zip(b).any(|(&x, &y)| x != UNBOUND && y != UNBOUND && x != y) { return false }
+    out.push(a);
+    let r = out.row_mut(out.len() - 1);
+    for (x, &y) in r.iter_mut().zip(b) {
+        if y != UNBOUND { *x = y }
     }
-    Some(r)
+    true
 }
 
 #[cfg(test)]
 mod join_rows_bench {
     use super::*;
+    use crate::Row;
     use std::time::Instant;
+
+    /// A table of row-vector fixtures (all rows equally wide).
+    fn table(rows: &[Row]) -> IdTable {
+        let mut t = IdTable::new(rows.first().map_or(0, Vec::len));
+        for r in rows { t.push(r) }
+        t
+    }
+
+    /// `join_rows` over row-vector fixtures, with its answer as row vectors.
+    fn join_rows_vec(left: Vec<Row>, right: Vec<Row>) -> Vec<Row> {
+        join_rows(&table(&left), &table(&right)).iter().map(<[TermId]>::to_vec).collect()
+    }
 
     /// The previous `join_rows`, kept only as the microbenchmark baseline.
     fn join_rows_old(left: Vec<Row>, right: Vec<Row>) -> Vec<Row> {
@@ -136,7 +148,7 @@ mod join_rows_bench {
         ].repeat(2).into_iter().map(Vec::from).collect::<Vec<_>>();
         let expected = join_rows_old(left.clone(), right.clone());
         assert_eq!(expected.len(), 40);
-        assert_eq!(join_rows(left, right), expected);
+        assert_eq!(join_rows_vec(left, right), expected);
     }
 
     /// `cargo test --release -p triplelight-exec join_rows_bench -- --ignored --nocapture`
@@ -144,16 +156,18 @@ mod join_rows_bench {
     #[ignore]
     fn merge_helper_is_not_slower_than_the_inlined_join() {
         for (name, l, r) in [("hash path", (rows(4000, 0), rows(4000, 1)), 0), ("nested loop", (rows(60, 0), rows(60, 1)), 0)].map(|(n, (a, b), _)| (n, a, b)) {
-            assert_eq!(join_rows_old(l.clone(), r.clone()), join_rows(l.clone(), r.clone()), "{name}: identical output");
-            let out_rows = join_rows(l.clone(), r.clone()).len().max(1) as f64;
+            assert_eq!(join_rows_old(l.clone(), r.clone()), join_rows_vec(l.clone(), r.clone()), "{name}: identical output");
+            let out_rows = join_rows_vec(l.clone(), r.clone()).len().max(1) as f64;
             let (mut old, mut new) = (Vec::new(), Vec::new());
             for round in 0..9 {
                 for variant in if round % 2 == 0 { [0, 1] } else { [1, 0] } {
+                    // Each variant's input in its own form, built outside the timed region.
                     let (a, b) = (l.clone(), r.clone());
+                    let (ta, tb) = (table(&a), table(&b));
                     let t = Instant::now();
-                    let out = if variant == 0 { join_rows_old(a, b) } else { join_rows(a, b) };
+                    let n = if variant == 0 { std::hint::black_box(join_rows_old(a, b)).len() } else { std::hint::black_box(join_rows(&ta, &tb)).len() };
                     let ns = t.elapsed().as_nanos() as f64 / out_rows;
-                    std::hint::black_box(&out);
+                    std::hint::black_box(n);
                     if variant == 0 { old.push(ns) } else { new.push(ns) }
                 }
             }

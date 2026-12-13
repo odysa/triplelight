@@ -18,18 +18,30 @@ impl Dictionary for Backend {
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> { each!(self, s => s.resolve(id)) }
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { each!(self, s => s.with_term(id, f)) }
     fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> { each!(self, s => s.with_terms(ids, f)) }
+    #[cfg(feature = "rdf-12")]
+    fn triple_term_parts(&self, id: TermId) -> Result<Option<[TermId; 3]>, StorageError> { each!(self, s => s.triple_term_parts(id)) }
 }
+/// Forwards every `Snapshot` method, defaulted ones included: a default here would silently turn off what the opened
+/// snapshot provides (the 1.2 results header, the text index, base memory). `backend_forwards_every_trait_method` checks.
 impl Snapshot for Backend {
+    fn is_immutable_default_base(&self) -> bool { each!(self, s => s.is_immutable_default_base()) }
+    fn statistics_memory(&self) -> Option<std::sync::Arc<triplelight::storage::memory_manager::MemoryManager>> { each!(self, s => s.statistics_memory()) }
+    fn persisted_stats(&self) -> Option<triplelight::storage::PersistedStats> { each!(self, s => s.persisted_stats()) }
     fn scan<'a>(&'a self, p: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + 'a> { each!(self, s => s.scan(p, prefix)) }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + '_> { each!(self, s => s.scan_for_stats()) }
     fn scan_from<'a>(&'a self, p: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + 'a> { each!(self, s => s.scan_from(p, prefix, from)) }
     fn first_keys(&self, p: Perm) -> Result<Vec<TermId>, StorageError> { each!(self, s => s.first_keys(p)) }
+    fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize { each!(self, s => s.prefetch(probes, depth)) }
     fn count(&self, p: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { each!(self, s => s.count(p, prefix)) }
     fn seek(&self, p: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { each!(self, s => s.seek(p, prefix, target)) }
     fn probe(&self, p: Perm) -> Box<dyn triplelight::storage::Probe + '_> { each!(self, s => s.probe(p)) }
     fn matching_rows(&self, p: Perm, prefix: &[TermId]) -> Option<&[[TermId; 3]]> { each!(self, s => s.matching_rows(p, prefix)) }
     fn matching_tail(&self, p: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> { each!(self, s => s.matching_tail(p, prefix)) }
     fn object_memo(&self) -> Option<&triplelight::storage::ObjectMemo> { each!(self, s => s.object_memo()) }
+    fn has_rdf12_terms(&self) -> bool { each!(self, s => s.has_rdf12_terms()) }
+    fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight::storage::TextCandidates> { each!(self, s => s.text_candidates(tokens, limit)) }
+    fn wide_tables(&self) -> Option<&dyn triplelight_core::wide::TableCatalog> { each!(self, s => s.wide_tables()) }
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { each!(self, s => s.base_memory()) }
 }
 use std::time::Instant;
 
@@ -39,10 +51,21 @@ mod server;
 #[path = "shell/mod.rs"]
 mod shell;
 
+/// Exit codes when a store cannot be opened: the memory budget refused it, or any other failure.
+pub(crate) const EXIT_BUDGET_REFUSED: i32 = 3;
+const EXIT_OPEN_FAILED: i32 = 1;
+/// A store that cannot be opened stops the process with one line and an exit code, never a panic: a refusal by the
+/// memory budget (`OutOfMemory`, naming the bytes) exits `EXIT_BUDGET_REFUSED`, so a harness tells "refused" from
+/// "crashed".
+pub(crate) fn open_failed(what: &str, e: &std::io::Error) -> ! {
+    eprintln!("cannot open {what}: {e}");
+    std::process::exit(if e.kind() == std::io::ErrorKind::OutOfMemory { EXIT_BUDGET_REFUSED } else { EXIT_OPEN_FAILED })
+}
+
 pub(crate) fn load(path: &str, args: &[String]) -> Backend {
     let t = Instant::now();
     if args.iter().any(|a| a == "--disk") {
-        let snap = DiskSnapshot::open(path).expect("open disk snapshot");
+        let snap = DiskSnapshot::open(path).unwrap_or_else(|e| open_failed(&format!("disk snapshot {path}"), &e));
         eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
         return Backend::Disk(snap);
     }
@@ -81,6 +104,7 @@ fn print_query<E: std::fmt::Display>(query: impl FnOnce() -> Result<triplelight:
 }
 
 fn main() {
+    triplelight::register_stats_producer();
     let args: Vec<String> = std::env::args().collect();
     for (i, arg) in args.iter().enumerate() {
         if arg == "--build-external" { triplelight::storage::external_build::force_external_build(); }
@@ -97,6 +121,14 @@ fn main() {
         if let Some(value)=value { let n=value.parse::<usize>().ok().filter(|n|*n>0).unwrap_or_else(|| { eprintln!("--build-memory-mb requires a positive integer"); std::process::exit(2) }); triplelight::storage::external_build::set_build_budget_mb(n).expect("build budget"); }
     }
     for (i, arg) in args.iter().enumerate() {
+        let value = arg.strip_prefix("--memory-mb=").or_else(|| (arg == "--memory-mb").then(|| args.get(i + 1).map(String::as_str)).flatten());
+        if arg == "--memory-mb" && value.is_none() { eprintln!("--memory-mb requires a positive integer"); std::process::exit(2); }
+        if let Some(value) = value {
+            let parsed = value.parse::<usize>().ok().filter(|n| *n > 0).unwrap_or_else(|| { eprintln!("--memory-mb requires a positive integer"); std::process::exit(2) });
+            triplelight::storage::process_limit::set_memory_limit_mb(parsed).expect("memory limit");
+        }
+    }
+    for (i, arg) in args.iter().enumerate() {
         let value = arg.strip_prefix("--cache-mb=").or_else(|| (arg == "--cache-mb").then(|| args.get(i + 1).map(String::as_str)).flatten());
         if arg == "--cache-mb" && value.is_none() { eprintln!("--cache-mb requires a positive integer"); std::process::exit(2); }
         if let Some(value) = value {
@@ -104,6 +136,11 @@ fn main() {
             triplelight::storage::disk_index::set_cache_budget_mb(parsed).expect("cache budget");
         }
     }
+    // A bad serving switch stops the process here, before any store opens, in every subcommand.
+    #[cfg(unix)]
+    if let Err(why) = triplelight::storage::derived_by_setting() { eprintln!("{why}"); std::process::exit(2) }
+    #[cfg(unix)]
+    if let Err(why) = triplelight::storage::derived_paths::setting() { eprintln!("{why}"); std::process::exit(2) }
 
     match args.get(1).map(String::as_str) {
         Some("verify") => {
@@ -252,6 +289,46 @@ fn main() {
         #[cfg(not(unix))]
         _ => eprintln!("usage: triplelight query <data> <sparql> [--entailment=simple|rdfs] | triplelight explain <data> <sparql> | triplelight validate <data> <shapes> | triplelight build-disk <source> <dir> | triplelight verify <dir> | triplelight text-index <store-directory>\n\
             with --features server: triplelight serve <data.nt|.ttl> [port] | triplelight serve-store <dir> [port] [--init data.nt] [--read-only]\n\
-            --read-only serves an existing store without writing to it (several servers can share one store; a path that is not a store is an error)"),
+            --read-only serves an existing store without writing to it (several servers can share one store; a path that is not a store is an error)\n\
+            --cache-mb=N bounds one serving base's caches (dictionary and index files together); while a compaction swaps bases the old and new base may hold up to twice that for a moment\n\
+            --memory-mb=N is the hard bound on the whole process (default: the cgroup's limit, else half of physical memory); every cache and query charges it"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The names of the methods declared in `block` (a trait or impl body).
+    fn methods(block: &str) -> Vec<&str> {
+        block.split("fn ").skip(1).filter_map(|rest| rest.split(['(', '<']).next()).collect()
+    }
+
+    /// The body of the first `{ ... }` block after `header` in `source`.
+    fn block<'a>(source: &'a str, header: &str) -> &'a str {
+        let start = source.find(header).unwrap_or_else(|| panic!("{header} not found"));
+        let body = &source[start..];
+        let mut depth = 0;
+        for (i, c) in body.char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => { depth -= 1; if depth == 0 { return &body[..i] } }
+                _ => {}
+            }
+        }
+        panic!("{header} is not closed")
+    }
+
+    /// A method `Backend` does not forward falls back to the trait default and silently disables what the opened
+    /// snapshot provides under `serve --disk` (#210), so every method of both traits must appear in its impls.
+    #[test]
+    fn backend_forwards_every_trait_method() {
+        let traits = include_str!("../../crates/triplelight-core/src/storage.rs");
+        let backend = include_str!("triplelight.rs");
+        for (name, imp) in [("Dictionary", "impl Dictionary for Backend"), ("Snapshot", "impl Snapshot for Backend")] {
+            let declared = methods(block(traits, &format!("pub trait {name}")));
+            let forwarded = methods(block(backend, imp));
+            assert!(declared.len() > 4, "{name}: parsed only {declared:?}");
+            let missing: Vec<_> = declared.iter().filter(|m| !forwarded.contains(m)).collect();
+            assert!(missing.is_empty(), "Backend does not forward {name} methods {missing:?}");
+        }
     }
 }

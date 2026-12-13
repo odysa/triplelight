@@ -1,6 +1,6 @@
 # TripleLight: a first-principles design
 
-Status: draft. Sections 1–4 and 7 by Kaiming; sections 5–6 (workflows, storage, durability, product) by Alex.
+Status: draft. Sections 1–4 and 7 by the project lead; sections 5–6 (workflows, storage, durability, product) by the storage owner.
 Every number below is a measurement from `bench/results/` or the analytical-benchmark branch, with its run named.
 Statements marked **[hypothesis]** are design expectations, not measurements; nothing here is a promise until the
 phase that delivers it passes its gate (section 7).
@@ -72,7 +72,7 @@ Design:
   front coding (today the two dictionary files are 0.96 GB of a 1.2 GB 10M store).
 
 This is a store-format change (new version; old snapshots and WALs must stay readable, and an existing dictionary term keeps its old ID: interning checks the old dictionary before assigning an inline ID, so equal terms never get two IDs), so it is a phase of
-its own with Alex's durability rules, and it must first prove: RDF identity across lexical forms and datatypes,
+its own with the storage owner's durability rules, and it must first prove: RDF identity across lexical forms and datatypes,
 mixed numeric promotion, the order of the dictionary versus the delta vocabulary, and old-snapshot compatibility: versioned format, no silent mixing of encodings, exact recheck for anything the
 encoding does not cover. The date/time comparison semantics fix (#26) must land first, because the encoding has to
 agree with the evaluator.
@@ -117,7 +117,7 @@ has most of the operators, but not the batch representation or the pipelining.
 - Our plan-quality checks at 10× scale (task #17) found current join orders already the fastest of those measured, so
   the optimizer's job grows mainly with the new physical choices above, not with re-ordering.
 
-## 6. Storage, durability, workflows and product — Alex
+## 6. Storage, durability, workflows and product — storage owner
 
 ### 6.1 The job and the product boundary
 
@@ -189,7 +189,7 @@ Each phase merges only after (a) the frozen BI/LUBM/BSBM answer sets match exact
 
 | Phase | Change | Expected effect **[hypothesis]** | Depends on |
 |---|---|---|---|
-| 0 | Statistics scan stops filling the block cache (Alex, `10ab21c6`) | −~0.27 GB baseline memory | — |
+| 0 | Statistics scan stops filling the block cache (storage, `10ab21c6`) | −~0.27 GB baseline memory | — |
 | 1 | Date/time comparison semantics fixed (#26) | correctness for timezoned values | — |
 | 2 | Inline order-preserving value IDs + range scans (new store version) | q3, q010/q013; cheaper SUM/MIN/MAX | 1 |
 | 3 | Batch (columnar) row representation in the executor, no per-row allocation | lower CPU and memory everywhere | — |

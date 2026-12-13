@@ -45,6 +45,9 @@ mod group_commit;
 pub mod wide_tables;
 mod packed_ids;
 mod named;
+mod overlay_charge;
+pub mod views;
+pub mod range_views;
 #[cfg(unix)]
 pub(crate) mod text_postings;
 pub use named::{GraphStateError, NamedGraph};
@@ -62,7 +65,7 @@ mod fault_tests;
 pub(crate) mod fault {
     use std::cell::RefCell;
     #[derive(Clone, Copy, Debug)]
-    pub enum Mode { NoSpace, Exit }
+    pub enum Mode { NoSpace, Exit, OutOfMemory }
     thread_local! { static ARMED: RefCell<Option<(String, Mode)>> = const { RefCell::new(None) }; }
     pub fn arm(point: &str, mode: Mode) { ARMED.with(|a| *a.borrow_mut() = Some((point.to_string(), mode))) }
     pub fn disarm() { ARMED.with(|a| *a.borrow_mut() = None) }
@@ -77,6 +80,8 @@ pub(crate) mod fault {
             }
             // ENOSPC is 28 on Linux and macOS alike.
             Some((p, Mode::NoSpace)) if p == point => Err(std::io::Error::from_raw_os_error(28)),
+            // As a new base whose directories do not fit the memory budget is refused at open (#192).
+            Some((p, Mode::OutOfMemory)) if p == point => Err(std::io::Error::new(std::io::ErrorKind::OutOfMemory, "fault: out of memory")),
             _ => Ok(()),
         }
     }
@@ -86,6 +91,12 @@ mod fault {
     #[inline(always)]
     pub fn hit(_point: &str) -> std::io::Result<()> { Ok(()) }
 }
+
+/// Compactions refused because the new base did not fit the memory budget beside the old one (#192): the old base
+/// keeps serving and writes stay in the overlay, so each refusal is counted and the first logged, never silent.
+static MERGE_REFUSED_OOM: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Compactions refused for memory since the process started, for the server's stats.
+pub fn merge_refused_oom() -> u64 { MERGE_REFUSED_OOM.load(std::sync::atomic::Ordering::Relaxed) }
 
 /// IDs for terms first seen in the delta.
 const DELTA_TAG: u64 = crate::model::id_tag::DELTA;
@@ -128,6 +139,16 @@ fn untouched(adds: &[[TermId; 3]], dels: &[[TermId; 3]], prefix: &[TermId]) -> b
     range(adds, prefix).is_empty() && range(dels, prefix).is_empty()
 }
 
+/// Opens a three-column index file (a view's rows, #192 views v2) inside a disk base's shared block budget.
+pub(crate) type BlockBudgetJoin = Arc<dyn Fn(&Path) -> std::io::Result<crate::disk_index::DiskIndex<3>> + Send + Sync>;
+
+/// What `BaseFormat::open_joinable` opens: the base, its named graphs, and how files join its block budget.
+pub struct OpenedBase {
+    pub(crate) snapshot: Arc<dyn Snapshot>,
+    pub(crate) named: Vec<(TermId, Arc<dyn Snapshot>)>,
+    pub(crate) join: Option<BlockBudgetJoin>,
+}
+
 /// A read snapshot: base plus a frozen delta.
 pub struct Overlay {
     base: Arc<dyn Snapshot>,
@@ -136,6 +157,10 @@ pub struct Overlay {
     named: Arc<named::Catalog>,
     /// `Snapshot::object_memo` for this overlay's own contents (an overlay never changes once published).
     object_memo: triplelight_core::storage::ObjectMemo,
+    /// The store's base generation this overlay sits on (0 outside a store).
+    generation: u64,
+    /// The base's block-budget join (a disk base only), carried to every snapshot over the same base.
+    join: Option<BlockBudgetJoin>,
 }
 
 impl Overlay {
@@ -148,8 +173,23 @@ impl Overlay {
     pub fn scan_base_for_stats(&self) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_> { self.base.scan_for_stats() }
     /// The number of triples in the base alone.
     pub fn base_triples(&self) -> Result<u64, StorageError> { self.base.count(Perm::Spo, &[]) }
+    /// Verified planner statistics for this immutable base, if available, with their memory hold
+    /// (`Snapshot::persisted_stats`).
+    pub fn persisted_base_stats(&self) -> Option<triplelight_core::memory::PersistedStats> { self.base.persisted_stats() }
+    /// The base's shared budget, used to charge a legacy statistics sidecar before decoding it.
+    pub fn statistics_memory(&self) -> Option<Arc<triplelight_core::memory::MemoryManager>> { self.base.statistics_memory() }
     /// Identity of the base (stable across overlays sharing it).
     pub fn base_id(&self) -> usize { Arc::as_ptr(&self.base).cast::<()>() as usize }
+    /// Opens `path` (a three-column index file) inside the base's block budget, if the base is a disk base.
+    pub fn join_block_budget(&self, path: &Path) -> Option<std::io::Result<crate::disk_index::DiskIndex<3>>> {
+        self.join.as_ref().map(|join| join(path))
+    }
+    /// The base's block-budget join itself (a disk base only), for opening a file later, once it has been checked.
+    pub(crate) fn block_budget_join(&self) -> Option<BlockBudgetJoin> { self.join.clone() }
+    /// A fresh snapshot of an opened base.
+    fn from_opened(opened: OpenedBase) -> Overlay {
+        Overlay { join: opened.join, ..Overlay::from_dataset_base(opened.snapshot, opened.named) }
+    }
 
 }
 
@@ -216,6 +256,10 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    /// The base's bytes: an overlay's own changes are charged to `Pool::Overlay` by the store, not held by the base.
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { self.base.base_memory() }
+    /// The overlay's probes read the base's blocks (its changes are in memory), so the hint goes to the base.
+    fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize { self.base.prefetch(probes, depth) }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
     /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives
@@ -388,6 +432,11 @@ pub trait BaseFormat: Send + Sync {
         if dataset { self.write_dataset(dir, src) } else { self.write(dir, src) }
     }
     /// `open`, plus the base's named graphs: each graph's ID with its view, sharing the base's dictionary.
+    /// `open_dataset`, plus how files join the base's block budget (a disk base; `None` for others).
+    fn open_joinable(&self, dir: &Path) -> std::io::Result<OpenedBase> {
+        let (snapshot, named) = self.open_dataset(dir)?;
+        Ok(OpenedBase { snapshot, named, join: None })
+    }
     fn open_dataset(&self, dir: &Path) -> std::io::Result<(Arc<dyn Snapshot>, Vec<(TermId, Arc<dyn Snapshot>)>)> {
         Ok((self.open(dir)?, Vec::new()))
     }
@@ -499,7 +548,8 @@ pub struct Store {
     generation: Mutex<u64>,
     /// The fences CURRENT carries (see the module docs and `parse_current`).
     fences: Mutex<Fences>,
-    /// What readers see: everything durable.
+    /// What readers see: everything durable. The overlay carries its base generation, so a reader gets both from it
+    /// without the `generation` lock, which compaction holds for its whole run.
     current: RwLock<Arc<Overlay>>,
     /// Accepted change sets, possibly not yet durable (group commit).
     pending: Mutex<Pending>,
@@ -517,6 +567,10 @@ pub struct Store {
     poisoned: std::sync::atomic::AtomicBool,
     /// Opened by `open_read_only`: the directory lock is shared, nothing was written at open, and every write is refused.
     read_only: bool,
+    /// The delta's charge in the process memory budget (L3): commits that cannot grow it are refused.
+    overlay_charge: overlay_charge::OverlayCharge,
+    views: views::Views,
+    range_views: range_views::LoadedRangeViews,
     /// Held until the other store state is dropped; the persistent file must never be removed on close.
     _directory_lock: File,
     #[cfg(test)]
@@ -569,13 +623,14 @@ impl Store {
         // Leftovers of crashed compactions or superseded bases.
         for entry in std::fs::read_dir(&dir)? {
             let name = entry?.file_name().to_string_lossy().into_owned();
-            if name.starts_with("base-") && name != format!("base-{generation}") { std::fs::remove_dir_all(dir.join(&name))?; }
+            if (name.starts_with("base-") && name != format!("base-{generation}")) || name.starts_with("views-staging-") { std::fs::remove_dir_all(dir.join(&name))?; }
         }
-        let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
-        let mut overlay = Overlay::from_dataset_base(base, named);
+        let mut overlay = Overlay::from_opened(format.open_joinable(&dir.join(format!("base-{generation}")))?).at_generation(generation);
         let wal_path = dir.join("wal.log");
         let (records, valid_len) = read_wal(&wal_path)?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
+        let overlay_charge = overlay_charge::OverlayCharge::new(crate::process_memory());
+        overlay_charge.admit_replayed(usize::try_from(valid_len).unwrap_or(usize::MAX));
         let mut wal = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(&wal_path)?;
         wal.set_len(valid_len)?; // drop a torn tail
         wal.sync_all()?;
@@ -595,6 +650,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: false,
+            overlay_charge, views: Default::default(), range_views: Default::default(),
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -625,13 +681,14 @@ impl Store {
         // `parse_current` reads the fences (batch checksums, RDF 1.2, datasets) and refuses a store this build cannot read, as a writer's open does.
         let (generation, fences) = parse_current(&std::fs::read_to_string(dir.join("CURRENT"))?)?
             .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt CURRENT"))?;
-        let (base, named) = format.open_dataset(&dir.join(format!("base-{generation}")))?;
-        let mut overlay = Overlay::from_dataset_base(base, named);
+        let mut overlay = Overlay::from_opened(format.open_joinable(&dir.join(format!("base-{generation}")))?).at_generation(generation);
         let wal_path = dir.join("wal.log");
         // Damage before a valid batch is `InvalidData` here as for a writer, and nothing is truncated: a bad final batch is a torn tail that only a
         // writer cuts off, so this open ignores it and leaves the file as it is.
-        let (records, _valid_len) = read_wal(&wal_path)?;
+        let (records, valid_len) = read_wal(&wal_path)?;
         for rec in records { overlay = overlay.with_dataset_changes(&rec)?.0; }
+        let overlay_charge = overlay_charge::OverlayCharge::new(crate::process_memory());
+        overlay_charge.admit_replayed(usize::try_from(valid_len).unwrap_or(usize::MAX));
         // A placeholder: no write path reaches it (`check_poisoned` refuses first).
         let wal = File::open(&wal_path).or_else(|_| File::open(dir.join("CURRENT")))?;
         let overlay = Arc::new(overlay);
@@ -647,6 +704,7 @@ impl Store {
             writer: Mutex::new(()),
             poisoned: std::sync::atomic::AtomicBool::new(false),
             read_only: true,
+            overlay_charge, views: Default::default(), range_views: Default::default(),
             _directory_lock: directory_lock,
             #[cfg(test)]
             fail_at: Mutex::new(None),
@@ -658,11 +716,11 @@ impl Store {
     /// The current read snapshot.
     pub fn snapshot(&self) -> Arc<Overlay> { self.current.read().unwrap().clone() }
 
-    /// The active base generation and a snapshot of it, read consistently (compaction switches both while holding
-    /// the generation lock).
+    /// The active base generation and a snapshot of it, read consistently (published together) and without waiting
+    /// for a compaction or a view build in progress.
     pub fn generation_snapshot(&self) -> (u64, Arc<Overlay>) {
-        let generation = self.generation.lock().unwrap();
-        (*generation, self.snapshot())
+        let snapshot = self.snapshot();
+        (snapshot.base_generation(), snapshot)
     }
 
     /// Runs `f` on the database directory only while `generation` is still the active base, holding the generation
@@ -780,6 +838,11 @@ impl Store {
         let n = match count { Count::Net => rec.len(), Count::Steps => steps };
         // Even a no-op must wait for earlier accepted changes it may have observed.
         if rec.is_empty() { return Ok((p.seq, n)) }
+        // Backpressure (L3): the delta's bytes are reserved before anything is appended, so a commit the memory
+        // budget cannot hold is refused whole, and the published state, CURRENT and the WAL are untouched.
+        let mut text = String::new();
+        push_record(&mut text, &rec);
+        self.overlay_charge.admit(text.len())?;
         // Lock order: `append` takes `fences` then `generation`, `compact` takes `generation` then `fences`. Both hold
         // `pending` first, which serializes them, so the two orders never run at once.
         let mut fences = self.fences.lock().unwrap();
@@ -788,12 +851,13 @@ impl Store {
         if needed != *fences {
             // Durable before any named-graph or RDF 1.2 line, or any batch, can reach the WAL.
             let generation = self.generation.lock().unwrap();
-            set_current(&self.dir, *generation, needed)?;
-            fault::hit("fence-after-current")?;
+            // A fence that cannot be written leaves the record unappended: give its reservation back.
+            set_current(&self.dir, *generation, needed).and_then(|()| fault::hit("fence-after-current"))
+                .inspect_err(|_| self.overlay_charge.release(text.len()))?;
             *fences = needed;
         }
         drop(fences);
-        push_record(&mut p.buf, &rec);
+        p.buf.push_str(&text);
         p.latest = Arc::new(next);
         p.seq += 1;
         p.records += 1;
@@ -824,9 +888,20 @@ impl Store {
         fault::hit("compact-after-base")?;
         // Open (and so validate) the new base before committing to it: if this fails, CURRENT, the WAL and the
         // in-memory state all still describe the old base.
-        let (base, named) = self.format.open_dataset(&new_dir)?;
+        let opened = fault::hit("compact-open-base").and_then(|()| self.format.open_joinable(&new_dir));
+        let opened = match opened {
+            Ok(opened) => opened,
+            Err(e) => {
+                self.overlay_charge.compaction_failed(&e);
+                if e.kind() == std::io::ErrorKind::OutOfMemory && MERGE_REFUSED_OOM.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+                    eprintln!("warning: compaction refused, the new base does not fit the memory budget ({e}); the current base keeps serving and writes stay in the overlay");
+                }
+                return Err(e);
+            }
+        };
+        self.build_views_for(&new_dir, &new_dir.join("views"), &opened.snapshot);
         let fences = *self.fences.lock().unwrap();
-        let mut fresh = Overlay::from_dataset_base(base, named);
+        let mut fresh = Overlay::from_opened(opened).at_generation(next);
         if cur.has_named_graphs() && !into_base {
             // Bases do not hold named graphs yet, so they move into the new WAL as its first record. That WAL is
             // durable before CURRENT switches; a crash before the rename leaves the old WAL, whose full history
@@ -835,6 +910,7 @@ impl Store {
             let (moved, _, rec) = fresh.apply_dataset(&carried, true)?;
             let mut buf = String::new();
             push_record(&mut buf, &rec);
+            let carried_text = buf.len();
             let tmp = self.dir.join("wal.log.tmp");
             // This handle (positioned at its end) becomes the live WAL: after the rename it is `wal.log`.
             let mut f = File::create(&tmp)?;
@@ -849,6 +925,7 @@ impl Store {
             })?;
             w.file = f;
             fresh = moved;
+            self.overlay_charge.reset(carried_text);
         } else {
             self.publish(|| {
                 set_current(&self.dir, next, fences)?;
@@ -860,6 +937,7 @@ impl Store {
                 use std::io::Seek;
                 w.file.seek(std::io::SeekFrom::Start(0)).map(|_| ())
             })?;
+            self.overlay_charge.reset(0);
         }
         let fresh = Arc::new(fresh);
         p.latest = fresh.clone();
@@ -979,7 +1057,11 @@ fn default_changes(changes: &[(Change, Triple)]) -> Vec<DatasetChange> {
 impl Overlay {
     /// A read snapshot over `base` with no pending changes: the starting point of an in-memory, non-durable store
     /// (used by the WebAssembly build, which has no file system).
-    pub fn from_base(base: Arc<dyn Snapshot>) -> Overlay { Overlay { base, delta: Arc::new(Delta::default()), named: Default::default(), object_memo: Default::default() } }
+    /// This overlay as the store's view of base `generation`; overlays derived from it keep it.
+    pub(crate) fn at_generation(mut self, generation: u64) -> Overlay { self.generation = generation; self }
+    /// The store's base generation this overlay sits on (0 outside a store).
+    pub fn base_generation(&self) -> u64 { self.generation }
+    pub fn from_base(base: Arc<dyn Snapshot>) -> Overlay { Overlay { base, delta: Arc::new(Delta::default()), named: Default::default(), object_memo: Default::default(), generation: 0, join: None } }
 
     /// This snapshot with `changes` applied, in memory and without a WAL, plus the number of triples that actually
     /// changed.
@@ -1322,52 +1404,10 @@ mod wal_batch_tests {
 }
 
 #[cfg(test)]
-mod writer_serialization_tests {
-    use super::*;
-    #[test]
-    fn direct_commit_waits_for_update_writer() {
-        let dir = std::env::temp_dir().join(format!("rdf-writer-lock-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let store = Arc::new(Store::open(&dir, None, 1).unwrap());
-        let guard = store.writer.lock().unwrap();
-        let (started_tx, started_rx) = std::sync::mpsc::channel();
-        let (done_tx, done_rx) = std::sync::mpsc::channel();
-        let thread_store = Arc::clone(&store);
-        let worker = std::thread::spawn(move || {
-            started_tx.send(()).unwrap();
-            let result = thread_store.commit(&[]);
-            done_tx.send(result.is_ok()).unwrap();
-        });
-        started_rx.recv().unwrap();
-        assert!(done_rx.recv_timeout(std::time::Duration::from_millis(100)).is_err());
-        drop(guard);
-        assert!(done_rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap());
-        worker.join().unwrap();
-        drop(store);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod writer_serialization_tests;
 
 #[cfg(test)]
-mod bare_base_tests {
-    use super::*;
-    /// A directory written by `build-disk` (a MANIFEST, no CURRENT) is refused, and left untouched, instead of being
-    /// opened as a new empty store.
-    #[test]
-    fn opening_a_bare_base_as_a_store_is_refused() {
-        let dir = std::env::temp_dir().join(format!("rdf-bare-base-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("MANIFEST"), "RDFSNAP6\n").unwrap();
-        let err = Store::open(&dir, None, 1).err().expect("a bare base is not a store");
-        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
-        assert!(err.to_string().contains("build-disk"), "{err}");
-        let mut names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
-        names.sort();
-        assert_eq!(names, ["MANIFEST"], "nothing was written into the base directory");
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod bare_base_tests;
 
 #[cfg(test)]
 mod borrowed_overlay_tests {
@@ -1470,32 +1510,7 @@ mod borrowed_overlay_tests {
 }
 
 #[cfg(test)]
-mod directory_lock_tests {
-    use super::*;
-
-    /// A child process spawned while a database closes holds a copy of its LOCK descriptor until it execs. Model
-    /// that copy with a clone of the same open file description, released shortly after close: reopening must wait
-    /// for it instead of reporting the closed database as still open.
-    #[test]
-    fn reopen_waits_out_a_briefly_inherited_lock_descriptor() {
-        let dir = std::env::temp_dir().join(format!("rdf-inherited-lock-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let store = Store::open(&dir, None, 1).unwrap();
-        let inherited = store._directory_lock.try_clone().unwrap();
-        drop(store);
-        let releaser = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            drop(inherited);
-        });
-        let reopened = Store::open(&dir, None, 1).expect("reopen after the inherited descriptor closes");
-        releaser.join().unwrap();
-        // A database that really is open still reports WouldBlock after the bounded wait.
-        let err = Store::open(&dir, None, 1).err().expect("second open of an open directory");
-        assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock);
-        drop(reopened);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod directory_lock_tests;
 
 #[cfg(test)]
 mod dataset_wal_tests {
@@ -1611,6 +1626,21 @@ mod dataset_wal_tests {
         s.commit_dataset(&[ins("g", t("a", "1"))]).unwrap();
         drop(s);
         assert_eq!(state(&fresh.open().snapshot()).1.len(), 1);
+    }
+
+    /// #192: a compaction refused for memory is counted; the old base, the overlay and later writes carry on.
+    #[test]
+    fn a_compaction_refused_for_memory_keeps_the_old_base_and_is_counted() {
+        let (dir, before) = (Dir::new("refused-oom"), merge_refused_oom());
+        let store = dir.open();
+        store.commit_dataset(&sample()).unwrap();
+        let want = state(&store.snapshot());
+        fault::arm("compact-open-base", fault::Mode::OutOfMemory);
+        assert_eq!(store.compact().unwrap_err().kind(), std::io::ErrorKind::OutOfMemory);
+        fault::disarm();
+        assert!(merge_refused_oom() > before && state(&store.snapshot()) == want, "counted; the old base keeps serving");
+        store.commit_dataset(&[ins_default(t("z", "9"))]).unwrap();
+        store.compact().unwrap();
     }
 
     #[test]
@@ -1925,10 +1955,12 @@ mod dataset_wal_tests {
             store.commit(&changes).unwrap();
             store.compact().unwrap();
             crate::derived_order::spill_on_this_thread(Some(1), None);
+            crate::derived_order::merge_predicates_on_this_thread(Some(false)); // regroup, as the predicate merge never spills
             let snap = store.snapshot();
             let o = snap.lookup(&iri("o".into()).into()).unwrap().unwrap();
             let rows: usize = snap.base().scan(Perm::Ops, &[o]).map(|b| b.unwrap().len()).sum();
             crate::derived_order::spill_on_this_thread(None, None);
+            crate::derived_order::merge_predicates_on_this_thread(None);
             assert_eq!(rows, 3000);
             let scratch = dir.join(SCRATCH_DIR);
             assert!(scratch.is_dir(), "the spill used the store's scratch directory");

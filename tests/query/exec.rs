@@ -120,7 +120,7 @@ fn union_distinct_group_ask() {
 #[test]
 fn leapfrog_matches_bind_join() {
     let q = "SELECT ?a ?b ?c WHERE { ?a <http://ex/knows> ?b . ?b <http://ex/knows> ?c . ?c <http://ex/knows> ?a }";
-    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { stats: None, wcoj, raw_ids: false, general_group: false, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
+    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { range_count_provider: None, stats: None, wcoj, raw_ids: false, general_group: false, fold_reverse_morsels: false, fold_stream_first: true, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
         QueryResult::Solutions { rows, .. } => { let mut v: Vec<String> = rows.iter().map(|r| format!("{r:?}")).collect(); v.sort(); v }
         _ => unreachable!(),
     };
@@ -329,6 +329,7 @@ fn fast_group_matches_general_group() {
         "SELECT ?g (COUNT(?v) AS ?n) WHERE { VALUES (?g ?v) { (<urn:b> UNDEF) (UNDEF 1) (<urn:a> 2) (<urn:b> 3) (UNDEF UNDEF) } } GROUP BY ?g",
         "SELECT ?g (MIN(?v) AS ?lo) (MAX(?v) AS ?hi) (SAMPLE(?v) AS ?sm) WHERE { ?x <http://ex/g> ?g OPTIONAL { ?x <http://ex/v> ?v } } GROUP BY ?g",
         "SELECT (COUNT(DISTINCT ?g) AS ?n) (SUM(DISTINCT ?v) AS ?s) (COUNT(DISTINCT *) AS ?d) WHERE { ?x <http://ex/g> ?g OPTIONAL { ?x <http://ex/v> ?v } }",
+        "SELECT ?g (COUNT(DISTINCT *) AS ?d) WHERE { ?x <http://ex/g> ?g OPTIONAL { ?x <http://ex/v> ?v } } GROUP BY ?g",
         "SELECT (COUNT(*) AS ?n) (SUM(?v) AS ?s) (AVG(?v) AS ?a) WHERE { ?x <http://ex/none> ?v }",
         "SELECT ?g (AVG(?v) AS ?a) WHERE { ?x <http://ex/g> ?g OPTIONAL { ?x <http://ex/v> ?v } } GROUP BY ?g HAVING (COUNT(?v) > 1)",
     ];
@@ -546,7 +547,7 @@ fn variable_equality_unification_matches_general_filter() {
     assert_eq!(rows(q2).len(), 2);
 }
 
-/// The equality rewrite must not drop an outer binding of either variable (Jianlin's counterexample).
+/// The equality rewrite must not drop an outer binding of either variable (an audit counterexample).
 #[test]
 fn variable_equality_unification_respects_bound_inputs() {
     let data = r#"
@@ -635,7 +636,7 @@ fn aggregate_argument_memo_is_per_value() {
     assert!(!txt[2].contains("\"20\"") && (txt[2].contains("x,2") || txt[2].contains("2,x")), "{txt:?}");
 }
 
-/// Regression (found by Jianlin): the equality rewrite evaluates temporary cloned filters, so pattern addresses
+/// Regression (found in audit): the equality rewrite evaluates temporary cloned filters, so pattern addresses
 /// are reused within one query. The EXISTS memo must not return a result cached for a different pattern.
 #[test]
 fn exists_memo_survives_reused_temporary_patterns() {
@@ -786,7 +787,7 @@ fn group_scoping_is_bottom_up() {
 }
 
 /// A VALUES variable whose value is UNDEF is not bound: an outer binding of the same name must not leak into an inner
-/// BIND (Jianlin's counterexample to the first scoping fix; agrees with Jena).
+/// BIND (an audit counterexample to the first scoping fix; agrees with Jena).
 #[test]
 fn values_undef_does_not_leak_outer_binding() {
     let s = MemorySnapshot::from_ntriples(&b""[..]).unwrap();
@@ -830,7 +831,7 @@ fn decimal_arithmetic_is_exact() {
     assert!(one("SELECT ((1.0e0 / 0) AS ?q) {}").contains("INF"));
 }
 
-/// Jianlin's decimal controls: ROUND at the Decimal maximum does not panic; a decimal beyond the representable
+/// Audit decimal controls: ROUND at the Decimal maximum does not panic; a decimal beyond the representable
 /// precision is an error, never a silently different value; float promotion converts each operand to binary32 first.
 #[test]
 fn decimal_edge_cases_and_float_promotion() {
@@ -846,7 +847,7 @@ fn decimal_edge_cases_and_float_promotion() {
     assert!(one(&format!("{x} SELECT ?ok {{ BIND(16777217.0 = xsd:float(\"16777216\") AS ?ok) }}")).contains("true"));
 }
 
-/// Jianlin's boundary controls: results beyond exact Decimal range are errors, in either operand order; exact results
+/// Audit boundary controls: results beyond exact Decimal range are errors, in either operand order; exact results
 /// inside the range are exact (including terminating quotients).
 #[test]
 fn decimal_boundaries_are_exact_or_error() {
@@ -1284,13 +1285,13 @@ fn spilled_group_by_matches_the_in_memory_answer_and_cleans_up() {
 fn a_group_by_over_the_budget_spills_instead_of_failing() {
     use triplelight::exec::{query_with, MemoryBudget, Options, QueryErrorKind};
     let mut nt = String::new();
-    for i in 0..40_000u32 { nt.push_str(&format!("<http://ex/s{}> <http://ex/p> \"v{i}\" .\n", i / 4)) }
+    for i in 0..40_000u32 { nt.push_str(&format!("<http://ex/s{i}> <http://ex/p> \"v{i}\" .\n")) }
     let snap = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
-    // 10,000 groups of 4 rows on the general path: the groups hold every row again, which does not fit next to the
-    // input; one partition's rows and groups, plus the grouped answer so far, do.
+    // 40,000 groups of one row on the general path: the groups (a member slice per row, a key and an output row per
+    // group) do not fit; one partition's rows and groups, plus the grouped answer so far, do.
     let q = "SELECT ?s (GROUP_CONCAT(?o) AS ?all) WHERE { ?s <http://ex/p> ?o } GROUP BY ?s";
     let opts = |b| Options { memory_budget: Some(b), general_group: true, ..Options::default() };
-    let budget = 3 << 20;
+    let budget = 4 << 20;
     let tight = MemoryBudget::new(budget);
     assert_eq!(query_with(&snap, q, &opts(&tight)).unwrap_err().kind, QueryErrorKind::ResourceLimit);
     let scratch = std::env::temp_dir().join(format!("tl-spill-limit-{}", std::process::id()));
@@ -1572,4 +1573,212 @@ fn fractional_and_integral_decimal_function_results() {
         format!(r#""{value}"^^<http://www.w3.org/2001/XMLSchema#decimal>"#)
     });
     assert_eq!(result, vec![expected.to_vec()]);
+}
+
+/// A folded GROUP BY (`agg::try_fold_group`) may let its join reorder rows (`order_free`, for sort-merge) only
+/// when that cannot change the answer: under ORDER BY on the group key, or with nothing above observing order. Under a
+/// LIMIT, or an ORDER BY with ties left (only on the count), it must keep the general path's row order. The data is
+/// large enough for the merge join to apply (>= 4096 input rows, a predicate with more than twice as many triples).
+#[test]
+fn folded_count_group_keeps_order_where_a_limit_can_see_it() {
+    let mut data = String::new();
+    for r in 0..6000 {
+        let (p, u) = (r * 7 % 50, r * 13 % 900);
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{u}> .\n"));
+        // Literal keys that ORDER BY compares equal although they are different terms ("1" and "01" as integers).
+        let score = if r % 2 == 0 { "1" } else { "01" };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/score> \"{score}\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"));
+    }
+    // Extra `by` triples on other subjects, so the predicate holds well over twice the input rows.
+    for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/by> <http://ex/u{}> .\n", x % 900)) }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    // Statistics and a lowered planner threshold (test hook) give this small store's BGP a planned order, which the
+    // fold needs: without one it declines and nothing is folded.
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        // The fold visits its morsels in reverse (test hook): wherever the fold may reorder, the rows really move.
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_reverse_morsels: true, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let bgp = "?r <http://ex/for> ?p . ?r <http://ex/by> ?u";
+    for q in [
+        // Ties on ?n at the cutoff: the order of equal counts decides which rows the LIMIT keeps.
+        format!("SELECT ?p ?n WHERE {{ {{ SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p }} }} ORDER BY DESC(?n) LIMIT 7"),
+        // A total order on groups: safe to reorder below, same answer.
+        format!("SELECT ?p ?n WHERE {{ {{ SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p }} }} ORDER BY DESC(?n) ?p LIMIT 7"),
+        // An unordered LIMIT over the groups.
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 7"),
+        // Literal group keys under ORDER BY on the key: the two keys tie (equal values, equal counts), so the fold must be
+        // redone keeping row order (`try_fold_group`) for LIMIT 1 to return the general path's row.
+        "SELECT ?s (COUNT(?r) AS ?n) WHERE { ?r <http://ex/for> ?p . ?r <http://ex/score> ?s } GROUP BY ?s ORDER BY DESC(?n) ?s LIMIT 1".to_string(),
+        // No limit: every group, in the general path's order.
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
+    ] {
+        let (general, folded) = (run(&q, true), run(&q, false));
+        assert!(!general.is_empty(), "{q}");
+        if q.contains("LIMIT") { assert_eq!(folded, general, "{q}") } else {
+            let (mut a, mut b) = (folded.clone(), general.clone());
+            a.sort(); b.sort();
+            assert_eq!(a, b, "{q}");
+        }
+    }
+}
+
+/// A folded GROUP BY of any shape the ID hash aggregation covers (`fold_fast_group`: several keys or none; SUM, AVG,
+/// MIN, MAX, SAMPLE, COUNT DISTINCT, SUM/AVG of a one-variable expression) gives the general path's answer row for row: the join keeps its row order, so a
+/// double SUM adds in the same order, MIN/MAX/SAMPLE meet ties in the same order, and groups appear in the same order.
+/// The fold's morsels are visited in reverse wherever it may reorder (test hook), so a leak of `order_free` shows.
+#[test]
+fn folded_group_of_any_fast_shape_matches_the_general_path_row_for_row() {
+    let mut data = String::new();
+    let int = "http://www.w3.org/2001/XMLSchema#integer";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    for r in 0..6000 {
+        let (p, u) = (r * 7 % 50, r * 13 % 900);
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{u}> .\n"));
+        // Doubles of very different sizes: their sum depends on the order they are added in.
+        let d = if r % 3 == 0 { "1.0E16".to_string() } else { format!("{}.5E0", r % 11) };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n"));
+        // Distinct terms that MIN/MAX compare equal ("1" and "01"): which one wins depends on row order.
+        let k = if r % 2 == 0 { "1" } else { "01" };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/k> \"{k}\"^^<{int}> .\n"));
+    }
+    for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/by> <http://ex/u{}> .\n", x % 900)) }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_reverse_morsels: true, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let bgp = "?r <http://ex/for> ?p . ?r <http://ex/by> ?u . ?r <http://ex/d> ?d . ?r <http://ex/k> ?k";
+    for q in [
+        format!("SELECT ?p (SUM(?d) AS ?s) (AVG(?d) AS ?a) WHERE {{ {bgp} }} GROUP BY ?p"),
+        format!("SELECT ?p ?u (COUNT(DISTINCT ?r) AS ?n) (MIN(?k) AS ?lo) (MAX(?k) AS ?hi) (SAMPLE(?k) AS ?any) WHERE {{ {bgp} }} GROUP BY ?p ?u"),
+        format!("SELECT (COUNT(*) AS ?n) (SUM(?d) AS ?s) (MIN(?k) AS ?lo) WHERE {{ {bgp} }}"),
+        format!("SELECT ?p (MAX(?k) AS ?hi) (COUNT(?d) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 5"),
+        // SUM/AVG of a one-variable expression (BI q4's `AVG(xsd:float(xsd:string(?price)))`), one that is an error
+        // on every row (poisons the group), and one whose type depends on the value.
+        format!("SELECT ?p (AVG(<http://www.w3.org/2001/XMLSchema#float>(STR(?d))) AS ?a) (SUM(STRLEN(STR(?u))) AS ?s) (AVG(?d + \"x\") AS ?bad) WHERE {{ {bgp} }} GROUP BY ?p"),
+    ] {
+        let general = run(&q, true);
+        assert!(!general.is_empty(), "{q}");
+        assert_eq!(run(&q, false), general, "{q}");
+    }
+}
+
+/// A folded GROUP BY over a filtered sideways join (`fold_join_group`, BI q4's NOT EXISTS subquery) gives the general
+/// path's answer row for row. Without statistics the BGP takes the greedy strategy, whose step order the fold must
+/// reproduce (`Bgp::greedy_order`): another order would add the doubles, whose sum depends on order, differently.
+#[test]
+fn folded_group_over_a_filtered_sideways_join_matches_the_general_path_row_for_row() {
+    let mut data = String::new();
+    let int = "http://www.w3.org/2001/XMLSchema#integer";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    for r in 0..3000 {
+        let (p, u) = (r * 7 % 40, r * 13 % 300);
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{u}> .\n"));
+        // Two `by` values and three `d` values per subject, so a subject's rows come out in an order that depends on
+        // the join's step order. The doubles cancel (±1.0E16) around a 1.0 that survives only if added while the sum
+        // is small, so the sum depends on that order too.
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/by> <http://ex/u{}> .\n", (u + 1) % 300));
+        for d in ["-1.0E16", "1.0E16", "1.0E0"] { data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n")) }
+        if r % 5 == 0 { data.push_str(&format!("<http://ex/r{r}> <http://ex/k> \"1\"^^<{int}> .\n")) }
+    }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { general_group, count_pushdown: false, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    for q in [
+        "SELECT ?p (AVG(?d) AS ?a) (SUM(?d) AS ?s) (COUNT(*) AS ?n) WHERE { { SELECT DISTINCT ?p { ?x <http://ex/for> ?p } } ?r <http://ex/for> ?p . ?r <http://ex/by> ?u . ?r <http://ex/d> ?d FILTER NOT EXISTS { ?r <http://ex/k> ?k } } GROUP BY ?p",
+        "SELECT ?p ?u (MIN(?d) AS ?lo) WHERE { { SELECT DISTINCT ?p { ?x <http://ex/for> ?p } } ?r <http://ex/for> ?p . ?r <http://ex/by> ?u . ?r <http://ex/d> ?d } GROUP BY ?p ?u",
+    ] {
+        let general = run(q, true);
+        assert!(!general.is_empty(), "{q}");
+        assert_eq!(run(q, false), general, "{q}");
+    }
+}
+
+/// A folded GROUP BY over `FILTER(BGP)` (BI q3's dated counts, step 3c) applies each pushed filter per morsel right
+/// after the step that binds its variables, so it keeps exactly the general path's rows: counts, double sums whose
+/// value depends on row order, and group order all match. The fold's morsels go in reverse where it may reorder.
+#[test]
+fn folded_group_over_a_filtered_bgp_matches_the_general_path() {
+    let mut data = String::new();
+    let date = "http://www.w3.org/2001/XMLSchema#date";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    for r in 0..6000 {
+        let p = r * 7 % 50;
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/date> \"2008-{:02}-{:02}\"^^<{date}> .\n", 1 + r % 12, 1 + r % 28));
+        for d in ["-1.0E16", "1.0E16", "1.0E0"] { data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n")) }
+    }
+    for x in 0..14000 { data.push_str(&format!("<http://ex/o{x}> <http://ex/date> \"2009-01-01\"^^<{date}> .\n")) }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let run = |q: &str, general_group: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_reverse_morsels: true, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let f = format!("FILTER(?t >= \"2008-03-15\"^^<{date}> && ?t < \"2008-09-01\"^^<{date}>)");
+    for q in [
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p"),
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p ORDER BY DESC(?n) LIMIT 5"),
+        // HAVING repeats the COUNT (BI q3's second subquery): an alias of the one count, still folded as a count.
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t {f} }} GROUP BY ?p HAVING (COUNT(?r) > 40)"),
+        format!("SELECT ?p (SUM(?d) AS ?s) (COUNT(*) AS ?n) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?t . ?r <http://ex/d> ?d {f} }} GROUP BY ?p"),
+    ] {
+        let general = run(&q, true);
+        assert!(!general.is_empty(), "{q}");
+        let folded = run(&q, false);
+        if q.contains("LIMIT") || q.contains("SUM") { assert_eq!(folded, general, "{q}") } else {
+            let (mut a, mut b) = (folded, general); a.sort(); b.sort(); assert_eq!(a, b, "{q}");
+        }
+    }
+}
+
+/// A fold's first step streamed from the index in morsels (`fold_stream_first`, #175) gives the same answer row for
+/// row as the same fold materializing that step whole, and as the general path: order-sensitive double sums, MIN/MAX
+/// ties, group order, a LIMIT (early exit) and a pushed date range on the first step. The first step holds more than
+/// one fold morsel (1 << 18 rows), so the stream really is cut.
+#[test]
+fn streamed_first_fold_step_matches_materialized_row_for_row() {
+    let mut data = String::new();
+    let int = "http://www.w3.org/2001/XMLSchema#integer";
+    let dbl = "http://www.w3.org/2001/XMLSchema#double";
+    let date = "http://www.w3.org/2001/XMLSchema#date";
+    let n = 300_000;
+    for r in 0..n {
+        let p = r * 7 % 97;
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        let d = if r % 3 == 0 { "1.0E16".to_string() } else { format!("{}.5E0", r % 11) };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/d> \"{d}\"^^<{dbl}> .\n"));
+        let k = if r % 2 == 0 { "1" } else { "01" };
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/k> \"{k}\"^^<{int}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/date> \"2008-{:02}-{:02}\"^^<{date}> .\n", 1 + r % 12, 1 + r % 28));
+    }
+    let s = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let run = |q: &str, general_group: bool, fold_stream_first: bool| -> Vec<String> {
+        let opts = triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), general_group, count_pushdown: false, fold_stream_first, ..Default::default() };
+        match triplelight::exec::query_with(&s, q, &opts).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let bgp = "?r <http://ex/for> ?p . ?r <http://ex/d> ?d . ?r <http://ex/k> ?k";
+    let ranged = format!("?r <http://ex/for> ?p . ?r <http://ex/date> ?t . ?r <http://ex/d> ?d FILTER(?t >= \"2008-03-01\"^^<{date}> && ?t < \"2008-11-01\"^^<{date}>)");
+    for q in [
+        format!("SELECT ?p (SUM(?d) AS ?s) (AVG(?d) AS ?a) WHERE {{ {bgp} }} GROUP BY ?p"),
+        format!("SELECT ?p (MIN(?k) AS ?lo) (MAX(?k) AS ?hi) (SAMPLE(?k) AS ?any) (COUNT(*) AS ?n) WHERE {{ {bgp} }} GROUP BY ?p"),
+        format!("SELECT ?p (SUM(?d) AS ?s) WHERE {{ {bgp} }} GROUP BY ?p LIMIT 5"),
+        format!("SELECT (COUNT(*) AS ?n) (SUM(?d) AS ?s) WHERE {{ {bgp} }}"),
+        format!("SELECT ?p (SUM(?d) AS ?s) (COUNT(?r) AS ?n) WHERE {{ {ranged} }} GROUP BY ?p"),
+        format!("SELECT ?p (COUNT(?r) AS ?n) WHERE {{ {ranged} }} GROUP BY ?p LIMIT 3"),
+    ] {
+        let general = run(&q, true, true);
+        assert!(!general.is_empty(), "{q}");
+        assert_eq!(run(&q, false, false), general, "materialized fold, {q}");
+        assert_eq!(run(&q, false, true), general, "streamed fold, {q}");
+    }
 }

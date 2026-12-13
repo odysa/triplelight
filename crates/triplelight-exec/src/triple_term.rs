@@ -11,7 +11,7 @@
 //!
 //! A triple-term pattern in subject position never matches RDF data (RDF 1.2 has no subject triple terms).
 //! Patterns without triple terms never reach this module, so the ordinary BGP fast paths are unchanged.
-use super::{storage_failure, Ctx, Row, UNBOUND};
+use super::{storage_failure, Ctx, IdTable, UNBOUND};
 use crate::model::TermId;
 use crate::sparql::{Expression, NamedNodePattern, TermPattern, TriplePattern};
 use crate::storage::Snapshot;
@@ -122,8 +122,8 @@ pub(crate) fn blank_labels(t: &Term, out: &mut HashSet<String>) {
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// A BGP with at least one triple-term pattern (see the module documentation). `filters` are applied once the
     /// nested variables are bound, after unification.
-    pub(crate) fn eval_bgp_triple_terms(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
-        if patterns.iter().any(|t| matches!(t.subject, TermPattern::Triple(_))) { return Vec::new() }
+    pub(crate) fn eval_bgp_triple_terms(&self, patterns: &[TriplePattern], rows: IdTable, filters: &[(&Expression, Vec<usize>)]) -> IdTable {
+        if patterns.iter().any(|t| matches!(t.subject, TermPattern::Triple(_))) { return IdTable::new(rows.width()) }
         let open: Vec<(&TriplePattern, usize)> = patterns.iter().filter_map(|t| match &t.object {
             TermPattern::Triple(tt) => hidden_var(tt).map(|h| (&**tt, self.vars[&h])),
             _ => None,
@@ -134,14 +134,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         out.retain_mut(|r| open.iter().all(|&(tt, h)| { let id = r[h]; self.unify_triple(id, tt, r) }));
         if filters.is_empty() || out.is_empty() { return out }
         let w = self.vars.len();
-        let mut flat: Vec<TermId> = out.concat();
+        let mut flat: Vec<TermId> = out.into_flat();
         let all: HashSet<usize> = (0..w).collect();
         self.apply_filters(&mut flat, w, filters, &all, &mut vec![false; filters.len()], &mut super::id_hash::IdMap::default());
-        flat.chunks_exact(w).map(<[TermId]>::to_vec).collect()
+        IdTable::from_flat(w, flat.len() / w, flat)
     }
 
     /// Keeps the path solutions in `rows` whose non-ground triple-term endpoints unify with the bound triple terms.
-    pub(crate) fn unify_path_endpoints(&self, endpoints: [&TermPattern; 2], rows: &mut Vec<Row>) {
+    pub(crate) fn unify_path_endpoints(&self, endpoints: [&TermPattern; 2], rows: &mut IdTable) {
         let open: Vec<(&TriplePattern, usize)> = endpoints.iter().filter_map(|tp| match tp {
             TermPattern::Triple(tt) => hidden_var(tt).map(|h| (&**tt, self.vars[&h])),
             _ => None,
@@ -164,7 +164,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// Unifies triple term `id` with the triple-term pattern `t`, binding its variables in `row`. On `false` the row
     /// may be partially bound and must be discarded.
-    pub(crate) fn unify_triple(&self, id: TermId, t: &TriplePattern, row: &mut Row) -> bool {
+    pub(crate) fn unify_triple(&self, id: TermId, t: &TriplePattern, row: &mut [TermId]) -> bool {
         let Some([s, p, o]) = self.triple_parts(id) else { return false };
         let pred_ok = match &t.predicate {
             NamedNodePattern::Variable(v) => bind(row, self.var(v), p),
@@ -173,7 +173,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         pred_ok && self.unify_term(s, &t.subject, row) && self.unify_term(o, &t.object, row)
     }
 
-    fn unify_term(&self, id: TermId, tp: &TermPattern, row: &mut Row) -> bool {
+    fn unify_term(&self, id: TermId, tp: &TermPattern, row: &mut [TermId]) -> bool {
         match tp {
             TermPattern::Variable(v) => bind(row, self.var(v), id),
             TermPattern::BlankNode(b) => bind(row, self.vars[&format!("_:b{}", b.as_str())], id),
@@ -188,7 +188,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// A CONSTRUCT / template triple term instantiated under `row`; `blank` maps a template blank node to its node for
     /// this solution. `None` if a slot is unbound or ill-typed (the template triple is then skipped).
-    pub(crate) fn instantiate_triple(&self, t: &TriplePattern, row: &Row, blank: &dyn Fn(&BlankNode) -> Term) -> Option<Term> {
+    pub(crate) fn instantiate_triple(&self, t: &TriplePattern, row: &[TermId], blank: &dyn Fn(&BlankNode) -> Term) -> Option<Term> {
         let term = |tp: &TermPattern| -> Option<Term> {
             match tp {
                 TermPattern::BlankNode(b) => Some(blank(b)),
@@ -206,6 +206,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 }
 
 #[inline]
-fn bind(row: &mut Row, i: usize, id: TermId) -> bool {
+fn bind(row: &mut [TermId], i: usize, id: TermId) -> bool {
     if row[i] == UNBOUND { row[i] = id; true } else { row[i] == id }
 }

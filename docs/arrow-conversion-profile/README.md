@@ -82,17 +82,17 @@ and the qualification manifest were re-verified before and after the run.
 
 ## Process and evidence
 
-Plan reviewed by Alex Chi and Jianlin Su (v0–v3). Qualification v1 failed on a gate field path (data correct);
+Plan reviewed by two reviewers (v0–v3). Qualification v1 failed on a gate field path (data correct);
 v2 was superseded after review found the two totals ended at different points (the control reader was dropped
 inside its total, the profiled reader after it) and three missing locality checks; qualification v3 passed 6/6 with
 92/92 offline gate controls. Registration v1 was never run; registration v2 (`bc6ebc65…`) was approved by both and
-bound to its Raft message; 10/10 phases passed. Jianlin Su independently audited the saved packet (all 167 packet
+bound to its approval message; 10/10 phases passed. An independent auditor audited the saved packet (all 167 packet
 hashes, 67 qualification files, ten phase records, 35 observation summaries, five locality records and every summary
 value); the audit used saved receipts, not live containers or a rehash of the large store. Its note, script and
 recomputed values are in [independent-audit/](independent-audit/README.md); `audit.py` reproduces `AUDIT.json` on
 the published packet.
 
-[packet.tar.gz](packet.tar.gz) (verify with [SHA256SUMS](SHA256SUMS)) holds the registration and Raft receipt, every
+[packet.tar.gz](packet.tar.gz) (verify with [SHA256SUMS](SHA256SUMS)) holds the registration and approval receipt, every
 phase receipt and raw probe output, the qualification, the probe, the extracted reader functions and their comparison,
 the raw worktree diff, supervisor, launcher and controls, `summarize.py` and `SUMMARY.json`. The compiled probe and
 databases are not included. Receipts keep their original host paths.

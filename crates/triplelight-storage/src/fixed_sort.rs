@@ -55,6 +55,10 @@ pub(super) struct FixedSort<const W: usize> {
 impl<const W: usize> FixedSort<W> {
     /// `memory_bytes` bounds a run's records and the merge's read buffers (allocator overhead is additional). Scratch
     /// is a private directory under `parent`, removed on drop.
+    /// Runs written to scratch so far (tests use it to check that a small budget really spilled).
+    #[cfg(test)]
+    pub(crate) fn spilled_runs(&self) -> usize { self.runs.len() }
+
     pub(super) fn new(parent: &Path, memory_bytes: usize) -> io::Result<Self> {
         let capacity = memory_bytes / W;
         let fan_in = (memory_bytes / (BUF + W)).min(FAN_IN);
@@ -99,6 +103,9 @@ impl<const W: usize> FixedSort<W> {
     /// dropped.
     pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
         self.flush()?;
+        // The sorter outlives its output (the file is in its scratch), so return the run buffer now: kept, it would sit
+        // through the merges and everything the caller does with the file (128 MiB for the build's mapping sort).
+        self.pending = Vec::new();
         if self.runs.is_empty() {
             let path = self.path();
             File::create(&path)?;
@@ -158,6 +165,7 @@ mod tests {
         if let Some(run) = run { sort.capacity = run }
         for r in records { sort.push(*r).unwrap() }
         let path = sort.finish().unwrap();
+        assert_eq!(sort.pending.capacity(), 0, "finish returns the run buffer");
         let mut input = BufReader::new(File::open(path).unwrap());
         let (mut out, mut r) = (Vec::new(), [0u8; W]);
         while read_fixed(&mut input, &mut r).unwrap() { out.push(r) }

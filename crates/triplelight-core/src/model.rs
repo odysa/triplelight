@@ -58,6 +58,8 @@ impl Perm {
 pub struct TripleBatch { pub cols: [Vec<TermId>; 3] }
 
 impl TripleBatch {
+    /// An empty batch whose columns hold `rows` values without regrowing.
+    pub fn with_capacity(rows: usize) -> Self { Self { cols: std::array::from_fn(|_| Vec::with_capacity(rows)) } }
     pub fn len(&self) -> usize { self.cols[0].len() }
     pub fn is_empty(&self) -> bool { self.len() == 0 }
 }

@@ -184,6 +184,27 @@ fn memory_concurrent_updates_are_serializable() {
     assert!(result.contains("\"8\""), "{result}");
 }
 
+/// `ReadSnapshot::base_memory` (#92 lifecycle): a disk base reports its resident directories, and a snapshot kept
+/// across a compaction still reports its own (retired) base; an in-memory database charges no budget.
+#[test]
+fn a_snapshot_reports_its_own_bases_memory() {
+    assert_eq!(Database::in_memory().read().base_memory(), (0, 0, 0));
+    let dir = temp("base-memory");
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = Database::open(&dir).unwrap();
+    db.update(INSERT).unwrap();
+    db.compact().unwrap();
+    let old = db.read();
+    let (resident, _, _) = old.base_memory();
+    assert!(resident > 0, "a disk base holds its directories");
+    db.update(DELETE).unwrap();
+    db.compact().unwrap();
+    assert_eq!(old.base_memory().0, resident, "the retired base still holds the same directories");
+    drop(old);
+    drop(db);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn memory_compaction_retains_old_snapshot() {
     let db = Database::in_memory();
@@ -276,7 +297,8 @@ const COUNT_P3: &str = "SELECT (COUNT(*) AS ?n) WHERE { ?s <http://example/p3> ?
 fn persisted_stats_are_reused_on_reopen() {
     let dir = seeded("stats-reuse");
     let db_dir = dir.join("db");
-    assert_eq!(stats_files(&db_dir), ["stats-0.v1"]);
+    assert!(db_dir.join("base-0/stats").is_file());
+    assert!(stats_files(&db_dir).is_empty());
     let db = Database::open(&db_dir).unwrap();
     // Loaded synchronously at open: ready immediately, no scan.
     assert!(db.stats_ready());
@@ -290,26 +312,27 @@ fn persisted_stats_are_reused_on_reopen() {
 fn unusable_stats_files_fall_back_to_a_scan() {
     let dir = seeded("stats-corrupt");
     let db_dir = dir.join("db");
-    let file = db_dir.join("stats-0.v1");
+    let file = db_dir.join("base-0/stats");
     let good = std::fs::read(&file).unwrap();
     let flip_payload = { let mut b = good.clone(); let i = b.len() - 1; b[i] ^= 1; b };
-    let wrong_generation = { let mut b = good.clone(); b[8] ^= 1; b };
+    let wrong_identity = { let mut b = good.clone(); b[8] ^= 1; b };
     for (what, bytes) in [("truncated", good[..good.len() / 2].to_vec()), ("payload bit flip", flip_payload),
-                          ("wrong generation", wrong_generation), ("empty", Vec::new())] {
+                          ("wrong identity", wrong_identity), ("empty", Vec::new())] {
+        let _ = std::fs::remove_file(db_dir.join("stats-0.v1"));
         std::fs::write(&file, &bytes).unwrap();
         let db = Database::open(&db_dir).unwrap();
         wait_stats(&db);
         assert!(matches!(db.stats_origin(), Some(StatsOrigin::Scanned { persist_ms: Some(_), .. })), "{what}: {:?}", db.stats_origin());
         assert!(db.query_json(COUNT_P3).unwrap().contains("\"71\""), "{what}");
         drop(db);
-        assert_eq!(std::fs::read(&file).unwrap(), good, "{what}: rescan rewrites the same statistics");
+        assert!(db_dir.join("stats-0.v1").is_file(), "{what}: fallback scan persists legacy statistics");
     }
     // A MANIFEST that differs from the one the file was bound to: the file no longer applies.
     let manifest = db_dir.join("base-0").join("MANIFEST");
     let original = std::fs::read(&manifest).unwrap();
-    let bound = std::fs::read(&file).unwrap();
+    let bound = std::fs::read(db_dir.join("stats-0.v1")).unwrap();
     let mut forged = bound.clone(); forged[16] ^= 1;
-    std::fs::write(&file, &forged).unwrap();
+    std::fs::write(db_dir.join("stats-0.v1"), &forged).unwrap();
     let db = Database::open(&db_dir).unwrap();
     wait_stats(&db);
     assert!(matches!(db.stats_origin(), Some(StatsOrigin::Scanned { .. })));
@@ -324,7 +347,7 @@ fn compaction_replaces_the_stats_file_and_stale_scans_are_dropped() {
     let db_dir = dir.join("db");
     // Reopen without the file so a scan of base 0 runs, then compact at once: that scan must not be installed or
     // persisted for the new base.
-    std::fs::remove_file(db_dir.join("stats-0.v1")).unwrap();
+    std::fs::remove_file(db_dir.join("base-0/stats")).unwrap();
     let db = Database::open(&db_dir).unwrap();
     db.update(INSERT).unwrap();
     db.compact().unwrap();
@@ -345,7 +368,7 @@ fn compaction_replaces_the_stats_file_and_stale_scans_are_dropped() {
 fn closing_during_a_scan_releases_the_directory_and_writes_nothing_late() {
     let dir = seeded("stats-close");
     let db_dir = dir.join("db");
-    std::fs::remove_file(db_dir.join("stats-0.v1")).unwrap();
+    std::fs::remove_file(db_dir.join("base-0/stats")).unwrap();
     let _serial = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
     for _ in 0..20 {
         let db = Database::open(&db_dir).unwrap();

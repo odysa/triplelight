@@ -18,6 +18,7 @@ fn bad(msg: &'static str) -> io::Error {
 pub(super) struct ExternalSort {
     dir: PathBuf,
     pending: Vec<Vec<u8>>,
+    /// Capacity bytes of the records in `pending`; its own buffer is charged by `headers_after_push`.
     used: usize,
     run_budget: usize,
     max_record: usize,
@@ -79,20 +80,31 @@ impl ExternalSort {
         if record.len() > self.max_record {
             return Err(bad("sort record exceeds configured maximum"));
         }
-        let cost = record
-            .capacity()
-            .checked_add(std::mem::size_of::<Vec<u8>>())
-            .ok_or_else(|| bad("record size overflow"))?;
-        if cost > self.run_budget {
+        const HEADER: usize = std::mem::size_of::<Vec<u8>>();
+        let cost = record.capacity();
+        if cost.saturating_add(HEADER) > self.run_budget {
             return Err(bad("sort record exceeds run budget"));
         }
-        if !self.pending.is_empty() && self.used.saturating_add(cost) > self.run_budget {
+        if !self.pending.is_empty() && self.used.saturating_add(cost).saturating_add(self.headers_after_push()) > self.run_budget {
             self.flush()?;
+        }
+        // An empty `pending` still holds the buffer `clear` kept: give it back if it and this record exceed the budget.
+        if self.pending.is_empty() && cost.saturating_add(self.headers_after_push()) > self.run_budget {
+            self.pending = Vec::new();
         }
         self.observed_max = self.observed_max.max(record.len());
         self.used += cost;
         self.pending.push(record);
         Ok(())
+    }
+    /// Bytes `pending`'s own buffer holds once one more record is pushed. When the push grows it, the old buffer is
+    /// still live while it is copied, so both count. `clear` keeps the buffer, so it stays charged after a flush.
+    fn headers_after_push(&self) -> usize {
+        const HEADER: usize = std::mem::size_of::<Vec<u8>>();
+        let capacity = self.pending.capacity();
+        if self.pending.len() < capacity { return capacity * HEADER }
+        // `Vec` grows to twice its capacity, and to at least 4 slots for an element this size.
+        (capacity + capacity.max(4)) * HEADER + capacity * HEADER
     }
     fn flush(&mut self) -> io::Result<()> {
         if self.pending.is_empty() {

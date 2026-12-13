@@ -24,7 +24,7 @@ cheaper path for the zero-length part.
 
 Main `35e63d31`, LUBM-1000 four-order store, `--cache-mb 6144`, a fresh server per arm after "statistics ready", arms run
 twice in reversed order, first request and median of 3 warm repeats per start; SHA-256-identical answers in every arm.
-Unscored laptop evidence; protocol frozen before the run (`notes/path147.sh` in WindowsXP's workspace, sha256 `d61b26b1…`).
+Unscored laptop evidence; protocol frozen before the run (`notes/path147.sh` in the harness owner's workspace, sha256 `d61b26b1…`).
 
 | Query | default warm | eager warm (CSR at the first closure) | CSR off warm |
 | --- | ---: | ---: | ---: |

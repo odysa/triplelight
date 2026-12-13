@@ -1,6 +1,6 @@
 # RDF 1.2 storage design (task #101)
 
-Status: design, agreed in (internal discussion). Implementation follows Kaiming's term model PR (#102 to #104 build on
+Status: design, agreed in (internal discussion). Implementation follows the term model PR (#102 to #104 build on
 the same model). Everything here sits behind the `rdf-12` Cargo feature of `triplelight-storage` until all four 1.2
 tasks are in. We implement the W3C RDF 1.2 drafts of November 2026 (RDF 1.2 Concepts is a Candidate Recommendation,
 draft of 2026-11-16; N-Triples, N-Quads and Turtle 1.2 are Working Drafts) and update when they change.

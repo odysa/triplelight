@@ -92,6 +92,14 @@ impl<S: Snapshot + ?Sized> Probe for Stateless<'_, S> {
 
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
+    /// True only for a raw immutable base's default graph, without an overlay.
+    fn is_immutable_default_base(&self) -> bool { false }
+    /// Shared memory budget for charging a legacy statistics sidecar, when this is a disk base.
+    fn statistics_memory(&self) -> Option<std::sync::Arc<crate::memory::MemoryManager>> { None }
+    /// Planner statistics carried by an immutable disk base, if their identity and checksums verify and they fit the
+    /// base's cap, with their bytes held in its memory budget for as long as the returned value lives
+    /// (`memory::PersistedStats`; the loader calls `hold_decoded` and keeps it beside the decoded statistics).
+    fn persisted_stats(&self) -> Option<crate::memory::PersistedStats> { None }
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(
@@ -106,6 +114,11 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// The distinct values of `perm`'s first key column, ascending (every subject for `Spo`, every object for `Osp`).
     /// The default is one full scan; backends may answer it from their block layout instead.
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> { first_keys_by_scan(self, perm) }
+    /// Batched probes (#192): a hint that the caller is about to probe each `(perm, prefix)` in `probes`, so a disk
+    /// backend can read their blocks `depth` at a time first and the probes then hit memory. Purely a hint: the probes
+    /// that follow stay authoritative for answers and errors. Returns how many blocks were read; the default is a
+    /// no-op for in-memory views.
+    fn prefetch(&self, probes: &[(Perm, &[TermId])], depth: usize) -> usize { let _ = (probes, depth); 0 }
     /// The rows of `scan(perm, prefix)` from the first whose key column `prefix.len()` is `>= from`, in key order; the
     /// consumer may stop early. The default scans and skips; backends that can position a scan should.
     fn scan_from<'a>(
@@ -151,6 +164,12 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// whose contents equal the tables' (an immutable base, or an overlay with an empty delta over it) may return
     /// them. Inferred-triple views (RDFS) and named-graph views without tables return `None` (the default).
     fn wide_tables(&self) -> Option<&dyn crate::wide::TableCatalog> { None }
+    /// What this view's base holds in the process memory budget now, `(resident, cache, spill)` bytes: its resident
+    /// directories, its caches, and the spill buffers it reserved. These are the bytes dropping the base's last
+    /// handle gives back; statistics held beside the base are not included. Reads counters only. A base that charges
+    /// no budget returns `None` (the default).
+    #[doc(hidden)]
+    fn base_memory(&self) -> Option<(usize, usize, usize)> { None }
 }
 
 /// A text index's confirmed matches and literals that still require scalar matching.

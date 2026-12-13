@@ -28,7 +28,8 @@ impl Interrupt {
     pub fn with_flag(mut self, flag: std::sync::Arc<std::sync::atomic::AtomicBool>) -> Self { self.flag = Some(flag); self }
     /// Asks the query to stop at its next check; callable from any thread, any number of times.
     pub fn cancel(&self) { self.cancelled.store(true, std::sync::atomic::Ordering::Relaxed) }
-    pub fn is_cancelled(&self) -> bool {
+    /// Cancelled by `cancel` or by the flag (`with_flag`); `stop_reason` is the one question callers ask.
+    fn is_cancelled(&self) -> bool {
         use std::sync::atomic::Ordering::Relaxed;
         self.cancelled.load(Relaxed) || self.flag.as_ref().is_some_and(|f| f.load(Relaxed))
     }
@@ -54,15 +55,35 @@ pub(crate) struct Interrupted(pub(crate) QueryErrorKind);
 /// memory. What is bounded is each operator's working set while it runs together with what other operators hold, not
 /// every allocation: estimates are per row (`Ctx::row_bytes`), not exact heap sizes. A spilling operator (#111) can ask
 /// `available()` to size its runs and write them under `scratch_dir()`.
+///
+/// A budget can also draw on the process memory budget (L3, `in_process`): every charge then claims the same bytes from
+/// its `Pool::Operator`, which first takes cache bytes back, so queries and caches share one limit, and a charge
+/// neither can give fails here (spill or `ResourceLimit`) instead of running the process out of memory.
 #[derive(Debug)]
-pub struct MemoryBudget { limit: u64, used: std::sync::atomic::AtomicU64, scratch_dir: Option<std::path::PathBuf>, spill_rows: Option<usize> }
+pub struct MemoryBudget {
+    limit: u64,
+    used: std::sync::atomic::AtomicU64,
+    scratch_dir: Option<std::path::PathBuf>,
+    spill_rows: Option<usize>,
+    /// The process-wide claim (`in_process`): grown and shrunk with `used`.
+    process: Option<std::sync::Mutex<triplelight_core::memory::Reservation>>,
+}
 
 /// A charge of `requested` bytes did not fit: `available` were left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
-    pub fn new(limit_bytes: u64) -> Self { MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None } }
+    pub fn new(limit_bytes: u64) -> Self {
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None }
+    }
+    /// A budget of `limit_bytes` that also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if
+    /// this query's limit and the process budget (after the caches give back what they can) both have room.
+    pub fn in_process(limit_bytes: u64, memory: &std::sync::Arc<triplelight_core::memory::MemoryManager>) -> Self {
+        let mut budget = Self::new(limit_bytes);
+        budget.process = memory.try_reserve(triplelight_core::memory::Pool::Operator, 0).map(std::sync::Mutex::new);
+        budget
+    }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
     /// `with_scratch_dir`.
@@ -89,7 +110,14 @@ impl MemoryBudget {
     }
     pub fn limit(&self) -> u64 { self.limit }
     pub fn used(&self) -> u64 { self.used.load(std::sync::atomic::Ordering::Relaxed) }
-    pub fn available(&self) -> u64 { self.limit.saturating_sub(self.used()) }
+    /// What a charge can still take: this query's room, and with `in_process` no more than the process budget has free.
+    pub fn available(&self) -> u64 {
+        let own = self.limit.saturating_sub(self.used());
+        match &self.process {
+            Some(p) => own.min(p.lock().unwrap_or_else(|e| e.into_inner()).grow_room() as u64),
+            None => own,
+        }
+    }
     pub fn scratch_dir(&self) -> Option<&std::path::Path> { self.scratch_dir.as_deref() }
     /// Reserves `bytes`, released when the reservation drops. Safe from any thread.
     pub fn try_charge(&self, bytes: u64) -> Result<Reservation<'_>, OverBudget> {
@@ -102,10 +130,19 @@ impl MemoryBudget {
         loop {
             let next = cur.saturating_add(bytes);
             if next > self.limit { return Err(OverBudget { requested: bytes, available: self.limit.saturating_sub(cur) }) }
-            match self.used.compare_exchange_weak(cur, next, Relaxed, Relaxed) { Ok(_) => return Ok(()), Err(c) => cur = c }
+            match self.used.compare_exchange_weak(cur, next, Relaxed, Relaxed) { Ok(_) => break, Err(c) => cur = c }
         }
+        let Some(process) = &self.process else { return Ok(()) };
+        let grown = process.lock().unwrap_or_else(|e| e.into_inner()).try_grow(bytes as usize);
+        grown.map_err(|need| {
+            self.used.fetch_sub(bytes, Relaxed);
+            OverBudget { requested: bytes, available: need.available as u64 }
+        })
     }
-    fn give_back(&self, bytes: u64) { self.used.fetch_sub(bytes, std::sync::atomic::Ordering::Relaxed); }
+    fn give_back(&self, bytes: u64) {
+        self.used.fetch_sub(bytes, std::sync::atomic::Ordering::Relaxed);
+        if let Some(process) = &self.process { process.lock().unwrap_or_else(|e| e.into_inner()).shrink(bytes as usize) }
+    }
 }
 
 /// Bytes held against a `MemoryBudget`; released on drop (also when a stopped query unwinds).
@@ -135,3 +172,26 @@ pub(crate) fn over_budget(e: OverBudget) -> ! { std::panic::resume_unwind(Box::n
 /// The limits of one query, for APIs that take them together (`Database::query_with_limits`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct QueryLimits<'a> { pub interrupt: Option<&'a Interrupt>, pub memory: Option<&'a MemoryBudget> }
+
+#[cfg(test)]
+mod process_budget_tests {
+    use super::MemoryBudget;
+    use triplelight_core::memory::{MemoryManager, Pool};
+
+    /// A query budget drawing on the process budget (L3): a charge fits only if both have room, and every byte it
+    /// takes or gives back moves `Pool::Operator` with it.
+    #[test]
+    fn a_query_charge_needs_room_in_the_process_budget_too() {
+        let memory = MemoryManager::new(1000);
+        let budget = MemoryBudget::in_process(10_000, &memory);
+        assert_eq!(budget.available(), 1000, "the process budget is the tighter limit");
+        let mut held = budget.try_charge(600).unwrap();
+        assert_eq!(memory.used(Pool::Operator), 600);
+        let refused = budget.try_charge(600).unwrap_err();
+        assert_eq!((refused.requested, budget.used()), (600, 600), "a refused charge takes nothing from either");
+        held.try_resize(200).unwrap();
+        assert_eq!(memory.used(Pool::Operator), 200);
+        drop(held);
+        assert_eq!((budget.used(), memory.total()), (0, 0));
+    }
+}

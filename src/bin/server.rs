@@ -3,8 +3,10 @@
 use crate::load;
 use std::io::Read;
 use std::time::Instant;
-use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
+use triplelight::count_view_query::{CountViewRoute, RangeCountServing, route as count_view_route, route_parsed as count_view_route_parsed};
+use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, RangeCountProvider, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
 use triplelight::opt::stats::Stats;
+use triplelight::storage::Snapshot;
 use triplelight::store::StoreUpdate;
 
 fn decode(s: &str) -> String {
@@ -56,12 +58,71 @@ fn query_timeout(args: &[String]) -> Option<std::time::Duration> {
 /// Removes spill directories a killed server left in the scratch directory (#111): nobody holds their locks any more.
 /// Run once at startup by a server with a query memory budget, the only kind that spills.
 fn sweep_stale_spills() {
-    let scratch = MemoryBudget::default_scratch_dir();
-    match triplelight::exec::sweep_stale_spills(&scratch) {
+    let (scratch, removed) = triplelight::exec::sweep_default_spills();
+    match removed {
         Ok(0) => {}
         Ok(n) => eprintln!("removed {n} stale spill directories from {}", scratch.display()),
         Err(e) => eprintln!("could not sweep stale spill directories in {}: {e}", scratch.display()),
     }
+}
+
+/// `--count-view=<id>=<file.rq>` (repeatable): a declared count view (#192), registered from the query in the file.
+/// None without any. A declaration that does not parse or register stops the server, naming it.
+fn declared_views(args: &[String]) -> Option<std::sync::Arc<triplelight::count_views::DeclaredViews>> {
+    let mut registry = triplelight::sparql::count_view::CountViewRegistry::default();
+    let mut any = false;
+    for spec in args.iter().filter_map(|a| a.strip_prefix("--count-view=")) {
+        let fail = |why: String| -> ! { eprintln!("--count-view={spec}: {why}"); std::process::exit(2) };
+        let (id, file) = spec.split_once('=').unwrap_or_else(|| fail("expected <id>=<file.rq>".into()));
+        let query = std::fs::read_to_string(file).unwrap_or_else(|e| fail(format!("cannot read {file}: {e}")));
+        registry.register(id, &query).unwrap_or_else(|e| fail(e));
+        any = true;
+    }
+    // V2 is a distinct declaration contract: first GROUP BY key R, second X,
+    // one bag COUNT(*). Keeping the flag separate prevents a v1 declaration
+    // from silently changing format or matcher scope.
+    for spec in args.iter().filter_map(|a| a.strip_prefix("--range-count-view=")) {
+        let fail = |why: String| -> ! { eprintln!("--range-count-view={spec}: {why}"); std::process::exit(2) };
+        let (id, file) = spec.split_once('=').unwrap_or_else(|| fail("expected <id>=<file.rq>".into()));
+        let query = std::fs::read_to_string(file).unwrap_or_else(|e| fail(format!("cannot read {file}: {e}")));
+        registry.register_range(id, &query).unwrap_or_else(|e| fail(e));
+        any = true;
+    }
+    // The server's default graph is the store's own default graph, never the union of its named graphs.
+    any.then(|| triplelight::count_views::DeclaredViews::new(registry, false))
+}
+
+/// A paired plain arm keeps declarations and persisted files but skips their query path.
+fn views_enabled() -> bool {
+    match std::env::var("TRIPLELIGHT_VIEWS") {
+        Ok(value) if value == "off" => false,
+        Ok(value) if value == "on" => true,
+        Err(std::env::VarError::NotPresent) => true,
+        Ok(other) => { eprintln!("TRIPLELIGHT_VIEWS must be on or off, not {other:?}"); std::process::exit(2) }
+        Err(e) => { eprintln!("TRIPLELIGHT_VIEWS is invalid: {e}"); std::process::exit(2) }
+    }
+}
+
+/// The memory policy (`TRIPLELIGHT_MEMORY_POLICY`, the lifecycle ablation's arm), checked and logged before a store
+/// opens, with the limit and the caches' share in bytes, so a run's log names its arm and split and a bad setting
+/// exits before any work. `--memory-mb` and `--cache-mb` are applied before this.
+fn log_memory_policy() {
+    let policy = triplelight::storage::memory_manager::Policy::try_from_env().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
+    // A serving switch (W9's diagnostic arm), so it goes in the run's log beside the policy.
+    let derived = triplelight::storage::derived_by_setting().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
+    eprintln!("derived orders by setting: {}", if derived.is_empty() { "none".to_string() } else { format!("{derived:?}").to_lowercase() });
+    let classes = triplelight::storage::derived_paths::setting().unwrap_or_else(|why| { eprintln!("{why}"); std::process::exit(2) });
+    eprintln!("derived path classes: {}", if classes { "on" } else { "off" });
+    let memory = triplelight::storage::process_memory();
+    let cache = memory.fixed_cache().unwrap_or_else(triplelight::storage::disk_index::cache_budget_bytes);
+    eprintln!("memory policy: {} limit={} cache={cache}", policy.name(), memory.limit());
+}
+
+/// Logs resident bytes held past the limit (or the fixed split) whenever that count has grown, so a receipt shows it.
+fn report_forced_resident() {
+    static REPORTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let now = triplelight::storage::process_memory().forced_resident();
+    if now > REPORTED.fetch_max(now, std::sync::atomic::Ordering::AcqRel) { eprintln!("memory forced_resident_bytes={now}") }
 }
 
 fn query_memory(args: &[String]) -> Option<u64> {
@@ -105,7 +166,72 @@ type Resp = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 
 /// An answer to one query: a whole response, or (for SPARQL JSON over id rows) a body that is serialized window by window
 /// while it is read, so the first bytes leave before the rest of the rows are decoded and the body is never held whole.
-enum Reply<'a> { Whole(Resp), Stream(tiny_http::Response<Box<dyn Read + 'a>>) }
+enum Reply<'a> { Whole(Resp, usize), Stream(tiny_http::Response<Box<dyn Read + 'a>>, usize) }
+
+/// Bounded completion record, written only after `respond` has consumed the
+/// body. A response header is too early to prove that a streamed request hit.
+fn range_completion_line(request_id: &str, routes: &str, rows: usize, sent: bool) -> String {
+    let routes = if routes.len() <= 512 { routes } else { "overflow" };
+    let rows_sent = if sent { rows.to_string() } else { "unknown".into() };
+    format!("range_view_completion request_id={request_id} routes={routes} rows_sent={rows_sent} status={}",
+        if sent { "complete" } else { "send_error" })
+}
+
+#[cfg(test)]
+mod range_completion_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// The first body byte has already left when the route changes. The
+    /// completion line must read the final state after the body is drained.
+    #[test]
+    fn late_fallback_after_stream_start_is_in_the_completion_receipt() {
+        struct LateBody<'a> { route: &'a RefCell<String>, calls: usize }
+        impl Read for LateBody<'_> {
+            fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                if out.is_empty() { return Ok(0) }
+                if self.calls == 2 { self.route.replace("reviews:refused:view_read_failed".into()); }
+                self.calls += 1;
+                if self.calls > 3 { return Ok(0) }
+                out[0] = b'x';
+                Ok(1)
+            }
+        }
+        let route = RefCell::new("reviews:hit".to_string());
+        let early_header = route.borrow().clone();
+        let mut body = LateBody { route: &route, calls: 0 };
+        let mut drained = Vec::new();
+        body.read_to_end(&mut drained).unwrap();
+        assert_eq!(drained.len(), 3);
+        assert_eq!(early_header, "reviews:hit");
+        let line = range_completion_line("q3_r1_on_1", &route.borrow(), 1, true);
+        assert!(line.contains("routes=reviews:refused:view_read_failed"), "{line}");
+        assert!(line.contains("rows_sent=1 status=complete"), "{line}");
+    }
+
+    #[test]
+    fn query_with_no_eligible_subtree_has_one_empty_route_completion() {
+        let dir = std::env::temp_dir().join(format!("tl-empty-range-receipt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = triplelight::store::Store::open_with(&dir, None,
+            Box::new(triplelight::storage::DiskBase { workers: 1 })).unwrap();
+        let snapshot = store.snapshot();
+        let mut registry = triplelight::sparql::count_view::CountViewRegistry::default();
+        registry.register_range("reviews", "SELECT ?date ?product (COUNT(*) AS ?n) WHERE { ?review <urn:reviewFor> ?product . ?review <urn:date> ?date . } GROUP BY ?date ?product").unwrap();
+        let provider = RangeCountServing::new(&store, &snapshot, &registry, Entailment::Simple, true);
+        let options = Options { range_count_provider: Some(&provider as &dyn RangeCountProvider), ..Options::default() };
+        let result = query_with(&*snapshot, "SELECT ?s WHERE { ?s <urn:other> ?o }", &options).unwrap();
+        let rows = match result { QueryResult::Solutions { rows, .. } => rows.len(), other => panic!("expected solutions: {other:?}") };
+        let routes = provider.receipt();
+        assert!(routes.is_empty(), "matcher-ineligible query recorded a route: {routes}");
+        let line = range_completion_line("ordinary_1", &routes, rows, true);
+        assert_eq!(line, "range_view_completion request_id=ordinary_1 routes= rows_sent=0 status=complete");
+        drop(provider);
+        drop(snapshot);
+        drop(store);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
 
 /// The body of a streamed JSON answer. `read` serializes the next window when the previous one is sent; an error ends the
 /// body without its closing braces, so the body is invalid JSON: a client sees a truncated answer, never a wrong one. (tiny_http still writes the
@@ -136,7 +262,9 @@ impl<S: triplelight::storage::Snapshot> Read for JsonBody<'_, S> {
 fn error_code(kind: QueryErrorKind) -> u16 { match kind { QueryErrorKind::Syntax => 400, QueryErrorKind::Unsupported => 501, QueryErrorKind::Storage => 500, QueryErrorKind::GraphState => 400, QueryErrorKind::Cancelled | QueryErrorKind::Timeout | QueryErrorKind::ResourceLimit => 503 } }
 
 /// A runtime explanation, requested explicitly with a raw SPARQL query body.
-fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap: &S, opts: Options<'_>, timeout: Option<std::time::Duration>, memory: Option<u64>) -> Resp {
+fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap: &S, opts: Options<'_>, timeout: Option<std::time::Duration>, memory: Option<u64>, view: Option<&dyn Fn(&str, Entailment) -> CountViewRoute>) -> Resp {
+    // Planning can touch derived orders: counted as a request in flight, so a path-class line it overlaps is rejected.
+    let _in_flight = triplelight::storage::derived_paths::enter();
     let reply = |body, code| tiny_http::Response::from_string(body).with_status_code(code);
     if req.method() != &tiny_http::Method::Post {
         return reply("use POST with a SPARQL query body".to_string(), 405)
@@ -158,8 +286,15 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
     let interrupt = timeout.map(Interrupt::with_timeout);
     let budget = memory.map(MemoryBudget::spilling);
     let opts = Options { entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..opts };
+    let route = view.map(|inspect| inspect(&query, entailment));
+    if let Some(reason) = interrupt.as_ref().and_then(Interrupt::stop_reason) {
+        return reply(if reason == QueryErrorKind::Timeout { "query timed out" } else { "query cancelled" }.into(), 503);
+    }
+    if let Some(route @ CountViewRoute::Served { .. }) = &route {
+        return reply(format!("Observed operator tree\n- declared count view\n{}\n", route.receipt()), 200);
+    }
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| triplelight::exec::plan_trace::explain(snap, &query, &opts))) {
-        Ok(Ok(report)) => reply(report, 200),
+        Ok(Ok(report)) => reply(match route { Some(route) => format!("{}\n{report}", route.receipt()), None => report }, 200),
         Ok(Err(e)) => reply(e.to_string(), error_code(e.kind)),
         Err(_) => reply("query explanation failed".to_string(), 500),
     }
@@ -167,16 +302,37 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
 
 /// One SPARQL query against a snapshot, as an HTTP response. Errors: 400 (bad query), 501 (unsupported), 500 (storage);
 /// never an empty result in place of a failure.
-fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Options<'_>, fmt: Format) -> Reply<'a> {
-    let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
+fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_id: &str, opts: &Options<'_>, fmt: Format, view: Option<&dyn Fn(&triplelight::sparql::Query) -> CountViewRoute>) -> Reply<'a> {
+    let before = triplelight::storage::disk_index::cache_trace_enabled().then(|| { triplelight::storage::disk_index::take_probe_trace(); triplelight::storage::disk_index::take_memo_hits(); triplelight::storage::disk_index::take_room_trace(); triplelight::storage::disk_index::take_tier_trace(); triplelight::storage::disk_index::cache_trace_snapshot() });
     let phases = triplelight::exec::phase::enabled().then(|| { triplelight::exec::phase::take(); triplelight::exec::phase::take_ranges(); Instant::now() });
     let exec_done = std::cell::Cell::new(None::<Instant>);
     let shape = std::cell::Cell::new((0usize, 0usize));
     let derived = triplelight::storage::derived_trace::enabled().then(|| { triplelight::storage::derived_trace::take(); Instant::now() });
-    let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| query_with(snap, q, opts))) {
+    // Path classes (W9): drop what came before this request, and report this request's at its end. The guard keeps
+    // the requests-in-flight count exact on every exit path.
+    let in_flight = std::cell::Cell::new(Some(triplelight::storage::derived_paths::enter()));
+    triplelight::storage::derived_paths::take();
+    let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let query_head = format!("request_id={request_id} query={head:?}");
+    let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let Some(inspect) = view else { return query_with(snap, q, opts) };
+        let parsed = triplelight::exec::parse_query(q)?;
+        if let Some(answer) = inspect(&parsed).answer(opts.raw_ids) {
+            if let Some(reason) = opts.interrupt.and_then(Interrupt::stop_reason) {
+                return Err(triplelight::exec::QueryError::new(reason, if reason == QueryErrorKind::Timeout { "query timed out" } else { "query cancelled" }));
+            }
+            return Ok(answer)
+        }
+        triplelight::exec::query_parsed_with(snap, &parsed, opts)
+    })) {
         Ok(Ok(r)) => {
             exec_done.set(Some(Instant::now()));
-            if let QueryResult::Ids(sol) = &r { shape.set((sol.rows, sol.vars.len())) }
+            shape.set(match &r {
+                QueryResult::Ids(sol) => (sol.rows, sol.vars.len()),
+                QueryResult::Solutions { vars, rows } => (rows.len(), vars.len()),
+                QueryResult::Boolean(_) => (1, 0),
+                QueryResult::Graph(rows) => (rows.len(), 0),
+            });
             // SPARQL JSON over id rows streams, unless a trace is on: the traces time the whole output, which a stream
             // spreads over the socket writes.
             let streaming = before.is_none() && phases.is_none() && derived.is_none();
@@ -190,16 +346,22 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
                         match stream.next_piece(snap) {
                             Ok(Some(piece)) => first.push_str(&piece),
                             Ok(None) => break,
-                            Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
+                            Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500), 0),
                         }
                     }
-                    let body: Box<dyn Read + 'a> = Box::new(JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 });
+                    // The stream pulls derived rows after `answer` returns: its body holds the request's guard and logs
+                    // the classes when it is done.
+                    let body: Box<dyn Read + 'a> = Box::new(ClassedBody {
+                        body: JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 },
+                        in_flight: in_flight.take(),
+                        head: query_head.clone(),
+                    });
                     let header = tiny_http::Header::from_bytes("Content-Type", "application/sparql-results+json").unwrap();
-                    return Reply::Stream(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], body, None, None));
+                    return Reply::Stream(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], body, None, None), shape.get().0);
                 }
                 QueryResult::Ids(sol) => match serialize_ids_v(&sol, snap, snap.has_rdf12_terms()) {
                     Ok(b) => ("application/sparql-results+json", b),
-                    Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
+                    Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500), 0),
                 },
                 r => match fmt {
                     Format::Tsv => serialize_tsv(&r).unwrap_or_else(|| serialize(&r)),
@@ -207,13 +369,13 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
                     Format::Json => serialize(&r),
                 },
             };
-            Reply::Whole(tiny_http::Response::from_string(b).with_header(tiny_http::Header::from_bytes("Content-Type", ct).unwrap()))
+            Reply::Whole(tiny_http::Response::from_string(b).with_header(tiny_http::Header::from_bytes("Content-Type", ct).unwrap()), shape.get().0)
         }
-        Ok(Err(e)) => Reply::Whole(tiny_http::Response::from_string(e.to_string()).with_status_code(error_code(e.kind))),
+        Ok(Err(e)) => Reply::Whole(tiny_http::Response::from_string(e.to_string()).with_status_code(error_code(e.kind)), 0),
         Err(e) => {
             let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
             let code = if msg.contains("not supported") { 501 } else { 500 };
-            Reply::Whole(tiny_http::Response::from_string(msg).with_status_code(code))
+            Reply::Whole(tiny_http::Response::from_string(msg).with_status_code(code), 0)
         }
     } })();
     if let Some(before) = before {
@@ -223,8 +385,25 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
             eprintln!("block_cache {name} hits={} misses={} pread_calls={} pread_bytes={} evictions={}",d[0],d[1],d[2],d[3],d[4]);
         }
         // Process-wide counters, reset at request entry: exact for one request at a time, like the cache lines above.
+        let memo = triplelight::storage::disk_index::take_memo_hits();
+        eprintln!("block_cache_memo_hits spo={} sop={} pso={} pos={} osp={} ops={} quads={}", memo[0], memo[1], memo[2], memo[3], memo[4], memo[5], memo[8]);
+        let resident = triplelight::storage::disk_index::cache_resident_bytes();
+        eprintln!("block_cache_resident_mb spo={} sop={} pso={} pos={} osp={} ops={} quads={}", resident[0] >> 20, resident[1] >> 20, resident[2] >> 20, resident[3] >> 20, resident[4] >> 20, resident[5] >> 20, resident[8] >> 20);
         let [same, gallop, full] = triplelight::storage::disk_index::take_probe_trace();
         eprintln!("probe_trace same_block={same} gallop={gallop} full={full}");
+        let [room_calls, room_steps, local_evictions] = triplelight::storage::disk_index::take_room_trace();
+        eprintln!("block_cache_room global_calls={room_calls} global_steps={room_steps} local_evictions={local_evictions}");
+        let memory = triplelight::storage::process_memory();
+        let cache_limit = triplelight::storage::disk_index::cache_budget_bytes();
+        eprintln!("memory_budget cache_bytes={} resident_bytes={} total_bytes={} cache_limit_bytes={cache_limit}",
+            memory.used(triplelight::storage::memory_manager::Pool::Cache), memory.used(triplelight::storage::memory_manager::Pool::Resident), memory.total());
+        let [ehits, promotions, demotions] = triplelight::storage::disk_index::take_tier_trace();
+        let decoded = triplelight::storage::disk_index::cache_resident_decoded_bytes();
+        for (i, name) in ["spo", "sop", "pso", "pos", "osp", "ops"].iter().enumerate() {
+            if ehits[i] + promotions[i] + demotions[i] > 0 || decoded[i] > 0 {
+                eprintln!("block_cache_tier {name} e_hits={} promotions={} demotions={} decoded_mb={}", ehits[i], promotions[i], demotions[i], decoded[i] >> 20);
+            }
+        }
     }
     if let Some(t0) = phases {
         let end = Instant::now();
@@ -242,7 +421,38 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
         let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
         eprintln!("derived_trace ms={:.3} {} query={head:?}", t.elapsed().as_secs_f64() * 1e3, triplelight::storage::derived_trace::take());
     }
+    // A whole reply is done: log its classes here (a streamed one logs from its body).
+    if let Some(guard) = in_flight.take() { log_derived_paths(&query_head); drop(guard) }
     response
+}
+
+/// The client's `X-TripleLight-Request-Id` (up to 64 of `[A-Za-z0-9_-]`), else "unbound": receipt lines carry it.
+fn request_id_of(req: &tiny_http::Request) -> String {
+    req.headers().iter().find(|h| h.field.equiv("X-TripleLight-Request-Id"))
+        .map(|h| h.value.as_str().to_string())
+        .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+        .unwrap_or_else(|| "unbound".into())
+}
+
+/// The request's derived-order path classes (W9): one line per request while they are on, `none` if no derived path ran.
+fn log_derived_paths(label: &str) {
+    if let Some(classes) = triplelight::storage::derived_paths::take_line() { eprintln!("derived_paths {classes} {label}") }
+}
+
+/// A streamed answer's body that holds its request's in-flight guard until the stream is done or dropped, then logs
+/// the request's path classes: the rows it pulls after `answer` returned are that request's work too.
+struct ClassedBody<B: Read> {
+    body: B,
+    in_flight: Option<triplelight::storage::derived_paths::InFlight>,
+    head: String,
+}
+impl<B: Read> Read for ClassedBody<B> {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> { self.body.read(out) }
+}
+impl<B: Read> Drop for ClassedBody<B> {
+    fn drop(&mut self) {
+        if let Some(guard) = self.in_flight.take() { log_derived_paths(&self.head); drop(guard) }
+    }
 }
 
 /// `triplelight serve-store <dir> [port] [--init data.nt]`: persistent store. Queries at /sparql, updates at /update
@@ -258,27 +468,46 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let timeout = query_timeout(args);
     let memory = query_memory(args);
     if memory.is_some() { sweep_stale_spills() }
+    log_memory_policy();
     let t = Instant::now();
     let disk = args.iter().any(|a| a == "--disk");
+    let views = declared_views(args);
+    let views_on = views_enabled();
+    if views.is_some() && !disk { eprintln!("declared count views require --disk"); std::process::exit(2) }
     let store = if args.iter().any(|a| a == "--read-only") {
         // `--read-only` serves the store without writing to it: a shared lock (any number of readers, no writer), no recovery, no truncation,
         // no cleanup. Several processes can serve one store this way, each with its own cache.
         if init.is_some() { eprintln!("--read-only cannot be combined with --init: a read-only server creates nothing"); std::process::exit(2) }
         let opened = if disk { triplelight::store::Store::open_read_only_with(&args[2], Box::new(triplelight::storage::DiskBase { workers })) }
                      else { triplelight::store::Store::open_read_only(&args[2], workers) };
-        Ok(opened.unwrap_or_else(|e| { eprintln!("cannot open {} read-only: {e}", args[2]); std::process::exit(1) }))
+        Ok(opened.unwrap_or_else(|e| crate::open_failed(&format!("{} read-only", args[2]), &e)))
     } else if disk {
         triplelight::store::Store::open_with(&args[2], init.as_deref(), Box::new(triplelight::storage::DiskBase { workers }))
     } else {
         triplelight::store::Store::open(&args[2], init.as_deref(), workers)
-    }.expect("open store");
+    }.unwrap_or_else(|e| crate::open_failed(&args[2], &e));
     eprintln!("opened {} in {:.2}s ({} pending changes replayed)", args[2], t.elapsed().as_secs_f64(), store.snapshot().delta_len());
+    // Declared count views: compaction builds them for every new base; `--build-views` also builds them for the current
+    // base now, an explicit administrator build (never implied by a query or a plain start).
+    if let Some(views) = &views {
+        store.set_view_builder(Some(views.clone()));
+        if args.iter().any(|a| a == "--build-views") {
+            if args.iter().any(|a| a == "--read-only") { eprintln!("--build-views writes views: not with --read-only"); std::process::exit(2) }
+            let t = Instant::now();
+            let _in_flight = triplelight::storage::derived_paths::enter();
+            store.build_views();
+            eprintln!("count views built for the current base in {:.2}s", t.elapsed().as_secs_f64());
+        }
+    }
     // Statistics describe the base; they plan while the pending changes stay small (`statistics_cover`, #111), and
     // compaction rebuilds them.
     let stats: std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>> = std::sync::RwLock::new(None);
     let refresh = |stats: &std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>>, snap: &triplelight::store::Overlay| {
         if args.iter().any(|a| a == "--no-stats") { return }
-        let st = Stats::from_scans(|| snap.scan_base_for_stats()).expect("statistics");
+        let _in_flight = triplelight::storage::derived_paths::enter();
+        let st = snap.persisted_base_stats()
+            .and_then(|persisted| Stats::decode_persisted(persisted, snap.base_triples().ok()?))
+            .unwrap_or_else(|| Stats::from_scans(|| snap.scan_base_for_stats()).expect("statistics"));
         *stats.write().unwrap() = Some((snap.base_id(), std::sync::Arc::new(st)));
     };
     refresh(&stats, &store.snapshot());
@@ -286,17 +515,36 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let server = listen(port);
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
-    let (server, store, stats, refresh) = (&server, &store, &stats, &refresh);
+    report_forced_resident();
+    // What the open store holds before any query: its directories (resident) and, for a base that derives an order,
+    // its spill pool (operator bytes held at idle), so memory and footprint receipts count both.
+    let budget = triplelight::storage::process_memory();
+    eprintln!("memory at open resident_bytes={} operator_bytes={}", budget.used(triplelight::storage::memory_manager::Pool::Resident), budget.used(triplelight::storage::memory_manager::Pool::Operator));
+    let (server, store, stats, refresh, views) = (&server, &store, &stats, &refresh, &views);
     std::thread::scope(|scope| for _ in 0..workers { scope.spawn(move || {
         for mut req in server.incoming_requests() {
+            report_forced_resident();
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
+            if path == "/store-stats" {
+                // L3 backpressure counters: the update delta's bytes in the memory budget, the commits it refused, and the
+                // compactions refused because the new base did not fit beside the old one.
+                let body = format!(
+                    "{{\"overlay_bytes\":{},\"refused_commits\":{},\"merge_refused_oom\":{}}}",
+                    store.overlay_bytes(), store.refused_commits(), triplelight::store::merge_refused_oom()
+                );
+                let _ = req.respond(tiny_http::Response::from_string(body)
+                    .with_header(tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap()));
+                continue;
+            }
             if path == "/explain" {
-                let snap = store.snapshot();
+                let (generation, snap) = if views.is_some() { store.generation_snapshot() } else { (0, store.snapshot()) };
                 let st = stats.read().unwrap().clone();
                 let st = st.filter(|(base, _)| snap.delta_len() == 0 && *base == snap.base_id());
                 let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), ..ablations };
-                let resp = explain(&mut req, &*snap, opts, timeout, memory);
+                let inspect = |query: &str, entailment| views.as_ref().map_or(CountViewRoute::NoMatch, |views| count_view_route(store, generation, &snap, views.registry(), query, entailment, views_on));
+                let hook = views.as_ref().map(|_| &inspect as &dyn Fn(&str, Entailment) -> CountViewRoute);
+                let resp = explain(&mut req, &*snap, opts, timeout, memory, hook);
                 let _ = req.respond(resp);
                 continue;
             }
@@ -322,16 +570,25 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
             }
             let ctype = req.headers().iter().find(|h| h.field.equiv("Content-Type")).map(|h| h.value.as_str().to_string()).unwrap_or_default();
             let resp = if path == "/update" {
+                let _in_flight = triplelight::storage::derived_paths::enter();
                 let u = if ctype.starts_with("application/sparql-update") { Some(body) } else { form_param(&body, "update") };
                 match u {
                     None => tiny_http::Response::from_string("missing update").with_status_code(400),
                     Some(u) => match store.update(&u) {
                         Ok(n) => {
                             let snap = store.snapshot();
-                            if snap.delta_len() > 1_000_000 {
-                                if let Err(e) = store.compact() { eprintln!("compaction failed: {e}") } else { refresh(stats, &store.snapshot()) }
+                            if snap.delta_len() > 1_000_000 || store.overlay_over_share() {
+                                if let Err(e) = store.compact() { eprintln!("compaction failed: {e} (merge_refused_oom={})", triplelight::store::merge_refused_oom()) } else { refresh(stats, &store.snapshot()) }
                             }
                             tiny_http::Response::from_string(format!("{n} triples changed"))
+                        }
+                        // Backpressure (L3): the memory budget cannot hold the update until a compaction runs, so the
+                        // client is told to retry rather than given a failure.
+                        // After a compaction refused for memory, retrying cannot help: no Retry-After then.
+                        Err(e) if e.kind == QueryErrorKind::ResourceLimit => {
+                            let resp = tiny_http::Response::from_string(e.to_string()).with_status_code(503);
+                            if store.compaction_refused_for_memory() { resp }
+                            else { resp.with_header(tiny_http::Header::from_bytes("Retry-After", "1").unwrap()) }
                         }
                         Err(e) => tiny_http::Response::from_string(e.to_string()).with_status_code(error_code(e.kind)),
                     },
@@ -345,14 +602,44 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                     (None, _) => tiny_http::Response::from_string("missing query").with_status_code(400),
                     (_, Err(e)) => tiny_http::Response::from_string(e).with_status_code(400),
                     (Some(q), Ok(entailment)) => {
-                        let snap = store.snapshot();
+                        let (generation, snap) = if views.is_some() && views_on { store.generation_snapshot() } else { (0, store.snapshot()) };
                         let st = stats.read().unwrap().clone();
                         let st = st.filter(|(base, st)| triplelight::embedded::statistics_cover(*base, st, &snap));
                         let fmt = accept_of(&req);
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
-                        let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(&*snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { let _ = req.respond(r); continue } }
+                        let range = views.as_ref().map(|views| RangeCountServing::new(store, &snap, views.registry(), entailment, views_on));
+                        let provider = range.as_ref().map(|r| r as &dyn RangeCountProvider);
+                        let opts = Options { range_count_provider: provider, stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
+                        let inspect = |parsed: &triplelight::sparql::Query| views.as_ref().map_or(CountViewRoute::NoMatch, |views| count_view_route_parsed(store, generation, &snap, views.registry(), parsed, entailment, views_on));
+                        let hook = views.as_ref().filter(|_| views_on).map(|_| &inspect as &dyn Fn(&triplelight::sparql::Query) -> CountViewRoute);
+                        let request_id = request_id_of(&req);
+                        let reply = answer(&*snap, &q, &request_id, &opts, fmt, hook);
+                        let receipt = range.as_ref().map(RangeCountServing::receipt);
+                        match reply {
+                            Reply::Whole(r, rows) => {
+                                let r = match &receipt {
+                                    Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s.as_bytes()).unwrap()),
+                                    None => r,
+                                };
+                                let sent = req.respond(r);
+                                if let Some(routes) = receipt {
+                                    eprintln!("{}", range_completion_line(&request_id, &routes, rows, sent.is_ok()));
+                                }
+                                continue;
+                            }
+                            Reply::Stream(r, rows) => {
+                                let r = match receipt {
+                                    Some(s) => r.with_header(tiny_http::Header::from_bytes("X-TripleLight-Range-Route", s).unwrap()),
+                                    None => r,
+                                };
+                                let sent = req.respond(r);
+                                if let Some(routes) = range.as_ref().map(RangeCountServing::receipt) {
+                                    eprintln!("{}", range_completion_line(&request_id, &routes, rows, sent.is_ok()));
+                                }
+                                continue;
+                            }
+                        }
                     }
                 }
             };
@@ -461,7 +748,7 @@ pub(crate) fn run(cmd: &str, args: &[String]) {
 }
 
 /// Benchmark ablations, all off by default and answer-preserving:
-/// `--ablate=wcoj,count,fast-group,range,charpairs,sortprobe,csrpaths` disables the leapfrog triejoin, the exact
+/// `--ablate=wcoj,count,fast-group,range,charpairs,sortprobe,stream0,csrpaths` disables the leapfrog triejoin, the exact
 /// index-count aggregates, the ID hash-aggregation fast path, the range-filter pushdown, the planner's
 /// characteristic-pair join estimates, sort-then-probe and the CSR adjacency for single-predicate path closures. (`--no-stats` turns
 /// off the cost-based planner.) Unknown names are refused so a typo cannot silently measure the default.
@@ -476,18 +763,20 @@ fn ablations(args: &[String]) -> Options<'static> {
             "range" => opts.range_pushdown = false,
             "charpairs" => opts.char_pairs = false,
             "sortprobe" => opts.sorted_probe = false,
+            "stream0" => opts.fold_stream_first = false,
             "csrpaths" => opts.csr_paths = false,
-            other => { eprintln!("unknown --ablate name {other:?} (expected wcoj, count, fast-group, range, charpairs, sortprobe, csrpaths)"); std::process::exit(2) }
+            other => { eprintln!("unknown --ablate name {other:?} (expected wcoj, count, fast-group, range, charpairs, sortprobe, stream0, csrpaths)"); std::process::exit(2) }
         }
     }
     if args.iter().any(|a| a.starts_with("--ablate=")) {
-        eprintln!("ablations: wcoj={} count_pushdown={} fast_group={} range_pushdown={} char_pairs={} sorted_probe={} csr_paths={}", opts.wcoj, opts.count_pushdown, !opts.general_group, opts.range_pushdown, opts.char_pairs, opts.sorted_probe, opts.csr_paths);
+        eprintln!("ablations: wcoj={} count_pushdown={} fast_group={} range_pushdown={} char_pairs={} sorted_probe={} fold_stream_first={} csr_paths={}", opts.wcoj, opts.count_pushdown, !opts.general_group, opts.range_pushdown, opts.char_pairs, opts.sorted_probe, opts.fold_stream_first, opts.csr_paths);
     }
     opts
 }
 
 /// `triplelight serve <data> [port]`: load a file into memory and answer queries (no updates).
 fn serve_memory(args: &[String]) {
+            log_memory_policy();
             let snap = load(&args[2], args);
             let port = args.get(3).map(String::as_str).unwrap_or("7878");
             // Optimizer statistics (on by default, --no-stats disables) are built on a background thread so the
@@ -495,7 +784,7 @@ fn serve_memory(args: &[String]) {
             // then come from the cost model, which a work gate skips for small queries (round-2 benchmarks).
             let stats: std::sync::RwLock<Option<std::sync::Arc<Stats>>> = std::sync::RwLock::new(None);
             let want_stats = !args.iter().any(|a| a == "--no-stats");
-            eprintln!("optimizer statistics: {}", if want_stats { "building in background" } else { "off" });
+            eprintln!("optimizer statistics: {}", if want_stats { "loading or building in background" } else { "off" });
             let ablations = ablations(args);
             let timeout = query_timeout(args);
             let memory = query_memory(args);
@@ -507,9 +796,15 @@ fn serve_memory(args: &[String]) {
             let (server, snap, stats) = (&server, &snap, &stats);
             std::thread::scope(|scope| {
             if want_stats { scope.spawn(move || {
+                let _in_flight = triplelight::storage::derived_paths::enter();
                 let t = Instant::now();
-                match Stats::from_snapshot(snap) {
-                    Ok(st) => { *stats.write().unwrap() = Some(std::sync::Arc::new(st)); eprintln!("statistics ready after {:.2}s", t.elapsed().as_secs_f64()) }
+                let loaded = snap.persisted_stats().and_then(|persisted| {
+                    let count = snap.count(triplelight::model::Perm::Spo, &[]).ok()?;
+                    Stats::decode_persisted(persisted, count)
+                });
+                let source = if loaded.is_some() { "persisted" } else { "scan" };
+                match loaded.map(Ok).unwrap_or_else(|| Stats::from_snapshot(snap)) {
+                    Ok(st) => { *stats.write().unwrap() = Some(std::sync::Arc::new(st)); eprintln!("statistics ready after {:.2}s ({source})", t.elapsed().as_secs_f64()) }
                     Err(e) => eprintln!("statistics failed ({e}); continuing with greedy join order"),
                 }
             }); }
@@ -519,7 +814,7 @@ fn serve_memory(args: &[String]) {
                 if url.split('?').next() == Some("/explain") {
                     let st = stats.read().unwrap().clone();
                     let opts = Options { stats: st.as_deref(), ..ablations };
-                    let resp = explain(&mut req, snap, opts, timeout, memory);
+                    let resp = explain(&mut req, snap, opts, timeout, memory, None);
                     let _ = req.respond(resp);
                     continue;
                 }
@@ -539,7 +834,7 @@ fn serve_memory(args: &[String]) {
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
                         let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { let _ = req.respond(r); continue } }
+                        match answer(snap, &q, &request_id_of(&req), &opts, fmt, None) { Reply::Whole(r, _) => r, Reply::Stream(r, _) => { let _ = req.respond(r); continue } }
                     }
                 };
                 let _ = req.respond(resp);

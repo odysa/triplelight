@@ -12,7 +12,7 @@ idea (#95): those paths cost under 5% of query time on every suite.
 
 ## Setup
 
-- Code: branch `kaiming/ablation-qual`, commit in `out/head`. Each dataset is built with `build-disk --build-external`
+- Code: branch `ablation-qual`, commit in `out/head`. Each dataset is built with `build-disk --build-external`
   at four orders (default) and at `--orders=6`, then wrapped as a store (`CURRENT`, `base-1`).
 - Seven read-only `serve-store` endpoints, each on its own copy-on-write clone of the store, since a store directory
   admits one process. Every endpoint's `COUNT(*)` must equal the base's before any suite runs: LUBM-100 13,409,395,

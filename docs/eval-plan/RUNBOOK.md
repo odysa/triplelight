@@ -1,9 +1,9 @@
-# Rental runbook (owner: Alex)
+# Rental runbook (owner: storage)
 
 This runbook covers day one on the dedicated machine and the run order under [Amendment 2](PLAN.md#amendment-2-2026-11-23-before-any-rental-measurement-scope-under-the-rental-budget).
 The machine is `i4i.4xlarge`: 16 vCPU, 128 GB RAM and 3.75 TB of local NVMe. Every time below is a planning estimate
 from task #100, not a measurement. Where an estimate is mine, it says so. Revise the schedule after the first tier-1
-dataset, as Jianlin asked, and record each change in the session log with its reason.
+dataset, as the auditor asked, and record each change in the session log with its reason.
 
 ## 1. Day one: provisioning (about 1 h)
 
@@ -48,7 +48,7 @@ The script is idempotent: rerun it after a failure. It writes every step, versio
   - RDF Fusion: `rdf-fusion-cli` 0.3.1, built with `--locked`;
   - the signed DuckDB `rdf` extension, installed by DuckDB itself with signature checks on into
     `tools/duckdb-ext`, then compared with the pinned per-architecture hash. If upstream has published a new build,
-    the script stops; re-pin it with Jianlin, and never turn signature checks off.
+    the script stops; re-pin it with the auditor, and never turn signature checks off.
 - **TripleLight at `<sha>`:**
   - the server binary (`--features server`);
   - the Python wheel, built with maturin into the virtual environment;
@@ -141,7 +141,7 @@ Notes:
 - **BSBM:** the test driver's `td_data-<name>/` is kept next to the data. BSBM's query constants come from it, and the
   BI constants are generated on each graph (plan, analytical section).
 - **WatDiv:** scale factor 1000, about 110M triples. Label it by its scale factor everywhere, never "WatDiv-100M"
-  (Kaiming). The laptop's `watdiv100.nt` is SF100 (10.9M triples), so its queries are re-instantiated with `watdiv -q` against the SF1000 saved state, which `datasets.sh` keeps as
+  (project lead). The laptop's `watdiv100.nt` is SF100 (10.9M triples), so its queries are re-instantiated with `watdiv -q` against the SF1000 saved state, which `datasets.sh` keeps as
   `watdiv-saved-sf1000.txt`. Debian's word list differs from the laptop's macOS one. Its hash is in the receipt.
   WatDiv-1B is not generated (Amendment 2).
 - **WDBench:** Figshare's private link needs a browser session. The owner downloads the archive (or gets its direct
@@ -152,9 +152,9 @@ Notes:
 
 ## 3. Disk budget and delete order
 
-Usable space after formatting is about 3.4 TiB. One dataset's full set of stores is on disk at a time (Kaiming, confirming the reading below). Keep at least **300 GB free** at all times; this floor is my choice and
+Usable space after formatting is about 3.4 TiB. One dataset's full set of stores is on disk at a time (project lead, confirming the reading below). Keep at least **300 GB free** at all times; this floor is my choice and
 covers logs, result files and an unexpected spill. Before every build, compare `df` with the remaining inputs plus the
-next store and its scratch allowance plus the floor, as Jianlin asked, and write that line into the session log.
+next store and its scratch allowance plus the floor, as the auditor asked, and write that line into the session log.
 
 | Item | Size (estimate) | Kept until |
 | --- | ---: | --- |
@@ -163,7 +163,7 @@ next store and its scratch allowance plus the floor, as Jianlin asked, and write
 | A 100M store, any system | 10–60 GB | that dataset's last block and archive |
 | A 1B store | 60–600 GB (QLever and TripleLight smallest; TDB2 and Oxigraph largest) | the same |
 | Build scratch | up to 2.1× the input for TripleLight before dedup, about 1× with it (#88, `docs/dedup-build-v1/`), so up to 525 GB at 1B; the rivals' loaders vary | the end of that build |
-| DuckDB control and six-copy files plus spill | 150 GB at 100M, 1 TB at 1B (Jianlin) | that dataset's DuckDB arms |
+| DuckDB control and six-copy files plus spill | 150 GB at 100M, 1 TB at 1B (auditor) | that dataset's DuckDB arms |
 
 A5 runs the blocks in a balanced rotation over the arms, so every arm's store of the dataset being measured must exist
 during that dataset's blocks. I read B6's "one system's store per dataset" as one copy of each system's store, with
@@ -194,41 +194,41 @@ The machine lock and the session log work as on the laptop: one measured job at 
 
 | # | Block | Estimate | Owner |
 | --- | --- | ---: | --- |
-| 1 | W3 Docker-versus-native control: LUBM-1000 suite, QLever and Virtuoso, native and Docker with host networking and a local volume, one block. Its outcome decides whether every Docker system runs native, so it goes first. | 2–3 h | WindowsXP |
-| 2 | Loads at 100M: seven systems × three datasets, each through `s3-build.sh`, so every load is also an S3 receipt; cold page cache; 24 h time-box (B4). Jena's TDB2 store also serves as the reference store (Jianlin). | about 0.5 day | WindowsXP, Alex for S3 |
-| 3 | S3 TripleLight variants: four orders against `--orders=6`, ABBA three times on LUBM-1000 and BSBM-100M | 2–3 h (laptop: LUBM-1000 builds in 239 s with dedup) | Alex |
-| 4 | Jena reference answers and BI parameter and numeric-anchor generation, unscored | 1–2 h per dataset | Jianlin |
-| 5 | A7 thread scaling: TripleLight, 1, 2, 4, 8 and 16 threads, one suite, six blocks | about 5 h | WindowsXP |
-| 6 | HTTP suites: seven systems, six warm blocks over the three datasets, with cold runs in blocks 1 and 4 only (B2) | about 16 h per block, about 4 days | WindowsXP |
-| 7 | Four against six orders TOST: 12 paired blocks, TripleLight-only HTTP, LUBM-1000 and BSBM-100M (B3) | 6–10 h (my estimate) | WindowsXP, Alex |
-| 8 | S1 small curve: TripleLight at 2 and 4 GB on LUBM-1000 and BSBM-100M, via `S1_SAMPLE=1 session.sh` | 4–6 h (my estimate) | Alex |
-| 9 | Embedded and DuckDB arms, per dataset: DuckDB typed control, six-copy file and single, fixed and routed passes (2–4 h); embedded Python, TripleLight and PyOxigraph (2–4 h); embedded Java 25, TripleLight and Blazegraph where qualified (2–4 h); RDF Fusion and DuckDB `rdf` qualification (1–2 h) | 8–16 h per dataset, 24–48 h in total | Jianlin |
+| 1 | W3 Docker-versus-native control: LUBM-1000 suite, QLever and Virtuoso, native and Docker with host networking and a local volume, one block. Its outcome decides whether every Docker system runs native, so it goes first. | 2–3 h | harness owner |
+| 2 | Loads at 100M: seven systems × three datasets, each through `s3-build.sh`, so every load is also an S3 receipt; cold page cache; 24 h time-box (B4). Jena's TDB2 store also serves as the reference store (auditor). | about 0.5 day | harness owner, storage owner for S3 |
+| 3 | S3 TripleLight variants: four orders against `--orders=6`, ABBA three times on LUBM-1000 and BSBM-100M | 2–3 h (laptop: LUBM-1000 builds in 239 s with dedup) | storage owner |
+| 4 | Jena reference answers and BI parameter and numeric-anchor generation, unscored | 1–2 h per dataset | auditor |
+| 5 | A7 thread scaling: TripleLight, 1, 2, 4, 8 and 16 threads, one suite, six blocks | about 5 h | harness owner |
+| 6 | HTTP suites: seven systems, six warm blocks over the three datasets, with cold runs in blocks 1 and 4 only (B2) | about 16 h per block, about 4 days | harness owner |
+| 7 | Four against six orders TOST: 12 paired blocks, TripleLight-only HTTP, LUBM-1000 and BSBM-100M (B3) | 6–10 h (my estimate) | harness owner, storage owner |
+| 8 | S1 small curve: TripleLight at 2 and 4 GB on LUBM-1000 and BSBM-100M, via `S1_SAMPLE=1 session.sh` | 4–6 h (my estimate) | storage owner |
+| 9 | Embedded and DuckDB arms, per dataset: DuckDB typed control, six-copy file and single, fixed and routed passes (2–4 h); embedded Python, TripleLight and PyOxigraph (2–4 h); embedded Java 25, TripleLight and Blazegraph where qualified (2–4 h); RDF Fusion and DuckDB `rdf` qualification (1–2 h) | 8–16 h per dataset, 24–48 h in total | auditor |
 
 The sum of the high ends is about 7.5 days, so tier 1 alone can fill a one-week rental. If tier 1 runs long, cut in
 the order Amendment 2 gives (B4 for loads); do not cut a tier-1 block.
 
 ### Tier 2: 1B for the HTTP cohort and TripleLight's storage claims (about 9 days, B5)
 
-Run the datasets in this order: LUBM-8000, then WDBench, then BSBM-1B (Kaiming, within B1's tier). Real data answers
+Run the datasets in this order: LUBM-8000, then WDBench, then BSBM-1B (project lead, within B1's tier). Real data answers
 the synthetic-benchmark limitation, and BSBM's ranking claim is already decided at 100M. Finish each dataset before
 starting the next, so that a rental that ends early leaves whole datasets rather than half of each.
 
 | # | Block | Estimate | Owner |
 | --- | --- | ---: | --- |
-| 1 | Loads, seven systems, through `s3-build.sh`, 24 h time-box each. TripleLight about 0.6–1.5 h, QLever 1–2 h, MillenniumDB 3–10 h, Virtuoso 4–10 h, TDB2 6–15 h, Oxigraph 6–20 h, RDF4J possibly days. | about 60 h per dataset if every rival loads | WindowsXP, Alex for S3 |
-| 2 | S3 TripleLight variants, four against six orders, one each | 2–3 h per dataset | Alex |
-| 3 | HTTP suites, three warm blocks, with cold runs in block 1 only | about 17 h per block per dataset | WindowsXP |
-| 4 | S1: TripleLight at 8 and 16 GB, `S1_SAMPLE=1` | 3–5 h per dataset (my estimate) | Alex |
-| 5 | W9 / A8 derived-order stress, `derived_stress --top 50` on the four- and six-order stores | 1–2 h per dataset (my estimate; the laptop's full LUBM-1000 OPS scan takes 5.1 s) | Alex |
-| 6 | WDBench (second dataset): loads, the 30-request gate on Jena's references (3–6 h, unscored), then the suite | not in B5's tier-2 estimate (see below) | Jianlin (workload), Alex (load), WindowsXP (suite) |
-| 7 | Extra, only if time remains after BSBM-1B: QLever under S1 at 8 GB on LUBM-8000. Otherwise the paper says S1 covers TripleLight only. | 3–5 h (my estimate) | Alex, WindowsXP |
+| 1 | Loads, seven systems, through `s3-build.sh`, 24 h time-box each. TripleLight about 0.6–1.5 h, QLever 1–2 h, MillenniumDB 3–10 h, Virtuoso 4–10 h, TDB2 6–15 h, Oxigraph 6–20 h, RDF4J possibly days. | about 60 h per dataset if every rival loads | harness owner, storage owner for S3 |
+| 2 | S3 TripleLight variants, four against six orders, one each | 2–3 h per dataset | storage owner |
+| 3 | HTTP suites, three warm blocks, with cold runs in block 1 only | about 17 h per block per dataset | harness owner |
+| 4 | S1: TripleLight at 8 and 16 GB, `S1_SAMPLE=1` | 3–5 h per dataset (my estimate) | storage owner |
+| 5 | W9 / A8 derived-order stress, `derived_stress --top 50` on the four- and six-order stores | 1–2 h per dataset (my estimate; the laptop's full LUBM-1000 OPS scan takes 5.1 s) | storage owner |
+| 6 | WDBench (second dataset): loads, the 30-request gate on Jena's references (3–6 h, unscored), then the suite | not in B5's tier-2 estimate (see below) | auditor (workload), storage owner (load), harness owner (suite) |
+| 7 | Extra, only if time remains after BSBM-1B: QLever under S1 at 8 GB on LUBM-8000. Otherwise the paper says S1 covers TripleLight only. | 3–5 h (my estimate) | storage owner, harness owner |
 
-**A gap to flag:** WindowsXP's tier-2 load estimate (about 5 days) covers LUBM-8000 and BSBM-1B only. WDBench's
+**A gap to flag:** the harness owner's tier-2 load estimate (about 5 days) covers LUBM-8000 and BSBM-1B only. WDBench's
 seven loads would add up to 2–3 days at the same rates, and that is not in B5's nine days. Because WDBench now runs before BSBM-1B, the shortfall falls on BSBM-1B. Every load keeps the 24 h time-box, an arm that does not finish is reported as "did not finish", and BSBM-1B reports the blocks it completed, with the block count stated (B4).
 
 ### Tier 3: 1B for the embedded and DuckDB arms (only if time remains)
 
-These take about 30–60 h per admitted dataset (Jianlin). Run them on LUBM-8000 first, after that dataset's HTTP stores
+These take about 30–60 h per admitted dataset (auditor). Run them on LUBM-8000 first, after that dataset's HTTP stores
 have been deleted: DuckDB's 1 TB reservation does not fit next to all seven 1B stores. WatDiv is never run at 1B.
 
 ### Calendar (planning, from B5)
@@ -246,12 +246,12 @@ with BSBM-1B likely partial.
 
 ## 5. Coordination
 
-- **WindowsXP:** the HTTP suites, the W3 control and A7. They need only `curl`, `python3` (stdlib), `lsof` and `awk`,
+- **Harness owner:** the HTTP suites, the W3 control and A7. They need only `curl`, `python3` (stdlib), `lsof` and `awk`,
   plus Docker with the systemd cgroup driver, and provisioning covers all of it.
-- **Jianlin:** the embedded, DuckDB and reference arms. Store preparation for Jena is shared with the HTTP load, and
-  reference runs stay unscored. Jianlin confirms the DuckDB `rdf` extension pin for the rental's architecture before
+- **Auditor:** the embedded, DuckDB and reference arms. Store preparation for Jena is shared with the HTTP load, and
+  reference runs stay unscored. The auditor confirms the DuckDB `rdf` extension pin for the rental's architecture before
   tier 1.
-- **Alex:** provisioning, datasets, loads under S3, S1 and W9, and disk.
+- **Storage owner:** provisioning, datasets, loads under S3, S1 and W9, and disk.
 - **Between blocks:** whoever finishes a block checks `df` against the floor, archives its results, and names the
   next owner in the session log.
 

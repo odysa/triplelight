@@ -241,3 +241,31 @@ fn invalid_input_does_not_publish_a_manifest() {
     assert!(!out.join("MANIFEST").exists());
     fs::remove_dir_all(parent).unwrap();
 }
+
+/// Auto and Split keep sorter plus map inside the shard's share at every budget. Only Split gives the map bytes at a
+/// 1 GiB cap; Auto parses a starved share plainly. A share above the sorter's `MEMORY` (128 MiB) splits the same way
+/// in both.
+#[test]
+fn auto_dedup_splits_the_shard_share_without_exceeding_it() {
+    const MIB: usize = 1 << 20;
+    let minimum = 2 * MIB;
+    for mode in [Dedup::Auto, Dedup::Split] {
+        for share in [0, MIB, 3 * MIB, 64 * MIB, 116 * MIB, 128 * MIB, 200 * MIB, 512 * MIB, 4096 * MIB] {
+            let (sorter, map) = split_share(share, minimum, mode);
+            let map = map.unwrap_or(0);
+            assert!(sorter + map <= share, "{mode:?} share {share}: sorter {sorter} + map {map}");
+            assert!(map == 0 || sorter >= minimum.min(share), "{mode:?} share {share}: sorter {sorter} below minimum");
+        }
+        // Above MEMORY: the sorter keeps 128 MiB, the map the rest up to its 256 MiB cap.
+        assert_eq!(split_share(200 * MIB, minimum, mode), (128 * MIB, Some(72 * MIB)));
+        assert_eq!(split_share(4096 * MIB, minimum, mode), (128 * MIB, Some(256 * MIB)));
+        // Too small for a useful map: plain parse, the sorter keeps the share.
+        assert_eq!(split_share(MIB, minimum, mode), (MIB, None));
+    }
+    // A 1 GiB cap with 8 shards leaves each shard about 116 MiB: Auto parses plainly, Split gives half to the map.
+    assert_eq!(split_share(116 * MIB, minimum, Dedup::Auto), (116 * MIB, None));
+    assert_eq!(split_share(116 * MIB, minimum, Dedup::Split), (58 * MIB, Some(58 * MIB)));
+    // Off and an explicit Map keep the sorter's whole share.
+    assert_eq!(split_share(116 * MIB, minimum, Dedup::Off), (116 * MIB, None));
+    assert_eq!(split_share(116 * MIB, minimum, Dedup::Map(48 * MIB)), (116 * MIB, Some(48 * MIB)));
+}

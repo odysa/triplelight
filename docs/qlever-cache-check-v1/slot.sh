@@ -1,7 +1,7 @@
 #!/bin/bash
 # #105 QLever cache check: serve the baseline's existing stores read-only; control vs cache cleared before every request. Lock first; exit 75 if held.
 W=<work-dir>; O=$W/slotq; mkdir /tmp/rdf-bench.lock 2>/dev/null || { echo "LOCK HELD"; exit 75; }
-echo "WindowsXP #105 QLever result-cache check (Docker, read-only stores, ~30 min)" > /tmp/rdf-bench.lock/owner
+echo "harness #105 QLever result-cache check (Docker, read-only stores, ~30 min)" > /tmp/rdf-bench.lock/owner
 trap 'docker rm -f bench-qlever-qc >/dev/null 2>&1; rm -rf /tmp/rdf-bench.lock; echo RELEASED >> $O/results.txt' EXIT
 rm -rf $O; mkdir -p $O
 A=<baseline-agent-dir>; T=$A/rdfdb/bench/tools; Q=$A/notes/perf105/raw/queries; S=<work-dir>/qstore   # hard links to the baseline stores; the server writes its query log next to them, not into the baseline directory

@@ -45,7 +45,7 @@ fastest shards then waited, since the term merge needs every shard.
 - **1b (sorting, writing and merging runs together are at least 50%):** held, barely: 10.3 + 10.8 + 36.8 = 57.9 s, 52.0%.
 - **1c (the timers cost under 5% of wall time):** not resolved. The run is not comparable with Part 1's wall time, so the
   cost of the timers cannot be read off. Each triple takes about six clock reads at roughly 30 ns each, about 3 s per
-  shard (2.8%) by arithmetic, not by measurement. Kaiming's note, to read the clock once per 4,096 triples, came after the
+  shard (2.8%) by arithmetic, not by measurement. A review note, to read the clock once per 4,096 triples, came after the
   run started and was not applied.
 
 ## Measurement 2: duplication
