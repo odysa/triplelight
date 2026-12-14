@@ -1242,6 +1242,7 @@ impl LazyIndex {
         let admitted = {
             let mut cache = lock()?;
             if let Some(value) = cache.get(key) {
+                super::disk_index::dict_floor::raced_read();
                 return Ok(Ok(value));
             }
             let budget = self.cache.budget(cache.used);
@@ -1254,6 +1255,7 @@ impl LazyIndex {
         let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;
         let rows = Arc::new(rows);
         let mut cache = lock()?;
+        if super::disk_index::dict_floor::on() && cache.entries.contains_key(&key) { super::disk_index::dict_floor::raced_decode() }
         let before = cache.used;
         let evicted = cache.place(key, &rows, size, self.cache.budget(before))?;
         self.cache.charge(before, cache.used);

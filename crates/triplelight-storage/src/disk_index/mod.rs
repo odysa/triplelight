@@ -131,16 +131,19 @@ pub fn take_with_ids_trace() -> [u64; 3] {
 /// keyed by request ID: exact for one request at a time). The floor is the distinct terms handed to output, each
 /// counted once per request, in logical N-Triples bytes. The work is every dictionary block read on a cache miss, in
 /// encoded bytes and in decoded payload bytes (the decompressed entries). A block read again in the same request is a
-/// repeat; `take` reports both the repeat events and the number of distinct blocks read more than once.
+/// repeat; `take` reports both the repeat events and the number of distinct blocks read more than once. A miss whose
+/// block another reader cached while this one was reading it is a race: `raced_reads` when the recheck before
+/// admission found it (the read was wasted, nothing decoded), `raced_decodes` when it was decoded too and only the
+/// placement found it (an uncharged second copy for the length of the batch).
 pub mod dict_floor {
     use std::collections::{HashMap, HashSet};
     use std::sync::{Mutex, OnceLock};
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     /// Counter slots, in `take`'s order.
-    pub const NAMES: [&str; 13] = ["miss_reads", "miss_encoded_bytes", "miss_decoded_bytes", "hit_blocks", "repeat_reads",
+    pub const NAMES: [&str; 15] = ["miss_reads", "miss_encoded_bytes", "miss_decoded_bytes", "hit_blocks", "repeat_reads",
         "repeat_encoded_bytes", "repeat_blocks", "walked_reads", "batches", "ids_requested", "dup_ids_in_batch", "floor_terms",
-        "floor_ntriples_bytes"];
-    static C: [AtomicU64; 13] = [const { AtomicU64::new(0) }; 13];
+        "floor_ntriples_bytes", "raced_reads", "raced_decodes"];
+    static C: [AtomicU64; 15] = [const { AtomicU64::new(0) }; 15];
     static SEEN_BLOCKS: Mutex<Option<HashMap<(usize, usize), u32>>> = Mutex::new(None);
     static SEEN_TERMS: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
     pub fn on() -> bool {
@@ -162,6 +165,10 @@ pub mod dict_floor {
     pub(crate) fn hit() { if on() { C[3].fetch_add(1, Relaxed); } }
     /// A block read on a miss that the cache refused, walked in place.
     pub(crate) fn walked() { if on() { C[7].fetch_add(1, Relaxed); } }
+    /// A miss whose block was found cached at the recheck before admission.
+    pub(crate) fn raced_read() { if on() { C[13].fetch_add(1, Relaxed); } }
+    /// A decoded miss whose block was found cached when placing it.
+    pub(crate) fn raced_decode() { if on() { C[14].fetch_add(1, Relaxed); } }
     /// One `with_ids` batch of `requested` IDs, `duplicates` of them equal to the ID before them in sorted order.
     pub(crate) fn batch(requested: usize, duplicates: usize) {
         if !on() { return }
@@ -179,7 +186,7 @@ pub mod dict_floor {
         }
     }
     /// The counters since the last call (`repeat_blocks` computed from the block set), then reset with both sets.
-    pub fn take() -> [u64; 13] {
+    pub fn take() -> [u64; 15] {
         let blocks = SEEN_BLOCKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
         *SEEN_TERMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         let mut out = C.each_ref().map(|c| c.swap(0, Relaxed));
