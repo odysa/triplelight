@@ -1833,8 +1833,9 @@ mod admission_cache_tests {
     #[test]
     fn a_shard_whose_blocks_are_all_held_refuses_admission_cleanly() {
         let mut c = Cache::new(5);
-        let held = rows();
-        for i in 0..10 { c.place((7, i), &held, 10, 100).unwrap(); }
+        // A reader holds every resident block's rows (its own clones of the cached Arcs).
+        let held: Vec<_> = (0..10).map(|_| rows()).collect();
+        for (i, r) in held.iter().enumerate() { c.place((7, i), r, 10, 100).unwrap(); }
         assert_eq!(c.used, 100);
         let before = c.keys.len();
         assert_eq!(c.place((7, 500), &rows(), 10, 100).unwrap(), 0, "nothing evicted");
@@ -1843,6 +1844,19 @@ mod admission_cache_tests {
         assert_eq!(c.release(50), 0, "a pool release frees nothing held");
         drop(held);
         assert_eq!(c.release(50), 50, "once the reader drops them they go");
+    }
+
+    /// Every resident entry aliasing one `Arc` (a caller that places the same rows under many keys): all stay held as
+    /// long as the alias does, so a new block is refused cleanly, nothing is evicted and the budget holds.
+    #[test]
+    fn entries_aliasing_one_arc_refuse_admission_cleanly() {
+        let mut c = Cache::new(5);
+        let shared = rows();
+        for i in 0..10 { c.place((7, i), &shared, 10, 100).unwrap(); }
+        drop(shared);
+        assert_eq!(c.place((7, 500), &rows(), 10, 100).unwrap(), 0, "nothing evicted");
+        assert!(!c.entries.contains_key(&(7, 500)) && c.used == 100, "refused, and the budget holds");
+        assert_eq!(c.release(50), 0, "a pool release frees nothing that is held");
     }
 
     #[test]
