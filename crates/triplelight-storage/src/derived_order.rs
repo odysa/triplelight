@@ -634,9 +634,9 @@ impl SpillPool {
     pub(super) fn new(memory: &Arc<MemoryManager>) -> std::io::Result<Arc<Self>> {
         let slots = spill_pool_slots();
         let bytes = slots * SPILL_SORT_FLOOR;
-        let hold = memory.reserve(Pool::Operator, bytes).map_err(|need| std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!(
+        let hold = memory.reserve(Pool::Operator, bytes).map_err(|_| std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!(
             "the derived-order spill pool ({slots} reading threads x {SPILL_SORT_FLOOR} bytes) does not fit the memory budget of {} bytes beside \
-             resident {}, pipeline {} (I/O headroom) and operator {} ({need:?}): open refused",
+             resident {}, pipeline {} (I/O headroom) and operator {}: open refused",
             memory.limit(), memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator))))?;
         Ok(Arc::new(SpillPool { _hold: Some(hold), slots, free: std::sync::Mutex::new(slots), returned: Default::default() }))
     }

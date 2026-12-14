@@ -571,6 +571,10 @@ fn derived_orders_answer_like_stored_ones() {
         let refused = DiskSnapshot::open_with_memory(&four, MemoryManager::new(old_fill)).err().expect("below the startup minimum");
         assert_eq!(refused.kind(), std::io::ErrorKind::OutOfMemory, "{refused}");
         assert!(refused.to_string().contains("spill pool"), "refused for the spill reservation specifically: {refused}");
+        // The refusal is one line that ends with the operator bytes in use: no debug detail before "open refused".
+        let line = refused.to_string();
+        let operator = line.rsplit_once("operator ").and_then(|(_, tail)| tail.strip_suffix(": open refused"));
+        assert!(!line.contains('\n') && operator.is_some_and(|n| n.parse::<usize>().is_ok()), "one-line refusal: {line}");
         let squeezed = std::sync::Arc::new(DiskSnapshot::open_with_memory(&four, MemoryManager::new(fill)).unwrap());
         crate::derived_order::spill_on_this_thread(Some(300), Some(scratch.clone()));
         let nested_before = crate::derived_order::NESTED_SPILL_LOANS.load(std::sync::atomic::Ordering::Relaxed);
