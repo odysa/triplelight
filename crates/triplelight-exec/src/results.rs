@@ -226,6 +226,37 @@ pub struct IdsJsonStream<S> {
     /// Formatted chunks in the current bounded window. Returning them directly avoids copying every byte
     /// into a second window string before the HTTP reader consumes it.
     pending: std::collections::VecDeque<String>,
+    copy_profile: std::sync::Arc<CopyProfile>,
+}
+
+/// Development-only q14 attribution. Keep counters per response, and publish once
+/// after the final chunk so logging and atomics stay outside the copied term path.
+#[derive(Default)]
+struct CopyProfile {
+    copied_bytes: std::sync::atomic::AtomicU64,
+    copied_bytes_by_len: [std::sync::atomic::AtomicU64; 4],
+    sampled_bytes: [std::sync::atomic::AtomicU64; 4],
+    sampled_calls: [std::sync::atomic::AtomicU64; 4],
+    sampled_ns: [std::sync::atomic::AtomicU64; 4],
+    timer_only_ns: [std::sync::atomic::AtomicU64; 4],
+}
+
+impl CopyProfile {
+    fn report(&self) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let values = |counters: &[std::sync::atomic::AtomicU64; 4]| -> [u64; 4] {
+            std::array::from_fn(|i| counters[i].load(Relaxed))
+        };
+        eprintln!(
+            "Q14_COPY_PROFILE copied_bytes={} bins=0..32,33..128,129..512,513+ copied_bytes_by_len={:?} sampled_bytes={:?} sampled_calls={:?} sampled_ns={:?} timer_only_ns={:?}",
+            self.copied_bytes.load(Relaxed),
+            values(&self.copied_bytes_by_len),
+            values(&self.sampled_bytes),
+            values(&self.sampled_calls),
+            values(&self.sampled_ns),
+            values(&self.timer_only_ns),
+        );
+    }
 }
 
 impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
@@ -235,7 +266,7 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         let version12 = store_has_rdf12 || rows.scratch.values().any(is_rdf12);
         let mut head = String::new();
         let writer = SolutionsWriter::start(&rows.vars, version12, &mut head);
-        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false, pending: std::collections::VecDeque::new() }
+        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false, pending: std::collections::VecDeque::new(), copy_profile: std::sync::Arc::new(CopyProfile::default()) }
     }
 
     /// The next piece of the body, or `None` once the closing braces have been returned.
@@ -252,6 +283,7 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         }
         if self.next_item >= sol.ids.len() {
             self.finished = true;
+            self.copy_profile.report();
             return Ok(Some("]}}".to_string()));
         }
         let chunk = w * 4096;
@@ -259,8 +291,9 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         let writer = &self.writer;
         let end = (self.next_item + window).min(sol.ids.len());
         let skip_first = self.first_rows;
+        let copy_profile = &self.copy_profile;
         let strings: Vec<String> = sol.ids[self.next_item..end].par_chunks(chunk)
-            .enumerate().map(|(i, c)| rows_json(sol, writer, dict, c, w, skip_first && i == 0))
+            .enumerate().map(|(i, c)| rows_json(sol, writer, dict, c, w, skip_first && i == 0, copy_profile))
             .collect::<Result<_, _>>()?;
         self.first_rows = false;
         self.pending = strings.into();
@@ -270,7 +303,7 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
 }
 
 /// The JSON rows of one chunk of ids. Only the first chunk can omit its first leading comma.
-fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &SolutionsWriter, dict: &D, chunk: &[TermId], w: usize, skip_first_comma: bool) -> Result<String, crate::storage::StorageError> {
+fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &SolutionsWriter, dict: &D, chunk: &[TermId], w: usize, skip_first_comma: bool, profile: &CopyProfile) -> Result<String, crate::storage::StorageError> {
     // Decode every distinct stored ID of this chunk with one batched dictionary call (one cache access per
     // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
     // order; an error discards the whole chunk.
@@ -286,13 +319,49 @@ fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &Solution
         span[i] = (start as u32, arena.len() as u32);
     })?;
     let mut out = String::with_capacity(chunk.len() / w * 96);
+    let mut copied_bytes = 0u64;
+    let mut copied_bytes_by_len = [0u64; 4];
+    let mut sampled_bytes = [0u64; 4];
+    let mut sampled_calls = [0u64; 4];
+    let mut sampled_ns = [0u64; 4];
+    let mut timer_only_ns = [0u64; 4];
+    let mut copy_index = 0u64;
     for (row_index, row) in chunk.chunks_exact(w).enumerate() {
         writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), &mut out, !(skip_first_comma && row_index == 0), |id, out| {
             match sol.scratch.get(&id) {
                 Some(t) => term_json(t, out),
-                None => { let (a, b) = span[distinct.binary_search(&id).expect("decoded above")]; out.push_str(&arena[a as usize..b as usize]) }
+                None => {
+                    let (a, b) = span[distinct.binary_search(&id).expect("decoded above")];
+                    let fragment = &arena[a as usize..b as usize];
+                    copied_bytes += fragment.len() as u64;
+                    let bin = match fragment.len() { 0..=32 => 0, 33..=128 => 1, 129..=512 => 2, _ => 3 };
+                    copied_bytes_by_len[bin] += fragment.len() as u64;
+                    copy_index += 1;
+                    if (id.0.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ copy_index) & 63 == 0 {
+                        let control_start = std::time::Instant::now();
+                        let control_end = std::time::Instant::now();
+                        let copy_start = std::time::Instant::now();
+                        out.push_str(fragment);
+                        let copy_end = std::time::Instant::now();
+                        timer_only_ns[bin] += control_end.duration_since(control_start).as_nanos() as u64;
+                        sampled_ns[bin] += copy_end.duration_since(copy_start).as_nanos() as u64;
+                        sampled_bytes[bin] += fragment.len() as u64;
+                        sampled_calls[bin] += 1;
+                    } else {
+                        out.push_str(fragment);
+                    }
+                }
             }
         });
+    }
+    use std::sync::atomic::Ordering::Relaxed;
+    profile.copied_bytes.fetch_add(copied_bytes, Relaxed);
+    for i in 0..4 {
+        profile.copied_bytes_by_len[i].fetch_add(copied_bytes_by_len[i], Relaxed);
+        profile.sampled_bytes[i].fetch_add(sampled_bytes[i], Relaxed);
+        profile.sampled_calls[i].fetch_add(sampled_calls[i], Relaxed);
+        profile.sampled_ns[i].fetch_add(sampled_ns[i], Relaxed);
+        profile.timer_only_ns[i].fetch_add(timer_only_ns[i], Relaxed);
     }
     Ok(out)
 }
