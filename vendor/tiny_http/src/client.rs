@@ -7,7 +7,7 @@ use std::io::{BufReader, BufWriter, ErrorKind, Read};
 use std::net::SocketAddr;
 use std::str::FromStr;
 
-use crate::common::{HTTPVersion, Method};
+use crate::common::{HTTPVersion, Method, StatusCode};
 use crate::util::RefinedTcpStream;
 use crate::util::{SequentialReader, SequentialReaderBuilder, SequentialWriterBuilder};
 use crate::Request;
@@ -37,12 +37,21 @@ pub struct ClientConnection {
 }
 
 /// Error that can happen when reading a request.
+/// The longest request line (method, target and version) read; a SPARQL query longer than this goes in a POST body.
+const MAX_REQUEST_LINE: usize = 1024 * 1024;
+/// The longest header line read.
+const MAX_HEADER_LINE: usize = 64 * 1024;
+/// The most header lines read for one request.
+const MAX_HEADERS: usize = 128;
+
 #[derive(Debug)]
 enum ReadError {
     WrongRequestLine,
     WrongHeader(HTTPVersion),
     /// the client sent an unrecognized `Expect` header
     ExpectationFailed(HTTPVersion),
+    /// the request line or the header section is past its limit: answered with this status, then the connection closes
+    TooLarge(StatusCode, HTTPVersion),
     ReadIoError(IoError),
 }
 
@@ -77,7 +86,8 @@ impl ClientConnection {
     ///
     /// Reads until `CRLF` is reached. The next read will start
     ///  at the first byte of the new line.
-    fn read_next_line(&mut self) -> IoResult<AsciiString> {
+    /// A line longer than `max` bytes (CRLF excluded) is refused with `Ok(None)`, before more of it is buffered.
+    fn read_next_line(&mut self, max: usize) -> IoResult<Option<AsciiString>> {
         let mut buf = Vec::new();
         let mut prev_byte_was_cr = false;
 
@@ -92,11 +102,16 @@ impl ClientConnection {
             if byte == b'\n' && prev_byte_was_cr {
                 buf.pop(); // removing the '\r'
                 return AsciiString::from_ascii(buf)
+                    .map(Some)
                     .map_err(|_| IoError::new(ErrorKind::InvalidInput, "Header is not in ASCII"));
             }
 
             prev_byte_was_cr = byte == b'\r';
 
+            // `max + 1` leaves room for the CR of a line that is exactly `max` bytes long.
+            if buf.len() > max {
+                return Ok(None);
+            }
             buf.push(byte);
         }
     }
@@ -107,7 +122,10 @@ impl ClientConnection {
         let (method, path, version, headers) = {
             // reading the request line
             let (method, path, version) = {
-                let line = self.read_next_line().map_err(ReadError::ReadIoError)?;
+                let line = self
+                    .read_next_line(MAX_REQUEST_LINE)
+                    .map_err(ReadError::ReadIoError)?
+                    .ok_or(ReadError::TooLarge(StatusCode(414), HTTPVersion(1, 1)))?;
 
                 parse_request_line(
                     line.as_str().trim(), // TODO: remove this conversion
@@ -118,11 +136,19 @@ impl ClientConnection {
             let headers = {
                 let mut headers = Vec::new();
                 loop {
-                    let line = self.read_next_line().map_err(ReadError::ReadIoError)?;
+                    let too_large = ReadError::TooLarge(StatusCode(431), version.clone());
+                    let line = match self.read_next_line(MAX_HEADER_LINE) {
+                        Ok(Some(line)) => line,
+                        Ok(None) => return Err(too_large),
+                        Err(e) => return Err(ReadError::ReadIoError(e)),
+                    };
 
                     if line.is_empty() {
                         break;
                     };
+                    if headers.len() == MAX_HEADERS {
+                        return Err(too_large);
+                    }
                     headers.push(match FromStr::from_str(line.as_str().trim()) {
                         // TODO: remove this conversion
                         Ok(h) => h,
@@ -211,6 +237,13 @@ impl Iterator for ClientConnection {
                         .raw_print(writer, HTTPVersion(1, 1), &[], false, None)
                         .ok();
                     return None; // closing the connection
+                }
+
+                Err(ReadError::TooLarge(status, ver)) => {
+                    let writer = self.sink.next().unwrap();
+                    let response = Response::new_empty(status);
+                    response.raw_print(writer, ver, &[], false, None).ok();
+                    return None; // the rest of the oversized line or section is never read, so close
                 }
 
                 Err(ReadError::ExpectationFailed(ver)) => {

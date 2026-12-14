@@ -16,6 +16,8 @@ mod server_count_views;
 mod server_stream;
 #[cfg(all(unix, feature = "server"))]
 mod server_readonly;
+#[cfg(all(unix, feature = "server"))]
+mod server_limits;
 
 #[cfg(not(feature = "shacl"))]
 #[test]
