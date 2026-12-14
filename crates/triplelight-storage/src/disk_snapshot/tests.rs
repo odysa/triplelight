@@ -573,10 +573,19 @@ fn derived_orders_answer_like_stored_ones() {
         assert!(refused.to_string().contains("spill pool"), "refused for the spill reservation specifically: {refused}");
         let squeezed = std::sync::Arc::new(DiskSnapshot::open_with_memory(&four, MemoryManager::new(fill)).unwrap());
         crate::derived_order::spill_on_this_thread(Some(300), Some(scratch.clone()));
+        let nested_before = crate::derived_order::NESTED_SPILL_LOANS.load(std::sync::atomic::Ordering::Relaxed);
         for forced in [false, true] {
             crate::derived_order::merge_predicates_on_this_thread(Some(forced));
+            crate::derived_order::paths::take();
             check(&*full, &*squeezed, &format!("squeezed budget, merge {forced}"));
+            // Witness of the storage loans at the exact minimum: this thread's pool buffers and waits (the counters
+            // are per thread in tests), the pool's size and the configured readers.
+            eprintln!("derived exact-min loans (merge {forced}): {} | pool {} slots ({} per reader x {} readers), {} bytes, {} on loan now",
+                crate::derived_order::paths::take().unwrap_or_default(), crate::derived_order::spill_pool_slots(),
+                crate::derived_order::SPILL_BUFFERS_PER_READER, crate::reading_threads(), squeezed.spill_min_reserved(),
+                crate::derived_order::spill_pool_slots() - crate::derived_order::spill_pool_free(&*squeezed));
         }
+        assert_eq!(crate::derived_order::NESTED_SPILL_LOANS.load(std::sync::atomic::Ordering::Relaxed), nested_before, "no loan refused for depth");
         // With the pool's buffers all taken, a regroup that needs one fails with a budget error, not an allocation.
         crate::derived_order::merge_predicates_on_this_thread(Some(false));
         // A reading thread may hold `SPILL_BUFFERS_PER_READER` at once (a regroup's rows plus its spill sorter's).

@@ -680,6 +680,9 @@ impl SpillPool {
         Some(PooledBuffer(Arc::clone(self), held))
     }
 }
+/// Tests: buffers of `o`'s spill pool not on loan now.
+#[cfg(test)]
+pub(crate) fn spill_pool_free<O: KeptOrders>(o: &O) -> usize { *o.spill_pool().free.lock().unwrap_or_else(std::sync::PoisonError::into_inner) }
 /// Tests: one buffer of `o`'s spill pool, held until the guard drops; `None` once none is free.
 #[cfg(test)]
 pub(crate) fn take_spill_buffer<O: KeptOrders>(o: &O) -> Option<PooledBuffer> { o.spill_pool().take() }
