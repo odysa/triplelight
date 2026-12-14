@@ -593,6 +593,9 @@ fn term_text_is_a_fixed_point_of_parse_then_print() {
 
 #[test]
 fn readers_missing_on_one_block_together_read_it_once() {
+    let _serial = race_probe::SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    race_probe::READS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+    race_probe::WAITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     let root = std::env::temp_dir().join(format!("rdf-inflight-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
@@ -628,7 +631,10 @@ fn readers_missing_on_one_block_together_read_it_once() {
 }
 
 #[test]
-fn readers_of_a_block_the_cache_refuses_wait_at_most_once() {
+fn readers_of_a_block_the_cache_refuses_wait_for_one_flight_only() {
+    let _serial = race_probe::SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    race_probe::READS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+    race_probe::WAITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     let root = std::env::temp_dir().join(format!("rdf-inflight-refused-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
@@ -641,7 +647,7 @@ fn readers_of_a_block_the_cache_refuses_wait_at_most_once() {
     LazyIndex::open(&root.join(UNIFIED_FILE), Order::Unified).unwrap().with_ids(&ids, &mut |i, t| want[i] = Some(t.into_owned())).unwrap();
     // A one-byte cache admits nothing: every miss is walked in place, and its waiters must then read it themselves
     // side by side, not wait for each other in turn.
-    let cache = DictionaryCache::with_shares(1, super::disk_index::DEFAULT_SHARES, crate::process_memory());
+    let cache = DictionaryCache::with_shares(1, super::super::disk_index::DEFAULT_SHARES, crate::process_memory());
     let dict = LazyIndex::open_shared(&root.join(UNIFIED_FILE), Order::Unified, cache).unwrap();
     race_probe::WATCH.store(&dict as *const LazyIndex as usize, std::sync::atomic::Ordering::Relaxed);
     let start = std::sync::Barrier::new(8);
@@ -660,7 +666,7 @@ fn readers_of_a_block_the_cache_refuses_wait_at_most_once() {
     let reads = std::mem::take(&mut *race_probe::READS.lock().unwrap());
     let distinct: std::collections::HashSet<_> = waits.iter().copied().collect();
     assert!(!waits.is_empty(), "no reader waited on another's read, so the case was not exercised");
-    assert_eq!(waits.len(), distinct.len(), "a reader waited twice for one block: {waits:?}");
+    assert_eq!(waits.len(), distinct.len(), "a reader joined a second flight of one block: {waits:?}");
     assert!(!reads.is_empty(), "the readers missed");
     let _ = std::fs::remove_dir_all(&root);
 }
