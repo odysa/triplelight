@@ -590,3 +590,39 @@ fn term_text_is_a_fixed_point_of_parse_then_print() {
         assert_eq!(again.to_string(), once, "to_string is not a fixed point for {text}");
     }
 }
+
+#[test]
+fn readers_missing_on_one_block_together_read_it_once() {
+    let root = std::env::temp_dir().join(format!("rdf-inflight-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let rows = sample_terms();
+    let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+    legacy_dictionary(&root, &entries);
+    convert_unified(&root, true).unwrap();
+    let ids: Vec<TermId> = rows.iter().map(|(i, _)| TermId(*i)).collect();
+    // The answer from a second handle, with its own cache, read by one thread.
+    let mut want = vec![None; ids.len()];
+    LazyIndex::open(&root.join(UNIFIED_FILE), Order::Unified).unwrap().with_ids(&ids, &mut |i, t| want[i] = Some(t.into_owned())).unwrap();
+    let dict = LazyIndex::open(&root.join(UNIFIED_FILE), Order::Unified).unwrap();
+    race_probe::WATCH.store(&dict as *const LazyIndex as usize, std::sync::atomic::Ordering::Relaxed);
+    // Eight readers ask for every term at once; each disk read is slowed, so without the in-flight wait every reader
+    // would read every block itself.
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                let mut got = vec![None; ids.len()];
+                start.wait();
+                dict.with_ids(&ids, &mut |i, t| got[i] = Some(t.into_owned())).unwrap();
+                assert_eq!(got, want);
+            });
+        }
+    });
+    race_probe::WATCH.store(0, std::sync::atomic::Ordering::Relaxed);
+    let reads = std::mem::take(&mut *race_probe::READS.lock().unwrap());
+    let distinct: std::collections::HashSet<usize> = reads.iter().copied().collect();
+    assert!(!reads.is_empty(), "the readers missed");
+    assert_eq!(reads.len(), distinct.len(), "a block was read more than once: {reads:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
