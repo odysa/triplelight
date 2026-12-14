@@ -15,7 +15,7 @@ fn open_holds_the_resident_directories_in_the_memory_budget() {
     // Large enough that a limit of 8x the directories also holds the one-reader I/O headroom every open charges.
     let triples: Vec<Triple> = (0..60_000).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 97)))).collect();
     let src = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
-    crate::external_build::from_dataset_keeping(&dir.join("base"), &src, REQUIRED_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&dir.join("base"), &src, crate::ALL_ORDERS).unwrap();
     let snap = DiskSnapshot::open(dir.join("base")).unwrap();
     let headroom = snap.block_budget.0.headroom_bytes();
     assert!(headroom > 0, "an open charges the I/O headroom");
@@ -570,6 +570,7 @@ fn derived_orders_answer_like_stored_ones() {
         // minimum: the open refuses it, naming the breakdown, instead of leaving spills to fail later.
         let refused = DiskSnapshot::open_with_memory(&four, MemoryManager::new(old_fill)).err().expect("below the startup minimum");
         assert_eq!(refused.kind(), std::io::ErrorKind::OutOfMemory, "{refused}");
+        assert!(refused.to_string().contains("spill pool"), "refused for the spill reservation specifically: {refused}");
         let squeezed = std::sync::Arc::new(DiskSnapshot::open_with_memory(&four, MemoryManager::new(fill)).unwrap());
         crate::derived_order::spill_on_this_thread(Some(300), Some(scratch.clone()));
         for forced in [false, true] {
@@ -631,7 +632,7 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     // The producer sees the finished base: here it records the base's SPO row count as its "statistics".
     set_stats_producer_on_this_thread(Some(Box::new(|snap: &DiskSnapshot| Ok(format!("rows={}", snap.count(Perm::Spo, &[])?).into_bytes()))));
     let with = parent.join("with");
-    crate::external_build::from_dataset_keeping(&with, &source(), REQUIRED_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&with, &source(), crate::ALL_ORDERS).unwrap();
     assert_eq!(&fs::read(with.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
     assert!(!with.join(STAGED_MANIFEST).exists(), "the staged manifest is removed");
     // Its own manager: the process budget is shared with every test running beside this one.
@@ -666,7 +667,7 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     // than limit/8 of a budget those fit in: 128 KiB of statistics against 512 KiB (cap 64 KiB).
     set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Ok(vec![7u8; 128 << 10]))));
     let big = parent.join("big");
-    crate::external_build::from_dataset_keeping(&big, &source(), REQUIRED_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&big, &source(), crate::ALL_ORDERS).unwrap();
     let small = crate::memory_manager::MemoryManager::new(512 << 10);
     assert!(stats_cap(small.limit()) < 128 << 10);
     let capped = DiskSnapshot::open_with_memory(&big, std::sync::Arc::clone(&small)).unwrap();
@@ -682,14 +683,14 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     // A failing producer: the base is published without statistics.
     set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Err(io::Error::other("no statistics")))));
     let without = parent.join("without");
-    crate::external_build::from_dataset_keeping(&without, &source(), REQUIRED_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&without, &source(), crate::ALL_ORDERS).unwrap();
     assert_eq!(&fs::read(without.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
     assert!(!without.join(STATS_FILE).exists() && !without.join(STAGED_MANIFEST).exists());
     assert_eq!(DiskSnapshot::open(&without).unwrap().persisted_stats().map(|s| s.payload().to_vec()), None);
     // No producer: the manifest is RDFSNAP6 exactly as before.
     set_stats_producer_on_this_thread(None);
     let plain = parent.join("plain");
-    crate::external_build::from_dataset_keeping(&plain, &source(), REQUIRED_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&plain, &source(), crate::ALL_ORDERS).unwrap();
     assert_eq!(&fs::read(plain.join("MANIFEST")).unwrap()[..8], b"RDFSNAP6");
     assert_eq!(DiskSnapshot::open(&plain).unwrap().persisted_stats().map(|s| s.payload().to_vec()), None);
     fs::remove_dir_all(&parent).unwrap();
@@ -1518,7 +1519,7 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
     for name in ["old", "new"] {
         let triples: Vec<Triple> = (0..4000).map(|i| Triple::new(iri(&format!("s{i}")), iri(&format!("p{}", i % 5)), Literal::new_simple_literal(format!("{name} {i} {}", "y".repeat(40))))).collect();
         let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
-        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, crate::ALL_ORDERS).unwrap();
     }
     // Stored orders only: a derived order sorts in the resident pool, which recalls from the caches by design.
     let touch = |snap: &DiskSnapshot, resolve: bool, step: &mut dyn FnMut()| for (slot, &perm) in Perm::ALL.iter().enumerate() {
