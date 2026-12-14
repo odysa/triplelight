@@ -626,7 +626,7 @@ impl DiskSnapshot {
         self.resident = Some(self.memory.hold_resident(held));
         // After the directories: a base that derives an order reserves its spill buffers.
         let derives = self.indexes.iter().any(Option::is_none) || [Perm::Sop, Perm::Ops].into_iter().any(super::derived_order::derive_by_setting);
-        if derives { self.spill_pool = super::derived_order::SpillPool::new(&self.memory) }
+        if derives { self.spill_pool = super::derived_order::SpillPool::new(&self.memory)? }
         if self.resident_over_threshold() {
             eprintln!(
                 "warning: resident bytes of all open stores ({}; this store's directories: index {index}, dictionary \
@@ -637,6 +637,9 @@ impl DiskSnapshot {
         }
         Ok(self)
     }
+    /// The spill minimum this base reserved at open (its derived-order spill pool, `Pool::Operator`), outside what
+    /// `free()` offers: the guaranteed working space a spilling sort draws on first. 0 for a base that derives nothing.
+    pub fn spill_min_reserved(&self) -> usize { self.spill_pool.bytes() }
     /// Whether the resident bytes held in this base's memory budget, by every store sharing it, exceed limit/8 (the
     /// two-level directory threshold of the L2 design), for gate runs to record.
     pub fn resident_over_threshold(&self) -> bool {

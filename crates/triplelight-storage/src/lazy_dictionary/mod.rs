@@ -831,14 +831,24 @@ impl LazyIndex {
         Ok((bytes, hold))
     }
     /// An upper bound on the heap a verified block's decoded rows take (`block_heap_bytes`), from its framing alone,
-    /// known before decoding: the row vector at the capacity pushing `count` rows can reach, and twice each term's
-    /// text (a parsed term's strings are at most its text, and a string built by pushing reaches at most twice its
-    /// length). A miss holds this much for the rows before it decodes them.
+    /// known before decoding:
+    /// - the row vector at the capacity pushing `count` rows can reach (a power of two, at least 4);
+    /// - twice each term's text: a parsed term's strings hold at most its text, and a string built by pushing
+    ///   reaches at most twice its length;
+    /// - 32 bytes per term for the smallest allocations (a pushed string starts at 8 bytes, a term has at most two);
+    /// - with RDF 1.2, one `Triple` box per nesting level, and a level takes at least 8 bytes of text (`<<( `…`)>>`).
+    ///
+    /// A miss holds this much for the rows before it decodes them.
     fn rows_bound(&self, bytes: &[u8]) -> io::Result<usize> {
         let (entries, lean) = self.format.entries(bytes)?;
         let (count, text) = term_block_codec::text_len(&entries, lean)?;
         let arc_header = 2 * std::mem::size_of::<usize>() + std::mem::size_of::<Vec<(TermId, Term)>>();
-        Ok(arc_header + count.next_power_of_two() * std::mem::size_of::<(TermId, Term)>() + 2 * text)
+        let rows = count.next_power_of_two().max(4) * std::mem::size_of::<(TermId, Term)>();
+        #[cfg(feature = "rdf-12")]
+        let boxes = (text / 8) * std::mem::size_of::<triplelight_rdf::Triple>();
+        #[cfg(not(feature = "rdf-12"))]
+        let boxes = 0;
+        Ok(arc_header + rows + 2 * text + 32 * count + boxes)
     }
     /// The widest block on disk, and the most a compressed one can unpack to (`MAX_BLOCK` bound aside, the writer's
     /// own limit): for the I/O headroom slot. Raw blocks unpack to themselves.

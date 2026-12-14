@@ -612,10 +612,16 @@ const POOL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 /// Buffers in a base's spill pool: one spill at a time per scan, a few scans at once.
 pub(super) const SPILL_POOL_SLOTS: usize = 4;
 impl SpillPool {
-    pub(super) fn new(memory: &Arc<MemoryManager>) -> Arc<Self> {
-        let hold = memory.reserve(Pool::Operator, SPILL_POOL_SLOTS * SPILL_SORT_FLOOR).ok();
-        let free = if hold.is_some() { SPILL_POOL_SLOTS } else { 0 };
-        Arc::new(SpillPool { _hold: hold, free: std::sync::Mutex::new(free), returned: Default::default() })
+    /// The pool a base that derives an order reserves at open: its spilling sorts' guaranteed minimum (a spill can
+    /// always make progress). Refused, with the budget's breakdown, when the limit cannot hold it beside what the
+    /// open already charged; the open then fails rather than leave spills to fail later.
+    pub(super) fn new(memory: &Arc<MemoryManager>) -> std::io::Result<Arc<Self>> {
+        let bytes = SPILL_POOL_SLOTS * SPILL_SORT_FLOOR;
+        let hold = memory.reserve(Pool::Operator, bytes).map_err(|need| std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!(
+            "the derived-order spill pool ({SPILL_POOL_SLOTS} x {SPILL_SORT_FLOOR} bytes) does not fit the memory budget of {} bytes beside \
+             resident {}, pipeline {} (I/O headroom) and operator {} ({need:?}): open refused",
+            memory.limit(), memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator))))?;
+        Ok(Arc::new(SpillPool { _hold: Some(hold), free: std::sync::Mutex::new(SPILL_POOL_SLOTS), returned: Default::default() }))
     }
     /// A pool with no buffers, for a base that derives no order.
     pub(super) fn empty() -> Arc<Self> { Arc::new(SpillPool { _hold: None, free: std::sync::Mutex::new(0), returned: Default::default() }) }
@@ -669,9 +675,12 @@ fn sorter_budget(memory: &Arc<MemoryManager>, pool: &Arc<SpillPool>) -> Result<(
     pool.take_waiting().map(|buffer| (SPILL_SORT_FLOOR, SorterBytes::Pooled(buffer))).ok_or_else(|| {
         paths::add(paths::POOL_EXHAUSTED);
         std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!(
-            "derived order: the memory budget and the spill pool are exhausted (limit {}, total {}, resident {}, pipeline {}, operator {}, cache {}, evicted-then-refused {:?})",
-            memory.limit(), memory.total(), memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator),
-            memory.used(Pool::Cache), memory.evicted_then_refused()))
+            "derived order: the memory budget and the spill pool are exhausted (sorter minimum {SPILL_SORT_FLOOR}; pool {} bytes, {} of \
+             {SPILL_POOL_SLOTS} slots on loan after {:?}; limit {}, total {}, resident {}, pipeline {}, operator {}, cache {}, \
+             evicted-then-refused {:?})",
+            pool.bytes(), SPILL_POOL_SLOTS - *pool.free.lock().unwrap(), POOL_WAIT, memory.limit(), memory.total(),
+            memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator), memory.used(Pool::Cache),
+            memory.evicted_then_refused()))
     })
 }
 /// The smallest group that may spill: below this, sorting in memory is cheap whatever the budget.

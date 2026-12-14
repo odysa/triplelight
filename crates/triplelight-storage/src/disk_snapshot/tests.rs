@@ -560,9 +560,16 @@ fn derived_orders_answer_like_stored_ones() {
         use crate::memory_manager::{MemoryManager, Pool};
         let probe = MemoryManager::new(1 << 30);
         let opened = DiskSnapshot::open_with_memory(&four, std::sync::Arc::clone(&probe)).unwrap();
-        let fill = probe.used(Pool::Resident) + probe.used(Pool::Operator);
-        assert!(probe.used(Pool::Operator) > 0, "a four-order base reserves its spill pool at open");
+        // The documented startup minimum, as the open itself charges it: directories, the I/O headroom and the spill
+        // pool (nothing is cached at open).
+        let fill = probe.total() - probe.used(Pool::Cache);
+        assert!(opened.spill_min_reserved() > 0 && probe.used(Pool::Operator) == opened.spill_min_reserved(), "a four-order base reserves its spill pool at open");
+        let old_fill = probe.used(Pool::Resident) + probe.used(Pool::Operator);
         drop(opened);
+        // The budget the fixture used before the headroom (directories and pool only) no longer holds the startup
+        // minimum: the open refuses it, naming the breakdown, instead of leaving spills to fail later.
+        let refused = DiskSnapshot::open_with_memory(&four, MemoryManager::new(old_fill)).err().expect("below the startup minimum");
+        assert_eq!(refused.kind(), std::io::ErrorKind::OutOfMemory, "{refused}");
         let squeezed = std::sync::Arc::new(DiskSnapshot::open_with_memory(&four, MemoryManager::new(fill)).unwrap());
         crate::derived_order::spill_on_this_thread(Some(300), Some(scratch.clone()));
         for forced in [false, true] {
