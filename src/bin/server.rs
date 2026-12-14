@@ -414,11 +414,13 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
         let [index_read, dict_read] = triplelight::storage::disk_index::take_read_share();
         let spilled = triplelight::exec::phase::take_spilled();
         let [with_ids_us, with_ids_ids, with_ids_blocks] = triplelight::storage::disk_index::take_with_ids_trace();
+        let [miss_reads, miss_bytes, hit_blocks, repeat_reads, repeat_bytes, walked_reads, terms_requested, dup_ids, floor_terms, floor_bytes] =
+            triplelight::storage::disk_index::take_dict_floor();
         let exec_us = exec_done.get().map_or(0, |e| (e - t0).as_micros());
         let output_us = exec_done.get().map_or(0, |e| (end - e).as_micros());
         let (rows, cols) = shape.get();
         let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-        eprintln!("phase_trace total_us={} parse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} index_read_us={index_read} dict_read_us={dict_read} with_ids_us={with_ids_us} with_ids_ids={with_ids_ids} with_ids_blocks={with_ids_blocks} filter_us={filter} extend_us={extend} join_us={join} spill_bytes={spilled} exec_us={exec_us} output_us={output_us} rows={rows} cols={cols} range_pushdown={ranges} query={head:?}", (end - t0).as_micros());
+        eprintln!("phase_trace total_us={} parse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} index_read_us={index_read} dict_read_us={dict_read} with_ids_us={with_ids_us} with_ids_ids={with_ids_ids} with_ids_blocks={with_ids_blocks} dict_miss_reads={miss_reads} dict_miss_bytes={miss_bytes} dict_hit_blocks={hit_blocks} dict_repeat_reads={repeat_reads} dict_repeat_bytes={repeat_bytes} dict_walked_reads={walked_reads} dict_terms_requested={terms_requested} dict_dup_ids={dup_ids} dict_floor_terms={floor_terms} dict_floor_bytes={floor_bytes} filter_us={filter} extend_us={extend} join_us={join} spill_bytes={spilled} exec_us={exec_us} output_us={output_us} rows={rows} cols={cols} range_pushdown={ranges} query={head:?}", (end - t0).as_micros());
     }
     if let Some(t) = derived {
         let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();

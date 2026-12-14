@@ -126,6 +126,57 @@ pub fn take_with_ids_trace() -> [u64; 3] {
     let [ns, ids, blocks] = WITH_IDS.each_ref().map(|c| c.swap(0, Ordering::Relaxed));
     [ns / 1000, ids, blocks]
 }
+/// Dictionary work against its one-pass floor, per query (phase trace only; `take_dict_floor` resets it). The floor is
+/// the bytes of the distinct terms output, each counted once per query; the work is the encoded bytes of every
+/// dictionary block read on a cache miss. A block read again in the same query (its key already seen) is a repeat:
+/// the waste a cross-chunk or within-batch reuse would remove.
+pub(crate) mod dict_floor {
+    use std::collections::{HashMap, HashSet};
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    /// [miss reads, miss bytes, hit accesses, repeat reads, repeat bytes, walked (refused) reads, terms requested,
+    /// duplicate IDs inside one batch, distinct terms output, floor bytes]
+    static C: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
+    static SEEN_BLOCKS: Mutex<Option<HashMap<(usize, usize), u32>>> = Mutex::new(None);
+    static SEEN_TERMS: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
+    pub(crate) fn on() -> bool { super::read_share_enabled() }
+    /// A block of file `file` (any stable per-index key), index `block`, read from disk with `bytes` encoded bytes;
+    /// `walked` when the cache refused it and it was walked in place.
+    pub(crate) fn miss(file: usize, block: usize, bytes: usize, walked: bool) {
+        if !on() { return }
+        C[0].fetch_add(1, Relaxed);
+        C[1].fetch_add(bytes as u64, Relaxed);
+        if walked { C[5].fetch_add(1, Relaxed); }
+        let mut seen = SEEN_BLOCKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let n = seen.get_or_insert_with(HashMap::new).entry((file, block)).or_insert(0);
+        *n += 1;
+        if *n > 1 { C[3].fetch_add(1, Relaxed); C[4].fetch_add(bytes as u64, Relaxed); }
+    }
+    pub(crate) fn hit() { if on() { C[2].fetch_add(1, Relaxed); } }
+    /// One batch of `requested` IDs, `duplicates` of them repeats of the ID before them in sorted order.
+    pub(crate) fn batch(requested: usize, duplicates: usize) {
+        if !on() { return }
+        C[6].fetch_add(requested as u64, Relaxed);
+        C[7].fetch_add(duplicates as u64, Relaxed);
+    }
+    /// A term handed to output: counted toward the floor the first time this query sees its ID.
+    pub(crate) fn term(id: u64, term: triplelight_rdf::TermRef<'_>) {
+        if !on() { return }
+        let mut seen = SEEN_TERMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if seen.get_or_insert_with(HashSet::new).insert(id) {
+            C[8].fetch_add(1, Relaxed);
+            C[9].fetch_add(term.to_string().len() as u64, Relaxed);
+        }
+    }
+    /// The counters since the last call, then reset (with the per-query block and term sets).
+    pub fn take() -> [u64; 10] {
+        *SEEN_BLOCKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *SEEN_TERMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        C.each_ref().map(|c| c.swap(0, Relaxed))
+    }
+}
+/// `dict_floor::take` for the server's phase trace.
+pub fn take_dict_floor() -> [u64; 10] { dict_floor::take() }
 /// Decoded index-block bytes cached now, per trace slot (index files only), over every open base: a level, not a
 /// count, for the block-cache trace.
 static RESIDENT: [AtomicU64; TRACE_SLOTS] = [const { AtomicU64::new(0) }; TRACE_SLOTS];

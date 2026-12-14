@@ -1163,6 +1163,9 @@ impl LazyIndex {
         // by (block, ID) for the walks below.
         let mut sorted: Vec<(TermId, usize)> = ids.iter().copied().zip(0..).collect();
         if !sorted.windows(2).all(|w| w[0].0 .0 <= w[1].0 .0) { sorted.sort_unstable_by_key(|r| r.0 .0) }
+        if super::disk_index::dict_floor::on() {
+            super::disk_index::dict_floor::batch(ids.len(), sorted.windows(2).filter(|w| w[0].0 == w[1].0).count());
+        }
         let mut requests = Vec::with_capacity(ids.len());
         let (mut block, mut last) = (usize::MAX, 0u64);
         for (id, position) in sorted {
@@ -1193,11 +1196,19 @@ impl LazyIndex {
                             .filter(|(candidate, _)| *candidate == id)
                             .ok_or_else(|| bad("unknown term ID"))?
                             .1;
+                        if super::disk_index::dict_floor::on() { super::disk_index::dict_floor::term(id.0, term.as_ref()) }
                         f(position, term.as_ref());
                     }
                 }
                 Err(bytes) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
-                    if self.fast() { self.walk_sealed(block_id, &bytes, &requests[start..end], f) }
+                    if super::disk_index::dict_floor::on() {
+                        let mut traced = |position: usize, term: triplelight_rdf::TermRef<'_>| {
+                            super::disk_index::dict_floor::term(ids[position].0, term);
+                            f(position, term)
+                        };
+                        if self.fast() { self.walk_sealed(block_id, &bytes, &requests[start..end], &mut traced) }
+                        else { self.walk_block(block_id, &bytes, &requests[start..end], &mut traced) }
+                    } else if self.fast() { self.walk_sealed(block_id, &bytes, &requests[start..end], f) }
                     else { self.walk_block(block_id, &bytes, &requests[start..end], f) }
                 })?,
             }
@@ -1215,10 +1226,12 @@ impl LazyIndex {
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
         if let Some(value) = lock()?.get(key) {
             super::disk_index::trace_dictionary(SLOT, 0, 1);
+            super::disk_index::dict_floor::hit();
             return Ok(Ok(value));
         }
         super::disk_index::trace_dictionary(SLOT, 1, 1);
         let bytes = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_verified(index, Some(SLOT)))?;
+        let file_key = self as *const Self as usize;
         // The charge `rows_of` computes, known before decoding: the bytes, an 8-byte ID key and 128 bytes per entry.
         let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
         let size = bytes.len().saturating_add(count * (8 + 128));
@@ -1230,6 +1243,7 @@ impl LazyIndex {
             let budget = self.cache.budget(cache.used);
             cache.admits(key, size, budget)
         };
+        super::disk_index::dict_floor::miss(file_key, index, bytes.len(), !admitted);
         if !admitted {
             return Ok(Err(bytes));
         }
