@@ -89,7 +89,9 @@ pub struct RefinedTcpStream {
 }
 
 impl RefinedTcpStream {
-    pub(crate) fn abort_handle(&self) -> Stream { self.stream.clone() }
+    pub(crate) fn abort_handle(&self) -> Stream {
+        self.stream.clone()
+    }
 
     pub(crate) fn new<S>(stream: S) -> (RefinedTcpStream, RefinedTcpStream)
     where
