@@ -1191,22 +1191,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let bound = |&(_, _, k, j): &(Perm, [TermId; 3], usize, usize)| plans[j].1[..k].iter().filter(|s| matches!(s, Slot::Var(_))).count();
         its.sort_by_key(|it| (std::cmp::Reverse(bound(it)), std::cmp::Reverse(it.2), it.3));
         let mut x = TermId(1);
-        let (mut seeks, mut emitted) = (0u64, 0u64);
         'outer: loop {
             let (mut agreed, mut i) = (0, 0);
             while agreed < its.len() {
                 let (perm, prefix, k, j) = &its[i];
-                seeks += 1;
                 let Some(y) = seek(*j, *perm, &prefix[..*k], x) else { break 'outer };
                 if y == x { agreed += 1 } else { x = y; agreed = 1 }
                 i = (i + 1) % its.len();
             }
             emit(x);
-            emitted += 1;
             if x.0 == u64::MAX { break }
             x = TermId(x.0 + 1);
         }
-        if crate::phase::leapfrog_trace_enabled() { crate::phase::leapfrog_add(seeks, emitted, its.len() as u64) }
     }
 
     fn lf_depth(&self, plans: &[(Perm, [Slot; 3])], order: &[usize], d: usize, row: &mut Vec<TermId>, out: &mut Vec<TermId>, pr: &Probes<'a>) {
