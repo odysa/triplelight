@@ -169,9 +169,11 @@ a moment two bases may together hold up to twice the target. The hard bound is t
 is charged to it, and a cache gives blocks back when a reservation needs them. Opening a base charges a fixed
 startup minimum before any cache: its directories, the I/O headroom (one index slot and one dictionary slot per reading
 thread, shared by the bases on one budget) and, for a base that derives an order, its spill pool of 1 MiB per reading
-thread. The reading threads are the server's query workers, request threads, response writer and spill reader (one for
-an embedder that sets none). A budget that cannot hold directories + headroom + spill pool refuses the open with the
-breakdown. A six-order base has 9 shares (15 with the six quad orders); a four-order base has 7 (11 with four quad orders),
+thread. The reading threads are the server's query workers, request threads, response writer and spill reader; for an
+embedder that sets none (or sets fewer), the Rayon pool's workers plus the calling thread. That is the supported
+envelope: the reservations cover the threads of the Rayon pool that runs reads and one calling thread, so several
+external threads each running their own reads must be counted with `set_reading_threads`. A budget that cannot hold
+directories + headroom + spill pool refuses the open with the breakdown. A six-order base has 9 shares (15 with the six quad orders); a four-order base has 7 (11 with four quad orders),
 so each of its indexes gets a larger part of the same target. Memory is
 allocated as blocks are cached. At least one block per cache shard, allocator overhead and metadata fall outside the
 target.
