@@ -361,7 +361,7 @@ impl Paged {
     /// file, then memoized. `f` must not reach another paged directory's leaves (the memo is borrowed meanwhile).
     fn with_leaf<R>(&self, l: usize, f: impl FnOnce(&Leaf) -> R) -> io::Result<R> {
         let mut f = Some(f);
-        let hit = LEAF_MEMO.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == l).map(|e| (f.take().unwrap())(&*e.2)));
+        let hit = LEAF_MEMO.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == l).map(|e| (f.take().unwrap())(&e.2)));
         if let Some(out) = hit { return Ok(out) }
         let leaf = self.leaf_shared(l)?;
         LEAF_MEMO.with(|m| {
@@ -369,7 +369,7 @@ impl Paged {
             let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); LEAF_MEMO_SLOTS - 1 });
             m[slot] = Some((self.instance, l, Arc::clone(&leaf)));
         });
-        Ok((f.take().unwrap())(&*leaf))
+        Ok((f.take().unwrap())(&leaf))
     }
     /// Leaf `l` from the cache, or read on a miss (outside the lock; concurrent misses may each read it, the first
     /// insert wins).
