@@ -450,9 +450,9 @@ mod tagged_tests {
         assert_eq!(unpacked_len(&ok).unwrap(), Some(300));
         assert_eq!(untag(&ok).unwrap().as_ref(), body.as_slice());
         // No Frame_Content_Size (window descriptor only): no bound, so refused before decoding.
-        let unsized = frame(&[0b0000_0000, 0], &raw_last(&body));
-        assert!(unpacked_len(&unsized).is_err());
-        assert!(untag(&unsized).is_err());
+        let undeclared = frame(&[0b0000_0000, 0], &raw_last(&body));
+        assert!(unpacked_len(&undeclared).is_err());
+        assert!(untag(&undeclared).is_err());
         // Declares more than the largest lean block (4-byte size): refused from the header alone.
         let mut huge = vec![0b1010_0000];
         huge.extend_from_slice(&((MAX_BLOCK + 1) as u32).to_le_bytes());
