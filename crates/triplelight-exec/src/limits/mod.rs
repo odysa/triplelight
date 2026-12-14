@@ -63,6 +63,8 @@ pub(crate) struct Interrupted(pub(crate) QueryErrorKind);
 pub struct MemoryBudget {
     limit: u64,
     used: std::sync::atomic::AtomicU64,
+    /// The largest `used` ever reached (`peak`): what tests check against the limit.
+    peak: std::sync::atomic::AtomicU64,
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
     /// The process-wide claim (`in_process`): grown and shrunk with `used`.
@@ -75,7 +77,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, process: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), peak: Default::default(), scratch_dir: None, spill_rows: None, process: None }
     }
     /// A budget of `limit_bytes` that also charges every byte to `memory`'s `Pool::Operator` (L3): a charge fits only if
     /// this query's limit and the process budget (after the caches give back what they can) both have room.
@@ -110,6 +112,9 @@ impl MemoryBudget {
     }
     pub fn limit(&self) -> u64 { self.limit }
     pub fn used(&self) -> u64 { self.used.load(std::sync::atomic::Ordering::Relaxed) }
+    /// The most bytes ever held at once against this budget. Never above `limit`; for tests and measurements.
+    #[doc(hidden)]
+    pub fn peak(&self) -> u64 { self.peak.load(std::sync::atomic::Ordering::Relaxed) }
     /// What a charge can still take: this query's room, and with `in_process` no more than the process budget has free.
     pub fn available(&self) -> u64 {
         let own = self.limit.saturating_sub(self.used());
@@ -132,9 +137,12 @@ impl MemoryBudget {
             if next > self.limit { return Err(OverBudget { requested: bytes, available: self.limit.saturating_sub(cur) }) }
             match self.used.compare_exchange_weak(cur, next, Relaxed, Relaxed) { Ok(_) => break, Err(c) => cur = c }
         }
-        let Some(process) = &self.process else { return Ok(()) };
+        let Some(process) = &self.process else {
+            self.peak.fetch_max(cur.saturating_add(bytes), Relaxed);
+            return Ok(());
+        };
         let grown = process.lock().unwrap_or_else(|e| e.into_inner()).try_grow(bytes as usize);
-        grown.map_err(|need| {
+        grown.map(|()| { self.peak.fetch_max(cur.saturating_add(bytes), Relaxed); }).map_err(|need| {
             self.used.fetch_sub(bytes, Relaxed);
             OverBudget { requested: bytes, available: need.available as u64 }
         })

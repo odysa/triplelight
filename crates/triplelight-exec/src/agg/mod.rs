@@ -167,7 +167,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             crate::RowOrder::Sliced => (false, false),
             crate::RowOrder::OrderedBy(keys) => (keys.contains(&key_col), true),
         };
-        let run = |order_free: bool| -> Option<Vec<(TermId, i64)>> {
+        // Each run returns its groups with the reservation that charges them, so the table stays charged until the
+        // answer is built from it, and a redone fold releases the first run's table before the second run starts.
+        let run = |order_free: bool| {
             let mut positions: FastMap<TermId, usize> = FastMap::default();
             let mut groups: Vec<(TermId, i64)> = Vec::new();
             let mut held = self.reserve(0);
@@ -185,13 +187,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     groups[index].1 += i64::from(value_col.is_none_or(|c| row[c] != UNBOUND));
                 }
             });
-            folded.then_some(groups)
+            folded.then_some((groups, held))
         };
-        let mut groups = run(order_free)?;
+        let (mut groups, mut held) = run(order_free)?;
         let total_keys = |g: &[(TermId, i64)]| g.iter().all(|&(k, _)| k == UNBOUND
             || matches!(crate::model::id_tag::of(k), crate::model::id_tag::IRI | crate::model::id_tag::BLANK_NODE));
         let redone = order_free && needs_total_keys && !total_keys(&groups);
-        if redone { groups = run(false)? }
+        if redone {
+            drop(held);
+            drop(groups);
+            (groups, held) = run(false)?;
+        }
         // `/explain` shows the fold and whether it ran order-free, kept order, or was redone keeping order (the cost of
         // a literal-key GROUP BY under ORDER BY: two joins instead of one).
         if crate::plan_trace::enabled() {
@@ -209,6 +215,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             for &c in &alias_cols { out[c] = out[out_col] }
             grouped.push(&out);
         }
+        drop(held);
         Some(grouped)
     }
 
