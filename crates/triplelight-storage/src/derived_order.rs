@@ -714,7 +714,7 @@ fn sorter_budget(memory: &Arc<MemoryManager>, pool: &Arc<SpillPool>) -> Result<(
              {} slots on loan after {:?}; limit {}, total {}, resident {}, pipeline {}, operator {}, cache {}, \
              evicted-then-refused {:?})",
             std::thread::current().name().unwrap_or("unnamed"), crate::reading_threads(),
-            pool.bytes(), pool.slots - *pool.free.lock().unwrap(), pool.slots, POOL_WAIT, memory.limit(), memory.total(),
+            pool.bytes(), pool.slots - *pool.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner), pool.slots, POOL_WAIT, memory.limit(), memory.total(),
             memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator), memory.used(Pool::Cache),
             memory.evicted_then_refused()))
     })
