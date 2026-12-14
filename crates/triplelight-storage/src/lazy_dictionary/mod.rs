@@ -1233,7 +1233,11 @@ impl LazyIndex {
         let bytes = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_verified(index, Some(SLOT)))?;
         let file_key = self as *const Self as usize;
         // The charge `rows_of` computes, known before decoding: the bytes, an 8-byte ID key and 128 bytes per entry.
-        let count = term_block_codec::count(&self.format.entries(&bytes)?.0)?;
+        let entries = self.format.entries(&bytes)?.0;
+        let count = term_block_codec::count(&entries)?;
+        // Counted as soon as it is read, before the admission decision (which may still find the block cached).
+        super::disk_index::dict_floor::miss(file_key, index, bytes.len(), entries.len());
+        drop(entries);
         let size = bytes.len().saturating_add(count * (8 + 128));
         let admitted = {
             let mut cache = lock()?;
@@ -1243,8 +1247,8 @@ impl LazyIndex {
             let budget = self.cache.budget(cache.used);
             cache.admits(key, size, budget)
         };
-        super::disk_index::dict_floor::miss(file_key, index, bytes.len(), !admitted);
         if !admitted {
+            super::disk_index::dict_floor::walked();
             return Ok(Err(bytes));
         }
         let (rows, size) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.rows_of(index, &bytes))?;

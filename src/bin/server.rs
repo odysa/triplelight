@@ -241,6 +241,8 @@ struct JsonBody<'a, S: triplelight::storage::Snapshot> {
     snap: &'a S,
     buf: Vec<u8>,
     pos: usize,
+    /// With `TRIPLELIGHT_TRACE_DICT`: the request ID, taken when the body completes to print the dictionary trace.
+    dict_trace: Option<String>,
 }
 
 impl<S: triplelight::storage::Snapshot> Read for JsonBody<'_, S> {
@@ -248,7 +250,12 @@ impl<S: triplelight::storage::Snapshot> Read for JsonBody<'_, S> {
         while self.pos == self.buf.len() {
             match self.stream.next_piece(self.snap) {
                 Ok(Some(piece)) => { self.buf = piece.into_bytes(); self.pos = 0 }
-                Ok(None) => return Ok(0),
+                Ok(None) => {
+                    if let Some(id) = self.dict_trace.take() {
+                        eprintln!("dict_trace request_id={id} streamed=1 {}", triplelight::storage::disk_index::dict_floor::take_line());
+                    }
+                    return Ok(0)
+                }
                 Err(e) => { eprintln!("streamed answer failed after its first window: {e}"); return Err(std::io::Error::other(e)) }
             }
         }
@@ -308,6 +315,9 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
     let exec_done = std::cell::Cell::new(None::<Instant>);
     let shape = std::cell::Cell::new((0usize, 0usize));
     let derived = triplelight::storage::derived_trace::enabled().then(|| { triplelight::storage::derived_trace::take(); Instant::now() });
+    // Reset at request entry (after startup statistics and any earlier request); printed when the streamed body ends.
+    let dict_trace = triplelight::storage::disk_index::dict_floor::on();
+    if dict_trace { triplelight::storage::disk_index::dict_floor::take(); }
     // Path classes (W9): drop what came before this request, and report this request's at its end. The guard keeps
     // the requests-in-flight count exact on every exit path.
     let in_flight = std::cell::Cell::new(Some(triplelight::storage::derived_paths::enter()));
@@ -352,7 +362,7 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
                     // The stream pulls derived rows after `answer` returns: its body holds the request's guard and logs
                     // the classes when it is done.
                     let body: Box<dyn Read + 'a> = Box::new(ClassedBody {
-                        body: JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 },
+                        body: JsonBody { stream, snap, buf: first.into_bytes(), pos: 0, dict_trace: dict_trace.then(|| request_id.to_string()) },
                         in_flight: in_flight.take(),
                         head: query_head.clone(),
                     });
@@ -414,13 +424,11 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
         let [index_read, dict_read] = triplelight::storage::disk_index::take_read_share();
         let spilled = triplelight::exec::phase::take_spilled();
         let [with_ids_us, with_ids_ids, with_ids_blocks] = triplelight::storage::disk_index::take_with_ids_trace();
-        let [miss_reads, miss_bytes, hit_blocks, repeat_reads, repeat_bytes, walked_reads, terms_requested, dup_ids, floor_terms, floor_bytes] =
-            triplelight::storage::disk_index::take_dict_floor();
         let exec_us = exec_done.get().map_or(0, |e| (e - t0).as_micros());
         let output_us = exec_done.get().map_or(0, |e| (end - e).as_micros());
         let (rows, cols) = shape.get();
         let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-        eprintln!("phase_trace total_us={} parse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} index_read_us={index_read} dict_read_us={dict_read} with_ids_us={with_ids_us} with_ids_ids={with_ids_ids} with_ids_blocks={with_ids_blocks} dict_miss_reads={miss_reads} dict_miss_bytes={miss_bytes} dict_hit_blocks={hit_blocks} dict_repeat_reads={repeat_reads} dict_repeat_bytes={repeat_bytes} dict_walked_reads={walked_reads} dict_terms_requested={terms_requested} dict_dup_ids={dup_ids} dict_floor_terms={floor_terms} dict_floor_bytes={floor_bytes} filter_us={filter} extend_us={extend} join_us={join} spill_bytes={spilled} exec_us={exec_us} output_us={output_us} rows={rows} cols={cols} range_pushdown={ranges} query={head:?}", (end - t0).as_micros());
+        eprintln!("phase_trace total_us={} parse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} index_read_us={index_read} dict_read_us={dict_read} with_ids_us={with_ids_us} with_ids_ids={with_ids_ids} with_ids_blocks={with_ids_blocks} filter_us={filter} extend_us={extend} join_us={join} spill_bytes={spilled} exec_us={exec_us} output_us={output_us} rows={rows} cols={cols} range_pushdown={ranges} query={head:?}", (end - t0).as_micros());
     }
     if let Some(t) = derived {
         let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
