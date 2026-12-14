@@ -797,7 +797,7 @@ fn io_totals_count_every_pread_without_tracing() {
 fn a_thread_holds_one_headroom_slot_per_class_at_a_time() {
     let memory = crate::memory_manager::MemoryManager::new(64 << 20);
     let context = crate::term_block_codec::decompressor_bytes();
-    let headroom = memory.read_headroom(2, [READ_SLOT_BYTES, 8192], context).unwrap();
+    let headroom = crate::disk_index::ReadHeadroom::reserve(&memory, 2, [READ_SLOT_BYTES, 8192], context).unwrap();
     assert_eq!(memory.total(), 2 * (READ_SLOT_BYTES + 8192 + context), "charged inside the limit at once");
     let mut index = SlotLease::take(&headroom, SlotClass::Index, 1024).unwrap();
     assert!(index.grow(READ_SLOT_BYTES - 1024).is_ok(), "the index payload covers the widest index block read and decoded");
@@ -823,7 +823,7 @@ fn a_thread_holds_one_headroom_slot_per_class_at_a_time() {
 #[test]
 fn threads_beyond_the_reserved_count_are_refused_a_slot() {
     let memory = crate::memory_manager::MemoryManager::new(64 << 20);
-    let headroom = memory.read_headroom(2, [READ_SLOT_BYTES, 8192], 0).unwrap();
+    let headroom = crate::disk_index::ReadHeadroom::reserve(&memory, 2, [READ_SLOT_BYTES, 8192], 0).unwrap();
     let (taken_tx, taken_rx) = std::sync::mpsc::channel();
     let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
     let done_rx = std::sync::Arc::new(std::sync::Mutex::new(done_rx));
