@@ -679,10 +679,17 @@ impl SpillPool {
         paths::add(paths::POOL_BUFFERS);
         Some(PooledBuffer(Arc::clone(self), held))
     }
+    /// Buffers not on loan now.
+    fn free_now(&self) -> usize { *self.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner) }
+    /// Returns one buffer and wakes a waiting spill (safe while unwinding: a poisoned lock is still updated).
+    fn give_back(&self) {
+        *self.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
+        self.returned.notify_one();
+    }
 }
 /// Tests: buffers of `o`'s spill pool not on loan now.
 #[cfg(test)]
-pub(crate) fn spill_pool_free<O: KeptOrders>(o: &O) -> usize { *o.spill_pool().free.lock().unwrap_or_else(std::sync::PoisonError::into_inner) }
+pub(crate) fn spill_pool_free<O: KeptOrders>(o: &O) -> usize { o.spill_pool().free_now() }
 /// Tests: one buffer of `o`'s spill pool, held until the guard drops; `None` once none is free.
 #[cfg(test)]
 pub(crate) fn take_spill_buffer<O: KeptOrders>(o: &O) -> Option<PooledBuffer> { o.spill_pool().take() }
@@ -693,8 +700,7 @@ impl Drop for PooledBuffer {
         // Safe while unwinding: the borrower's count and the pool's capacity are returned even if a panic poisoned
         // the pool's lock.
         self.1.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
-        *self.0.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
-        self.0.returned.notify_one();
+        self.0.give_back();
     }
 }
 /// Where a spilled group's sorter buffer is charged: its own reservation, or a buffer of the base's spill pool.
@@ -717,7 +723,7 @@ fn sorter_budget(memory: &Arc<MemoryManager>, pool: &Arc<SpillPool>) -> Result<(
              {} slots on loan after {:?}; limit {}, total {}, resident {}, pipeline {}, operator {}, cache {}, \
              evicted-then-refused {:?})",
             std::thread::current().name().unwrap_or("unnamed"), crate::reading_threads(),
-            pool.bytes(), pool.slots - *pool.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner), pool.slots, POOL_WAIT, memory.limit(), memory.total(),
+            pool.bytes(), pool.slots - pool.free_now(), pool.slots, POOL_WAIT, memory.limit(), memory.total(),
             memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator), memory.used(Pool::Cache),
             memory.evicted_then_refused()))
     })

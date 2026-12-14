@@ -706,6 +706,10 @@ trait ClockMember: Send + Sync {
     fn clock_step(&self) -> Option<u64>;
 }
 impl SharedBlockBudget {
+    /// The memory budget the caches charge.
+    fn memory(&self) -> &Arc<crate::memory_manager::MemoryManager> { &self.memory }
+    /// Counts bytes the memory manager already holds as cache in this budget's own count only.
+    fn count_claimed(&self, bytes: u64) { self.used.fetch_add(bytes, Ordering::Relaxed); }
     /// Counts decoded bytes of a two-tier cache in (positive) or out of the decoded tier (already in `charge`).
     pub(crate) fn charge_decoded(&self, bytes: i64) {
         if bytes >= 0 { self.decoded.fetch_add(bytes as u64, Ordering::Relaxed); } else { self.decoded.fetch_sub(bytes.unsigned_abs(), Ordering::Relaxed); }
@@ -936,6 +940,8 @@ enum Hit<const N: usize> {
     Encoded(Arc<Encoded<N>>, bool),
 }
 impl<const N: usize> BlockCache<N> {
+    /// The shared budget of a two-tier cache, if it is in one.
+    fn shared_budget(&self) -> Option<&Arc<SharedBlockBudget>> { self.shared.as_ref().map(|(budget, _)| budget) }
     /// The shared budget this cache draws on, in bytes, when it is in one.
     fn budget_bytes(&self) -> Option<u64> { self.shared.as_ref().map(|(budget, _)| budget.capacity) }
     /// Bytes one decoded block is charged.
@@ -965,7 +971,7 @@ impl<const N: usize> BlockCache<N> {
     fn charge_claimed(&self, bytes: u64) {
         self.bytes.fetch_add(bytes, Ordering::Relaxed);
         if cache_trace_enabled() && let Some(i) = self.trace_slot { RESIDENT[i].fetch_add(bytes, Ordering::Relaxed); }
-        if let Some((budget, _)) = &self.shared { budget.used.fetch_add(bytes, Ordering::Relaxed); }
+        if let Some((budget, _)) = &self.shared { budget.count_claimed(bytes); }
     }
     /// Counts decoded bytes of the two-tier cache in or out of the budget's D tier (already in `charge`).
     fn charge_decoded(&self, bytes: i64) {
@@ -1126,7 +1132,7 @@ impl<const N: usize> BlockCache<N> {
         // The D tier never charges past the process limit: the bytes are claimed atomically (no eviction) before the
         // rows are kept; refused, the rows are only returned and the entry stays E.
         if budget.sealed.get().is_some() {
-            if budget.memory.charge_cache(Self::BLOCK_BYTES as usize).is_err() { return Ok(()) }
+            if budget.memory().charge_cache(Self::BLOCK_BYTES as usize).is_err() { return Ok(()) }
             self.charge_claimed(Self::BLOCK_BYTES);
         } else {
             self.charge(Self::BLOCK_BYTES as i64);
@@ -1499,14 +1505,14 @@ where
         let mut hold = None;
         let mut headroom = None;
         // Under `Policy::Fixed` the caches keep to their own share, as before: no read reservation from the others'.
-        if let Some((budget, _)) = &self.cache.shared && budget.sealed.get().is_some()
-            && budget.memory.policy() != crate::memory_manager::Policy::Fixed
+        if let Some(budget) = self.cache.shared_budget() && budget.sealed.get().is_some()
+            && budget.memory().policy() != crate::memory_manager::Policy::Fixed
         {
-            match budget.memory.reserve(Pool::Pipeline, need) {
+            match budget.memory().reserve(Pool::Pipeline, need) {
                 Ok(h) => hold = Some(h),
                 Err(_) => {
                     self.cache.evict_own(need as u64);
-                    match budget.memory.reserve(Pool::Pipeline, need) {
+                    match budget.memory().reserve(Pool::Pipeline, need) {
                         Ok(h) => hold = Some(h),
                         Err(need_spill) => {
                             let h = budget.headroom.get().ok_or_else(|| io::Error::new(ErrorKind::OutOfMemory,
