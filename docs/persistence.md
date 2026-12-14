@@ -170,7 +170,10 @@ is charged to it, and a cache gives blocks back when a reservation needs them. O
 startup minimum before any cache: its directories, the I/O headroom (one index slot and one dictionary slot per reading
 thread, shared by the bases on one budget) and, for a base that derives an order, its spill pool of 1 MiB per reading
 thread. The reading threads are the server's query workers, request threads, response writer and spill reader; for an
-embedder that sets none (or sets fewer), the Rayon pool's workers plus the calling thread. That is the supported
+embedder that sets none (or sets fewer), the Rayon pool's workers plus the calling thread, which reads directly
+(a query's serial operators and its cursors run on the thread that calls into the store; only fanned-out scans run on the
+pool). The count is fixed when a base opens: a thread beyond it is refused a headroom slot or spill buffer rather than
+served from unreserved bytes. That is the supported
 envelope: the reservations cover the threads of the Rayon pool that runs reads and one calling thread, so several
 external threads each running their own reads must be counted with `set_reading_threads`. A budget that cannot hold
 directories + headroom + spill pool refuses the open with the breakdown. A six-order base has 9 shares (15 with the six quad orders); a four-order base has 7 (11 with four quad orders),

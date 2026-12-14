@@ -101,9 +101,20 @@ pub struct ReadHeadroom {
     context: usize,
     uses: AtomicUsize,
     use_bytes: AtomicUsize,
+    /// Slots of each class in use now, never more than `slots` (the count fixed at open): a thread beyond it (a read
+    /// pool grown after open) is refused a slot rather than reading past what was reserved.
+    active: [AtomicUsize; 2],
     _hold: Reservation,
 }
 impl ReadHeadroom {
+    /// The reading threads this headroom was reserved for (fixed at open).
+    pub fn slots(&self) -> usize { self.slots }
+    /// Takes one slot of `class` if fewer than `slots` are in use; `false` when every reserved slot is.
+    pub fn acquire(&self, class: usize) -> bool {
+        self.active[class].fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < self.slots).then_some(n + 1)).is_ok()
+    }
+    /// Returns a slot `acquire` took.
+    pub fn release(&self, class: usize) { self.active[class].fetch_sub(1, Ordering::AcqRel); }
     /// The bytes held for it: every thread's slots and context.
     pub fn bytes(&self) -> usize { self.slots * self.per_thread() }
     /// One thread's share: a slot per class and its decompression context.
@@ -255,7 +266,10 @@ impl MemoryManager {
         let hold = self.reserve(Pool::Pipeline, slots * per_thread)?;
         eprintln!("memory: I/O headroom {} bytes ({slots} reading threads x (index {} + dictionary {} + zstd context {context})), inside the limit of {}",
             slots * per_thread, class_bytes[0], class_bytes[1], self.limit);
-        let h = Arc::new(ReadHeadroom { slots, class_bytes, context, uses: AtomicUsize::new(0), use_bytes: AtomicUsize::new(0), _hold: hold });
+        let h = Arc::new(ReadHeadroom {
+            slots, class_bytes, context, uses: AtomicUsize::new(0), use_bytes: AtomicUsize::new(0),
+            active: [AtomicUsize::new(0), AtomicUsize::new(0)], _hold: hold,
+        });
         let mut current = self.headroom.lock().unwrap();
         *current = Arc::downgrade(&h);
         Ok(h)

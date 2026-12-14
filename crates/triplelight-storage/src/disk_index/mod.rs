@@ -858,12 +858,12 @@ thread_local! {
 /// This thread's I/O headroom slot of one class, held while a block read within it is live; the slot frees when the
 /// lease drops. Leases travel with the bytes they cover (`Held`, `BlockRef::Leased`).
 #[derive(Debug)]
-pub(crate) struct SlotLease { bytes: usize, payload: usize, busy: Arc<AtomicBool> }
+pub(crate) struct SlotLease { bytes: usize, payload: usize, busy: Arc<AtomicBool>, headroom: Arc<crate::memory_manager::ReadHeadroom>, class: usize }
 impl SlotLease {
     /// Takes this thread's slot of `class` for `bytes`, counting a headroom use. Refused if the slot is in use (a
     /// second read of the same class nested in a live one, which the pressure tests show no query path makes) or
     /// too small.
-    pub(crate) fn take(headroom: &crate::memory_manager::ReadHeadroom, class: SlotClass, bytes: usize) -> Result<Self, String> {
+    pub(crate) fn take(headroom: &Arc<crate::memory_manager::ReadHeadroom>, class: SlotClass, bytes: usize) -> Result<Self, String> {
         let payload = headroom.class_bytes(class as usize);
         if bytes > payload { return Err(format!("{bytes} bytes pass the {class:?} I/O headroom slot's {payload}")) }
         let busy = SLOT_BUSY.with(|b| Arc::clone(&b[class as usize]));
@@ -871,8 +871,15 @@ impl SlotLease {
             SLOT_REFUSALS.fetch_add(1, Ordering::Relaxed);
             return Err(format!("this thread's {class:?} I/O headroom slot is in use"));
         }
+        // Never more slots in use than the open reserved: a thread beyond that count (a read pool grown after the
+        // open) is refused, never served from bytes nobody reserved.
+        if !headroom.acquire(class as usize) {
+            busy.store(false, Ordering::Release);
+            SLOT_REFUSALS.fetch_add(1, Ordering::Relaxed);
+            return Err(format!("all {} reserved {class:?} I/O headroom slots are in use (more reading threads than the open reserved)", headroom.slots()));
+        }
         headroom.record(bytes);
-        Ok(SlotLease { bytes, payload, busy })
+        Ok(SlotLease { bytes, payload, busy, headroom: Arc::clone(headroom), class: class as usize })
     }
     /// Grows the lease within the slot's payload.
     pub(crate) fn grow(&mut self, more: usize) -> Result<(), String> {
@@ -882,7 +889,10 @@ impl SlotLease {
     }
 }
 impl Drop for SlotLease {
-    fn drop(&mut self) { self.busy.store(false, Ordering::Release) }
+    fn drop(&mut self) {
+        self.headroom.release(self.class);
+        self.busy.store(false, Ordering::Release)
+    }
 }
 /// Slot takes refused because the thread's slot of that class was in use: 0 in every query test (the guard's case).
 pub(crate) static SLOT_REFUSALS: AtomicU64 = AtomicU64::new(0);

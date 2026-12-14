@@ -816,3 +816,33 @@ fn a_thread_holds_one_headroom_slot_per_class_at_a_time() {
     drop(headroom);
     assert_eq!(memory.total(), 0, "released with the last holder");
 }
+
+/// #243: the headroom's slot count is fixed at open. With more threads reading than it reserved for (a read pool grown
+/// after the open), the extra thread is refused a slot instead of reading from bytes nobody reserved, and is served
+/// again once a slot frees.
+#[test]
+fn threads_beyond_the_reserved_count_are_refused_a_slot() {
+    let memory = crate::memory_manager::MemoryManager::new(64 << 20);
+    let headroom = memory.read_headroom(2, [READ_SLOT_BYTES, 8192], 0).unwrap();
+    let (taken_tx, taken_rx) = std::sync::mpsc::channel();
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    let done_rx = std::sync::Arc::new(std::sync::Mutex::new(done_rx));
+    let holders: Vec<_> = (0..2).map(|_| {
+        let (h, tx, rx) = (std::sync::Arc::clone(&headroom), taken_tx.clone(), std::sync::Arc::clone(&done_rx));
+        std::thread::spawn(move || {
+            let lease = SlotLease::take(&h, SlotClass::Index, 16).expect("one of the two reserved slots");
+            tx.send(()).unwrap();
+            let _ = rx.lock().unwrap().recv();
+            drop(lease);
+        })
+    }).collect();
+    taken_rx.recv().unwrap();
+    taken_rx.recv().unwrap();
+    let h = std::sync::Arc::clone(&headroom);
+    assert!(std::thread::spawn(move || SlotLease::take(&h, SlotClass::Index, 16).is_err()).join().unwrap(),
+        "a third reading thread is refused while both reserved slots are in use");
+    for _ in 0..2 { done_tx.send(()).unwrap() }
+    for t in holders { t.join().unwrap() }
+    let h = std::sync::Arc::clone(&headroom);
+    assert!(std::thread::spawn(move || SlotLease::take(&h, SlotClass::Index, 16).is_ok()).join().unwrap(), "served once a slot frees");
+}
