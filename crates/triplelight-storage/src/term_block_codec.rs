@@ -420,4 +420,69 @@ mod tagged_tests {
             assert!(decode_tagged(&bad, true).is_err());
         }
     }
+    /// A zstd frame header for the tests below: magic, then `descriptor` and its fields.
+    fn frame(descriptor: &[u8], blocks: &[u8]) -> Vec<u8> {
+        let mut f = vec![ZSTD];
+        f.extend_from_slice(&0xFD2F_B528u32.to_le_bytes());
+        f.extend_from_slice(descriptor);
+        f.extend_from_slice(blocks);
+        f
+    }
+    /// A raw, last zstd block of `bytes`.
+    fn raw_last(bytes: &[u8]) -> Vec<u8> {
+        let mut b = ((bytes.len() as u32) << 3 | 1).to_le_bytes()[..3].to_vec();
+        b.extend_from_slice(bytes);
+        b
+    }
+    /// The pre-decode bound (#243 hard cap): the output size comes from the frame header before anything is allocated,
+    /// and only a frame that declares it, within the largest lean block, is decoded; one that writes more than it
+    /// declared fails without writing past its buffer.
+    #[test]
+    fn a_zstd_frame_is_bounded_before_it_is_decoded() {
+        let body = vec![b'q'; 300];
+        // Declares its size (2-byte Frame_Content_Size, single segment): bounded and decoded.
+        let ok = frame(&[0b0110_0000, 300u16.wrapping_sub(256).to_le_bytes()[0], 300u16.wrapping_sub(256).to_le_bytes()[1]], &raw_last(&body));
+        assert_eq!(unpacked_len(&ok).unwrap(), Some(300));
+        assert_eq!(untag(&ok).unwrap().as_ref(), body.as_slice());
+        // No Frame_Content_Size (window descriptor only): no bound, so refused before decoding.
+        let unsized = frame(&[0b0000_0000, 0], &raw_last(&body));
+        assert!(unpacked_len(&unsized).is_err());
+        assert!(untag(&unsized).is_err());
+        // Declares more than the largest lean block (4-byte size): refused from the header alone.
+        let mut huge = vec![0b1010_0000];
+        huge.extend_from_slice(&((MAX_BLOCK + 1) as u32).to_le_bytes());
+        let huge = frame(&huge, &raw_last(&body));
+        assert!(unpacked_len(&huge).is_err());
+        assert!(untag(&huge).is_err());
+        // Declares 200 (1-byte Frame_Content_Size, single segment) but carries 300: zstd stops at the declared
+        // capacity and the decode fails.
+        let lying = frame(&[0b0010_0000, 200], &raw_last(&body));
+        assert_eq!(unpacked_len(&lying).unwrap(), Some(200));
+        assert!(untag(&lying).is_err());
+    }
+    /// The fixed workspace (#243 hard cap): a static context of exactly `decompressor_bytes` decodes the largest
+    /// block the format allows from a frame with the largest window the encoder may use and long-distance matching,
+    /// and reports its size as no more than that workspace afterwards. The context's size does not depend on the frame.
+    #[test]
+    fn the_static_context_decodes_the_largest_block_within_its_workspace() {
+        let mut data = Vec::with_capacity(MAX_BLOCK);
+        let mut x = 0x9e37_79b9u32;
+        while data.len() < MAX_BLOCK {
+            x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+            // Mixed: repeated phrases (long matches far apart) and noise.
+            if x % 3 == 0 { data.extend_from_slice(b"<http://example.org/a/long/repeated/prefix/") } else { data.push(x as u8) }
+        }
+        data.truncate(MAX_BLOCK);
+        let mut c = zstd::bulk::Compressor::new(3).unwrap();
+        c.set_parameter(zstd::stream::raw::CParameter::WindowLog(27)).unwrap();
+        c.set_parameter(zstd::stream::raw::CParameter::EnableLongDistanceMatching(true)).unwrap();
+        let mut block = vec![ZSTD];
+        block.extend(c.compress(&data).unwrap());
+        assert_eq!(unpacked_len(&block).unwrap(), Some(MAX_BLOCK));
+        assert_eq!(untag(&block).unwrap().as_ref(), data.as_slice());
+        let ctx = StaticDctx::new().unwrap();
+        // SAFETY: a size query on a live static context.
+        let size = unsafe { zstd::zstd_safe::zstd_sys::ZSTD_sizeof_DCtx(ctx.ctx) };
+        assert!(size <= decompressor_bytes(), "static context {size} within its workspace {}", decompressor_bytes());
+    }
 }
