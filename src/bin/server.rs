@@ -391,8 +391,6 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
         eprintln!("block_cache_resident_mb spo={} sop={} pso={} pos={} osp={} ops={} quads={}", resident[0] >> 20, resident[1] >> 20, resident[2] >> 20, resident[3] >> 20, resident[4] >> 20, resident[5] >> 20, resident[8] >> 20);
         let [same, gallop, full, kept, anchor, lookups] = triplelight::storage::disk_index::take_probe_trace();
         eprintln!("probe_trace same_block={same} gallop={gallop} full={full} rows_kept={kept} anchor={anchor} lookups={lookups}");
-        let [fresh, at, back, fwd] = triplelight::storage::disk_index::take_inblock_trace();
-        eprintln!("inblock_trace fresh={} fresh_rows={} at={} back={} back_rows={} forward={} forward_rows={}", fresh[0], fresh[1], at[0], back[0], back[1], fwd[0], fwd[1]);
         let [leaf_hits, leaf_misses, leaf_bytes] = triplelight::storage::disk_index::take_leaf_trace();
         eprintln!("directory_leaf_trace hits={leaf_hits} misses={leaf_misses} read_bytes={leaf_bytes}");
         let [room_calls, room_steps, local_evictions] = triplelight::storage::disk_index::take_room_trace();
@@ -408,10 +406,6 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
                 eprintln!("block_cache_tier {name} e_hits={} promotions={} demotions={} decoded_mb={}", ehits[i], promotions[i], demotions[i], decoded[i] >> 20);
             }
         }
-    }
-    if triplelight::exec::phase::leapfrog_trace_enabled() {
-        let [seeks, emitted, member] = triplelight::exec::phase::take_leapfrog();
-        eprintln!("leapfrog_trace seeks={seeks} emitted={emitted} member_probes={member}");
     }
     if let Some(t0) = phases {
         let end = Instant::now();
