@@ -1278,7 +1278,8 @@ fn checked_count_product(a: u64, b: u64) -> u64 {
 }
 
 /// Development-only variable order for leapfrog plans (`TRIPLELIGHT_LEAP_ORDER=1,0,2`, #236 A/B arm, Kaiming 4349003f):
-/// it overrides any given order when it names exactly the plan's variables; otherwise the usual order is used.
+/// it overrides the given order only when it is a permutation of this plan's variable indices (internal column numbers,
+/// not names); for any other plan it is ignored and the given or greedy order is used as before.
 fn dev_leap_order() -> Option<Vec<usize>> {
     static ORDER: std::sync::OnceLock<Option<Vec<usize>>> = std::sync::OnceLock::new();
     ORDER.get_or_init(|| std::env::var("TRIPLELIGHT_LEAP_ORDER").ok().and_then(|s| s.split(',').map(|v| v.trim().parse().ok()).collect())).clone()
@@ -1288,9 +1289,11 @@ fn dev_leap_order() -> Option<Vec<usize>> {
 /// when it is a permutation of the BGP's variables, otherwise greedy: connected first, then smallest constant-prefix
 /// count) and, per pattern, the permutation keyed (constants, then variables in that order) with its reordered slots.
 fn lf_plan(pats: &[[Slot; 3]], counts: &[u64], given: Option<Vec<usize>>) -> (Vec<usize>, Vec<(Perm, [Slot; 3])>) {
-    let given = dev_leap_order().or(given);
     let all: HashSet<usize> = pats.iter().flat_map(vars_of).collect();
-    let mut order: Vec<usize> = given.filter(|o| o.len() == all.len() && o.iter().copied().collect::<HashSet<_>>().len() == all.len() && o.iter().all(|v| all.contains(v))).unwrap_or_default();
+    let valid = |o: &Vec<usize>| o.len() == all.len() && o.iter().copied().collect::<HashSet<_>>().len() == all.len() && o.iter().all(|v| all.contains(v));
+    // The dev override applies only where it is a valid order for this plan; elsewhere the given order stands.
+    let given = dev_leap_order().filter(valid).or(given);
+    let mut order: Vec<usize> = given.filter(valid).unwrap_or_default();
     while order.len() < all.len() {
         let cand = all.iter().filter(|v| !order.contains(v)).min_by_key(|&&v| {
             let connected = order.is_empty() || pats.iter().any(|p| { let vs = vars_of(p); vs.contains(&v) && vs.iter().any(|x| order.contains(x)) });
