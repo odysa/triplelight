@@ -111,7 +111,7 @@ impl ReadHeadroom {
     pub fn slots(&self) -> usize { self.slots }
     /// Takes one slot of `class` if fewer than `slots` are in use; `false` when every reserved slot is.
     pub fn acquire(&self, class: usize) -> bool {
-        self.active[class].fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < self.slots).then_some(n + 1)).is_ok()
+        self.active[class].try_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < self.slots).then_some(n + 1)).is_ok()
     }
     /// Returns a slot `acquire` took.
     pub fn release(&self, class: usize) { self.active[class].fetch_sub(1, Ordering::AcqRel); }

@@ -649,7 +649,7 @@ impl SpillPool {
     fn claim_thread() -> Option<Arc<std::sync::atomic::AtomicUsize>> {
         use std::sync::atomic::Ordering;
         let held = HOLDS_SPILL_BUFFER.with(Arc::clone);
-        if held.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < SPILL_BUFFERS_PER_READER).then_some(n + 1)).is_err() {
+        if held.try_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < SPILL_BUFFERS_PER_READER).then_some(n + 1)).is_err() {
             NESTED_SPILL_LOANS.fetch_add(1, Ordering::Relaxed);
             debug_assert!(false, "a reading thread holds at most {SPILL_BUFFERS_PER_READER} spill pool buffers");
             return None;
