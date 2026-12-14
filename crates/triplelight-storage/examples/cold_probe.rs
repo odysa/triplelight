@@ -16,18 +16,30 @@ use triplelight_rdf::{NamedNode, Term};
 use triplelight_storage::disk_index::{cache_resident_bytes, cache_trace_snapshot, cold_reads, set_cache_budget_mb, take_room_trace};
 use triplelight_storage::{Dictionary, DiskSnapshot, Snapshot};
 
+// libproc exists only on macOS; elsewhere the footprint line reports "unavailable".
+#[cfg(target_os = "macos")]
 unsafe extern "C" {
     fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut u64) -> i32;
     fn proc_reset_footprint_interval(pid: i32) -> i32;
 }
 
 /// macOS (current physical footprint, its maximum since the last interval reset), from `rusage_info_v4`.
-fn footprint() -> (u64, u64) {
+#[cfg(target_os = "macos")]
+fn footprint() -> Option<(u64, u64)> {
     let mut info = [0u64; 48];
     // SAFETY: the buffer is larger than `rusage_info_v4` (flavor 4); after the 16-byte UUID its fields are u64s:
     // `ri_phys_footprint` is word 9 and `ri_interval_max_phys_footprint` word 35.
-    if unsafe { proc_pid_rusage(std::process::id() as i32, 4, info.as_mut_ptr()) } != 0 { return (0, 0) }
-    (info[9], info[35])
+    if unsafe { proc_pid_rusage(std::process::id() as i32, 4, info.as_mut_ptr()) } != 0 { return Some((0, 0)) }
+    Some((info[9], info[35]))
+}
+#[cfg(not(target_os = "macos"))]
+fn footprint() -> Option<(u64, u64)> { None }
+
+/// Starts a new footprint interval (macOS only).
+fn reset_footprint() {
+    // SAFETY: plain libproc call on this process.
+    #[cfg(target_os = "macos")]
+    unsafe { proc_reset_footprint_interval(std::process::id() as i32) };
 }
 
 fn counters() -> (u64, u64) {
@@ -102,9 +114,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let depth: usize = std::env::var("TRIPLELIGHT_PROBE_DEPTH").ok().and_then(|v| v.parse().ok()).unwrap_or(32);
     if cold { eprintln!("evicted, residency {:.4}", evict::evict(std::path::Path::new(&path))?) }
     let snapshot = DiskSnapshot::open(&path)?;
-    // SAFETY: plain libproc call on this process.
-    unsafe { proc_reset_footprint_interval(std::process::id() as i32) };
-    let at_start = footprint().0;
+    reset_footprint();
+    let at_start = footprint().map(|f| f.0);
     let before = counters();
     let start = Instant::now();
     let prefixes: Vec<[TermId; 1]> = sample.iter().map(|s| [*s]).collect();
@@ -126,8 +137,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [0, 1, 2].map(|c| end[c] - after_prefetch.1[c]),
         resident_after_prefetch, cache_resident_bytes(), room_after_prefetch, take_room_trace(),
     );
-    let (now, peak) = footprint();
-    println!("{{\"phase\":\"batched_footprint\",\"depth\":{depth},\"start_bytes\":{at_start},\"peak_bytes\":{peak},\"end_bytes\":{now}}}");
+    match (at_start, footprint()) {
+        (Some(at_start), Some((now, peak))) => println!("{{\"phase\":\"batched_footprint\",\"depth\":{depth},\"start_bytes\":{at_start},\"peak_bytes\":{peak},\"end_bytes\":{now}}}"),
+        _ => println!("{{\"phase\":\"batched_footprint\",\"depth\":{depth},\"footprint\":\"unavailable\"}}"),
+    }
     std::hint::black_box(total);
     Ok(())
 }
