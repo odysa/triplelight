@@ -149,6 +149,37 @@ fn streamed_json_keeps_the_separator_across_parallel_windows() {
 }
 
 #[test]
+fn dictionary_error_in_second_window_leaves_json_unfinished() {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap();
+    pool.install(|| {
+        // With two threads, the first window holds 4096 * 2 * 4 rows.
+        let first_window_rows = 4096 * 2 * 4;
+        let dict = ReverseDictionary {
+            terms: vec![
+                Literal::new_simple_literal("ok").into(),
+                Literal::new_simple_literal("error").into(),
+            ],
+            fail: Some(TermId(2)),
+        };
+        let mut raw = vec![TermId(1); first_window_rows + 1];
+        raw[first_window_rows] = TermId(2);
+        let ids = IdSolutions {
+            vars: variables(&["x"]),
+            ids: raw,
+            scratch: HashMap::new(),
+            rows: first_window_rows + 1,
+        };
+        let mut sink = CountingWriter { bytes: Vec::new(), writes: 0, limit: usize::MAX };
+        assert!(matches!(
+            serialize_ids_to(&ids, &dict, false, &mut sink),
+            Err(WriteIdsError::Storage(_))
+        ));
+        assert_eq!(sink.bytes.windows(5).filter(|w| *w == b"\"x\":{").count(), first_window_rows);
+        assert!(!sink.bytes.ends_with(b"]}}"));
+    });
+}
+
+#[test]
 fn dictionary_failure_discards_partial_json_and_preserves_error() {
     let dict = ReverseDictionary {
         terms: vec![Literal::new_simple_literal("first").into(), Literal::new_simple_literal("second").into()],
