@@ -98,17 +98,45 @@ impl IdSolutions {
     pub fn width(&self) -> usize { self.vars.len() }
     pub fn len(&self) -> usize { self.rows }
     pub fn is_empty(&self) -> bool { self.len() == 0 }
-    /// Decodes to owned terms (in parallel; decoding dominates large results).
+    /// Decodes to owned terms (in parallel; decoding dominates large results). Each chunk of `DECODE_CHUNK_ROWS`
+    /// rows resolves its distinct stored IDs with one batched, sorted dictionary call (one cache access per
+    /// dictionary block on disk, each term decoded once per chunk), as the JSON writer does, then builds rows in
+    /// their original order.
     pub fn decode<D: crate::storage::Dictionary + Sync + ?Sized>(self, dict: &D) -> QueryResult {
         use rayon::prelude::*;
         let w = self.width();
         let rows = if w == 0 { vec![Vec::new(); self.rows] } else {
-            self.ids.par_chunks(w).with_min_len(4096).map(|r| r.iter().map(|&id| {
-                if id == UNBOUND { None } else if let Some(t) = self.scratch.get(&id) { Some(t.clone()) } else { Some(dict.resolve(id).unwrap_or_else(|e| storage_failure(e))) }
-            }).collect()).collect()
+            let chunks: Vec<Vec<Vec<Option<Term>>>> = self.ids.par_chunks(w * DECODE_CHUNK_ROWS)
+                .map(|chunk| decode_chunk(chunk, w, &self.scratch, dict).unwrap_or_else(|e| storage_failure(e)))
+                .collect();
+            chunks.into_iter().flatten().collect()
         };
         QueryResult::Solutions { vars: self.vars, rows }
     }
+}
+
+/// Rows per batched dictionary call when decoding solutions (the JSON writer's chunk size).
+pub(crate) const DECODE_CHUNK_ROWS: usize = 4096;
+
+/// One chunk of `w`-wide rows decoded to owned terms: its distinct stored IDs (sorted, deduplicated) are resolved
+/// with one `with_terms` call; unbound stays `None` and scratch IDs come from `scratch`. A dictionary error fails the
+/// whole chunk.
+pub(crate) fn decode_chunk<D: crate::storage::Dictionary + ?Sized>(
+    chunk: &[TermId],
+    w: usize,
+    scratch: &HashMap<TermId, Term>,
+    dict: &D,
+) -> Result<Vec<Vec<Option<Term>>>, crate::storage::StorageError> {
+    let mut distinct: Vec<TermId> = chunk.iter().copied().filter(|id| *id != UNBOUND && !scratch.contains_key(id)).collect();
+    distinct.sort_unstable();
+    distinct.dedup();
+    let mut terms: Vec<Option<Term>> = vec![None; distinct.len()];
+    dict.with_terms(&distinct, &mut |i, t| terms[i] = Some(t.into_owned()))?;
+    Ok(chunk.chunks_exact(w).map(|row| row.iter().map(|&id| {
+        if id == UNBOUND { None }
+        else if let Some(t) = scratch.get(&id) { Some(t.clone()) }
+        else { Some(terms[distinct.binary_search(&id).expect("collected above")].clone().expect("with_terms answers every position")) }
+    }).collect()).collect())
 }
 
 #[derive(Debug)]
