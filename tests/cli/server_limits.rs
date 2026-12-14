@@ -1,5 +1,6 @@
 //! Client-controlled sizes on the HTTP layer are capped: the request line, header lines and their count, query and
-//! update bodies, the discard of a body the server does not read, and identity responses of unknown length. The
+//! update bodies, the discard of a body the server does not read, and identity responses of unknown length. A body
+//! that ends before its declared length is refused, not read as complete. The
 //! vendored tiny-http is outside the workspace, so its own unit tests do not run in CI; these drive it through the
 //! server instead. Runs only when the `server` feature is built.
 //!
@@ -17,8 +18,9 @@ use super::server_spawn::spawn_server;
 const MAX_REQUEST_LINE: usize = 1024 * 1024;
 const MAX_HEADER_LINE: usize = 64 * 1024;
 const MAX_HEADERS: usize = 128;
-/// `src/bin/server.rs`: the largest update body.
+/// `src/bin/server.rs`: the largest update body and the largest query body.
 const MAX_UPDATE_BYTES: u64 = 64 << 20;
+const MAX_QUERY_BYTES: usize = 16 << 20;
 
 struct Server(Child, u16, std::path::PathBuf);
 impl Drop for Server {
@@ -44,9 +46,23 @@ fn exchange(port: u16, raw: &[u8], close_send: bool) -> String {
 }
 
 fn ask(port: u16) -> String {
-    let q = "ASK { }";
+    ask_query(port, "ASK { }")
+}
+
+fn ask_query(port: u16, q: &str) -> String {
     let raw = format!("POST /sparql HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/sparql-query\r\nContent-Length: {}\r\n\r\n{q}", q.len());
     exchange(port, raw.as_bytes(), false)
+}
+
+/// Starts an HTTP/1.1 query request whose body is one chunk of `chunk_len` bytes (chunked, so no declared length
+/// refuses it early) and sends the first `body.len()` of them. With `finish` (`body` is the whole chunk), the terminator
+/// follows; without it, the sending half stays open and nothing more is written, so no late write races the answer.
+fn chunked_query(port: u16, body: &[u8], chunk_len: usize, finish: bool) -> String {
+    let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(c, "POST /sparql HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/sparql-query\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{chunk_len:x}\r\n").unwrap();
+    c.write_all(body).unwrap();
+    if finish { c.write_all(b"\r\n0\r\n\r\n").unwrap(); }
+    read_until_close(&mut c, Duration::from_secs(30)).0
 }
 
 #[test]
@@ -180,4 +196,47 @@ fn an_http_1_1_request_for_identity_coding_gets_a_chunked_answer() {
     assert!(head.contains("transfer-encoding: chunked"), "{head}");
     assert!(!head.contains("content-length"), "{head}");
     assert!(answer.contains("urn:s1") && answer.contains("urn:s2"), "{answer}");
+}
+
+#[test]
+fn a_body_cut_short_of_its_declared_length_gets_400_and_is_not_applied() {
+    let s = start("short");
+    // tiny-http reads a declared body of at most 1 KiB whole while it parses the request, so these bodies are padded
+    // with trailing whitespace past that: the cut must reach the streamed reader and the handler.
+    let pad = " ".repeat(2048);
+    // A complete update, declared 10 bytes longer than sent, then the client closes its sending half: the server must
+    // not read the bytes that did arrive as the whole body.
+    let u = format!("INSERT DATA {{ <urn:short> <urn:p> <urn:o> }}{pad}");
+    let raw = format!("POST /update HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/sparql-update\r\nContent-Length: {}\r\n\r\n{u}", u.len() + 10);
+    let answer = exchange(s.1, raw.as_bytes(), true);
+    assert!(answer.starts_with("HTTP/1.0 400") || answer.starts_with("HTTP/1.1 400"), "{answer:.80}");
+    assert!(answer.contains("ended before its declared length"), "{answer}");
+    assert!(ask_query(s.1, "ASK { <urn:short> <urn:p> <urn:o> }").contains("false"), "the cut update was not applied");
+    // A query cut short is refused the same way, not evaluated.
+    let q = format!("ASK {{ }}{pad}");
+    let raw = format!("POST /sparql HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/sparql-query\r\nContent-Length: {}\r\n\r\n{q}", q.len() + 10);
+    let answer = exchange(s.1, raw.as_bytes(), true);
+    assert!(answer.starts_with("HTTP/1.0 400") || answer.starts_with("HTTP/1.1 400"), "{answer:.80}");
+    assert!(answer.contains("ended before its declared length") && !answer.contains("true"), "{answer}");
+}
+
+#[test]
+fn the_query_limit_is_checked_before_the_text_is_decoded() {
+    let s = start("split");
+    // Exactly the limit, ending in a whole two-byte character: accepted (the query is ASK and a comment).
+    let mut body = b"ASK { } #".to_vec();
+    body.resize(MAX_QUERY_BYTES - 2, b'a');
+    body.extend_from_slice("\u{e9}".as_bytes());
+    assert_eq!(body.len(), MAX_QUERY_BYTES);
+    let answer = chunked_query(s.1, &body, body.len(), true);
+    assert!(answer.starts_with("HTTP/1.1 200") && answer.contains("true"), "{answer:.80}");
+    // A two-byte character split by the limit: the chunk declares `MAX_QUERY_BYTES + 2` bytes, and only the
+    // `MAX_QUERY_BYTES + 1` the server reads are sent, the last of them half a character. That is too large (413), not
+    // invalid text (400).
+    let mut body = b"ASK { } #".to_vec();
+    body.resize(MAX_QUERY_BYTES, b'a');
+    body.push("\u{e9}".as_bytes()[0]);
+    let answer = chunked_query(s.1, &body, MAX_QUERY_BYTES + 2, false);
+    assert!(answer.starts_with("HTTP/1.1 413"), "{answer:.80}");
+    assert!(ask(s.1).contains("true"), "the server is still up");
 }
