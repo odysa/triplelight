@@ -350,6 +350,12 @@ mod race_probe {
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     pub(super) static WATCH: AtomicUsize = AtomicUsize::new(0);
     pub(super) static READS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+    /// (thread, block) for every wait.
+    pub(super) static WAITS: Mutex<Vec<(std::thread::ThreadId, usize)>> = Mutex::new(Vec::new());
+    pub(super) fn waited(of: usize, index: usize) {
+        if WATCH.load(Relaxed) != of { return }
+        WAITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((std::thread::current().id(), index));
+    }
     pub(super) fn read(of: usize, index: usize) {
         if WATCH.load(Relaxed) != of { return }
         READS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(index);
@@ -358,7 +364,14 @@ mod race_probe {
 }
 /// A block this reader is reading and decoding (`Cache::inflight`). Dropping it, on every path (cached, walked,
 /// refused, or an error), clears the key and wakes the shard's waiters, which then find the block cached or read it
-/// themselves. A waiter holds no reservation or slot while it waits.
+/// themselves.
+///
+/// The wait cannot deadlock: the leader never blocks between setting the mark and dropping it. Its read takes a
+/// reservation that is refused rather than waited for (`MemoryManager::reserve`, "Never blocks"; eviction there
+/// takes cache shard locks only for its own short sections, and no thread holds one while it waits) or a headroom
+/// slot that is likewise refused when busy (`SlotLease::take`); a refusal walks the block in place. So a waiter that
+/// still holds an earlier block's `Held` cannot stall the leader. The wait does not check the query interrupt; it
+/// lasts at most one block read.
 struct InFlight<'a> {
     cache: &'a DictionaryCache,
     index: usize,
@@ -1139,20 +1152,26 @@ impl LazyIndex {
         let key = (SLOT, index);
         let shard = self.cache.shard(index);
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
-        // A block another reader is reading now is waited for, not read twice (two output chunks often first touch
-        // the same block together); the wait ends with it cached, or with this reader reading it after all.
+        // A block another reader is reading now is waited for once, not read twice (two output chunks often first
+        // touch the same block together). The wait ends with it cached, or, when the other reader walked it or the
+        // limit refused it, with this reader reading it too: it does not wait again, so readers of a block the cache
+        // cannot hold read it side by side, as without the wait, rather than one after another.
         let mut cache = lock()?;
+        let mut waited = false;
         loop {
             if let Some(value) = cache.get(key) {
                 super::disk_index::trace_dictionary(SLOT, 0, 1);
                 return Ok(Ok(Held::cached(value)));
             }
-            if !cache.inflight.contains(&key) { break }
+            if waited || !cache.inflight.contains(&key) { break }
+            #[cfg(test)]
+            race_probe::waited(self as *const Self as usize, index);
             cache = self.cache.wait_landed(index, cache)?;
+            waited = true;
         }
-        cache.inflight.insert(key);
+        // Mark it only if nobody else has (a reader that waited and found another leader reads unmarked).
+        let _flight = cache.inflight.insert(key).then(|| InFlight { cache: &self.cache, index, key });
         drop(cache);
-        let _flight = InFlight { cache: &self.cache, index, key };
         #[cfg(test)]
         race_probe::read(self as *const Self as usize, index);
         super::disk_index::trace_dictionary(SLOT, 1, 1);
