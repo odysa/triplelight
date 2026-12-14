@@ -131,3 +131,7 @@ The repository is public, so absolute paths into the author's machine were repla
 
 - `docs/build-profile-v1/raw/phases.txt`: be9026b169c8 -> ecdacdb6eedf
 - `docs/build-profile-v1/raw/run.txt`: 2c32655d29f9 -> 5949aab66c1d
+
+Later, the owner and group columns of the `ls -l` listing in `raw/run.txt` were replaced by `<user>` and `<group>`, since they named a local account:
+
+- `docs/build-profile-v1/raw/run.txt`: 5949aab66c1d -> 7a38c5829d7e
