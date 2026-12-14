@@ -846,3 +846,33 @@ fn threads_beyond_the_reserved_count_are_refused_a_slot() {
     let h = std::sync::Arc::clone(&headroom);
     assert!(std::thread::spawn(move || SlotLease::take(&h, SlotClass::Index, 16).is_ok()).join().unwrap(), "served once a slot frees");
 }
+
+/// Under `Policy::Fixed` an index miss takes no read reservation, and its entry was once counted after a check that
+/// another miss could pass at the same time (one block over per concurrent miss). Now the entry is claimed atomically:
+/// eight threads missing distinct blocks at a limit that holds only a few leave the process total within the limit
+/// and the caches within their share, with nothing forced, at every settled point.
+#[test]
+fn concurrent_misses_under_a_fixed_share_never_pass_the_limit() {
+    let block = BlockCache::<3>::BLOCK_BYTES as usize;
+    let dir = std::env::temp_dir().join(format!("rdf-fixed-race-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (limit, share) = (16 * block, 6 * block);
+    let memory = crate::memory_manager::MemoryManager::with_policy(limit, crate::memory_manager::Policy::Fixed, share);
+    let budget = SharedBlockBudget::in_memory(share as u64, std::sync::Arc::clone(&memory));
+    let index = std::sync::Arc::new(searchable_in_budget(&dir, "spo", 96, &budget, 0));
+    budget.seal();
+    for round in 0..20u64 {
+        let threads: Vec<_> = (0..8u64).map(|t| {
+            let index = std::sync::Arc::clone(&index);
+            std::thread::spawn(move || { for b in 0..12 { index.block_shared((round * 8 + t + b * 8) % 96).unwrap(); } })
+        }).collect();
+        for t in threads { t.join().unwrap() }
+        assert!(memory.total() <= limit, "round {round}: total {} over the limit {limit}", memory.total());
+        assert!(memory.used(crate::memory_manager::Pool::Cache) <= share, "round {round}: caches over their share");
+    }
+    assert_eq!(memory.forced_resident(), 0);
+    index.clear_cache().unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
