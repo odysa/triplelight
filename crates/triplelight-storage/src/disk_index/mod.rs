@@ -745,6 +745,9 @@ impl SharedBlockBudget {
     }
     /// Sets the cache that borrows these files' unused bytes (once; later calls are ignored).
     pub(crate) fn lend_to(&self, lender: std::sync::Weak<dyn Lender>) { let _ = self.lender.set(lender); }
+    /// The reading threads the I/O headroom was reserved for at open (0 without one), for receipts.
+    #[cfg(test)]
+    pub(crate) fn headroom_slots(&self) -> usize { self.headroom.get().map_or(0, |h| h.slots()) }
     /// The I/O headroom's bytes (0 without one), for receipts.
     #[cfg(test)]
     pub(crate) fn headroom_bytes(&self) -> usize { self.headroom.get().map_or(0, |h| h.bytes()) }

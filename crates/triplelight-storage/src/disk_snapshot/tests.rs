@@ -1582,6 +1582,9 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
         let total = memory.total();
         eprintln!("#228 resolve={resolve} above={above}: fixed charges {startup}, cache allowance {}, cache of the old base alone {whole}",
             limit - startup);
+        eprintln!("#228 resolve={resolve} above={above}: reading threads effective {}, reserved headroom slots {}, spill slots {} (old {} bytes, new {} bytes)",
+            crate::reading_threads(), new.block_budget.0.headroom_slots(), new.spill_min_reserved() / crate::derived_order::SPILL_SORT_FLOOR,
+            old.spill_min_reserved(), new.spill_min_reserved());
         eprintln!("#228 resolve={resolve} above={above}: limit {limit}, old base settled {held}, peak {peak}, final {total} (old index {}, new index {})",
             old.block_budget.0.used(), new.block_budget.0.used());
         assert!(peak <= limit && held <= limit && total <= limit, "resolve={resolve} above={above}: peak {peak}, old base {held}, final {total} of limit {limit}");
