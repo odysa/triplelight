@@ -3,6 +3,9 @@ use std::io::Result as IoResult;
 use std::sync::mpsc::channel;
 use std::sync::mpsc::{Receiver, Sender};
 
+/// Unread body bytes are discarded through a buffer of this size.
+const DISCARD_CHUNK: usize = 8 * 1024;
+
 /// A `Reader` that reads exactly the number of bytes from a sub-reader.
 ///
 /// If the limit is reached, it returns EOF. If the limit is not reached
@@ -64,12 +67,14 @@ where
     R: Read,
 {
     fn drop(&mut self) {
+        // The size is the client's declared Content-Length, so the discard buffer must not be sized from it.
+        let mut buf = [0u8; DISCARD_CHUNK];
         let mut remaining_to_read = self.size;
 
         while remaining_to_read > 0 {
-            let mut buf = vec![0; remaining_to_read];
+            let want = remaining_to_read.min(DISCARD_CHUNK);
 
-            match self.reader.read(&mut buf) {
+            match self.reader.read(&mut buf[..want]) {
                 Err(e) => {
                     self.last_read_signal.send(Err(e)).ok();
                     break;
@@ -127,5 +132,30 @@ mod tests {
         let mut string = String::new();
         org_reader.read_to_string(&mut string).unwrap();
         assert_eq!(string, " world");
+    }
+
+    /// Records the largest read it was asked for; serves `left` bytes, then EOF.
+    struct Probe {
+        left: usize,
+        largest_read: usize,
+    }
+
+    impl Read for Probe {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.largest_read = self.largest_read.max(buf.len());
+            let n = buf.len().min(self.left);
+            self.left -= n;
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn a_huge_declared_length_is_discarded_in_fixed_chunks() {
+        let mut probe = Probe { left: 100_000, largest_read: 0 };
+        {
+            let (_equal_reader, _) = EqualReader::new(&mut probe, 1 << 40);
+        }
+        assert_eq!(probe.left, 0, "the bytes that did arrive are drained");
+        assert!(probe.largest_read <= super::DISCARD_CHUNK, "read of {} bytes", probe.largest_read);
     }
 }
