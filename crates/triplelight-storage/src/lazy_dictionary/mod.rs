@@ -183,9 +183,12 @@ struct Cache {
     rng: u64,
     ghost: std::collections::HashSet<(usize, usize)>,
     ghost_order: std::collections::VecDeque<(usize, usize)>,
-    /// Blocks a reader is reading and decoding now (`InFlight`): another reader that misses on one waits for it
-    /// instead of reading it again. `clear` leaves it alone, since each key belongs to the reader that set it.
-    inflight: std::collections::HashSet<(usize, usize)>,
+    /// Blocks a reader is reading and decoding now (`InFlight`), each with its flight's token: another reader that
+    /// misses on one waits for that flight instead of reading the block again. `clear` leaves it alone, since each
+    /// key belongs to the reader that set it.
+    inflight: HashMap<(usize, usize), u64>,
+    /// The next flight token.
+    flights: u64,
 }
 /// The ghost set holds at most this many keys per resident block (and at least `GHOST_MIN`).
 const GHOST_PER_RESIDENT: usize = 2;
@@ -196,7 +199,7 @@ impl Cache {
     fn contains(&self, key: (usize, usize)) -> bool { self.entries.contains_key(&key) }
     fn new(shard: usize) -> Self {
         let seed = (0x9e37_79b9_7f4a_7c15 ^ (shard as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)) | 1;
-        Self { entries: HashMap::new(), keys: Vec::new(), used: 0, seed, rng: seed, ghost: Default::default(), ghost_order: Default::default(), inflight: Default::default() }
+        Self { entries: HashMap::new(), keys: Vec::new(), used: 0, seed, rng: seed, ghost: Default::default(), ghost_order: Default::default(), inflight: HashMap::new(), flights: 0 }
     }
     /// xorshift64*: cheap, deterministic, and good enough for sampling and admission coin flips.
     fn next(&mut self) -> u64 {
@@ -348,6 +351,8 @@ fn note_bound_shortfall(by: usize) {
 mod race_probe {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    /// Held by each test that sets `WATCH`, for its whole run: the probe is process-wide and tests run in parallel.
+    pub(super) static SERIAL: Mutex<()> = Mutex::new(());
     pub(super) static WATCH: AtomicUsize = AtomicUsize::new(0);
     pub(super) static READS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
     /// (thread, block) for every wait.
@@ -362,9 +367,11 @@ mod race_probe {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
-/// A block this reader is reading and decoding (`Cache::inflight`). Dropping it, on every path (cached, walked,
-/// refused, or an error), clears the key and wakes the shard's waiters, which then find the block cached or read it
-/// themselves.
+/// A block this reader is reading and decoding (`Cache::inflight`), under its flight's token. Dropping it, on every
+/// path (cached, walked, refused, or an error), clears its own flight and wakes the shard's waiters; those of this
+/// flight then find the block cached or read it themselves, and the rest wait on. A follower whose flight ended
+/// uncached (or whose block was evicted before it relocked) reads unmarked beside any newer leader: at most one
+/// duplicate read per follower, never a chain.
 ///
 /// The wait cannot deadlock: the leader never blocks between setting the mark and dropping it. Its read takes a
 /// reservation that is refused rather than waited for (`MemoryManager::reserve`, "Never blocks"; eviction there
@@ -376,11 +383,12 @@ struct InFlight<'a> {
     cache: &'a DictionaryCache,
     index: usize,
     key: (usize, usize),
+    token: u64,
 }
 impl Drop for InFlight<'_> {
     fn drop(&mut self) {
         let mut shard = self.cache.shard(self.index).lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        shard.inflight.remove(&self.key);
+        if shard.inflight.get(&self.key) == Some(&self.token) { shard.inflight.remove(&self.key); }
         drop(shard);
         self.cache.landed[self.index % self.cache.landed.len()].notify_all();
     }
@@ -1152,25 +1160,37 @@ impl LazyIndex {
         let key = (SLOT, index);
         let shard = self.cache.shard(index);
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
-        // A block another reader is reading now is waited for once, not read twice (two output chunks often first
-        // touch the same block together). The wait ends with it cached, or, when the other reader walked it or the
-        // limit refused it, with this reader reading it too: it does not wait again, so readers of a block the cache
-        // cannot hold read it side by side, as without the wait, rather than one after another.
+        // A block another reader is reading now is waited for, not read twice (two output chunks often first touch the
+        // same block together). The wait is for that one flight: a wake for another block of the shard waits on, and
+        // the flight's end finds the block cached or, when its reader walked it or the limit refused it, this reader
+        // reads it too, without waiting for any later flight, so readers of a block the cache cannot hold read it
+        // side by side, as without the wait, rather than one after another.
         let mut cache = lock()?;
-        let mut waited = false;
+        let mut joined = None;
         loop {
             if let Some(value) = cache.get(key) {
                 super::disk_index::trace_dictionary(SLOT, 0, 1);
                 return Ok(Ok(Held::cached(value)));
             }
-            if waited || !cache.inflight.contains(&key) { break }
-            #[cfg(test)]
-            race_probe::waited(self as *const Self as usize, index);
+            let flight = cache.inflight.get(&key).copied();
+            match (joined, flight) {
+                (None, Some(token)) => {
+                    joined = Some(token);
+                    #[cfg(test)]
+                    race_probe::waited(self as *const Self as usize, index);
+                }
+                (Some(mine), Some(token)) if mine == token => {}
+                _ => break,
+            }
             cache = self.cache.wait_landed(index, cache)?;
-            waited = true;
         }
-        // Mark it only if nobody else has (a reader that waited and found another leader reads unmarked).
-        let _flight = cache.inflight.insert(key).then(|| InFlight { cache: &self.cache, index, key });
+        // Mark it only if no flight is under way (a reader whose flight ended and found a later one reads unmarked).
+        let _flight = (!cache.inflight.contains_key(&key)).then(|| {
+            let token = cache.flights;
+            cache.flights += 1;
+            cache.inflight.insert(key, token);
+            InFlight { cache: &self.cache, index, key, token }
+        });
         drop(cache);
         #[cfg(test)]
         race_probe::read(self as *const Self as usize, index);
