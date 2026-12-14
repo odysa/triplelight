@@ -7,8 +7,8 @@ use std::str::FromStr;
 
 use std::sync::mpsc::Sender;
 
-use crate::util::{EqualReader, FusedReader};
 use crate::util::refined_tcp_stream::Stream;
+use crate::util::{EqualReader, FusedReader};
 use crate::{HTTPVersion, Header, Method, Response, StatusCode};
 use chunked_transfer::Decoder;
 
@@ -247,7 +247,9 @@ where
 }
 
 impl Request {
-    pub(crate) fn set_abort_stream(&mut self, stream: Stream) { self.abort_stream = Some(stream); }
+    pub(crate) fn set_abort_stream(&mut self, stream: Stream) {
+        self.abort_stream = Some(stream);
+    }
 
     /// Returns true if the request was made through HTTPS.
     #[inline]
@@ -463,7 +465,9 @@ impl Request {
             None,
         );
         if sent.is_err() {
-            if let Some(mut stream) = self.abort_stream.take() { let _ = stream.shutdown(Shutdown::Both); }
+            if let Some(mut stream) = self.abort_stream.take() {
+                let _ = stream.shutdown(Shutdown::Both);
+            }
         }
         Self::ignore_client_closing_errors(sent)?;
 

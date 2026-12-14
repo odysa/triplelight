@@ -126,7 +126,10 @@ fn parallel_chunks_keep_row_order_duplicates_and_separators() {
 
 #[test]
 fn streamed_json_keeps_the_separator_across_parallel_windows() {
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap();
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(2)
+        .build()
+        .unwrap();
     pool.install(|| {
         // The first window is one 4096-row chunk; later windows span 4096 * 2 * 4 rows.
         let n = 4096 + 4096 * 2 * 4 + 1;
@@ -142,7 +145,11 @@ fn streamed_json_keeps_the_separator_across_parallel_windows() {
             "{{\"head\":{{\"vars\":[\"x\"]}},\"results\":{{\"bindings\":[{}]}}}}",
             vec![row; n].join(","),
         );
-        let mut sink = CountingWriter { bytes: Vec::new(), writes: 0, limit: usize::MAX };
+        let mut sink = CountingWriter {
+            bytes: Vec::new(),
+            writes: 0,
+            limit: usize::MAX,
+        };
         serialize_ids_to(&ids, &dict, false, &mut sink).unwrap();
         assert_eq!(sink.bytes, expected.as_bytes());
     });
@@ -151,15 +158,33 @@ fn streamed_json_keeps_the_separator_across_parallel_windows() {
 #[test]
 fn dictionary_error_after_first_chunk_leaves_json_unfinished() {
     let dict = ReverseDictionary {
-        terms: vec![Literal::new_simple_literal("ok").into(), Literal::new_simple_literal("error").into()],
+        terms: vec![
+            Literal::new_simple_literal("ok").into(),
+            Literal::new_simple_literal("error").into(),
+        ],
         fail: Some(TermId(2)),
     };
     let mut raw = vec![TermId(1); 5000];
     raw[4999] = TermId(2);
-    let ids = IdSolutions { vars: variables(&["x"]), ids: raw, scratch: HashMap::new(), rows: 5000 };
-    let mut sink = CountingWriter { bytes: Vec::new(), writes: 0, limit: usize::MAX };
-    assert!(matches!(serialize_ids_to(&ids, &dict, false, &mut sink), Err(WriteIdsError::Storage(_))));
-    assert_eq!(sink.bytes.windows(5).filter(|w| *w == b"\"x\":{").count(), 4096);
+    let ids = IdSolutions {
+        vars: variables(&["x"]),
+        ids: raw,
+        scratch: HashMap::new(),
+        rows: 5000,
+    };
+    let mut sink = CountingWriter {
+        bytes: Vec::new(),
+        writes: 0,
+        limit: usize::MAX,
+    };
+    assert!(matches!(
+        serialize_ids_to(&ids, &dict, false, &mut sink),
+        Err(WriteIdsError::Storage(_))
+    ));
+    assert_eq!(
+        sink.bytes.windows(5).filter(|w| *w == b"\"x\":{").count(),
+        4096
+    );
     assert!(!sink.bytes.ends_with(b"]}}"));
 }
 
