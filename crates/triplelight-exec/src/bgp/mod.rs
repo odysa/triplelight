@@ -549,6 +549,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 
     /// Index nested-loop join of `rows` with one pattern: one index range read per input row.
+    #[cfg(test)]
     pub fn extend(&self, pat: &[Slot; 3], rows: &[TermId]) -> Vec<TermId> { self.extend_via(pat, rows).0 }
 
     /// `extend`, also naming the access path it took (for `plan_trace`).
