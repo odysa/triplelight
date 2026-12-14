@@ -616,9 +616,13 @@ const POOL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 /// never waits on another thread's buffer.
 pub(super) fn spill_pool_slots() -> usize { crate::reading_threads().max(1) }
 thread_local! {
-    /// Whether this thread holds a spill pool buffer now (one at a time per reading thread).
-    static HOLDS_SPILL_BUFFER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether this thread holds a spill pool buffer now (one at a time per reading thread). Shared through an `Arc`
+    /// so the loan clears its borrower's flag wherever it is dropped.
+    static HOLDS_SPILL_BUFFER: Arc<std::sync::atomic::AtomicBool> = Arc::new(std::sync::atomic::AtomicBool::new(false));
 }
+/// Spill buffer loans refused because the borrowing thread already held one (the debug assertion's case; release
+/// builds refuse the nested loan the same way and count it).
+pub(crate) static NESTED_SPILL_LOANS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 impl SpillPool {
     /// The pool a base that derives an order reserves at open: its spilling sorts' guaranteed minimum (a spill can
     /// always make progress). Refused, with the budget's breakdown, when the limit cannot hold it beside what the
@@ -636,44 +640,49 @@ impl SpillPool {
     pub(super) fn empty() -> Arc<Self> { Arc::new(SpillPool { _hold: None, slots: 0, free: std::sync::Mutex::new(0), returned: Default::default() }) }
     /// The bytes it holds in the budget: none for a pool that never had any (a spill then never waits on it).
     pub(super) fn bytes(&self) -> usize { self._hold.as_ref().map_or(0, Reservation::bytes) }
+    /// This thread's claim on a loan, taken before any capacity is touched: refused (and counted) if the thread
+    /// already holds a buffer, so a nested loan never takes a second slot or waits on itself.
+    fn claim_thread() -> Option<Arc<std::sync::atomic::AtomicBool>> {
+        let flag = HOLDS_SPILL_BUFFER.with(Arc::clone);
+        if flag.swap(true, std::sync::atomic::Ordering::AcqRel) {
+            NESTED_SPILL_LOANS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            debug_assert!(false, "a reading thread holds at most one spill pool buffer");
+            return None;
+        }
+        Some(flag)
+    }
     /// One buffer, returned to the pool when the guard drops; `None` if all are in use.
     fn take(self: &Arc<Self>) -> Option<PooledBuffer> {
         let mut free = self.free.lock().unwrap();
         if *free == 0 { return None }
+        // Before the slot is taken: a thread already holding a buffer gets none.
+        let flag = Self::claim_thread()?;
         *free -= 1;
         paths::add(paths::POOL_BUFFERS);
-        Some(PooledBuffer::lend(self))
+        Some(PooledBuffer(Arc::clone(self), flag))
     }
     /// `take`, waiting up to `POOL_WAIT` for a buffer in use to come back (a pool holding none never waits).
     fn take_waiting(self: &Arc<Self>) -> Option<PooledBuffer> {
         if self.bytes() == 0 { return None }
         if let Some(buffer) = self.take() { return Some(buffer) }
+        let flag = Self::claim_thread()?;
         paths::add(paths::POOL_WAITS);
         let free = self.free.lock().unwrap();
         let (mut free, _) = self.returned.wait_timeout_while(free, POOL_WAIT, |free| *free == 0).unwrap();
-        if *free == 0 { return None }
+        if *free == 0 { flag.store(false, std::sync::atomic::Ordering::Release); return None }
         *free -= 1;
         paths::add(paths::POOL_BUFFERS);
-        Some(PooledBuffer::lend(self))
+        Some(PooledBuffer(Arc::clone(self), flag))
     }
 }
 /// Tests: one buffer of `o`'s spill pool, held until the guard drops; `None` once none is free.
 #[cfg(test)]
 pub(crate) fn take_spill_buffer<O: KeptOrders>(o: &O) -> Option<PooledBuffer> { o.spill_pool().take() }
-/// A spill buffer taken from a `SpillPool`.
-pub(crate) struct PooledBuffer(Arc<SpillPool>);
-impl PooledBuffer {
-    /// A loan of one of `pool`'s buffers to this thread, which holds at most one at a time (the pool has one per
-    /// reading thread, so no thread waits on another's).
-    fn lend(pool: &Arc<SpillPool>) -> Self {
-        let already = HOLDS_SPILL_BUFFER.with(|h| h.replace(true));
-        debug_assert!(!already, "a reading thread holds at most one spill pool buffer");
-        PooledBuffer(Arc::clone(pool))
-    }
-}
+/// A spill buffer taken from a `SpillPool`, with its borrower's flag (cleared on drop, on whatever thread).
+pub(crate) struct PooledBuffer(Arc<SpillPool>, Arc<std::sync::atomic::AtomicBool>);
 impl Drop for PooledBuffer {
     fn drop(&mut self) {
-        HOLDS_SPILL_BUFFER.with(|h| h.set(false));
+        self.1.store(false, std::sync::atomic::Ordering::Release);
         *self.0.free.lock().unwrap() += 1;
         self.0.returned.notify_one();
     }
