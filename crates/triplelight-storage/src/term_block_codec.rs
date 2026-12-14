@@ -310,24 +310,28 @@ pub(super) fn decode_tagged(data: &[u8], canonical: bool) -> io::Result<Vec<(Ter
 pub(super) fn untag(data: &[u8]) -> io::Result<std::borrow::Cow<'_, [u8]>> {
     match data.split_first() {
         Some((&RAW, rest)) => Ok(std::borrow::Cow::Borrowed(rest)),
-        Some((&ZSTD, rest)) => {
-            let size = unpacked_len(data)?.ok_or_else(|| bad("invalid compressed term block"))?;
-            // Into a buffer of exactly the frame's declared size, which the caller has reserved (`unpacked_len`).
-            let mut out: Vec<u8> = Vec::with_capacity(size);
+        Some((&ZSTD, _)) => {
             // A static context in its own fixed workspace for this decode only: its bytes are in the caller's hold
             // (`decompressor_bytes`, reserved beside `unpacked_len`) and freed with it, never kept past it.
             let ctx = StaticDctx::new()?;
-            use zstd::zstd_safe::zstd_sys::{ZSTD_decompressDCtx, ZSTD_isError};
-            // SAFETY: `ctx.ctx` is a live static context over `ctx`'s workspace; `out` has `size` bytes of capacity and
-            // the source is a valid slice; the length is set only to what zstd reports it wrote, checked against `size`.
-            let written = unsafe { ZSTD_decompressDCtx(ctx.ctx, out.as_mut_ptr().cast(), size, rest.as_ptr().cast(), rest.len()) };
-            if unsafe { ZSTD_isError(written) } != 0 || written != size { return Err(bad("invalid compressed term block")) }
-            unsafe { out.set_len(written) };
-            drop(ctx);
-            Ok(std::borrow::Cow::Owned(out))
+            Ok(std::borrow::Cow::Owned(unpack_with(&ctx, data)?))
         }
         _ => Err(bad("invalid term block codec")),
     }
+}
+/// A zstd `RDFDID04` block decompressed through `ctx`, into a buffer of exactly the frame's declared size, which the
+/// caller has reserved (`unpacked_len`): the size is checked before the buffer exists, and zstd fills it single-shot.
+fn unpack_with(ctx: &StaticDctx, data: &[u8]) -> io::Result<Vec<u8>> {
+    let size = unpacked_len(data)?.ok_or_else(|| bad("invalid compressed term block"))?;
+    let rest = &data[1..];
+    let mut out: Vec<u8> = Vec::with_capacity(size);
+    use zstd::zstd_safe::zstd_sys::{ZSTD_decompressDCtx, ZSTD_isError};
+    // SAFETY: `ctx.ctx` is a live static context over `ctx`'s workspace; `out` has `size` bytes of capacity and
+    // the source is a valid slice; the length is set only to what zstd reports it wrote, checked against `size`.
+    let written = unsafe { ZSTD_decompressDCtx(ctx.ctx, out.as_mut_ptr().cast(), size, rest.as_ptr().cast(), rest.len()) };
+    if unsafe { ZSTD_isError(written) } != 0 || written != size { return Err(bad("invalid compressed term block")) }
+    unsafe { out.set_len(written) };
+    Ok(out)
 }
 /// A zstd decompression context in a fixed workspace (`ZSTD_initStaticDCtx`) for one decode: single-shot decoding into
 /// the caller's buffer needs no window buffer, and a static context cannot allocate past its workspace, so its memory
@@ -460,9 +464,9 @@ mod tagged_tests {
         assert_eq!(unpacked_len(&lying).unwrap(), Some(200));
         assert!(untag(&lying).is_err());
     }
-    /// The fixed workspace (#243 hard cap): a static context of exactly `decompressor_bytes` decodes the largest
-    /// block the format allows from a frame with the largest window the encoder may use and long-distance matching,
-    /// and reports its size as no more than that workspace afterwards. The context's size does not depend on the frame.
+    /// The fixed workspace (#243): a static context of exactly `decompressor_bytes` decodes the largest block the
+    /// format allows, from a frame compressed with windowLog configured at 27 (the most the encoder may use) and
+    /// long-distance matching, and that same context reports a size within its workspace after the decode.
     #[test]
     fn the_static_context_decodes_the_largest_block_within_its_workspace() {
         let mut data = Vec::with_capacity(MAX_BLOCK);
@@ -470,7 +474,7 @@ mod tagged_tests {
         while data.len() < MAX_BLOCK {
             x ^= x << 13; x ^= x >> 17; x ^= x << 5;
             // Mixed: repeated phrases (long matches far apart) and noise.
-            if x % 3 == 0 { data.extend_from_slice(b"<http://example.org/a/long/repeated/prefix/") } else { data.push(x as u8) }
+            if x.is_multiple_of(3) { data.extend_from_slice(b"<http://example.org/a/long/repeated/prefix/") } else { data.push(x as u8) }
         }
         data.truncate(MAX_BLOCK);
         let mut c = zstd::bulk::Compressor::new(3).unwrap();
@@ -479,9 +483,9 @@ mod tagged_tests {
         let mut block = vec![ZSTD];
         block.extend(c.compress(&data).unwrap());
         assert_eq!(unpacked_len(&block).unwrap(), Some(MAX_BLOCK));
-        assert_eq!(untag(&block).unwrap().as_ref(), data.as_slice());
         let ctx = StaticDctx::new().unwrap();
-        // SAFETY: a size query on a live static context.
+        assert_eq!(unpack_with(&ctx, &block).unwrap(), data, "decoded through this context");
+        // SAFETY: a size query on the live static context that just decoded the frame.
         let size = unsafe { zstd::zstd_safe::zstd_sys::ZSTD_sizeof_DCtx(ctx.ctx) };
         assert!(size <= decompressor_bytes(), "static context {size} within its workspace {}", decompressor_bytes());
     }
