@@ -197,6 +197,20 @@ const ADMIT_ONE_IN: u64 = 4;
 const EVICTION_SAMPLE: usize = 8;
 impl Cache {
     fn contains(&self, key: (usize, usize)) -> bool { self.entries.contains_key(&key) }
+    /// The token of the flight reading `key` now, if one is.
+    fn flight(&self, key: (usize, usize)) -> Option<u64> { self.inflight.get(&key).copied() }
+    /// Marks `key` in flight under a new token, unless a flight is already under way.
+    fn claim_flight(&mut self, key: (usize, usize)) -> Option<u64> {
+        if self.inflight.contains_key(&key) { return None }
+        let token = self.flights;
+        self.flights += 1;
+        self.inflight.insert(key, token);
+        Some(token)
+    }
+    /// Clears `key`'s mark if it is still this flight's.
+    fn land_flight(&mut self, key: (usize, usize), token: u64) {
+        if self.inflight.get(&key) == Some(&token) { self.inflight.remove(&key); }
+    }
     fn new(shard: usize) -> Self {
         let seed = (0x9e37_79b9_7f4a_7c15 ^ (shard as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)) | 1;
         Self { entries: HashMap::new(), keys: Vec::new(), used: 0, seed, rng: seed, ghost: Default::default(), ghost_order: Default::default(), inflight: HashMap::new(), flights: 0 }
@@ -387,10 +401,7 @@ struct InFlight<'a> {
 }
 impl Drop for InFlight<'_> {
     fn drop(&mut self) {
-        let mut shard = self.cache.shard(self.index).lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if shard.inflight.get(&self.key) == Some(&self.token) { shard.inflight.remove(&self.key); }
-        drop(shard);
-        self.cache.landed[self.index % self.cache.landed.len()].notify_all();
+        self.cache.land(self.index, self.key, self.token);
     }
 }
 /// What a dictionary miss holds while it reads, verifies, decompresses and decodes a block: a reservation in the
@@ -513,6 +524,11 @@ impl DictionaryCache {
     }
     /// The shard that caches block `index`.
     fn shard(&self, index: usize) -> &Mutex<Cache> { &self.shards[index % self.shards.len()] }
+    /// Ends flight `token` of `key` (block `index`) and wakes the shard's waiters.
+    fn land(&self, index: usize, key: (usize, usize), token: u64) {
+        self.shard(index).lock().unwrap_or_else(std::sync::PoisonError::into_inner).land_flight(key, token);
+        self.landed[index % self.landed.len()].notify_all();
+    }
     /// Waits, releasing the shard lock, until block `index`'s shard reports a block in flight landed.
     fn wait_landed<'a>(&self, index: usize, cache: std::sync::MutexGuard<'a, Cache>) -> io::Result<std::sync::MutexGuard<'a, Cache>> {
         self.landed[index % self.landed.len()].wait(cache).map_err(|_| io::Error::other("dictionary cache lock poisoned"))
@@ -1172,7 +1188,7 @@ impl LazyIndex {
                 super::disk_index::trace_dictionary(SLOT, 0, 1);
                 return Ok(Ok(Held::cached(value)));
             }
-            let flight = cache.inflight.get(&key).copied();
+            let flight = cache.flight(key);
             match (joined, flight) {
                 (None, Some(token)) => {
                     joined = Some(token);
@@ -1185,12 +1201,7 @@ impl LazyIndex {
             cache = self.cache.wait_landed(index, cache)?;
         }
         // Mark it only if no flight is under way (a reader whose flight ended and found a later one reads unmarked).
-        let _flight = (!cache.inflight.contains_key(&key)).then(|| {
-            let token = cache.flights;
-            cache.flights += 1;
-            cache.inflight.insert(key, token);
-            InFlight { cache: &self.cache, index, key, token }
-        });
+        let _flight = cache.claim_flight(key).map(|token| InFlight { cache: &self.cache, index, key, token });
         drop(cache);
         #[cfg(test)]
         race_probe::read(self as *const Self as usize, index);
