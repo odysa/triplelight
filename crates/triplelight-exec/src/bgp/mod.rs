@@ -883,8 +883,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let prefetch = parallel && prefetch::enabled();
         let part=|ids:&[TermId]| {
             if prefetch { self.prefetch_rows(pat, ids); }
+            // Adjacent rows often probe the same prefix (join output arrives grouped); reuse the last count (#251).
+            let mut last = LastProbe::new();
             ids.chunks_exact(self.w).map(|row| {
-                let (perm,prefix,n)=probe_key(pat,row);self.count(perm,&prefix[..n])
+                let (perm,prefix,n)=probe_key(pat,row);
+                last.get(perm,&prefix,n).unwrap_or_else(|| { let c=self.count(perm,&prefix[..n]); last.put(perm,prefix,n,c); c })
             }).fold(0,checked_count)
         };
         if parallel { rows.par_chunks(self.w*MORSEL).map(part).reduce(||0,checked_count) }else{part(&rows)}
@@ -1204,6 +1207,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 }
 
+/// The previous index probe of one sequential loop and its count: adjacent rows that probe the same (perm, prefix)
+/// reuse it instead of seeking again (#251: half of BSBM BI q1's terminal probes repeat the previous key). Holds one
+/// key, so it needs no budget; a loop creates one per morsel, so parallel morsels never share it.
+pub(super) struct LastProbe(Option<(Perm, [TermId; 3], usize, u64)>);
+
+impl LastProbe {
+    pub(super) fn new() -> Self { LastProbe(None) }
+
+    pub(super) fn get(&self, perm: Perm, prefix: &[TermId; 3], len: usize) -> Option<u64> {
+        match self.0 {
+            Some((p, k, l, n)) if p == perm && l == len && k[..l] == prefix[..len] => Some(n),
+            _ => None,
+        }
+    }
+
+    pub(super) fn put(&mut self, perm: Perm, prefix: [TermId; 3], len: usize, count: u64) {
+        self.0 = Some((perm, prefix, len, count));
+    }
+}
+
 fn probe_key(pat: &[Slot; 3], row: &[TermId]) -> (Perm, [TermId; 3], usize) {
     let fixed = std::array::from_fn(|i| match pat[i] {
         Slot::Const(c) => c,
@@ -1343,6 +1366,7 @@ pub(crate) mod sorted_probe_tests {
     pub(crate) struct Triples {
         by_perm: Vec<(Perm, Vec<[TermId; 3]>)>,
         prefetches: std::sync::Mutex<Vec<PrefetchBatch>>,
+        pub(crate) counts: std::sync::atomic::AtomicUsize,
     }
     impl Triples {
         pub(crate) fn new(t: &[[u64; 3]]) -> Self {
@@ -1353,7 +1377,7 @@ pub(crate) mod sorted_probe_tests {
                 rows.dedup();
                 (perm, rows)
             }).collect();
-            Self { by_perm, prefetches: Default::default() }
+            Self { by_perm, prefetches: Default::default(), counts: Default::default() }
         }
         fn matching(&self, perm: Perm, prefix: &[TermId]) -> Vec<[TermId; 3]> {
             let rows = &self.by_perm.iter().find(|(p, _)| *p == perm).unwrap().1;
@@ -1383,7 +1407,10 @@ pub(crate) mod sorted_probe_tests {
             }
             Box::new(std::iter::once(Ok(b)))
         }
-        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { Ok(self.matching(perm, prefix).len() as u64) }
+        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+            self.counts.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(self.matching(perm, prefix).len() as u64)
+        }
         fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
             Ok(self.matching(perm, prefix).into_iter().map(|r| r[prefix.len()]).find(|id| *id >= target))
         }
@@ -1605,5 +1632,38 @@ pub(crate) mod sorted_probe_tests {
         unsorted.swap(0, w * 100);
         assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], &unsorted).is_none());
         assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(2)], &rows).is_none());
+    }
+
+    /// #251 last-key reuse: `count_binary`'s final probe reuses the previous row's count when the key repeats, so the
+    /// count is unchanged while the store sees one seek per distinct adjacent key; both serial and morsel-parallel.
+    #[test]
+    fn count_binary_reuses_adjacent_repeated_probe_keys() {
+        let c = |id| Slot::Const(Some(TermId(id)));
+        for (n, groups) in [(500u64, 7u64), (3 * MORSEL as u64, 11)] {
+            let mut t: Vec<[u64; 3]> = Vec::new();
+            for r in 0..n {
+                t.push([1_000_000 + r, 10, 100 + r / (n / groups).max(1)]); // ?x :p ?y, runs of equal ?y
+            }
+            for y in 0..=groups + 1 {
+                for k in 0..(y % 4) { t.push([100 + y, 11, 9_000 + k]) } // ?y :q ?z, 0..3 objects each
+            }
+            let snap = Triples::new(&t);
+            let pats = [[Slot::Var(0), c(10), Slot::Var(1)], [Slot::Var(1), c(11), Slot::Var(2)]];
+            let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, order_free: false,
+                            density_rows: Default::default(), whole_plan: true, interrupt: None, budget: None };
+            let want = (bgp.eval_order(&pats, &[0, 1], vec![UNBOUND; 3], &mut |_, _| {}, None).len() / 3) as u64;
+            snap.counts.store(0, std::sync::atomic::Ordering::Relaxed);
+            assert_eq!(bgp.count_binary(&pats, Some(&[0, 1])), want, "n={n}");
+            let seeks = snap.counts.load(std::sync::atomic::Ordering::Relaxed) as u64;
+            assert!(seeks < n / 4, "n={n}: {seeks} seeks for {n} probe rows in {groups} key runs");
+        }
+        let mut last = LastProbe::new();
+        let k = [TermId(1), TermId(2), UNBOUND];
+        assert_eq!(last.get(Perm::Spo, &k, 2), None);
+        last.put(Perm::Spo, k, 2, 5);
+        assert_eq!(last.get(Perm::Spo, &[TermId(1), TermId(2), TermId(9)], 2), Some(5)); // only the prefix counts
+        assert_eq!(last.get(Perm::Pos, &k, 2), None);
+        assert_eq!(last.get(Perm::Spo, &k, 1), None);
+        assert_eq!(last.get(Perm::Spo, &[TermId(1), TermId(3), UNBOUND], 2), None);
     }
 }
