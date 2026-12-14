@@ -255,7 +255,10 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
             return Ok(Some("]}}".to_string()));
         }
         let chunk = w * 4096;
-        let window = chunk * rayon::current_num_threads().max(1) * 4;
+        // The server checks the first formatted piece before sending 200. Keep that piece to one chunk so
+        // clients can receive the first byte without waiting for an entire parallel window. Later windows
+        // still amortize dictionary work over all workers.
+        let window = if self.first_rows { chunk } else { chunk * rayon::current_num_threads().max(1) * 4 };
         let writer = &self.writer;
         let end = (self.next_item + window).min(sol.ids.len());
         let skip_first = self.first_rows;
