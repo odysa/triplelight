@@ -109,6 +109,10 @@ const PROBE_ROWS: u64 = 20;
 /// Input rows from which a probe join over key-sorted rows merges with one positioned scan per morsel instead
 /// (`Bgp::extend_merge`), and the rows per such morsel.
 const MERGE_MIN_ROWS: usize = 4096;
+/// A buffer of IDs together with the reservation that charges it (none without a budget).
+type ChargedPart<'a> = (Vec<TermId>, Option<super::limits::Reservation<'a>>);
+/// Heap bytes of `n` term IDs.
+fn ids_bytes(n: usize) -> u64 { (n * std::mem::size_of::<TermId>()) as u64 }
 const MERGE_MORSEL: usize = 8192;
 
 /// The pattern shape `extend_sort_merge` handles: exactly one constant, one variable already bound (the merge key)
@@ -213,6 +217,30 @@ fn push_extension(out: &mut Vec<TermId>, row: &[TermId], pat: &[Slot; 3], order:
 
 impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
+    /// Holds `bytes` against the query budget (nothing without one), or ends the query with `ResourceLimit`. Called
+    /// before the structure it covers is allocated wherever its size is known in advance.
+    fn hold(&self, bytes: u64) -> Option<super::limits::Reservation<'a>> {
+        self.budget.map(|b| b.try_charge(bytes).unwrap_or_else(|e| super::limits::over_budget(e)))
+    }
+    /// One morsel's output, charged at its capacity once built (it is at most one morsel's extension).
+    fn charged_part(&self, part: Vec<TermId>) -> ChargedPart<'a> {
+        let held = self.hold(ids_bytes(part.capacity()));
+        (part, held)
+    }
+    /// The per-morsel outputs of a parallel step, concatenated: the whole buffer is reserved before it is allocated
+    /// (refused there, before the copy, if it does not fit next to the parts), then each part and its charge are
+    /// released as it is copied. The returned reservation covers the concatenated buffer, for the caller to keep.
+    fn concat_charged(&self, parts: Vec<ChargedPart<'a>>) -> ChargedPart<'a> {
+        let total: usize = parts.iter().map(|(p, _)| p.len()).sum();
+        let held = self.hold(ids_bytes(total));
+        let mut out = Vec::with_capacity(total);
+        for (part, charge) in parts {
+            out.extend_from_slice(&part);
+            drop(part);
+            drop(charge);
+        }
+        (out, held)
+    }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { self.snap.count(perm, prefix).unwrap_or_else(|e| storage_failure(e)) }
     /// The rows a join step's access-path choice is made for: the whole step's input (`density_rows`, set by a fold
     /// for every morsel of a step) when it is larger than `n`, the rows at hand. Only for paths whose per-call cost
@@ -239,18 +267,25 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
-    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), trace: Option<&mut Trace>) -> Vec<TermId> {
+    ///
+    /// Memory (#235 b): the input is live for the whole step, so unless the caller already holds a charge covering it
+    /// (`input_charged`), it is charged first, before anything is built. The output is returned with the reservation
+    /// that covers it, for the caller to hold as long as it holds the rows: an access path that reserved its buffer
+    /// before allocating it (`concat_charged`) hands that charge over; any other is charged once built, while the input
+    /// is still held (the backstop for paths whose size is not known in advance).
+    #[allow(clippy::too_many_arguments)]
+    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], input_charged: bool, bound: &mut HashSet<usize>,
+                 post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), trace: Option<&mut Trace>) -> ChargedPart<'a> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let (mut out, access) = self.extend_via(pat, rows);
+        let _input = if input_charged { None } else { self.hold(ids_bytes(rows.len())) };
+        let (mut out, access, built) = self.extend_via(pat, rows);
         let extended = out.len();
-        let step_bytes = (rows.len() + out.len()) as u64 * 8;
-        if let Some(b) = self.budget && step_bytes > b.available() {
-            super::limits::over_budget(super::OverBudget { requested: step_bytes, available: b.available() })
-        }
+        let mut held = built.or_else(|| self.hold(0));
+        if let Some(r) = &mut held { r.try_resize(ids_bytes(out.capacity())).unwrap_or_else(|e| super::limits::over_budget(e)) }
         for s in pat { if let Slot::Var(v) = s { bound.insert(*v); } }
         post(&mut out, bound);
         if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, rows.len() / w, extended / w, out.len() / w, t) }
-        out
+        (out, held)
     }
 
     /// Greedy order with exact index counts, evaluated by index nested-loop joins.
@@ -261,6 +296,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
         let mut bound = self.bound_in_every_row(&rows);
+        // The charge covering `rows` from the second step on (the caller's input is charged by the first step).
+        let mut held = None;
         while !remaining.is_empty() && !rows.is_empty() {
             let sample = rows[..w].to_vec();
             let is_bound_leaf = |pi: usize| {
@@ -273,7 +310,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
                     .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap();
             let pi = remaining.remove(k);
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+            let (out, charge) = self.join_step(&pats[pi], pi, &rows, held.is_some(), &mut bound, post, trace.as_deref_mut());
+            rows = out;
+            held = charge;
         }
         rows
     }
@@ -312,7 +351,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let w = self.w;
         let Some((&pi, rest)) = order.split_first() else { return Ok(Some(rows[..w].to_vec())) };
         for row in rows.chunks_exact(w) {
-            let (out, _) = self.extend_via(&pats[pi], row);
+            let (out, _, _) = self.extend_via(&pats[pi], row);
             *budget = budget.checked_sub(out.len() / w + 1).ok_or(())?;
             if out.is_empty() { continue }
             if let Some(first) = self.first_extension(pats, rest, &out, budget)? { return Ok(Some(first)) }
@@ -345,11 +384,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             let mut after = bound.clone();
             for s in pat { if let Slot::Var(v) = s { after.insert(*v); } }
             let streamed = self.stream_unit(pat, &rows, &mut |mut out: Vec<TermId>, total: usize| {
-                // As `join_step`: the budget check, then `post` with step 0's bindings, then the remaining steps; the
+                // As `join_step`: the morsel held while it is live, then `post` with step 0's bindings, then the remaining steps; the
                 // next steps see the whole first step's size (`total`) for their merge decisions, as when it was one Vec.
-                if let Some(b) = self.budget && (out.len() as u64 * 8) > b.available() {
-                    super::limits::over_budget(super::OverBudget { requested: out.len() as u64 * 8, available: b.available() })
-                }
+                let _held = self.hold(ids_bytes(out.capacity()));
                 let before = (out.len() / self.w).max(1);
                 post(&mut out, &bound, &after, true);
                 // The step's whole output after its filters, estimated from this morsel's survival.
@@ -421,12 +458,16 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                   total: Option<usize>,
                   post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, &HashSet<usize>, bool), fold: &mut dyn FnMut(&[TermId])) {
         let Some((&pi, rest)) = order.split_first() else { fold(rows); return };
+        // `rows` is charged by the caller from the second step on (`first == false`: the previous step's output, held
+        // below while this recursion runs, or a streamed morsel held by `eval_order_fold_filtered`); the first step's
+        // input is charged here, once, so its morsels need no charge of their own.
+        let _input = if first { self.hold(ids_bytes(rows.len())) } else { None };
         let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
         let total = total.unwrap_or(rows.len() / self.w.max(1));
         let mut step = |part: &[TermId]| {
             let mut b = bound.clone();
             self.density_rows.store(total, std::sync::atomic::Ordering::Relaxed);
-            let mut out = self.join_step(&pats[pi], pi, part, &mut b, &mut none, None);
+            let (mut out, _held) = self.join_step(&pats[pi], pi, part, true, &mut b, &mut none, None);
             self.density_rows.store(0, std::sync::atomic::Ordering::Relaxed);
             post(&mut out, bound, &b, first);
             if reverse && rest.is_empty() { let w = self.w.max(1); let rows: Vec<&[TermId]> = out.chunks(w).rev().collect(); out = rows.concat(); }
@@ -439,11 +480,16 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if reverse { for part in rows.chunks(morsel).rev() { step(part) } } else { for part in rows.chunks(morsel) { step(part) } }
     }
 
+    /// Each step's output is held while the next step runs (`join_step`); the rows returned leave uncharged, for the
+    /// operator boundary to hold (#235 a).
     pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
+        let mut held = None;
         for &pi in order {
             if rows.is_empty() { break }
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+            let (out, charge) = self.join_step(&pats[pi], pi, &rows, held.is_some(), &mut bound, post, trace.as_deref_mut());
+            rows = out;
+            held = charge;
         }
         rows
     }
@@ -506,23 +552,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     pub fn extend(&self, pat: &[Slot; 3], rows: &[TermId]) -> Vec<TermId> { self.extend_via(pat, rows).0 }
 
     /// `extend`, also naming the access path it took (for `plan_trace`).
-    fn extend_via(&self, pat: &[Slot; 3], rows: &[TermId]) -> (Vec<TermId>, &'static str) {
+    /// The third element is a reservation already covering the returned buffer, when the path reserved it before
+    /// allocating it (the parallel paths, `concat_charged`); `join_step` charges any other output once built.
+    fn extend_via(&self, pat: &[Slot; 3], rows: &[TermId]) -> (Vec<TermId>, &'static str, Option<super::limits::Reservation<'a>>) {
         let w = self.w;
-        if let Some(out) = self.extend_range(pat, rows) { return (out, "range") }
-        if let Some(out) = self.extend_member_set(pat, rows) { return (out, "member-set") }
-        if let Some(out) = self.extend_merge(pat, rows) { return (out, "merge") }
-        if let Some(out) = self.extend_sort_merge(pat, rows) { return (out, "sort-merge") }
-        if let Some(out) = self.extend_hash(pat, rows) { return (out, "hash") }
-        if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
+        if let Some(out) = self.extend_range(pat, rows) { return (out, "range", None) }
+        if let Some(out) = self.extend_member_set(pat, rows) { return (out, "member-set", None) }
+        if let Some((out, held)) = self.extend_merge(pat, rows) { return (out, "merge", held) }
+        if let Some((out, held)) = self.extend_sort_merge(pat, rows) { return (out, "sort-merge", held) }
+        if let Some(out) = self.extend_hash(pat, rows) { return (out, "hash", None) }
+        if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted", None) }
         if rows.len() / w.max(1) >= 2 * MORSEL {
             let prefetch = prefetch::enabled();
-            let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).map(|chunk| {
+            let parts: Vec<ChargedPart<'a>> = rows.par_chunks(w * MORSEL).map(|chunk| {
                 if prefetch { self.prefetch_rows(pat, chunk); }
-                self.extend_seq(pat, chunk)
+                self.charged_part(self.extend_seq(pat, chunk))
             }).collect();
-            (parts.concat(), "probe-par")
+            let (out, held) = self.concat_charged(parts);
+            (out, "probe-par", held)
         } else {
-            (self.extend_seq(pat, rows), "probe")
+            (self.extend_seq(pat, rows), "probe", None)
         }
     }
 
@@ -532,7 +581,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// permutation `(constant, key, free)` once, positioned at its first key (`Snapshot::scan_from`), and walks it
     /// alongside the rows. Per row, the values come in index order, as a probe's would, and rows keep their order, so
     /// the output equals the probe join's.
-    fn extend_merge(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
+    fn extend_merge(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<ChargedPart<'a>> {
         let w = self.w;
         if w == 0 { return None }
         let n = rows.len() / w;
@@ -555,7 +604,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
         let n_density = n.max(self.density_rows.load(std::sync::atomic::Ordering::Relaxed));
         if self.count(perm, &[c]) > PROBE_ROWS * n_density as u64 { return None }
-        let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).map(|chunk| {
+        let parts: Vec<ChargedPart<'a>> = rows.par_chunks(w * MERGE_MORSEL).map(|chunk| {
             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
             let mut out = Vec::with_capacity(chunk.len());
             let mut scan = self.snap.scan_from(perm, &[c], lo);
@@ -589,9 +638,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                     out[at] = f;
                 }
             }
-            out
+            self.charged_part(out)
         }).collect();
-        Some(parts.concat())
+        Some(self.concat_charged(parts))
     }
 
     /// Sort-merge join for the semi-join case of `extend_hash`: a BGP with a pushed-down range (so its solution order
@@ -601,7 +650,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// set, a filtered scan into a hash table and one random lookup per row, the rows are sorted by the key and
     /// `extend_merge` walks the permutation `(constant, key, free)` beside them. The bag of solutions is the hash
     /// join's; only their order differs, which the pushed range already makes free.
-    fn extend_sort_merge(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
+    fn extend_sort_merge(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<ChargedPart<'a>> {
         let w = self.w;
         if w == 0 { return None }
         let n = rows.len() / w;
@@ -614,6 +663,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.chunks_exact(w).any(|r| r[kv] == UNBOUND || r[fv] != UNBOUND) { return None }
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
         if !sort_merge_applies(self.reorder_ok(), np, self.count(perm, &[c])) { return None }
+        // The permutation and the sorted copy of the input, reserved before they are allocated (#235 b).
+        let _sorting = self.hold(n as u64 * 4 + ids_bytes(rows.len()));
         let mut order: Vec<u32> = (0..n as u32).collect();
         order.par_sort_unstable_by_key(|&i| rows[i as usize * w + kv]);
         let mut sorted = Vec::with_capacity(rows.len());
@@ -845,14 +896,16 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let first = self.intersect(&plans, order[0], &row);
         if first.len() >= 64 {
             let prefetch = prefetch::enabled();
-            let parts: Vec<Vec<TermId>> = first.par_chunks(16).map(|vals| {
+            let parts: Vec<ChargedPart<'a>> = first.par_chunks(16).map(|vals| {
                 if prefetch { self.prefetch_leapfrog(&plans, &order, &row, vals); }
                 let mut r = row.clone();
                 let mut out = Vec::new();
                 for &x in vals { r[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut r, &mut out); }
-                out
+                self.charged_part(out)
             }).collect();
-            parts.concat()
+            // The parts are charged as built and the concatenated buffer before it is allocated; the result leaves
+            // uncharged, for the operator boundary to hold (#235 a).
+            self.concat_charged(parts).0
         } else {
             let mut out = Vec::new();
             for x in first { row[order[0]] = x; self.lf_depth(&plans, &order, 1, &mut row, &mut out); }
@@ -870,12 +923,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         let mut rows=vec![UNBOUND;self.w];let mut bound=HashSet::new();
         let mut remaining:Vec<_>=order.map_or_else(||(0..pats.len()).collect(),|o|o.to_vec());
+        // The intermediate joins go through `join_step`, so their rows are charged like any other BGP's (#235 b);
+        // `held` covers `rows` from the second step on.
+        let mut held = None;
+        let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
         while remaining.len()>1 && !rows.is_empty(){
             let k=if order.is_some(){0}else{
                 remaining.iter().enumerate().map(|(k,&pi)|(k,self.estimate(&pats[pi],&bound,&rows[..self.w]))).min_by(|a,b|a.1.partial_cmp(&b.1).unwrap()).unwrap().0
             };
-            let pi=remaining.remove(k);rows=self.extend(&pats[pi],&rows);
-            for s in &pats[pi]{if let Slot::Var(v)=s{bound.insert(*v);}}
+            let pi=remaining.remove(k);
+            let (out, charge) = self.join_step(&pats[pi], pi, &rows, held.is_some(), &mut bound, &mut none, None);
+            rows = out;
+            held = charge;
         }
         if rows.is_empty(){return 0;}
         let pat=&pats[remaining[0]];
@@ -1597,7 +1656,7 @@ pub(crate) mod sorted_probe_tests {
             [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)],
             [Slot::Var(1), Slot::Const(Some(TermId(1001))), Slot::Var(0)],
         ] {
-            let merged = b.extend_merge(&pat, &rows).expect("sorted keys, dense enough");
+            let (merged, _) = b.extend_merge(&pat, &rows).expect("sorted keys, dense enough");
             assert_eq!(merged, b.extend_seq(&pat, &rows), "{pat:?}");
         }
         // Not taken: unsorted keys, or the free variable already bound.
@@ -1605,5 +1664,110 @@ pub(crate) mod sorted_probe_tests {
         unsorted.swap(0, w * 100);
         assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)], &unsorted).is_none());
         assert!(b.extend_merge(&[Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(2)], &rows).is_none());
+    }
+
+    /// #235 (b): a budgeted BGP over `snap`, width `w`.
+    fn budgeted<'a>(snap: &'a Triples, w: usize, budget: &'a crate::MemoryBudget) -> Bgp<'a, Triples> {
+        Bgp { snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: Some(budget) }
+    }
+
+    /// Runs `f`, returning the refusal it ended with, if it ended with one.
+    fn refusal(f: impl FnOnce()) -> Option<crate::OverBudget> {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+            Ok(()) => None,
+            Err(p) => Some(p.downcast::<crate::limits::OverBudgetStop>().expect("only a budget refusal").0),
+        }
+    }
+
+    /// #235 (b): a join step charges its live input before it builds anything, then its output while the input is
+    /// held. A budget too small for the input is refused before the step allocates (nothing was ever held); one that
+    /// holds the input but not the output is refused once the output is built (the input was held). Either way every
+    /// charge returns on the unwind.
+    #[test]
+    fn a_join_step_is_refused_before_building_or_after_with_its_input_held() {
+        let t: Vec<[u64; 3]> = (1..=100u64).flat_map(|s| [[s, 5, 1000 + s], [s, 5, 2000 + s]]).collect();
+        let snap = Triples::new(&t);
+        let w = 2;
+        let rows: Vec<TermId> = (1..=100u64).flat_map(|s| [TermId(s), UNBOUND]).collect();
+        let pat = [[Slot::Var(0), Slot::Const(Some(TermId(5))), Slot::Var(1)]];
+        let input = ids_bytes(rows.len());
+        let output = ids_bytes(2 * rows.len());
+        let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+
+        let before = crate::MemoryBudget::new(input - 1);
+        let refused = refusal(|| { budgeted(&snap, w, &before).eval_order(&pat, &[0], rows.clone(), &mut none, None); });
+        assert_eq!(refused.map(|e| e.requested), Some(input));
+        assert_eq!((before.peak(), before.used()), (0, 0), "refused before anything was held or built");
+
+        let after = crate::MemoryBudget::new(input + output - 1);
+        let refused = refusal(|| { budgeted(&snap, w, &after).eval_order(&pat, &[0], rows.clone(), &mut none, None); });
+        assert!(refused.is_some_and(|e| e.requested >= output), "{refused:?}");
+        assert_eq!((after.peak(), after.used()), (input, 0), "input held while the output was charged, then released");
+
+        let room = crate::MemoryBudget::new(1 << 30);
+        let out = budgeted(&snap, w, &room).eval_order(&pat, &[0], rows.clone(), &mut none, None);
+        assert_eq!(out.len() / w, 2 * rows.len() / w);
+        assert!(room.peak() >= input + output, "input and output held together: {}", room.peak());
+        assert_eq!(room.used(), 0);
+    }
+
+    /// #235 (b): the parallel probe charges each morsel's output as it is built and reserves the concatenated buffer
+    /// before allocating it, so at the copy the input, every part and the whole output are held at once (the 2x peak
+    /// the post-hoc check never saw); all of it returns once the step's owner drops it.
+    #[test]
+    fn a_parallel_join_step_holds_its_parts_and_the_concatenated_output_together() {
+        let n = 2 * MORSEL as u64 + 300;
+        // Subjects 1..=n match twice; a larger range of other subjects keeps the hash join out (range > 2x input).
+        let mut t: Vec<[u64; 3]> = (1..=n).flat_map(|s| [[s, 5, 1], [s, 5, 2]]).collect();
+        t.extend((n + 1..=4 * n).map(|s| [s, 5, 3]));
+        let snap = Triples::new(&t);
+        let w = 2;
+        // Descending keys: the merge join (sorted keys) does not apply either.
+        let rows: Vec<TermId> = (1..=n).rev().flat_map(|s| [TermId(s), UNBOUND]).collect();
+        let pat = [Slot::Var(0), Slot::Const(Some(TermId(5))), Slot::Var(1)];
+        let budget = crate::MemoryBudget::new(1 << 30);
+        let b = budgeted(&snap, w, &budget);
+        let (input, output) = (ids_bytes(rows.len()), ids_bytes(2 * rows.len()));
+        let mut bound = HashSet::new();
+        let mut none = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+        let (out, held) = b.join_step(&pat, 0, &rows, false, &mut bound, &mut none, None);
+        assert_eq!(out.len(), 2 * rows.len());
+        assert_eq!(out, b.extend_seq(&pat, &rows), "same rows as the serial probe");
+        assert!(budget.peak() >= input + 2 * output, "input, parts and output held at the copy: {}", budget.peak());
+        assert_eq!(budget.used(), output, "after the step only its output is held, by the returned reservation");
+        drop(held);
+        drop(out);
+        assert_eq!(budget.used(), 0);
+    }
+
+    /// #235 (b): `count_binary`'s intermediate joins go through `join_step`, so they are charged and refused like any
+    /// other (they had no check at all), and the count is unchanged when they fit.
+    #[test]
+    fn count_binary_charges_its_intermediate_joins() {
+        let mut t = Vec::new();
+        for a in 1..=40u64 {
+            for b in 0..3 { t.push([a, 5, 100 + (a * 3 + b) % 60]) }
+        }
+        for b in 100..160u64 { for c in 0..4 { t.push([b, 6, 200 + (b + c) % 50]) } }
+        for c in 200..250u64 { t.push([c, 7, 300 + c % 7]) }
+        let snap = Triples::new(&t);
+        let w = 4;
+        let pats = [
+            [Slot::Var(0), Slot::Const(Some(TermId(5))), Slot::Var(1)],
+            [Slot::Var(1), Slot::Const(Some(TermId(6))), Slot::Var(2)],
+            [Slot::Var(2), Slot::Const(Some(TermId(7))), Slot::Var(3)],
+        ];
+        let free = Bgp { snap: &snap, w, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
+        let expected = free.count_binary(&pats, Some(&[0, 1, 2]));
+        assert!(expected > 0);
+        // The second intermediate: 120 rows of the first step, each extended by 4.
+        let second = ids_bytes(120 * 4 * w);
+        let room = crate::MemoryBudget::new(1 << 30);
+        assert_eq!(budgeted(&snap, w, &room).count_binary(&pats, Some(&[0, 1, 2])), expected);
+        assert!(room.peak() >= second, "the intermediate rows were charged: {}", room.peak());
+        assert_eq!(room.used(), 0);
+        let tight = crate::MemoryBudget::new(second / 2);
+        assert!(refusal(|| { budgeted(&snap, w, &tight).count_binary(&pats, Some(&[0, 1, 2])); }).is_some());
+        assert_eq!(tight.used(), 0);
     }
 }
