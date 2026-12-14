@@ -626,3 +626,41 @@ fn readers_missing_on_one_block_together_read_it_once() {
     assert_eq!(reads.len(), distinct.len(), "a block was read more than once: {reads:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn readers_of_a_block_the_cache_refuses_wait_at_most_once() {
+    let root = std::env::temp_dir().join(format!("rdf-inflight-refused-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let rows = sample_terms();
+    let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+    legacy_dictionary(&root, &entries);
+    convert_unified(&root, true).unwrap();
+    let ids: Vec<TermId> = rows.iter().map(|(i, _)| TermId(*i)).collect();
+    let mut want = vec![None; ids.len()];
+    LazyIndex::open(&root.join(UNIFIED_FILE), Order::Unified).unwrap().with_ids(&ids, &mut |i, t| want[i] = Some(t.into_owned())).unwrap();
+    // A one-byte cache admits nothing: every miss is walked in place, and its waiters must then read it themselves
+    // side by side, not wait for each other in turn.
+    let cache = DictionaryCache::with_shares(1, super::disk_index::DEFAULT_SHARES, crate::process_memory());
+    let dict = LazyIndex::open_shared(&root.join(UNIFIED_FILE), Order::Unified, cache).unwrap();
+    race_probe::WATCH.store(&dict as *const LazyIndex as usize, std::sync::atomic::Ordering::Relaxed);
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                let mut got = vec![None; ids.len()];
+                start.wait();
+                dict.with_ids(&ids, &mut |i, t| got[i] = Some(t.into_owned())).unwrap();
+                assert_eq!(got, want);
+            });
+        }
+    });
+    race_probe::WATCH.store(0, std::sync::atomic::Ordering::Relaxed);
+    let waits = std::mem::take(&mut *race_probe::WAITS.lock().unwrap());
+    let reads = std::mem::take(&mut *race_probe::READS.lock().unwrap());
+    let distinct: std::collections::HashSet<_> = waits.iter().copied().collect();
+    assert!(!waits.is_empty(), "no reader waited on another's read, so the case was not exercised");
+    assert_eq!(waits.len(), distinct.len(), "a reader waited twice for one block: {waits:?}");
+    assert!(!reads.is_empty(), "the readers missed");
+    let _ = std::fs::remove_dir_all(&root);
+}
