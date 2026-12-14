@@ -7,7 +7,18 @@ from pathlib import Path
 import tarfile
 import tempfile
 
-PACKET_SHA = '8fbd7f454754238407aeb266339d5545e254443f8f1ce454850b1420a0e58092'
+PACKET_SHA = '460f4f000ea0c8fc7f14532a1dd3040875f14075106f0f6dfe2c1b715eaff4ef'
+# Path-redacted after delivery; the archive's own PACKET_FILES.json keeps the delivered hashes.
+REDACTED = {
+    'raw/v1/stderr.log': ('f2c45845ffc0ba5a94c4349bd44a4ee1a8d616d7836ecac51fa51ca829917885',
+        '1a60b50df36b266b38b780c32573795ae0487d90b0021ec4ecef854db7f75b16'),
+    'raw/v1/supervisor.json': ('bfdf0f92205db3e72ef5a6e245b4900e6c7428d175580ae45235c6d84d8965ea',
+        'f484db115efb755f1b703d2bd6b4d0677676371d2eaf5f316da1d8ada7ace724'),
+    'raw/v2/results/identity.json': ('23a8731f9620f43201b70c1aacf15cce925e9ec82e1c933bec7efe2a50cd5a71',
+        '2d5235b1ea95669f569fd390b9d0fe3cb5b5e97541d1e1df4a92abbd65374f5c'),
+    'raw/v2/supervisor.json': ('f851ea9c7e12e325f585bd0937b7a8fcc2507c379708635c7abbe304ab1be99a',
+        '1e96d644d08705e75497f940086d1b04e4fb5f0a82910d0609876778017cd8dc'),
+}
 
 
 def sha(p):
@@ -30,7 +41,12 @@ def main():
         with tarfile.open(here / 'packet.tar.gz') as t:
             t.extractall(root, filter='data')
         manifest = json.loads((root / 'PACKET_FILES.json').read_text())
+        assert manifest == json.loads((here / 'PACKET_FILES.json').read_text()) | {n: old for n, (old, _) in REDACTED.items()}
         for name, digest in manifest.items():
+            if name in REDACTED:
+                assert digest == REDACTED[name][0], name
+                digest = REDACTED[name][1]
+                assert '<agent-workspace>' in (root / name).read_text(), name
             assert sha(root / name) == digest, name
         for source in ['source', 'source-v1']:
             freeze = json.loads((root / source / 'FREEZE.json').read_text())
@@ -92,7 +108,7 @@ def main():
         assert all(all(data[name, 'sqlite']['checks'].values()) for name in sqlite_pass)
         anomaly = json.loads((root / 'raw/lock-anomaly.json').read_text())
         assert anomaly['self_release_verified'] is False and anomaly['own_child_exited'] is True
-        result = {'packet_files_verified': len(manifest), 'query_cases': 13, 'engine_observations': 26,
+        result = {'packet_files_verified': len(manifest), 'redacted_after_delivery': len(REDACTED), 'query_cases': 13, 'engine_observations': 26,
                   'duckdb_plain_rows': 8, 'expected_plain_rows': 9, 'duckdb_both_counts': 8,
                   'duckdb_typed_projection_matches_nine_terms': True,
                   'duckdb_distinct_discriminator_matches_nine_terms': True,

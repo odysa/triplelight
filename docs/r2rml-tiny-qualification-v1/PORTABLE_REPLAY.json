@@ -1,5 +1,6 @@
 {
   "packet_files_verified": 85,
+  "redacted_after_delivery": 4,
   "query_cases": 13,
   "engine_observations": 26,
   "duckdb_plain_rows": 8,

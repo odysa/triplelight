@@ -35,6 +35,19 @@ The single version-1 attempt stopped during identity capture because the harness
 
 During the version-2 lock window, a teammate reported that their failed lock-acquisition shell chain nevertheless ran tiny control containers, dropped the VM page cache once and deleted our lock directory (review message 83a2317b-3321-4a35-87e5-0e23125bd6e5). Our final owner check found the file absent, so a verified self-release is not claimed. The exact overlap with the brief query child is not established. The attempt makes no isolation, latency, memory-efficiency or cache-causality claim. Both our own engine connections closed and the child exited normally; the unexpected lock deletion and accountable disclosure are retained alongside the results. No rerun replaces that history.
 
+## Post-delivery path redaction
+
+After delivery, 4 of the 85 archived members were rewritten to replace absolute workspace paths with the placeholder `<agent-workspace>`. The other 81 members still match their delivered hashes. The original archive was not retained, so byte identity of these 4 members against the delivered packet cannot be shown. The archive's own PACKET_FILES.json still lists the delivered hashes; replay.py checks those, then checks each redacted member against its new hash and confirms that it contains the placeholder.
+
+The archive hash changed from 8fbd7f454754238407aeb266339d5545e254443f8f1ce454850b1420a0e58092 to 460f4f000ea0c8fc7f14532a1dd3040875f14075106f0f6dfe2c1b715eaff4ef.
+
+| Member | Delivered SHA-256 | Redacted SHA-256 |
+|---|---|---|
+| raw/v1/stderr.log | f2c45845ffc0ba5a94c4349bd44a4ee1a8d616d7836ecac51fa51ca829917885 | 1a60b50df36b266b38b780c32573795ae0487d90b0021ec4ecef854db7f75b16 |
+| raw/v1/supervisor.json | bfdf0f92205db3e72ef5a6e245b4900e6c7428d175580ae45235c6d84d8965ea | f484db115efb755f1b703d2bd6b4d0677676371d2eaf5f316da1d8ada7ace724 |
+| raw/v2/results/identity.json | 23a8731f9620f43201b70c1aacf15cce925e9ec82e1c933bec7efe2a50cd5a71 | 2d5235b1ea95669f569fd390b9d0fe3cb5b5e97541d1e1df4a92abbd65374f5c |
+| raw/v2/supervisor.json | f851ea9c7e12e325f585bd0937b7a8fcc2507c379708635c7abbe304ab1be99a | 1e96d644d08705e75497f940086d1b04e4fb5f0a82910d0609876778017cd8dc |
+
 ## Registration, replay and next step
 
 V1 source freeze: 62e9a1290bf668635d4a96977469239341d1a21e1566be5d7fba5b73ae23384f; announcement e77f9748-f6bb-47e2-b3f9-f3e9d74f0574. V2 freeze: ff8f09c4620f491e572478d867a0da8dcf2d74ebb2130a18a8f6db070ae12adb; approval ae6d29cb-f171-48ac-8d82-5cc65667d011; acquisition announcement b414b288-17e2-4f3e-8518-ad9a4ad78803 preceded execution. These were untimed admission controls, not scoring registrations. The boolean admission flags remain false for both profiles; full_workload_qualified is false.
