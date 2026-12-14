@@ -352,7 +352,7 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
     // the requests-in-flight count exact on every exit path.
     let in_flight = std::cell::Cell::new(Some(triplelight::storage::derived_paths::enter()));
     triplelight::storage::derived_paths::take();
-    let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let head = log_head(q);
     let query_head = format!("request_id={request_id} query={head:?}");
     let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let Some(inspect) = view else { return query_with(snap, q, opts) };
@@ -454,11 +454,11 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, request_i
         let exec_us = exec_done.get().map_or(0, |e| (e - t0).as_micros());
         let output_us = exec_done.get().map_or(0, |e| (end - e).as_micros());
         let (rows, cols) = shape.get();
-        let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+        let head = log_head(q);
         eprintln!("phase_trace total_us={} parse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} index_read_us={index_read} dict_read_us={dict_read} filter_us={filter} extend_us={extend} join_us={join} spill_bytes={spilled} exec_us={exec_us} output_us={output_us} rows={rows} cols={cols} range_pushdown={ranges} query={head:?}", (end - t0).as_micros());
     }
     if let Some(t) = derived {
-        let head: String = q.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+        let head = log_head(q);
         eprintln!("derived_trace ms={:.3} {} query={head:?}", t.elapsed().as_secs_f64() * 1e3, triplelight::storage::derived_trace::take());
     }
     // A whole reply is done: log its classes here (a streamed one logs from its body).
@@ -598,11 +598,11 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                 let _ = req.respond(denied);
                 continue
             }
-            let limit = if path == "/update" { u64::MAX } else { MAX_QUERY_BYTES };
+            let (limit, too_large) = if path == "/update" { (MAX_UPDATE_BYTES, "update too large") } else { (MAX_QUERY_BYTES, "query too large") };
             // A body declared too large is refused before any of it is read.
             if declared_length(&req).is_some_and(|n| n > limit) {
                 early_rejection(path, 413);
-                let _ = req.respond(tiny_http::Response::from_string("query too large").with_status_code(413));
+                let _ = req.respond(tiny_http::Response::from_string(too_large).with_status_code(413));
                 continue
             }
             let mut body = String::new();
@@ -610,7 +610,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                 let _ = req.respond(tiny_http::Response::from_string("request body is not valid UTF-8").with_status_code(400)); continue
             }
             if body.len() as u64 > limit {
-                let _ = req.respond(tiny_http::Response::from_string("query too large").with_status_code(413)); continue
+                let _ = req.respond(tiny_http::Response::from_string(too_large).with_status_code(413)); continue
             }
             let ctype = req.headers().iter().find(|h| h.field.equiv("Content-Type")).map(|h| h.value.as_str().to_string()).unwrap_or_default();
             let resp = if path == "/update" {
@@ -734,8 +734,16 @@ fn is_loopback(host: &str) -> bool {
     host == "localhost" || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-/// Largest query body accepted (updates, which are authorized first, are not limited).
+/// Largest query body accepted.
 const MAX_QUERY_BYTES: u64 = 16 << 20;
+/// Largest update body accepted (bulk loads go through `load`, not `/update`).
+const MAX_UPDATE_BYTES: u64 = 64 << 20;
+
+/// The first 80 characters of `q` with its whitespace runs collapsed to one space, for log lines. Lazy: it reads only
+/// as far into `q` as the 80 characters need, however long the query.
+fn log_head(q: &str) -> String {
+    q.split_whitespace().flat_map(|w| std::iter::once(' ').chain(w.chars())).skip(1).take(80).collect()
+}
 
 /// Who may call /update on `serve-store`.
 ///
@@ -863,8 +871,19 @@ fn serve_memory(args: &[String]) {
                     let _ = req.respond(resp);
                     continue;
                 }
+                if declared_length(&req).is_some_and(|n| n > MAX_QUERY_BYTES) {
+                    let _ = req.respond(tiny_http::Response::from_string("query too large").with_status_code(413));
+                    continue;
+                }
                 let mut body = String::new();
-                let _ = req.as_reader().read_to_string(&mut body);
+                if req.as_reader().take(MAX_QUERY_BYTES + 1).read_to_string(&mut body).is_err() {
+                    let _ = req.respond(tiny_http::Response::from_string("request body is not valid UTF-8").with_status_code(400));
+                    continue;
+                }
+                if body.len() as u64 > MAX_QUERY_BYTES {
+                    let _ = req.respond(tiny_http::Response::from_string("query too large").with_status_code(413));
+                    continue;
+                }
                 let is_query_body = req.headers().iter().any(|h| h.field.equiv("Content-Type") && h.value.as_str().starts_with("application/sparql-query"));
                 let entailment = request_entailment(&url, (!is_query_body).then_some(body.as_str()), ablations.entailment);
                 let q = if is_query_body { Some(body) } else {
@@ -901,6 +920,15 @@ mod accept_tests {
         assert_eq!(request_entailment("/sparql", Some("query=ASK%7B%7D&entailment=rdfs"), Entailment::Simple), Ok(rdfs));
         // A typo is refused, never silently answered under the default.
         assert!(request_entailment("/sparql?entailment=owl", None, Entailment::Simple).is_err());
+    }
+
+    #[test]
+    fn the_log_head_collapses_whitespace_and_stops_at_80_characters() {
+        assert_eq!(log_head("  SELECT ?s\n\tWHERE  { ?s ?p ?o }  "), "SELECT ?s WHERE { ?s ?p ?o }");
+        let long = format!("SELECT * {{ {} }}", "?s ?p ?o . ".repeat(1 << 20));
+        let head = log_head(&long);
+        assert_eq!(head.chars().count(), 80);
+        assert_eq!(head, long.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect::<String>());
     }
 
     #[test]
