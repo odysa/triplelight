@@ -8,7 +8,9 @@ use std::net::SocketAddr;
 use std::str::FromStr;
 
 use crate::common::{HTTPVersion, Method, StatusCode};
-use crate::util::RefinedTcpStream;
+use crate::util::{Poisonable, RefinedTcpStream};
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use crate::util::{SequentialReader, SequentialReaderBuilder, SequentialWriterBuilder};
 use crate::Request;
 
@@ -20,20 +22,23 @@ pub struct ClientConnection {
 
     // sequence of Readers to the stream, so that the data is not read in
     //  the wrong order
-    source: SequentialReaderBuilder<BufReader<RefinedTcpStream>>,
+    source: SequentialReaderBuilder<Poisonable<BufReader<RefinedTcpStream>>>,
 
     // sequence of Writers to the stream, to avoid writing response #2 before
     //  response #1
     sink: SequentialWriterBuilder<BufWriter<RefinedTcpStream>>,
 
     // Reader to read the next header from
-    next_header_source: SequentialReader<BufReader<RefinedTcpStream>>,
+    next_header_source: SequentialReader<Poisonable<BufReader<RefinedTcpStream>>>,
 
     // set to true if we know that the previous request is the last one
     no_more_requests: bool,
 
     // true if the connection goes through SSL
     secure: bool,
+
+    // set when a request leaves a large body unread: the connection then ends after its response
+    poisoned: Arc<AtomicBool>,
 }
 
 /// Error that can happen when reading a request.
@@ -64,7 +69,11 @@ impl ClientConnection {
         let remote_addr = read_socket.peer_addr();
         let secure = read_socket.secure();
 
-        let mut source = SequentialReaderBuilder::new(BufReader::with_capacity(1024, read_socket));
+        let poisoned = Arc::new(AtomicBool::new(false));
+        let mut source = SequentialReaderBuilder::new(Poisonable::new(
+            BufReader::with_capacity(1024, read_socket),
+            Arc::clone(&poisoned),
+        ));
         let first_header = source.next().unwrap();
 
         ClientConnection {
@@ -74,6 +83,7 @@ impl ClientConnection {
             next_header_source: first_header,
             no_more_requests: false,
             secure,
+            poisoned,
         }
     }
 
@@ -179,6 +189,7 @@ impl ClientConnection {
             *self.remote_addr.as_ref().unwrap(),
             data_source,
             writer,
+            Some(Arc::clone(&self.poisoned)),
         )
         .map_err(|e| {
             use crate::request;
