@@ -183,6 +183,9 @@ struct Cache {
     rng: u64,
     ghost: std::collections::HashSet<(usize, usize)>,
     ghost_order: std::collections::VecDeque<(usize, usize)>,
+    /// Blocks a reader is reading and decoding now (`InFlight`): another reader that misses on one waits for it
+    /// instead of reading it again. `clear` leaves it alone, since each key belongs to the reader that set it.
+    inflight: std::collections::HashSet<(usize, usize)>,
 }
 /// The ghost set holds at most this many keys per resident block (and at least `GHOST_MIN`).
 const GHOST_PER_RESIDENT: usize = 2;
@@ -193,7 +196,7 @@ impl Cache {
     fn contains(&self, key: (usize, usize)) -> bool { self.entries.contains_key(&key) }
     fn new(shard: usize) -> Self {
         let seed = (0x9e37_79b9_7f4a_7c15 ^ (shard as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)) | 1;
-        Self { entries: HashMap::new(), keys: Vec::new(), used: 0, seed, rng: seed, ghost: Default::default(), ghost_order: Default::default() }
+        Self { entries: HashMap::new(), keys: Vec::new(), used: 0, seed, rng: seed, ghost: Default::default(), ghost_order: Default::default(), inflight: Default::default() }
     }
     /// xorshift64*: cheap, deterministic, and good enough for sampling and admission coin flips.
     fn next(&mut self) -> u64 {
@@ -314,6 +317,8 @@ impl Cache {
 }
 pub(super) struct DictionaryCache {
     shards: Vec<Mutex<Cache>>,
+    /// One per shard: signalled when a block in flight there is cached or given up on.
+    landed: Vec<std::sync::Condvar>,
     /// Each shard's floor: its sixteenth of the dictionary's three shares.
     shard_budget: usize,
     /// The whole cache budget (`--cache-mb`), shared with the index files' block caches.
@@ -336,6 +341,36 @@ pub(crate) static BOUND_SHORTFALL_MAX: std::sync::atomic::AtomicUsize = std::syn
 fn note_bound_shortfall(by: usize) {
     BOUND_SHORTFALL_MAX.fetch_max(by, std::sync::atomic::Ordering::Relaxed);
     debug_assert!(false, "decoded dictionary rows outweighed their bound by {by} bytes");
+}
+/// Test hook for the in-flight wait: the misses one watched index reads from disk, each slowed so that concurrent
+/// readers of the same block overlap.
+#[cfg(test)]
+mod race_probe {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    pub(super) static WATCH: AtomicUsize = AtomicUsize::new(0);
+    pub(super) static READS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+    pub(super) fn read(of: usize, index: usize) {
+        if WATCH.load(Relaxed) != of { return }
+        READS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(index);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+/// A block this reader is reading and decoding (`Cache::inflight`). Dropping it, on every path (cached, walked,
+/// refused, or an error), clears the key and wakes the shard's waiters, which then find the block cached or read it
+/// themselves. A waiter holds no reservation or slot while it waits.
+struct InFlight<'a> {
+    cache: &'a DictionaryCache,
+    index: usize,
+    key: (usize, usize),
+}
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        let mut shard = self.cache.shard(self.index).lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        shard.inflight.remove(&self.key);
+        drop(shard);
+        self.cache.landed[self.index % self.cache.landed.len()].notify_all();
+    }
 }
 /// What a dictionary miss holds while it reads, verifies, decompresses and decodes a block: a reservation in the
 /// process limit, bytes of this thread's I/O headroom slot (when the limit refused one), or nothing before the base
@@ -431,6 +466,7 @@ impl DictionaryCache {
             held_total: Default::default(),
             base_indexes: std::sync::OnceLock::new(),
             shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
+            landed: (0..16).map(|_| std::sync::Condvar::new()).collect(),
             memory,
             headroom: std::sync::OnceLock::new(),
         });
@@ -456,6 +492,10 @@ impl DictionaryCache {
     }
     /// The shard that caches block `index`.
     fn shard(&self, index: usize) -> &Mutex<Cache> { &self.shards[index % self.shards.len()] }
+    /// Waits, releasing the shard lock, until block `index`'s shard reports a block in flight landed.
+    fn wait_landed<'a>(&self, index: usize, cache: std::sync::MutexGuard<'a, Cache>) -> io::Result<std::sync::MutexGuard<'a, Cache>> {
+        self.landed[index % self.landed.len()].wait(cache).map_err(|_| io::Error::other("dictionary cache lock poisoned"))
+    }
     /// Gives back borrowed bytes so `need` more cache bytes fit both the cache budget and the process budget. The
     /// floor is per shard: each shard repays only what it holds above its sixteenth of the share, and eviction frees
     /// whole blocks, so the dictionary keeps its share less at most one block per shard. Returns the bytes freed.
@@ -1099,10 +1139,22 @@ impl LazyIndex {
         let key = (SLOT, index);
         let shard = self.cache.shard(index);
         let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
-        if let Some(value) = lock()?.get(key) {
-            super::disk_index::trace_dictionary(SLOT, 0, 1);
-            return Ok(Ok(Held::cached(value)));
+        // A block another reader is reading now is waited for, not read twice (two output chunks often first touch
+        // the same block together); the wait ends with it cached, or with this reader reading it after all.
+        let mut cache = lock()?;
+        loop {
+            if let Some(value) = cache.get(key) {
+                super::disk_index::trace_dictionary(SLOT, 0, 1);
+                return Ok(Ok(Held::cached(value)));
+            }
+            if !cache.inflight.contains(&key) { break }
+            cache = self.cache.wait_landed(index, cache)?;
         }
+        cache.inflight.insert(key);
+        drop(cache);
+        let _flight = InFlight { cache: &self.cache, index, key };
+        #[cfg(test)]
+        race_probe::read(self as *const Self as usize, index);
         super::disk_index::trace_dictionary(SLOT, 1, 1);
         let (bytes, mut hold) = super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_held(index, Some(SLOT)))?;
         // An upper bound on the charge `rows_of` computes, known before decoding (`rows_bound`).
