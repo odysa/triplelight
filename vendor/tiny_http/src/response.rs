@@ -11,6 +11,33 @@ use std::fs::File;
 use std::str::FromStr;
 use std::time::SystemTime;
 
+/// The largest body of unknown length an HTTP/1.0 client can receive: it has to be buffered to send its Content-Length.
+pub const IDENTITY_BUFFER_LIMIT: usize = 16 * 1024 * 1024;
+
+/// Reads `reader` to its end into a buffer whose capacity never exceeds `limit` (it grows by doubling, capped at
+/// `limit`, with `reserve_exact`), through a fixed 64 KiB chunk. Returns `false` with what was read so far as soon as
+/// the body is longer than `limit`.
+fn read_bounded<R: Read>(reader: &mut R, limit: usize) -> IoResult<(Vec<u8>, bool)> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 64 * 1024];
+    loop {
+        let n = match reader.read(&mut chunk) {
+            Ok(0) => return Ok((buf, true)),
+            Ok(n) => n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
+        if buf.len() + n > limit {
+            return Ok((buf, false));
+        }
+        if buf.capacity() < buf.len() + n {
+            let want = (buf.capacity() * 2).max(buf.len() + n).min(limit);
+            buf.reserve_exact(want - buf.len());
+        }
+        buf.extend_from_slice(&chunk[..n]);
+    }
+}
+
 /// Object representing an HTTP response whose purpose is to be given to a `Request`.
 ///
 /// Some headers cannot be changed. Trying to define the value
@@ -163,6 +190,11 @@ fn choose_transfer_encoding(
         });
 
     if let Some(user_request) = user_request {
+        // An identity body of unknown length would have to be buffered whole to compute its Content-Length; every
+        // HTTP/1.1 client accepts chunked (RFC 7230 4.3), so it gets that instead.
+        if matches!(user_request, TransferEncoding::Identity) && entity_length.is_none() {
+            return TransferEncoding::Chunked;
+        }
         return user_request;
     }
 
@@ -374,15 +406,22 @@ where
             transfer_encoding = None;
         }
 
-        // if the transfer encoding is identity, the content length must be known ; therefore if
-        // we don't know it, we buffer the entire response first here
-        // while this is an expensive operation, it is only ever needed for clients using HTTP 1.0
+        // An identity body needs its Content-Length, so a body of unknown length is buffered first (only HTTP/1.0
+        // clients get here). The buffer is capped: a larger body is answered with a 505 that asks for HTTP/1.1, before
+        // any of it is sent, so the client never sees a truncated body that looks complete.
         let (mut reader, data_length): (Box<dyn Read>, _) =
             match (self.data_length, transfer_encoding) {
                 (Some(l), _) => (Box::new(self.reader), Some(l)),
                 (None, Some(TransferEncoding::Identity)) => {
-                    let mut buf = Vec::new();
-                    self.reader.read_to_end(&mut buf)?;
+                    let (buf, fits) = read_bounded(&mut self.reader, IDENTITY_BUFFER_LIMIT)?;
+                    if !fits {
+                        drop(buf);
+                        return Response::from_string(format!(
+                            "The response is larger than {IDENTITY_BUFFER_LIMIT} bytes and needs HTTP/1.1 (chunked transfer).\n"
+                        ))
+                        .with_status_code(StatusCode(505))
+                        .raw_print(writer, http_version, request_headers, do_not_send_body, None);
+                    }
                     let l = buf.len();
                     (Box::new(Cursor::new(buf)), Some(l))
                 }
@@ -570,5 +609,50 @@ impl Clone for Response<io::Empty> {
             data_length: self.data_length,
             chunked_threshold: self.chunked_threshold,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Response, IDENTITY_BUFFER_LIMIT};
+    use crate::common::{HTTPVersion, Header, StatusCode};
+    use std::io::Read;
+
+    fn print(len: usize, version: HTTPVersion, request_headers: &[Header]) -> Vec<u8> {
+        let body = std::io::repeat(b'x').take(len as u64);
+        let mut out = Vec::new();
+        Response::new(StatusCode(200), vec![], body, None, None)
+            .raw_print(&mut out, version, request_headers, false, None)
+            .unwrap();
+        out
+    }
+
+    fn head(out: &[u8]) -> String {
+        let at = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        String::from_utf8_lossy(&out[..at]).to_ascii_lowercase()
+    }
+
+    #[test]
+    fn an_http10_body_within_the_buffer_limit_is_sent_whole() {
+        let out = print(1000, HTTPVersion(1, 0), &[]);
+        assert!(head(&out).starts_with("http/1.0 200"));
+        assert!(head(&out).contains("content-length: 1000"));
+        assert!(out.ends_with(&[b'x'; 1000]));
+    }
+
+    #[test]
+    fn an_http10_body_past_the_buffer_limit_gets_505_and_no_body_bytes() {
+        let out = print(IDENTITY_BUFFER_LIMIT + 1, HTTPVersion(1, 0), &[]);
+        assert!(head(&out).starts_with("http/1.0 505"), "{}", head(&out));
+        assert!(out.len() < 4096, "sent {} bytes", out.len());
+        assert!(!out.contains(&b'x'));
+    }
+
+    #[test]
+    fn an_http11_identity_request_for_an_unknown_length_gets_chunked() {
+        let te = Header::from_bytes(&b"TE"[..], &b"identity"[..]).unwrap();
+        let out = print(IDENTITY_BUFFER_LIMIT + 1, HTTPVersion(1, 1), &[te]);
+        assert!(head(&out).contains("transfer-encoding: chunked"), "{}", head(&out));
+        assert!(!head(&out).contains("content-length"));
     }
 }
