@@ -1187,6 +1187,12 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             }
             its.push((*perm, prefix, k, j));
         }
+        // #236 (q9 seek split, #235 99a2cf6e): lead each round with the list most likely to be smallest and seek the
+        // densest last, so a dense list is only asked once the sparse ones agree. A list whose prefix binds more
+        // variables is narrower (it holds one binding's values, not a whole predicate's), and among equals a longer
+        // prefix is narrower; pattern order breaks ties. The result is unchanged: every list still has to agree.
+        let bound = |&(_, _, k, j): &(Perm, [TermId; 3], usize, usize)| plans[j].1[..k].iter().filter(|s| matches!(s, Slot::Var(_))).count();
+        its.sort_by_key(|it| (std::cmp::Reverse(bound(it)), std::cmp::Reverse(it.2), it.3));
         let mut x = TermId(1);
         let (mut seeks, mut emitted) = (0u64, 0u64);
         // Seek split (trace only): per list [align, confirm, reject, end]; candidates proposed in this call.
@@ -1299,10 +1305,18 @@ fn checked_count_product(a: u64, b: u64) -> u64 {
     })
 }
 
+/// Development-only variable order for leapfrog plans (`TRIPLELIGHT_LEAP_ORDER=1,0,2`, #236 A/B arm, Kaiming 4349003f):
+/// it overrides any given order when it names exactly the plan's variables; otherwise the usual order is used.
+fn dev_leap_order() -> Option<Vec<usize>> {
+    static ORDER: std::sync::OnceLock<Option<Vec<usize>>> = std::sync::OnceLock::new();
+    ORDER.get_or_init(|| std::env::var("TRIPLELIGHT_LEAP_ORDER").ok().and_then(|s| s.split(',').map(|v| v.trim().parse().ok()).collect())).clone()
+}
+
 /// Leapfrog plan shared by `leapfrog` and `count_leapfrog`: the global variable order (the optimizer's `given` order
 /// when it is a permutation of the BGP's variables, otherwise greedy: connected first, then smallest constant-prefix
 /// count) and, per pattern, the permutation keyed (constants, then variables in that order) with its reordered slots.
 fn lf_plan(pats: &[[Slot; 3]], counts: &[u64], given: Option<Vec<usize>>) -> (Vec<usize>, Vec<(Perm, [Slot; 3])>) {
+    let given = dev_leap_order().or(given);
     let all: HashSet<usize> = pats.iter().flat_map(vars_of).collect();
     let mut order: Vec<usize> = given.filter(|o| o.len() == all.len() && o.iter().copied().collect::<HashSet<_>>().len() == all.len() && o.iter().all(|v| all.contains(v))).unwrap_or_default();
     while order.len() < all.len() {
