@@ -2,12 +2,13 @@ use std::io::Error as IoError;
 use std::io::{self, Cursor, ErrorKind, Read, Write};
 
 use std::fmt;
-use std::net::SocketAddr;
+use std::net::{Shutdown, SocketAddr};
 use std::str::FromStr;
 
 use std::sync::mpsc::Sender;
 
 use crate::util::{EqualReader, FusedReader};
+use crate::util::refined_tcp_stream::Stream;
 use crate::{HTTPVersion, Header, Method, Response, StatusCode};
 use chunked_transfer::Decoder;
 
@@ -74,6 +75,9 @@ pub struct Request {
 
     // If Some, a message must be sent after responding
     notify_when_responded: Option<Sender<()>>,
+
+    // A clone of the connection, used only if a response body fails after headers are sent.
+    abort_stream: Option<Stream>,
 }
 
 struct NotifyOnDrop<R> {
@@ -238,10 +242,13 @@ where
         body_length: content_length,
         must_send_continue: expects_continue,
         notify_when_responded: None,
+        abort_stream: None,
     })
 }
 
 impl Request {
+    pub(crate) fn set_abort_stream(&mut self, stream: Stream) { self.abort_stream = Some(stream); }
+
     /// Returns true if the request was made through HTTPS.
     #[inline]
     pub fn secure(&self) -> bool {
@@ -448,13 +455,17 @@ impl Request {
 
         let do_not_send_body = self.method == Method::Head;
 
-        Self::ignore_client_closing_errors(response.raw_print(
+        let sent = response.raw_print(
             writer.by_ref(),
             self.http_version.clone(),
             &self.headers,
             do_not_send_body,
             None,
-        ))?;
+        );
+        if sent.is_err() {
+            if let Some(mut stream) = self.abort_stream.take() { let _ = stream.shutdown(Shutdown::Both); }
+        }
+        Self::ignore_client_closing_errors(sent)?;
 
         Self::ignore_client_closing_errors(writer.flush())
     }

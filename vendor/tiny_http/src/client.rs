@@ -9,6 +9,7 @@ use std::str::FromStr;
 
 use crate::common::{HTTPVersion, Method};
 use crate::util::RefinedTcpStream;
+use crate::util::refined_tcp_stream::Stream;
 use crate::util::{SequentialReader, SequentialReaderBuilder, SequentialWriterBuilder};
 use crate::Request;
 
@@ -25,6 +26,10 @@ pub struct ClientConnection {
     // sequence of Writers to the stream, to avoid writing response #2 before
     //  response #1
     sink: SequentialWriterBuilder<BufWriter<RefinedTcpStream>>,
+
+    // A response body can fail after headers have been sent. Each request gets a clone so it can
+    // shut down both halves instead of leaving a keep-alive client waiting for the next chunk.
+    abort_stream: Stream,
 
     // Reader to read the next header from
     next_header_source: SequentialReader<BufReader<RefinedTcpStream>>,
@@ -54,6 +59,7 @@ impl ClientConnection {
     ) -> ClientConnection {
         let remote_addr = read_socket.peer_addr();
         let secure = read_socket.secure();
+        let abort_stream = write_socket.abort_handle();
 
         let mut source = SequentialReaderBuilder::new(BufReader::with_capacity(1024, read_socket));
         let first_header = source.next().unwrap();
@@ -61,6 +67,7 @@ impl ClientConnection {
         ClientConnection {
             source,
             sink: SequentialWriterBuilder::new(BufWriter::with_capacity(1024, write_socket)),
+            abort_stream,
             remote_addr,
             next_header_source: first_header,
             no_more_requests: false,
@@ -144,7 +151,7 @@ impl ClientConnection {
         std::mem::swap(&mut self.next_header_source, &mut data_source);
 
         // building the next reader
-        let request = crate::request::new_request(
+        let mut request = crate::request::new_request(
             self.secure,
             method,
             path,
@@ -163,6 +170,8 @@ impl ClientConnection {
                 }
             }
         })?;
+
+        request.set_abort_stream(self.abort_stream.clone());
 
         // return the request
         Ok(request)

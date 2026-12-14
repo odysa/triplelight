@@ -5,6 +5,60 @@ use std::net::{Shutdown, TcpStream};
 use std::thread;
 use std::time::Duration;
 
+struct FailsAfterFiveThousand { sent: bool }
+
+impl Read for FailsAfterFiveThousand {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if self.sent { return Err(std::io::Error::other("injected body error after first chunk")); }
+        self.sent = true;
+        let n = out.len().min(5000);
+        out[..n].fill(b'x');
+        Ok(n)
+    }
+}
+
+#[test]
+fn body_error_after_first_chunk_leaves_http_response_incomplete() {
+    use std::io::{BufRead, BufReader, ErrorKind};
+    use std::sync::Arc;
+    use std::time::Instant;
+
+    let (server, mut client) = support::new_one_server_one_client();
+    let server = Arc::new(server);
+    let worker_server = Arc::clone(&server);
+    client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let worker = thread::spawn(move || {
+        let request = worker_server.recv().unwrap();
+        let response = tiny_http::Response::new(
+            tiny_http::StatusCode(200), vec![], FailsAfterFiveThousand { sent: false }, None, None,
+        );
+        assert!(request.respond(response).is_err());
+    });
+    write!(client, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
+    let start = Instant::now();
+    let mut wire = Vec::new();
+    if let Err(error) = client.read_to_end(&mut wire) {
+        assert_eq!(error.kind(), ErrorKind::ConnectionReset);
+    }
+    assert!(start.elapsed() < Duration::from_secs(1), "client should see EOF/reset promptly");
+    worker.join().unwrap();
+    drop(server);
+
+    let body_start = wire.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+    assert!(String::from_utf8_lossy(&wire[..body_start]).contains("Transfer-Encoding: chunked"));
+    let mut body = BufReader::new(&wire[body_start..]);
+    let mut size = String::new();
+    body.read_line(&mut size).unwrap();
+    assert_eq!(usize::from_str_radix(size.trim(), 16).unwrap(), 5000);
+    let mut bytes = vec![0; 5002];
+    body.read_exact(&mut bytes).unwrap();
+    assert!(bytes[..5000].iter().all(|&b| b == b'x'));
+    assert_eq!(&bytes[5000..], b"\r\n");
+    size.clear();
+    assert_eq!(body.read_line(&mut size).unwrap(), 0, "terminal chunk must be absent");
+    assert_eq!(body.read_exact(&mut [0]).unwrap_err().kind(), ErrorKind::UnexpectedEof);
+}
+
 #[allow(dead_code)]
 mod support;
 

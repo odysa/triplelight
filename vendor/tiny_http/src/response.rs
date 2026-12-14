@@ -434,7 +434,14 @@ where
                     use chunked_transfer::Encoder;
 
                     let mut writer = Encoder::new(writer);
-                    io::copy(&mut reader, &mut writer)?;
+                    if let Err(error) = io::copy(&mut reader, &mut writer) {
+                        // Encoder::drop writes the terminating zero-length chunk. A failed body must not
+                        // be framed as a complete response. Flush any buffered data, then let the
+                        // request abort the connection without that final chunk.
+                        let _ = writer.flush();
+                        std::mem::forget(writer);
+                        return Err(error);
+                    }
                 }
 
                 Some(TransferEncoding::Identity) => {
