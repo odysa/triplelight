@@ -13,7 +13,7 @@ fn open_holds_the_resident_directories_in_the_memory_budget() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir(&dir).unwrap();
     // Large enough that a limit of 8x the directories also holds the one-reader I/O headroom every open charges.
-    let triples: Vec<Triple> = (0..60_000).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 97)))).collect();
+    let triples: Vec<Triple> = (0..150_000).map(|i| Triple::new(iri(&format!("s{i}")), iri("p"), iri(&format!("o{}", i % 97)))).collect();
     let src = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
     crate::external_build::from_dataset_keeping(&dir.join("base"), &src, crate::ALL_ORDERS).unwrap();
     let snap = DiskSnapshot::open(dir.join("base")).unwrap();
@@ -579,8 +579,19 @@ fn derived_orders_answer_like_stored_ones() {
         }
         // With the pool's buffers all taken, a regroup that needs one fails with a budget error, not an allocation.
         crate::derived_order::merge_predicates_on_this_thread(Some(false));
-        let taken: Vec<_> = std::iter::from_fn(|| crate::derived_order::take_spill_buffer(&*squeezed)).collect();
-        assert!(!taken.is_empty());
+        // A reading thread may hold `SPILL_BUFFERS_PER_READER` at once (a regroup's rows plus its spill sorter's).
+        let per_reader = crate::derived_order::SPILL_BUFFERS_PER_READER;
+        let nested: Vec<_> = (0..per_reader).map_while(|_| crate::derived_order::take_spill_buffer(&*squeezed)).collect();
+        assert_eq!(nested.len(), per_reader, "a legitimate nested loan on one thread is not refused");
+        drop(nested);
+        // Exhaust the pool from as many threads as it has readers, each holding its full share.
+        let taken: Vec<_> = std::thread::scope(|s| {
+            let handles: Vec<_> = (0..crate::derived_order::spill_pool_slots())
+                .map(|_| s.spawn(|| (0..per_reader).map_while(|_| crate::derived_order::take_spill_buffer(&*squeezed)).collect::<Vec<_>>()))
+                .collect();
+            handles.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        assert_eq!(taken.len(), crate::derived_order::spill_pool_slots(), "every pool buffer is lent");
         let sink = squeezed.lookup(&iri("sink").into()).unwrap().unwrap();
         let g1 = squeezed.graph_view(squeezed.lookup(&iri("g1").into()).unwrap().unwrap()).unwrap();
         let err = g1.scan(Perm::Ops, &[sink]).find_map(Result::err).expect("the exhausted pool refuses");

@@ -1281,29 +1281,20 @@ impl LazyIndex {
         if i == self.entries.len() {
             return Err(bad("unknown term ID"));
         }
-        // A sealed base takes the cache's admission decision before decoding, as `with_ids` does, and walks a refused
-        // block to the one term instead of decoding all of it.
-        if self.fast() && matches!(self.order, Order::Unified) {
-            return match self.block_or_bytes(i)? {
-                Ok(rows) => {
-                    let at = rows.partition_point(|(v, _)| v.0 < id.0);
-                    f(rows.get(at).filter(|(v, _)| *v == id).ok_or_else(|| bad("unknown term ID"))?.1.as_ref());
-                    Ok(())
-                }
-                Err((bytes, _hold)) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
-                    self.walk_sealed(i, &bytes, &[(i, 0, id)], &mut |_, term| f(term))
-                }),
-            };
+        // The cache's admission decision is taken before decoding, as `with_ids` does: a cached or admitted block
+        // answers from its rows; a refused one (or one whose rows the memory limit cannot hold) is walked to the one
+        // term within its read's hold, so the lookup never needs more than the block's bytes.
+        match self.block_or_bytes(i)? {
+            Ok(rows) => {
+                let at = rows.partition_point(|(v, _)| v.0 < id.0);
+                f(rows.get(at).filter(|(v, _)| *v == id).ok_or_else(|| bad("unknown term ID"))?.1.as_ref());
+                Ok(())
+            }
+            Err((bytes, _hold)) => super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || {
+                if self.fast() { self.walk_sealed(i, &bytes, &[(i, 0, id)], &mut |_, term| f(term)) }
+                else { self.walk_block(i, &bytes, &[(i, 0, id)], &mut |_, term| f(term)) }
+            }),
         }
-        let rows = self.block(i)?;
-        let at = rows.partition_point(|(v, _)| v.0 < id.0);
-        let term = &rows
-            .get(at)
-            .filter(|(v, _)| *v == id)
-            .ok_or_else(|| bad("unknown term ID"))?
-            .1;
-        f(term.as_ref());
-        Ok(())
     }
 }
 /// Write a new ordered index. Does not fsync or publish a manifest; caller owns durability.

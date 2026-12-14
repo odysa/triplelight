@@ -168,8 +168,10 @@ a moment two bases may together hold up to twice the target. The hard bound is t
 (default: the cgroup's limit less headroom, else half of physical memory): every cache and every query's working memory
 is charged to it, and a cache gives blocks back when a reservation needs them. Opening a base charges a fixed
 startup minimum before any cache: its directories, the I/O headroom (one index slot and one dictionary slot per reading
-thread, shared by the bases on one budget) and, for a base that derives an order, its spill pool of 1 MiB per reading
-thread. The reading threads are the server's query workers, request threads, response writer and spill reader; for an
+thread, shared by the bases on one budget) and, for a base that derives an order, its spill pool of 2 MiB per reading
+thread (a derived-order regroup holds one 1 MiB buffer for its rows while its spill sorter holds a second; a third on
+one thread is refused and counted). Operator spills (GROUP BY, ORDER BY) are charged to the query's operator budget,
+never to this pool. The reading threads are the server's query workers, request threads, response writer and spill reader; for an
 embedder that sets none (or sets fewer), the Rayon pool's workers plus the calling thread, which reads directly
 (a query's serial operators and its cursors run on the thread that calls into the store; only fanned-out scans run on the
 pool). The count is fixed when a base opens: a thread beyond it is refused a headroom slot or spill buffer rather than
