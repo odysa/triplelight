@@ -1,10 +1,16 @@
 use std::io::Read;
 use std::io::Result as IoResult;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
 
 /// Unread body bytes are discarded through a buffer of this size.
 const DISCARD_CHUNK: usize = 8 * 1024;
+/// The most unread body bytes discarded to keep the connection usable. A reader with a poison flag and more left than
+/// this sets the flag instead of reading: its connection is closed after the response rather than waiting for a body
+/// the server refused (a client can declare any length and send it slowly, or not at all).
+pub const DISCARD_LIMIT: usize = 64 * 1024;
 
 /// A `Reader` that reads exactly the number of bytes from a sub-reader.
 ///
@@ -18,6 +24,7 @@ where
     reader: R,
     size: usize,
     last_read_signal: Sender<IoResult<()>>,
+    poison: Option<Arc<AtomicBool>>,
 }
 
 impl<R> EqualReader<R>
@@ -31,8 +38,20 @@ where
             reader,
             size,
             last_read_signal: tx,
+            poison: None,
         };
 
+        (r, rx)
+    }
+
+    /// Like `new`, with the connection's poison flag: see `DISCARD_LIMIT`.
+    pub fn with_poison(
+        reader: R,
+        size: usize,
+        poison: Arc<AtomicBool>,
+    ) -> (EqualReader<R>, Receiver<IoResult<()>>) {
+        let (mut r, rx) = EqualReader::new(reader, size);
+        r.poison = Some(poison);
         (r, rx)
     }
 }
@@ -67,6 +86,12 @@ where
     R: Read,
 {
     fn drop(&mut self) {
+        if let Some(poison) = &self.poison {
+            if self.size > DISCARD_LIMIT {
+                poison.store(true, Ordering::SeqCst);
+                return;
+            }
+        }
         // The size is the client's declared Content-Length, so the discard buffer must not be sized from it.
         let mut buf = [0u8; DISCARD_CHUNK];
         let mut remaining_to_read = self.size;
