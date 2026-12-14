@@ -632,7 +632,7 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     // The producer sees the finished base: here it records the base's SPO row count as its "statistics".
     set_stats_producer_on_this_thread(Some(Box::new(|snap: &DiskSnapshot| Ok(format!("rows={}", snap.count(Perm::Spo, &[])?).into_bytes()))));
     let with = parent.join("with");
-    crate::external_build::from_dataset_keeping(&with, &source(), crate::ALL_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&with, &source(), REQUIRED_ORDERS).unwrap();
     assert_eq!(&fs::read(with.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
     assert!(!with.join(STAGED_MANIFEST).exists(), "the staged manifest is removed");
     // Its own manager: the process budget is shared with every test running beside this one.
@@ -663,13 +663,22 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     drop(stats);
     assert_eq!(base.memory().used(crate::memory_manager::Pool::Resident), before, "released with the holds");
     // Over limit/8 of the budget: not read, nothing held, the caller recomputes. The budget must still hold the
-    // base's directories and its I/O headroom (an open that cannot is refused), so this case needs a payload larger
-    // than limit/8 of a budget those fit in: 128 KiB of statistics against 512 KiB (cap 64 KiB).
-    set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Ok(vec![7u8; 128 << 10]))));
+    // base's startup minimum (directories, I/O headroom, spill pool; an open that cannot is refused), so this case
+    // takes that minimum plus 256 KiB as the budget and a payload larger than an eighth of it.
+    let startup = {
+        let probe = crate::memory_manager::MemoryManager::new(1 << 40);
+        let opened = DiskSnapshot::open_with_memory(&with, std::sync::Arc::clone(&probe)).unwrap();
+        let fixed = probe.total() - probe.used(crate::memory_manager::Pool::Cache);
+        drop(opened);
+        fixed
+    };
+    let budget = startup + (256 << 10);
+    let payload = budget / 8 + 4096;
+    set_stats_producer_on_this_thread(Some(Box::new(move |_: &DiskSnapshot| Ok(vec![7u8; payload]))));
     let big = parent.join("big");
-    crate::external_build::from_dataset_keeping(&big, &source(), crate::ALL_ORDERS).unwrap();
-    let small = crate::memory_manager::MemoryManager::new(512 << 10);
-    assert!(stats_cap(small.limit()) < 128 << 10);
+    crate::external_build::from_dataset_keeping(&big, &source(), REQUIRED_ORDERS).unwrap();
+    let small = crate::memory_manager::MemoryManager::new(budget);
+    assert!(stats_cap(small.limit()) < payload as u64);
     let capped = DiskSnapshot::open_with_memory(&big, std::sync::Arc::clone(&small)).unwrap();
     let held = small.used(crate::memory_manager::Pool::Resident);
     assert!(capped.persisted_stats().is_none());
@@ -683,14 +692,14 @@ fn a_base_built_with_a_statistics_producer_carries_its_statistics() {
     // A failing producer: the base is published without statistics.
     set_stats_producer_on_this_thread(Some(Box::new(|_: &DiskSnapshot| Err(io::Error::other("no statistics")))));
     let without = parent.join("without");
-    crate::external_build::from_dataset_keeping(&without, &source(), crate::ALL_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&without, &source(), REQUIRED_ORDERS).unwrap();
     assert_eq!(&fs::read(without.join("MANIFEST")).unwrap()[..8], b"RDFSNAP8");
     assert!(!without.join(STATS_FILE).exists() && !without.join(STAGED_MANIFEST).exists());
     assert_eq!(DiskSnapshot::open(&without).unwrap().persisted_stats().map(|s| s.payload().to_vec()), None);
     // No producer: the manifest is RDFSNAP6 exactly as before.
     set_stats_producer_on_this_thread(None);
     let plain = parent.join("plain");
-    crate::external_build::from_dataset_keeping(&plain, &source(), crate::ALL_ORDERS).unwrap();
+    crate::external_build::from_dataset_keeping(&plain, &source(), REQUIRED_ORDERS).unwrap();
     assert_eq!(&fs::read(plain.join("MANIFEST")).unwrap()[..8], b"RDFSNAP6");
     assert_eq!(DiskSnapshot::open(&plain).unwrap().persisted_stats().map(|s| s.payload().to_vec()), None);
     fs::remove_dir_all(&parent).unwrap();

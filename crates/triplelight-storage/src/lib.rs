@@ -310,16 +310,22 @@ pub use triplelight_core::memory as memory_manager;
 /// the caches' share, `set_cache_budget_mb`) before the first open. `TRIPLELIGHT_MEMORY_POLICY` picks the policy
 /// (`memory_manager::Policy`).
 /// Threads that can read a block at once in this process (query workers, request and response threads, the spill
-/// reader), which sizes the I/O headroom a base charges at open. Set once at startup by the server from its own
-/// thread counts; an embedder that never sets it reads on one thread.
+/// reader), which sizes the I/O headroom and the spill pool a base charges at open. Set once at startup by the server
+/// from its own thread counts; an embedder that never sets it gets the effective Rayon pool's workers plus its
+/// calling thread, since queries fan out over that pool.
 pub fn set_reading_threads(threads: usize) { READING_THREADS.store(threads.max(1), std::sync::atomic::Ordering::Relaxed) }
 /// `set_reading_threads` for a server with `request_threads` request threads: the effective Rayon pool's workers
 /// (whatever it was configured to), those request threads, the response writer and the spill reader.
 pub fn set_reading_threads_for_server(request_threads: usize) {
     set_reading_threads(rayon::current_num_threads() + request_threads + 2)
 }
-static READING_THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
-pub(crate) fn reading_threads() -> usize { READING_THREADS.load(std::sync::atomic::Ordering::Relaxed) }
+static READING_THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub(crate) fn reading_threads() -> usize {
+    match READING_THREADS.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => rayon::current_num_threads() + 1,
+        set => set,
+    }
+}
 pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {
     std::sync::Arc::clone(PROCESS_MEMORY.get_or_init(|| {
         let limit = usize::try_from(process_limit::process_limit().bytes).unwrap_or(usize::MAX);

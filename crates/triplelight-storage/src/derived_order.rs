@@ -703,9 +703,10 @@ fn sorter_budget(memory: &Arc<MemoryManager>, pool: &Arc<SpillPool>) -> Result<(
     pool.take_waiting().map(|buffer| (SPILL_SORT_FLOOR, SorterBytes::Pooled(buffer))).ok_or_else(|| {
         paths::add(paths::POOL_EXHAUSTED);
         std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!(
-            "derived order: the memory budget and the spill pool are exhausted (sorter minimum {SPILL_SORT_FLOOR}; pool {} bytes, {} of \
+            "derived order: the memory budget and the spill pool are exhausted (on thread {:?}, of {} configured reading threads; sorter minimum {SPILL_SORT_FLOOR}; pool {} bytes, {} of \
              {} slots on loan after {:?}; limit {}, total {}, resident {}, pipeline {}, operator {}, cache {}, \
              evicted-then-refused {:?})",
+            std::thread::current().name().unwrap_or("unnamed"), crate::reading_threads(),
             pool.bytes(), pool.slots - *pool.free.lock().unwrap(), pool.slots, POOL_WAIT, memory.limit(), memory.total(),
             memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator), memory.used(Pool::Cache),
             memory.evicted_then_refused()))
