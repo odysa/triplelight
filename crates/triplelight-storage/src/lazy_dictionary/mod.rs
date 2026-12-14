@@ -830,6 +830,8 @@ pub(super) struct LazyIndex {
     order: Order,
     /// The block directory, flat or paged (`Directory`).
     dir: Directory,
+    /// The longest block on disk, taken at open so a paged directory need not read every leaf for it.
+    widest: usize,
     identity: [u8; 32],
     cache: Arc<DictionaryCache>,
     /// How the file's blocks are encoded, from its magic.
@@ -979,6 +981,7 @@ impl LazyIndex {
         // Paged: fences over the directory just verified, then the entries are dropped; kept flat where paging would
         // charge more.
         let flat = flat_bytes(&entries);
+        let widest = entries.iter().map(|m| m.length).max().unwrap_or(0);
         let paged = leaf_entries.and_then(|k| Paged::new(&raw, start, &entries, &cuts, k, unified, Arc::clone(&file))).map(Directory::Paged);
         let dir = match paged {
             Some(paged) if paged.resident_bytes() < flat => paged,
@@ -988,6 +991,7 @@ impl LazyIndex {
             file,
             order,
             dir,
+            widest,
             identity,
             format,
             cache,
@@ -1083,7 +1087,7 @@ impl LazyIndex {
     /// `read_verified` under a hold covering the bytes read and, for a compressed block, the bytes `untag` unpacks it
     /// into (from the frame header, before decompressing). The caller grows the hold for decoded rows it keeps.
     fn read_held(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<u8>, ReadHold)> {
-        let length = self.entries.get(index).ok_or_else(|| bad("dictionary block absent"))?.length;
+        let (_, length, _) = self.dir.span(index)?;
         let mut hold = self.cache.hold_read(length)?;
         let bytes = self.read_verified(index, trace_slot)?;
         if self.format == BlockFormat::Tagged && let Some(unpacked) = term_block_codec::unpacked_len(&bytes)? {
@@ -1114,7 +1118,7 @@ impl LazyIndex {
     }
     /// The widest block on disk, and the most a compressed one can unpack to (`MAX_BLOCK` bound aside, the writer's
     /// own limit): for the I/O headroom slot. Raw blocks unpack to themselves.
-    pub(super) fn widest_block(&self) -> usize { self.entries.iter().map(|m| m.length).max().unwrap_or(0) }
+    pub(super) fn widest_block(&self) -> usize { self.widest }
     /// Sets the I/O headroom this dictionary's misses fall back to.
     pub(super) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { self.cache.use_headroom(headroom) }
     /// One block's bytes, read and checked against the directory's SHA-256.
