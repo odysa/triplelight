@@ -34,3 +34,5 @@ jobs:
         run: |
           python3 ci/check_notices.py
           python3 ci/check_paths.py
+      - name: Structure-gate wrapper fixture
+        run: bash ci/test_deslop.sh
