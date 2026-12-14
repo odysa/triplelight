@@ -604,27 +604,36 @@ const RESERVED_ROW_BYTES: usize = 48;
 /// cannot spare them at open gets an empty pool, and such a spill fails with a budget error instead.
 pub(super) struct SpillPool {
     _hold: Option<Reservation>,
+    /// Buffers it holds (`spill_pool_slots` at open; 0 for a base that derives nothing).
+    slots: usize,
     free: std::sync::Mutex<usize>,
     returned: std::sync::Condvar,
 }
 /// How long a spill waits for a pool buffer to come back before failing: another scan may be about to finish.
 const POOL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
-/// Buffers in a base's spill pool: one spill at a time per scan, a few scans at once.
-pub(super) const SPILL_POOL_SLOTS: usize = 4;
+/// Buffers in a base's spill pool: one per configured reading thread (`crate::set_reading_threads`), the same count
+/// as the I/O headroom slots. A thread holds at most one at a time, so this is the concurrency limit, and a spill
+/// never waits on another thread's buffer.
+pub(super) fn spill_pool_slots() -> usize { crate::reading_threads().max(1) }
+thread_local! {
+    /// Whether this thread holds a spill pool buffer now (one at a time per reading thread).
+    static HOLDS_SPILL_BUFFER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 impl SpillPool {
     /// The pool a base that derives an order reserves at open: its spilling sorts' guaranteed minimum (a spill can
     /// always make progress). Refused, with the budget's breakdown, when the limit cannot hold it beside what the
     /// open already charged; the open then fails rather than leave spills to fail later.
     pub(super) fn new(memory: &Arc<MemoryManager>) -> std::io::Result<Arc<Self>> {
-        let bytes = SPILL_POOL_SLOTS * SPILL_SORT_FLOOR;
+        let slots = spill_pool_slots();
+        let bytes = slots * SPILL_SORT_FLOOR;
         let hold = memory.reserve(Pool::Operator, bytes).map_err(|need| std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!(
-            "the derived-order spill pool ({SPILL_POOL_SLOTS} x {SPILL_SORT_FLOOR} bytes) does not fit the memory budget of {} bytes beside \
+            "the derived-order spill pool ({slots} reading threads x {SPILL_SORT_FLOOR} bytes) does not fit the memory budget of {} bytes beside \
              resident {}, pipeline {} (I/O headroom) and operator {} ({need:?}): open refused",
             memory.limit(), memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator))))?;
-        Ok(Arc::new(SpillPool { _hold: Some(hold), free: std::sync::Mutex::new(SPILL_POOL_SLOTS), returned: Default::default() }))
+        Ok(Arc::new(SpillPool { _hold: Some(hold), slots, free: std::sync::Mutex::new(slots), returned: Default::default() }))
     }
     /// A pool with no buffers, for a base that derives no order.
-    pub(super) fn empty() -> Arc<Self> { Arc::new(SpillPool { _hold: None, free: std::sync::Mutex::new(0), returned: Default::default() }) }
+    pub(super) fn empty() -> Arc<Self> { Arc::new(SpillPool { _hold: None, slots: 0, free: std::sync::Mutex::new(0), returned: Default::default() }) }
     /// The bytes it holds in the budget: none for a pool that never had any (a spill then never waits on it).
     pub(super) fn bytes(&self) -> usize { self._hold.as_ref().map_or(0, Reservation::bytes) }
     /// One buffer, returned to the pool when the guard drops; `None` if all are in use.
@@ -633,7 +642,7 @@ impl SpillPool {
         if *free == 0 { return None }
         *free -= 1;
         paths::add(paths::POOL_BUFFERS);
-        Some(PooledBuffer(Arc::clone(self)))
+        Some(PooledBuffer::lend(self))
     }
     /// `take`, waiting up to `POOL_WAIT` for a buffer in use to come back (a pool holding none never waits).
     fn take_waiting(self: &Arc<Self>) -> Option<PooledBuffer> {
@@ -645,7 +654,7 @@ impl SpillPool {
         if *free == 0 { return None }
         *free -= 1;
         paths::add(paths::POOL_BUFFERS);
-        Some(PooledBuffer(Arc::clone(self)))
+        Some(PooledBuffer::lend(self))
     }
 }
 /// Tests: one buffer of `o`'s spill pool, held until the guard drops; `None` once none is free.
@@ -653,8 +662,18 @@ impl SpillPool {
 pub(crate) fn take_spill_buffer<O: KeptOrders>(o: &O) -> Option<PooledBuffer> { o.spill_pool().take() }
 /// A spill buffer taken from a `SpillPool`.
 pub(crate) struct PooledBuffer(Arc<SpillPool>);
+impl PooledBuffer {
+    /// A loan of one of `pool`'s buffers to this thread, which holds at most one at a time (the pool has one per
+    /// reading thread, so no thread waits on another's).
+    fn lend(pool: &Arc<SpillPool>) -> Self {
+        let already = HOLDS_SPILL_BUFFER.with(|h| h.replace(true));
+        debug_assert!(!already, "a reading thread holds at most one spill pool buffer");
+        PooledBuffer(Arc::clone(pool))
+    }
+}
 impl Drop for PooledBuffer {
     fn drop(&mut self) {
+        HOLDS_SPILL_BUFFER.with(|h| h.set(false));
         *self.0.free.lock().unwrap() += 1;
         self.0.returned.notify_one();
     }
@@ -676,9 +695,9 @@ fn sorter_budget(memory: &Arc<MemoryManager>, pool: &Arc<SpillPool>) -> Result<(
         paths::add(paths::POOL_EXHAUSTED);
         std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!(
             "derived order: the memory budget and the spill pool are exhausted (sorter minimum {SPILL_SORT_FLOOR}; pool {} bytes, {} of \
-             {SPILL_POOL_SLOTS} slots on loan after {:?}; limit {}, total {}, resident {}, pipeline {}, operator {}, cache {}, \
+             {} slots on loan after {:?}; limit {}, total {}, resident {}, pipeline {}, operator {}, cache {}, \
              evicted-then-refused {:?})",
-            pool.bytes(), SPILL_POOL_SLOTS - *pool.free.lock().unwrap(), POOL_WAIT, memory.limit(), memory.total(),
+            pool.bytes(), pool.slots - *pool.free.lock().unwrap(), pool.slots, POOL_WAIT, memory.limit(), memory.total(),
             memory.used(Pool::Resident), memory.used(Pool::Pipeline), memory.used(Pool::Operator), memory.used(Pool::Cache),
             memory.evicted_then_refused()))
     })

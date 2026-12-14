@@ -130,7 +130,7 @@ fn a_shared_manager_returns_to_its_baseline_across_compactions() {
             let old_cache = old.indexes.iter().flatten().map(DiskIndex::cache_used).sum::<u64>() as usize;
             // A base missing an order holds a spill pool from open; its drop must hand those bytes back too.
             let spill = old.spill_pool.bytes();
-            assert_eq!(spill, crate::derived_order::SPILL_POOL_SLOTS * crate::derived_order::SPILL_SORT_FLOOR, "generation {generation}: the old base derives orders, so it holds a full spill pool");
+            assert_eq!(spill, crate::derived_order::spill_pool_slots() * crate::derived_order::SPILL_SORT_FLOOR, "generation {generation}: the old base derives orders, so it holds a full spill pool");
             let dictionary_cache = old.dictionary_cache_bytes();
             assert!(dictionary_cache > 0, "generation {generation}: the reads went through the dictionary cache");
             // The diagnostic accessor (#92 lifecycle) reports exactly the bytes the private parts hold.
@@ -1519,7 +1519,7 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
     for name in ["old", "new"] {
         let triples: Vec<Triple> = (0..4000).map(|i| Triple::new(iri(&format!("s{i}")), iri(&format!("p{}", i % 5)), Literal::new_simple_literal(format!("{name} {i} {}", "y".repeat(40))))).collect();
         let src = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
-        crate::external_build::from_dataset_keeping(&dir.join(name), &src, crate::ALL_ORDERS).unwrap();
+        crate::external_build::from_dataset_keeping(&dir.join(name), &src, REQUIRED_ORDERS).unwrap();
     }
     // Stored orders only: a derived order sorts in the resident pool, which recalls from the caches by design.
     let touch = |snap: &DiskSnapshot, resolve: bool, step: &mut dyn FnMut()| for (slot, &perm) in Perm::ALL.iter().enumerate() {
@@ -1532,13 +1532,20 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
     };
     let unlimited = 1usize << 40;
     for (resolve, above) in [(true, false), (false, false), (true, true), (false, true)] {
-        let whole = {
-            let probe = DiskSnapshot::open_in(&dir.join("old"), "MANIFEST", MemoryManager::new(unlimited), unlimited).unwrap();
+        let (whole, startup) = {
+            let shared = MemoryManager::new(unlimited);
+            let probe = DiskSnapshot::open_in(&dir.join("old"), "MANIFEST", std::sync::Arc::clone(&shared), unlimited).unwrap();
+            // What both opens charge together on one budget (each base's directories and spill pool, one shared I/O
+            // headroom): the startup minimum of the two bases held at once, before any cache.
+            let second = DiskSnapshot::open_in(&dir.join("new"), "MANIFEST", std::sync::Arc::clone(&shared), unlimited).unwrap();
+            let startup = shared.total() - shared.used(Pool::Cache);
+            drop(second);
             touch(&probe, resolve, &mut || {});
-            probe.memory().used(Pool::Cache)
+            (probe.memory().used(Pool::Cache), startup)
         };
-        // A little above what the old base caches, so it fills its caches and still fits.
-        let memory = MemoryManager::new(whole + whole / 50 + (64 << 10));
+        // The four-order default layout (two orders derived, so each base holds a spill pool): both bases' startup
+        // minimum plus a little above what the old base caches, so it fills its caches and still fits.
+        let memory = MemoryManager::new(startup + whole + whole / 50 + (64 << 10));
         let limit = memory.limit();
         let budget = if above { unlimited } else { limit };
         let mut peak = 0;
@@ -1564,6 +1571,8 @@ fn misses_in_a_new_base_stay_within_the_limit_while_the_old_base_is_held() {
             }
         }
         let total = memory.total();
+        eprintln!("#228 resolve={resolve} above={above}: fixed charges {startup}, cache allowance {}, cache of the old base alone {whole}",
+            limit - startup);
         eprintln!("#228 resolve={resolve} above={above}: limit {limit}, old base settled {held}, peak {peak}, final {total} (old index {}, new index {})",
             old.block_budget.0.used(), new.block_budget.0.used());
         assert!(peak <= limit && held <= limit && total <= limit, "resolve={resolve} above={above}: peak {peak}, old base {held}, final {total} of limit {limit}");
