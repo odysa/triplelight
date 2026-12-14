@@ -14,9 +14,8 @@ pub const DISCARD_LIMIT: usize = 64 * 1024;
 
 /// A `Reader` that reads exactly the number of bytes from a sub-reader.
 ///
-/// If the limit is reached, it returns EOF. If the limit is not reached
-/// when the destructor is called, the remaining bytes will be read and
-/// thrown away.
+/// If the limit is reached, it returns EOF. If the sub-reader ends first, it returns `UnexpectedEof`. If the limit is
+/// not reached when the destructor is called, the remaining bytes will be read and thrown away.
 pub struct EqualReader<R>
 where
     R: Read,
@@ -72,6 +71,11 @@ where
         };
 
         match self.reader.read(buf) {
+            // The connection ended before the declared length: a short body must not read as a complete one.
+            Ok(0) if !buf.is_empty() => Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "request body ended before its declared length",
+            )),
             Ok(len) => {
                 self.size -= len;
                 Ok(len)

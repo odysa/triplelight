@@ -318,11 +318,10 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
         Ok(value) => value,
         Err(e) => return reply(e, 400),
     };
-    let mut query = String::new();
-    if req.as_reader().take(MAX_QUERY_BYTES + 1).read_to_string(&mut query).is_err() {
-        return reply("request body is not valid UTF-8".to_string(), 400);
-    }
-    if query.len() as u64 > MAX_QUERY_BYTES { return reply("query too large".to_string(), 413); }
+    let query = match read_body(req.as_reader(), MAX_QUERY_BYTES) {
+        Ok(query) => query,
+        Err(e) => { let (text, status) = body_refusal(e, "query too large"); return reply(text, status) }
+    };
     let interrupt = timeout.map(Interrupt::with_timeout);
     let budget = query_budget(memory);
     let opts = Options { entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..opts };
@@ -605,13 +604,13 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                 let _ = req.respond(tiny_http::Response::from_string(too_large).with_status_code(413));
                 continue
             }
-            let mut body = String::new();
-            if req.as_reader().take(limit.saturating_add(1)).read_to_string(&mut body).is_err() {
-                let _ = req.respond(tiny_http::Response::from_string("request body is not valid UTF-8").with_status_code(400)); continue
-            }
-            if body.len() as u64 > limit {
-                let _ = req.respond(tiny_http::Response::from_string(too_large).with_status_code(413)); continue
-            }
+            let body = match read_body(req.as_reader(), limit) {
+                Ok(body) => body,
+                Err(e) => {
+                    let (text, status) = body_refusal(e, too_large);
+                    let _ = req.respond(tiny_http::Response::from_string(text).with_status_code(status)); continue
+                }
+            };
             let ctype = req.headers().iter().find(|h| h.field.equiv("Content-Type")).map(|h| h.value.as_str().to_string()).unwrap_or_default();
             let resp = if path == "/update" {
                 let _in_flight = triplelight::storage::derived_paths::enter();
@@ -738,6 +737,37 @@ fn is_loopback(host: &str) -> bool {
 const MAX_QUERY_BYTES: u64 = 16 << 20;
 /// Largest update body accepted (bulk loads go through `load`, not `/update`).
 const MAX_UPDATE_BYTES: u64 = 64 << 20;
+
+/// Why a request body was refused.
+enum BodyError {
+    TooLarge,
+    Truncated,
+    NotUtf8,
+    Unreadable,
+}
+
+/// Reads a request body of at most `limit` bytes. The size is checked before the text is decoded, so a character split
+/// at the limit is still too large, and a body that ends before its declared length is truncated, not complete.
+fn read_body(body: impl Read, limit: u64) -> Result<String, BodyError> {
+    let mut bytes = Vec::new();
+    if let Err(e) = body.take(limit.saturating_add(1)).read_to_end(&mut bytes) {
+        return Err(if e.kind() == std::io::ErrorKind::UnexpectedEof { BodyError::Truncated } else { BodyError::Unreadable });
+    }
+    if bytes.len() as u64 > limit {
+        return Err(BodyError::TooLarge);
+    }
+    String::from_utf8(bytes).map_err(|_| BodyError::NotUtf8)
+}
+
+/// The status and text for a refused body; `too_large` names what was too large.
+fn body_refusal(e: BodyError, too_large: &str) -> (String, u16) {
+    match e {
+        BodyError::TooLarge => (too_large.to_string(), 413),
+        BodyError::Truncated => ("request body ended before its declared length".to_string(), 400),
+        BodyError::NotUtf8 => ("request body is not valid UTF-8".to_string(), 400),
+        BodyError::Unreadable => ("request body could not be read".to_string(), 400),
+    }
+}
 
 /// The first 80 characters of `q` with its whitespace runs collapsed to one space, for log lines. Lazy: it reads only
 /// as far into `q` as the 80 characters need, however long the query.
@@ -875,15 +905,14 @@ fn serve_memory(args: &[String]) {
                     let _ = req.respond(tiny_http::Response::from_string("query too large").with_status_code(413));
                     continue;
                 }
-                let mut body = String::new();
-                if req.as_reader().take(MAX_QUERY_BYTES + 1).read_to_string(&mut body).is_err() {
-                    let _ = req.respond(tiny_http::Response::from_string("request body is not valid UTF-8").with_status_code(400));
-                    continue;
-                }
-                if body.len() as u64 > MAX_QUERY_BYTES {
-                    let _ = req.respond(tiny_http::Response::from_string("query too large").with_status_code(413));
-                    continue;
-                }
+                let body = match read_body(req.as_reader(), MAX_QUERY_BYTES) {
+                    Ok(body) => body,
+                    Err(e) => {
+                        let (text, status) = body_refusal(e, "query too large");
+                        let _ = req.respond(tiny_http::Response::from_string(text).with_status_code(status));
+                        continue;
+                    }
+                };
                 let is_query_body = req.headers().iter().any(|h| h.field.equiv("Content-Type") && h.value.as_str().starts_with("application/sparql-query"));
                 let entailment = request_entailment(&url, (!is_query_body).then_some(body.as_str()), ablations.entailment);
                 let q = if is_query_body { Some(body) } else {
