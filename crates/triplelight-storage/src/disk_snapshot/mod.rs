@@ -594,10 +594,10 @@ impl DiskSnapshot {
         let context = super::term_block_codec::decompressor_bytes();
         let classes = [crate::disk_index::READ_SLOT_BYTES, (2 * widest_dictionary).max(3 * super::term_block_codec::PROBE_BYTES) + context];
         let (index, dictionary) = self.directory_bytes();
-        let headroom = self.memory.read_headroom(readers, classes, 0).map_err(|need| io::Error::new(
+        let headroom = self.memory.read_headroom(readers, classes, 0).map_err(|_| io::Error::new(
             io::ErrorKind::OutOfMemory,
             format!("store directories need {} bytes (index {index}, dictionary {dictionary}) beside the I/O headroom ({readers} reading \
-                     threads x (index {} + dictionary {}, which holds one zstd context of {context}) bytes), over the memory budget of {} bytes ({need:?}): \
+                     threads x (index {} + dictionary {}, which holds one zstd context of {context}) bytes), over the memory budget of {} bytes: \
                      open refused", index + dictionary, classes[0], classes[1], self.memory.limit()),
         ))?;
         {
