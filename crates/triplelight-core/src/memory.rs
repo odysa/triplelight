@@ -120,7 +120,7 @@ pub struct MemoryManager {
     evicted_then_refused_bytes: AtomicUsize,
     /// A per-manager slot storage keeps state in that every base opened on this manager shares (the I/O headroom,
     /// `triplelight_storage`'s `ReadHeadroom`), held weakly so it lives only while a base holds it. Core never
-    /// looks inside.
+    /// looks inside. One owner: storage's `ReadHeadroom`, which replaces whatever else it finds here.
     storage_slot: Mutex<Weak<dyn Any + Send + Sync>>,
 }
 
