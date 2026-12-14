@@ -7,7 +7,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 
-PACKET_SHA = '8fbd7f454754238407aeb266339d5545e254443f8f1ce454850b1420a0e58092'
+PACKET_SHA = '410c4d4ce457e26c3f176ec046a3ad6e5ccd47be764bc69f45aad16993aca12b'
 
 
 def sha(p):
@@ -30,6 +30,7 @@ def main():
         with tarfile.open(here / 'packet.tar.gz') as t:
             t.extractall(root, filter='data')
         manifest = json.loads((root / 'PACKET_FILES.json').read_text())
+        assert manifest == json.loads((here / 'PACKET_FILES.json').read_text())
         for name, digest in manifest.items():
             assert sha(root / name) == digest, name
         for source in ['source', 'source-v1']:
