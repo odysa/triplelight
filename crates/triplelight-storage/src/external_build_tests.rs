@@ -280,3 +280,30 @@ fn parse_overhead_floor_allowance_and_quarter_cap() {
     assert_eq!(parse_overhead(256 * MIB, 4, 128 * MIB), 64 * MIB, "a quarter of a small budget caps the floor");
     assert_eq!(parse_overhead(1024 * MIB, 4, 0), 48 * MIB, "floor 0 is the old allowance");
 }
+/// #237 follow-up: `TRIPLELIGHT_PARSE_RESERVE_MB` is a number of MiB or an error, never a silent fallback to the floor,
+/// and a count of MiB that overflows a byte count is an error rather than a wrapped value.
+#[test]
+fn parse_reserve_value_is_mib_or_an_error() {
+    const MIB: usize = 1 << 20;
+    assert_eq!(parse_reserve_bytes(None).unwrap(), 128 * MIB, "unset: the 128 MiB floor");
+    assert_eq!(parse_reserve_bytes(Some("0")).unwrap(), 0, "0: only the per-shard allowance");
+    assert_eq!(parse_reserve_bytes(Some("64")).unwrap(), 64 * MIB);
+    for bad in ["", "abc", "64MB", "-1", " 64", "1.5"] {
+        assert!(parse_reserve_bytes(Some(bad)).is_err(), "{bad:?} must be an error");
+    }
+    let overflow = (usize::MAX / MIB + 1).to_string();
+    assert!(parse_reserve_bytes(Some(&overflow)).is_err(), "MiB beyond usize bytes must be an error");
+    assert_eq!(parse_reserve_bytes(Some(&(usize::MAX / MIB).to_string())).unwrap(), usize::MAX / MIB * MIB);
+}
+/// #237 follow-up: the sequential parse's sorter keeps its usual budget unless the one-shard reserve would not fit
+/// beside it, and never drops under the merge minimum.
+#[test]
+fn sequential_sort_budget_keeps_the_reserve() {
+    const MIB: usize = 1 << 20;
+    let memory = sequential_sort_budget(usize::MAX / 2, 0, 1);
+    assert_eq!(sequential_sort_budget(1024 * MIB, 128 * MIB, 1), memory, "a 1 GiB budget leaves the sorter alone");
+    assert_eq!(sequential_sort_budget(256 * MIB, 128 * MIB, 1), memory, "256 MiB less a 64 MiB reserve still holds it");
+    assert_eq!(sequential_sort_budget(128 * MIB, 128 * MIB, 1), 96 * MIB, "128 MiB keeps a quarter back");
+    assert_eq!(sequential_sort_budget(8 * MIB, 128 * MIB, 4 * MIB), 6 * MIB);
+    assert_eq!(sequential_sort_budget(4 * MIB, 128 * MIB, 4 * MIB), 4 * MIB, "never under the merge minimum");
+}

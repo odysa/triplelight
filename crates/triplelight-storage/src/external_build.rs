@@ -103,16 +103,30 @@ const PARSE_OVERHEAD: usize = 96 * 1_048_576;
 /// the floor: at 256 MiB it is 64 MiB, less than the margin measured above.
 const PARSE_RESERVE_FLOOR: usize = 128 * 1_048_576;
 fn parse_reserve_floor() -> io::Result<usize> {
-    match std::env::var("TRIPLELIGHT_PARSE_RESERVE_MB") {
-        Ok(v) => v.parse::<usize>().map(|mb| mb * 1_048_576).map_err(|_| bad("TRIPLELIGHT_PARSE_RESERVE_MB is not a number of MiB")),
-        Err(_) => Ok(PARSE_RESERVE_FLOOR),
-    }
+    parse_reserve_bytes(std::env::var("TRIPLELIGHT_PARSE_RESERVE_MB").ok().as_deref())
+}
+/// The reserve floor for a `TRIPLELIGHT_PARSE_RESERVE_MB` value (`None`: unset): a number of MiB, or an error for
+/// anything else, including a count of MiB too large for a byte count.
+pub(super) fn parse_reserve_bytes(value: Option<&str>) -> io::Result<usize> {
+    let Some(v) = value else { return Ok(PARSE_RESERVE_FLOOR) };
+    v.parse::<usize>()
+        .ok()
+        .and_then(|mb| mb.checked_mul(1_048_576))
+        .ok_or_else(|| bad("TRIPLELIGHT_PARSE_RESERVE_MB is not a number of MiB"))
 }
 /// What the parallel parse holds back from `budget` for `shards` shards: the per-shard allowance or `floor`, whichever
 /// is larger, and at most a quarter of the budget.
 pub(super) fn parse_overhead(budget: usize, shards: usize, floor: usize) -> usize {
     (PARSE_OVERHEAD / PARSE_SHARDS_DEFAULT * shards).max(floor).min(budget / 4)
 }
+/// The term sorter budget of the sequential parse (`from_nt`, one shard): its usual `MEMORY`, less whatever of it would
+/// eat into the reserve the parallel parse holds back for one shard (`parse_overhead`), and never under `minimum`, the
+/// least a sorter can merge with. Only budgets under about 171 MiB lower it, since the reserve is at most a quarter.
+pub(super) fn sequential_sort_budget(budget: usize, floor: usize, minimum: usize) -> usize {
+    MEMORY.min(budget - parse_overhead(budget, 1, floor)).max(minimum)
+}
+/// The least a term sorter's merge can work with: two maximum-length records and their file buffers.
+const PARSE_SORT_MINIMUM: usize = 2 * (TERM_SORT_RECORD_MAX + 8192 + 128);
 /// The default most shards a parse uses. `TRIPLELIGHT_PARSE_SHARDS_MAX=n` raises or lowers it (at least 1).
 const PARSE_SHARDS_DEFAULT: usize = 8;
 fn parse_shards_max() -> usize {
@@ -805,7 +819,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     // A worker's merge must hold at least two maximum-length records and file buffers.
     // The global limit is an advisory allocation target, not an RSS guarantee.
     let budget = budget_mb().saturating_mul(1_048_576);
-    let minimum = 2 * (TERM_SORT_RECORD_MAX + 8192 + 128);
+    let minimum = PARSE_SORT_MINIMUM;
     let shards = workers.clamp(1, parse_shards_max()).min((budget / minimum).max(1));
     if shards == 1 { return from_nt(dir, Some(path)); }
     // One shard's share of the budget: its term sorter first (as before), then its term map.
@@ -1154,8 +1168,14 @@ impl Drop for Scratch {
 }
 
 pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
+    // With input, the sorter gets the same reserve floor as the parallel parse (#237 follow-up): no other memory is
+    // held back here, so without it a small budget would hand the sorter the reserve as well.
+    let sort_budget = match path {
+        Some(_) => sequential_sort_budget(budget_mb().saturating_mul(1_048_576), parse_reserve_floor()?, PARSE_SORT_MINIMUM),
+        None => MEMORY,
+    };
     fs::create_dir(dir)?;
-    let mut builder = Builder::new(dir)?;
+    let mut builder = Builder::with_budget(dir, sort_budget)?;
     builder.mark_reader_fed(); // only `add_parsed` below feeds it
     if let Some(path) = path {
         let input = BufReader::new(File::open(path)?);
