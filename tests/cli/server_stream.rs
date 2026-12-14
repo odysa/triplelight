@@ -1,11 +1,15 @@
-//! SPARQL JSON answers stream: an HTTP/1.1 client gets a chunked body, an HTTP/1.0 client the same bytes closed by the
-//! connection, and both are the complete answer. Runs only when the `server` feature is built.
+//! SPARQL JSON answers stream: an HTTP/1.1 client gets a chunked body; an HTTP/1.0 client gets the same bytes with a
+//! Content-Length when they fit the server's 16 MiB identity buffer, and a 505 otherwise. Runs only when the `server`
+//! feature is built.
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::process::Child;
 use std::time::Duration;
 
 use super::server_spawn::spawn_server;
+
+/// `tiny_http::IDENTITY_BUFFER_LIMIT`, the largest answer of unknown length an HTTP/1.0 client can receive.
+const IDENTITY_BUFFER_LIMIT: usize = 16 * 1024 * 1024;
 
 /// Enough rows to span several serialization windows (4,096 x threads x 4 single-column rows) on any machine we run on.
 const ROWS: usize = 450_000;
@@ -64,7 +68,7 @@ fn count(haystack: &[u8], needle: &[u8]) -> usize {
 }
 
 #[test]
-fn a_large_json_answer_is_chunked_complete_and_identical_over_http_1_0() {
+fn a_large_json_answer_is_chunked_and_http_1_0_gets_it_only_within_the_buffer() {
     let server = start("large", ROWS);
     let q = "SELECT ?s WHERE { ?s <urn:p> ?o }";
     let (head, chunked) = body_of(&query(server.1, "1.1", q));
@@ -74,11 +78,21 @@ fn a_large_json_answer_is_chunked_complete_and_identical_over_http_1_0() {
     assert!(chunked.starts_with(br#"{"head":{"vars":["s"]},"results":{"bindings":[{"s":"#));
     assert!(chunked.ends_with(b"]}}"));
     assert_eq!(count(&chunked, br#"{"s":{"type":"uri""#), ROWS);
-    // A client that cannot take chunks gets the same body, closed by the connection.
+    // An HTTP/1.0 client gets an answer of unknown length only if it fits the server's identity buffer (16 MiB): this
+    // one does not, so it is refused with 505 before any of it is sent.
+    assert!(chunked.len() > IDENTITY_BUFFER_LIMIT, "{} bytes", chunked.len());
+    let (head10, body10) = body_of(&query(server.1, "1.0", q));
+    assert!(head10.starts_with("HTTP/1.0 505") || head10.starts_with("HTTP/1.1 505"), "{head10}");
+    assert!(!body10.windows(9).any(|w| w == br#"{"head":"#), "no part of the answer is sent");
+    // An answer within the buffer reaches an HTTP/1.0 client whole, with the same bytes as the chunked one.
+    let q = "SELECT ?s WHERE { ?s <urn:p> ?o } LIMIT 300000";
+    let (_, chunked) = body_of(&query(server.1, "1.1", q));
+    assert!(chunked.len() < IDENTITY_BUFFER_LIMIT, "{} bytes", chunked.len());
     let (head10, identity) = body_of(&query(server.1, "1.0", q));
     assert!(head10.starts_with("HTTP/1.1 200") || head10.starts_with("HTTP/1.0 200"), "{head10}");
     assert!(!head10.to_ascii_lowercase().contains("transfer-encoding: chunked"), "{head10}");
     assert_eq!(identity, chunked);
+    assert_eq!(count(&identity, br#"{"s":{"type":"uri""#), 300_000);
 }
 
 #[test]
