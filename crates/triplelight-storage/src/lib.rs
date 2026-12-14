@@ -313,7 +313,17 @@ pub use triplelight_core::memory as memory_manager;
 /// reader), which sizes the I/O headroom and the spill pool a base charges at open. Set once at startup by the server
 /// from its own thread counts; an embedder that never sets it gets the effective Rayon pool's workers plus its
 /// calling thread, since queries fan out over that pool.
-pub fn set_reading_threads(threads: usize) { READING_THREADS.store(threads.max(1), std::sync::atomic::Ordering::Relaxed) }
+///
+/// A count below the threads that can actually read (the Rayon pool's workers plus the caller) is raised to that
+/// count, and the raise is logged: the reservations must cover every thread that reads. An embedder that wants the
+/// one-reader minimum runs its reads on a one-thread Rayon pool.
+pub fn set_reading_threads(threads: usize) {
+    let effective = rayon::current_num_threads() + 1;
+    if threads < effective {
+        eprintln!("storage: reading threads raised from {threads} to {effective} (the Rayon pool's {} workers and the caller read)", effective - 1);
+    }
+    READING_THREADS.store(threads.max(effective), std::sync::atomic::Ordering::Relaxed)
+}
 /// `set_reading_threads` for a server with `request_threads` request threads: the effective Rayon pool's workers
 /// (whatever it was configured to), those request threads, the response writer and the spill reader.
 pub fn set_reading_threads_for_server(request_threads: usize) {
@@ -321,9 +331,17 @@ pub fn set_reading_threads_for_server(request_threads: usize) {
 }
 static READING_THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 pub(crate) fn reading_threads() -> usize {
-    match READING_THREADS.load(std::sync::atomic::Ordering::Relaxed) {
-        0 => rayon::current_num_threads() + 1,
-        set => set,
+    // Never below the threads that can read now (a pool resized after the setting).
+    READING_THREADS.load(std::sync::atomic::Ordering::Relaxed).max(rayon::current_num_threads() + 1)
+}
+#[cfg(test)]
+mod reading_threads_tests {
+    /// A reader count below the Rayon pool's workers plus the caller is raised to cover them (the effective count
+    /// equals the default, so this leaves other tests' sizing unchanged).
+    #[test]
+    fn a_reader_count_below_the_reading_threads_is_raised() {
+        super::set_reading_threads(1);
+        assert_eq!(super::reading_threads(), rayon::current_num_threads() + 1);
     }
 }
 pub fn process_memory() -> std::sync::Arc<crate::memory_manager::MemoryManager> {
