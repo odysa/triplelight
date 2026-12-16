@@ -942,6 +942,34 @@ struct BlockCache<const N: usize> {
     /// Inserts at a full shared budget while above the floor, for `GLOBAL_EVERY`.
     full_inserts: AtomicU64,
     trace_slot: Option<usize>,
+    /// Tests: reservation-free misses wait here between their admission checks and their charge.
+    #[cfg(test)]
+    miss_rendezvous: OnceLock<Arc<MissRendezvous>>,
+}
+/// Tests: holds each reservation-free miss after its admission checks and before its charge until `threads` misses
+/// have arrived, so all of them check before any charges. A miss still waiting after the timeout panics with the
+/// count, so a run in which fewer misses arrive fails loudly instead of hanging.
+#[cfg(test)]
+struct MissRendezvous { threads: usize, arrived: std::sync::Mutex<usize>, all: std::sync::Condvar }
+#[cfg(test)]
+impl MissRendezvous {
+    fn arrive(&self) {
+        let mut arrived = self.arrived.lock().unwrap_or_else(|p| p.into_inner());
+        *arrived += 1;
+        let group = arrived.div_ceil(self.threads) * self.threads;
+        self.all.notify_all();
+        let (arrived, wait) = self.all.wait_timeout_while(arrived, std::time::Duration::from_secs(20), |n| *n < group)
+            .unwrap_or_else(|p| p.into_inner());
+        assert!(!wait.timed_out(), "rendezvous timed out: {} of {} threads arrived", self.threads - (group - *arrived), self.threads);
+    }
+}
+#[cfg(test)]
+impl<const N: usize> BlockCache<N> {
+    /// From now on, reservation-free misses meet in groups of `threads` before they charge.
+    fn rendezvous_misses(&self, threads: usize) {
+        let rendezvous = MissRendezvous { threads, arrived: std::sync::Mutex::new(0), all: std::sync::Condvar::new() };
+        let _ = self.miss_rendezvous.set(Arc::new(rendezvous));
+    }
 }
 /// A cache hit: decoded rows (D), or an encoded block (E) to decode, and whether this hit promotes it.
 enum Hit<const N: usize> {
@@ -964,6 +992,8 @@ impl<const N: usize> BlockCache<N> {
             hand: AtomicUsize::new(0),
             full_inserts: AtomicU64::new(0),
             trace_slot,
+            #[cfg(test)]
+            miss_rendezvous: OnceLock::new(),
         }
     }
     /// Counts `bytes` in (> 0) or out, here and in the shared budget.
@@ -1097,6 +1127,8 @@ impl<const N: usize> BlockCache<N> {
             Some(e) => Entry { rows: None, encoded: Some(Arc::new(e)), charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
             None => Entry { rows: Some(Arc::clone(&rows)), encoded: None, charged: bytes, referenced: AtomicBool::new(true), touched: AtomicBool::new(false) },
         };
+        #[cfg(test)]
+        if hold.is_none() && let Some(rendezvous) = self.miss_rendezvous.get() { rendezvous.arrive() }
         match hold {
             // The reservation becomes the entry's cache charge in one step; refused (a fixed cache share): uncached.
             Some(h) => match h.into_cache() {
@@ -1483,6 +1515,9 @@ where
             Err(generation) => self.block_miss(id, generation, prefetched),
         }
     }
+    /// Tests: from now on, reservation-free misses on this index meet in groups of `threads` before they charge.
+    #[cfg(test)]
+    fn rendezvous_misses(&self, threads: usize) { self.cache.rendezvous_misses(threads) }
     #[cfg(test)]
     fn block_shared(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         let generation = match self.cache.lookup(id)? {
