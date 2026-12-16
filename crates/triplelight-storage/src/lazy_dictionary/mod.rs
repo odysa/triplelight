@@ -350,7 +350,7 @@ pub(super) struct DictionaryCache {
     memory: Arc<crate::memory_manager::MemoryManager>,
     /// The I/O headroom of the bases sharing `memory` (set when the base opens): a miss the limit refuses reads within
     /// its thread's slot.
-    headroom: std::sync::OnceLock<Arc<crate::memory_manager::ReadHeadroom>>,
+    headroom: std::sync::OnceLock<Arc<crate::disk_index::ReadHeadroom>>,
 }
 /// The largest amount by which a block's decoded rows outweighed `rows_bound` (0 when the bound always held), for
 /// receipts; such a block is never cached.
@@ -427,7 +427,7 @@ impl std::ops::Deref for Held {
 }
 impl DictionaryCache {
     /// Sets the I/O headroom (once; later calls are ignored).
-    pub(super) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { let _ = self.headroom.set(headroom); }
+    pub(super) fn use_headroom(&self, headroom: Arc<crate::disk_index::ReadHeadroom>) { let _ = self.headroom.set(headroom); }
     /// Holds `bytes` for a miss: reserved (evicting caches only when they can cover it all), else after this cache
     /// gave back its own unpinned blocks, else within this thread's headroom slot. Past the slot, refused: the read
     /// fails rather than pass the limit.
@@ -931,7 +931,7 @@ impl LazyIndex {
     /// own limit): for the I/O headroom slot. Raw blocks unpack to themselves.
     pub(super) fn widest_block(&self) -> usize { self.entries.iter().map(|m| m.length).max().unwrap_or(0) }
     /// Sets the I/O headroom this dictionary's misses fall back to.
-    pub(super) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { self.cache.use_headroom(headroom) }
+    pub(super) fn use_headroom(&self, headroom: Arc<crate::disk_index::ReadHeadroom>) { self.cache.use_headroom(headroom) }
     /// One block's bytes, read and checked against the directory's SHA-256.
     fn read_verified(&self, index: usize, trace_slot: Option<usize>) -> io::Result<Vec<u8>> {
         let meta = self
