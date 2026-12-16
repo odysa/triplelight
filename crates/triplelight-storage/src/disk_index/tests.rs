@@ -846,3 +846,46 @@ fn threads_beyond_the_reserved_count_are_refused_a_slot() {
     let h = std::sync::Arc::clone(&headroom);
     assert!(std::thread::spawn(move || SlotLease::take(&h, SlotClass::Index, 16).is_ok()).join().unwrap(), "served once a slot frees");
 }
+
+/// Under `Policy::Fixed` an index miss takes no read reservation, and its entry was once counted after a check that
+/// another miss could pass at the same time (one block over per concurrent miss). Now the entry is claimed atomically.
+/// Eight threads miss eight distinct blocks (eight shards), and the miss rendezvous holds each one between its checks
+/// and its charge until all eight have checked. The caches' share is one byte short of the eight entries, measured
+/// alone first: in every round the caches stay within their share and the process within its limit, nothing forced.
+#[test]
+fn concurrent_misses_under_a_fixed_share_never_pass_the_limit() {
+    use crate::memory_manager::{MemoryManager, Policy, Pool};
+    let dir = std::env::temp_dir().join(format!("rdf-fixed-race-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let limit = 64 * BlockCache::<3>::BLOCK_BYTES as usize;
+    // What each entry charges, read alone in an unsealed budget (every entry fits; a 1-byte budget keeps no D rows).
+    let probe_memory = MemoryManager::with_policy(limit, Policy::Fixed, limit);
+    let probe = searchable_in_budget(&dir, "spo", 16, &SharedBlockBudget::in_memory(1, std::sync::Arc::clone(&probe_memory)), 0);
+    let mut entries = 0;
+    for id in 0..8 {
+        let before = probe_memory.used(Pool::Cache);
+        probe.block_shared(id).unwrap();
+        entries += probe_memory.used(Pool::Cache) - before;
+    }
+    drop(probe);
+    let share = entries - 1;
+    let memory = MemoryManager::with_policy(limit, Policy::Fixed, share);
+    let budget = SharedBlockBudget::in_memory(share as u64, std::sync::Arc::clone(&memory));
+    let index = std::sync::Arc::new(searchable_in_budget(&dir, "spo", 16, &budget, 0));
+    budget.seal();
+    index.rendezvous_misses(8);
+    for round in 0..5 {
+        index.clear_cache().unwrap();
+        let threads: Vec<_> = (0..8u64).map(|id| {
+            let index = std::sync::Arc::clone(&index);
+            std::thread::spawn(move || { index.block_shared(id).unwrap(); })
+        }).collect();
+        for t in threads { t.join().unwrap() }
+        assert!(memory.total() <= limit, "round {round}: total {} over the limit {limit}", memory.total());
+        assert!(memory.used(Pool::Cache) <= share, "round {round}: caches over their share");
+    }
+    assert_eq!(memory.forced_resident(), 0);
+    index.clear_cache().unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}

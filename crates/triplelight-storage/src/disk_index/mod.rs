@@ -1135,7 +1135,16 @@ impl<const N: usize> BlockCache<N> {
                 Ok(_) => self.charge_claimed(bytes),
                 Err(_) => return Ok(rows),
             },
-            None => self.charge(bytes as i64),
+            // No read reservation (`Policy::Fixed`, whose misses take none): once the base is sealed the entry is
+            // claimed under the limit and the caches' share in one atomic step, so two misses that both saw room
+            // cannot both pass it; refused, uncached. Before the seal (the base opening) it is counted as before.
+            None => match &self.shared {
+                Some((budget, _)) if budget.sealed.get().is_some() => {
+                    if budget.claim_cache(bytes as usize).is_err() { return Ok(rows) }
+                    self.charge_claimed(bytes)
+                }
+                _ => self.charge(bytes as i64),
+            },
         }
         cache.entries.insert(id, entry);
         cache.clock.push_back(id);
