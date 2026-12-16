@@ -247,7 +247,7 @@ fn a_policy_without_index_recall_spills_instead_of_taking_index_blocks() {
         // A base installs its I/O headroom at open; this bare budget gets a one-reader one where the other pools have
         // room (under `Fixed` the caches' share is the whole limit and misses keep to it, as before).
         if policy == Policy::IndexRecallOff {
-            budget.use_headroom(memory.read_headroom(1, [crate::disk_index::READ_SLOT_BYTES, 0], 0).unwrap());
+            budget.use_headroom(crate::disk_index::ReadHeadroom::reserve(&memory, 1, [crate::disk_index::READ_SLOT_BYTES, 0], 0).unwrap());
         }
         for _ in 0..3 { for i in 0..20 { index.get(i * 256).unwrap(); } }
         let before = memory.used(Pool::Cache);

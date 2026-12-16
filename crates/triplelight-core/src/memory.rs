@@ -8,6 +8,7 @@
 //!
 //! Accounting is per pool and per query, never per row: callers reserve per morsel batch or per pipeline.
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::any::Any;
 use std::sync::{Arc, Mutex, Weak};
 
 /// What a reservation is for. Reported separately in `/stats` and EXPLAIN ANALYZE.
@@ -90,48 +91,6 @@ impl Policy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NeedSpill { pub requested: usize, pub available: usize }
 
-/// `MemoryManager::read_headroom`: reading threads' buffers held inside the limit for the life of the bases sharing
-/// it, so a block read the cap refuses otherwise (cache full of pinned or floor bytes) is read within it.
-#[derive(Debug)]
-pub struct ReadHeadroom {
-    slots: usize,
-    /// Each thread's slot per class of read (index, dictionary), payload only.
-    class_bytes: [usize; 2],
-    /// Each thread's decompression context, beside its slots.
-    context: usize,
-    uses: AtomicUsize,
-    use_bytes: AtomicUsize,
-    /// Slots of each class in use now, never more than `slots` (the count fixed at open): a thread beyond it (a read
-    /// pool grown after open) is refused a slot rather than reading past what was reserved.
-    active: [AtomicUsize; 2],
-    _hold: Reservation,
-}
-impl ReadHeadroom {
-    /// The reading threads this headroom was reserved for (fixed at open).
-    pub fn slots(&self) -> usize { self.slots }
-    /// Takes one slot of `class` if fewer than `slots` are in use; `false` when every reserved slot is.
-    pub fn acquire(&self, class: usize) -> bool {
-        self.active[class].try_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < self.slots).then_some(n + 1)).is_ok()
-    }
-    /// Returns a slot `acquire` took.
-    pub fn release(&self, class: usize) { self.active[class].fetch_sub(1, Ordering::AcqRel); }
-    /// The bytes held for it: every thread's slots and context.
-    pub fn bytes(&self) -> usize { self.slots * self.per_thread() }
-    /// One thread's share: a slot per class and its decompression context.
-    pub fn per_thread(&self) -> usize { self.class_bytes[0] + self.class_bytes[1] + self.context }
-    /// One thread's slot payload for read class `class` (0 index, 1 dictionary).
-    pub fn class_bytes(&self, class: usize) -> usize { self.class_bytes[class] }
-    /// One thread's decompression context allowance.
-    pub fn context_bytes(&self) -> usize { self.context }
-    /// Counts one read through the headroom of `bytes`.
-    pub fn record(&self, bytes: usize) {
-        self.uses.fetch_add(1, Ordering::Relaxed);
-        self.use_bytes.fetch_add(bytes, Ordering::Relaxed);
-    }
-    /// Reads through the headroom so far, and their bytes.
-    pub fn uses(&self) -> (usize, usize) { (self.uses.load(Ordering::Relaxed), self.use_bytes.load(Ordering::Relaxed)) }
-}
-
 /// A consumer that can give memory back under pressure (the caches). `release` frees at least as much as it can up to
 /// `target` bytes and returns what it freed; it must not call back into the manager while holding its own locks in a
 /// way that could reserve.
@@ -159,8 +118,10 @@ pub struct MemoryManager {
     evicted_then_refused: AtomicUsize,
     /// What those evictions freed in all (0 when every one found only pinned or floor bytes).
     evicted_then_refused_bytes: AtomicUsize,
-    /// The I/O headroom the open bases share (`read_headroom`), while any of them holds it.
-    headroom: Mutex<Weak<ReadHeadroom>>,
+    /// A per-manager slot storage keeps state in that every base opened on this manager shares (the I/O headroom,
+    /// `triplelight_storage`'s `ReadHeadroom`), held weakly so it lives only while a base holds it. Core never
+    /// looks inside.
+    storage_slot: Mutex<Weak<dyn Any + Send + Sync>>,
 }
 
 /// Bytes held from one pool; released on drop. `Send`, so a worker can grow a reservation the query thread created.
@@ -177,7 +138,7 @@ impl MemoryManager {
     pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
-            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), evicted_then_refused: AtomicUsize::new(0), evicted_then_refused_bytes: AtomicUsize::new(0), headroom: Mutex::new(Weak::new()),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), evicted_then_refused: AtomicUsize::new(0), evicted_then_refused_bytes: AtomicUsize::new(0), storage_slot: Mutex::new(Weak::<()>::new()),
         })
     }
     pub fn policy(&self) -> Policy { self.policy }
@@ -248,31 +209,21 @@ impl MemoryManager {
         Reservation { mm: Arc::clone(self), pool: Pool::Resident, bytes }
     }
 
-    /// The I/O headroom for reads the cap refuses otherwise: `slots` buffers of `slot_bytes`, one per thread that can
-    /// read, charged inside the limit (`Pool::Pipeline`) when the first base opens, before its directories, caches or
-    /// any operator, and shared by every later base on this manager (a larger request replaces it for later opens).
-    /// A thread holds at most one block read through it at a time (such a block is never cached or kept by a
-    /// cursor), so the headroom is never passed and nobody waits for it. Refused when the limit cannot hold it.
-    pub fn read_headroom(self: &Arc<Self>, slots: usize, class_bytes: [usize; 2], context: usize) -> Result<Arc<ReadHeadroom>, NeedSpill> {
-        // Nothing that can panic runs under the registry lock: it is taken to look, released for the reservation,
-        // and taken again to record the new headroom (two opens racing both charge theirs, each released with its
-        // bases).
-        if let Some(h) = self.headroom.lock().unwrap().upgrade()
-            && h.slots >= slots && h.class_bytes[0] >= class_bytes[0] && h.class_bytes[1] >= class_bytes[1] && h.context >= context
-        {
-            return Ok(h);
+    /// What storage keeps in the per-manager slot (see the field): the live value if it is a `T` that `fits`, else a
+    /// new one from `make`, recorded for later callers. The lock is held only to look and to record, never while
+    /// `make` runs (it may reserve memory or fail); two callers racing both make theirs, and the later is recorded.
+    pub fn storage_slot_or_insert<T: Any + Send + Sync, E>(
+        &self, fits: impl FnOnce(&T) -> bool, make: impl FnOnce() -> Result<Arc<T>, E>,
+    ) -> Result<Arc<T>, E> {
+        let current = self.storage_slot.lock().unwrap().upgrade();
+        if let Some(value) = current.and_then(|v| v.downcast::<T>().ok()) && fits(&value) {
+            return Ok(value);
         }
-        let per_thread = class_bytes[0] + class_bytes[1] + context;
-        let hold = self.reserve(Pool::Pipeline, slots * per_thread)?;
-        eprintln!("memory: I/O headroom {} bytes ({slots} reading threads x (index {} + dictionary {} + zstd context {context})), inside the limit of {}",
-            slots * per_thread, class_bytes[0], class_bytes[1], self.limit);
-        let h = Arc::new(ReadHeadroom {
-            slots, class_bytes, context, uses: AtomicUsize::new(0), use_bytes: AtomicUsize::new(0),
-            active: [AtomicUsize::new(0), AtomicUsize::new(0)], _hold: hold,
-        });
-        let mut current = self.headroom.lock().unwrap();
-        *current = Arc::downgrade(&h);
-        Ok(h)
+        let value = make()?;
+        let typed: Weak<T> = Arc::downgrade(&value);
+        let weak: Weak<dyn Any + Send + Sync> = typed;
+        *self.storage_slot.lock().unwrap() = weak;
+        Ok(value)
     }
 
     /// Reserves `bytes` only if they are free now: never evicts a cache entry. For speculative work (L3b read-ahead)

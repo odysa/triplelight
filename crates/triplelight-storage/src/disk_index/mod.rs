@@ -2,6 +2,8 @@
 //! Checksums detect accidental corruption; the manifest is not authenticated.
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
+mod headroom;
+pub(crate) use headroom::ReadHeadroom;
 mod io_pool;
 mod pending_read;
 mod probe_pool;
@@ -689,7 +691,7 @@ pub(crate) struct SharedBlockBudget {
     /// The dictionary, which borrows what these files leave unused; asked to repay before each insert.
     lender: OnceLock<std::sync::Weak<dyn Lender>>,
     /// The I/O headroom of the bases sharing the memory manager: a miss the limit refuses reads within it.
-    headroom: OnceLock<Arc<crate::memory_manager::ReadHeadroom>>,
+    headroom: OnceLock<Arc<crate::disk_index::ReadHeadroom>>,
 }
 /// A cache outside the budget (the dictionary) that may borrow the index files' unused bytes, and repays them when
 /// an index file needs them: `repay` frees up to what `need` more bytes require, and returns what it freed.
@@ -759,7 +761,7 @@ impl SharedBlockBudget {
     #[cfg(test)]
     pub(crate) fn headroom_uses(&self) -> (usize, usize) { self.headroom.get().map_or((0, 0), |h| h.uses()) }
     /// Sets the I/O headroom misses fall back to (once; later calls are ignored).
-    pub(crate) fn use_headroom(&self, headroom: Arc<crate::memory_manager::ReadHeadroom>) { let _ = self.headroom.set(headroom); }
+    pub(crate) fn use_headroom(&self, headroom: Arc<crate::disk_index::ReadHeadroom>) { let _ = self.headroom.set(headroom); }
     /// Has the borrower give back what `need` more bytes require, before an insert.
     fn recall(&self, need: u64) {
         if let Some(lender) = self.lender.get().and_then(std::sync::Weak::upgrade) { lender.repay(need); }
@@ -865,12 +867,12 @@ thread_local! {
 /// This thread's I/O headroom slot of one class, held while a block read within it is live; the slot frees when the
 /// lease drops. Leases travel with the bytes they cover (`Held`, `BlockRef::Leased`).
 #[derive(Debug)]
-pub(crate) struct SlotLease { bytes: usize, payload: usize, busy: Arc<AtomicBool>, headroom: Arc<crate::memory_manager::ReadHeadroom>, class: usize }
+pub(crate) struct SlotLease { bytes: usize, payload: usize, busy: Arc<AtomicBool>, headroom: Arc<crate::disk_index::ReadHeadroom>, class: usize }
 impl SlotLease {
     /// Takes this thread's slot of `class` for `bytes`, counting a headroom use. Refused if the slot is in use (a
     /// second read of the same class nested in a live one, which the pressure tests show no query path makes) or
     /// too small.
-    pub(crate) fn take(headroom: &Arc<crate::memory_manager::ReadHeadroom>, class: SlotClass, bytes: usize) -> Result<Self, String> {
+    pub(crate) fn take(headroom: &Arc<crate::disk_index::ReadHeadroom>, class: SlotClass, bytes: usize) -> Result<Self, String> {
         let payload = headroom.class_bytes(class as usize);
         if bytes > payload { return Err(format!("{bytes} bytes pass the {class:?} I/O headroom slot's {payload}")) }
         let busy = SLOT_BUSY.with(|b| Arc::clone(&b[class as usize]));
@@ -885,6 +887,7 @@ impl SlotLease {
             SLOT_REFUSALS.fetch_add(1, Ordering::Relaxed);
             return Err(format!("all {} reserved {class:?} I/O headroom slots are in use (more reading threads than the open reserved)", headroom.slots()));
         }
+        #[cfg(test)]
         headroom.record(bytes);
         Ok(SlotLease { bytes, payload, busy, headroom: Arc::clone(headroom), class: class as usize })
     }
