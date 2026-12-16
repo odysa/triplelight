@@ -708,8 +708,14 @@ trait ClockMember: Send + Sync {
     fn clock_step(&self) -> Option<u64>;
 }
 impl SharedBlockBudget {
-    /// The memory budget the caches charge.
-    fn memory(&self) -> &Arc<crate::memory_manager::MemoryManager> { &self.memory }
+    /// The memory budget's policy.
+    fn policy(&self) -> crate::memory_manager::Policy { self.memory.policy() }
+    /// Reserves `bytes` of query work in the memory budget: a read buffer that a kept block turns into its charge.
+    fn reserve_read(&self, bytes: usize) -> Result<crate::memory_manager::Reservation, crate::memory_manager::NeedSpill> {
+        self.memory.reserve(crate::memory_manager::Pool::Pipeline, bytes)
+    }
+    /// Claims `bytes` as cache in the memory budget in one atomic step, under its limit and the caches' share.
+    fn claim_cache(&self, bytes: usize) -> Result<(), crate::memory_manager::NeedSpill> { self.memory.charge_cache(bytes) }
     /// Counts bytes the memory manager already holds as cache in this budget's own count only.
     fn count_claimed(&self, bytes: u64) { self.used.fetch_add(bytes, Ordering::Relaxed); }
     /// Counts decoded bytes of a two-tier cache in (positive) or out of the decoded tier (already in `charge`).
@@ -1135,7 +1141,7 @@ impl<const N: usize> BlockCache<N> {
         // The D tier never charges past the process limit: the bytes are claimed atomically (no eviction) before the
         // rows are kept; refused, the rows are only returned and the entry stays E.
         if budget.sealed.get().is_some() {
-            if budget.memory().charge_cache(Self::BLOCK_BYTES as usize).is_err() { return Ok(()) }
+            if budget.claim_cache(Self::BLOCK_BYTES as usize).is_err() { return Ok(()) }
             self.charge_claimed(Self::BLOCK_BYTES);
         } else {
             self.charge(Self::BLOCK_BYTES as i64);
@@ -1503,19 +1509,18 @@ where
         // kept block turns into its cache charge. Refused, this file first gives back its own cold blocks (explicitly,
         // below its floor if need be) and asks again; still refused, the block is read within this thread's slot of
         // the I/O headroom the base charged at open, and is never cached or kept by a cursor (`TRANSIENT`).
-        use crate::memory_manager::Pool;
         let need = BlockCache::<N>::BLOCK_BYTES as usize;
         let mut hold = None;
         let mut headroom = None;
         // Under `Policy::Fixed` the caches keep to their own share, as before: no read reservation from the others'.
         if let Some(budget) = self.cache.shared_budget() && budget.sealed.get().is_some()
-            && budget.memory().policy() != crate::memory_manager::Policy::Fixed
+            && budget.policy() != crate::memory_manager::Policy::Fixed
         {
-            match budget.memory().reserve(Pool::Pipeline, need) {
+            match budget.reserve_read(need) {
                 Ok(h) => hold = Some(h),
                 Err(_) => {
                     self.cache.evict_own(need as u64);
-                    match budget.memory().reserve(Pool::Pipeline, need) {
+                    match budget.reserve_read(need) {
                         Ok(h) => hold = Some(h),
                         Err(need_spill) => {
                             let h = budget.headroom.get().ok_or_else(|| io::Error::new(ErrorKind::OutOfMemory,
