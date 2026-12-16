@@ -99,6 +99,11 @@ pub trait Evictable: Send + Sync {
     fn held(&self) -> usize;
 }
 
+/// Tests only: what the first `Policy::Fixed` claim to reach the point between its two counter updates sends on
+/// arrival and waits on for the go (#235: the interleaving behind the fixed-share race).
+#[cfg(test)]
+type PausePoint = (std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>);
+
 pub struct MemoryManager {
     limit: usize,
     /// Eviction never takes the caches below this, so a large query cannot evict every block (default limit / 10).
@@ -111,6 +116,9 @@ pub struct MemoryManager {
     policy: Policy,
     /// Under `Policy::Fixed`, the caches' fixed share; every other pool together stays within `limit` less this.
     fixed_cache: Option<usize>,
+    /// Under `Policy::Fixed`, every other pool's bytes together: that side's admission counter, as `used(Cache)` is the
+    /// caches'. Neither side's check reads the other's counter (see `claim_fixed`).
+    fixed_rest: AtomicUsize,
     /// Resident bytes `hold_resident` counted past the limit (or the fixed share) because nothing could be evicted.
     forced: AtomicUsize,
     /// Charges that evicted cache bytes and were still refused (the caches freed less than `reclaimable` said: pinned
@@ -122,6 +130,9 @@ pub struct MemoryManager {
     /// `triplelight_storage`'s `ReadHeadroom`), held weakly so it lives only while a base holds it. Core never
     /// looks inside. One owner: storage's `ReadHeadroom`, which replaces whatever else it finds here.
     storage_slot: Mutex<Weak<dyn Any + Send + Sync>>,
+    /// Tests only: see `PausePoint`; taken by the first claim that reaches it.
+    #[cfg(test)]
+    between_updates: Mutex<Option<PausePoint>>,
 }
 
 /// Bytes held from one pool; released on drop. `Send`, so a worker can grow a reservation the query thread created.
@@ -138,7 +149,9 @@ impl MemoryManager {
     pub fn with_policy(limit: usize, policy: Policy, cache_bytes: usize) -> Arc<Self> {
         Arc::new(MemoryManager {
             limit, cache_floor: limit / 10, total: AtomicUsize::new(0), used: Default::default(), evictable: Mutex::new(Vec::new()),
-            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), forced: AtomicUsize::new(0), evicted_then_refused: AtomicUsize::new(0), evicted_then_refused_bytes: AtomicUsize::new(0), storage_slot: Mutex::new(Weak::<()>::new()),
+            policy, fixed_cache: (policy == Policy::Fixed).then(|| cache_bytes.min(limit)), fixed_rest: AtomicUsize::new(0), forced: AtomicUsize::new(0), evicted_then_refused: AtomicUsize::new(0), evicted_then_refused_bytes: AtomicUsize::new(0), storage_slot: Mutex::new(Weak::<()>::new()),
+            #[cfg(test)]
+            between_updates: Mutex::new(None),
         })
     }
     pub fn policy(&self) -> Policy { self.policy }
@@ -155,28 +168,60 @@ impl MemoryManager {
     pub fn used(&self, pool: Pool) -> usize { self.used[slot(pool)].load(Ordering::Acquire) }
     pub fn total(&self) -> usize { self.total.load(Ordering::Acquire) }
 
-    /// Takes `bytes` from the shared total if it stays within the limit; the only way any pool gains bytes.
+    /// Takes `bytes` from the shared total if it stays within the limit; the only way any pool gains bytes. Under
+    /// `Policy::Fixed` each side is admitted on its own counter instead (`claim_fixed`).
     fn claim(&self, pool: Pool, bytes: usize) -> bool {
+        if let Some(cache) = self.fixed_cache { return self.claim_fixed(pool, bytes, cache) }
         let mut cur = self.total.load(Ordering::Acquire);
         loop {
             let Some(next) = cur.checked_add(bytes).filter(|&n| n <= self.limit) else { return false };
-            if self.over_fixed_share(pool, bytes, next) { return false }
             match self.total.compare_exchange_weak(cur, next, Ordering::AcqRel, Ordering::Acquire) {
                 Ok(_) => { self.used[slot(pool)].fetch_add(bytes, Ordering::AcqRel); return true }
                 Err(seen) => cur = seen,
             }
         }
     }
-    /// Whether claiming `bytes` for `pool`, for a total of `next`, would pass that side's fixed share (`Policy::Fixed`):
-    /// the caches' share, or the rest of the limit for every other pool. The caches' bytes are read beside the total,
-    /// not with it; the caches also stay within their own budgets.
-    fn over_fixed_share(&self, pool: Pool, bytes: usize, next: usize) -> bool {
-        let Some(cache) = self.fixed_cache else { return false };
-        let cached = self.used(Pool::Cache);
-        if pool == Pool::Cache { cached + bytes > cache } else { next.saturating_sub(cached) > self.limit - cache }
+    /// `Policy::Fixed`: the caches' bytes are admitted against their share by compare-and-swap on `used(Cache)`, every
+    /// other pool's against the rest of the limit on `fixed_rest`, and then against the limit on `total`, which gives
+    /// the side its bytes back on refusal. No check reads one side beside the other, so two claims never both take a
+    /// side's last room and a pending claim on one side never lends the other room (#235: the share used to be checked
+    /// against the cache count read beside the total). The limit still caps every claim past forced resident or
+    /// admitted cache bytes; a side's count may run ahead of the total only by bytes a claim is about to take or give
+    /// back, which can refuse a claim on that side but never admit one.
+    fn claim_fixed(&self, pool: Pool, bytes: usize, cache: usize) -> bool {
+        if !self.admit_fixed(pool, bytes, cache) { return false }
+        #[cfg(test)]
+        self.pause_between_updates();
+        if self.total.try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(bytes).filter(|&n| n <= self.limit)).is_err() {
+            self.fixed_side(pool, cache).0.fetch_sub(bytes, Ordering::AcqRel);
+            return false;
+        }
+        if pool != Pool::Cache { self.used[slot(pool)].fetch_add(bytes, Ordering::AcqRel); }
+        true
+    }
+    /// Under `Policy::Fixed` (caches' share `cache`), `pool`'s side counter and that side's share.
+    fn fixed_side(&self, pool: Pool, cache: usize) -> (&AtomicUsize, usize) {
+        if pool == Pool::Cache { (&self.used[slot(Pool::Cache)], cache) } else { (&self.fixed_rest, self.limit - cache) }
+    }
+    /// Adds `bytes` to `pool`'s side counter if that side stays within its share.
+    fn admit_fixed(&self, pool: Pool, bytes: usize, cache: usize) -> bool {
+        let (side, share) = self.fixed_side(pool, cache);
+        side.try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(bytes).filter(|&n| n <= share)).is_ok()
+    }
+    /// The other pools' bytes together under `Policy::Fixed` (their side counter).
+    fn fixed_rest(&self) -> usize { self.fixed_rest.load(Ordering::Acquire) }
+    /// Tests only: the first claim to get here reports its arrival and waits for the go; later claims pass.
+    #[cfg(test)]
+    fn pause_between_updates(&self) {
+        let point = self.between_updates.lock().unwrap().take();
+        if let Some((arrived, go)) = point {
+            let _ = arrived.send(());
+            let _ = go.recv();
+        }
     }
     fn release(&self, pool: Pool, bytes: usize) {
         let pool_before = self.used[slot(pool)].fetch_sub(bytes, Ordering::AcqRel);
+        if self.fixed_cache.is_some() && pool != Pool::Cache { self.fixed_rest.fetch_sub(bytes, Ordering::AcqRel); }
         let total_before = self.total.fetch_sub(bytes, Ordering::AcqRel);
         // Releasing more than was charged would wrap the totals (every later charge then overflows or is refused).
         debug_assert!(pool_before >= bytes && total_before >= bytes, "{pool:?}: released {bytes} of {pool_before} charged ({total_before} in all)");
@@ -199,9 +244,9 @@ impl MemoryManager {
             self.evict(self.total().saturating_add(bytes).saturating_sub(self.limit));
             self.used[slot(Pool::Resident)].fetch_add(bytes, Ordering::AcqRel);
             let total = self.total.fetch_add(bytes, Ordering::AcqRel) + bytes;
-            // Past the limit, or under `Policy::Fixed` past the other pools' share.
+            // Past the limit, or under `Policy::Fixed` past the other pools' share (counted on their side counter).
             let over = match self.fixed_cache {
-                Some(cache) => total.saturating_sub(self.used(Pool::Cache)).saturating_sub(self.limit - cache),
+                Some(cache) => (self.fixed_rest.fetch_add(bytes, Ordering::AcqRel) + bytes).saturating_sub(self.limit - cache),
                 None => total.saturating_sub(self.limit),
             };
             self.forced.fetch_add(over.min(bytes), Ordering::AcqRel);
@@ -246,6 +291,19 @@ impl MemoryManager {
     pub fn charge_cache_admitted(&self, bytes: usize) {
         self.used[slot(Pool::Cache)].fetch_add(bytes, Ordering::AcqRel);
         self.total.fetch_add(bytes, Ordering::AcqRel);
+    }
+    /// Moves `bytes` held in `from` to the caches without releasing them (`Reservation::into_cache`). Under
+    /// `Policy::Fixed` the caches' side admits them on its own counter before the other side gives them up, so the move
+    /// never passes the share; meanwhile the bytes count on both sides, which can refuse a claim but never admit one.
+    fn move_to_cache(&self, from: Pool, bytes: usize) -> bool {
+        if let Some(cache) = self.fixed_cache {
+            if !self.admit_fixed(Pool::Cache, bytes, cache) { return false }
+            self.fixed_rest.fetch_sub(bytes, Ordering::AcqRel);
+        } else {
+            self.used[slot(Pool::Cache)].fetch_add(bytes, Ordering::AcqRel);
+        }
+        self.used[slot(from)].fetch_sub(bytes, Ordering::AcqRel);
+        true
     }
     /// Bytes not charged to any pool now.
     pub fn free(&self) -> usize { self.limit.saturating_sub(self.total()) }
@@ -339,7 +397,7 @@ impl Reservation {
         let mm = &self.mm;
         let above_floor = mm.used(Pool::Cache).saturating_sub(mm.cache_floor);
         match (mm.fixed_cache, mm.policy) {
-            (Some(cache), _) => mm.free().min((mm.limit - cache).saturating_sub(mm.total().saturating_sub(mm.used(Pool::Cache)))),
+            (Some(cache), _) => mm.free().min((mm.limit - cache).saturating_sub(mm.fixed_rest())),
             // Only the registered caches give bytes back: the index files' are not among them under this policy.
             (None, Policy::IndexRecallOff) => mm.free() + above_floor.min(mm.recallable()),
             (None, _) => mm.free() + above_floor,
@@ -355,11 +413,8 @@ impl Reservation {
     /// them in between: a miss's read buffer whose block a cache then keeps. Refused (the reservation comes back
     /// unchanged) when it would pass the caches' fixed share under `Policy::Fixed`.
     pub fn into_cache(mut self) -> Result<usize, Reservation> {
-        if let Some(cache) = self.mm.fixed_cache && self.mm.used(Pool::Cache) + self.bytes > cache { return Err(self) }
-        let bytes = std::mem::take(&mut self.bytes);
-        self.mm.used[slot(self.pool)].fetch_sub(bytes, Ordering::AcqRel);
-        self.mm.used[slot(Pool::Cache)].fetch_add(bytes, Ordering::AcqRel);
-        Ok(bytes)
+        if !self.mm.move_to_cache(self.pool, self.bytes) { return Err(self) }
+        Ok(std::mem::take(&mut self.bytes))
     }
     /// Gives back `less` bytes (for example after an operator spilled a partition).
     pub fn shrink(&mut self, less: usize) {
@@ -428,6 +483,9 @@ impl PersistedStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
 
     struct FakeCache { mm: Arc<MemoryManager>, held: AtomicUsize }
     impl Evictable for FakeCache {
@@ -583,6 +641,65 @@ mod tests {
         r.try_grow(room).unwrap();
         assert!(r.try_grow(1).is_err(), "grow_room was all try_grow could get");
         assert_eq!((cache.held(), mm.used(Pool::Cache)), (0, 500));
+    }
+
+    /// Arms the pause point: the next claim to reach it reports on the returned receiver and waits for the sender.
+    fn pause_next_claim(mm: &MemoryManager) -> (mpsc::Receiver<()>, mpsc::Sender<()>) {
+        let (arrived_tx, arrived) = mpsc::channel();
+        let (go, go_rx) = mpsc::channel();
+        *mm.between_updates.lock().unwrap() = Some((arrived_tx, go_rx));
+        (arrived, go)
+    }
+
+    #[test]
+    fn racing_cache_claims_never_pass_the_fixed_share() {
+        // #235 (review f56dbeba): A takes the last 50 bytes of the caches' 400-byte share and pauses between its two
+        // counter updates; B then claims the same 50. The limit has room for both, so only the share can refuse B.
+        let mm = MemoryManager::with_policy(1000, Policy::Fixed, 400);
+        mm.charge_cache(350).unwrap();
+        let (arrived, go) = pause_next_claim(&mm);
+        let a = { let mm = Arc::clone(&mm); thread::spawn(move || mm.charge_cache(50).is_ok()) };
+        arrived.recv_timeout(Duration::from_secs(10)).expect("A paused between its updates");
+        let b = mm.charge_cache(50).is_ok();
+        go.send(()).unwrap();
+        let a = a.join().unwrap();
+        assert_eq!((a, b), (true, false), "A holds the caches' last 50 bytes, so B is refused");
+        assert_eq!((mm.used(Pool::Cache), mm.total()), (400, 400), "the caches stay within their share");
+    }
+
+    #[test]
+    fn a_pending_cache_claim_neither_lends_nor_takes_the_other_side() {
+        // #235 (review 8779fd0a): while a cache claim is paused between its updates, the other pools are judged on
+        // their own bytes: a claim that fits the rest of the limit is admitted, one past it is refused.
+        let mm = MemoryManager::with_policy(1000, Policy::Fixed, 400);
+        mm.charge_cache(350).unwrap();
+        let held = mm.reserve(Pool::Operator, 550).unwrap();
+        let (arrived, go) = pause_next_claim(&mm);
+        let a = { let mm = Arc::clone(&mm); thread::spawn(move || mm.charge_cache(50).is_ok()) };
+        arrived.recv_timeout(Duration::from_secs(10)).expect("the cache claim paused between its updates");
+        let past = mm.try_reserve(Pool::Pipeline, 51).is_some();
+        let fits = mm.try_reserve(Pool::Pipeline, 50);
+        go.send(()).unwrap();
+        let a = a.join().unwrap();
+        assert_eq!((past, fits.is_some(), a), (false, true, true), "601 of 600 refused, 600 of 600 admitted, the cache claim kept");
+        assert_eq!((mm.used(Pool::Cache), mm.total()), (400, 1000), "each side at its share, the total at the limit");
+        drop((held, fits));
+        assert_eq!(mm.total(), 400);
+    }
+
+    #[test]
+    fn ordinary_claims_keep_the_limit_past_forced_holds() {
+        // #235 (review 610deed6): forced resident bytes take the other pools past their share and the total to the
+        // limit; the caches' share still has 50 bytes, but an ordinary claim never passes the limit.
+        let mm = MemoryManager::with_policy(1000, Policy::Fixed, 400);
+        mm.charge_cache(350).unwrap();
+        let dirs = mm.hold_resident(650);
+        assert_eq!((mm.forced_resident(), mm.total()), (50, 1000));
+        assert!(mm.charge_cache(50).is_err(), "room in the caches' share, none in the limit");
+        assert_eq!((mm.used(Pool::Cache), mm.total()), (350, 1000));
+        drop(dirs);
+        mm.charge_cache(50).unwrap();
+        assert_eq!((mm.used(Pool::Cache), mm.total()), (400, 400));
     }
 
     #[test]
