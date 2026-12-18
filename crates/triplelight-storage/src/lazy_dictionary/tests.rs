@@ -752,3 +752,79 @@ fn a_paged_dictionary_leaf_changed_after_open_fails_its_read() {
     assert!(LazyIndex::open(&path, Order::Unified).is_err());
     std::fs::remove_dir_all(dir).unwrap();
 }
+/// About 16 times `paged_test_terms`' 26,000 terms (the same three kinds and shapes), so the unified directory is about
+/// 115 KB and an open's fixed allocations (the index, its cache, the file) are small beside it.
+fn large_paged_test_terms() -> Vec<(u64, String)> {
+    let mut texts: Vec<String> = (0..248_000).map(|i| format!("<urn:p{i:06}>")).collect();
+    texts.extend((0..144_000).map(|i| format!("\"v{i:06}\"")));
+    texts.extend((0..24_000).map(|i| format!("_:n{i:05}")));
+    texts.sort();
+    texts.into_iter().enumerate().map(|(n, t)| ((text_kind(t.as_bytes()).unwrap() << 60) | n as u64, t)).collect()
+}
+/// #231: a paged dictionary open never holds the whole directory. On this thread's heap (`test_heap`, requested bytes),
+/// a flat open of a unified dictionary with a directory of about 115 KB peaks at least at its raw directory; a paged open (16-entry leaves, 2-leaf
+/// cache; tests read the directory 256 bytes at a time) peaks under half of it. Before the streaming open, a paged open
+/// read the whole raw directory first and peaked above it. The paged dictionary answers as before (the identity and
+/// block count match the flat one's).
+#[test]
+fn a_paged_dictionary_open_never_holds_the_whole_directory() {
+    let dir = std::env::temp_dir().join(format!("rdf-dict-paged-peak-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let rows = large_paged_test_terms();
+    let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+    legacy_dictionary(&dir, &entries);
+    convert_unified(&dir, true).unwrap();
+    let path = dir.join(UNIFIED_FILE);
+    let bytes = std::fs::read(&path).unwrap();
+    let raw = u64::from_le_bytes(bytes[bytes.len() - 40..bytes.len() - 32].try_into().unwrap()) as usize;
+    drop(bytes);
+    let peak = |k: usize| {
+        let base = requested::reset_peak();
+        let index = open_paged(&path, Order::Unified, k, 2);
+        let peak = (requested::peak() - base) as usize;
+        assert_eq!(matches!(index.dir, Directory::Paged(_)), k > 0);
+        (peak, index.block_count(), index.identity())
+    };
+    let (flat, blocks, identity) = peak(0);
+    assert!(blocks > 800 && raw > 64_000, "{blocks} blocks, {raw} directory bytes");
+    assert!(flat >= raw, "flat open peaked at {flat}, under the raw directory {raw}");
+    let (paged, paged_blocks, paged_identity) = peak(16);
+    assert_eq!((paged_blocks, paged_identity), (blocks, identity));
+    assert!(paged < raw / 2, "DICT_PAGED_PEAK_BOUND: paged open peaked at {paged}: raw directory {raw}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+/// #231: a damaged key length in a paged dictionary's directory (its identity recomputed, so the hash holds) is refused
+/// as invalid metadata before the open reads on, so the open still peaks under half of the raw directory.
+#[test]
+fn a_paged_dictionary_open_refuses_a_damaged_length_without_reading_on() {
+    let dir = std::env::temp_dir().join(format!("rdf-dict-paged-badlen-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let rows = large_paged_test_terms();
+    let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+    legacy_dictionary(&dir, &entries);
+    convert_unified(&dir, true).unwrap();
+    let path = dir.join(UNIFIED_FILE);
+    let mut bytes = std::fs::read(&path).unwrap();
+    let n = bytes.len();
+    let raw = u64::from_le_bytes(bytes[n - 40..n - 32].try_into().unwrap()) as usize;
+    let start = n - 40 - raw;
+    // The first entry's key length (directory offset 4 + 12) set far past LIMIT, then the identity recomputed.
+    bytes[start + 16..start + 20].copy_from_slice(&0xFFFF_FFF0u32.to_le_bytes());
+    let mut identity = Sha256::new();
+    identity.update(&bytes[..8]);
+    identity.update(&bytes[start..n - 40]);
+    bytes[n - 32..].copy_from_slice(&identity.finalize());
+    std::fs::write(&path, &bytes).unwrap();
+    drop(bytes);
+    crate::disk_index::paged_directory_on_this_thread(Some((16, 2)));
+    let base = requested::reset_peak();
+    let opened = LazyIndex::open(&path, Order::Unified);
+    let peak = (requested::peak() - base) as usize;
+    crate::disk_index::paged_directory_on_this_thread(None);
+    let err = opened.err().expect("a damaged key length is refused");
+    assert!(err.to_string().contains("invalid dictionary block metadata"), "{err}");
+    assert!(peak < raw / 2, "paged open of a damaged length peaked at {peak}: raw directory {raw}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

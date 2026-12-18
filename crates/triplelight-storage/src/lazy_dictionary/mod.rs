@@ -334,13 +334,174 @@ struct PagedBuild {
     keys: usize,
     too_large: bool,
 }
+/// One directory entry's checks, in directory order: block offsets contiguous from 8 up to the directory, lengths and
+/// key sizes in range, keys strictly increasing, and in the unified order each last text of its key's kind and, inside
+/// a kind, in text order. Keeps a copy of the previous entry's key and text, so the bytes it read may be dropped.
+struct EntryCheck {
+    order: Order,
+    unified: bool,
+    /// The directory's file offset, which is also where the blocks end.
+    start: u64,
+    next: u64,
+    prev: Option<(Vec<u8>, Vec<u8>)>,
+    /// Key and last-text bytes of every entry so far: what a flat directory would hold in its heap keys.
+    key_bytes: usize,
+}
+impl EntryCheck {
+    fn new(order: Order, start: u64) -> Self {
+        EntryCheck { order, unified: matches!(order, Order::Unified), start, next: 8, prev: None, key_bytes: 0 }
+    }
+    fn check(&mut self, e: &RawEntry<'_>) -> io::Result<()> {
+        if e.offset != self.next
+            || !(2..=LIMIT).contains(&e.length)
+            || !(1..=LIMIT).contains(&e.last.len())
+            || (self.unified && !(1..=LIMIT).contains(&e.last_text.len()))
+            || (matches!(self.order, Order::Id | Order::Unified) && e.last.len() != 8)
+        {
+            return Err(bad("invalid dictionary block metadata"));
+        }
+        if self.prev.as_ref().is_some_and(|(last, _)| last.as_slice() >= e.last) {
+            return Err(bad("unsorted dictionary directory"));
+        }
+        if self.unified {
+            let kind = key_kind(e.last);
+            if text_kind(e.last_text) != Some(kind) {
+                return Err(bad("dictionary block kind disagrees with its last term"));
+            }
+            // Inside one kind, block order is term-text order.
+            if let Some((last, text)) = &self.prev && key_kind(last) == kind && text.as_slice() >= e.last_text {
+                return Err(bad("unsorted dictionary directory"));
+            }
+        }
+        self.next = self
+            .next
+            .checked_add(e.length as u64)
+            .filter(|v| *v <= self.start)
+            .ok_or_else(|| bad("dictionary block bounds"))?;
+        self.key_bytes += e.last.len() + e.last_text.len();
+        let (last, text) = self.prev.get_or_insert_with(Default::default);
+        last.clear();
+        last.extend_from_slice(e.last);
+        text.clear();
+        text.extend_from_slice(e.last_text);
+        Ok(())
+    }
+}
+/// Bytes of directory a paged dictionary open reads per `pread` (#231). Tests read 256, so every paged test crosses
+/// chunk boundaries inside entries.
+#[cfg(not(test))]
+const DIR_OPEN_CHUNK: usize = 1 << 20;
+#[cfg(test)]
+const DIR_OPEN_CHUNK: usize = 256;
+/// A window over a dictionary directory read in `DIR_OPEN_CHUNK` pieces: `buf` holds directory offsets `base..read`,
+/// every byte read is hashed once, in order, and bytes before the open leaf are dropped.
+struct DirStream<'f> {
+    file: &'f File,
+    /// File offset of the directory, and its length.
+    start: u64,
+    len: usize,
+    buf: Vec<u8>,
+    base: usize,
+    read: usize,
+}
+impl DirStream<'_> {
+    /// Reads until offset `upto` (or the directory's end) is in the window.
+    fn fill(&mut self, upto: usize, hash: &mut Sha256) -> io::Result<()> {
+        while self.read < upto.min(self.len) {
+            let n = DIR_OPEN_CHUNK.min(self.len - self.read);
+            let at = self.buf.len();
+            self.buf.resize(at + n, 0);
+            exact(self.file, &mut self.buf[at..], self.start + self.read as u64)?;
+            hash.update(&self.buf[at..]);
+            self.read += n;
+        }
+        Ok(())
+    }
+    /// Drops the window's bytes before directory offset `from`.
+    fn drop_before(&mut self, from: usize) {
+        let cut = from.saturating_sub(self.base).min(self.buf.len());
+        self.buf.drain(..cut);
+        self.base += cut;
+    }
+    /// Reads and hashes the rest of the directory without keeping it.
+    fn drain(&mut self, hash: &mut Sha256) -> io::Result<()> {
+        while self.read < self.len {
+            self.drop_before(self.read);
+            self.fill(self.read + 1, hash)?;
+        }
+        Ok(())
+    }
+    /// The little-endian u32 at directory offset `at`, if it is in the window.
+    fn u32_at(&self, at: usize) -> Option<usize> {
+        let i = at.checked_sub(self.base)?;
+        self.buf.get(i..i + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize)
+    }
+}
+/// A paged dictionary open (#231): streams the directory once, checking every entry (`EntryCheck`) and building one
+/// fence per leaf, so the open holds a chunk, the open leaf and the fences, never the whole directory. The identity
+/// still covers every byte: an entry that fails its checks is reported only after the whole directory has hashed to
+/// `identity`, so a damaged directory reads as a checksum mismatch first, as the flat open reports it. Returns the fences
+/// still to finish, the block count and the key bytes a flat directory would hold.
+#[allow(clippy::too_many_arguments)]
+fn stream_directory(file: &File, header: &[u8; 8], identity: &[u8], start: u64, len: usize, order: Order, leaf_entries: usize) -> io::Result<(PagedBuild, usize, usize)> {
+    let unified = matches!(order, Order::Unified);
+    let mut hash = Sha256::new();
+    hash.update(header);
+    let mut s = DirStream { file, start, len, buf: Vec::new(), base: 0, read: 0 };
+    let mut build = PagedBuild::new(leaf_entries, start);
+    let mut check = EntryCheck::new(order, start);
+    let mut count = 0;
+    let walked = walk_directory(&mut s, &mut hash, &mut build, &mut check, &mut count, unified);
+    s.drain(&mut hash)?;
+    if hash.finalize().as_slice() != identity {
+        return Err(bad("dictionary directory checksum mismatch"));
+    }
+    walked?;
+    Ok((build, count, check.key_bytes))
+}
+/// `stream_directory`'s pass over the entries; its error waits until the whole directory is hashed.
+fn walk_directory(s: &mut DirStream<'_>, hash: &mut Sha256, build: &mut PagedBuild, check: &mut EntryCheck, count: &mut usize, unified: bool) -> io::Result<()> {
+    let (len, start) = (s.len, s.start);
+    s.fill(4, hash)?;
+    *count = s.u32_at(0).ok_or_else(|| bad("truncated dictionary directory"))?;
+    if *count > (len - 4) / 48 {
+        return Err(bad("invalid dictionary block count"));
+    }
+    let mut pos = 4usize;
+    for i in 0..*count {
+        if i.is_multiple_of(build.leaf_entries) { s.drop_before(pos) }
+        // The entry's extent from its length fields; `parse_entry` then checks it within the window.
+        s.fill(pos.saturating_add(16), hash)?;
+        // A length over LIMIT fails `EntryCheck` anyway; refusing it here keeps a damaged length from pulling the rest
+        // of the directory into the window.
+        let fits = |n: usize| if n > LIMIT { Err(bad("invalid dictionary block metadata")) } else { Ok(n) };
+        let keyend = pos.saturating_add(16).saturating_add(fits(s.u32_at(pos + 12).unwrap_or(0))?);
+        let textend = if unified {
+            s.fill(keyend.saturating_add(4), hash)?;
+            keyend.saturating_add(4).saturating_add(fits(s.u32_at(keyend).unwrap_or(0))?)
+        } else {
+            keyend
+        };
+        s.fill(textend.saturating_add(32), hash)?;
+        let (e, end) = parse_entry(&s.buf, pos - s.base, unified)?;
+        check.check(&e)?;
+        let to = s.base + end;
+        build.push(&s.buf, s.base, i, *count, pos, to, e.last, e.last_text);
+        pos = to;
+    }
+    if pos != len || check.next != start {
+        return Err(bad("dictionary directory trailing bytes or gaps"));
+    }
+    Ok(())
+}
 impl PagedBuild {
     fn new(leaf_entries: usize, start: u64) -> Self {
         PagedBuild { leaf_entries: leaf_entries.max(1), start, fences: Vec::new(), fence_keys: Vec::new(), leaf_charge: 0, from: 0, keys: 0, too_large: false }
     }
-    /// Entry `i` of `count`, at `from..to` of the directory `raw`, with its key and last text.
+    /// Entry `i` of `count`, at directory offsets `from..to`, with its key and last text; `raw` holds the directory from
+    /// offset `base` on, at least from the open leaf's first entry to `to`.
     #[allow(clippy::too_many_arguments)]
-    fn push(&mut self, raw: &[u8], i: usize, count: usize, from: usize, to: usize, last: &[u8], last_text: &[u8]) {
+    fn push(&mut self, raw: &[u8], base: usize, i: usize, count: usize, from: usize, to: usize, last: &[u8], last_text: &[u8]) {
         if i.is_multiple_of(self.leaf_entries) { (self.from, self.keys) = (from, 0) }
         self.keys += last.len() + last_text.len();
         let n = i % self.leaf_entries + 1;
@@ -353,7 +514,7 @@ impl PagedBuild {
         self.fences.push(Fence {
             at: self.start + self.from as u64,
             len: to - self.from,
-            crc: super::block_codec::crc32c::crc32c(&raw[self.from..to]),
+            crc: super::block_codec::crc32c::crc32c(&raw[self.from - base..to - base]),
             key_start,
             last_end,
             text_end: self.fence_keys.len(),
@@ -377,16 +538,6 @@ impl PagedBuild {
             leaf_charge: self.leaf_charge,
         })
     }
-}
-/// The flat directory's entries from `raw`, which open has already checked entry by entry.
-fn flat_entries(raw: &[u8], count: usize, unified: bool) -> io::Result<Vec<Meta>> {
-    let (mut entries, mut pos) = (Vec::with_capacity(count), 4usize);
-    for _ in 0..count {
-        let (e, hashend) = parse_entry(raw, pos, unified)?;
-        entries.push(Meta { last: e.last.to_vec(), last_text: e.last_text.to_vec(), offset: e.offset, length: e.length, hash: *e.hash });
-        pos = hashend;
-    }
-    Ok(entries)
 }
 impl Paged {
     /// Bytes this paged directory charges for its life: fences, fence keys and the leaf cache at capacity.
@@ -850,8 +1001,21 @@ impl LazyIndex {
             .and_then(|v| v.checked_sub(dlen))
             .filter(|v| *v >= 8)
             .ok_or_else(|| bad("invalid dictionary directory length"))?;
-        let mut raw =
-            vec![0; usize::try_from(dlen).map_err(|_| bad("dictionary directory too large"))?];
+        let dlen = usize::try_from(dlen).map_err(|_| bad("dictionary directory too large"))?;
+        let unified = matches!(order, Order::Unified);
+        let file = Arc::new(file);
+        // Paged (`TRIPLELIGHT_DIRECTORY_PAGED=1`): the directory is streamed and never held whole (#231). Kept flat where
+        // paging would charge more than a flat directory of exact-capacity entries (`flat_bytes`), known from the pass;
+        // such a file is then read again, flat.
+        if let Some(k) = super::disk_index::paged_leaf_entries() {
+            let (build, count, key_bytes) = stream_directory(&file, &header, &footer[8..], start, dlen, order, k)?;
+            let flat = count * std::mem::size_of::<Meta>() + key_bytes;
+            if let Some(paged) = build.finish(count, unified, Arc::clone(&file)).filter(|p| p.resident() < flat) {
+                let identity: [u8; 32] = footer[8..].try_into().unwrap();
+                return Ok(Self { file, order, dir: Directory::Paged(paged), identity, format, cache, sealed: std::sync::atomic::AtomicBool::new(false) });
+            }
+        }
+        let mut raw = vec![0; dlen];
         exact(&file, &mut raw, start)?;
         let mut hash = Sha256::new();
         hash.update(header);
@@ -868,56 +1032,18 @@ impl LazyIndex {
             return Err(bad("invalid dictionary block count"));
         }
         let mut pos = 4usize;
-        let mut next = 8u64;
-        let unified = matches!(order, Order::Unified);
-        // Paged (`TRIPLELIGHT_DIRECTORY_PAGED=1`): the fences are built in this pass, straight from `raw`, and no
-        // per-entry `Meta` (two heap keys each) is made unless the directory stays flat (#231).
-        let mut pager = super::disk_index::paged_leaf_entries().map(|k| PagedBuild::new(k, start));
-        let mut prev: Option<(&[u8], &[u8])> = None;
-        let mut key_bytes = 0usize;
-        for i in 0..count {
+        let mut check = EntryCheck::new(order, start);
+        let mut entries: Vec<Meta> = Vec::with_capacity(count);
+        for _ in 0..count {
             let (e, hashend) = parse_entry(&raw, pos, unified)?;
-            if e.offset != next
-                || !(2..=LIMIT).contains(&e.length)
-                || !(1..=LIMIT).contains(&e.last.len())
-                || (unified && !(1..=LIMIT).contains(&e.last_text.len()))
-                || (matches!(order, Order::Id | Order::Unified) && e.last.len() != 8)
-            {
-                return Err(bad("invalid dictionary block metadata"));
-            }
-            if prev.is_some_and(|(last, _)| last >= e.last) {
-                return Err(bad("unsorted dictionary directory"));
-            }
-            if unified {
-                let kind = key_kind(e.last);
-                if text_kind(e.last_text) != Some(kind) {
-                    return Err(bad("dictionary block kind disagrees with its last term"));
-                }
-                // Inside one kind, block order is term-text order.
-                if let Some((last, text)) = prev && key_kind(last) == kind && text >= e.last_text {
-                    return Err(bad("unsorted dictionary directory"));
-                }
-            }
-            next = next
-                .checked_add(e.length as u64)
-                .filter(|v| *v <= start)
-                .ok_or_else(|| bad("dictionary block bounds"))?;
-            if let Some(b) = pager.as_mut() { b.push(&raw, i, count, pos, hashend, e.last, e.last_text) }
-            key_bytes += e.last.len() + e.last_text.len();
-            prev = Some((e.last, e.last_text));
+            check.check(&e)?;
+            entries.push(Meta { last: e.last.to_vec(), last_text: e.last_text.to_vec(), offset: e.offset, length: e.length, hash: *e.hash });
             pos = hashend;
         }
-        if pos != raw.len() || next != start {
+        if pos != raw.len() || check.next != start {
             return Err(bad("dictionary directory trailing bytes or gaps"));
         }
-        let file = Arc::new(file);
-        // Kept flat where paging would charge more: what a flat directory of exact-capacity entries charges
-        // (`flat_bytes`), known from the pass without building it.
-        let flat = count * std::mem::size_of::<Meta>() + key_bytes;
-        let dir = match pager.and_then(|b| b.finish(count, unified, Arc::clone(&file))) {
-            Some(paged) if paged.resident() < flat => Directory::Paged(paged),
-            _ => Directory::Flat(flat_entries(&raw, count, unified)?),
-        };
+        let dir = Directory::Flat(entries);
         Ok(Self {
             file,
             order,
