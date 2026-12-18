@@ -116,6 +116,11 @@ pub(crate) const IO_EVICTIONS: usize = 2;
 pub(crate) fn io_total(kind: usize, n: u64) { IO_TOTALS[kind].fetch_add(n, Ordering::Relaxed); }
 /// `[pread calls, pread bytes, evicted blocks]` since the process started.
 pub fn io_totals() -> [u64; 3] { IO_TOTALS.each_ref().map(|c| c.load(Ordering::Relaxed)) }
+/// `totals` as the `/io-stats` body: `{"pread_calls":N,"pread_bytes":N,"evicted_blocks":N}`, in `io_totals` order.
+/// Here rather than in the server so the wire keys a gate reducer parses are tested without the server feature.
+pub fn io_totals_json([preads, pread_bytes, evictions]: [u64; 3]) -> String {
+    format!("{{\"pread_calls\":{preads},\"pread_bytes\":{pread_bytes},\"evicted_blocks\":{evictions}}}")
+}
 /// Block-read totals in microseconds since the last call, then reset: `[index, dictionary]`.
 pub fn take_read_share() -> [u64; 2] { READ_NS.each_ref().map(|c| c.swap(0, Ordering::Relaxed) / 1000) }
 /// Decoded index-block bytes cached now, per trace slot (index files only), over every open base: a level, not a

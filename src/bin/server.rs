@@ -153,8 +153,8 @@ fn log_memory_policy() {
 /// from the block and dictionary caches since the server started. Always on and trace-free, so a client can diff it
 /// around a streamed request to get the bytes that request read and the cache it displaced.
 fn io_stats() -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
-    let [preads, pread_bytes, evictions] = triplelight::storage::disk_index::io_totals();
-    tiny_http::Response::from_string(format!("{{\"pread_calls\":{preads},\"pread_bytes\":{pread_bytes},\"evicted_blocks\":{evictions}}}"))
+    let totals = triplelight::storage::disk_index::io_totals();
+    tiny_http::Response::from_string(triplelight::storage::disk_index::io_totals_json(totals))
         .with_header(tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap())
 }
 
