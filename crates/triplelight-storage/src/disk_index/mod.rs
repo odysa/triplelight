@@ -623,26 +623,53 @@ where
             Directory::Flat(blocks) => blocks.capacity() * std::mem::size_of::<BlockMeta<N>>(),
             // The leaf cache at its full capacity, not what it holds now: a base charges this once at open (Resident
             // pool) and gives the same amount back on drop, so the figure must not move while leaves come and go.
-            Directory::Paged(p) => p.fences.len() * std::mem::size_of::<Fence<N>>() + p.capacity * leaf_bytes::<N>(p.leaf_entries, p.sha),
+            Directory::Paged(p) => paged_charge::<N>(p.fences.len(), p.capacity, p.leaf_entries, p.sha),
         }
     }
 }
+/// Leaves a paged directory of `fences` leaves of `leaf_entries` entries caches: never more than the file has.
+fn paged_capacity<const N: usize>(fences: usize, leaf_entries: usize, sha: bool) -> usize {
+    leaf_cache_capacity(leaf_bytes::<N>(leaf_entries, sha)).min(fences).max(1)
+}
+/// What a paged directory charges for its life: its fences and its leaf cache at `capacity`. Open computes it from the
+/// header alone, before reading the directory, to choose paged or flat.
+fn paged_charge<const N: usize>(fences: usize, capacity: usize, leaf_entries: usize, sha: bool) -> usize {
+    fences * std::mem::size_of::<Fence<N>>() + capacity * leaf_bytes::<N>(leaf_entries, sha)
+}
+/// An index file's header facts and directory position (`DiskIndex::layout`).
+struct Layout {
+    header: [u8; 24],
+    compressed: bool,
+    rotated: bool,
+    crc: bool,
+    searchable: bool,
+    rows: u64,
+    blocks: u64,
+    /// Bytes per directory entry.
+    entry_size: u64,
+    /// Bytes of directory: `blocks * entry_size`.
+    meta_len: u64,
+    /// Where the directory starts, which is also where the block data ends.
+    offset: u64,
+}
+/// Bytes of directory a paged open reads per `pread`: whole leaves, about this many bytes (at least one leaf). The
+/// open's transient is this buffer and the fences, never the whole directory (#231). Tests read one leaf per `pread`,
+/// so every paged test crosses chunk boundaries.
+#[cfg(not(test))]
+const PAGED_OPEN_CHUNK: usize = 1 << 20;
+#[cfg(test)]
+const PAGED_OPEN_CHUNK: usize = 1;
 impl<const N: usize> Paged<N>
 where
     Width<N>: SupportedWidth<N>,
 {
-    /// Fences over the directory `raw` that open has just verified and parsed into `entries` (`sha`: a SHA-256 format).
-    fn new(raw: &[u8], entries: &[BlockMeta<N>], leaf_entries: usize, entry_size: usize, sha: bool, data_end: u64, file: Arc<File>, instance: u64) -> Self {
-        let leaf_entries = leaf_entries.max(1);
-        let fences = entries.chunks(leaf_entries).zip(raw.chunks(leaf_entries * entry_size)).map(|(leaf, bytes)| Fence {
-            last: leaf[leaf.len() - 1].last,
-            first_offset: leaf[0].offset,
-            crc: super::block_codec::crc32c::crc32c(bytes),
-        }).collect::<Box<[Fence<N>]>>();
-        let fence_count = fences.len();
+    /// A paged directory over `fences`, which open built while streaming the directory (`sha`: a SHA-256 format).
+    #[allow(clippy::too_many_arguments)]
+    fn from_fences(fences: Box<[Fence<N>]>, blocks: usize, leaf_entries: usize, entry_size: usize, sha: bool, data_end: u64, file: Arc<File>, instance: u64) -> Self {
+        let capacity = paged_capacity::<N>(fences.len(), leaf_entries, sha);
         Paged {
             fences,
-            blocks: entries.len(),
+            blocks,
             leaf_entries,
             data_end,
             entry_size,
@@ -650,8 +677,8 @@ where
             file,
             instance,
             leaves: std::sync::Mutex::new(LeafCache { entries: HashMap::new(), clock: VecDeque::new(), bytes: 0 }),
-            // Never more leaves than the file has: the capacity is what open charges (`resident_bytes`).
-            capacity: leaf_cache_capacity(leaf_bytes::<N>(leaf_entries, sha)).min(fence_count).max(1),
+            // The capacity is what open charges (`resident_bytes`).
+            capacity,
         }
     }
     /// `f` over leaf `l`'s entries and digests: from this thread's memo without touching the leaf's shared count (an
@@ -1400,8 +1427,137 @@ where
             _ => None,
         };
         let file = open_data_file(path.as_ref())?;
+        let Layout { header, compressed, rotated, crc, searchable, rows, blocks, entry_size, meta_len, offset } = Self::layout(&file)?;
+        let sum_len: usize = if crc { 4 } else { 32 };
+        let size = usize::try_from(meta_len).map_err(|_| invalid("block directory too large"))?;
+        let mut footer = [0u8; 32];
+        read_exact_at(&file, &mut footer, offset + meta_len)?;
+        let mut check = Sha256::new();
+        check.update(header);
+        // Exact capacity: the directory is resident for the index's whole life (#162), so no growth slack.
+        let capacity = usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?;
+        let es = entry_size as usize;
+        // Paged or flat is chosen from the header alone (#231), so a paged open never holds the whole directory: it
+        // streams it in leaf-aligned chunks, checking every entry and keeping one fence per leaf.
+        let paged_k = Self::paged_leaves(compressed, crc, capacity);
+        // One entry's checks, in directory order: last rows nonzero and strictly increasing, block lengths in range and
+        // the blocks contiguous up to the directory. Returns the entry and, for SHA-256 formats, its block's digest.
+        let w = row_bytes(N) as usize;
+        // A v6 block is a tag byte, headers and packed columns; its run-table layout adds at most a run table.
+        let codec_header = if searchable { 1 + 9 * N as u64 } else { super::block_codec::header_len(N) as u64 };
+        let codec_max = codec_header + BLOCK_ROWS * row_bytes(N) + if searchable { 13 + BLOCK_ROWS * 9 } else { 0 };
+        let (mut prev, mut data_pos, mut i) = (None::<[TermId; N]>, HEADER, 0u64);
+        let mut entry = |item: &[u8]| -> io::Result<(BlockMeta<N>, [u8; 32])> {
+            let last = decode_row::<N>(&item[..w]);
+            let (mut crc_bytes, mut digest) = ([0u8; 4], [0u8; 32]);
+            if crc { crc_bytes.copy_from_slice(&item[w..w + 4]) } else { digest.copy_from_slice(&item[w..w + 32]) }
+            if last.iter().any(|x| x.0 == 0) || prev.is_some_and(|p| p >= last) {
+                return Err(invalid("invalid block directory"));
+            }
+            let len = if compressed {
+                u64::from_le_bytes(item[w + sum_len..w + sum_len + 8].try_into().unwrap())
+            } else {
+                (rows - i * BLOCK_ROWS).min(BLOCK_ROWS) * ROW
+            };
+            if compressed && !(codec_header..=codec_max).contains(&len) {
+                return Err(invalid("invalid compressed block length"));
+            }
+            let next = data_pos
+                .checked_add(len)
+                .filter(|n| *n <= offset)
+                .ok_or_else(|| invalid("block offset out of range"))?;
+            let meta = BlockMeta { last, crc: crc_bytes, offset: data_pos };
+            (prev, data_pos, i) = (Some(last), next, i + 1);
+            Ok((meta, digest))
+        };
+        let instance = NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed);
+        let (dir, sha, file) = match paged_k {
+            None => {
+                let mut raw = vec![0u8; size];
+                read_exact_at(&file, &mut raw, offset)?;
+                check.update(&raw);
+                if check.finalize().as_slice() != footer {
+                    return Err(invalid("index header/directory checksum mismatch"));
+                }
+                let mut entries = Vec::with_capacity(capacity);
+                // SHA-256 formats only: one digest per block, outside the entries.
+                let mut sha: Vec<[u8; 32]> = Vec::with_capacity(if crc { 0 } else { capacity });
+                for item in raw.chunks_exact(es) {
+                    let (meta, digest) = entry(item)?;
+                    entries.push(meta);
+                    if !crc { sha.push(digest) }
+                }
+                (Directory::Flat(entries), sha, Arc::new(file))
+            }
+            Some(k) => {
+                // The open's transient: one chunk of whole leaves and the fences (a SHA-256 format's digests stay on
+                // disk and are read back with their leaf). The footer still covers every byte: an entry that fails its
+                // checks is reported only once the whole directory has hashed to the footer, so a damaged directory
+                // reads as a checksum mismatch first, as a flat open reports it.
+                let leaf_len = k * es;
+                let mut buf = vec![0u8; (PAGED_OPEN_CHUNK / leaf_len).max(1).saturating_mul(leaf_len).min(size)];
+                let mut fences = Vec::with_capacity(capacity.div_ceil(k));
+                let mut bad = None;
+                let mut pos = 0usize;
+                while pos < size {
+                    let n = buf.len().min(size - pos);
+                    read_exact_at(&file, &mut buf[..n], offset + pos as u64)?;
+                    check.update(&buf[..n]);
+                    for leaf in buf[..n].chunks(leaf_len) {
+                        if bad.is_some() { break }
+                        let mut span: Option<(u64, [TermId; N])> = None;
+                        for item in leaf.chunks_exact(es) {
+                            match entry(item) {
+                                Ok((meta, _)) => span = Some((span.map_or(meta.offset, |s| s.0), meta.last)),
+                                Err(e) => { bad = Some(e); break }
+                            }
+                        }
+                        if let (None, Some((first_offset, last))) = (&bad, span) {
+                            fences.push(Fence { last, first_offset, crc: super::block_codec::crc32c::crc32c(leaf) });
+                        }
+                    }
+                    pos += n;
+                }
+                drop(buf);
+                if check.finalize().as_slice() != footer {
+                    return Err(invalid("index header/directory checksum mismatch"));
+                }
+                if let Some(e) = bad { return Err(e) }
+                let file = Arc::new(file);
+                let paged = Paged::from_fences(fences.into_boxed_slice(), capacity, k, es, !crc, offset, Arc::clone(&file), instance);
+                (Directory::Paged(paged), Vec::new(), file)
+            }
+        };
+        if data_pos != offset {
+            return Err(invalid("index data length mismatch"));
+        }
+        Ok(Self {
+            instance,
+            epoch: AtomicU64::new(0),
+            file,
+            rows,
+            trace_slot,
+            identity: footer,
+            dir,
+            sha,
+            data_end: offset,
+            compressed,
+            rotated,
+            crc,
+            searchable,
+            cache: Arc::new(BlockCache::new(shared, compressed && searchable, trace_slot)),
+            shard_capacity: cache_budget_mb()
+                .saturating_mul(1024 * 1024)
+                .checked_div(shares.max(1) * 16 * BLOCK_ROWS as usize * row_bytes(N) as usize)
+                .unwrap_or(1)
+                .max(1),
+        })
+    }
+    /// What `open` learns from the header and the file's length: the format, the row and block counts, and where the
+    /// directory sits.
+    fn layout(file: &File) -> io::Result<Layout> {
         let mut header = [0; 24];
-        read_exact_at(&file, &mut header, 0)?;
+        read_exact_at(file, &mut header, 0)?;
         let (compressed, rotated, crc, searchable) = match &header[..8] {
             m if N == 3 && m == MAGIC_V2 => (false, false, false, false),
             m if m == <Width<N> as SupportedWidth<N>>::OLDER => (true, false, false, false),
@@ -1440,92 +1596,16 @@ where
         {
             return Err(invalid("index length mismatch"));
         }
-        let size = usize::try_from(meta_len).map_err(|_| invalid("block directory too large"))?;
-        let mut raw = vec![0u8; size];
-        read_exact_at(&file, &mut raw, offset)?;
-        let mut footer = [0u8; 32];
-        read_exact_at(&file, &mut footer, offset + meta_len)?;
-        let mut check = Sha256::new();
-        check.update(header);
-        check.update(&raw);
-        if check.finalize().as_slice() != footer {
-            return Err(invalid("index header/directory checksum mismatch"));
-        }
-        // Exact capacity: the directory is resident for the index's whole life (#162), so no growth slack.
-        let capacity = usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?;
-        let mut entries = Vec::with_capacity(capacity);
-        // SHA-256 formats only: one digest per block, outside the entries.
-        let mut sha: Vec<[u8; 32]> = Vec::with_capacity(if crc { 0 } else { capacity });
-        let mut data_pos = HEADER;
-        for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
-            let w = row_bytes(N) as usize;
-            let last = decode_row::<N>(&item[..w]);
-            let mut crc_bytes = [0u8; 4];
-            if crc { crc_bytes.copy_from_slice(&item[w..w + 4]) } else { sha.push(item[w..w + 32].try_into().unwrap()) }
-            if last.iter().any(|x| x.0 == 0)
-                || entries.last().is_some_and(|b: &BlockMeta<N>| b.last >= last)
-            {
-                return Err(invalid("invalid block directory"));
-            }
-            let len = if compressed {
-                u64::from_le_bytes(item[w + sum_len..w + sum_len + 8].try_into().unwrap())
-            } else {
-                (rows - (i as u64) * BLOCK_ROWS).min(BLOCK_ROWS) * ROW
-            };
-            // A v6 block is a tag byte, headers and packed columns; its run-table layout adds at most a run table.
-            let codec_header = if searchable { 1 + 9 * N as u64 } else { super::block_codec::header_len(N) as u64 };
-            let codec_max = codec_header + BLOCK_ROWS * row_bytes(N) + if searchable { 13 + BLOCK_ROWS * 9 } else { 0 };
-            if compressed && !(codec_header..=codec_max).contains(&len) {
-                return Err(invalid("invalid compressed block length"));
-            }
-            let next = data_pos
-                .checked_add(len)
-                .filter(|n| *n <= offset)
-                .ok_or_else(|| invalid("block offset out of range"))?;
-            entries.push(BlockMeta {
-                last,
-                crc: crc_bytes,
-                offset: data_pos,
-            });
-            data_pos = next;
-        }
-        if data_pos != offset {
-            return Err(invalid("index data length mismatch"));
-        }
-        let instance = NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed);
-        let file = Arc::new(file);
-        // Paged: fences over the directory just verified, then the entries, digests and raw bytes are dropped (a
-        // SHA-256 format's digests are read back with their leaf). Compressed formats only.
-        // Paged only where it charges less than the flat directory: a small file's fences plus a leaf cache at
-        // capacity can exceed its whole directory.
-        let flat_bytes = entries.len() * std::mem::size_of::<BlockMeta<N>>() + sha.len() * 32;
-        let (dir, sha) = match paged_leaf_entries().filter(|_| compressed) {
-            Some(k) => {
-                let paged = Directory::Paged(Paged::new(&raw, &entries, k, entry_size as usize, !crc, offset, Arc::clone(&file), instance));
-                if paged.resident_bytes() < flat_bytes { (paged, Vec::new()) } else { (Directory::Flat(entries), sha) }
-            }
-            None => (Directory::Flat(entries), sha),
-        };
-        Ok(Self {
-            instance,
-            epoch: AtomicU64::new(0),
-            file,
-            rows,
-            trace_slot,
-            identity: footer,
-            dir,
-            sha,
-            data_end: offset,
-            compressed,
-            rotated,
-            crc,
-            searchable,
-            cache: Arc::new(BlockCache::new(shared, compressed && searchable, trace_slot)),
-            shard_capacity: cache_budget_mb()
-                .saturating_mul(1024 * 1024)
-                .checked_div(shares.max(1) * 16 * BLOCK_ROWS as usize * row_bytes(N) as usize)
-                .unwrap_or(1)
-                .max(1),
+        Ok(Layout { header, compressed, rotated, crc, searchable, rows, blocks, entry_size, meta_len, offset })
+    }
+    /// Entries per leaf when this file's directory is paged, or `None` for flat: compressed formats only, and only
+    /// where paging charges less than the flat directory (a small file's fences plus a leaf cache at capacity can
+    /// exceed its whole directory). Decided from the header alone (`capacity` blocks), before the directory is read.
+    fn paged_leaves(compressed: bool, crc: bool, capacity: usize) -> Option<usize> {
+        let flat_bytes = capacity * std::mem::size_of::<BlockMeta<N>>() + if crc { 0 } else { capacity * 32 };
+        paged_leaf_entries().filter(|_| compressed).map(|k| k.max(1)).filter(|&k| {
+            let fences = capacity.div_ceil(k);
+            paged_charge::<N>(fences, paged_capacity::<N>(fences, k, !crc), k, !crc) < flat_bytes
         })
     }
     pub fn identity(&self) -> [u8; 32] {

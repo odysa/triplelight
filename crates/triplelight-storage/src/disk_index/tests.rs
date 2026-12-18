@@ -935,3 +935,81 @@ fn a_paged_directory_keeps_far_less_resident() {
     assert_eq!(paged.get(38 * BLOCK_ROWS).unwrap(), rows[38 * BLOCK_ROWS as usize]);
     std::fs::remove_file(&path).unwrap();
 }
+/// Opens `path` paged (`k` entries per leaf) or flat (`k == 0`) and returns the error text, or `None` on success.
+fn open_error(path: &Path, k: usize) -> Option<String> {
+    paged_directory_on_this_thread(Some((k, 2)));
+    let opened = DiskIndex::<3>::open(path);
+    paged_directory_on_this_thread(None);
+    opened.err().map(|e| e.to_string())
+}
+/// A paged open streams the directory (#231) but rejects what a flat open rejects, with the same error: a damaged
+/// directory byte is a checksum mismatch whichever leaf it sits in, and a directory whose footer was recomputed over
+/// out-of-order entries fails the entry checks, never opens. Leaves of 4 entries and a 2-leaf cache, so 40 blocks
+/// page; tests read one leaf per `pread`, so the damage sits in the first, a middle and the last chunk.
+#[test]
+fn a_paged_open_rejects_what_a_flat_open_rejects() {
+    let path = std::env::temp_dir().join(format!("rdf-paged-open-{}", std::process::id()));
+    let rows: Vec<[TermId; 3]> = (1..=40 * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+    let mut good = Vec::new();
+    write_index(&mut good, rows.into_iter()).unwrap();
+    std::fs::write(&path, &good).unwrap();
+    assert_eq!(open_error(&path, 0), None);
+    assert_eq!(open_error(&path, 4), None);
+    let index = open_paged(&path, 4, 2);
+    assert!(matches!(index.dir, Directory::Paged(_)), "40 blocks in 4-entry leaves page");
+    drop(index);
+    // The directory: 40 entries of last row (24), CRC-32C (4) and length (8), before the 32-byte footer.
+    let entry = 36usize;
+    let dir_end = good.len() - 32;
+    let dir_start = dir_end - 40 * entry;
+    for at in [dir_start, dir_start + 21 * entry + 30, dir_end - 1] {
+        let mut bad = good.clone();
+        bad[at] ^= 1;
+        std::fs::write(&path, &bad).unwrap();
+        let flat = open_error(&path, 0).expect("flat rejects a damaged directory");
+        assert!(flat.contains("checksum mismatch"), "{flat}");
+        assert_eq!(open_error(&path, 4).as_deref(), Some(flat.as_str()), "byte {at}");
+    }
+    // Entries 20 and 21 swapped, footer recomputed: the hash holds, the order check fails.
+    let mut swapped = good.clone();
+    let (a, b) = (dir_start + 20 * entry, dir_start + 21 * entry);
+    let second = swapped[b..b + entry].to_vec();
+    swapped.copy_within(a..a + entry, b);
+    swapped[a..a + entry].copy_from_slice(&second);
+    let mut footer = Sha256::new();
+    footer.update(&swapped[..24]);
+    footer.update(&swapped[dir_start..dir_end]);
+    swapped[dir_end..].copy_from_slice(&footer.finalize());
+    std::fs::write(&path, &swapped).unwrap();
+    let flat = open_error(&path, 0).expect("flat rejects an unsorted directory");
+    assert_eq!(open_error(&path, 4).as_deref(), Some(flat.as_str()));
+    std::fs::remove_file(&path).unwrap();
+}
+/// #231 (Alex e783a180): a paged open never holds the whole directory. On this thread's heap (`test_heap`, requested
+/// bytes), opening an 8192-block file flat peaks at least at its raw directory plus its parsed entries; opening it paged
+/// (64-entry leaves, 2-leaf cache) peaks under a quarter of the flat entries plus one leaf of raw bytes. Before the
+/// streaming open, a paged open parsed the whole directory first and peaked as high as the flat one.
+#[test]
+fn a_paged_open_never_holds_the_whole_directory() {
+    let path = std::env::temp_dir().join(format!("rdf-paged-peak-{}", std::process::id()));
+    let blocks = 8192u64;
+    let mut bytes = Vec::new();
+    let rows: Vec<[TermId; 3]> = (1..=blocks * BLOCK_ROWS).map(|i| [TermId(i), TermId(1), TermId(2)]).collect();
+    write_index(&mut bytes, rows.into_iter()).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    drop(bytes);
+    let n = blocks as usize;
+    let (raw, entries) = (n * 36, n * std::mem::size_of::<BlockMeta<3>>());
+    let peak = |k: usize| {
+        let base = crate::test_heap::reset_peak();
+        let index = open_paged(&path, k, 2);
+        let peak = (crate::test_heap::peak() - base) as usize;
+        assert_eq!(matches!(index.dir, Directory::Paged(_)), k > 0);
+        peak
+    };
+    let flat = peak(0);
+    assert!(flat >= raw + entries, "flat open peaked at {flat}, under raw {raw} + entries {entries}");
+    let paged = peak(64);
+    assert!(paged < entries / 4 + 64 * 36, "PAGED_PEAK_BOUND: paged open peaked at {paged}: flat entries {entries}, raw {raw}");
+    std::fs::remove_file(&path).unwrap();
+}

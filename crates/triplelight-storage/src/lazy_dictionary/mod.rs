@@ -315,43 +315,82 @@ impl Directory {
             Directory::Flat(e) => flat_bytes(e),
             // The leaf cache at its full capacity, not what it holds now: a base charges this once at open (Resident
             // pool) and gives the same amount back on drop, so the figure must not move while leaves come and go.
-            Directory::Paged(p) => p.fences.len() * std::mem::size_of::<Fence>() + p.fence_keys.len() + p.capacity * p.leaf_charge,
+            Directory::Paged(p) => p.resident(),
         }
     }
 }
-impl Paged {
-    /// Fences over the directory `raw` (starting at file offset `start`) that open has just verified and parsed into
-    /// `entries`; `cuts` are the byte positions in `raw` of every leaf's first entry. `None` when there is nothing to
-    /// page or a leaf is too large for `LeafEntry`'s positions.
-    fn new(raw: &[u8], start: u64, entries: &[Meta], cuts: &[usize], leaf_entries: usize, unified: bool, file: Arc<File>) -> Option<Self> {
-        if entries.is_empty() || cuts.len() != entries.len().div_ceil(leaf_entries) { return None }
-        let (mut fences, mut fence_keys, mut leaf_charge): (Vec<Fence>, Vec<u8>, usize) = (Vec::with_capacity(cuts.len()), Vec::new(), 0);
-        for (l, leaf) in entries.chunks(leaf_entries).enumerate() {
-            let (from, to) = (cuts[l], cuts.get(l + 1).copied().unwrap_or(raw.len()));
-            if to - from > u32::MAX as usize { return None }
-            let last = &leaf[leaf.len() - 1];
-            let key_start = fence_keys.len();
-            fence_keys.extend_from_slice(&last.last);
-            let last_end = fence_keys.len();
-            fence_keys.extend_from_slice(&last.last_text);
-            fences.push(Fence { at: start + from as u64, len: to - from, crc: super::block_codec::crc32c::crc32c(&raw[from..to]), key_start, last_end, text_end: fence_keys.len() });
-            leaf_charge = leaf_charge.max(leaf_bytes(leaf.len(), leaf.iter().map(|m| m.last.len() + m.last_text.len()).sum()));
-        }
+/// A paged directory's fences, built entry by entry while open checks the directory, so no flat directory is made
+/// first (#231). Leaves are `leaf_entries` consecutive entries; `None` from `finish` when there is nothing to page or a
+/// leaf is too large for `LeafEntry`'s positions.
+struct PagedBuild {
+    leaf_entries: usize,
+    /// File offset of the directory bytes.
+    start: u64,
+    fences: Vec<Fence>,
+    fence_keys: Vec<u8>,
+    leaf_charge: usize,
+    /// The open leaf: where its first entry starts in the directory, and its key bytes so far.
+    from: usize,
+    keys: usize,
+    too_large: bool,
+}
+impl PagedBuild {
+    fn new(leaf_entries: usize, start: u64) -> Self {
+        PagedBuild { leaf_entries: leaf_entries.max(1), start, fences: Vec::new(), fence_keys: Vec::new(), leaf_charge: 0, from: 0, keys: 0, too_large: false }
+    }
+    /// Entry `i` of `count`, at `from..to` of the directory `raw`, with its key and last text.
+    #[allow(clippy::too_many_arguments)]
+    fn push(&mut self, raw: &[u8], i: usize, count: usize, from: usize, to: usize, last: &[u8], last_text: &[u8]) {
+        if i.is_multiple_of(self.leaf_entries) { (self.from, self.keys) = (from, 0) }
+        self.keys += last.len() + last_text.len();
+        let n = i % self.leaf_entries + 1;
+        if n < self.leaf_entries && i + 1 < count { return }
+        if to - self.from > u32::MAX as usize { self.too_large = true }
+        let key_start = self.fence_keys.len();
+        self.fence_keys.extend_from_slice(last);
+        let last_end = self.fence_keys.len();
+        self.fence_keys.extend_from_slice(last_text);
+        self.fences.push(Fence {
+            at: self.start + self.from as u64,
+            len: to - self.from,
+            crc: super::block_codec::crc32c::crc32c(&raw[self.from..to]),
+            key_start,
+            last_end,
+            text_end: self.fence_keys.len(),
+        });
+        self.leaf_charge = self.leaf_charge.max(leaf_bytes(n, self.keys));
+    }
+    fn finish(self, blocks: usize, unified: bool, file: Arc<File>) -> Option<Paged> {
+        if blocks == 0 || self.too_large { return None }
         // Never more leaves than the file has: the capacity is what open charges (`resident_bytes`).
-        let capacity = super::disk_index::leaf_cache_capacity(leaf_charge).min(fences.len()).max(1);
+        let capacity = super::disk_index::leaf_cache_capacity(self.leaf_charge).min(self.fences.len()).max(1);
         Some(Paged {
-            fences: fences.into_boxed_slice(),
-            fence_keys: fence_keys.into_boxed_slice(),
-            blocks: entries.len(),
-            leaf_entries,
+            fences: self.fences.into_boxed_slice(),
+            fence_keys: self.fence_keys.into_boxed_slice(),
+            blocks,
+            leaf_entries: self.leaf_entries,
             unified,
             file,
             instance: NEXT_INSTANCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             leaves: Mutex::new(LeafCache { leaves: HashMap::new(), clock: Default::default() }),
             capacity,
-            leaf_charge,
+            leaf_charge: self.leaf_charge,
         })
     }
+}
+/// The flat directory's entries from `raw`, which open has already checked entry by entry.
+fn flat_entries(raw: &[u8], count: usize, unified: bool) -> io::Result<Vec<Meta>> {
+    let (mut entries, mut pos) = (Vec::with_capacity(count), 4usize);
+    for _ in 0..count {
+        let (e, hashend) = parse_entry(raw, pos, unified)?;
+        entries.push(Meta { last: e.last.to_vec(), last_text: e.last_text.to_vec(), offset: e.offset, length: e.length, hash: *e.hash });
+        pos = hashend;
+    }
+    Ok(entries)
+}
+impl Paged {
+    /// Bytes this paged directory charges for its life: fences, fence keys and the leaf cache at capacity.
+    fn resident(&self) -> usize { self.fences.len() * std::mem::size_of::<Fence>() + self.fence_keys.len() + self.capacity * self.leaf_charge }
     /// Fence `l`'s key and last text.
     fn fence(&self, l: usize) -> (&[u8], &[u8]) {
         let f = &self.fences[l];
@@ -831,12 +870,12 @@ impl LazyIndex {
         let mut pos = 4usize;
         let mut next = 8u64;
         let unified = matches!(order, Order::Unified);
-        // Paged (`TRIPLELIGHT_DIRECTORY_PAGED=1`): where each leaf's first entry starts in `raw`.
-        let leaf_entries = super::disk_index::paged_leaf_entries();
-        let mut cuts = Vec::new();
-        let mut entries: Vec<Meta> = Vec::with_capacity(count);
+        // Paged (`TRIPLELIGHT_DIRECTORY_PAGED=1`): the fences are built in this pass, straight from `raw`, and no
+        // per-entry `Meta` (two heap keys each) is made unless the directory stays flat (#231).
+        let mut pager = super::disk_index::paged_leaf_entries().map(|k| PagedBuild::new(k, start));
+        let mut prev: Option<(&[u8], &[u8])> = None;
+        let mut key_bytes = 0usize;
         for i in 0..count {
-            if leaf_entries.is_some_and(|k| i % k == 0) { cuts.push(pos) }
             let (e, hashend) = parse_entry(&raw, pos, unified)?;
             if e.offset != next
                 || !(2..=LIMIT).contains(&e.length)
@@ -846,7 +885,7 @@ impl LazyIndex {
             {
                 return Err(bad("invalid dictionary block metadata"));
             }
-            if entries.last().is_some_and(|p| p.last.as_slice() >= e.last) {
+            if prev.is_some_and(|(last, _)| last >= e.last) {
                 return Err(bad("unsorted dictionary directory"));
             }
             if unified {
@@ -855,7 +894,7 @@ impl LazyIndex {
                     return Err(bad("dictionary block kind disagrees with its last term"));
                 }
                 // Inside one kind, block order is term-text order.
-                if let Some(prev) = entries.last() && key_kind(&prev.last) == kind && prev.last_text.as_slice() >= e.last_text {
+                if let Some((last, text)) = prev && key_kind(last) == kind && text >= e.last_text {
                     return Err(bad("unsorted dictionary directory"));
                 }
             }
@@ -863,20 +902,21 @@ impl LazyIndex {
                 .checked_add(e.length as u64)
                 .filter(|v| *v <= start)
                 .ok_or_else(|| bad("dictionary block bounds"))?;
-            entries.push(Meta { last: e.last.to_vec(), last_text: e.last_text.to_vec(), offset: e.offset, length: e.length, hash: *e.hash });
+            if let Some(b) = pager.as_mut() { b.push(&raw, i, count, pos, hashend, e.last, e.last_text) }
+            key_bytes += e.last.len() + e.last_text.len();
+            prev = Some((e.last, e.last_text));
             pos = hashend;
         }
         if pos != raw.len() || next != start {
             return Err(bad("dictionary directory trailing bytes or gaps"));
         }
         let file = Arc::new(file);
-        // Paged: fences over the directory just verified, then the entries are dropped; kept flat where paging would
-        // charge more.
-        let flat = flat_bytes(&entries);
-        let paged = leaf_entries.and_then(|k| Paged::new(&raw, start, &entries, &cuts, k, unified, Arc::clone(&file))).map(Directory::Paged);
-        let dir = match paged {
-            Some(paged) if paged.resident_bytes() < flat => paged,
-            _ => Directory::Flat(entries),
+        // Kept flat where paging would charge more: what a flat directory of exact-capacity entries charges
+        // (`flat_bytes`), known from the pass without building it.
+        let flat = count * std::mem::size_of::<Meta>() + key_bytes;
+        let dir = match pager.and_then(|b| b.finish(count, unified, Arc::clone(&file))) {
+            Some(paged) if paged.resident() < flat => Directory::Paged(paged),
+            _ => Directory::Flat(flat_entries(&raw, count, unified)?),
         };
         Ok(Self {
             file,

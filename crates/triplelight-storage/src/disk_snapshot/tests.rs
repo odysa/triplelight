@@ -1639,3 +1639,51 @@ fn a_sealed_base_opens_only_with_its_own_seal() {
     set_stats_producer_on_this_thread(None);
     fs::remove_dir_all(&dir).unwrap();
 }
+/// #231: a memory budget above a paged base's resident directories but below its flat ones opens the base paged and
+/// refuses it flat, cleanly: one `OutOfMemory` line naming the bytes, and nothing left held. All six orders are kept,
+/// so no derived order reserves a spill pool; 4-entry leaves and a 2-leaf cache, so every index file pages.
+#[test]
+fn a_budget_below_the_flat_directories_opens_paged_and_refuses_flat() {
+    use crate::memory_manager::{MemoryManager, Pool};
+    use crate::store::Overlay;
+    let iri = |s: &str| NamedNode::new(format!("http://ex/{s}")).unwrap();
+    let dir = std::env::temp_dir().join(format!("rdf-paged-budget-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    let triples: Vec<Triple> = (0..20_000).map(|i| Triple::new(iri(&format!("s{i}")), iri(&format!("p{}", i % 7)), iri(&format!("o{}", i % 997)))).collect();
+    let src = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(triples)));
+    crate::external_build::from_dataset_keeping(&dir.join("base"), &src, ALL_ORDERS).unwrap();
+    // Resident bytes of an open base, flat (`k == 0`) or paged.
+    let resident = |k: usize| {
+        crate::disk_index::paged_directory_on_this_thread(Some((k, 2)));
+        let memory = MemoryManager::new(1 << 30);
+        let snap = DiskSnapshot::open_with_memory(dir.join("base"), std::sync::Arc::clone(&memory)).unwrap();
+        crate::disk_index::paged_directory_on_this_thread(None);
+        let held = memory.used(Pool::Resident);
+        drop(snap);
+        held
+    };
+    let (flat, paged) = (resident(0), resident(4));
+    assert!(paged * 2 < flat, "paged {paged} vs flat {flat}");
+    let limit = (flat + paged) / 2;
+    for (k, opens) in [(4, true), (0, false)] {
+        crate::disk_index::paged_directory_on_this_thread(Some((k, 2)));
+        let memory = MemoryManager::new(limit);
+        let opened = DiskSnapshot::open_with_memory(dir.join("base"), std::sync::Arc::clone(&memory));
+        crate::disk_index::paged_directory_on_this_thread(None);
+        match opened {
+            Ok(snap) => {
+                assert!(opens, "flat opened in {limit} bytes");
+                assert!(memory.used(Pool::Resident) <= limit);
+                drop(snap);
+            }
+            Err(err) => {
+                assert!(!opens, "paged refused in {limit} bytes: {err}");
+                assert_eq!(err.kind(), std::io::ErrorKind::OutOfMemory, "{err}");
+                assert!(err.to_string().contains("open refused") && !err.to_string().contains('\n'), "{err}");
+            }
+        }
+        assert_eq!(memory.total(), 0, "k {k}: nothing stays held");
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
