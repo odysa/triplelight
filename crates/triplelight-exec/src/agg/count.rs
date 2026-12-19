@@ -15,7 +15,7 @@ enum Count {
     Variable { index: Option<usize>, distinct: bool },
 }
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    pub(crate) fn try_count_group(
+    pub(super) fn try_count_group(
         &self,
         inner: &GraphPattern,
         keys: &[Variable],

@@ -47,96 +47,11 @@ enum OrderedKind {
     DateTimeUtc,
 }
 
-impl OrderedKind {
-    fn datatype(self) -> &'static str {
-        match self {
-            Self::Date => xsd::DATE.as_str(),
-            Self::DateTimeNoTz | Self::DateTimeUtc => xsd::DATE_TIME.as_str(),
-        }
-    }
-
-    fn memo_key(self) -> &'static str {
-        match self {
-            Self::Date => "shared-count:date",
-            Self::DateTimeNoTz => "shared-count:dateTime-notz",
-            Self::DateTimeUtc => "shared-count:dateTime-utc",
-        }
-    }
-
-    fn is_date_prefix(b: &[u8]) -> bool {
-        b.len() >= 10
-            && b[..10]
-                .iter()
-                .enumerate()
-                .all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
-    }
-
-    fn is_time_at_11(b: &[u8]) -> bool {
-        b.len() >= 19
-            && b[10] == b'T'
-            && b[11..19]
-                .iter()
-                .enumerate()
-                .all(|(i, c)| if i == 2 || i == 5 { *c == b':' } else { c.is_ascii_digit() })
-    }
-
-    fn matches(self, value: &str) -> bool {
-        let b = value.as_bytes();
-        match self {
-            Self::Date => b.len() == 10 && Self::is_date_prefix(b),
-            Self::DateTimeNoTz => b.len() == 19 && Self::is_date_prefix(b) && Self::is_time_at_11(b),
-            Self::DateTimeUtc => b.len() == 20 && b[19] == b'Z' && Self::is_date_prefix(b) && Self::is_time_at_11(b),
-        }
-    }
-
-    fn classify(l: &Literal) -> Option<Self> {
-        let dt = l.datatype();
-        if dt == xsd::DATE && Self::Date.matches(l.value()) {
-            return Some(Self::Date);
-        }
-        if dt == xsd::DATE_TIME {
-            if Self::DateTimeNoTz.matches(l.value()) {
-                return Some(Self::DateTimeNoTz);
-            }
-            if Self::DateTimeUtc.matches(l.value()) {
-                return Some(Self::DateTimeUtc);
-            }
-        }
-        None
-    }
-}
-
 struct TextBound {
     is_lower: bool,
     strict_bound: bool,
     kind: OrderedKind,
     text: String,
-}
-
-/// Identifies `(p_key, key_is_object, p_val, entity_col, val_col)` from a 2-pattern BGP where one pattern connects
-/// `entity` to `key_col` (in either orientation) and the other connects `entity` to `val_col` (as object).
-fn match_two_pattern_bgp(
-    pats: &[[Slot; 3]; 2],
-    key_col: usize,
-) -> Option<(Option<TermId>, bool, Option<TermId>, usize, usize)> {
-    let try_pair = |key_pat: &[Slot; 3], val_pat: &[Slot; 3]| -> Option<(Option<TermId>, bool, Option<TermId>, usize, usize)> {
-        let [Slot::Var(e_val), Slot::Const(p_val), Slot::Var(val_col)] = *val_pat else {
-            return None;
-        };
-        if val_col == key_col || e_val == key_col || e_val == val_col {
-            return None;
-        }
-        match *key_pat {
-            [Slot::Var(e_key), Slot::Const(p_key), Slot::Var(k)] if e_key == e_val && k == key_col => {
-                Some((p_key, true, p_val, e_val, val_col))
-            }
-            [Slot::Var(k), Slot::Const(p_key), Slot::Var(e_key)] if e_key == e_val && k == key_col => {
-                Some((p_key, false, p_val, e_val, val_col))
-            }
-            _ => None,
-        }
-    };
-    try_pair(&pats[0], &pats[1]).or_else(|| try_pair(&pats[1], &pats[0]))
 }
 
 #[derive(Clone, Copy)]
@@ -146,231 +61,10 @@ struct WorkVal {
     mask: u8,
 }
 
-fn merge_work_vals(left: &[TermId], right: &[TermId]) -> Vec<WorkVal> {
-    let mut out = Vec::with_capacity(left.len() + right.len());
-    let (mut i, mut j) = (0, 0);
-    while i < left.len() && j < right.len() {
-        match left[i].cmp(&right[j]) {
-            std::cmp::Ordering::Less => {
-                out.push(WorkVal { val: left[i], mask: 1 });
-                i += 1;
-            }
-            std::cmp::Ordering::Greater => {
-                out.push(WorkVal { val: right[j], mask: 2 });
-                j += 1;
-            }
-            std::cmp::Ordering::Equal => {
-                out.push(WorkVal { val: left[i], mask: 3 });
-                i += 1;
-                j += 1;
-            }
-        }
-    }
-    while i < left.len() {
-        out.push(WorkVal { val: left[i], mask: 1 });
-        i += 1;
-    }
-    while j < right.len() {
-        out.push(WorkVal { val: right[j], mask: 2 });
-        j += 1;
-    }
-    out
-}
-
 #[derive(Clone, Copy)]
 struct TileSpec {
     min_key: TermId,
     len: usize,
-}
-
-#[inline]
-fn for_each_val_entity<S: Snapshot + ?Sized>(
-    snap: &S,
-    interrupt: Option<&crate::Interrupt>,
-    p_val: TermId,
-    val: TermId,
-    mut f: impl FnMut(TermId),
-) {
-    let prefix = [p_val, val];
-    if let Some(tails) = snap.matching_tail(Perm::Pos, &prefix) {
-        for (i, t) in tails.iter().enumerate() {
-            if i & 4095 == 0
-                && let Some(int) = interrupt
-            {
-                int.check();
-            }
-            f(t[1]);
-        }
-        return;
-    }
-    if let Some(rows) = snap.matching_rows(Perm::Pos, &prefix) {
-        for (i, r) in rows.iter().enumerate() {
-            if i & 4095 == 0
-                && let Some(int) = interrupt
-            {
-                int.check();
-            }
-            f(r[2]);
-        }
-        return;
-    }
-    for batch in snap.scan(Perm::Pos, &prefix) {
-        if let Some(int) = interrupt {
-            int.check();
-        }
-        let batch = batch.unwrap_or_else(|e| storage_failure(e));
-        for &entity in &batch.cols[2] {
-            f(entity);
-        }
-    }
-}
-
-#[inline]
-fn for_each_entity_key<'a, S: Snapshot + ?Sized>(
-    snap: &'a S,
-    key_perm: Perm,
-    key_probe: &mut Option<Box<dyn Probe + 'a>>,
-    p_key: TermId,
-    entity: TermId,
-    mut f: impl FnMut(TermId),
-) {
-    let prefix = [p_key, entity];
-    if let Some(tails) = snap.matching_tail(key_perm, &prefix) {
-        for t in tails {
-            f(t[1]);
-        }
-        return;
-    }
-    if let Some(rows) = snap.matching_rows(key_perm, &prefix) {
-        for r in rows {
-            f(r[2]);
-        }
-        return;
-    }
-    let probe = key_probe.get_or_insert_with(|| snap.probe(key_perm));
-    let mut next_key = TermId(1);
-    while let Some(k) = probe
-        .seek(&prefix, next_key)
-        .unwrap_or_else(|e| storage_failure(e))
-    {
-        f(k);
-        if k.0 == u64::MAX {
-            break;
-        }
-        next_key = TermId(k.0 + 1);
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn execute_dense<S: Snapshot + ?Sized>(
-    snap: &S,
-    interrupt: Option<&crate::Interrupt>,
-    p_val: TermId,
-    p_key: TermId,
-    key_perm: Perm,
-    work: &[WorkVal],
-    tile: TileSpec,
-    parallel: bool,
-) -> Vec<[u32; 2]> {
-    let base = tile.min_key.0;
-    let len = tile.len;
-    let scan_one = |acc: &mut Vec<[u32; 2]>, item: WorkVal| {
-        if let Some(i) = interrupt {
-            i.check();
-        }
-        let mut key_probe = None;
-        let add_l = u32::from(item.mask & 1);
-        let add_r = u32::from((item.mask >> 1) & 1);
-        for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
-            for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
-                let idx = (k.0 - base) as usize;
-                let slot = &mut acc[idx];
-                slot[0] += add_l;
-                slot[1] += add_r;
-            });
-        });
-    };
-
-    if parallel {
-        work.par_iter()
-            .fold(
-                || vec![[0u32; 2]; len],
-                |mut acc, &item| {
-                    scan_one(&mut acc, item);
-                    acc
-                },
-            )
-            .reduce(
-                || vec![[0u32; 2]; len],
-                |mut a, b| {
-                    for (dst, src) in a.iter_mut().zip(b) {
-                        dst[0] += src[0];
-                        dst[1] += src[1];
-                    }
-                    a
-                },
-            )
-    } else {
-        let mut acc = vec![[0u32; 2]; len];
-        for &item in work {
-            scan_one(&mut acc, item);
-        }
-        acc
-    }
-}
-
-fn execute_sparse<S: Snapshot + ?Sized>(
-    snap: &S,
-    interrupt: Option<&crate::Interrupt>,
-    p_val: TermId,
-    p_key: TermId,
-    key_perm: Perm,
-    work: &[WorkVal],
-    parallel: bool,
-) -> IdMap<[u64; 2]> {
-    let scan_one = |acc: &mut IdMap<[u64; 2]>, item: WorkVal| {
-        if let Some(i) = interrupt {
-            i.check();
-        }
-        let mut key_probe = None;
-        let add_l = u64::from(item.mask & 1);
-        let add_r = u64::from((item.mask >> 1) & 1);
-        for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
-            for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
-                let slot = acc.entry(k).or_insert([0, 0]);
-                slot[0] += add_l;
-                slot[1] += add_r;
-            });
-        });
-    };
-
-    if parallel {
-        work.par_iter()
-            .fold(
-                IdMap::<[u64; 2]>::default,
-                |mut acc, &item| {
-                    scan_one(&mut acc, item);
-                    acc
-                },
-            )
-            .reduce(IdMap::default, |mut a, mut b| {
-                if a.len() < b.len() {
-                    std::mem::swap(&mut a, &mut b);
-                }
-                for (k, [cl, cr]) in b {
-                    let slot = a.entry(k).or_insert([0, 0]);
-                    slot[0] += cl;
-                    slot[1] += cr;
-                }
-                a
-            })
-    } else {
-        let mut acc = IdMap::default();
-        for &item in work {
-            scan_one(&mut acc, item);
-        }
-        acc
-    }
 }
 
 struct SideSpec<'p> {
@@ -387,14 +81,78 @@ struct SideSpec<'p> {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-/// Evaluates `GraphPattern::Join { left, right }` in a single shared pass when both sides are compatible
-/// single-key `COUNT` aggregations over the same 2-pattern BGP shape with pushed-down range filters.
-pub(crate) fn try_shared_count_join(
-    &self,
-    left: &GraphPattern,
-    right: &GraphPattern,
-    input: &[Row],
-) -> Option<Vec<Row>> {
+    fn ordered_datatype(kind: OrderedKind) -> &'static str {
+        match kind {
+            OrderedKind::Date => xsd::DATE.as_str(),
+            OrderedKind::DateTimeNoTz | OrderedKind::DateTimeUtc => xsd::DATE_TIME.as_str(),
+        }
+    }
+
+    fn ordered_memo_key(kind: OrderedKind) -> &'static str {
+        match kind {
+            OrderedKind::Date => "shared-count:date",
+            OrderedKind::DateTimeNoTz => "shared-count:dateTime-notz",
+            OrderedKind::DateTimeUtc => "shared-count:dateTime-utc",
+        }
+    }
+
+    fn ordered_is_date_prefix(b: &[u8]) -> bool {
+        b.len() >= 10
+            && b[..10]
+                .iter()
+                .enumerate()
+                .all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    }
+
+    fn ordered_is_time_at_11(b: &[u8]) -> bool {
+        b.len() >= 19
+            && b[10] == b'T'
+            && b[11..19]
+                .iter()
+                .enumerate()
+                .all(|(i, c)| if i == 2 || i == 5 { *c == b':' } else { c.is_ascii_digit() })
+    }
+
+    fn ordered_matches(kind: OrderedKind, value: &str) -> bool {
+        let b = value.as_bytes();
+        match kind {
+            OrderedKind::Date => b.len() == 10 && Self::ordered_is_date_prefix(b),
+            OrderedKind::DateTimeNoTz => {
+                b.len() == 19 && Self::ordered_is_date_prefix(b) && Self::ordered_is_time_at_11(b)
+            }
+            OrderedKind::DateTimeUtc => {
+                b.len() == 20
+                    && b[19] == b'Z'
+                    && Self::ordered_is_date_prefix(b)
+                    && Self::ordered_is_time_at_11(b)
+            }
+        }
+    }
+
+    fn ordered_classify(l: &Literal) -> Option<OrderedKind> {
+        let dt = l.datatype();
+        if dt == xsd::DATE && Self::ordered_matches(OrderedKind::Date, l.value()) {
+            return Some(OrderedKind::Date);
+        }
+        if dt == xsd::DATE_TIME {
+            if Self::ordered_matches(OrderedKind::DateTimeNoTz, l.value()) {
+                return Some(OrderedKind::DateTimeNoTz);
+            }
+            if Self::ordered_matches(OrderedKind::DateTimeUtc, l.value()) {
+                return Some(OrderedKind::DateTimeUtc);
+            }
+        }
+        None
+    }
+
+    /// Evaluates `GraphPattern::Join { left, right }` in a single shared pass when both sides are compatible
+    /// single-key `COUNT` aggregations over the same 2-pattern BGP shape with pushed-down range filters.
+    pub(crate) fn try_shared_count_join(
+        &self,
+        left: &GraphPattern,
+        right: &GraphPattern,
+        input: &[Row],
+    ) -> Option<Vec<Row>> {
     if input.len() != 1
         || input[0].iter().any(|&id| id != UNBOUND)
         || self.data.get().is_some()
@@ -442,7 +200,7 @@ pub(crate) fn try_shared_count_join(
         return Some(Vec::new());
     }
 
-    let work = merge_work_vals(&left_vals, &right_vals);
+    let work = Self::merge_work_vals(&left_vals, &right_vals);
     let (total_rows, max_side_rows) = self.estimate_side_rows(p_val, &left_vals, &right_vals);
     let key_is_object = left_spec.key_is_object;
     let parallel = total_rows >= PAR_MIN_ROWS && work.len() > 1;
@@ -458,11 +216,11 @@ pub(crate) fn try_shared_count_join(
         let key_perm = if key_is_object { Perm::Pso } else { Perm::Pos };
         match tile {
             Some(tile) => {
-                let counts = execute_dense(self.snap, self.interrupt, p_val, p_key, key_perm, &work, tile, parallel);
+                let counts = Self::execute_dense(self.snap, self.interrupt, p_val, p_key, key_perm, &work, tile, parallel);
                 self.finalize_dense(tile.min_key, &counts, &left_spec, &right_spec)
             }
             None => {
-                let counts = execute_sparse(self.snap, self.interrupt, p_val, p_key, key_perm, &work, parallel);
+                let counts = Self::execute_sparse(self.snap, self.interrupt, p_val, p_key, key_perm, &work, parallel);
                 self.finalize_sparse(&counts, &left_spec, &right_spec)
             }
         }
@@ -472,6 +230,253 @@ pub(crate) fn try_shared_count_join(
         tr.finish(strategy, out.len());
     }
     Some(out)
+}
+
+/// Identifies `(p_key, key_is_object, p_val, entity_col, val_col)` from a 2-pattern BGP where one pattern connects
+/// `entity` to `key_col` (in either orientation) and the other connects `entity` to `val_col` (as object).
+fn match_two_pattern_bgp(
+    pats: &[[Slot; 3]; 2],
+    key_col: usize,
+) -> Option<(Option<TermId>, bool, Option<TermId>, usize, usize)> {
+    let try_pair = |key_pat: &[Slot; 3], val_pat: &[Slot; 3]| -> Option<(Option<TermId>, bool, Option<TermId>, usize, usize)> {
+        let [Slot::Var(e_val), Slot::Const(p_val), Slot::Var(val_col)] = *val_pat else {
+            return None;
+        };
+        if val_col == key_col || e_val == key_col || e_val == val_col {
+            return None;
+        }
+        match *key_pat {
+            [Slot::Var(e_key), Slot::Const(p_key), Slot::Var(k)] if e_key == e_val && k == key_col => {
+                Some((p_key, true, p_val, e_val, val_col))
+            }
+            [Slot::Var(k), Slot::Const(p_key), Slot::Var(e_key)] if e_key == e_val && k == key_col => {
+                Some((p_key, false, p_val, e_val, val_col))
+            }
+            _ => None,
+        }
+    };
+    try_pair(&pats[0], &pats[1]).or_else(|| try_pair(&pats[1], &pats[0]))
+}
+
+fn merge_work_vals(left: &[TermId], right: &[TermId]) -> Vec<WorkVal> {
+    let mut out = Vec::with_capacity(left.len() + right.len());
+    let (mut i, mut j) = (0, 0);
+    while i < left.len() && j < right.len() {
+        match left[i].cmp(&right[j]) {
+            std::cmp::Ordering::Less => {
+                out.push(WorkVal { val: left[i], mask: 1 });
+                i += 1;
+            }
+            std::cmp::Ordering::Greater => {
+                out.push(WorkVal { val: right[j], mask: 2 });
+                j += 1;
+            }
+            std::cmp::Ordering::Equal => {
+                out.push(WorkVal { val: left[i], mask: 3 });
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    while i < left.len() {
+        out.push(WorkVal { val: left[i], mask: 1 });
+        i += 1;
+    }
+    while j < right.len() {
+        out.push(WorkVal { val: right[j], mask: 2 });
+        j += 1;
+    }
+    out
+}
+
+#[inline]
+fn for_each_val_entity(
+    snap: &S,
+    interrupt: Option<&crate::Interrupt>,
+    p_val: TermId,
+    val: TermId,
+    mut f: impl FnMut(TermId),
+) {
+    let prefix = [p_val, val];
+    if let Some(tails) = snap.matching_tail(Perm::Pos, &prefix) {
+        for (i, t) in tails.iter().enumerate() {
+            if i & 4095 == 0
+                && let Some(int) = interrupt
+            {
+                int.check();
+            }
+            f(t[1]);
+        }
+        return;
+    }
+    if let Some(rows) = snap.matching_rows(Perm::Pos, &prefix) {
+        for (i, r) in rows.iter().enumerate() {
+            if i & 4095 == 0
+                && let Some(int) = interrupt
+            {
+                int.check();
+            }
+            f(r[2]);
+        }
+        return;
+    }
+    for batch in snap.scan(Perm::Pos, &prefix) {
+        if let Some(int) = interrupt {
+            int.check();
+        }
+        let batch = batch.unwrap_or_else(|e| storage_failure(e));
+        for &entity in &batch.cols[2] {
+            f(entity);
+        }
+    }
+}
+
+#[inline]
+fn for_each_entity_key<'s>(
+    snap: &'s S,
+    key_perm: Perm,
+    key_probe: &mut Option<Box<dyn Probe + 's>>,
+    p_key: TermId,
+    entity: TermId,
+    mut f: impl FnMut(TermId),
+) {
+    let prefix = [p_key, entity];
+    if let Some(tails) = snap.matching_tail(key_perm, &prefix) {
+        for t in tails {
+            f(t[1]);
+        }
+        return;
+    }
+    if let Some(rows) = snap.matching_rows(key_perm, &prefix) {
+        for r in rows {
+            f(r[2]);
+        }
+        return;
+    }
+    let probe = key_probe.get_or_insert_with(|| snap.probe(key_perm));
+    let mut next_key = TermId(1);
+    while let Some(k) = probe
+        .seek(&prefix, next_key)
+        .unwrap_or_else(|e| storage_failure(e))
+    {
+        f(k);
+        if k.0 == u64::MAX {
+            break;
+        }
+        next_key = TermId(k.0 + 1);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn execute_dense(
+    snap: &S,
+    interrupt: Option<&crate::Interrupt>,
+    p_val: TermId,
+    p_key: TermId,
+    key_perm: Perm,
+    work: &[WorkVal],
+    tile: TileSpec,
+    parallel: bool,
+) -> Vec<[u32; 2]> {
+    let base = tile.min_key.0;
+    let len = tile.len;
+    let scan_one = |acc: &mut Vec<[u32; 2]>, item: WorkVal| {
+        if let Some(i) = interrupt {
+            i.check();
+        }
+        let mut key_probe = None;
+        let add_l = u32::from(item.mask & 1);
+        let add_r = u32::from((item.mask >> 1) & 1);
+        Self::for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
+            Self::for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
+                let idx = (k.0 - base) as usize;
+                let slot = &mut acc[idx];
+                slot[0] += add_l;
+                slot[1] += add_r;
+            });
+        });
+    };
+
+    if parallel {
+        work.par_iter()
+            .fold(
+                || vec![[0u32; 2]; len],
+                |mut acc, &item| {
+                    scan_one(&mut acc, item);
+                    acc
+                },
+            )
+            .reduce(
+                || vec![[0u32; 2]; len],
+                |mut a, b| {
+                    for (dst, src) in a.iter_mut().zip(b) {
+                        dst[0] += src[0];
+                        dst[1] += src[1];
+                    }
+                    a
+                },
+            )
+    } else {
+        let mut acc = vec![[0u32; 2]; len];
+        for &item in work {
+            scan_one(&mut acc, item);
+        }
+        acc
+    }
+}
+
+fn execute_sparse(
+    snap: &S,
+    interrupt: Option<&crate::Interrupt>,
+    p_val: TermId,
+    p_key: TermId,
+    key_perm: Perm,
+    work: &[WorkVal],
+    parallel: bool,
+) -> IdMap<[u64; 2]> {
+    let scan_one = |acc: &mut IdMap<[u64; 2]>, item: WorkVal| {
+        if let Some(i) = interrupt {
+            i.check();
+        }
+        let mut key_probe = None;
+        let add_l = u64::from(item.mask & 1);
+        let add_r = u64::from((item.mask >> 1) & 1);
+        Self::for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
+            Self::for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
+                let slot = acc.entry(k).or_insert([0, 0]);
+                slot[0] += add_l;
+                slot[1] += add_r;
+            });
+        });
+    };
+
+    if parallel {
+        work.par_iter()
+            .fold(
+                IdMap::<[u64; 2]>::default,
+                |mut acc, &item| {
+                    scan_one(&mut acc, item);
+                    acc
+                },
+            )
+            .reduce(IdMap::default, |mut a, mut b| {
+                if a.len() < b.len() {
+                    std::mem::swap(&mut a, &mut b);
+                }
+                for (k, [cl, cr]) in b {
+                    let slot = a.entry(k).or_insert([0, 0]);
+                    slot[0] += cl;
+                    slot[1] += cr;
+                }
+                a
+            })
+    } else {
+        let mut acc = IdMap::default();
+        for &item in work {
+            scan_one(&mut acc, item);
+        }
+        acc
+    }
 }
 
 fn parse_side<'p>(&self, mut cur: &'p GraphPattern) -> Option<SideSpec<'p>> {
@@ -579,7 +584,7 @@ fn parse_side<'p>(&self, mut cur: &'p GraphPattern) -> Option<SideSpec<'p>> {
         return None;
     }
 
-    let (p_key, key_is_object, p_val, entity_col, val_col) = match_two_pattern_bgp(&pats, key_col)?;
+    let (p_key, key_is_object, p_val, entity_col, val_col) = Self::match_two_pattern_bgp(&pats, key_col)?;
     if let Some(c) = counted_col
         && c != entity_col
         && c != key_col
@@ -663,7 +668,7 @@ fn extract_text_bounds(&self, val_col: usize, early: &[(&Expression, Vec<usize>)
         if self.vars.get(v.as_str()).copied() != Some(val_col) {
             continue;
         }
-        let kind = OrderedKind::classify(l)?;
+        let kind = Self::ordered_classify(l)?;
         bounds.push(TextBound {
             is_lower,
             strict_bound,
@@ -716,7 +721,7 @@ fn try_bounded_values(&self, p_val: TermId, side: &SideSpec<'_>) -> Option<Vec<T
 /// Returns `Some(ids)` when verified (`ids` holds all stored-literal objects when `<= SMALL_DOMAIN_LIMIT`, or is
 /// empty as a compact marker when larger).
 fn verify_canonical_literals(&self, p_val: TermId, kind: OrderedKind) -> Option<Arc<[TermId]>> {
-    let key = (p_val, kind.memo_key());
+    let key = (p_val, Self::ordered_memo_key(kind));
     let memo = self.snap.object_memo();
     if let Some(cached) = memo.and_then(|m| m.0.lock().ok()?.get(&key).cloned()) {
         return cached;
@@ -724,12 +729,12 @@ fn verify_canonical_literals(&self, p_val: TermId, kind: OrderedKind) -> Option<
     let mut ids = Vec::new();
     let mut ok = self.collect_objects_in_range(p_val, FIRST_LITERAL, Some(END_LITERAL), CANONICAL_CHECK_LIMIT, &mut ids);
     if ok {
-        let dt = kind.datatype();
+        let dt = Self::ordered_datatype(kind);
         self.snap
             .with_terms(&ids, &mut |_, t| {
                 if let TermRef::Literal(l) = t
                     && l.datatype().as_str() == dt
-                    && !kind.matches(l.value())
+                    && !Self::ordered_matches(kind, l.value())
                 {
                     ok = false;
                 }

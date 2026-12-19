@@ -745,11 +745,9 @@ impl std::hash::Hasher for FastHasher {
 /// gets a new local ID and the global dictionary pass still sees each text with every ID it was given.
 fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, map_bytes: usize) -> io::Result<DedupShard> {
     use std::collections::HashMap;
-    use std::fmt::Write as _;
     let rows_path = dir.join(format!(".rows-{shard}"));
     let mut rows = BufWriter::with_capacity(1 << 20, OpenOptions::new().write(true).create_new(true).open(&rows_path)?);
     let mut map: HashMap<String, u64, FastBuildHasher> = HashMap::with_hasher(FastBuildHasher);
-    let mut term_buf = String::with_capacity(256);
     let mut rec_buf: Vec<u8> = Vec::with_capacity(256);
     let (mut used, mut next, mut flushes, mut sorted_bytes) = (0usize, 0u64, 0u64, 0u64);
     let flush = |map: &mut HashMap<String, u64, FastBuildHasher>, b: &mut Builder, rec_buf: &mut Vec<u8>, sorted_bytes: &mut u64| -> io::Result<()> {
@@ -765,42 +763,38 @@ fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, m
         Ok(())
     };
     #[cfg_attr(not(feature = "rdf-12"), allow(unused_variables))]
-    fn intern_term<T: std::fmt::Display>(
-        term: &T,
-        term_buf: &mut String,
+    fn intern_term(
+        term: &str,
         map: &mut HashMap<String, u64, FastBuildHasher>,
         next: &mut u64,
         used: &mut usize,
         rows: &mut BufWriter<File>,
         b: &mut Builder,
     ) -> io::Result<()> {
-        term_buf.clear();
-        let _ = write!(term_buf, "{term}");
-        if term_buf.len() > MAX_TERM || term_buf.as_bytes().contains(&0) {
+        if term.len() > MAX_TERM || term.as_bytes().contains(&0) {
             return Err(bad("invalid or oversized encoded RDF term"));
         }
-        let local = match map.get(term_buf.as_str()) {
+        let local = match map.get(term) {
             Some(&local) => local,
             None => {
                 // RDF 1.2: a triple term's parts become dictionary terms too, as row-less records (`push_parts`).
                 #[cfg(feature = "rdf-12")]
-                if term_buf.starts_with("<<(") { b.push_parts(term_buf)? }
+                if term.starts_with("<<(") { b.push_parts(term)? }
                 let local = *next;
                 *next += 1;
-                *used += term_buf.len();
-                map.insert(term_buf.clone(), local);
+                *used += term.len();
+                map.insert(term.to_owned(), local);
                 local
             }
         };
         rows.write_all(&local.to_be_bytes())
     }
-    for t in triplelight_core::ntriples::read_ntriples(input) {
-        let t: Triple = t?;
+    triplelight_core::ntriples::for_each_ntriples_raw(input, |s, p, o| {
         // The deduplicating parse numbers rows by position, so it needs only the bound.
         b.check_shard_room()?;
-        intern_term(&t.subject, &mut term_buf, &mut map, &mut next, &mut used, &mut rows, b)?;
-        intern_term(&t.predicate, &mut term_buf, &mut map, &mut next, &mut used, &mut rows, b)?;
-        intern_term(&t.object, &mut term_buf, &mut map, &mut next, &mut used, &mut rows, b)?;
+        intern_term(s, &mut map, &mut next, &mut used, &mut rows, b)?;
+        intern_term(p, &mut map, &mut next, &mut used, &mut rows, b)?;
+        intern_term(o, &mut map, &mut next, &mut used, &mut rows, b)?;
         b.count_triple();
         // Text bytes plus the table itself: each bucket holds a `String` header (24 bytes) and a `u64`, plus one control
         // byte, and the bucket array grows by powers of two, so charge its capacity rather than its length.
@@ -809,7 +803,8 @@ fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, m
             flushes += 1;
             used = 0;
         }
-    }
+        Ok(())
+    })?;
     flush(&mut map, b, &mut rec_buf, &mut sorted_bytes)?;
     rows.flush()?;
     // `flushes` counts the map evictions during the parse (the final drain is not one).

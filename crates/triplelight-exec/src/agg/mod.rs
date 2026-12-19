@@ -9,16 +9,17 @@
 //! SUM/AVG, same tie rules for MIN (first) and MAX (last) under `order_cmp`, same UNBOUND/error propagation and
 //! DISTINCT rules. Anything else (multi-variable or impure expressions, GROUP_CONCAT, custom aggregates) uses the
 //! general path.
+mod anti_join;
 mod count;
 mod factorized;
 mod flat;
 mod general;
 mod shared;
 mod spilled;
-use super::{expr, Ctx, Row, UNBOUND};
+use super::{expr, phase, Ctx, Row, UNBOUND};
 use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::TermId;
-use crate::sparql::{AggregateExpression, AggregateFunction, Expression};
+use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern};
 use crate::storage::Snapshot;
 use expr::Num;
 use rayon::prelude::*;
@@ -70,9 +71,70 @@ enum ExprMemo {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
+        if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
+        let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
+        if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
+        let rows = self.eval(inner, input);
+        phase::group(|| self.group_rows(keys, aggs, rows))
+    }
+
+    fn group_rows(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], rows: Vec<Row>) -> Vec<Row> {
+        let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
+        // Over the budget, GROUP BY works one key partition at a time from disk (#111; `agg/spilled.rs`). The fast
+        // paths borrow their input, so they try memory first; the general path decides up front.
+        let forced = self.forced_spill(rows.len());
+        if !self.general_group && !forced {
+            match self.in_memory_or_spill(!kidx.is_empty(), || self.try_fast_group(&rows, &kidx, aggs)) {
+                Some(Some(out)) => return out,
+                Some(None) => {}
+                None => return self.group_spilled(keys, aggs, &kidx, rows),
+            }
+        }
+        if !kidx.is_empty() && self.should_spill_general(rows.len()) { return self.group_spilled(keys, aggs, &kidx, rows) }
+        self.group_general(keys, aggs, &kidx, rows)
+    }
+
+    fn group_spilled(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: Vec<Row>) -> Vec<Row> {
+        let spilled = self.spill_for_group(kidx, rows.len(), rows.iter().map(Vec::as_slice));
+        drop(rows);
+        self.group_partitions(&spilled, kidx, |part| {
+            if !self.general_group && let Some(out) = self.try_fast_group(&part, kidx, aggs) { return out }
+            self.group_general(keys, aggs, kidx, part)
+        })
+    }
+
+    fn group_general(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], kidx: &[usize], rows: Vec<Row>) -> Vec<Row> {
+        let mut groups: Vec<(Vec<TermId>, Vec<Row>)> = Vec::new();
+        let mut pos: FastMap<Vec<TermId>, usize> = FastMap::default();
+        // The groups hold every row again, plus a key and a table entry per group.
+        let mut held = self.reserve(rows.len() as u64 * self.row_bytes());
+        for (n, r) in rows.into_iter().enumerate() {
+            if n.is_multiple_of(4096) { Self::resize(&mut held, (n as u64 + groups.len() as u64) * self.row_bytes() + groups.len() as u64 * 64) }
+            if n.is_multiple_of(4096) { self.check() }
+            let k: Vec<TermId> = kidx.iter().map(|&i| r[i]).collect();
+            let g = *pos.entry(k.clone()).or_insert_with(|| { groups.push((k, Vec::new())); groups.len() - 1 });
+            groups[g].1.push(r);
+        }
+        if groups.is_empty() && keys.is_empty() { groups.push((vec![], vec![])); }
+        let parallel = self.try_parallel_expression_group(&groups, aggs);
+        groups.into_iter().enumerate().map(|(group_index, (k, members))| {
+            let mut out = self.empty_row();
+            for (i, &ki) in kidx.iter().enumerate() { out[ki] = k[i]; }
+            if let Some((col, values)) = &parallel {
+                if let Some(value) = values[group_index] { out[*col] = self.intern(&value.term()); }
+            } else {
+                for (v, agg) in aggs {
+                    if let Some(t) = self.aggregate(agg, &members) { out[self.var(v)] = self.intern(&t); }
+                }
+            }
+            out
+        }).collect()
+    }
+
     /// Parallelize independent groups while retaining the serial numeric fold within each group.
     /// Evaluate single-variable expressions on the query thread, where the local term dictionary lives.
-    pub(super) fn try_parallel_expression_group(
+    fn try_parallel_expression_group(
         &self,
         groups: &[(Vec<TermId>, Vec<Row>)],
         aggs: &[(Variable, AggregateExpression)],
@@ -450,7 +512,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
-    pub(super) fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
+    fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
         let specs = self.parse_fast_specs(aggs)?;
         if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, &specs, aggs) {
             return Some(self.count_one_key_rows(rows, key_col, value_col, &out_cols));
@@ -465,7 +527,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Fast GROUP BY directly over a flat row buffer (`flat.chunks_exact(w)`) without materializing `Vec<Row>`.
-    pub(super) fn try_fast_group_flat(
+    fn try_fast_group_flat(
         &self,
         flat: &[TermId],
         w: usize,

@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use triplelight_rdf::{Literal, Term};
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    pub(crate) fn aggregate(&self, agg: &AggregateExpression, rows: &[Row]) -> Option<Term> {
+    pub(super) fn aggregate(&self, agg: &AggregateExpression, rows: &[Row]) -> Option<Term> {
         match agg {
             AggregateExpression::CountSolutions { distinct } => {
                 let n = if *distinct {

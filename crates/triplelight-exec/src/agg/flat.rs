@@ -11,7 +11,7 @@ use triplelight_rdf::Variable;
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// The grouped rows if `inner` is a BGP, or a FILTER over one whose conjuncts all run inside it, and
     /// `try_fast_group` supports `(keys, aggs)`; `Err(input)` (unchanged) otherwise.
-    pub(crate) fn try_flat_count_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Result<Vec<Row>, Vec<Row>> {
+    pub(super) fn try_flat_count_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Result<Vec<Row>, Vec<Row>> {
         if self.general_group || self.vars.is_empty() { return Err(input) }
         let Some(specs) = self.parse_fast_specs(aggs) else { return Err(input) };
         let (patterns, filter) = match inner {

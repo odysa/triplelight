@@ -5,11 +5,13 @@
 //! Derived in part from oxttl (MIT); see THIRD_PARTY_NOTICES.md.
 use crate::error::ReadError;
 use crate::rdf::{BlankNode, GraphName, Literal, NamedNode, NamedOrBlankNode, Quad, Term, Triple};
-use std::io::BufRead;
+use std::fmt::Write as _;
+use std::io::{self, BufRead};
 #[cfg(feature = "rdf-12")]
 use triplelight_rdf::{BaseDirection, MAX_TRIPLE_TERM_DEPTH};
 
 const RDF_LANG_STRING: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
+const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";
 
 /// Why a line was refused.
 enum LineError { Syntax(String), TooLarge }
@@ -23,6 +25,13 @@ impl std::fmt::Display for LineError {
 
 /// One parsed line: a quad, or a line that emits no quad.
 type LineResult = Result<Option<Quad>, LineError>;
+
+/// Outcome of the zero-allocation N-Triples fast path for one line.
+enum RawStatement<'a> {
+    Triple(&'a str, &'a str, &'a str),
+    Empty,
+    Fallback,
+}
 
 /// `capped`: tokens over `MAX_TOKEN` are refused, as `oxttl`'s streaming readers did; its slice parsers had no cap.
 struct Line<'a> { data: &'a [u8], pos: usize, with_graph: bool, capped: bool }
@@ -138,6 +147,162 @@ impl<'a> Line<'a> {
         Ok(Some(Quad::new(subject, predicate, object, graph_name)))
     }
 
+    #[cfg(feature = "rdf-12")]
+    fn parse_version(&mut self) -> Result<(), LineError> {
+        self.pos += b"VERSION".len();
+        self.skip_ws();
+        if self.peek() != b'"' {
+            return Err("VERSION must be followed by a string literal".into());
+        }
+        // The grammar treats VERSION as a hint and emits no statement.
+        self.string()?;
+        self.skip_ws();
+        if !self.at_end() {
+            return Err("Only a single statement can be written in a line".into());
+        }
+        Ok(())
+    }
+
+    fn statement_raw(&mut self) -> Result<RawStatement<'a>, LineError> {
+        self.skip_ws();
+        #[cfg(feature = "rdf-12")]
+        if self.starts_with(b"VERSION") {
+            return self.parse_version().map(|()| RawStatement::Empty);
+        }
+        if self.at_end() {
+            return Ok(RawStatement::Empty);
+        }
+        let Some(subject) = self.subject_raw()? else {
+            return Ok(RawStatement::Fallback);
+        };
+        self.skip_ws();
+        let Some(predicate) = self.predicate_raw()? else {
+            return Ok(RawStatement::Fallback);
+        };
+        self.skip_ws();
+        let Some(object) = self.object_raw()? else {
+            return Ok(RawStatement::Fallback);
+        };
+        self.skip_ws();
+        // A '.' directly followed by a digit starts a number token, not the end of the statement.
+        if !(self.peek() == b'.' && !self.at(1).is_ascii_digit()) {
+            return Err("Quads must be followed by a dot".into());
+        }
+        self.pos += 1;
+        self.skip_ws();
+        if !self.at_end() {
+            return Err("Only a single triple or quad can be written in a line".into());
+        }
+        Ok(RawStatement::Triple(subject, predicate, object))
+    }
+
+    fn subject_raw(&mut self) -> Result<Option<&'a str>, LineError> {
+        match self.peek() {
+            b'<' if self.at(1) != b'<' => self.iri_raw(),
+            b'_' if self.at(1) == b':' => self.blank_node_raw().map(Some),
+            _ => Err("The subject of a triple must be an IRI or a blank node".into()),
+        }
+    }
+
+    fn predicate_raw(&mut self) -> Result<Option<&'a str>, LineError> {
+        match self.peek() {
+            b'<' if self.at(1) != b'<' => self.iri_raw(),
+            _ => Err("The predicate of a triple must be an IRI".into()),
+        }
+    }
+
+    fn object_raw(&mut self) -> Result<Option<&'a str>, LineError> {
+        #[cfg(feature = "rdf-12")]
+        if self.starts_with(b"<<(") {
+            return Ok(None);
+        }
+        match self.peek() {
+            b'<' if self.at(1) != b'<' => self.iri_raw(),
+            b'_' if self.at(1) == b':' => self.blank_node_raw().map(Some),
+            b'"' => self.literal_raw(),
+            _ => Err("The object of a triple must be an IRI, a blank node or a literal".into()),
+        }
+    }
+
+    fn iri_raw(&mut self) -> Result<Option<&'a str>, LineError> {
+        let rest = &self.data[self.pos + 1..];
+        let Some(end) = find_byte2(rest, b'>', b'\\') else { return Err("Unterminated IRI".into()) };
+        if rest[end] == b'\\' {
+            return Ok(None);
+        }
+        if self.capped && end + 2 > MAX_TOKEN { return Err(LineError::TooLarge) }
+        let raw = std::str::from_utf8(&self.data[self.pos..self.pos + end + 2]).map_err(|e| format!("Invalid UTF-8: {e}"))?;
+        let iri = &raw[1..raw.len() - 1];
+        triplelight_iri::Iri::validate(iri).map_err(|e| format!("Invalid IRI <{iri}>: {e}"))?;
+        self.pos += end + 2;
+        Ok(Some(raw))
+    }
+
+    fn literal_raw(&mut self) -> Result<Option<&'a str>, LineError> {
+        let start = self.pos;
+        let rest = &self.data[start + 1..];
+        let end = find_byte4(rest, b'"', b'\\', b'\n', b'\r').ok_or("Unterminated string literal")?;
+        match rest[end] {
+            b'"' => {}
+            b'\\' => return Ok(None),
+            _ => return Err("Line jumps are not allowed in string literals, use \\n".into()),
+        }
+        let str_end = start + end + 2;
+        if self.capped && end + 2 > MAX_TOKEN {
+            return Err(LineError::TooLarge);
+        }
+        let quoted = std::str::from_utf8(&self.data[start..str_end]).map_err(|e| format!("Invalid UTF-8: {e}"))?;
+        let inner = &quoted[1..quoted.len() - 1];
+        if !is_display_canonical(inner.as_bytes()) {
+            return Ok(None);
+        }
+        self.pos = str_end;
+        match (self.peek(), self.at(1)) {
+            (b'@', _) => {
+                let tag = self.lang_tag_raw()?;
+                #[cfg(feature = "rdf-12")]
+                if self.starts_with(b"--") {
+                    return Ok(None);
+                }
+                if tag.bytes().any(|b| b.is_ascii_uppercase()) {
+                    return Ok(None);
+                }
+                let raw = std::str::from_utf8(&self.data[start..self.pos]).map_err(|e| format!("Invalid UTF-8: {e}"))?;
+                Ok(Some(raw))
+            }
+            (b'^', b'^') => {
+                self.pos += 2;
+                if !(self.peek() == b'<' && self.at(1) != b'<') {
+                    return Ok(None);
+                }
+                let Some(dt_raw) = self.iri_raw()? else {
+                    return Ok(None);
+                };
+                let dt = &dt_raw[1..dt_raw.len() - 1];
+                if dt == RDF_LANG_STRING {
+                    return Err("The datatype of a literal without a language tag must not be rdf:langString".into());
+                }
+                #[cfg(feature = "rdf-12")]
+                if dt == triplelight_rdf::vocab::rdf::DIR_LANG_STRING.as_str() {
+                    return Err("The datatype of a literal without a base direction must not be rdf:dirLangString".into());
+                }
+                if dt == XSD_STRING {
+                    return Ok(None);
+                }
+                let raw = std::str::from_utf8(&self.data[start..self.pos]).map_err(|e| format!("Invalid UTF-8: {e}"))?;
+                Ok(Some(raw))
+            }
+            (b' ' | b'\t', _) => {
+                self.skip_ws();
+                if matches!((self.peek(), self.at(1)), (b'@', _) | (b'^', b'^')) {
+                    return Ok(None);
+                }
+                Ok(Some(quoted))
+            }
+            _ => Ok(Some(quoted)),
+        }
+    }
+
     /// `IRIREF`: `<`, then any bytes but `>` with `\u`/`\U` escapes, then `>`; the result must be an absolute IRI.
     fn iri(&mut self) -> Result<String, LineError> {
         let rest = &self.data[self.pos + 1..];
@@ -171,7 +336,7 @@ impl<'a> Line<'a> {
     }
 
     /// `BLANK_NODE_LABEL`: `_:` (PN_CHARS_U | digit) ((PN_CHARS | '.')* PN_CHARS)?; trailing dots are not part of it.
-    fn blank_node(&mut self) -> Result<String, LineError> {
+    fn blank_node_raw(&mut self) -> Result<&'a str, LineError> {
         let start = self.pos + 2;
         let mut i = start;
         loop {
@@ -183,8 +348,13 @@ impl<'a> Line<'a> {
         while i > start && self.data[i - 1] == b'.' { i -= 1 }
         if i == start { return Err("A blank node ID cannot be empty".into()) }
         if self.capped && i - self.pos > MAX_TOKEN { return Err(LineError::TooLarge) }
+        let raw = std::str::from_utf8(&self.data[self.pos..i]).map_err(|e| format!("Invalid UTF-8: {e}"))?;
         self.pos = i;
-        Ok(std::str::from_utf8(&self.data[start..i]).map_err(|e| format!("Invalid UTF-8: {e}"))?.to_owned())
+        Ok(raw)
+    }
+
+    fn blank_node(&mut self) -> Result<String, LineError> {
+        Ok(self.blank_node_raw()?[2..].to_owned())
     }
 
     /// `STRING_LITERAL_QUOTE`, with `ECHAR` and `UCHAR` escapes; raw line breaks are not allowed.
@@ -241,7 +411,7 @@ impl<'a> Line<'a> {
     }
 
     /// Scan the BCP 47 tag, leaving an RDF 1.2 base-direction suffix for the caller.
-    fn lang_tag(&mut self) -> Result<String, LineError> {
+    fn lang_tag_raw(&mut self) -> Result<&'a str, LineError> {
         let data = &self.data[self.pos..];
         let mut is_last_block_empty = true;
         let mut digits_allowed = false;
@@ -251,31 +421,53 @@ impl<'a> Line<'a> {
             } else if i == 0 {
                 return Err("A language code should always start with a letter".into());
             } else if is_last_block_empty {
-                if c != b'-' { return self.finish_lang(&data[1..i], i) }
+                if c != b'-' { return self.finish_lang_raw(&data[1..i], i) }
                 #[cfg(feature = "rdf-12")]
-                return self.finish_lang(&data[1..i], i);
+                return self.finish_lang_raw(&data[1..i], i);
                 #[cfg(not(feature = "rdf-12"))]
                 return Err("Literal base direction are only allowed in RDF 1.2".into());
             } else if c == b'-' {
                 is_last_block_empty = true;
                 digits_allowed = true;
             } else {
-                return self.finish_lang(&data[1..=i], i + 1);
+                return self.finish_lang_raw(&data[1..=i], i + 1);
             }
         }
         // The end of the line acts as the terminator that follows it in the stream.
         let i = data.len() - 1;
         if i == 0 { return Err("A language code should always start with a letter".into()) }
-        if is_last_block_empty { self.finish_lang(&data[1..i], i) } else { self.finish_lang(&data[1..=i], i + 1) }
+        if is_last_block_empty { self.finish_lang_raw(&data[1..i], i) } else { self.finish_lang_raw(&data[1..=i], i + 1) }
     }
 
-    fn finish_lang(&mut self, tag: &[u8], consumed: usize) -> Result<String, LineError> {
+    fn finish_lang_raw(&mut self, tag: &'a [u8], consumed: usize) -> Result<&'a str, LineError> {
         let tag = std::str::from_utf8(tag).map_err(|e| format!("Invalid UTF-8: {e}"))?;
         if self.capped && consumed > MAX_TOKEN { return Err(LineError::TooLarge) }
         if !crate::langtag::is_well_formed(tag) { return Err(format!("Invalid language tag {tag:?}").into()) }
         self.pos += consumed;
-        Ok(tag.to_owned())
+        Ok(tag)
     }
+
+    fn lang_tag(&mut self) -> Result<String, LineError> {
+        Ok(self.lang_tag_raw()?.to_owned())
+    }
+}
+
+/// Returns true when `bytes` (already known to be valid UTF-8 without `"`, `\`, `\n`, or `\r`)
+/// renders identically under `triplelight_rdf::literal::print_quoted_str`.
+#[inline]
+fn is_display_canonical(bytes: &[u8]) -> bool {
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b < 0x20 || b == 0x7F {
+            return false;
+        }
+        if b == 0xEF && i + 2 < bytes.len() && bytes[i + 1] == 0xBF && (bytes[i + 2] == 0xBE || bytes[i + 2] == 0xBF) {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// Fast SWAR scan for the first occurrence of `b1` or `b2`.
@@ -396,18 +588,7 @@ fn parse_document_line(line: &[u8], with_graph: bool, capped: bool) -> LineResul
         let mut parser = Line { data: line, pos: 0, with_graph, capped };
         parser.skip_ws();
         if parser.starts_with(b"VERSION") {
-            parser.pos += b"VERSION".len();
-            parser.skip_ws();
-            if parser.peek() != b'"' {
-                return Err("VERSION must be followed by a string literal".into());
-            }
-            // The grammar treats VERSION as a hint and emits no statement.
-            parser.string()?;
-            parser.skip_ws();
-            if !parser.at_end() {
-                return Err("Only a single statement can be written in a line".into());
-            }
-            return Ok(None);
+            return parser.parse_version().map(|()| None);
         }
         parser.statement()
     }
@@ -440,6 +621,78 @@ fn too_large(what: &str) -> ReadError {
     ReadError::Io(std::io::Error::new(std::io::ErrorKind::OutOfMemory, format!("{what} larger than {MAX_TOKEN} bytes")))
 }
 
+fn consume_trailing_lf<R: BufRead>(input: &mut R) -> Result<(), ReadError> {
+    loop {
+        match input.fill_buf() {
+            Ok(b) => {
+                if b.first() == Some(&b'\n') { input.consume(1); }
+                return Ok(());
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(ReadError::Io(e)),
+        }
+    }
+}
+
+/// Reads the next line (without its terminator), borrowing directly from `input`'s buffer when a
+/// complete line is already buffered and falling back to `buf` only across buffer boundaries or at
+/// EOF without a trailing line break. Returns `Ok(None)` at EOF.
+fn with_next_line<R: BufRead, T>(
+    input: &mut R,
+    buf: &mut Vec<u8>,
+    capped: bool,
+    on_line: impl FnOnce(&[u8]) -> T,
+) -> Result<Option<T>, ReadError> {
+    let available = loop {
+        match input.fill_buf() {
+            Ok(b) => break b,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(ReadError::Io(e)),
+        }
+    };
+    if available.is_empty() { return Ok(None); }
+    if let Some(i) = find_byte2(available, b'\n', b'\r') {
+        if capped && i > MAX_LINE { return Err(too_large("line")); }
+        let cr = available[i] == b'\r';
+        let crlf_in_buf = cr && available.get(i + 1) == Some(&b'\n');
+        let cr_at_end = cr && i + 1 == available.len();
+        let out = on_line(&available[..i]);
+        input.consume(if crlf_in_buf { i + 2 } else { i + 1 });
+        if cr_at_end { consume_trailing_lf(input)?; }
+        return Ok(Some(out));
+    }
+    buf.clear();
+    let n = available.len();
+    if capped && n > MAX_LINE { return Err(too_large("line")); }
+    buf.extend_from_slice(available);
+    input.consume(n);
+    loop {
+        let available = loop {
+            match input.fill_buf() {
+                Ok(b) => break b,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(ReadError::Io(e)),
+            }
+        };
+        if available.is_empty() { break; }
+        if let Some(i) = find_byte2(available, b'\n', b'\r') {
+            let cr = available[i] == b'\r';
+            if capped && buf.len() + i > MAX_LINE { return Err(too_large("line")); }
+            buf.extend_from_slice(&available[..i]);
+            let crlf_in_buf = cr && available.get(i + 1) == Some(&b'\n');
+            let cr_at_end = cr && i + 1 == available.len();
+            input.consume(if crlf_in_buf { i + 2 } else { i + 1 });
+            if cr_at_end { consume_trailing_lf(input)?; }
+            break;
+        }
+        let n = available.len();
+        if capped && buf.len() + n > MAX_LINE { return Err(too_large("line")); }
+        buf.extend_from_slice(available);
+        input.consume(n);
+    }
+    Ok(Some(on_line(buf)))
+}
+
 /// Streams the statements of an N-Triples (`with_graph = false`) or N-Quads document, line by line, with lines broken
 /// at `\n`, `\r` or `\r\n` as they are read. A syntax error is reported with its line number and ends the stream.
 pub struct StatementReader<R> { input: R, with_graph: bool, capped: bool, line: u64, buf: Vec<u8>, done: bool }
@@ -450,71 +703,9 @@ impl<R: BufRead> StatementReader<R> {
     /// A reader over input already in memory: no token or line limit, as `oxttl`'s slice parsers.
     fn uncapped(input: R, with_graph: bool) -> Self { Self { input, with_graph, capped: false, line: 0, buf: Vec::new(), done: false } }
 
-    fn consume_trailing_lf(&mut self) -> Result<(), ReadError> {
-        loop {
-            match self.input.fill_buf() {
-                Ok(b) => {
-                    if b.first() == Some(&b'\n') { self.input.consume(1); }
-                    return Ok(());
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(ReadError::Io(e)),
-            }
-        }
-    }
-
-    /// Reads and parses the next line, borrowing directly from `input`'s buffer when a complete line
-    /// is already buffered and falling back to `self.buf` only across buffer boundaries or at EOF
-    /// without a trailing line break. Returns `Ok(None)` at EOF.
     fn read_and_parse_line(&mut self) -> Result<Option<LineResult>, ReadError> {
-        let available = loop {
-            match self.input.fill_buf() {
-                Ok(b) => break b,
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(ReadError::Io(e)),
-            }
-        };
-        if available.is_empty() { return Ok(None); }
-        if let Some(i) = find_byte2(available, b'\n', b'\r') {
-            if self.capped && i > MAX_LINE { return Err(too_large("line")); }
-            let cr = available[i] == b'\r';
-            let crlf_in_buf = cr && available.get(i + 1) == Some(&b'\n');
-            let cr_at_end = cr && i + 1 == available.len();
-            let parsed = parse_document_line(&available[..i], self.with_graph, self.capped);
-            self.input.consume(if crlf_in_buf { i + 2 } else { i + 1 });
-            if cr_at_end { self.consume_trailing_lf()?; }
-            return Ok(Some(parsed));
-        }
-        self.buf.clear();
-        let n = available.len();
-        if self.capped && n > MAX_LINE { return Err(too_large("line")); }
-        self.buf.extend_from_slice(available);
-        self.input.consume(n);
-        loop {
-            let available = loop {
-                match self.input.fill_buf() {
-                    Ok(b) => break b,
-                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                    Err(e) => return Err(ReadError::Io(e)),
-                }
-            };
-            if available.is_empty() { break; }
-            if let Some(i) = find_byte2(available, b'\n', b'\r') {
-                let cr = available[i] == b'\r';
-                if self.capped && self.buf.len() + i > MAX_LINE { return Err(too_large("line")); }
-                self.buf.extend_from_slice(&available[..i]);
-                let crlf_in_buf = cr && available.get(i + 1) == Some(&b'\n');
-                let cr_at_end = cr && i + 1 == available.len();
-                self.input.consume(if crlf_in_buf { i + 2 } else { i + 1 });
-                if cr_at_end { self.consume_trailing_lf()?; }
-                break;
-            }
-            let n = available.len();
-            if self.capped && self.buf.len() + n > MAX_LINE { return Err(too_large("line")); }
-            self.buf.extend_from_slice(available);
-            self.input.consume(n);
-        }
-        Ok(Some(parse_document_line(&self.buf, self.with_graph, self.capped)))
+        let (with_graph, capped) = (self.with_graph, self.capped);
+        with_next_line(&mut self.input, &mut self.buf, capped, |line| parse_document_line(line, with_graph, capped))
     }
 }
 
@@ -537,6 +728,52 @@ impl<R: BufRead> Iterator for StatementReader<R> {
             }
         }
         None
+    }
+}
+
+/// Streams the triples of an N-Triples document, passing canonical N-Triples term slices `(s, p, o)`
+/// matching `Term::to_string()` byte-for-byte. Canonical unescaped terms are borrowed directly from
+/// the reader's buffer with zero heap allocation; escaped or non-canonical terms fall back to full
+/// parsing and reusable formatting buffers.
+pub fn for_each_ntriples_raw<R: BufRead, F>(mut input: R, mut f: F) -> io::Result<()>
+where
+    F: FnMut(&str, &str, &str) -> io::Result<()>,
+{
+    let mut buf = Vec::new();
+    let mut line_no = 0u64;
+    let mut s_buf = String::new();
+    let mut p_buf = String::new();
+    let mut o_buf = String::new();
+    loop {
+        let step = with_next_line(&mut input, &mut buf, true, |line| {
+            line_no += 1;
+            let mut parser = Line { data: line, pos: 0, with_graph: false, capped: true };
+            match parser.statement_raw() {
+                Ok(RawStatement::Triple(s, p, o)) => f(s, p, o),
+                Ok(RawStatement::Empty) => Ok(()),
+                Ok(RawStatement::Fallback) => match parse_document_line(line, false, true) {
+                    Ok(Some(q)) => {
+                        s_buf.clear();
+                        p_buf.clear();
+                        o_buf.clear();
+                        let _ = write!(&mut s_buf, "{}", q.subject);
+                        let _ = write!(&mut p_buf, "{}", q.predicate);
+                        let _ = write!(&mut o_buf, "{}", q.object);
+                        f(&s_buf, &p_buf, &o_buf)
+                    }
+                    Ok(None) => Ok(()),
+                    Err(LineError::Syntax(e)) => Err(ReadError::Syntax(format!("line {line_no}: {e}")).into()),
+                    Err(LineError::TooLarge) => Err(too_large("token").into()),
+                },
+                Err(LineError::Syntax(e)) => Err(ReadError::Syntax(format!("line {line_no}: {e}")).into()),
+                Err(LineError::TooLarge) => Err(too_large("token").into()),
+            }
+        });
+        match step {
+            Ok(None) => return Ok(()),
+            Ok(Some(res)) => res?,
+            Err(e) => return Err(e.into()),
+        }
     }
 }
 
@@ -729,5 +966,116 @@ mod tests {
             "<http://a> <http://b> \"x\"@1 .", "_: <http://b> <http://c> .", "<http://a> <http://b> \"x\n\" ."] {
             assert!(parse_line(bad.as_bytes(), false, true).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn for_each_ntriples_raw_matches_read_ntriples() {
+        let doc = concat!(
+            "# leading comment\n",
+            "   \n",
+            "<http://example.org/s1> <http://example.org/p1> <http://example.org/o1> .\n",
+            "_:b1 <http://example.org/p1> _:b2. # trailing comment\r\n",
+            "_:123abc <http://example.org/p1> \"simple literal\" .\r",
+            "<http://example.org/s2> <http://example.org/p2> \"café 日本語\" .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"typed\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"norm\"^^<http://www.w3.org/2001/XMLSchema#string> .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"lower\"@en-us .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"upper\"@EN-US .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"ws\" @FR .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"ws-dt\" ^^ <http://www.w3.org/2001/XMLSchema#boolean> .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"esc \\\"quote\\\" \\\\ \\n \\t \\r \\u00e9 \\U0001F600\" .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"raw\ttab\" .\n",
+            "<http://example.org/s2> <http://example.org/p2> \"ctrl\x7Fnonchar\u{FFFE}\u{FFFF}\" .\n",
+            "<http://example.org/s\\u0033> <http://example.org/p\\u0033> <http://example.org/o\\u0033> .\n",
+            "<http://example.org/s4> <http://example.org/p4> \"no-final-newline\" .",
+        );
+        let expected: Vec<[String; 3]> = read_ntriples(doc.as_bytes())
+            .map(|r| {
+                let t = r.unwrap();
+                [t.subject.to_string(), t.predicate.to_string(), t.object.to_string()]
+            })
+            .collect();
+        let mut got = Vec::new();
+        for_each_ntriples_raw(doc.as_bytes(), |s, p, o| {
+            got.push([s.to_owned(), p.to_owned(), o.to_owned()]);
+            Ok(())
+        }).unwrap();
+        assert_eq!(got, expected);
+
+        // Buffer boundaries smaller than every line still produce identical output.
+        for cap in [1, 7, 17, 64] {
+            let mut buffered = Vec::new();
+            let r = std::io::BufReader::with_capacity(cap, doc.as_bytes());
+            for_each_ntriples_raw(r, |s, p, o| {
+                buffered.push([s.to_owned(), p.to_owned(), o.to_owned()]);
+                Ok(())
+            }).unwrap();
+            assert_eq!(buffered, expected, "cap {cap}");
+        }
+
+        // Malformed inputs are rejected identically to read_ntriples.
+        let bad_cases = [
+            "<a> <http://b> <http://c> .\n",
+            "<http://a> <http://b> <http://c>\n",
+            "<http://a> <http://b> <http://c> . <http://a> <http://b> <http://c> .\n",
+            "<http://a> <http://b> \"x\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#langString> .\n",
+            "<http://a> <http://b> \"x\"@1 .\n",
+            "<http://a> <http://b> \"x\"@en- .\n",
+            "<http://a> <http://b> \"x\"^^\"bad\" .\n",
+            "<http://a> <http://b> \"x\\q\" .\n",
+            "<http://a\\u0020> <http://b> <http://c> .\n",
+            "_: <http://b> <http://c> .\n",
+            "<http://a> <http://b> \"unterminated\n",
+            "\"lit\" <http://b> <http://c> .\n",
+            "<http://a> _:b <http://c> .\n",
+            "<http://a> <http://b> <http://c> .\n# ok\n<bad>\n",
+        ];
+        for bad in bad_cases {
+            let read_err = read_ntriples(bad.as_bytes()).find_map(Result::err).expect("read_ntriples must fail");
+            let raw_err = for_each_ntriples_raw(bad.as_bytes(), |_, _, _| Ok(())).expect_err("for_each_ntriples_raw must fail");
+            assert_eq!(raw_err.to_string(), io::Error::from(read_err).to_string(), "{bad:?}");
+        }
+
+        // Invalid UTF-8 bytes inside a term are rejected identically.
+        let bad_utf8: &[u8] = b"<http://a> <http://b> \"\xff\" .\n";
+        assert!(read_ntriples(bad_utf8).next().unwrap().is_err());
+        assert!(for_each_ntriples_raw(bad_utf8, |_, _, _| Ok(())).is_err());
+        let bad_iri_utf8: &[u8] = b"<http://a/\xff> <http://b> <http://c> .\n";
+        assert!(read_ntriples(bad_iri_utf8).next().unwrap().is_err());
+        assert!(for_each_ntriples_raw(bad_iri_utf8, |_, _, _| Ok(())).is_err());
+
+        // Oversized token limit matches read_ntriples.
+        let big = "a".repeat(MAX_TOKEN);
+        let oversized = format!("<http://a> <http://b> \"{big}\" .\n");
+        let err = for_each_ntriples_raw(oversized.as_bytes(), |_, _, _| Ok(())).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::OutOfMemory);
+    }
+
+    #[cfg(feature = "rdf-12")]
+    #[test]
+    fn for_each_ntriples_raw_matches_read_ntriples_rdf12() {
+        let doc = concat!(
+            "VERSION \"1.2\"\n",
+            "<urn:s> <urn:p> \"text\"@EN-us--ltr .\n",
+            "<urn:s> <urn:p> \"text\"@ar--rtl .\n",
+            "<urn:s> <urn:p> <<( _:b <urn:p> <<( <urn:s> <urn:p> \"hi\"@en--ltr )>> )>> .\n",
+        );
+        let expected: Vec<[String; 3]> = read_ntriples(doc.as_bytes())
+            .map(|r| {
+                let t = r.unwrap();
+                [t.subject.to_string(), t.predicate.to_string(), t.object.to_string()]
+            })
+            .collect();
+        let mut got = Vec::new();
+        for_each_ntriples_raw(doc.as_bytes(), |s, p, o| {
+            got.push([s.to_owned(), p.to_owned(), o.to_owned()]);
+            Ok(())
+        }).unwrap();
+        assert_eq!(got, expected);
+
+        let bad_dir = "<urn:s> <urn:p> \"text\"@ar--RTL .\n";
+        assert!(for_each_ntriples_raw(bad_dir.as_bytes(), |_, _, _| Ok(())).is_err());
+        let bad_dt = "<urn:s> <urn:p> \"text\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString> .\n";
+        assert!(for_each_ntriples_raw(bad_dt.as_bytes(), |_, _, _| Ok(())).is_err());
     }
 }
