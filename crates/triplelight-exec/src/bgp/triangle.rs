@@ -24,6 +24,7 @@ struct Edge {
 
 #[derive(Clone, Copy)]
 struct Unary {
+    pat: usize,
     perm: Perm,
     prefix: [TermId; 2],
     rows: u64,
@@ -34,6 +35,7 @@ struct Triangle {
     left: Edge,
     right: Edge,
     filters: [Option<Unary>; 3],
+    late_filter: Option<Unary>,
 }
 
 impl Triangle {
@@ -57,6 +59,7 @@ impl Triangle {
                     let pos = order.iter().position(|&v| v == i)?;
                     if filters[pos]
                         .replace(Unary {
+                            pat,
                             perm,
                             prefix: [p, q],
                             rows,
@@ -72,11 +75,12 @@ impl Triangle {
         let [Some(seed), Some(left), Some(right)] = edges else {
             return None;
         };
-        // Amortize the scans over many seeds with large trailing relations.
-        // Avoid a full scan when a unary condition itself is more selective.
+        // Scan a smallest edge only when at least one trailing relation is
+        // substantially larger. Avoid scans for highly selective filters.
         let small = left.rows.min(right.rows);
         if !(LF_PAR_MIN as u64..=SEED_LIMIT).contains(&seed.rows)
-            || small < seed.rows * 4
+            || small < seed.rows
+            || left.rows.max(right.rows) < seed.rows * 4
             || filters
                 .iter()
                 .zip([seed.rows, seed.rows, small])
@@ -90,7 +94,21 @@ impl Triangle {
         {
             return None;
         }
+        // With a selective seed endpoint, few pairs are likely to reach
+        // the last level. Probe a large final label only on actual matches
+        // instead of scanning more IDs than the smaller trailing relation.
+        let late_filter = if filters[2].is_some_and(|u| u.rows > small)
+            && filters[..2]
+                .iter()
+                .flatten()
+                .any(|u| u.rows * 4 < seed.rows)
+        {
+            filters[2].take()
+        } else {
+            None
+        };
         Some(Self {
+            late_filter,
             seed,
             left,
             right,
@@ -117,7 +135,9 @@ impl Domain {
         let Some(filter) = unary else {
             return Some(set);
         };
-        let limit = DOMAIN_BITS.min(filter.rows * 128);
+        // Permit a compact bitmap even for infrequent labels interleaved
+        // across a few million IDs. Larger spans must justify the space.
+        let limit = (filter.rows * 128).clamp(1 << 22, DOMAIN_BITS);
         for batch in snap.scan(filter.perm, &filter.prefix) {
             check();
             let batch = batch.unwrap_or_else(|e| storage_failure(e));
@@ -186,12 +206,10 @@ impl Neighbors {
     }
 }
 
-fn intersect(mut a: &[TermId], mut b: &[TermId], domain: &Domain, mut emit: impl FnMut(TermId)) {
+fn intersect(mut a: &[TermId], mut b: &[TermId], mut emit: impl FnMut(TermId)) {
     while let (Some(&x), Some(&y)) = (a.first(), b.first()) {
         if x == y {
-            if domain.contains(x) {
-                emit(x);
-            }
+            emit(x);
             a = &a[1..];
             b = &b[1..];
         } else if x < y {
@@ -288,7 +306,19 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                         }
                         continue;
                     };
-                    intersect(xs, ys, &domain, |c| {
+                    intersect(xs, ys, |c| {
+                        let keep = match plan.late_filter {
+                            Some(u) => {
+                                probes[u.pat]
+                                    .seek(&u.prefix, c)
+                                    .unwrap_or_else(|e| storage_failure(e))
+                                    == Some(c)
+                            }
+                            None => domain.contains(c),
+                        };
+                        if !keep {
+                            return;
+                        }
                         if row.is_some() {
                             current[order[2]] = c;
                             out.extend_from_slice(&current);

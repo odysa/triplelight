@@ -588,8 +588,8 @@ fn triangle_intersections_match_leapfrog_in_order_even_with_hubs_and_holes() {
     let mut triples = Vec::new();
     let mut expected = Vec::new();
     let n = LF_PAR_MIN as u64 / 4;
-    // Four seed edges per a, mixed orientations. The first a and b have
-    // >4096 neighbors, so their final intersections require ordinary seeks.
+    // Four seed edges per a, mixed orientations. Only one trailing relation
+    // is at least four times larger. Both sides include >4096-neighbor hubs.
     for i in 0..n {
         let a = 100_000 + i;
         if i % 17 != 1 { triples.push([a, 20, 1]); }
@@ -600,7 +600,7 @@ fn triangle_intersections_match_leapfrog_in_order_even_with_hubs_and_holes() {
             let b = 200_000 + i * 4 + j;
             triples.push([b, 10, a]);
             if j != 3 { triples.push([2, 21, b]); }
-            let degree = if i == 2 && j == 1 { 5000 } else if j == 2 { 0 } else { 8 };
+            let degree = if i == 2 && j == 1 { 5000 } else if j == 2 { 0 } else { 3 };
             for offset in 0..degree {
                 let c = 300_000 + i * 2 + j + offset;
                 triples.push([b, 12, c]);
@@ -614,6 +614,14 @@ fn triangle_intersections_match_leapfrog_in_order_even_with_hubs_and_holes() {
     }
     for c in 300_000..305_000 {
         if c % 7 != 0 { triples.push([c, 22, 3]); }
+    }
+    // An alternative unary label is numerous enough to qualify, but spans
+    // more IDs than a bounded bitmap can represent.
+    for i in 0..n { triples.push([100_000 + i, 23, 1]); }
+    triples.push([1 << 50, 23, 1]);
+    // A broad alternative label is checked only after intersection.
+    for c in 300_000..330_000 {
+        if c % 7 != 0 { triples.push([c, 24, 3]); }
     }
     let snap = CountingSnap::new(&triples);
     let p = |id| Slot::Const(Some(TermId(id)));
@@ -639,6 +647,20 @@ fn triangle_intersections_match_leapfrog_in_order_even_with_hubs_and_holes() {
     let duplicate_counts: Vec<_> = bgp.const_counts(&duplicate).collect();
     let (_, duplicate_plans) = lf_plan(&duplicate, &duplicate_counts, Some(order.clone()));
     assert!(bgp.triangle(&order, &duplicate_plans, &duplicate_counts, Some(&row)).is_none());
+
+    let mut late = pats;
+    late[5] = [c, p(24), p(3)];
+    let late_counts: Vec<_> = bgp.const_counts(&late).collect();
+    let (_, late_plans) = lf_plan(&late, &late_counts, Some(order.clone()));
+    let (late_out, _) = bgp.triangle(&order, &late_plans, &late_counts, Some(&row)).unwrap();
+    assert_eq!(late_out, ordinary.leapfrog(&late, &row, Some(order.clone())));
+    assert_eq!(bgp.count_leapfrog(&late, Some(order.clone())), (late_out.len() / row.len()) as u64);
+
+    let mut sparse = pats;
+    sparse[3] = [a, p(23), p(1)];
+    let sparse_counts: Vec<_> = bgp.const_counts(&sparse).collect();
+    let (_, sparse_plans) = lf_plan(&sparse, &sparse_counts, Some(order.clone()));
+    assert!(bgp.triangle(&order, &sparse_plans, &sparse_counts, Some(&row)).is_none());
 
     let interrupt = crate::Interrupt::new();
     interrupt.cancel();
