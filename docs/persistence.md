@@ -74,17 +74,20 @@ before it, and the manifest holds that same checksum.
 written by a pre-release `rdf-12` build (main e51312ec, before #168) has no `triple_terms` table and is refused with
 "RDFSNAP7 base without a triple-term table: rebuild it".
 
-- **Triple orders** are the files `spo`, `sop`, `pso`, `pos`, `osp`, `ops` (format `RDFIDX04`; `RDFIDX03` and
-  `RDFIDX02` are still read). Each holds the triples sorted by its key, in blocks of 256 rows. A block is compressed
-  (the first column is delta-coded, the others are stored relative to the block minimum, and each column is bit-packed
-  to its widest value) and has its own SHA-256. In `RDFIDX04`, a column other than the first may be stored with each
-  ID's 4-bit kind tag rotated to the low bits, flagged by the top bit of its width byte. The encoder does this when it
-  is narrower, as for an SPO object column that mixes IRIs, literals and inline numbers; `RDFIDX03` readers refuse such
-  a file by its magic. The block directory, holding each block's last key, SHA-256 and byte length, is read
-  at open.
-- **Quad orders** (`RDFSNAP5`/`6`) are the files `gspo` … `gops` (format `RDFQIX02`; `RDFQIX01` is still read): the same layout with four IDs
-  per row, graph first. The **catalog** `graphs` (`RDFGRA01`) lists every named graph's ID and triple count, empty
-  graphs included.
+- **Triple orders** are the files `spo`, `sop`, `pso`, `pos`, `osp`, `ops`. The writer uses `RDFIDX05`.
+  Readers also accept `RDFIDX02`, `RDFIDX03` and `RDFIDX04`. A block holds up to 256 sorted triples.
+  The first column is delta-coded and the others are stored relative to their block minima. Each column
+  is bit-packed to its widest value. Since `RDFIDX04`, rotating the four kind bits to the low end of each ID
+  is an option for non-leading columns. The high bit of the width byte records this choice.
+- **Quad orders** (`RDFSNAP5` and later with named graphs) are the files `gspo` … `gops`, with the graph ID
+  first. The writer uses `RDFQIX03`. Readers also accept `RDFQIX01` and `RDFQIX02`. The **catalog**
+  `graphs` (`RDFGRA01`) lists every named graph's ID and triple count, empty graphs included.
+- **Block integrity and upgrades.** The directory stores each block's last key, byte length and checksum.
+  New triple and quad indexes use four-byte CRC-32C on the stored block bytes for accidental corruption
+  detection. Older indexes retain their 32-byte SHA-256 block checksums. The SHA-256 identity over the header
+  and directory is unchanged in scope. CRC-32C provides weaker collision resistance, and stores require
+  trusted storage. Older binaries cannot read newly built or compacted indexes. Keep a compatible backup
+  before upgrading if rollback is required.
 - **The unified dictionary** (`RDFDID04`; `RDFDID03` and `RDFDID02` are still read) is one front-coded file in ID
   order. Each entry is framed with varints (the ID as a delta from the previous entry's, then the prefix and suffix
   lengths; `RDFDID02` used a fixed 16 bytes). In `RDFDID04` each block starts with a codec byte: 0 for a raw block, 1

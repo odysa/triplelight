@@ -193,6 +193,80 @@ fn unpack_column<const N: usize, const DELTA: bool, const CHECKED: bool>(
 }
 
 /// Decodes one block directly into `out`, reusing its allocation.
+const CRC32C_POLY: u32 = 0x82f6_3b78;
+const CRC32C_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut c = i as u32;
+        let mut j = 0;
+        while j < 8 {
+            c = if c & 1 != 0 { (c >> 1) ^ CRC32C_POLY } else { c >> 1 };
+            j += 1;
+        }
+        table[i] = c;
+        i += 1;
+    }
+    table
+};
+
+/// Castagnoli CRC-32C (RFC 3720) with runtime-detected hardware acceleration and table-lookup fallback.
+/// Used for per-block accidental-corruption detection in `RDFIDX05` / `RDFQIX03`.
+pub(super) fn crc32c(bytes: &[u8]) -> u32 {
+    #[cfg(target_arch = "aarch64")]
+    if std::arch::is_aarch64_feature_detected!("crc") {
+        // SAFETY: guarded by runtime feature detection for ARMv8 CRC instructions.
+        return unsafe { crc32c_aarch64(bytes) };
+    }
+    #[cfg(target_arch = "x86_64")]
+    if std::arch::is_x86_feature_detected!("sse4.2") {
+        // SAFETY: guarded by runtime feature detection for SSE4.2 CRC32C instructions.
+        return unsafe { crc32c_x86_64(bytes) };
+    }
+    crc32c_soft(bytes)
+}
+
+fn crc32c_soft(bytes: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &b in bytes {
+        crc = CRC32C_TABLE[((crc ^ u32::from(b)) & 0xff) as usize] ^ (crc >> 8);
+    }
+    !crc
+}
+
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "crc")]
+unsafe fn crc32c_aarch64(mut bytes: &[u8]) -> u32 {
+    use std::arch::aarch64::{__crc32cb, __crc32cd};
+    let mut crc = !0u32;
+    while bytes.len() >= 8 {
+        let word = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+        crc = __crc32cd(crc, word);
+        bytes = &bytes[8..];
+    }
+    for &b in bytes {
+        crc = __crc32cb(crc, b);
+    }
+    !crc
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "sse4.2")]
+unsafe fn crc32c_x86_64(mut bytes: &[u8]) -> u32 {
+    use std::arch::x86_64::{_mm_crc32_u8, _mm_crc32_u64};
+    let mut crc = u64::from(!0u32);
+    while bytes.len() >= 8 {
+        let word = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+        crc = _mm_crc32_u64(crc, word);
+        bytes = &bytes[8..];
+    }
+    let mut crc32 = crc as u32;
+    for &b in bytes {
+        crc32 = _mm_crc32_u8(crc32, b);
+    }
+    !crc32
+}
+
 /// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.
 pub(super) fn decode_into<const N: usize>(
     data: &[u8],
@@ -493,5 +567,21 @@ mod tests {
         raw.push(0b1000_0000); // top unused bit set
         assert!(decode_into(&raw, 1, true, &mut out).is_err());
         assert!(out.is_empty());
+    }
+    #[test]
+    fn crc32c_matches_rfc3720_and_software_fallback() {
+        assert_eq!(crc32c(b""), 0x0000_0000);
+        assert_eq!(crc32c(b"123456789"), 0xe306_9283);
+        assert_eq!(crc32c_soft(b"123456789"), 0xe306_9283);
+        let zeros = [0u8; 32];
+        assert_eq!(crc32c(&zeros), 0x8a91_36aa);
+        let ones = [0xffu8; 32];
+        assert_eq!(crc32c(&ones), 0x62a8_ab43);
+        let ascending: Vec<u8> = (0..32u8).collect();
+        assert_eq!(crc32c(&ascending), 0x46dd_794e);
+        let data: Vec<u8> = (0..1000usize).map(|i| ((i * 73 + 19) & 0xff) as u8).collect();
+        for len in 0..=data.len() {
+            assert_eq!(crc32c(&data[..len]), crc32c_soft(&data[..len]), "len={len}");
+        }
     }
 }

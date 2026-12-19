@@ -410,8 +410,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         right_flat: &[TermId],
         w: usize,
     ) -> Option<Vec<Row>> {
-        let mut by_k: IdMap<u64> = IdMap::default();
+        let row_est = if self.budget.is_some() { 0 } else { (right_flat.len() / w).min(1 << 16) };
+        let mut by_k: IdMap<u64> = IdMap::with_capacity_and_hasher(row_est, Default::default());
         let mut expr_memo: IdMap<bool> = IdMap::default();
+        let mut last_expr: (TermId, bool) = (UNBOUND, false);
         let mut expr_row = match plan.arg {
             AggArg::Expr { .. } => self.empty_row(),
             _ => Vec::new(),
@@ -432,14 +434,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 AggArg::Var(col) => row[col] != UNBOUND,
                 AggArg::Expr { col, expr } => {
                     let v_id = row[col];
-                    if let Some(&v) = expr_memo.get(&v_id) {
-                        v
+                    if last_expr.0 == v_id {
+                        last_expr.1
                     } else {
-                        expr_row[col] = v_id;
-                        let v = self.value(expr, &expr_row).is_some();
-                        if expr_memo.len() < MEMO_CAP {
-                            expr_memo.insert(v_id, v);
-                        }
+                        let v = if let Some(&v) = expr_memo.get(&v_id) {
+                            v
+                        } else {
+                            expr_row[col] = v_id;
+                            let v = self.value(expr, &expr_row).is_some();
+                            if expr_memo.len() < MEMO_CAP {
+                                expr_memo.insert(v_id, v);
+                            }
+                            v
+                        };
+                        last_expr = (v_id, v);
                         v
                     }
                 }
@@ -526,8 +534,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         right_flat: &[TermId],
         w: usize,
     ) -> Option<Vec<Row>> {
-        let mut by_k: IdMap<KSum> = IdMap::default();
+        let row_est = if self.budget.is_some() { 0 } else { (right_flat.len() / w).min(1 << 16) };
+        let mut by_k: IdMap<KSum> = IdMap::with_capacity_and_hasher(row_est, Default::default());
         let mut num_memo: IdMap<Option<Num>> = IdMap::default();
+        let mut last_num: (TermId, Option<Num>) = (UNBOUND, None);
         let mut expr_row = match plan.arg {
             AggArg::Expr { .. } => self.empty_row(),
             _ => Vec::new(),
@@ -548,36 +558,48 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     let v_id = row[col];
                     if v_id == UNBOUND {
                         None
-                    } else if let Some(&v) = num_memo.get(&v_id) {
-                        v
+                    } else if last_num.0 == v_id {
+                        last_num.1
                     } else {
-                        let mut v = None;
-                        if v_id.0 >> 60 == 0xe {
-                            let borrow = self.scratch.borrow();
-                            v = expr::term_num(&borrow.1[(v_id.0 & !(0xf << 60)) as usize]);
+                        let v = if let Some(&v) = num_memo.get(&v_id) {
+                            v
                         } else {
-                            self.snap
-                                .with_term(v_id, &mut |t| {
-                                    v = expr::term_ref_num(t);
-                                })
-                                .unwrap_or_else(|e| storage_failure(e));
-                        }
-                        if num_memo.len() < MEMO_CAP {
-                            num_memo.insert(v_id, v);
-                        }
+                            let mut v = None;
+                            if v_id.0 >> 60 == 0xe {
+                                let borrow = self.scratch.borrow();
+                                v = expr::term_num(&borrow.1[(v_id.0 & !(0xf << 60)) as usize]);
+                            } else {
+                                self.snap
+                                    .with_term(v_id, &mut |t| {
+                                        v = expr::term_ref_num(t);
+                                    })
+                                    .unwrap_or_else(|e| storage_failure(e));
+                            }
+                            if num_memo.len() < MEMO_CAP {
+                                num_memo.insert(v_id, v);
+                            }
+                            v
+                        };
+                        last_num = (v_id, v);
                         v
                     }
                 }
                 AggArg::Expr { col, expr } => {
                     let v_id = row[col];
-                    if let Some(&v) = num_memo.get(&v_id) {
-                        v
+                    if last_num.0 == v_id {
+                        last_num.1
                     } else {
-                        expr_row[col] = v_id;
-                        let v = self.value(expr, &expr_row).as_ref().and_then(expr::term_num);
-                        if num_memo.len() < MEMO_CAP {
-                            num_memo.insert(v_id, v);
-                        }
+                        let v = if let Some(&v) = num_memo.get(&v_id) {
+                            v
+                        } else {
+                            expr_row[col] = v_id;
+                            let v = self.value(expr, &expr_row).as_ref().and_then(expr::term_num);
+                            if num_memo.len() < MEMO_CAP {
+                                num_memo.insert(v_id, v);
+                            }
+                            v
+                        };
+                        last_num = (v_id, v);
                         v
                     }
                 }
@@ -646,8 +668,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         if matched.is_empty() {
                             return Some((g_id, finalize(global)));
                         }
-                        matched.sort_unstable();
-                        matched.dedup();
+                        if matched.windows(2).any(|p| p[0] >= p[1]) {
+                            matched.sort_unstable();
+                            matched.dedup();
+                        }
                         if matched.len() == k_entries.len() {
                             return None;
                         }
@@ -671,7 +695,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         if matched.is_empty() {
                             return None;
                         }
-                        matched.sort_unstable();
+                        if matched.windows(2).any(|p| p[0] > p[1]) {
+                            matched.sort_unstable();
+                        }
                         let mut acc = Self::ksum_default();
                         for &k_id in matched.iter() {
                             Self::ksum_merge(&mut acc, by_k[&k_id]);

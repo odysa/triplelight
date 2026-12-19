@@ -71,7 +71,7 @@ All three `MANIFEST` SHA-256 digests and all seven canonical JSON answer hashes 
 
 ## 5-Engine Head-to-Head Comparison
 
-> **Host note:** TripleLight Wave 8 ran same-host alongside all four competitor engines on `triplelight-bench-2` (`n2-highmem-4`, captured `2026-12-19T21:48:38Z`). TripleLight Wave 9c (`bd46da06`) and Wave 10 (`73f736e4`) ran on `triplelight-bench-1` with the identical `n2-highmem-4` machine type (4 vCPUs / 2 physical cores, 31 GiB RAM, 50 GB `pd-ssd`). Competitor runs use default settings except QLever caching disabled (`-c 1MB -e 1MB -E 1MB -k 0`).
+> **Host note:** TripleLight Wave 8 ran same-host alongside all four competitor engines on `triplelight-bench-2` (`n2-highmem-4`, captured `2026-12-19T21:48:38Z`). TripleLight Wave 9c (`bd46da06`) and Wave 10 (`73f736e4`) ran on `triplelight-bench-1` with the identical `n2-highmem-4` machine type (4 vCPUs / 2 physical cores, 31 GiB RAM, 50 GB `pd-ssd`). QLever used `-c 1MB -e 1MB -E 1MB -k 0`. These flags allowed cached results. See the [explicit cache-clear experiment](perf-vldb-wave11.md#correction-to-the-earlier-competitor-comparison) before interpreting the historical numbers.
 
 ### Load Time & On-Disk Store Size
 
@@ -97,11 +97,7 @@ All three `MANIFEST` SHA-256 digests and all seven canonical JSON answer hashes 
 - ² Row count matches (`10` rows); QLever (`524.8540540541`) and Virtuoso (`524.854054054054054`) return `xsd:decimal` vs TripleLight/Fuseki/Oxigraph `xsd:float` (`524.85406`).
 - ³ Virtuoso truncated `lubm_q9_triangle_wcoj` and `lubm_q14_large_scan` at its default `1,048,576`-row limit (expected `1,200,000` rows).
 
-Highlights for TripleLight Wave 10 vs competitors:
-- **vs QLever `173d20c`**: **`12.82×`** faster on `lubm_q9`, **`8.40×`** faster on `lubm_q14`, **`8.07×`** faster on `watdiv_c3`, and **`3.04×`** faster on `bi_q3`. QLever remains faster on the 3 small top-10 queries (`bi_q1`: `8.00` vs `35.72 ms`, `bi_q4`: `4.55` vs `11.58 ms`, `lubm_agg`: `2.93` vs `33.24 ms` — gap narrowed from `43.4×` in W8 to `11.3×` in W10).
-- **vs Virtuoso `7.2.18-dev`**: **`7.69×–1,918×`** faster across all 7 queries (even with Virtuoso truncating `lubm_q9` and `lubm_q14`).
-- **vs Apache Jena TDB2/Fuseki `6.4.0`**: **`47.6×–318×`** faster across all 7 queries.
-- **vs Oxigraph `0.5.14`**: **`49.0×–2,041×`** faster across all 6 completing queries; Oxigraph timed out (`>120 s`) on `bi_q3_shared_ranges`.
+These historical measurements include different hosts, cache reuse, different numeric answers and truncated responses. Exclude mismatched and incomplete results from speedup claims. See [Wave 11](perf-vldb-wave11.md) for the corrected small-query comparison.
 
 ## Cumulative Speedup vs Original Baseline (`main e5f0b33a`)
 

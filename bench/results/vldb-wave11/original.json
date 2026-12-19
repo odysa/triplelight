@@ -1,0 +1,664 @@
+{
+  "meta": {
+    "commits": {
+      "baseline": "f1d09887",
+      "opt": "9bd47933"
+    },
+    "uname": "Linux <host> 7.0.0-1021-gcp #23~24.04.1-Ubuntu SMP PREEMPT Wed Dec  2 17:45:10 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux",
+    "uptime": "23:29:19 up  1:28,  1 user,  load average: 3.62, 2.84, 1.85",
+    "timestamp_utc": "2026-12-19T23:29:19Z",
+    "methodology": "interleaved same-boot A/B; build-disk --build-external; verify (3 interleaved runs each on native store format); stats (3 interleaved runs each); HTTP warm queries (2 warmup + 5 timed drains, median); v4 backward compat (opt binary on baseline .v4 store)"
+  },
+  "suites": {
+    "bsbm": {
+      "build": {
+        "baseline": {
+          "sec": 10.848,
+          "manifest": "25ca96cd8247a970",
+          "size": {
+            "total_bytes": 126972613,
+            "total_mb": 126.973,
+            "total_mib": 121.091,
+            "index_bytes": 113261874,
+            "index_mb": 113.262,
+            "files": {
+              "MANIFEST": 170,
+              "dictionary.unified": 13710569,
+              "osp": 24790322,
+              "pos": 24885424,
+              "pso": 26216597,
+              "spo": 37369531
+            }
+          }
+        },
+        "opt": {
+          "sec": 10.426,
+          "manifest": "3b6797fe4c66b901",
+          "size": {
+            "total_bytes": 122944421,
+            "total_mb": 122.944,
+            "total_mib": 117.249,
+            "index_bytes": 109233682,
+            "index_mb": 109.234,
+            "files": {
+              "MANIFEST": 170,
+              "dictionary.unified": 13710569,
+              "osp": 23783274,
+              "pos": 23878376,
+              "pso": 25209549,
+              "spo": 36362483
+            }
+          }
+        },
+        "speedup": 1.04
+      },
+      "size_delta": {
+        "total_delta_bytes": -4028192,
+        "total_delta_mb": -4.028,
+        "total_delta_pct": -3.172,
+        "index_delta_bytes": -4028192,
+        "index_delta_mb": -4.028,
+        "index_delta_pct": -3.557,
+        "per_file_delta_bytes": {
+          "MANIFEST": 0,
+          "dictionary.unified": 0,
+          "osp": -1007048,
+          "pos": -1007048,
+          "pso": -1007048,
+          "spo": -1007048
+        }
+      },
+      "magics": {
+        "baseline": {
+          "spo": "RDFIDX04",
+          "pos": "RDFIDX04",
+          "pso": "RDFIDX04",
+          "osp": "RDFIDX04"
+        },
+        "opt": {
+          "spo": "RDFIDX05",
+          "pos": "RDFIDX05",
+          "pso": "RDFIDX05",
+          "osp": "RDFIDX05"
+        }
+      },
+      "verify": {
+        "baseline_median_s": 4.842,
+        "baseline_runs_s": [
+          4.842,
+          4.724,
+          4.842
+        ],
+        "opt_median_s": 4.646,
+        "opt_runs_s": [
+          4.544,
+          4.646,
+          4.647
+        ],
+        "speedup": 1.04
+      },
+      "stats": {
+        "baseline": {
+          "median_stats_s": 1.07,
+          "median_wall_s": 1.127,
+          "runs": [
+            {
+              "stats_s": 1.06,
+              "wall_s": 1.119,
+              "line": "statistics ready after 1.06s"
+            },
+            {
+              "stats_s": 1.07,
+              "wall_s": 1.127,
+              "line": "statistics ready after 1.07s"
+            },
+            {
+              "stats_s": 1.07,
+              "wall_s": 1.127,
+              "line": "statistics ready after 1.07s"
+            }
+          ]
+        },
+        "opt": {
+          "median_stats_s": 0.9,
+          "median_wall_s": 0.933,
+          "runs": [
+            {
+              "stats_s": 0.9,
+              "wall_s": 0.933,
+              "line": "statistics ready after 0.90s"
+            },
+            {
+              "stats_s": 0.9,
+              "wall_s": 0.939,
+              "line": "statistics ready after 0.90s"
+            },
+            {
+              "stats_s": 0.9,
+              "wall_s": 0.933,
+              "line": "statistics ready after 0.90s"
+            }
+          ]
+        },
+        "speedup": 1.19,
+        "wall_speedup": 1.21
+      },
+      "queries": {
+        "bi_q1_factorized_tree": {
+          "baseline_ms": 36.51,
+          "baseline_all_ms": [
+            35.74,
+            35.9,
+            36.51,
+            38.07,
+            41.57
+          ],
+          "opt_ms": 37.42,
+          "opt_all_ms": [
+            36.14,
+            37.22,
+            37.42,
+            37.57,
+            39.78
+          ],
+          "speedup": 0.98,
+          "ans": "10:8352a627bd96a0f7",
+          "ans_sha256": "10:8352a627bd96a0f7066a28b7230a7cef50e7f478f523692ce08bfc7aaea9f951",
+          "match": true,
+          "baseline_bytes": 1790,
+          "opt_bytes": 1790,
+          "bytes": 1790
+        },
+        "bi_q3_shared_ranges": {
+          "baseline_ms": 166.9,
+          "baseline_all_ms": [
+            157.9,
+            157.93,
+            166.9,
+            167.14,
+            167.21
+          ],
+          "opt_ms": 162.67,
+          "opt_all_ms": [
+            160.04,
+            160.53,
+            162.67,
+            166.64,
+            167.94
+          ],
+          "speedup": 1.03,
+          "ans": "10:e75a18b109875073",
+          "ans_sha256": "10:e75a18b109875073daeac6b6edc0cc8012943ace1e76339cd6d52729d81215c1",
+          "match": true,
+          "baseline_bytes": 1651,
+          "opt_bytes": 1651,
+          "bytes": 1651
+        },
+        "bi_q4_expr_not_exists": {
+          "baseline_ms": 11.71,
+          "baseline_all_ms": [
+            11.39,
+            11.55,
+            11.71,
+            11.77,
+            11.85
+          ],
+          "opt_ms": 11.41,
+          "opt_all_ms": [
+            11.09,
+            11.36,
+            11.41,
+            11.62,
+            11.76
+          ],
+          "speedup": 1.03,
+          "ans": "10:34014343b29c04e3",
+          "ans_sha256": "10:34014343b29c04e3699122772aa29eea7cb94be38e464dd423cadcc0238c2e88",
+          "match": true,
+          "baseline_bytes": 1709,
+          "opt_bytes": 1709,
+          "bytes": 1709
+        }
+      },
+      "compat_v4": {
+        "verify_exit_code": 0,
+        "verify_s": 4.91,
+        "queries": {
+          "bi_q1_factorized_tree": {
+            "ans": "10:8352a627bd96a0f7",
+            "ans_sha256": "10:8352a627bd96a0f7066a28b7230a7cef50e7f478f523692ce08bfc7aaea9f951",
+            "match": true,
+            "query_ms": 37.56,
+            "bytes": 1790
+          },
+          "bi_q3_shared_ranges": {
+            "ans": "10:e75a18b109875073",
+            "ans_sha256": "10:e75a18b109875073daeac6b6edc0cc8012943ace1e76339cd6d52729d81215c1",
+            "match": true,
+            "query_ms": 158.05,
+            "bytes": 1651
+          },
+          "bi_q4_expr_not_exists": {
+            "ans": "10:34014343b29c04e3",
+            "ans_sha256": "10:34014343b29c04e3699122772aa29eea7cb94be38e464dd423cadcc0238c2e88",
+            "match": true,
+            "query_ms": 12.6,
+            "bytes": 1709
+          }
+        }
+      }
+    },
+    "lubm": {
+      "build": {
+        "baseline": {
+          "sec": 15.019,
+          "manifest": "ab93a4404e5e7b49",
+          "size": {
+            "total_bytes": 147275716,
+            "total_mb": 147.276,
+            "total_mib": 140.453,
+            "index_bytes": 132690092,
+            "index_mb": 132.69,
+            "files": {
+              "MANIFEST": 170,
+              "dictionary.unified": 14585454,
+              "osp": 22449731,
+              "pos": 25080771,
+              "pso": 23575267,
+              "spo": 61584323
+            }
+          }
+        },
+        "opt": {
+          "sec": 14.818,
+          "manifest": "b9cba774ebd2ef8a",
+          "size": {
+            "total_bytes": 143023188,
+            "total_mb": 143.023,
+            "total_mib": 136.398,
+            "index_bytes": 128437564,
+            "index_mb": 128.438,
+            "files": {
+              "MANIFEST": 170,
+              "dictionary.unified": 14585454,
+              "osp": 21386599,
+              "pos": 24017639,
+              "pso": 22512135,
+              "spo": 60521191
+            }
+          }
+        },
+        "speedup": 1.014
+      },
+      "size_delta": {
+        "total_delta_bytes": -4252528,
+        "total_delta_mb": -4.253,
+        "total_delta_pct": -2.887,
+        "index_delta_bytes": -4252528,
+        "index_delta_mb": -4.253,
+        "index_delta_pct": -3.205,
+        "per_file_delta_bytes": {
+          "MANIFEST": 0,
+          "dictionary.unified": 0,
+          "osp": -1063132,
+          "pos": -1063132,
+          "pso": -1063132,
+          "spo": -1063132
+        }
+      },
+      "magics": {
+        "baseline": {
+          "spo": "RDFIDX04",
+          "pos": "RDFIDX04",
+          "pso": "RDFIDX04",
+          "osp": "RDFIDX04"
+        },
+        "opt": {
+          "spo": "RDFIDX05",
+          "pos": "RDFIDX05",
+          "pso": "RDFIDX05",
+          "osp": "RDFIDX05"
+        }
+      },
+      "verify": {
+        "baseline_median_s": 4.399,
+        "baseline_runs_s": [
+          4.526,
+          4.399,
+          4.374
+        ],
+        "opt_median_s": 3.914,
+        "opt_runs_s": [
+          3.914,
+          4.047,
+          3.903
+        ],
+        "speedup": 1.12
+      },
+      "stats": {
+        "baseline": {
+          "median_stats_s": 1.12,
+          "median_wall_s": 1.185,
+          "runs": [
+            {
+              "stats_s": 1.12,
+              "wall_s": 1.185,
+              "line": "statistics ready after 1.12s"
+            },
+            {
+              "stats_s": 1.12,
+              "wall_s": 1.182,
+              "line": "statistics ready after 1.12s"
+            },
+            {
+              "stats_s": 1.13,
+              "wall_s": 1.19,
+              "line": "statistics ready after 1.13s"
+            }
+          ]
+        },
+        "opt": {
+          "median_stats_s": 0.85,
+          "median_wall_s": 0.891,
+          "runs": [
+            {
+              "stats_s": 0.85,
+              "wall_s": 0.892,
+              "line": "statistics ready after 0.85s"
+            },
+            {
+              "stats_s": 0.85,
+              "wall_s": 0.891,
+              "line": "statistics ready after 0.85s"
+            },
+            {
+              "stats_s": 0.85,
+              "wall_s": 0.89,
+              "line": "statistics ready after 0.85s"
+            }
+          ]
+        },
+        "speedup": 1.32,
+        "wall_speedup": 1.33
+      },
+      "queries": {
+        "lubm_q9_triangle_wcoj": {
+          "baseline_ms": 869.79,
+          "baseline_all_ms": [
+            830.6,
+            853.97,
+            869.79,
+            882.9,
+            889.38
+          ],
+          "opt_ms": 892.15,
+          "opt_all_ms": [
+            861.21,
+            867.23,
+            892.15,
+            900.26,
+            908.78
+          ],
+          "speedup": 0.97,
+          "ans": "1200000:a07970fff52e34c6",
+          "ans_sha256": "1200000:a07970fff52e34c64030044a3ec6947f9d5bee011b24c6c2000b665660b42ace",
+          "match": true,
+          "baseline_bytes": 298295696,
+          "opt_bytes": 298295696,
+          "bytes": 298295696
+        },
+        "lubm_q14_large_scan": {
+          "baseline_ms": 249.78,
+          "baseline_all_ms": [
+            235.47,
+            248.47,
+            249.78,
+            266.64,
+            268.31
+          ],
+          "opt_ms": 237.42,
+          "opt_all_ms": [
+            235.5,
+            235.85,
+            237.42,
+            244.48,
+            257.02
+          ],
+          "speedup": 1.05,
+          "ans": "1200000:f15b2d0a06e41251",
+          "ans_sha256": "1200000:f15b2d0a06e4125150aae9ca7e932b0dfeeef0f71e769ae354a744270b9922d1",
+          "match": true,
+          "baseline_bytes": 102568938,
+          "opt_bytes": 102568938,
+          "bytes": 102568938
+        },
+        "lubm_agg_dept_score": {
+          "baseline_ms": 33.74,
+          "baseline_all_ms": [
+            33.54,
+            33.68,
+            33.74,
+            33.94,
+            34.18
+          ],
+          "opt_ms": 27.19,
+          "opt_all_ms": [
+            26.76,
+            26.78,
+            27.19,
+            27.33,
+            27.58
+          ],
+          "speedup": 1.24,
+          "ans": "10:69314764ccb5d8f7",
+          "ans_sha256": "10:69314764ccb5d8f7bae0146d53f709f67d2150375a0f3e53dbaa2c7a27178d47",
+          "match": true,
+          "baseline_bytes": 2679,
+          "opt_bytes": 2679,
+          "bytes": 2679
+        }
+      },
+      "compat_v4": {
+        "verify_exit_code": 0,
+        "verify_s": 4.354,
+        "queries": {
+          "lubm_q9_triangle_wcoj": {
+            "ans": "1200000:a07970fff52e34c6",
+            "ans_sha256": "1200000:a07970fff52e34c64030044a3ec6947f9d5bee011b24c6c2000b665660b42ace",
+            "match": true,
+            "query_ms": 903.28,
+            "bytes": 298295696
+          },
+          "lubm_q14_large_scan": {
+            "ans": "1200000:f15b2d0a06e41251",
+            "ans_sha256": "1200000:f15b2d0a06e4125150aae9ca7e932b0dfeeef0f71e769ae354a744270b9922d1",
+            "match": true,
+            "query_ms": 237.16,
+            "bytes": 102568938
+          },
+          "lubm_agg_dept_score": {
+            "ans": "10:69314764ccb5d8f7",
+            "ans_sha256": "10:69314764ccb5d8f7bae0146d53f709f67d2150375a0f3e53dbaa2c7a27178d47",
+            "match": true,
+            "query_ms": 27.49,
+            "bytes": 2679
+          }
+        }
+      }
+    },
+    "watdiv": {
+      "build": {
+        "baseline": {
+          "sec": 6.552,
+          "manifest": "bacde39c202d739d",
+          "size": {
+            "total_bytes": 53633428,
+            "total_mb": 53.633,
+            "total_mib": 51.149,
+            "index_bytes": 49615822,
+            "index_mb": 49.616,
+            "files": {
+              "MANIFEST": 170,
+              "dictionary.unified": 4017436,
+              "osp": 9789403,
+              "pos": 11547918,
+              "pso": 11195535,
+              "spo": 17082966
+            }
+          }
+        },
+        "opt": {
+          "sec": 6.487,
+          "manifest": "68fb309fa99214f9",
+          "size": {
+            "total_bytes": 51755748,
+            "total_mb": 51.756,
+            "total_mib": 49.358,
+            "index_bytes": 47738142,
+            "index_mb": 47.738,
+            "files": {
+              "MANIFEST": 170,
+              "dictionary.unified": 4017436,
+              "osp": 9319983,
+              "pos": 11078498,
+              "pso": 10726115,
+              "spo": 16613546
+            }
+          }
+        },
+        "speedup": 1.01
+      },
+      "size_delta": {
+        "total_delta_bytes": -1877680,
+        "total_delta_mb": -1.878,
+        "total_delta_pct": -3.501,
+        "index_delta_bytes": -1877680,
+        "index_delta_mb": -1.878,
+        "index_delta_pct": -3.784,
+        "per_file_delta_bytes": {
+          "MANIFEST": 0,
+          "dictionary.unified": 0,
+          "osp": -469420,
+          "pos": -469420,
+          "pso": -469420,
+          "spo": -469420
+        }
+      },
+      "magics": {
+        "baseline": {
+          "spo": "RDFIDX04",
+          "pos": "RDFIDX04",
+          "pso": "RDFIDX04",
+          "osp": "RDFIDX04"
+        },
+        "opt": {
+          "spo": "RDFIDX05",
+          "pos": "RDFIDX05",
+          "pso": "RDFIDX05",
+          "osp": "RDFIDX05"
+        }
+      },
+      "verify": {
+        "baseline_median_s": 1.954,
+        "baseline_runs_s": [
+          1.977,
+          1.954,
+          1.949
+        ],
+        "opt_median_s": 1.847,
+        "opt_runs_s": [
+          1.847,
+          1.856,
+          1.827
+        ],
+        "speedup": 1.06
+      },
+      "stats": {
+        "baseline": {
+          "median_stats_s": 0.48,
+          "median_wall_s": 0.514,
+          "runs": [
+            {
+              "stats_s": 0.49,
+              "wall_s": 0.517,
+              "line": "statistics ready after 0.49s"
+            },
+            {
+              "stats_s": 0.48,
+              "wall_s": 0.514,
+              "line": "statistics ready after 0.48s"
+            },
+            {
+              "stats_s": 0.48,
+              "wall_s": 0.513,
+              "line": "statistics ready after 0.48s"
+            }
+          ]
+        },
+        "opt": {
+          "median_stats_s": 0.41,
+          "median_wall_s": 0.428,
+          "runs": [
+            {
+              "stats_s": 0.41,
+              "wall_s": 0.43,
+              "line": "statistics ready after 0.41s"
+            },
+            {
+              "stats_s": 0.41,
+              "wall_s": 0.428,
+              "line": "statistics ready after 0.41s"
+            },
+            {
+              "stats_s": 0.41,
+              "wall_s": 0.427,
+              "line": "statistics ready after 0.41s"
+            }
+          ]
+        },
+        "speedup": 1.17,
+        "wall_speedup": 1.2
+      },
+      "queries": {
+        "watdiv_c3_star_center": {
+          "baseline_ms": 208.84,
+          "baseline_all_ms": [
+            200.83,
+            207.13,
+            208.84,
+            216.94,
+            233.49
+          ],
+          "opt_ms": 221.12,
+          "opt_all_ms": [
+            203.03,
+            214.54,
+            221.12,
+            229.16,
+            229.61
+          ],
+          "speedup": 0.94,
+          "ans": "833334:4e93c77e41754968",
+          "ans_sha256": "833334:4e93c77e417549686e55c756202c47a759fb6004d56cafb1f51f502afe7fc358",
+          "match": true,
+          "baseline_bytes": 65648245,
+          "opt_bytes": 65648245,
+          "bytes": 65648245
+        }
+      },
+      "compat_v4": {
+        "verify_exit_code": 0,
+        "verify_s": 1.968,
+        "queries": {
+          "watdiv_c3_star_center": {
+            "ans": "833334:4e93c77e41754968",
+            "ans_sha256": "833334:4e93c77e417549686e55c756202c47a759fb6004d56cafb1f51f502afe7fc358",
+            "match": true,
+            "query_ms": 205.47,
+            "bytes": 65648245
+          }
+        }
+      }
+    }
+  }
+}

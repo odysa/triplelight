@@ -98,8 +98,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     ///
     /// Scans `PSO(p_key)` in subject-aligned windows and merge-joins each window in parallel against
     /// `PSO(p_val)` via `scan_from`, checking optional unary filters with sequential `POS` probes — zero
-    /// intermediate flat row buffer and zero hash join. Exact for `Num::Int`/`Num::Dec`; bails out cleanly (`None`)
-    /// if any `Num::Flt`/`Num::Dbl` value appears so the serial path preserves IEEE-754 rounding order.
+    /// intermediate flat row buffer and zero hash join. Only integers with a proven bound on intermediate
+    /// sums are reordered. Other numeric inputs return to serial evaluation.
     fn try_fused_star_group(
         &self,
         patterns: &[TriplePattern],
@@ -190,8 +190,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
 
         let snap = self.snap;
-        if snap.count(Perm::Pso, &[p_key]).unwrap_or_else(|e| storage_failure(e)) == 0
-            || snap.count(Perm::Pso, &[p_val]).unwrap_or_else(|e| storage_failure(e)) == 0
+        // At most one key edge per (subject, group) in an RDF set, so
+        // every value edge contributes at most once to any one group.
+        let max_group = snap.count(Perm::Pso, &[p_val]).unwrap_or_else(|e| storage_failure(e));
+        if max_group == 0 || snap.count(Perm::Pso, &[p_key]).unwrap_or_else(|e| storage_failure(e)) == 0
         {
             if let Some(tr) = tr {
                 tr.finish("fused-star-empty", 0);
@@ -214,9 +216,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let bail = AtomicBool::new(false);
         let n_threads = rayon::current_num_threads().max(1);
 
-        let mut all_partials: Vec<IdMap<Vec<(u64, Option<Num>)>>> = Vec::new();
-        let mut window: Vec<(TermId, TermId)> = Vec::with_capacity(FUSED_WINDOW_ROWS);
-        let mut carry: Vec<(TermId, TermId)> = Vec::new();
+        // When every SUM/AVG spec reads the same column (the common `COUNT + SUM/AVG` case like `lubm_agg_dept_score`),
+        // workers accumulate directly into inline `IdMap<(u64, i64)>` (no per-group `Vec`, no `Option` tag check, no
+        // per-row `match sp.kind`), promoting seamlessly to `Vec<(u64, Option<Num>)>` only on non-`i64` or overflow.
+        let mut single_num_col: Option<usize> = None;
+        let mut all_same_num_col = true;
+        for sp in specs {
+            if matches!(sp.kind, Kind::Sum | Kind::Avg) {
+                match single_num_col {
+                    None => single_num_col = Some(sp.col),
+                    Some(c) if c == sp.col => {}
+                    Some(_) => {
+                        all_same_num_col = false;
+                        break;
+                    }
+                }
+            }
+        }
+        let fast_num_col = all_same_num_col.then_some(single_num_col).flatten();
 
         let process_window = |buf: &[(TermId, TermId)]| -> Option<Vec<IdMap<Vec<(u64, Option<Num>)>>>> {
             if buf.is_empty() || bail.load(Ordering::Relaxed) {
@@ -255,32 +272,101 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     let slice = &buf[start..end];
                     let s_lo = slice[0].0;
                     let s_hi = slice[slice.len() - 1].0;
-                    let mut local: IdMap<Vec<(u64, Option<Num>)>> = IdMap::default();
+                    let mut fast_local: IdMap<(u64, i64)> = IdMap::default();
+                    let mut fallback: Option<IdMap<Vec<(u64, Option<Num>)>>> = None;
                     let mut nums: IdMap<Option<Num>> = IdMap::default();
+                    let mut last_num: (TermId, Option<Num>) = (UNBOUND, None);
                     let mut held = budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e)));
-                    let mut u_probes: Vec<_> = unaries.iter().map(|_| snap.probe(Perm::Pos)).collect();
+
+                    // Sequential `scan_from` merge cursors for optional unary filters on `s` (no per-row vtable seek).
+                    let mut u_scans: Vec<_> = unaries
+                        .iter()
+                        .map(|&(p_u, c_u)| {
+                            let mut it = snap.scan_from(Perm::Pos, &[p_u, c_u], s_lo);
+                            let batch = it.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
+                            (it, batch, 0usize)
+                        })
+                        .collect();
+
                     let mut val_scan = snap.scan_from(Perm::Pso, &[p_val], s_lo);
-                    let mut batch = crate::model::TripleBatch::default();
+                    let mut batch = val_scan.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
                     let mut at = 0usize;
-                    let mut next_val = || -> Option<(TermId, TermId)> {
-                        while at >= batch.len() {
-                            if bail.load(Ordering::Relaxed) {
+                    let mut extra_vals: Vec<TermId> = Vec::new();
+                    let mut i = 0usize;
+                    let decode_num = |num_id: TermId, nums: &mut IdMap<Option<Num>>, last: &mut (TermId, Option<Num>)| -> Option<Option<Num>> {
+                        if last.0 == num_id {
+                            return Some(last.1);
+                        }
+                        let v = if let Some(&cached) = nums.get(&num_id) {
+                            cached
+                        } else {
+                            let mut v = None;
+                            snap.with_term(num_id, &mut |t| { v = expr::term_ref_num(t); })
+                                .unwrap_or_else(|e| storage_failure(e));
+                            if !Self::safe_partial(v, max_group) {
+                                bail.store(true, Ordering::Relaxed);
                                 return None;
                             }
-                            batch = val_scan.next()?.unwrap_or_else(|e| storage_failure(e));
-                            at = 0;
-                        }
-                        let vs = batch.cols[1][at];
-                        if vs > s_hi {
-                            return None;
-                        }
-                        let vv = batch.cols[2][at];
-                        at += 1;
-                        Some((vs, vv))
+                            if nums.len() < super::super::MEMO_CAP {
+                                nums.insert(num_id, v);
+                            }
+                            v
+                        };
+                        *last = (num_id, v);
+                        Some(v)
                     };
-                    let mut pending = next_val();
-                    let mut vals: Vec<TermId> = Vec::new();
-                    let mut i = 0usize;
+
+                    let promote = |fast_local: &mut IdMap<(u64, i64)>, fallback: &mut Option<IdMap<Vec<(u64, Option<Num>)>>>| {
+                        if fallback.is_none() {
+                            let mut fb = IdMap::with_capacity_and_hasher(fast_local.len(), Default::default());
+                            for (k, (cnt, sm)) in fast_local.drain() {
+                                let states: Vec<(u64, Option<Num>)> = specs.iter().map(|sp| match sp.kind {
+                                    Kind::Sum | Kind::Avg => (cnt, Some(Num::Int(sm))),
+                                    _ => (cnt, None),
+                                }).collect();
+                                fb.insert(k, states);
+                            }
+                            *fallback = Some(fb);
+                        }
+                    };
+
+                    let push_general = |fb: &mut IdMap<Vec<(u64, Option<Num>)>>, k_id: TermId, v_id: TermId, s: TermId, nums: &mut IdMap<Option<Num>>, last: &mut (TermId, Option<Num>), held: &mut Option<crate::Reservation>| -> bool {
+                        let mut added = false;
+                        let states = fb.entry(k_id).or_insert_with(|| {
+                            added = true;
+                            specs.iter().map(|sp| match sp.kind {
+                                Kind::Sum | Kind::Avg => (0, Some(Num::Int(0))),
+                                _ => (0, None),
+                            }).collect()
+                        });
+                        for (st, sp) in states.iter_mut().zip(specs) {
+                            match sp.kind {
+                                Kind::CountAll { .. } | Kind::Count => st.0 += 1,
+                                Kind::Sum | Kind::Avg => {
+                                    st.0 += 1;
+                                    if let Some(a) = st.1 {
+                                        let num_id = if sp.col == val_col {
+                                            v_id
+                                        } else if sp.col == key_col {
+                                            k_id
+                                        } else {
+                                            s
+                                        };
+                                        let Some(x) = decode_num(num_id, nums, last) else {
+                                            return false;
+                                        };
+                                        st.1 = x.and_then(|x| expr::num_add(a, x));
+                                    }
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        if added && fb.len().is_multiple_of(4096) {
+                            Self::resize(held, fb.len() as u64 * group_bytes);
+                        }
+                        true
+                    };
+
                     while i < slice.len() {
                         if i.is_multiple_of(4096) {
                             if let Some(intr) = interrupt { intr.check(); }
@@ -294,11 +380,32 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         let keys_for_s = &slice[i..j];
                         i = j;
 
-                        // Check optional unary filters on `s` via sequential POS probes.
+                        // Check optional unary filters on `s` via sequential POS merges.
                         let mut ok = true;
-                        for (u_idx, &(p_u, c_u)) in unaries.iter().enumerate() {
-                            if u_probes[u_idx].seek(&[p_u, c_u], s).unwrap_or_else(|e| storage_failure(e)) != Some(s) {
-                                ok = false;
+                        for (u_it, u_batch, u_at) in &mut u_scans {
+                            loop {
+                                let Some(b) = u_batch.as_ref() else {
+                                    ok = false;
+                                    break;
+                                };
+                                if *u_at >= b.len() {
+                                    if let Some(intr) = interrupt { intr.check(); }
+                                    *u_batch = u_it.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
+                                    *u_at = 0;
+                                    continue;
+                                }
+                                let us = b.cols[2][*u_at];
+                                if us < s {
+                                    *u_at += 1;
+                                } else if us == s {
+                                    *u_at += 1;
+                                    break;
+                                } else {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                            if !ok {
                                 break;
                             }
                         }
@@ -306,70 +413,106 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             continue;
                         }
 
-                        // Advance value scan to subject `s` and collect matching values.
-                        while let Some((vs, _)) = pending && vs < s {
-                            pending = next_val();
-                        }
-                        vals.clear();
-                        while let Some((vs, vv)) = pending && vs == s {
-                            vals.push(vv);
-                            pending = next_val();
-                        }
-                        if vals.is_empty() {
-                            continue;
+                        // Advance `val_scan` directly over batch slices (no closure per row).
+                        let first_v = loop {
+                            let Some(b) = batch.as_ref() else { break None };
+                            if at >= b.len() {
+                                if bail.load(Ordering::Relaxed) { return None; }
+                                if let Some(intr) = interrupt { intr.check(); }
+                                batch = val_scan.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
+                                at = 0;
+                                continue;
+                            }
+                            let vs = b.cols[1][at];
+                            if vs < s {
+                                at += 1;
+                            } else if vs == s {
+                                let vv = b.cols[2][at];
+                                at += 1;
+                                break Some(vv);
+                            } else if vs > s_hi {
+                                batch = None;
+                                break None;
+                            } else {
+                                break None;
+                            }
+                        };
+                        let Some(v0) = first_v else { continue };
+
+                        // Collect any additional values for the same subject (rare; avoids `Vec` touch for 1-value subjects).
+                        extra_vals.clear();
+                        while let Some(b) = batch.as_ref() {
+                            if at >= b.len() {
+                                if let Some(intr) = interrupt { intr.check(); }
+                                batch = val_scan.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
+                                at = 0;
+                                continue;
+                            }
+                            let vs = b.cols[1][at];
+                            if vs == s {
+                                extra_vals.push(b.cols[2][at]);
+                                at += 1;
+                            } else {
+                                if vs > s_hi {
+                                    batch = None;
+                                }
+                                break;
+                            }
                         }
 
-                        for &(_, k_id) in keys_for_s {
-                            let mut added = false;
-                            let states = local.entry(k_id).or_insert_with(|| {
-                                added = true;
-                                specs.iter().map(|sp| match sp.kind {
-                                    Kind::Sum | Kind::Avg => (0, Some(Num::Int(0))),
-                                    _ => (0, None),
-                                }).collect()
-                            });
-                            for &v_id in &vals {
-                                for (st, sp) in states.iter_mut().zip(specs) {
-                                    match sp.kind {
-                                        Kind::CountAll { .. } | Kind::Count => st.0 += 1,
-                                        Kind::Sum | Kind::Avg => {
-                                            st.0 += 1;
-                                            if let Some(a) = st.1 {
-                                                let num_id = if sp.col == val_col {
-                                                    v_id
-                                                } else if sp.col == key_col {
-                                                    k_id
-                                                } else {
-                                                    s
-                                                };
-                                                let x = if let Some(&v) = nums.get(&num_id) {
-                                                    v
-                                                } else {
-                                                    let mut v = None;
-                                                    snap.with_term(num_id, &mut |t| { v = expr::term_ref_num(t); })
-                                                        .unwrap_or_else(|e| storage_failure(e));
-                                                    if matches!(v, Some(Num::Flt(_) | Num::Dbl(_))) {
-                                                        bail.store(true, Ordering::Relaxed);
-                                                        return None;
-                                                    }
-                                                    if nums.len() < super::super::MEMO_CAP {
-                                                        nums.insert(num_id, v);
-                                                    }
-                                                    v
-                                                };
-                                                st.1 = x.and_then(|x| expr::num_add(a, x));
+                        for (ki, &(_, k_id)) in keys_for_s.iter().enumerate() {
+                            if ki != 0 && ki.is_multiple_of(256) && let Some(intr) = interrupt { intr.check(); }
+                            for idx in 0..=extra_vals.len() {
+                                if idx != 0 && idx.is_multiple_of(4096) && let Some(intr) = interrupt { intr.check(); }
+                                let v_id = if idx == 0 { v0 } else { extra_vals[idx - 1] };
+                                if let Some(col) = fast_num_col && fallback.is_none() {
+                                    let num_id = if col == val_col {
+                                        v_id
+                                    } else if col == key_col {
+                                        k_id
+                                    } else {
+                                        s
+                                    };
+                                    let x = decode_num(num_id, &mut nums, &mut last_num)?;
+                                    if let Some(Num::Int(iv)) = x {
+                                        let mut added = false;
+                                        let entry = fast_local.entry(k_id).or_insert_with(|| {
+                                            added = true;
+                                            (0, 0)
+                                        });
+                                        if let Some(sum) = entry.1.checked_add(iv) {
+                                            entry.0 += 1;
+                                            entry.1 = sum;
+                                            if added && fast_local.len().is_multiple_of(4096) {
+                                                Self::resize(&mut held, fast_local.len() as u64 * group_bytes);
                                             }
+                                            continue;
                                         }
-                                        _ => unreachable!(),
                                     }
+                                    promote(&mut fast_local, &mut fallback);
+                                } else if fallback.is_none() {
+                                    promote(&mut fast_local, &mut fallback);
                                 }
-                            }
-                            if added && local.len().is_multiple_of(4096) {
-                                Self::resize(&mut held, local.len() as u64 * group_bytes);
+                                let fb = fallback.as_mut().unwrap();
+                                if !push_general(fb, k_id, v_id, s, &mut nums, &mut last_num, &mut held) {
+                                    return None;
+                                }
                             }
                         }
                     }
-                    Some(local)
+
+                    if let Some(fb) = fallback {
+                        return Some(fb);
+                    }
+                    let mut out = IdMap::with_capacity_and_hasher(fast_local.len(), Default::default());
+                    for (k, (cnt, sm)) in fast_local {
+                        let states: Vec<(u64, Option<Num>)> = specs.iter().map(|sp| match sp.kind {
+                            Kind::Sum | Kind::Avg => (cnt, Some(Num::Int(sm))),
+                            _ => (cnt, None),
+                        }).collect();
+                        out.insert(k, states);
+                    }
+                    Some(out)
                 })
                 .collect();
 
@@ -379,36 +522,63 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             Some(partials.into_iter().flatten().collect())
         };
 
-        for batch in snap.scan(Perm::Pso, &[p_key]) {
+        // Double-buffered window reading: overlap reading the next `PSO(p_key)` window with parallel processing
+        // of the current window via `rayon::join`.
+        let mut key_scan = snap.scan(Perm::Pso, &[p_key]);
+        let mut carry: Vec<(TermId, TermId)> = Vec::new();
+        let read_next_window = |scan: &mut Box<dyn Iterator<Item = Result<crate::model::TripleBatch, std::io::Error>> + '_>, carry: &mut Vec<(TermId, TermId)>| -> Vec<(TermId, TermId)> {
+            let mut buf = Vec::with_capacity(FUSED_WINDOW_ROWS);
+            buf.append(carry);
+            while buf.len() < FUSED_WINDOW_ROWS {
+                if bail.load(Ordering::Relaxed) {
+                    break;
+                }
+                self.check();
+                let Some(next_b) = scan.next() else { break };
+                let b = next_b.unwrap_or_else(|e| storage_failure(e));
+                for i in 0..b.len() {
+                    buf.push((b.cols[1][i], b.cols[2][i]));
+                }
+                if buf.len() >= FUSED_WINDOW_ROWS {
+                    let last_s = buf.last().unwrap().0;
+                    let mut split = buf.len();
+                    while split > 0 && buf[split - 1].0 == last_s {
+                        split -= 1;
+                    }
+                    if split == 0 {
+                        continue;
+                    }
+                    carry.extend_from_slice(&buf[split..]);
+                    buf.truncate(split);
+                    break;
+                }
+            }
+            buf
+        };
+
+        let mut all_partials: Vec<IdMap<Vec<(u64, Option<Num>)>>> = Vec::new();
+        let mut cur = read_next_window(&mut key_scan, &mut carry);
+        while !cur.is_empty() {
             self.check();
             if bail.load(Ordering::Relaxed) {
                 return None;
             }
-            let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            for i in 0..batch.len() {
-                window.push((batch.cols[1][i], batch.cols[2][i]));
-            }
-            if window.len() >= FUSED_WINDOW_ROWS {
-                let last_s = window.last().unwrap().0;
-                let mut split = window.len();
-                while split > 0 && window[split - 1].0 == last_s {
-                    split -= 1;
-                }
-                if split == 0 {
-                    // Single subject spans the whole window; keep accumulating until it ends.
-                    continue;
-                }
-                carry.clear();
-                carry.extend_from_slice(&window[split..]);
-                let part = process_window(&window[..split])?;
-                all_partials.extend(part);
-                window.clear();
-                window.append(&mut carry);
-            }
-        }
-        if !window.is_empty() {
-            let part = process_window(&window)?;
-            all_partials.extend(part);
+            let (part, next) = if n_threads >= 2 {
+                // Keep `key_scan` (`!Send`) on the calling thread while workers process `cur` in parallel.
+                let mut part = None;
+                let mut next = Vec::new();
+                rayon::in_place_scope(|s| {
+                    s.spawn(|_| {
+                        part = Some(process_window(&cur));
+                    });
+                    next = read_next_window(&mut key_scan, &mut carry);
+                });
+                (part.unwrap(), next)
+            } else {
+                (process_window(&cur), read_next_window(&mut key_scan, &mut carry))
+            };
+            all_partials.extend(part?);
+            cur = next;
         }
 
         let rows = self.merge_and_materialize_exact_num_groups(all_partials, key_col, specs);
@@ -543,6 +713,26 @@ mod tests {
             sorted_rows(query_with(&float_snap, q, &fast).unwrap()),
             sorted_rows(query_with(&float_snap, q, &general).unwrap()),
         );
+    }
+
+    #[test]
+    fn checked_sum_does_not_depend_on_parallel_slice_boundaries() {
+        let mut triples = Vec::new();
+        for i in 0..8192 {
+            let subject = iri(&format!("urn:s{i:04}"));
+            let value = match i { 4095 => -1, 4096 => i64::MAX, 4097 => 1, _ => 0 };
+            triples.push((subject.clone(), iri("urn:key"), iri("urn:group")));
+            triples.push((subject, iri("urn:val"), Literal::from(value).into()));
+        }
+        let snap = MemSnap::new(triples);
+        let q = "SELECT ?k (SUM(?v) AS ?sum) WHERE { ?s <urn:key> ?k . ?s <urn:val> ?v } GROUP BY ?k";
+        let want = sorted_rows(query_with(&snap, q, &Options { general_group: true, ..Options::default() }).unwrap());
+        assert_eq!(want[0][1], Some(Literal::from(i64::MAX).into()));
+        for threads in [1, 2] {
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+            let got = pool.install(|| sorted_rows(query_with(&snap, q, &Options::default()).unwrap()));
+            assert_eq!(got, want);
+        }
     }
 
     #[test]

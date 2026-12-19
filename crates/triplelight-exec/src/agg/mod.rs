@@ -577,7 +577,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Merge thread-local `(count, sum)` state vectors and materialize exact single-key `COUNT`/`SUM`/`AVG` rows.
-    /// Addition and overflow-poisoning (`None`) are associative and commutative for `Num::Int` and `Num::Dec`.
+    /// Callers prove that no intermediate sum can overflow in any order.
     pub(super) fn merge_and_materialize_exact_num_groups(
         &self,
         partials: Vec<IdMap<Vec<(u64, Option<Num>)>>>,
@@ -635,8 +635,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }).collect()
     }
 
-    /// Parallel single-key `COUNT`/`SUM`/`AVG` over a flat row buffer. Exact for `Num::Int` and `Num::Dec`;
-    /// bails out cleanly (`None`) if any row yields `Num::Flt` or `Num::Dbl` so serial folding preserves rounding order.
+    /// An arithmetic error is order dependent even for checked integers.
+    /// Require an absolute bound on every possible partial sum. Decimals and
+    /// floating point retain the serial evaluator's order and rounding.
+    fn safe_partial(value: Option<Num>, rows: u64) -> bool {
+        match value {
+            None => true,
+            Some(Num::Int(x)) => x.unsigned_abs().saturating_mul(rows) <= i64::MAX as u64,
+            _ => false,
+        }
+    }
+
+    /// Parallel single-key COUNT/SUM/AVG over a flat row buffer.
     fn try_parallel_exact_sum_avg_flat(
         &self,
         flat: &[TermId],
@@ -713,7 +723,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                             let mut v = None;
                                             snap.with_term(id, &mut |t| { v = expr::term_ref_num(t); })
                                                 .unwrap_or_else(|e| storage_failure(e));
-                                            if matches!(v, Some(Num::Flt(_) | Num::Dbl(_))) {
+                                            if !Self::safe_partial(v, n_rows as u64) {
                                                 bail.store(true, Ordering::Relaxed);
                                                 return None;
                                             }
