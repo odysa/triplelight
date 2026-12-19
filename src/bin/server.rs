@@ -107,29 +107,52 @@ type Resp = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 /// while it is read, so the first bytes leave before the rest of the rows are decoded and the body is never held whole.
 enum Reply<'a> { Whole(Resp), Stream(tiny_http::Response<Box<dyn Read + 'a>>) }
 
-/// The body of a streamed JSON answer. `read` serializes the next window when the previous one is sent; an error ends the
-/// body without its closing braces, so the body is invalid JSON: a client sees a truncated answer, never a wrong one. (tiny_http still writes the
-/// chunked encoding's final `0` chunk when the reader returns an error, so the missing `]}}` is what protects the client, not a broken framing.)
+/// The body of a streamed JSON answer. `read` drains the current window's chunks straight into `out` and requests the
+/// next window when the queue empties; an error ends the body without its closing braces, so the body is invalid JSON:
+/// a client sees a truncated answer, never a wrong one. (tiny_http still writes the chunked encoding's final `0` chunk
+/// when the reader returns an error, so the missing `]}}` is what protects the client, not a broken framing.)
 struct JsonBody<'a, S: triplelight::storage::Snapshot> {
     stream: IdsJsonStream<triplelight::exec::IdSolutions>,
     snap: &'a S,
-    buf: Vec<u8>,
+    chunks: std::collections::VecDeque<String>,
     pos: usize,
 }
 
 impl<S: triplelight::storage::Snapshot> Read for JsonBody<'_, S> {
     fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
-        while self.pos == self.buf.len() {
-            match self.stream.next_piece(self.snap) {
-                Ok(Some(piece)) => { self.buf = piece.into_bytes(); self.pos = 0 }
-                Ok(None) => return Ok(0),
-                Err(e) => { eprintln!("streamed answer failed after its first window: {e}"); return Err(std::io::Error::other(e)) }
-            }
+        if out.is_empty() {
+            return Ok(0);
         }
-        let n = out.len().min(self.buf.len() - self.pos);
-        out[..n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
-        self.pos += n;
-        Ok(n)
+        let mut written = 0;
+        while written < out.len() {
+            while let Some(front) = self.chunks.front() && self.pos >= front.len() {
+                self.chunks.pop_front();
+                self.pos = 0;
+            }
+            if self.chunks.is_empty() {
+                if written > 0 {
+                    return Ok(written);
+                }
+                match self.stream.next_chunks(self.snap) {
+                    Ok(Some(next)) => {
+                        self.chunks = next.into();
+                        self.pos = 0;
+                        continue;
+                    }
+                    Ok(None) => return Ok(0),
+                    Err(e) => {
+                        eprintln!("streamed answer failed after its first window: {e}");
+                        return Err(std::io::Error::other(e));
+                    }
+                }
+            }
+            let bytes = self.chunks.front().unwrap().as_bytes();
+            let n = (out.len() - written).min(bytes.len() - self.pos);
+            out[written..written + n].copy_from_slice(&bytes[self.pos..self.pos + n]);
+            self.pos += n;
+            written += n;
+        }
+        Ok(written)
     }
 }
 
@@ -185,15 +208,15 @@ fn answer<'a, S: triplelight::storage::Snapshot>(snap: &'a S, q: &str, opts: &Op
                     // The head and the first window are produced before the status line, so a dictionary failure there
                     // still answers 500. A failure after that ends the body early (see `JsonBody`).
                     let mut stream = IdsJsonStream::new(sol, snap.has_rdf12_terms());
-                    let mut first = String::new();
+                    let mut chunks = std::collections::VecDeque::new();
                     for _ in 0..2 {
-                        match stream.next_piece(snap) {
-                            Ok(Some(piece)) => first.push_str(&piece),
+                        match stream.next_chunks(snap) {
+                            Ok(Some(next)) => chunks.extend(next),
                             Ok(None) => break,
                             Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
                         }
                     }
-                    let body: Box<dyn Read + 'a> = Box::new(JsonBody { stream, snap, buf: first.into_bytes(), pos: 0 });
+                    let body: Box<dyn Read + 'a> = Box::new(JsonBody { stream, snap, chunks, pos: 0 });
                     let header = tiny_http::Header::from_bytes("Content-Type", "application/sparql-results+json").unwrap();
                     return Reply::Stream(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], body, None, None));
                 }
@@ -278,7 +301,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     let stats: std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>> = std::sync::RwLock::new(None);
     let refresh = |stats: &std::sync::RwLock<Option<(usize, std::sync::Arc<Stats>)>>, snap: &triplelight::store::Overlay| {
         if args.iter().any(|a| a == "--no-stats") { return }
-        let st = Stats::from_scans(|| snap.scan_base_for_stats()).expect("statistics");
+        let st = Stats::from_shard_scans(snap.scan_base_for_stats_shards()).expect("statistics");
         *stats.write().unwrap() = Some((snap.base_id(), std::sync::Arc::new(st)));
     };
     refresh(&stats, &store.snapshot());

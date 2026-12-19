@@ -180,7 +180,7 @@ impl Database {
                 let store = Arc::clone(store);
                 std::thread::spawn(move || {
                     let start = std::time::Instant::now();
-                    if let Ok(st) = Stats::from_scans(|| snap.scan_base_for_stats()) {
+                    if let Ok(st) = Stats::from_shard_scans(snap.scan_base_for_stats_shards()) {
                         let current = store.current.read().unwrap();
                         if current.base_id() == snap.base_id() {
                             let mut target = target.write().unwrap();
@@ -198,7 +198,7 @@ impl Database {
                 let gate = Arc::clone(&self.closer.0);
                 std::thread::spawn(move || {
                     let start = std::time::Instant::now();
-                    let Ok(st) = Stats::from_scans(|| snap.scan_base_for_stats()) else { return };
+                    let Ok(st) = Stats::from_shard_scans(snap.scan_base_for_stats_shards()) else { return };
                     let scan_ms = start.elapsed().as_secs_f64() * 1e3;
                     #[cfg(test)] let _finished = test_hooks::before_install();
                     let closed = gate.lock().unwrap();

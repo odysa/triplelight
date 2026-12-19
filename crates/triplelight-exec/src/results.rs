@@ -213,10 +213,12 @@ pub fn serialize_ids_to<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: 
     Ok(())
 }
 
-/// SPARQL JSON for id solutions, pulled one piece at a time: the head, then one parallel window of rows per call, then the
-/// closing braces. `S` is `&IdSolutions` or an owned `IdSolutions`, so a response body can own its rows and be read lazily
-/// (peak memory is two windows, the one being returned and the next one formatted meanwhile, and the first piece is available before the later rows are decoded). The pieces concatenate to
-/// exactly `serialize_ids_v`. After an `Err` the stream is unusable: the output so far is a truncated body.
+/// SPARQL JSON for id solutions, pulled one window of row chunks at a time: the head, then one parallel window of chunk
+/// strings per call (without joining the window into one allocation), then the closing braces. `S` is `&IdSolutions` or
+/// an owned `IdSolutions`, so a response body can own its rows and drain each chunk straight into the output buffer
+/// (peak memory is one window of rows, and the first bytes are available before the later rows are decoded). The chunks
+/// concatenate to exactly `serialize_ids_v`. After an `Err` the stream is unusable: the output so far is a truncated
+/// body.
 pub struct IdsJsonStream<S> {
     sol: S,
     writer: SolutionsWriter,
@@ -224,9 +226,6 @@ pub struct IdsJsonStream<S> {
     next_item: usize,
     first_rows: bool,
     finished: bool,
-    /// The next window, formatted on the pool while the previous piece was being joined (its chunk strings and end), or the
-    /// error that formatting it hit, returned on the call after the piece that was already complete.
-    ahead: Option<Result<(Vec<String>, usize), crate::storage::StorageError>>,
 }
 
 impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
@@ -236,47 +235,52 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         let version12 = store_has_rdf12 || rows.scratch.values().any(is_rdf12);
         let mut head = String::new();
         let writer = SolutionsWriter::start(&rows.vars, version12, &mut head);
-        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false, ahead: None }
+        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false }
     }
 
-    /// The next piece of the body, or `None` once the closing braces have been returned.
-    pub fn next_piece<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<String>, crate::storage::StorageError> {
+    /// The next window of body chunks, or `None` once the closing braces have been returned. The leading `,` is stripped
+    /// from the first chunk of the first row window only.
+    pub fn next_chunks<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<Vec<String>>, crate::storage::StorageError> {
         use rayon::prelude::*;
-        if let Some(head) = self.head.take() { return Ok(Some(head)) }
+        if let Some(head) = self.head.take() { return Ok(Some(vec![head])) }
         if self.finished { return Ok(None) }
         let sol: &IdSolutions = self.sol.borrow();
         let w = sol.width();
         if w == 0 {
             self.finished = true;
-            return Ok(Some(format!("{}]}}}}", vec!["{}"; sol.rows].join(","))));
+            return Ok(Some(vec![format!("{}]}}}}", vec!["{}"; sol.rows].join(","))]));
         }
         if self.next_item >= sol.ids.len() {
             self.finished = true;
-            return Ok(Some("]}}".to_string()));
+            return Ok(Some(vec!["]}}".to_string()]));
         }
         let chunk = w * 4096;
         let window = chunk * rayon::current_num_threads().max(1) * 4;
+        let end = (self.next_item + window).min(sol.ids.len());
         let writer = &self.writer;
-        let format = |from: usize| -> Result<(Vec<String>, usize), crate::storage::StorageError> {
-            let end = (from + window).min(sol.ids.len());
-            let strings = sol.ids[from..end].par_chunks(chunk).map(|c| rows_json(sol, writer, dict, c, w)).collect::<Result<_, _>>()?;
-            Ok((strings, end))
-        };
-        // This window was formatted ahead during the previous call, or (on the first rows call) is formatted now.
-        let (strings, end) = match self.ahead.take() { Some(ready) => ready?, None => format(self.next_item)? };
-        // Joining this window's chunks is serial, so the next window is formatted on the pool meanwhile (#105: the pool
-        // otherwise sat idle through every join). Two windows are alive at once, not one.
-        let first_rows = self.first_rows;
-        let join = || {
-            let mut piece = String::with_capacity(strings.iter().map(String::len).sum());
-            for (i, s) in strings.iter().enumerate() { piece.push_str(if first_rows && i == 0 { s.strip_prefix(',').unwrap_or(s) } else { s }) }
-            piece
-        };
-        let (piece, ahead) = if end < sol.ids.len() { let (p, a) = rayon::join(join, || format(end)); (p, Some(a)) } else { (join(), None) };
-        self.first_rows = false;
-        self.ahead = ahead;
+        let mut strings: Vec<String> = sol.ids[self.next_item..end]
+            .par_chunks(chunk)
+            .map(|c| rows_json(sol, writer, dict, c, w))
+            .collect::<Result<_, _>>()?;
+        if self.first_rows
+            && let Some(first) = strings.iter_mut().find(|s| !s.is_empty())
+        {
+            if first.starts_with(',') {
+                first.remove(0);
+            }
+            self.first_rows = false;
+        }
         self.next_item = end;
-        Ok(Some(piece))
+        Ok(Some(strings))
+    }
+
+    /// The next piece of the body, or `None` once the closing braces have been returned.
+    pub fn next_piece<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<String>, crate::storage::StorageError> {
+        let Some(mut chunks) = self.next_chunks(dict)? else { return Ok(None) };
+        if chunks.len() == 1 {
+            return Ok(Some(chunks.pop().unwrap()));
+        }
+        Ok(Some(concat_pieces(&chunks)))
     }
 }
 
@@ -303,19 +307,45 @@ fn concat_pieces(pieces: &[String]) -> String {
 /// into unique IDs, decode and format each row fragment once, and repeat it `run_len` times into an exact-sized `out`.
 fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, chunk: &[TermId], has_dups: bool) -> Result<String, crate::storage::StorageError> {
     if !has_dups {
-        let mut arena = String::with_capacity(chunk.len() * 64);
-        let mut span: Vec<(u32, u32)> = vec![(0, 0); chunk.len()];
+        // While `dict.with_terms` delivers callbacks in index order (the sorted dictionary fast path), emit directly
+        // into `out` and never allocate `arena` or `span`. Fall back to `arena` + `span` for any out-of-order suffix
+        // to preserve the `Dictionary::with_terms` contract.
+        let mut out = String::new();
+        let mut expected = 0usize;
+        let mut in_order = true;
+        let mut arena = String::new();
+        let mut span: Vec<(u32, u32)> = Vec::new();
         dict.with_terms(chunk, &mut |i, t| {
-            let start = arena.len();
-            term_ref_json(t, &mut arena);
-            span[i] = (start as u32, arena.len() as u32);
-        })?;
-        let write_span = |sp: &[(u32, u32)], out: &mut String| {
-            for &(a, b) in sp {
+            if in_order && i == expected {
+                if expected == 0 {
+                    out.reserve(chunk.len() * (3 + name.len() + 64));
+                }
                 out.push_str(",{");
                 out.push_str(name);
-                out.push_str(&arena[a as usize..b as usize]);
+                term_ref_json(t, &mut out);
                 out.push('}');
+                expected += 1;
+            } else {
+                if in_order {
+                    in_order = false;
+                    let remaining = chunk.len() - expected;
+                    arena.reserve(remaining * 64);
+                    span.resize(remaining, (0, 0));
+                }
+                let start = arena.len();
+                term_ref_json(t, &mut arena);
+                span[i - expected] = (start as u32, arena.len() as u32);
+            }
+        })?;
+        if in_order {
+            return Ok(out);
+        }
+        let write_span = |sp: &[(u32, u32)], dst: &mut String| {
+            for &(a, b) in sp {
+                dst.push_str(",{");
+                dst.push_str(name);
+                dst.push_str(&arena[a as usize..b as usize]);
+                dst.push('}');
             }
         };
         if let Some(sub) = parallel_subchunk(span.len()).filter(|&s| s < span.len()) {
@@ -326,9 +356,15 @@ fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, ch
                 write_span(sp, &mut piece);
                 piece
             }).collect();
-            return Ok(concat_pieces(&pieces));
+            if out.is_empty() {
+                return Ok(concat_pieces(&pieces));
+            }
+            out.reserve(pieces.iter().map(String::len).sum());
+            for p in &pieces { out.push_str(p); }
+            return Ok(out);
         }
-        let mut out = String::with_capacity(chunk.len() * (3 + name.len()) + arena.len());
+        let extra_bytes: usize = span.iter().map(|&(a, b)| 3 + name.len() + (b - a) as usize).sum();
+        out.reserve(extra_bytes);
         write_span(&span, &mut out);
         return Ok(out);
     }
@@ -500,32 +536,104 @@ fn tsv_term(t: TermRef<'_>, out: &mut String) {
     }
 }
 
-/// Lexical form for CSV: the IRI, `_:label`, or the literal's lexical value, with no type markers. A triple term is
-/// `<<( s p o )>>` with each part in this form, except that a literal part is wrapped in double quotes with embedded
-/// quotes doubled (as in the draft's example).
-fn csv_term(t: TermRef<'_>, inner: bool, out: &mut String) {
+/// True if an RFC 4180 CSV field containing `s` must be wrapped in double quotes.
+fn csv_needs_quote(s: &str) -> bool {
+    s.as_bytes().iter().any(|&b| matches!(b, b',' | b'"' | b'\n' | b'\r'))
+}
+
+/// Append `s` to `out`, replacing each `"` with `quote_rep` without allocating.
+fn push_escaped_quotes(s: &str, quote_rep: &str, out: &mut String) {
+    let mut rest = s;
+    while let Some(i) = rest.find('"') {
+        out.push_str(&rest[..i]);
+        out.push_str(quote_rep);
+        rest = &rest[i + 1..];
+    }
+    out.push_str(rest);
+}
+
+/// True if formatting `t` as a CSV field produces a comma, quote, or line break requiring RFC 4180 quoting.
+fn csv_term_needs_quote(t: TermRef<'_>, inner: bool) -> bool {
     match t {
-        TermRef::NamedNode(n) => out.push_str(n.as_str()),
-        TermRef::BlankNode(b) => { out.push_str("_:"); out.push_str(b.as_str()); }
-        TermRef::Literal(l) if inner => { out.push('"'); out.push_str(&l.value().replace('"', "\"\"")); out.push('"'); }
-        TermRef::Literal(l) => out.push_str(l.value()),
+        TermRef::NamedNode(n) => csv_needs_quote(n.as_str()),
+        TermRef::BlankNode(b) => csv_needs_quote(b.as_str()),
+        TermRef::Literal(l) => inner || csv_needs_quote(l.value()),
+        #[cfg(feature = "rdf-12")]
+        TermRef::Triple(t) => {
+            let s = match t.subject.as_ref() {
+                triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => TermRef::NamedNode(n),
+                triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => TermRef::BlankNode(b),
+            };
+            csv_term_needs_quote(s, true)
+                || csv_term_needs_quote(TermRef::NamedNode(t.predicate.as_ref()), true)
+                || csv_term_needs_quote(t.object.as_ref(), true)
+        }
+    }
+}
+
+/// Lexical form for CSV written directly into `out`: the IRI, `_:label`, or the literal's lexical value, with no type
+/// markers. A triple term is `<<( s p o )>>` with each part in this form, except that a literal part is wrapped in
+/// double quotes with embedded quotes doubled (as in the draft's example). When `outer_quoted` is true, every emitted
+/// `"` is doubled once more for the enclosing RFC 4180 field quotes.
+fn csv_term_escaped(t: TermRef<'_>, inner: bool, outer_quoted: bool, out: &mut String) {
+    match t {
+        TermRef::NamedNode(n) => {
+            if outer_quoted { push_escaped_quotes(n.as_str(), "\"\"", out); } else { out.push_str(n.as_str()); }
+        }
+        TermRef::BlankNode(b) => {
+            out.push_str("_:");
+            if outer_quoted { push_escaped_quotes(b.as_str(), "\"\"", out); } else { out.push_str(b.as_str()); }
+        }
+        TermRef::Literal(l) if inner => {
+            if outer_quoted {
+                out.push_str("\"\"");
+                push_escaped_quotes(l.value(), "\"\"\"\"", out);
+                out.push_str("\"\"");
+            } else {
+                out.push('"');
+                push_escaped_quotes(l.value(), "\"\"", out);
+                out.push('"');
+            }
+        }
+        TermRef::Literal(l) => {
+            if outer_quoted { push_escaped_quotes(l.value(), "\"\"", out); } else { out.push_str(l.value()); }
+        }
         #[cfg(feature = "rdf-12")]
         TermRef::Triple(t) => {
             out.push_str("<<( ");
             match t.subject.as_ref() {
-                triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => csv_term(TermRef::NamedNode(n), true, out),
-                triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => csv_term(TermRef::BlankNode(b), true, out),
+                triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => csv_term_escaped(TermRef::NamedNode(n), true, outer_quoted, out),
+                triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => csv_term_escaped(TermRef::BlankNode(b), true, outer_quoted, out),
             }
-            out.push(' '); csv_term(TermRef::NamedNode(t.predicate.as_ref()), true, out);
-            out.push(' '); csv_term(t.object.as_ref(), true, out);
+            out.push(' ');
+            csv_term_escaped(TermRef::NamedNode(t.predicate.as_ref()), true, outer_quoted, out);
+            out.push(' ');
+            csv_term_escaped(t.object.as_ref(), true, outer_quoted, out);
             out.push_str(" )>>");
         }
     }
 }
 
+/// Write a term as an RFC 4180 CSV field directly into `out` without allocating.
+fn csv_term_field(t: TermRef<'_>, out: &mut String) {
+    if csv_term_needs_quote(t, false) {
+        out.push('"');
+        csv_term_escaped(t, false, true, out);
+        out.push('"');
+    } else {
+        csv_term_escaped(t, false, false, out);
+    }
+}
+
 /// RFC 4180 field: quoted, with quotes doubled, when it holds a comma, a quote or a line break.
 fn csv_field(s: &str, out: &mut String) {
-    if s.contains([',', '"', '\n', '\r']) { out.push('"'); out.push_str(&s.replace('"', "\"\"")); out.push('"'); } else { out.push_str(s); }
+    if csv_needs_quote(s) {
+        out.push('"');
+        push_escaped_quotes(s, "\"\"", out);
+        out.push('"');
+    } else {
+        out.push_str(s);
+    }
 }
 
 /// SPARQL Results TSV for a solutions result: a header of `?var` names, then one tab-separated row per solution; an unbound
@@ -555,7 +663,7 @@ pub fn serialize_csv(r: &QueryResult) -> Option<(&'static str, String)> {
     for row in rows {
         for (i, cell) in row.iter().enumerate() {
             if i > 0 { out.push(',') }
-            if let Some(t) = cell { let mut f = String::new(); csv_term(t.as_ref(), false, &mut f); csv_field(&f, &mut out) }
+            if let Some(t) = cell { csv_term_field(t.as_ref(), &mut out) }
         }
         out.push_str("\r\n");
     }
@@ -821,6 +929,149 @@ mod tests {
         let w3 = SolutionsWriter::start(&vars_3, false, &mut head3);
         let body = rows_json(&sol_multi, &w3, &dict, &sol_multi.ids, 3).unwrap();
         assert_eq!(wrap_chunk(&vars_3, &body), serialize(&sol_multi.decode(&dict)).1);
+    }
+
+    #[test]
+    fn next_chunks_matches_next_piece_and_ordered_matches_out_of_order() {
+        use std::collections::HashMap;
+        #[derive(Clone, Copy)]
+        enum OrderMode { InOrder, PartialOutOfOrder, Reverse }
+        struct OrderedDict {
+            terms: HashMap<TermId, Term>,
+            mode: OrderMode,
+        }
+        impl Dictionary for OrderedDict {
+            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
+            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
+                self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
+            }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                f(self.resolve(id)?.as_ref());
+                Ok(())
+            }
+            fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                match self.mode {
+                    OrderMode::InOrder => {
+                        for (i, &id) in ids.iter().enumerate() { f(i, self.resolve(id)?.as_ref()); }
+                    }
+                    OrderMode::PartialOutOfOrder => {
+                        let split = ids.len() / 2;
+                        for (i, &id) in ids[..split].iter().enumerate() { f(i, self.resolve(id)?.as_ref()); }
+                        for (i, &id) in ids[split..].iter().enumerate().rev() { f(split + i, self.resolve(id)?.as_ref()); }
+                    }
+                    OrderMode::Reverse => {
+                        for (i, &id) in ids.iter().enumerate().rev() { f(i, self.resolve(id)?.as_ref()); }
+                    }
+                }
+                Ok(())
+            }
+        }
+        const N: usize = 9_000;
+        let mut terms = HashMap::with_capacity(N);
+        for i in 1..=N as u64 {
+            let t = if i % 3 == 0 { lit(&format!("v\"{i}\"\n")) } else { iri(&format!("http://example/r{i}")) };
+            terms.insert(TermId(i), t);
+        }
+        let ids: Vec<TermId> = (1..=N as u64).map(TermId).collect();
+        let sol = IdSolutions { vars: vec![Variable::new_unchecked("x")], ids, scratch: HashMap::new(), rows: N };
+        let expected_decoded = serialize(&IdSolutions {
+            vars: sol.vars.clone(),
+            ids: sol.ids.clone(),
+            scratch: HashMap::new(),
+            rows: sol.rows,
+        }.decode(&OrderedDict { terms: terms.clone(), mode: OrderMode::InOrder })).1;
+
+        for mode in [OrderMode::InOrder, OrderMode::PartialOutOfOrder, OrderMode::Reverse] {
+            let dict = OrderedDict { terms: terms.clone(), mode };
+            let mut s_chunks = IdsJsonStream::new(&sol, false);
+            let mut from_chunks = String::new();
+            let mut chunk_count = 0usize;
+            while let Some(chunks) = s_chunks.next_chunks(&dict).unwrap() {
+                for c in chunks {
+                    from_chunks.push_str(&c);
+                    chunk_count += 1;
+                }
+            }
+            let mut s_piece = IdsJsonStream::new(&sol, false);
+            let mut from_piece = String::new();
+            while let Some(piece) = s_piece.next_piece(&dict).unwrap() {
+                from_piece.push_str(&piece);
+            }
+            assert_eq!(from_chunks, from_piece, "next_chunks vs next_piece mismatch");
+            assert_eq!(from_chunks, expected_decoded, "decoded parity mismatch");
+            assert!(chunk_count >= 5, "expected multiple row chunks plus head and trailer, got {chunk_count}");
+        }
+        // Empty solution and zero-width solution parity.
+        for empty in [
+            IdSolutions { vars: vec![Variable::new_unchecked("x")], ids: vec![], scratch: HashMap::new(), rows: 0 },
+            IdSolutions { vars: vec![], ids: vec![], scratch: HashMap::new(), rows: 3 },
+        ] {
+            let dict = OrderedDict { terms: terms.clone(), mode: OrderMode::InOrder };
+            let mut sc = IdsJsonStream::new(&empty, false);
+            let mut gc = String::new();
+            while let Some(cs) = sc.next_chunks(&dict).unwrap() { for c in cs { gc.push_str(&c); } }
+            let mut sp = IdsJsonStream::new(&empty, false);
+            let mut gp = String::new();
+            while let Some(p) = sp.next_piece(&dict).unwrap() { gp.push_str(&p); }
+            assert_eq!(gc, gp);
+        }
+    }
+
+    #[test]
+    fn csv_escaping_matches_reference() {
+        fn ref_csv_term(t: TermRef<'_>, inner: bool, out: &mut String) {
+            match t {
+                TermRef::NamedNode(n) => out.push_str(n.as_str()),
+                TermRef::BlankNode(b) => { out.push_str("_:"); out.push_str(b.as_str()); }
+                TermRef::Literal(l) if inner => { out.push('"'); out.push_str(&l.value().replace('"', "\"\"")); out.push('"'); }
+                TermRef::Literal(l) => out.push_str(l.value()),
+                #[cfg(feature = "rdf-12")]
+                TermRef::Triple(t) => {
+                    out.push_str("<<( ");
+                    match t.subject.as_ref() {
+                        triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => ref_csv_term(TermRef::NamedNode(n), true, out),
+                        triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => ref_csv_term(TermRef::BlankNode(b), true, out),
+                    }
+                    out.push(' ');
+                    ref_csv_term(TermRef::NamedNode(t.predicate.as_ref()), true, out);
+                    out.push(' ');
+                    ref_csv_term(t.object.as_ref(), true, out);
+                    out.push_str(" )>>");
+                }
+            }
+        }
+        fn ref_csv_field(s: &str, out: &mut String) {
+            if s.contains([',', '"', '\n', '\r']) {
+                out.push('"');
+                out.push_str(&s.replace('"', "\"\""));
+                out.push('"');
+            } else {
+                out.push_str(s);
+            }
+        }
+        let rows = vec![
+            vec![Some(lit("plain")), Some(lit("a,b")), Some(lit("a\"b"))],
+            vec![Some(lit("a\nb")), Some(lit("a\rb")), Some(lit("\"\"quoted, \r\n\"\""))],
+            vec![Some(iri("http://example/a")), Some(BlankNode::new_unchecked("b0").into()), None],
+        ];
+        let vars = vec!["a", "b,c", "d\"e"];
+        let r = result(&vars, rows.clone());
+        let (_, got) = serialize_csv(&r).unwrap();
+        let mut expected = String::new();
+        for (i, v) in vars.iter().enumerate() { if i > 0 { expected.push(',') } ref_csv_field(v, &mut expected); }
+        expected.push_str("\r\n");
+        for row in &rows {
+            for (i, cell) in row.iter().enumerate() {
+                if i > 0 { expected.push(',') }
+                if let Some(t) = cell {
+                    let mut f = String::new();
+                    ref_csv_term(t.as_ref(), false, &mut f);
+                    ref_csv_field(&f, &mut expected);
+                }
+            }
+            expected.push_str("\r\n");
+        }
+        assert_eq!(got, expected);
     }
 
     #[cfg(feature = "rdf-12")]

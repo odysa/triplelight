@@ -90,6 +90,16 @@ impl<S: Snapshot + ?Sized> Probe for Stateless<'_, S> {
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }
 
+/// A reusable opener for one sorted SPO shard of a snapshot's statistics scan.
+/// Returning a factory rather than an iterator lets statistics run two passes over the same
+/// subject-aligned shard boundaries and spawn each shard on its own thread.
+pub type StatsShard<'a> = Box<
+    dyn Fn() -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>
+        + Send
+        + Sync
+        + 'a,
+>;
+
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
@@ -102,6 +112,12 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// Full ordered scan intended for one-pass statistics; backends may bypass their query cache.
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_> {
         self.scan(Perm::Spo, &[])
+    }
+    /// Disjoint, sorted, subject-aligned SPO shards whose concatenation equals `scan_for_stats()`.
+    /// Shard boundaries must not split a subject across shards, and the shard count/boundaries should be
+    /// derived from the data (not CPU core count) so parallel statistics builds stay deterministic.
+    fn scan_for_stats_shards(&self) -> Vec<StatsShard<'_>> {
+        vec![Box::new(move || self.scan_for_stats())]
     }
     /// The distinct values of `perm`'s first key column, ascending (every subject for `Spo`, every object for `Osp`).
     /// The default is one full scan; backends may answer it from their block layout instead.

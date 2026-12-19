@@ -8,6 +8,17 @@
 /// Values per block; equal to the table scan's batch size so a dense batch is exactly one block.
 pub const BLOCK: usize = 1024;
 
+/// How a packed block's value bounds relate to a half-open filter range `lo..hi`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RangeFit {
+    /// Every value in the block is inside `lo..hi`.
+    All,
+    /// No value in the block is inside `lo..hi`.
+    None,
+    /// Some values may be inside `lo..hi`; the block must be decoded.
+    Partial,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct PackedIds {
     len: usize,
@@ -84,16 +95,94 @@ impl PackedIds {
         let n = (self.len - blk * BLOCK).min(BLOCK);
         let (base, w) = (self.base[blk], self.width[blk] as usize);
         if w == 0 { out.resize(n, base); return }
+        out.reserve(n);
         let words = &self.words[self.start[blk] as usize..];
-        let mask = if w == 64 { u64::MAX } else { (1u64 << w) - 1 };
-        let mut bit = 0usize;
-        out.extend((0..n).map(|_| {
-            let (at, sh) = (bit / 64, bit % 64);
-            let lo = words[at] >> sh;
-            let v = if sh + w > 64 { lo | (words[at + 1] << (64 - sh)) } else { lo };
-            bit += w;
-            base + (v & mask)
-        }));
+        match w {
+            64 => out.extend(words[..n].iter().map(|&v| base + v)),
+            32 => {
+                for &word in &words[..n / 2] {
+                    out.push(base + (word & 0xffff_ffff));
+                    out.push(base + (word >> 32));
+                }
+                if n & 1 != 0 {
+                    out.push(base + (words[n / 2] & 0xffff_ffff));
+                }
+            }
+            16 => {
+                for &word in &words[..n / 4] {
+                    out.push(base + (word & 0xffff));
+                    out.push(base + ((word >> 16) & 0xffff));
+                    out.push(base + ((word >> 32) & 0xffff));
+                    out.push(base + (word >> 48));
+                }
+                let tail = n % 4;
+                if tail != 0 {
+                    let mut word = words[n / 4];
+                    for _ in 0..tail {
+                        out.push(base + (word & 0xffff));
+                        word >>= 16;
+                    }
+                }
+            }
+            8 => {
+                for &word in &words[..n / 8] {
+                    out.push(base + (word & 0xff));
+                    out.push(base + ((word >> 8) & 0xff));
+                    out.push(base + ((word >> 16) & 0xff));
+                    out.push(base + ((word >> 24) & 0xff));
+                    out.push(base + ((word >> 32) & 0xff));
+                    out.push(base + ((word >> 40) & 0xff));
+                    out.push(base + ((word >> 48) & 0xff));
+                    out.push(base + (word >> 56));
+                }
+                let tail = n % 8;
+                if tail != 0 {
+                    let mut word = words[n / 8];
+                    for _ in 0..tail {
+                        out.push(base + (word & 0xff));
+                        word >>= 8;
+                    }
+                }
+            }
+            _ => {
+                let mask = (1u64 << w) - 1;
+                let main_words = (n * w) / 64;
+                let mut wi = 0usize;
+                let mut acc = 0u64;
+                let mut bits = 0usize;
+                let mut rem = n;
+                // Main loop: every refill stays within the block's full words and guarantees
+                // every extracted value fits within `rem`.
+                while wi < main_words {
+                    let word = words[wi];
+                    wi += 1;
+                    let code = (acc | (word << bits)) & mask;
+                    let used = w - bits;
+                    acc = word >> used;
+                    bits = 64 - used;
+                    out.push(base + code);
+                    rem -= 1;
+                    while bits >= w {
+                        out.push(base + (acc & mask));
+                        acc >>= w;
+                        bits -= w;
+                        rem -= 1;
+                    }
+                }
+                // Tail: at most one word remains and holds all remaining values together with `acc`.
+                if rem > 0 {
+                    let word = words[wi];
+                    let code = (acc | (word << bits)) & mask;
+                    let used = w - bits;
+                    acc = word >> used;
+                    out.push(base + code);
+                    for _ in 1..rem {
+                        out.push(base + (acc & mask));
+                        acc >>= w;
+                    }
+                }
+            }
+        }
     }
 
     /// Appends the encoding to `out` (little-endian): the length, the block count, the four arrays as they are held
@@ -132,19 +221,32 @@ impl PackedIds {
         Ok(PackedIds { len, base, width, start, words })
     }
 
-    /// Keeps in `sel` (positions relative to block `blk`'s first value, ascending) those whose value is in
-    /// `lo..hi`. The block's base and width settle blocks wholly inside or outside without decoding.
-    pub fn select_in_range(&self, blk: usize, lo: u64, hi: u64, scratch: &mut Vec<u64>, sel: &mut Vec<u32>) {
+    /// Classifies block `blk` against the half-open range `lo..hi` using only its frame-of-reference bounds.
+    #[inline]
+    pub(super) fn block_range_fit(&self, blk: usize, lo: u64, hi: u64) -> RangeFit {
         let base = self.base[blk];
-        if hi <= base { sel.clear(); return }
+        if lo >= hi || hi <= base { return RangeFit::None }
         let clo = lo.saturating_sub(base);
         let w = self.width[blk];
         let max_code = if w >= 64 { u64::MAX } else { (1u64 << w) - 1 };
-        if clo == 0 && hi - base > max_code { return } // the whole block is inside
-        if clo > max_code { sel.clear(); return }
-        // partly inside: decode the block once, then compare (`scratch` is overwritten)
-        self.decode_block(blk, scratch);
-        sel.retain(|&r| { let v = scratch[r as usize]; v >= lo && v < hi });
+        if clo == 0 && hi - base > max_code { return RangeFit::All }
+        if clo > max_code { return RangeFit::None }
+        RangeFit::Partial
+    }
+
+    /// Keeps in `sel` (positions relative to block `blk`'s first value, ascending) those whose value is in
+    /// `lo..hi`. The block's base and width settle blocks wholly inside or outside without decoding.
+    #[cfg(test)]
+    pub fn select_in_range(&self, blk: usize, lo: u64, hi: u64, scratch: &mut Vec<u64>, sel: &mut Vec<u32>) {
+        match self.block_range_fit(blk, lo, hi) {
+            RangeFit::All => {}
+            RangeFit::None => sel.clear(),
+            RangeFit::Partial => {
+                // partly inside: decode the block once, then compare (`scratch` is overwritten)
+                self.decode_block(blk, scratch);
+                sel.retain(|&r| { let v = scratch[r as usize]; v >= lo && v < hi });
+            }
+        }
     }
 }
 
@@ -206,5 +308,84 @@ mod tests {
         for x in [0, 1, 25_000, 49_999, 50_000, u64::MAX].into_iter().chain(sorted.iter().copied().step_by(97)) {
             assert_eq!(p.partition_point(x), sorted.partition_point(|&v| v < x), "x={x}");
         }
+    }
+
+    #[test]
+    fn decode_block_parity_across_widths() {
+        let mut x = 0x517C_C1B7_2722_0A95u64;
+        let mut rnd = || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x };
+        let widths = [0u32, 1, 5, 8, 13, 16, 27, 32, 48, 63, 64];
+        let lengths = [1usize, 3, 7, 8, 17, 63, 64, 65, BLOCK - 1, BLOCK, BLOCK + 1, BLOCK + 37];
+        let mut buf = Vec::new();
+        for &w in &widths {
+            let max_code = if w == 64 { u64::MAX } else { (1u64 << w) - 1 };
+            let base = if w == 64 { 0 } else { 1_000_000 };
+            for &len in &lengths {
+                let mut vals: Vec<u64> = (0..len).map(|i| {
+                    let pos = i % BLOCK;
+                    if w == 0 || pos == 0 {
+                        base
+                    } else if pos == 1 {
+                        base + max_code
+                    } else {
+                        base + (rnd() & max_code)
+                    }
+                }).collect();
+                if len == 1 && w > 0 { vals[0] = base + (rnd() & max_code); }
+                let p = PackedIds::from_slice(&vals);
+                for blk in 0..len.div_ceil(BLOCK) {
+                    let start = blk * BLOCK;
+                    let end = (start + BLOCK).min(len);
+                    if end - start >= 2 {
+                        assert_eq!(p.width[blk] as u32, w, "width={w} len={len} blk={blk}");
+                    }
+                    // Pre-fill `buf` to verify `decode_block` clears stale data.
+                    buf.clear();
+                    buf.extend_from_slice(&[u64::MAX; 5]);
+                    p.decode_block(blk, &mut buf);
+                    assert_eq!(buf.as_slice(), &vals[start..end], "width={w} len={len} blk={blk}");
+                    for (j, &got) in buf.iter().enumerate() {
+                        assert_eq!(got, p.get(start + j), "get mismatch width={w} len={len} idx={}", start + j);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn block_range_fit_boundaries() {
+        // w == 0: all values equal to 100
+        let p0 = PackedIds::from_slice(&[100; 10]);
+        assert_eq!(p0.block_range_fit(0, 0, 100), RangeFit::None);
+        assert_eq!(p0.block_range_fit(0, 101, 200), RangeFit::None);
+        assert_eq!(p0.block_range_fit(0, 100, 100), RangeFit::None);
+        assert_eq!(p0.block_range_fit(0, 150, 100), RangeFit::None);
+        assert_eq!(p0.block_range_fit(0, 100, 101), RangeFit::All);
+        assert_eq!(p0.block_range_fit(0, 50, 200), RangeFit::All);
+
+        // base = 100, max = 107 -> width = 3, max_code = 7 (covers [100..=107])
+        let p3 = PackedIds::from_slice(&[100, 103, 107]);
+        assert_eq!(p3.width[0], 3);
+        assert_eq!(p3.block_range_fit(0, 0, 100), RangeFit::None);
+        assert_eq!(p3.block_range_fit(0, 108, 200), RangeFit::None);
+        assert_eq!(p3.block_range_fit(0, 102, 102), RangeFit::None);
+        assert_eq!(p3.block_range_fit(0, 105, 102), RangeFit::None);
+        assert_eq!(p3.block_range_fit(0, 100, 108), RangeFit::All);
+        assert_eq!(p3.block_range_fit(0, 50, u64::MAX), RangeFit::All);
+        assert_eq!(p3.block_range_fit(0, 100, 107), RangeFit::Partial);
+        assert_eq!(p3.block_range_fit(0, 101, 108), RangeFit::Partial);
+        assert_eq!(p3.block_range_fit(0, 107, 108), RangeFit::Partial);
+
+        // w == 64: full domain can never be strictly exceeded by u64 hi - base
+        let p64 = PackedIds::from_slice(&[0, u64::MAX]);
+        assert_eq!(p64.width[0], 64);
+        assert_eq!(p64.block_range_fit(0, 0, u64::MAX), RangeFit::Partial);
+        assert_eq!(p64.block_range_fit(0, 0, 0), RangeFit::None);
+        assert_eq!(p64.block_range_fit(0, u64::MAX, u64::MAX), RangeFit::None);
+
+        // High base near u64::MAX with w == 0
+        let phi = PackedIds::from_slice(&[u64::MAX; 4]);
+        assert_eq!(phi.block_range_fit(0, 0, u64::MAX), RangeFit::None);
+        assert_eq!(phi.block_range_fit(0, u64::MAX, u64::MAX), RangeFit::None);
     }
 }
