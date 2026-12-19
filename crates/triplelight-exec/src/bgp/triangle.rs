@@ -4,7 +4,7 @@
 //! bit tests on matching IDs. Seed storage is bounded at 16 MiB and each
 //! bitmap at 8 MiB. Budgeted queries keep the original seek-based plan.
 use super::{
-    Bgp, LF_PAR_MIN, Perm, Slot, Snapshot, TermId, UNBOUND, checked_count, storage_failure,
+    Bgp, LF_PAR_MIN, Perm, Probe, Slot, Snapshot, TermId, UNBOUND, checked_count, storage_failure,
 };
 use rayon::prelude::*;
 
@@ -17,7 +17,7 @@ const CHUNK: usize = 512;
 
 #[derive(Clone, Copy)]
 struct Edge {
-    perm: Perm,
+    pat: usize,
     pred: TermId,
     rows: u64,
 }
@@ -41,7 +41,7 @@ impl Triangle {
         let &[a, b, c] = order else { return None };
         let mut edges = [None; 3];
         let mut filters = [None; 3];
-        for (&(perm, key), &rows) in plans.iter().zip(counts) {
+        for (pat, (&(perm, key), &rows)) in plans.iter().zip(counts).enumerate() {
             match key {
                 [Slot::Const(Some(pred)), Slot::Var(i), Slot::Var(j)]
                     if matches!(perm, Perm::Pso | Perm::Pos) =>
@@ -49,7 +49,7 @@ impl Triangle {
                     let pos = [(a, b), (a, c), (b, c)]
                         .iter()
                         .position(|&pair| pair == (i, j))?;
-                    if edges[pos].replace(Edge { perm, pred, rows }).is_some() {
+                    if edges[pos].replace(Edge { pat, pred, rows }).is_some() {
                         return None;
                     }
                 }
@@ -131,7 +131,7 @@ impl Domain {
                 }
                 let word = (bit / 64) as usize;
                 if word >= set.words.len() {
-                    set.words.resize(word + 1, 0);
+                    set.words.resize((word + 1).next_power_of_two(), 0);
                 }
                 set.words[word] |= 1 << (bit % 64);
             }
@@ -158,47 +158,54 @@ struct Neighbors {
 }
 
 impl Neighbors {
-    fn load<S: Snapshot + ?Sized>(&mut self, snap: &S, edge: Edge, id: TermId) -> bool {
+    fn load(
+        &mut self,
+        probes: &mut [Box<dyn Probe + '_>],
+        edge: Edge,
+        id: TermId,
+    ) -> Option<&[TermId]> {
         if let Some((prev, ok)) = self.last
             && prev == id
         {
-            return ok;
+            return ok.then_some(&self.ids);
         }
+        let probe = &mut probes[edge.pat];
+        let prefix = [edge.pred, id];
+        // Use the exact range count to avoid collecting high-degree lists.
+        let n = probe.count(&prefix).unwrap_or_else(|e| storage_failure(e));
+        let fits = n <= LIST_LIMIT as u64;
+        self.last = Some((id, fits));
         self.ids.clear();
-        self.last = Some((id, false));
-        for batch in snap.scan(edge.perm, &[edge.pred, id]) {
-            let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            if batch.len() > LIST_LIMIT - self.ids.len() {
-                return false;
-            }
-            self.ids.extend_from_slice(&batch.cols[2]);
+        if fits && n != 0 {
+            self.ids.reserve_exact((n as usize).next_power_of_two());
+            probe
+                .visit(&prefix, &mut |v| self.ids.push(v))
+                .unwrap_or_else(|e| storage_failure(e));
         }
-        self.last = Some((id, true));
-        true
+        fits.then_some(&self.ids)
     }
+}
 
-    fn intersect(&self, other: &Self, domain: &Domain, mut emit: impl FnMut(TermId)) {
-        let (mut a, mut b) = (&self.ids[..], &other.ids[..]);
-        while let (Some(&x), Some(&y)) = (a.first(), b.first()) {
-            if x == y {
-                if domain.contains(x) {
-                    emit(x);
-                }
-                a = &a[1..];
-                b = &b[1..];
-            } else if x < y {
-                a = if a.len() > b.len() * 8 {
-                    &a[a.partition_point(|&v| v < y)..]
-                } else {
-                    &a[1..]
-                };
-            } else {
-                b = if b.len() > a.len() * 8 {
-                    &b[b.partition_point(|&v| v < x)..]
-                } else {
-                    &b[1..]
-                };
+fn intersect(mut a: &[TermId], mut b: &[TermId], domain: &Domain, mut emit: impl FnMut(TermId)) {
+    while let (Some(&x), Some(&y)) = (a.first(), b.first()) {
+        if x == y {
+            if domain.contains(x) {
+                emit(x);
             }
+            a = &a[1..];
+            b = &b[1..];
+        } else if x < y {
+            a = if a.len() > b.len() * 8 {
+                &a[a.partition_point(|&v| v < y)..]
+            } else {
+                &a[1..]
+            };
+        } else {
+            b = if b.len() > a.len() * 8 {
+                &b[b.partition_point(|&v| v < x)..]
+            } else {
+                &b[1..]
+            };
         }
     }
 }
@@ -223,7 +230,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                 let a = filter(0)?;
                 let b = filter(1)?;
                 let mut seeds = Vec::with_capacity(plan.seed.rows as usize);
-                for batch in self.snap.scan(plan.seed.perm, &[plan.seed.pred]) {
+                for batch in self.snap.scan(plans[plan.seed.pat].0, &[plan.seed.pred]) {
                     self.check();
                     let batch = batch.unwrap_or_else(|e| storage_failure(e));
                     for (&x, &y) in batch.cols[1].iter().zip(&batch.cols[2]) {
@@ -249,8 +256,12 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                     self.check();
                     current[order[0]] = a;
                     current[order[1]] = b;
-                    if !left.load(self.snap, plan.left, a) || !right.load(self.snap, plan.right, b)
-                    {
+                    let xs = left.load(&mut probes, plan.left, a);
+                    if matches!(xs, Some([])) {
+                        continue;
+                    }
+                    let ys = xs.and_then(|_| right.load(&mut probes, plan.right, b));
+                    let (Some(xs), Some(ys)) = (xs, ys) else {
                         current[order[2]] = UNBOUND;
                         if row.is_some() {
                             self.lf_depth(
@@ -276,8 +287,8 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                             );
                         }
                         continue;
-                    }
-                    left.intersect(&right, &domain, |c| {
+                    };
+                    intersect(xs, ys, &domain, |c| {
                         if row.is_some() {
                             current[order[2]] = c;
                             out.extend_from_slice(&current);
