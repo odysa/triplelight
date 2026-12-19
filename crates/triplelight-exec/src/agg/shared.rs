@@ -13,17 +13,105 @@ use crate::id_hash::IdMap;
 use crate::model::{id_tag, Perm, TermId};
 use crate::pattern::{self, Slot};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, TriplePattern};
-use crate::storage::Snapshot;
+use crate::storage::{Probe, Snapshot};
 use crate::{conjuncts, impure, phase, plan_trace, storage_failure, triple_term_free, Ctx, Row, UNBOUND};
 use rayon::prelude::*;
 use std::collections::HashSet;
+use std::sync::Arc;
 use triplelight_rdf::vocab::xsd;
-use triplelight_rdf::Literal;
+use triplelight_rdf::{Literal, Term, TermRef};
 
 /// Maximum key ID span (`max_key - min_key + 1`) eligible for a dense direct-indexed tile (`<= 8 MiB` per `[u32; 2]` tile).
 const MAX_TILE_SPAN: u64 = 1_048_576;
 /// Minimum estimated rows across both ranges to fan out across Rayon workers.
 const PAR_MIN_ROWS: u64 = 4096;
+/// First stored base-dictionary literal ID.
+const FIRST_LITERAL: TermId = TermId(id_tag::LITERAL << 60);
+/// One past the last stored base-dictionary literal ID.
+const END_LITERAL: TermId = TermId((id_tag::LITERAL + 1) << 60);
+/// First ID that is not ordered by base dictionary N-Triples text (delta, scratch, inline).
+const FIRST_UNORDERED: TermId = TermId(id_tag::DELTA << 60);
+/// Maximum distinct objects of `p_val` to enumerate without `literal_text_bound` (and max ID list retained in `object_memo`).
+const SMALL_DOMAIN_LIMIT: usize = 1 << 16;
+/// Maximum distinct stored-literal objects of `p_val` checked once for the canonical-form proof.
+const CANONICAL_CHECK_LIMIT: usize = 1 << 20;
+
+/// Fixed-width literal forms whose N-Triples text order matches lexical / value comparison order.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OrderedKind {
+    /// `^\d{4}-\d{2}-\d{2}$` (`xsd:date`)
+    Date,
+    /// `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$` (`xsd:dateTime`, no timezone)
+    DateTimeNoTz,
+    /// `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$` (`xsd:dateTime`, UTC `Z`)
+    DateTimeUtc,
+}
+
+impl OrderedKind {
+    fn datatype(self) -> &'static str {
+        match self {
+            Self::Date => xsd::DATE.as_str(),
+            Self::DateTimeNoTz | Self::DateTimeUtc => xsd::DATE_TIME.as_str(),
+        }
+    }
+
+    fn memo_key(self) -> &'static str {
+        match self {
+            Self::Date => "shared-count:date",
+            Self::DateTimeNoTz => "shared-count:dateTime-notz",
+            Self::DateTimeUtc => "shared-count:dateTime-utc",
+        }
+    }
+
+    fn is_date_prefix(b: &[u8]) -> bool {
+        b.len() >= 10
+            && b[..10]
+                .iter()
+                .enumerate()
+                .all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    }
+
+    fn is_time_at_11(b: &[u8]) -> bool {
+        b.len() >= 19
+            && b[10] == b'T'
+            && b[11..19]
+                .iter()
+                .enumerate()
+                .all(|(i, c)| if i == 2 || i == 5 { *c == b':' } else { c.is_ascii_digit() })
+    }
+
+    fn matches(self, value: &str) -> bool {
+        let b = value.as_bytes();
+        match self {
+            Self::Date => b.len() == 10 && Self::is_date_prefix(b),
+            Self::DateTimeNoTz => b.len() == 19 && Self::is_date_prefix(b) && Self::is_time_at_11(b),
+            Self::DateTimeUtc => b.len() == 20 && b[19] == b'Z' && Self::is_date_prefix(b) && Self::is_time_at_11(b),
+        }
+    }
+
+    fn classify(l: &Literal) -> Option<Self> {
+        let dt = l.datatype();
+        if dt == xsd::DATE && Self::Date.matches(l.value()) {
+            return Some(Self::Date);
+        }
+        if dt == xsd::DATE_TIME {
+            if Self::DateTimeNoTz.matches(l.value()) {
+                return Some(Self::DateTimeNoTz);
+            }
+            if Self::DateTimeUtc.matches(l.value()) {
+                return Some(Self::DateTimeUtc);
+            }
+        }
+        None
+    }
+}
+
+struct TextBound {
+    is_lower: bool,
+    strict_bound: bool,
+    kind: OrderedKind,
+    text: String,
+}
 
 /// Identifies `(p_key, key_is_object, p_val, entity_col, val_col)` from a 2-pattern BGP where one pattern connects
 /// `entity` to `key_col` (in either orientation) and the other connects `entity` to `val_col` (as object).
@@ -95,6 +183,84 @@ struct TileSpec {
     len: usize,
 }
 
+#[inline]
+fn for_each_val_entity<S: Snapshot + ?Sized>(
+    snap: &S,
+    interrupt: Option<&crate::Interrupt>,
+    p_val: TermId,
+    val: TermId,
+    mut f: impl FnMut(TermId),
+) {
+    let prefix = [p_val, val];
+    if let Some(tails) = snap.matching_tail(Perm::Pos, &prefix) {
+        for (i, t) in tails.iter().enumerate() {
+            if i & 4095 == 0
+                && let Some(int) = interrupt
+            {
+                int.check();
+            }
+            f(t[1]);
+        }
+        return;
+    }
+    if let Some(rows) = snap.matching_rows(Perm::Pos, &prefix) {
+        for (i, r) in rows.iter().enumerate() {
+            if i & 4095 == 0
+                && let Some(int) = interrupt
+            {
+                int.check();
+            }
+            f(r[2]);
+        }
+        return;
+    }
+    for batch in snap.scan(Perm::Pos, &prefix) {
+        if let Some(int) = interrupt {
+            int.check();
+        }
+        let batch = batch.unwrap_or_else(|e| storage_failure(e));
+        for &entity in &batch.cols[2] {
+            f(entity);
+        }
+    }
+}
+
+#[inline]
+fn for_each_entity_key<'a, S: Snapshot + ?Sized>(
+    snap: &'a S,
+    key_perm: Perm,
+    key_probe: &mut Option<Box<dyn Probe + 'a>>,
+    p_key: TermId,
+    entity: TermId,
+    mut f: impl FnMut(TermId),
+) {
+    let prefix = [p_key, entity];
+    if let Some(tails) = snap.matching_tail(key_perm, &prefix) {
+        for t in tails {
+            f(t[1]);
+        }
+        return;
+    }
+    if let Some(rows) = snap.matching_rows(key_perm, &prefix) {
+        for r in rows {
+            f(r[2]);
+        }
+        return;
+    }
+    let probe = key_probe.get_or_insert_with(|| snap.probe(key_perm));
+    let mut next_key = TermId(1);
+    while let Some(k) = probe
+        .seek(&prefix, next_key)
+        .unwrap_or_else(|e| storage_failure(e))
+    {
+        f(k);
+        if k.0 == u64::MAX {
+            break;
+        }
+        next_key = TermId(k.0 + 1);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn execute_dense<S: Snapshot + ?Sized>(
     snap: &S,
@@ -108,36 +274,21 @@ fn execute_dense<S: Snapshot + ?Sized>(
 ) -> Vec<[u32; 2]> {
     let base = tile.min_key.0;
     let len = tile.len;
-    let check = || {
+    let scan_one = |acc: &mut Vec<[u32; 2]>, item: WorkVal| {
         if let Some(i) = interrupt {
             i.check();
         }
-    };
-    let scan_one = |acc: &mut Vec<[u32; 2]>, item: WorkVal| {
-        check();
-        let mut key_probe = snap.probe(key_perm);
+        let mut key_probe = None;
         let add_l = u32::from(item.mask & 1);
         let add_r = u32::from((item.mask >> 1) & 1);
-        for batch in snap.scan(Perm::Pos, &[p_val, item.val]) {
-            check();
-            let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            for &entity in &batch.cols[2] {
-                let mut next_key = TermId(1);
-                while let Some(k) = key_probe
-                    .seek(&[p_key, entity], next_key)
-                    .unwrap_or_else(|e| storage_failure(e))
-                {
-                    let idx = (k.0 - base) as usize;
-                    let slot = &mut acc[idx];
-                    slot[0] += add_l;
-                    slot[1] += add_r;
-                    if k.0 == u64::MAX {
-                        break;
-                    }
-                    next_key = TermId(k.0 + 1);
-                }
-            }
-        }
+        for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
+            for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
+                let idx = (k.0 - base) as usize;
+                let slot = &mut acc[idx];
+                slot[0] += add_l;
+                slot[1] += add_r;
+            });
+        });
     };
 
     if parallel {
@@ -177,35 +328,20 @@ fn execute_sparse<S: Snapshot + ?Sized>(
     work: &[WorkVal],
     parallel: bool,
 ) -> IdMap<[u64; 2]> {
-    let check = || {
+    let scan_one = |acc: &mut IdMap<[u64; 2]>, item: WorkVal| {
         if let Some(i) = interrupt {
             i.check();
         }
-    };
-    let scan_one = |acc: &mut IdMap<[u64; 2]>, item: WorkVal| {
-        check();
-        let mut key_probe = snap.probe(key_perm);
+        let mut key_probe = None;
         let add_l = u64::from(item.mask & 1);
         let add_r = u64::from((item.mask >> 1) & 1);
-        for batch in snap.scan(Perm::Pos, &[p_val, item.val]) {
-            check();
-            let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            for &entity in &batch.cols[2] {
-                let mut next_key = TermId(1);
-                while let Some(k) = key_probe
-                    .seek(&[p_key, entity], next_key)
-                    .unwrap_or_else(|e| storage_failure(e))
-                {
-                    let slot = acc.entry(k).or_insert([0, 0]);
-                    slot[0] += add_l;
-                    slot[1] += add_r;
-                    if k.0 == u64::MAX {
-                        break;
-                    }
-                    next_key = TermId(k.0 + 1);
-                }
-            }
-        }
+        for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
+            for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
+                let slot = acc.entry(k).or_insert([0, 0]);
+                slot[0] += add_l;
+                slot[1] += add_r;
+            });
+        });
     };
 
     if parallel {
@@ -244,7 +380,6 @@ struct SideSpec<'p> {
     key_is_object: bool,
     p_val: Option<TermId>,
     patterns: &'p [TriplePattern],
-    pats: [[Slot; 3]; 2],
     early: Vec<(&'p Expression, Vec<usize>)>,
     agg_cols: Vec<usize>,
     out_cols: Vec<usize>,
@@ -297,13 +432,7 @@ pub(crate) fn try_shared_count_join(
         return Some(Vec::new());
     };
 
-    let left_ranges = self.object_ranges(left_spec.patterns, &left_spec.pats, &left_spec.early, &input[0]);
-    let right_ranges = self.object_ranges(right_spec.patterns, &right_spec.pats, &right_spec.early, &input[0]);
-    let left_range = left_ranges.get(&(p_val, left_spec.val_col))?;
-    let right_range = right_ranges.get(&(p_val, right_spec.val_col))?;
-
-    let left_vals = self.filter_exact_values(&left_range.objects, left_spec.val_col, &left_spec.early);
-    let right_vals = self.filter_exact_values(&right_range.objects, right_spec.val_col, &right_spec.early);
+    let (left_vals, right_vals) = self.resolve_side_values(p_val, &left_spec, &right_spec)?;
 
     let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(left_spec.patterns, 1));
     if left_vals.is_empty() || right_vals.is_empty() {
@@ -314,9 +443,8 @@ pub(crate) fn try_shared_count_join(
     }
 
     let work = merge_work_vals(&left_vals, &right_vals);
-    let total_rows = left_range.rows.saturating_add(right_range.rows);
+    let (total_rows, max_side_rows) = self.estimate_side_rows(p_val, &left_vals, &right_vals);
     let key_is_object = left_spec.key_is_object;
-    let max_side_rows = left_range.rows.max(right_range.rows);
     let parallel = total_rows >= PAR_MIN_ROWS && work.len() > 1;
 
     let tile = self.detect_dense_tile(p_key, key_is_object, total_rows, max_side_rows, work.len(), parallel);
@@ -471,12 +599,232 @@ fn parse_side<'p>(&self, mut cur: &'p GraphPattern) -> Option<SideSpec<'p>> {
         key_is_object,
         p_val,
         patterns,
-        pats,
         early,
         agg_cols,
         out_cols,
         having,
     })
+}
+
+/// Resolves the exact matching distinct object IDs of `p_val` for both sides.
+///
+/// 1. Fast path: when both sides constrain `val_col` with canonical `xsd:date` or `xsd:dateTime` bounds and the
+///    store supports `literal_text_bound`, narrows directly to each side's ID interval (with no selectivity cap)
+///    after verifying once (cached in `object_memo`) that stored literals of that datatype are canonical.
+/// 2. General fallback: when `p_val` has at most `SMALL_DOMAIN_LIMIT` distinct objects, enumerates them once and
+///    evaluates each side's `early` filter directly (works for any datatype, filter, or snapshot).
+fn resolve_side_values(
+    &self,
+    p_val: TermId,
+    left: &SideSpec<'_>,
+    right: &SideSpec<'_>,
+) -> Option<(Vec<TermId>, Vec<TermId>)> {
+    if let (Some(lv), Some(rv)) = (
+        self.try_bounded_values(p_val, left),
+        self.try_bounded_values(p_val, right),
+    ) {
+        return Some((lv, rv));
+    }
+
+    let mut all_objects = Vec::new();
+    if !self.collect_objects_in_range(p_val, TermId(1), None, SMALL_DOMAIN_LIMIT, &mut all_objects) {
+        return None;
+    }
+    let left_vals = self.filter_exact_values(&all_objects, left.val_col, &left.early);
+    let right_vals = self.filter_exact_values(&all_objects, right.val_col, &right.early);
+    Some((left_vals, right_vals))
+}
+
+fn extract_text_bounds(&self, val_col: usize, early: &[(&Expression, Vec<usize>)]) -> Option<Vec<TextBound>> {
+    let mut bounds = Vec::new();
+    for (expr, _) in early {
+        let (is_lower, strict_bound, v, l) = match expr {
+            Expression::Greater(a, b)
+            | Expression::GreaterOrEqual(a, b)
+            | Expression::Less(a, b)
+            | Expression::LessOrEqual(a, b) => {
+                let (var_left, v, l) = match (a.as_ref(), b.as_ref()) {
+                    (Expression::Variable(v), Expression::Literal(l)) => (true, v, l),
+                    (Expression::Literal(l), Expression::Variable(v)) => (false, v, l),
+                    _ => continue,
+                };
+                let (greater, or_equal) = match expr {
+                    Expression::Greater(..) => (true, false),
+                    Expression::GreaterOrEqual(..) => (true, true),
+                    Expression::Less(..) => (false, false),
+                    _ => (false, true),
+                };
+                let is_lower = greater == var_left;
+                let strict_bound = if is_lower { !or_equal } else { or_equal };
+                (is_lower, strict_bound, v, l)
+            }
+            _ => continue,
+        };
+        if self.vars.get(v.as_str()).copied() != Some(val_col) {
+            continue;
+        }
+        let kind = OrderedKind::classify(l)?;
+        bounds.push(TextBound {
+            is_lower,
+            strict_bound,
+            kind,
+            text: Term::from(l.clone()).to_string(),
+        });
+    }
+    if bounds.is_empty() {
+        return None;
+    }
+    let kind = bounds[0].kind;
+    if bounds.iter().any(|b| b.kind != kind) {
+        return None;
+    }
+    Some(bounds)
+}
+
+fn try_bounded_values(&self, p_val: TermId, side: &SideSpec<'_>) -> Option<Vec<TermId>> {
+    let bounds = self.extract_text_bounds(side.val_col, &side.early)?;
+    let kind = bounds[0].kind;
+    let (mut lo, mut hi) = (FIRST_LITERAL, END_LITERAL);
+    for b in &bounds {
+        let id = self
+            .snap
+            .literal_text_bound(&b.text, b.strict_bound)
+            .unwrap_or_else(|e| storage_failure(e))?;
+        if b.is_lower {
+            lo = lo.max(id);
+        } else {
+            hi = hi.min(id);
+        }
+    }
+    let cached_ids = self.verify_canonical_literals(p_val, kind)?;
+    let mut candidates = Vec::new();
+    if lo < hi {
+        if !cached_ids.is_empty() {
+            let a = cached_ids.partition_point(|&x| x < lo);
+            let b = cached_ids.partition_point(|&x| x < hi);
+            candidates.extend_from_slice(&cached_ids[a..b]);
+        } else {
+            self.collect_objects_in_range(p_val, lo, Some(hi), usize::MAX, &mut candidates);
+        }
+    }
+    self.collect_objects_in_range(p_val, FIRST_UNORDERED, None, usize::MAX, &mut candidates);
+    Some(self.filter_exact_values(&candidates, side.val_col, &side.early))
+}
+
+/// Verifies once per `(p_val, kind)` (cached in `Snapshot::object_memo`) that every stored-literal object of
+/// `p_val` with `kind.datatype()` matches `kind`'s fixed-width canonical form.
+/// Returns `Some(ids)` when verified (`ids` holds all stored-literal objects when `<= SMALL_DOMAIN_LIMIT`, or is
+/// empty as a compact marker when larger).
+fn verify_canonical_literals(&self, p_val: TermId, kind: OrderedKind) -> Option<Arc<[TermId]>> {
+    let key = (p_val, kind.memo_key());
+    let memo = self.snap.object_memo();
+    if let Some(cached) = memo.and_then(|m| m.0.lock().ok()?.get(&key).cloned()) {
+        return cached;
+    }
+    let mut ids = Vec::new();
+    let mut ok = self.collect_objects_in_range(p_val, FIRST_LITERAL, Some(END_LITERAL), CANONICAL_CHECK_LIMIT, &mut ids);
+    if ok {
+        let dt = kind.datatype();
+        self.snap
+            .with_terms(&ids, &mut |_, t| {
+                if let TermRef::Literal(l) = t
+                    && l.datatype().as_str() == dt
+                    && !kind.matches(l.value())
+                {
+                    ok = false;
+                }
+            })
+            .unwrap_or_else(|e| storage_failure(e));
+    }
+    let result = ok.then(|| {
+        if ids.len() <= SMALL_DOMAIN_LIMIT {
+            Arc::<[TermId]>::from(ids)
+        } else {
+            Arc::<[TermId]>::from(Vec::new())
+        }
+    });
+    if let Some(m) = memo
+        && let Ok(mut guard) = m.0.lock()
+    {
+        guard.insert(key, result.clone());
+    }
+    result
+}
+
+/// Appends distinct objects of `p` in `[from, to)` (`to = None`: unbounded above), ascending.
+/// Returns `false` if more than `limit` distinct objects exist in the range.
+fn collect_objects_in_range(
+    &self,
+    p: TermId,
+    from: TermId,
+    to: Option<TermId>,
+    limit: usize,
+    out: &mut Vec<TermId>,
+) -> bool {
+    let start = out.len();
+    let mut x = from;
+    while let Some(o) = self
+        .snap
+        .seek(Perm::Pos, &[p], x)
+        .unwrap_or_else(|e| storage_failure(e))
+    {
+        if to.is_some_and(|t| o >= t) {
+            break;
+        }
+        if out.len() - start == limit {
+            return false;
+        }
+        out.push(o);
+        if o.0 == u64::MAX {
+            break;
+        }
+        x = TermId(o.0 + 1);
+    }
+    true
+}
+
+/// Returns `(estimated_total_rows, max_side_rows_upper_bound)` for parallelization and dense-tile overflow safety.
+fn estimate_side_rows(&self, p_val: TermId, left_vals: &[TermId], right_vals: &[TermId]) -> (u64, u64) {
+    if left_vals.len() + right_vals.len() <= 4096 {
+        let count_side = |vals: &[TermId]| -> u64 {
+            vals.iter()
+                .map(|&v| {
+                    self.snap
+                        .count(Perm::Pos, &[p_val, v])
+                        .unwrap_or_else(|e| storage_failure(e))
+                })
+                .sum()
+        };
+        let l = count_side(left_vals);
+        let r = count_side(right_vals);
+        return (l.saturating_add(r), l.max(r));
+    }
+    let p_val_total = self
+        .snap
+        .count(Perm::Pos, &[p_val])
+        .unwrap_or_else(|e| storage_failure(e));
+    let sample_side = |vals: &[TermId]| -> u64 {
+        const SAMPLES: usize = 64;
+        let step = (vals.len() / SAMPLES).max(1);
+        let mut sampled = 0u64;
+        let mut sum = 0u64;
+        for &v in vals.iter().step_by(step).take(SAMPLES) {
+            sum += self
+                .snap
+                .count(Perm::Pos, &[p_val, v])
+                .unwrap_or_else(|e| storage_failure(e));
+            sampled += 1;
+        }
+        let est = sum
+            .saturating_mul(vals.len() as u64)
+            .checked_div(sampled)
+            .unwrap_or(0)
+            .max(vals.len() as u64);
+        est.min(p_val_total)
+    };
+    let l = sample_side(left_vals);
+    let r = sample_side(right_vals);
+    (l.saturating_add(r), p_val_total)
 }
 
 /// Evaluates `early` once per distinct candidate object ID so the range scan needs no per-triple filter evaluation.
@@ -497,8 +845,9 @@ fn filter_exact_values(
     out
 }
 
-/// Checks via O(log MAX_TILE_SPAN) seeks whether all keys of `p_key` share one tag and fit in a cache-friendly
-/// direct-indexed `[u32; 2]` tile within the working-memory budget.
+/// Checks via O(1) slice bounds (when `matching_tail` / `matching_rows` is available) or O(log MAX_TILE_SPAN) seeks
+/// whether all keys of `p_key` share one tag and fit in a cache-friendly direct-indexed `[u32; 2]` tile within the
+/// working-memory budget.
 fn detect_dense_tile(
     &self,
     p_key: TermId,
@@ -512,39 +861,63 @@ fn detect_dense_tile(
         return None;
     }
     let domain_perm = if key_is_object { Perm::Pos } else { Perm::Pso };
-    let min_key = self
-        .snap
-        .seek(domain_perm, &[p_key], TermId(1))
-        .unwrap_or_else(|e| storage_failure(e))?;
-    let limit_id = min_key.0.checked_add(MAX_TILE_SPAN)?;
-    if id_tag::of(TermId(limit_id - 1)) != id_tag::of(min_key) {
-        return None;
-    }
-    if self
-        .snap
-        .seek(domain_perm, &[p_key], TermId(limit_id))
-        .unwrap_or_else(|e| storage_failure(e))
-        .is_some()
-    {
-        return None;
-    }
-    // Binary-search the exact tight span `max_key - min_key + 1` in <= 20 index seeks.
-    let mut lo = 1usize;
-    let mut hi = MAX_TILE_SPAN as usize;
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
+    let (min_key, len) = if let Some(tails) = self.snap.matching_tail(domain_perm, &[p_key]) {
+        let min_key = tails.first()?[0];
+        let max_key = tails.last()?[0];
+        if id_tag::of(max_key) != id_tag::of(min_key) {
+            return None;
+        }
+        let span = max_key.0.checked_sub(min_key.0)?.checked_add(1)?;
+        if span > MAX_TILE_SPAN {
+            return None;
+        }
+        (min_key, span as usize)
+    } else if let Some(rows) = self.snap.matching_rows(domain_perm, &[p_key]) {
+        let min_key = rows.first()?[1];
+        let max_key = rows.last()?[1];
+        if id_tag::of(max_key) != id_tag::of(min_key) {
+            return None;
+        }
+        let span = max_key.0.checked_sub(min_key.0)?.checked_add(1)?;
+        if span > MAX_TILE_SPAN {
+            return None;
+        }
+        (min_key, span as usize)
+    } else {
+        let min_key = self
+            .snap
+            .seek(domain_perm, &[p_key], TermId(1))
+            .unwrap_or_else(|e| storage_failure(e))?;
+        let limit_id = min_key.0.checked_add(MAX_TILE_SPAN)?;
+        if id_tag::of(TermId(limit_id - 1)) != id_tag::of(min_key) {
+            return None;
+        }
         if self
             .snap
-            .seek(domain_perm, &[p_key], TermId(min_key.0 + mid as u64))
+            .seek(domain_perm, &[p_key], TermId(limit_id))
             .unwrap_or_else(|e| storage_failure(e))
             .is_some()
         {
-            lo = mid + 1;
-        } else {
-            hi = mid;
+            return None;
         }
-    }
-    let len = lo;
+        // Binary-search the exact tight span `max_key - min_key + 1` in <= 20 index seeks.
+        let mut lo = 1usize;
+        let mut hi = MAX_TILE_SPAN as usize;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if self
+                .snap
+                .seek(domain_perm, &[p_key], TermId(min_key.0 + mid as u64))
+                .unwrap_or_else(|e| storage_failure(e))
+                .is_some()
+            {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        (min_key, lo)
+    };
     // Avoid zero-filling a huge tile for a tiny query.
     if len > 4096 && (len as u64) > total_rows.saturating_mul(4) {
         return None;
@@ -822,6 +1195,10 @@ mod tests {
         Term::Literal(Literal::new_typed_literal(s, xsd::DATE))
     }
 
+    fn datetime(s: &str) -> Term {
+        Term::Literal(Literal::new_typed_literal(s, xsd::DATE_TIME))
+    }
+
     fn sorted_solutions(res: QueryResult) -> Vec<Vec<Option<String>>> {
         let QueryResult::Solutions { rows, .. } = res else {
             panic!("expected Solutions");
@@ -1018,5 +1395,223 @@ mod tests {
         );
         let expected_dist = sorted_solutions(query_with(&snap, &q_distinct_ref, &Options::default()).unwrap());
         assert_eq!(sorted_solutions(dist_res), expected_dist, "DISTINCT results must match");
+    }
+
+    #[test]
+    fn bsbm_bi_q3_datetime_shared_count_join_dense_and_sparse_match_general() {
+        let p_review_for = iri("http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/vocabulary/reviewFor");
+        let p_date = iri("http://purl.org/dc/elements/1.1/date");
+        let mut triples = Vec::new();
+        let mut rid = 0usize;
+
+        // 6 months (Jan..Jun 2026) so each 2-month slice is ~33% (> 15% range_pushdown MAX_FRACTION!).
+        for month in 1..=6u32 {
+            for day in 1..=10u32 {
+                let d = datetime(&format!("2026-{month:02}-{day:02}T00:00:00"));
+                for p in 0..30usize {
+                    let include = match p {
+                        0..=14 => true,
+                        15..=19 => month == 4 || month == 5,
+                        20..=24 => month == 2 || month == 3,
+                        _ => month == 1 || month == 6,
+                    };
+                    if !include {
+                        continue;
+                    }
+                    let reps = 1 + ((p + month as usize) % 3);
+                    for _ in 0..reps {
+                        let rev = iri(&format!(
+                            "http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/instances/dataFromRatingSite1/Review{rid}"
+                        ));
+                        rid += 1;
+                        let prod = iri(&format!(
+                            "http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/instances/dataFromProducer1/Product{p:03}"
+                        ));
+                        triples.push((rev.clone(), p_review_for.clone(), prod));
+                        triples.push((rev, p_date.clone(), d.clone()));
+                    }
+                }
+            }
+        }
+
+        let snap_dense = OrderedSnap::build(&triples, 1);
+        let snap_sparse = OrderedSnap::build(&triples, 100_000);
+
+        let query = r#"
+            PREFIX bsbm: <http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/vocabulary/>
+            PREFIX dc: <http://purl.org/dc/elements/1.1/>
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT ?product (xsd:float(?monthCount)/?monthBeforeCount AS ?ratio) WHERE {
+                { SELECT ?product (COUNT(?review) AS ?monthCount) WHERE {
+                    ?review bsbm:reviewFor ?product .
+                    ?review dc:date ?date .
+                    FILTER(?date >= "2026-04-01T00:00:00"^^xsd:dateTime && ?date < "2026-06-01T00:00:00"^^xsd:dateTime)
+                } GROUP BY ?product }
+                { SELECT ?product (COUNT(?review) AS ?monthBeforeCount) WHERE {
+                    ?review bsbm:reviewFor ?product .
+                    ?review dc:date ?date .
+                    FILTER(?date >= "2026-02-01T00:00:00"^^xsd:dateTime && ?date < "2026-04-01T00:00:00"^^xsd:dateTime)
+                } GROUP BY ?product HAVING (COUNT(?review) > 0) }
+            } ORDER BY DESC(xsd:float(?monthCount)/?monthBeforeCount) ?product LIMIT 10
+        "#;
+
+        let general = Options { general_group: true, ..Options::default() };
+        let fast = Options::default();
+
+        let expected = sorted_solutions(query_with(&snap_dense, query, &general).unwrap());
+        assert_eq!(expected.len(), 10, "expected LIMIT 10 results");
+
+        let (dense_res, dense_trace) = plan_trace::capture(|| query_with(&snap_dense, query, &fast).unwrap());
+        assert!(
+            dense_trace.iter().any(|l| l.contains("strategy=shared-count-join-dense")),
+            "expected dense shared-count-join strategy, got {dense_trace:?}"
+        );
+        assert_eq!(sorted_solutions(dense_res), expected, "dense mismatch");
+
+        let (sparse_res, sparse_trace) = plan_trace::capture(|| query_with(&snap_sparse, query, &fast).unwrap());
+        assert!(
+            sparse_trace.iter().any(|l| l.contains("strategy=shared-count-join-sparse")),
+            "expected sparse shared-count-join strategy, got {sparse_trace:?}"
+        );
+        assert_eq!(sorted_solutions(sparse_res), expected, "sparse mismatch");
+    }
+
+    /// Wrapper over `OrderedSnap` that exposes `matching_rows` (testing the zero-copy slice fast paths in
+    /// `execute_dense`, `execute_sparse`, and `detect_dense_tile`).
+    struct RowsSnap(OrderedSnap);
+
+    impl Dictionary for RowsSnap {
+        fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { self.0.lookup(term) }
+        fn resolve(&self, id: TermId) -> Result<Term, StorageError> { self.0.resolve(id) }
+        fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
+            self.0.with_term(id, f)
+        }
+        fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> {
+            self.0.literal_text_bound(text, strict)
+        }
+    }
+
+    impl Snapshot for RowsSnap {
+        fn scan<'a>(
+            &'a self,
+            perm: Perm,
+            prefix: &[TermId],
+        ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
+            self.0.scan(perm, prefix)
+        }
+        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+            self.0.count(perm, prefix)
+        }
+        fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
+            self.0.seek(perm, prefix, target)
+        }
+        fn matching_rows(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 3]]> {
+            let rows = self.0.rows(perm);
+            let k = prefix.len();
+            let lo = rows.partition_point(|r| &r[..k] < prefix);
+            let hi = rows.partition_point(|r| &r[..k] <= prefix);
+            Some(&rows[lo..hi])
+        }
+    }
+
+    #[test]
+    fn bsbm_bi_q3_rows_fast_path_and_80k_product_dense_tile() {
+        // 1. Verify zero-copy `matching_rows` fast path matches general execution on BSBM BI Q3.
+        let p_review_for = iri("http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/vocabulary/reviewFor");
+        let p_date = iri("http://purl.org/dc/elements/1.1/date");
+        let mut triples = Vec::new();
+        for m in [2u32, 3, 4, 5] {
+            let d = datetime(&format!("2026-{m:02}-15T12:30:00"));
+            for p in 0..20usize {
+                let rev = iri(&format!("http://ex.org/rev/{m}/{p}"));
+                let prod = iri(&format!("http://ex.org/prod/{p:03}"));
+                triples.push((rev.clone(), p_review_for.clone(), prod));
+                triples.push((rev, p_date.clone(), d.clone()));
+            }
+        }
+        let snap = RowsSnap(OrderedSnap::build(&triples, 1));
+        let query = r#"
+            PREFIX bsbm: <http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/vocabulary/>
+            PREFIX dc: <http://purl.org/dc/elements/1.1/>
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT ?product (xsd:float(?monthCount)/?monthBeforeCount AS ?ratio) WHERE {
+                { SELECT ?product (COUNT(?review) AS ?monthCount) WHERE {
+                    ?review bsbm:reviewFor ?product .
+                    ?review dc:date ?date .
+                    FILTER(?date >= "2026-04-01T00:00:00"^^xsd:dateTime && ?date < "2026-06-01T00:00:00"^^xsd:dateTime)
+                } GROUP BY ?product }
+                { SELECT ?product (COUNT(?review) AS ?monthBeforeCount) WHERE {
+                    ?review bsbm:reviewFor ?product .
+                    ?review dc:date ?date .
+                    FILTER(?date >= "2026-02-01T00:00:00"^^xsd:dateTime && ?date < "2026-04-01T00:00:00"^^xsd:dateTime)
+                } GROUP BY ?product HAVING (COUNT(?review) > 0) }
+            } ORDER BY DESC(xsd:float(?monthCount)/?monthBeforeCount) ?product LIMIT 10
+        "#;
+        let expected = sorted_solutions(
+            query_with(&snap, query, &Options { general_group: true, ..Options::default() }).unwrap(),
+        );
+        let (res, trace) = plan_trace::capture(|| query_with(&snap, query, &Options::default()).unwrap());
+        assert!(
+            trace.iter().any(|l| l.contains("strategy=shared-count-join-dense")),
+            "expected dense strategy on matching_rows snap, got {trace:?}"
+        );
+        assert_eq!(sorted_solutions(res), expected);
+
+        // 2. Verify `detect_dense_tile` selects a 640 KB `[u32; 2]` tile for an 80,000-ID product span
+        //    end-to-end through `query_with` (on both `scan`+`probe` and `matching_rows` paths).
+        let mut wide_triples = Vec::new();
+        let d_left = datetime("2026-04-15T00:00:00");
+        let d_right = datetime("2026-02-15T00:00:00");
+        // 20,000 total review triples (10,000 per side) across 20 products whose IDs span 80,000 ->
+        // `len = 80_000 <= total_rows * 4 (80_000)` -> 640 KB `[u32; 2]` dense tile.
+        for side in 0..2usize {
+            let d = if side == 0 { &d_left } else { &d_right };
+            for i in 0..10_000usize {
+                let p = i % 20;
+                let rev = iri(&format!("http://ex.org/rev/{side}/{i:05}"));
+                let prod = iri(&format!("http://ex.org/prod/{p:02}"));
+                wide_triples.push((rev.clone(), p_review_for.clone(), prod));
+                wide_triples.push((rev, p_date.clone(), d.clone()));
+            }
+        }
+        // Build an OrderedSnap where `prod/00..prod/19` span exactly 80,000 IDs while reviews stay compact.
+        let mut base_snap = OrderedSnap::build(&wide_triples, 1);
+        let prod_last = iri("http://ex.org/prod/19");
+        let prod_first = iri("http://ex.org/prod/00");
+        let min_prod_id = base_snap.by_term[&prod_first];
+        let old_last_id = base_snap.by_term[&prod_last];
+        let new_last_id = TermId(min_prod_id.0 + 79_999);
+        base_snap.by_term.insert(prod_last.clone(), new_last_id);
+        base_snap.by_id.remove(&old_last_id);
+        base_snap.by_id.insert(new_last_id, prod_last);
+        for (_, rows) in &mut base_snap.by_perm {
+            for r in rows.iter_mut() {
+                for c in r.iter_mut() {
+                    if *c == old_last_id {
+                        *c = new_last_id;
+                    }
+                }
+            }
+            rows.sort_unstable();
+        }
+        let expected_wide = sorted_solutions(
+            query_with(&base_snap, query, &Options { general_group: true, ..Options::default() }).unwrap(),
+        );
+        let (wide_seek_res, wide_seek_trace) =
+            plan_trace::capture(|| query_with(&base_snap, query, &Options::default()).unwrap());
+        assert!(
+            wide_seek_trace.iter().any(|l| l.contains("strategy=shared-count-join-dense")),
+            "80k product span (seek path) should use dense 640 KB tile, got {wide_seek_trace:?}"
+        );
+        assert_eq!(sorted_solutions(wide_seek_res), expected_wide);
+
+        let wide_rows_snap = RowsSnap(base_snap);
+        let (wide_rows_res, wide_rows_trace) =
+            plan_trace::capture(|| query_with(&wide_rows_snap, query, &Options::default()).unwrap());
+        assert!(
+            wide_rows_trace.iter().any(|l| l.contains("strategy=shared-count-join-dense")),
+            "80k product span (matching_rows path) should use dense 640 KB tile, got {wide_rows_trace:?}"
+        );
+        assert_eq!(sorted_solutions(wide_rows_res), expected_wide);
     }
 }

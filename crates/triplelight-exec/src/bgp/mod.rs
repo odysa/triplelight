@@ -148,6 +148,10 @@ const PAR_LIST_CHUNK: usize = 4096;
 /// parallelize across rayon chunks, and the rows per chunk.
 const PAR_EXTEND_MIN_ROWS: usize = 16_384;
 const PAR_EXTEND_CHUNK: usize = 4096;
+/// Candidates from which star-center probing (`project_star_center`, `count_star`) parallelizes across rayon chunks,
+/// and candidates per chunk (large enough to amortize per-chunk stateful cursor allocation and cold seeks).
+const PAR_STAR_MIN_CANDIDATES: usize = 16_384;
+const PAR_STAR_CHUNK: usize = 8192;
 
 pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     pub snap: &'a S,
@@ -846,20 +850,59 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // A pattern whose only variable is the center (`?c p o`) is a sorted list of exactly the centers it admits:
         // the leapfrog intersects those, skipping ahead in each, and only the patterns with leaves are probed.
         let (lists, probes): (Vec<usize>, Vec<usize>) = (0..plans.len()).partition(|&i| prefixes[i].2 == 2);
-        // The most selective pattern leads the intersection too, leaves or not (it is then also probed for its count).
-        let lists = if lists.contains(&0) { lists } else { std::iter::once(0).chain(lists).collect() };
+        // The most selective pattern leads the intersection too, leaves or not (it is then also probed for its count,
+        // unless a single-list sequential scan already counted it).
+        let lead_is_probe = !lists.contains(&0);
+        let lists = if lead_is_probe { std::iter::once(0).chain(lists).collect() } else { lists };
         Some(StarPlan {
             list_prefixes: lists.iter().map(|&i| (prefixes[i].0, prefixes[i].1)).collect(),
             lists: lists.into_iter().map(|i| plans[i]).collect(),
             probes: probes.into_iter().map(|i| prefixes[i]).collect(),
+            lead_is_probe,
         })
     }
 
-    fn star_candidates(&self, lists: &[(Perm, [Slot; 3])], center: usize) -> Vec<TermId> {
+    /// Distinct ascending centers from `plan.lists`. When there is only one list, scans it sequentially instead of
+    /// issuing one `seek` per candidate; if that list is also `plan.probes[0]` (`plan.lead_is_probe`), returns
+    /// `skip_first = true` (and per-candidate counts when `need_counts` is true) so `plan.probes[0]` is not re-probed.
+    fn star_candidates(&self, plan: &StarPlan, center: usize, need_counts: bool) -> (Vec<TermId>, Option<Vec<u64>>, bool) {
+        if plan.lists.len() == 1 {
+            let (perm, key) = plan.lists[0];
+            let k = key.iter().position(|s| matches!(s, Slot::Var(v) if *v == center)).unwrap();
+            let mut prefix = [UNBOUND; 3];
+            for (j, s) in key[..k].iter().enumerate() {
+                if let Slot::Const(id) = s { prefix[j] = id.unwrap() }
+            }
+            let mut candidates = Vec::new();
+            let mut counts = (plan.lead_is_probe && need_counts).then(Vec::new);
+            for batch in self.snap.scan(perm, &prefix[..k]) {
+                self.check();
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                if k == 2 {
+                    candidates.extend_from_slice(&batch.cols[2]);
+                } else if let Some(cs) = &mut counts {
+                    for &c in &batch.cols[k] {
+                        if candidates.last() == Some(&c) {
+                            *cs.last_mut().unwrap() += 1;
+                        } else {
+                            candidates.push(c);
+                            cs.push(1);
+                        }
+                    }
+                } else {
+                    for &c in &batch.cols[k] {
+                        if candidates.last() != Some(&c) {
+                            candidates.push(c);
+                        }
+                    }
+                }
+            }
+            return (candidates, counts, plan.lead_is_probe);
+        }
         let mut candidates = Vec::new();
-        let mut seekers = self.make_probes(lists);
-        self.leap_with_probes(lists, center, &vec![UNBOUND; self.w], &mut seekers, |x, _| candidates.push(x));
-        candidates
+        let mut seekers = self.make_probes(&plan.lists);
+        self.leap_with_probes(&plan.lists, center, &vec![UNBOUND; self.w], &mut seekers, |x, _| candidates.push(x));
+        (candidates, None, false)
     }
 
     /// Solutions of a star BGP (`pattern::star_center`), and how many distinct center values they have, without
@@ -875,13 +918,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             let n = self.intersect_count(&plan.list_prefixes);
             return (n, n);
         }
-        let candidates = self.star_candidates(&plan.lists, center);
-        let probes = &plan.probes;
-        let part = |values: &[TermId]| {
+        let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, true);
+        let probes = if skip_first { &plan.probes[1..] } else { &plan.probes[..] };
+        let part = |values: &[TermId], base_counts: Option<&[u64]>| {
+            self.check();
             let (mut sum, mut centers) = (0, 0);
             let mut counters: Vec<_> = probes.iter().map(|&(perm, _, _)| self.snap.probe(perm)).collect();
-            'next: for &c in values {
-                let mut product = 1;
+            'next: for (idx, &c) in values.iter().enumerate() {
+                if idx.is_multiple_of(CHECK_ROWS * 16) { self.check() }
+                let mut product = base_counts.map_or(1u64, |cs| cs[idx]);
                 for (j, &(_, mut prefix, k)) in probes.iter().enumerate() {
                     prefix[k] = c;
                     let n = counters[j].count(&prefix[..=k]).unwrap_or_else(|e| storage_failure(e));
@@ -893,27 +938,34 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             (sum, centers)
         };
         let add = |a: (u64, u64), b: (u64, u64)| (checked_count(a.0, b.0), a.1 + b.1);
-        if candidates.len() >= 64 { candidates.par_chunks(256).map(part).reduce(|| (0, 0), add) } else { part(&candidates) }
+        if candidates.len() >= PAR_STAR_MIN_CANDIDATES && rayon::current_num_threads() >= 2 {
+            candidates.par_chunks(PAR_STAR_CHUNK).enumerate().map(|(ci, values)| {
+                let start = ci * PAR_STAR_CHUNK;
+                part(values, init_counts.as_deref().map(|cs| &cs[start..start + values.len()]))
+            }).reduce(|| (0, 0), add)
+        } else {
+            part(&candidates, init_counts.as_deref())
+        }
     }
 
     /// Center values of a star BGP (`pattern::star_center`) projecting only `center`, without enumerating leaf
     /// columns. When `distinct` is false, each surviving center is emitted once per matching leaf combination
     /// (exact SPARQL bag multiplicity); when `distinct` is true, each surviving center is emitted once.
-    #[allow(dead_code)] // helper for single-variable star projection callers (e.g. WatDiv C3)
     pub(crate) fn project_star_center(&self, pats: &[[Slot; 3]], center: usize, distinct: bool) -> Vec<TermId> {
         let Some(plan) = self.star_plan(pats, center) else { return Vec::new() };
-        let candidates = self.star_candidates(&plan.lists, center);
-        if plan.probes.is_empty() {
+        let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, !distinct);
+        let probes = if skip_first { &plan.probes[1..] } else { &plan.probes[..] };
+        if probes.is_empty() && init_counts.is_none() {
             self.check_budget(candidates.len());
             return candidates;
         }
-        let probes = &plan.probes;
-        let part = |values: &[TermId]| {
+        let part = |values: &[TermId], base_counts: Option<&[u64]>| {
             self.check();
             let mut out = Vec::with_capacity(values.len());
             let mut counters: Vec<_> = probes.iter().map(|&(perm, _, _)| self.snap.probe(perm)).collect();
-            'next: for &c in values {
-                let mut product = 1u64;
+            'next: for (idx, &c) in values.iter().enumerate() {
+                if idx.is_multiple_of(CHECK_ROWS * 16) { self.check() }
+                let mut product = base_counts.map_or(1u64, |cs| cs[idx]);
                 for (j, &(_, mut prefix, k)) in probes.iter().enumerate() {
                     prefix[k] = c;
                     let n = counters[j].count(&prefix[..=k]).unwrap_or_else(|e| storage_failure(e));
@@ -932,13 +984,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             }
             out
         };
-        if candidates.len() >= 64 {
-            let parts: Vec<Vec<TermId>> = candidates.par_chunks(256).map(part).collect();
+        if candidates.len() >= PAR_STAR_MIN_CANDIDATES && rayon::current_num_threads() >= 2 {
+            let parts: Vec<Vec<TermId>> = candidates.par_chunks(PAR_STAR_CHUNK).enumerate().map(|(ci, values)| {
+                let start = ci * PAR_STAR_CHUNK;
+                part(values, init_counts.as_deref().map(|cs| &cs[start..start + values.len()]))
+            }).collect();
             let total: usize = parts.iter().map(Vec::len).sum();
             self.check_budget(total);
             parts.concat()
         } else {
-            part(&candidates)
+            let out = part(&candidates, init_counts.as_deref());
+            self.check_budget(out.len());
+            out
         }
     }
 
@@ -1086,6 +1143,7 @@ struct StarPlan {
     lists: Vec<(Perm, [Slot; 3])>,
     list_prefixes: Vec<(Perm, [TermId; 3])>,
     probes: Vec<(Perm, [TermId; 3], usize)>,
+    lead_is_probe: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -1652,5 +1710,41 @@ pub(crate) mod sorted_probe_tests {
         let got_list = bgp1.project_star_center(&list_only, 0, false);
         let expected_list: Vec<TermId> = (1..=120u64).filter(|c| c % 5 != 0).map(TermId).collect();
         assert_eq!(got_list, expected_list);
+    }
+
+    #[test]
+    fn project_star_center_parallel_large_all_leaf_star_preserves_order_and_multiplicity() {
+        let n_centers = (PAR_STAR_MIN_CANDIDATES + 2000) as u64;
+        let mut t = Vec::with_capacity((n_centers * 5) as usize);
+        let mut expected_bag = Vec::new();
+        let mut expected_distinct = Vec::new();
+        for c in 1..=n_centers {
+            // Pattern 0 (smallest): 1..=2 leaves per center (lead_is_probe = true, lists.len() == 1).
+            let m0 = 1 + (c % 2);
+            for j in 0..m0 { t.push([c, 200, 100_000 + c * 4 + j]); }
+            // Pattern 1: missing on c % 7 == 0, otherwise 1..=3 leaves.
+            let m1 = if c % 7 == 0 { 0 } else { 1 + (c % 3) };
+            for j in 0..m1 { t.push([c, 201, 200_000 + c * 4 + j]); }
+            // Pattern 2: incoming edge (?s 202 ?c), 1..=2 leaves except c % 11 == 0.
+            let m2 = if c % 11 == 0 { 0 } else { 1 + ((c / 3) % 2) };
+            for j in 0..m2 { t.push([300_000 + c * 4 + j, 202, c]); }
+            let mult = m0 * m1 * m2;
+            if mult > 0 {
+                expected_distinct.push(TermId(c));
+                expected_bag.resize(expected_bag.len() + mult as usize, TermId(c));
+            }
+        }
+        let snap = Triples::new(&t);
+        let pats = [
+            [Slot::Var(0), Slot::Const(Some(TermId(200))), Slot::Var(1)],
+            [Slot::Var(0), Slot::Const(Some(TermId(201))), Slot::Var(2)],
+            [Slot::Var(3), Slot::Const(Some(TermId(202))), Slot::Var(0)],
+        ];
+        let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let got_bag = bgp.project_star_center(&pats, 0, false);
+        let got_distinct = bgp.project_star_center(&pats, 0, true);
+        assert_eq!(got_bag, expected_bag);
+        assert_eq!(got_distinct, expected_distinct);
+        assert_eq!(bgp.count_star(&pats, 0), (expected_bag.len() as u64, expected_distinct.len() as u64));
     }
 }

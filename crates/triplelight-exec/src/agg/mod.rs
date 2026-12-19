@@ -22,7 +22,6 @@ use crate::sparql::{AggregateExpression, AggregateFunction, Expression};
 use crate::storage::Snapshot;
 use expr::Num;
 use rayon::prelude::*;
-use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use triplelight_rdf::{Literal, Term, Variable};
@@ -286,6 +285,60 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             )
             .map(|(local, _)| local)
             .collect();
+        self.merge_and_materialize_multi_counts(partials, kidx, specs, bytes_per_group)
+    }
+
+    /// Two-phase morsel-driven parallel COUNT for multi-key or multi-COUNT queries over a flat row buffer.
+    fn count_multi_parallel_flat(&self, flat: &[TermId], w: usize, kidx: &[usize], specs: &[Spec<'_>]) -> Vec<Row> {
+        let value_cols: Vec<Option<usize>> = specs.iter().map(|s| match s.kind {
+            Kind::CountAll { .. } => None,
+            Kind::Count => Some(s.col),
+            _ => unreachable!("count_multi_parallel_flat only handles non-DISTINCT COUNT"),
+        }).collect();
+        let nspec = value_cols.len();
+        let bytes_per_group = 64 + 8 * kidx.len() as u64 + 32 * nspec as u64;
+        let interrupt = self.interrupt;
+        let budget = self.budget;
+        let partials: Vec<FastMap<Vec<TermId>, Vec<u64>>> = flat
+            .par_chunks(w * COUNT_MORSEL_ROWS)
+            .fold(
+                || (FastMap::<Vec<TermId>, Vec<u64>>::default(), budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e)))),
+                |(mut local, mut held), morsel| {
+                    let mut key = Vec::with_capacity(kidx.len());
+                    for (i, row) in morsel.chunks_exact(w).enumerate() {
+                        if i.is_multiple_of(4096) && let Some(intr) = interrupt { intr.check(); }
+                        key.clear();
+                        key.extend(kidx.iter().map(|&ki| row[ki]));
+                        let counts = match local.get_mut(key.as_slice()) {
+                            Some(c) => c,
+                            None => {
+                                local.insert(key.clone(), vec![0u64; nspec]);
+                                if local.len().is_multiple_of(4096) {
+                                    Self::resize(&mut held, local.len() as u64 * bytes_per_group);
+                                }
+                                local.get_mut(key.as_slice()).unwrap()
+                            }
+                        };
+                        for (c, &vc) in counts.iter_mut().zip(&value_cols) {
+                            *c += u64::from(vc.is_none_or(|col| row[col] != UNBOUND));
+                        }
+                    }
+                    (local, held)
+                },
+            )
+            .map(|(local, _)| local)
+            .collect();
+        self.merge_and_materialize_multi_counts(partials, kidx, specs, bytes_per_group)
+    }
+
+    /// Merge thread-local multi-key/multi-COUNT maps and materialize grouped rows.
+    fn merge_and_materialize_multi_counts(
+        &self,
+        partials: Vec<FastMap<Vec<TermId>, Vec<u64>>>,
+        kidx: &[usize],
+        specs: &[Spec<'_>],
+        bytes_per_group: u64,
+    ) -> Vec<Row> {
         let mut partials: Vec<FastMap<Vec<TermId>, Vec<u64>>> = partials.into_iter().filter(|m| !m.is_empty()).collect();
         if let Some(max_idx) = partials.iter().enumerate().max_by_key(|(_, m)| m.len()).map(|(i, _)| i) {
             partials.swap(0, max_idx);
@@ -322,8 +375,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }).collect()
     }
 
-    /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
-    pub(super) fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
+    /// Parse `aggs` into fast-group [`Spec`]s, or `None` if any aggregate requires the general path.
+    fn parse_fast_specs<'e>(&self, aggs: &'e [(Variable, AggregateExpression)]) -> Option<Vec<Spec<'e>>> {
         let mut specs = Vec::with_capacity(aggs.len());
         for (v, a) in aggs {
             let out = self.var(v);
@@ -358,40 +411,96 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }
             });
         }
-        if let ([key_col], [Spec { kind, col, distinct: false, out, arg: Arg::Var }, aliases @ ..]) =
-            (kidx, specs.as_slice())
-            && aggs[1..].iter().all(|(_, aggregate)| aggregate == &aggs[0].1)
-            && let Some(value_col) = match kind {
-                Kind::CountAll { distinct: false } => Some(None),
-                Kind::Count => Some(Some(*col)),
-                _ => None,
-            }
-        {
-            let mut out_cols = Vec::with_capacity(1 + aliases.len());
-            out_cols.push(*out);
-            out_cols.extend(aliases.iter().map(|alias| alias.out));
-            return Some(self.count_one_key_rows(rows, *key_col, value_col, &out_cols));
+        Some(specs)
+    }
+
+    /// Recognise one-key GROUP BY with one or more identical non-DISTINCT `COUNT(*)` or `COUNT(?v)` specs.
+    fn single_key_count_spec(
+        kidx: &[usize],
+        specs: &[Spec<'_>],
+        aggs: &[(Variable, AggregateExpression)],
+    ) -> Option<(usize, Option<usize>, Vec<usize>)> {
+        let ([key_col], [Spec { kind, col, distinct: false, out, arg: Arg::Var }, aliases @ ..]) =
+            (kidx, specs)
+        else {
+            return None;
+        };
+        if !aggs[1..].iter().all(|(_, aggregate)| aggregate == &aggs[0].1) {
+            return None;
         }
-        if rows.len() >= PARALLEL_COUNT_THRESHOLD
-            && rayon::current_num_threads() >= 2
-            && !specs.is_empty()
+        let value_col = match kind {
+            Kind::CountAll { distinct: false } => None,
+            Kind::Count => Some(*col),
+            _ => return None,
+        };
+        let mut out_cols = Vec::with_capacity(1 + aliases.len());
+        out_cols.push(*out);
+        out_cols.extend(aliases.iter().map(|alias| alias.out));
+        Some((*key_col, value_col, out_cols))
+    }
+
+    /// Whether every aggregate is a non-DISTINCT bare-variable `COUNT(*)` or `COUNT(?v)`.
+    fn all_non_distinct_var_count(specs: &[Spec<'_>]) -> bool {
+        !specs.is_empty()
             && specs.iter().all(|s| {
                 !s.distinct
                     && matches!(s.arg, Arg::Var)
                     && matches!(s.kind, Kind::CountAll { distinct: false } | Kind::Count)
             })
+    }
+
+    /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
+    pub(super) fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
+        let specs = self.parse_fast_specs(aggs)?;
+        if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, &specs, aggs) {
+            return Some(self.count_one_key_rows(rows, key_col, value_col, &out_cols));
+        }
+        if rows.len() >= PARALLEL_COUNT_THRESHOLD
+            && rayon::current_num_threads() >= 2
+            && Self::all_non_distinct_var_count(&specs)
         {
             return Some(self.count_multi_parallel(rows, kidx, &specs));
         }
-        let nums: RefCell<FastMap<TermId, Option<Num>>> = RefCell::new(FastMap::default());
-        let terms: RefCell<FastMap<TermId, Term>> = RefCell::new(FastMap::default());
-        let num = |id: TermId| *nums.borrow_mut().entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
-        let cmp = |a: TermId, b: TermId| -> Ordering {
-            let mut t = terms.borrow_mut();
-            let ta = t.entry(a).or_insert_with(|| self.resolve(a)).clone();
-            let tb = t.entry(b).or_insert_with(|| self.resolve(b));
-            expr::order_cmp(Some(&ta), Some(tb))
-        };
+        Some(self.fast_group_iter(rows.iter().map(Vec::as_slice), kidx, &specs))
+    }
+
+    /// Fast GROUP BY directly over a flat row buffer (`flat.chunks_exact(w)`) without materializing `Vec<Row>`.
+    pub(super) fn try_fast_group_flat(
+        &self,
+        flat: &[TermId],
+        w: usize,
+        keys: &[Variable],
+        aggs: &[(Variable, AggregateExpression)],
+    ) -> Option<Vec<Row>> {
+        let specs = self.parse_fast_specs(aggs)?;
+        let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
+        if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(&kidx, &specs, aggs) {
+            return Some(self.count_one_key_flat(flat, w, key_col, value_col, &out_cols));
+        }
+        if flat.len() / w >= PARALLEL_COUNT_THRESHOLD
+            && rayon::current_num_threads() >= 2
+            && Self::all_non_distinct_var_count(&specs)
+        {
+            return Some(self.count_multi_parallel_flat(flat, w, &kidx, &specs));
+        }
+        Some(self.fast_group_iter(flat.chunks_exact(w), &kidx, &specs))
+    }
+
+    /// Core ID-based hash aggregation shared by materialized-row and flat-buffer fast paths.
+    fn fast_group_iter<'r>(
+        &self,
+        rows: impl IntoIterator<Item = &'r [TermId]>,
+        kidx: &[usize],
+        specs: &[Spec<'_>],
+    ) -> Vec<Row> {
+        enum GroupIndex {
+            Empty,
+            Single(usize, IdMap<usize>),
+            Multi(FastMap<Vec<TermId>, usize>, Vec<TermId>),
+        }
+        let mut nums: IdMap<Option<Num>> = IdMap::default();
+        let mut terms: IdMap<Term> = IdMap::default();
+        let mut expr_row: Row = Vec::new();
         let mut expr_memos: Vec<ExprMemo> = specs.iter().map(|s| match s.arg {
             Arg::Var => ExprMemo::None,
             Arg::Expr(_) => match (s.kind, s.distinct) {
@@ -422,30 +531,64 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         // Per group and aggregate: the distinct values already folded (only for DISTINCT aggregates).
         let mut groups: Vec<(Vec<TermId>, Vec<State>, Vec<Seen>)> = Vec::new();
-        let mut pos: FastMap<Vec<TermId>, usize> = FastMap::default();
-        let mut key: Vec<TermId> = Vec::with_capacity(kidx.len());
+        let mut index = match kidx {
+            [] => GroupIndex::Empty,
+            [col] => GroupIndex::Single(*col, IdMap::default()),
+            _ => GroupIndex::Multi(FastMap::default(), Vec::with_capacity(kidx.len())),
+        };
         // MIN/MAX per (group, aggregate) that met an error.
         let mut poisoned: Vec<bool> = Vec::new();
         let mut held = self.reserve(0);
-        for (n, r) in rows.iter().enumerate() {
+        let group_bytes = 64 + 8 * kidx.len() as u64 + 32 * specs.len() as u64;
+        for (n, r) in rows.into_iter().enumerate() {
             if n.is_multiple_of(4096) { self.check() }
-            key.clear();
-            key.extend(kidx.iter().map(|&i| r[i]));
-            let g = match pos.get(key.as_slice()) {
-                Some(&g) => g,
-                None => {
-                    pos.insert(key.clone(), groups.len());
-                    groups.push((key.clone(), fresh(), fresh_seen()));
-                    // A key, its aggregate states and a table entry per group, charged every 4096 groups.
-                    if groups.len().is_multiple_of(4096) { Self::resize(&mut held, groups.len() as u64 * (64 + 8 * kidx.len() as u64 + 32 * specs.len() as u64)) }
-                    poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                    groups.len() - 1
+            let g = match &mut index {
+                GroupIndex::Empty => {
+                    if groups.is_empty() {
+                        groups.push((Vec::new(), fresh(), fresh_seen()));
+                        poisoned.extend(std::iter::repeat_n(false, specs.len()));
+                    }
+                    0
+                }
+                GroupIndex::Single(col, map) => {
+                    let k = r[*col];
+                    match map.get(&k) {
+                        Some(&g) => g,
+                        None => {
+                            let g = groups.len();
+                            map.insert(k, g);
+                            groups.push((vec![k], fresh(), fresh_seen()));
+                            if groups.len().is_multiple_of(4096) {
+                                Self::resize(&mut held, groups.len() as u64 * group_bytes);
+                            }
+                            poisoned.extend(std::iter::repeat_n(false, specs.len()));
+                            g
+                        }
+                    }
+                }
+                GroupIndex::Multi(map, key) => {
+                    key.clear();
+                    key.extend(kidx.iter().map(|&i| r[i]));
+                    match map.get(key.as_slice()) {
+                        Some(&g) => g,
+                        None => {
+                            let g = groups.len();
+                            map.insert(key.clone(), g);
+                            groups.push((key.clone(), fresh(), fresh_seen()));
+                            // A key, its aggregate states and a table entry per group, charged every 4096 groups.
+                            if groups.len().is_multiple_of(4096) {
+                                Self::resize(&mut held, groups.len() as u64 * group_bytes);
+                            }
+                            poisoned.extend(std::iter::repeat_n(false, specs.len()));
+                            g
+                        }
+                    }
                 }
             };
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
                 if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(r.clone()); } None => *n += 1 }
+                    match set { Some(set) => { set.insert(r.to_vec()); } None => *n += 1 }
                     continue;
                 }
                 let id = r[s.col];
@@ -465,10 +608,43 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             (State::Count(n), _) => *n += 1,
                             (State::Sum(acc, n), _) => {
                                 *n += 1;
-                                *acc = match (*acc, num(id)) { (Some(a), Some(x)) => expr::num_add(a, x), _ => None };
+                                if let Some(a) = *acc {
+                                    let x = if let Some(&v) = nums.get(&id) {
+                                        v
+                                    } else {
+                                        let v = expr::term_num(&self.resolve(id));
+                                        nums.insert(id, v);
+                                        v
+                                    };
+                                    *acc = x.and_then(|x| expr::num_add(a, x));
+                                }
                             }
-                            (State::Best(best), Kind::Min) => if best.is_none_or(|b| cmp(id, b) == Ordering::Less) { *best = Some(id) },
-                            (State::Best(best), Kind::Max) => if best.is_none_or(|b| cmp(id, b) != Ordering::Less) { *best = Some(id) },
+                            (State::Best(best), Kind::Min) => {
+                                if let Some(b) = *best {
+                                    if id != b {
+                                        let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
+                                        let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
+                                        if expr::order_cmp(Some(&ta), Some(tb)) == Ordering::Less {
+                                            *best = Some(id);
+                                        }
+                                    }
+                                } else {
+                                    *best = Some(id);
+                                }
+                            }
+                            (State::Best(best), Kind::Max) => {
+                                if let Some(b) = *best {
+                                    if id != b {
+                                        let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
+                                        let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
+                                        if expr::order_cmp(Some(&ta), Some(tb)) != Ordering::Less {
+                                            *best = Some(id);
+                                        }
+                                    }
+                                } else {
+                                    *best = Some(id);
+                                }
+                            }
                             (State::Best(best), _) if best.is_none() => { *best = Some(id) },
                             _ => {}
                         }
@@ -478,7 +654,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             let defined = if let Some(&v) = memo.get(&id) {
                                 v
                             } else {
-                                let v = self.value(expr, r).is_some();
+                                expr_row.clear();
+                                expr_row.extend_from_slice(r);
+                                let v = self.value(expr, &expr_row).is_some();
                                 if memo.len() < super::MEMO_CAP { memo.insert(id, v); }
                                 v
                             };
@@ -488,7 +666,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             let val = if let Some(&v) = memo.get(&id) {
                                 v
                             } else {
-                                let v = self.value(expr, r).as_ref().and_then(expr::term_num);
+                                expr_row.clear();
+                                expr_row.extend_from_slice(r);
+                                let v = self.value(expr, &expr_row).as_ref().and_then(expr::term_num);
                                 if memo.len() < super::MEMO_CAP { memo.insert(id, v); }
                                 v
                             };
@@ -507,7 +687,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             let evaluated: Option<&Term> = if memo.contains_key(&id) {
                                 memo[&id].as_ref()
                             } else {
-                                let v = self.value(expr, r);
+                                expr_row.clear();
+                                expr_row.extend_from_slice(r);
+                                let v = self.value(expr, &expr_row);
                                 if memo.len() < super::MEMO_CAP {
                                     memo.entry(id).or_insert(v).as_ref()
                                 } else {
@@ -557,7 +739,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             poisoned.extend(std::iter::repeat_n(false, specs.len()));
         }
         let nspec = specs.len();
-        Some(groups.into_iter().enumerate().map(|(gi, (k, states, _))| {
+        groups.into_iter().enumerate().map(|(gi, (k, states, _))| {
             let mut out = self.empty_row();
             for (i, &ki) in kidx.iter().enumerate() { out[ki] = k[i]; }
             for (si, (s, st)) in specs.iter().zip(states).enumerate() {
@@ -578,7 +760,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 if let Some(v) = v { out[s.out] = v }
             }
             out
-        }).collect())
+        }).collect()
     }
 }
 
@@ -870,5 +1052,103 @@ mod tests {
         "#;
         let empty_rows = assert_fast_matches_general(&snap, q_empty);
         assert_eq!(empty_rows.len(), 1);
+    }
+
+    #[test]
+    fn flat_fast_group_dept_count_avg_hits_flat_path_and_matches_general() {
+        let p_dept = iri("http://ex.org/dept");
+        let p_score = iri("http://ex.org/score");
+        let p_tier = iri("http://ex.org/tier");
+        let mut triples = Vec::new();
+        for d in 0..10usize {
+            let dept = iri(&format!("http://ex.org/dept{d}"));
+            for i in 0..20usize {
+                let s = iri(&format!("http://ex.org/s{d}_{i}"));
+                triples.push((s.clone(), p_dept.clone(), dept.clone()));
+                triples.push((s.clone(), p_score.clone(), Literal::from((d * 10 + i) as i64).into()));
+                triples.push((s, p_tier.clone(), iri(&format!("http://ex.org/t{}", i % 3))));
+            }
+        }
+        let snap = MemSnap::new(triples);
+
+        // LUBM agg_dept_score shape: GROUP BY ?dept (COUNT(?s) AS ?n) (AVG(?score) AS ?avg)
+        let q = r#"
+            SELECT ?dept (COUNT(?s) AS ?n) (AVG(?score) AS ?avg)
+            WHERE {
+                ?s <http://ex.org/dept> ?dept .
+                ?s <http://ex.org/score> ?score .
+            }
+            GROUP BY ?dept
+        "#;
+        // Verify directly that `try_flat_count_group` accepts this BGP + GROUP BY without falling back.
+        let parsed = crate::sparql::parse_query_with_aggregates(q, None, None).unwrap();
+        let crate::sparql::Query::Select { ref pattern, .. } = parsed else { panic!("expected select") };
+        let views = crate::Views::new(None, &snap, None, None, &[]).unwrap();
+        let opts = Options { count_pushdown: false, ..Options::default() };
+        let mut ctx = Ctx::for_query(&snap, None, &views, Vec::new(), &parsed, &opts, Default::default(), Default::default());
+        ctx.register_all(pattern);
+        let mut node = pattern;
+        let (inner, keys, aggs) = loop {
+            match node {
+                crate::sparql::GraphPattern::Project { inner, .. }
+                | crate::sparql::GraphPattern::Extend { inner, .. } => node = inner,
+                crate::sparql::GraphPattern::Group { inner, variables, aggregates } => {
+                    break (inner.as_ref(), variables.as_slice(), aggregates.as_slice());
+                }
+                other => panic!("unexpected pattern node: {other:?}"),
+            }
+        };
+        let flat_out = ctx.try_flat_count_group(inner, keys, aggs, vec![ctx.empty_row()]);
+        assert_eq!(flat_out.expect("expected flat fast-group path to handle COUNT+AVG over BGP").len(), 10);
+
+        // Differential check against general_group = true
+        let rows = assert_fast_matches_general(&snap, q);
+        assert_eq!(rows.len(), 10);
+
+        // Same query with a pushed numeric FILTER
+        let q_filtered = r#"
+            SELECT ?dept (COUNT(?s) AS ?n) (AVG(?score) AS ?avg)
+            WHERE {
+                ?s <http://ex.org/dept> ?dept .
+                ?s <http://ex.org/score> ?score .
+                FILTER(?score >= 25)
+            }
+            GROUP BY ?dept
+        "#;
+        assert_fast_matches_general(&snap, q_filtered);
+
+        // Multi-key GROUP BY with COUNT + SUM + MIN + MAX over BGP
+        let q_multi = r#"
+            SELECT ?dept ?tier (COUNT(?s) AS ?n) (SUM(?score) AS ?sum) (MIN(?score) AS ?mn) (MAX(?score) AS ?mx)
+            WHERE {
+                ?s <http://ex.org/dept> ?dept .
+                ?s <http://ex.org/score> ?score .
+                ?s <http://ex.org/tier> ?tier .
+            }
+            GROUP BY ?dept ?tier
+        "#;
+        let multi_rows = assert_fast_matches_general(&snap, q_multi);
+        assert_eq!(multi_rows.len(), 30);
+
+        // Global aggregate (empty GROUP BY) over BGP (non-empty and empty)
+        let q_global = r#"
+            SELECT (COUNT(?s) AS ?n) (AVG(?score) AS ?avg)
+            WHERE {
+                ?s <http://ex.org/dept> ?dept .
+                ?s <http://ex.org/score> ?score .
+            }
+        "#;
+        let global_rows = assert_fast_matches_general(&snap, q_global);
+        assert_eq!(global_rows.len(), 1);
+
+        let q_global_empty = r#"
+            SELECT (COUNT(?s) AS ?n) (AVG(?score) AS ?avg)
+            WHERE {
+                ?s <http://ex.org/dept> <http://ex.org/no_such_dept> .
+                ?s <http://ex.org/score> ?score .
+            }
+        "#;
+        let global_empty_rows = assert_fast_matches_general(&snap, q_global_empty);
+        assert_eq!(global_empty_rows.len(), 1);
     }
 }
