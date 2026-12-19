@@ -94,9 +94,10 @@ pub(super) fn try_factorized_count_group(
     out_cols: &[usize],
 ) -> Option<Vec<Row>> {
     if self.data.get().is_some()
+        || self.forced_spill(usize::MAX)
         || input.len() != 1
         || input[0].iter().any(|&id| id != UNBOUND)
-        || patterns.len() < 2
+        || patterns.len() < 3
         || !triple_term_free(patterns)
     {
         return None;
@@ -1388,11 +1389,14 @@ mod tests {
 
     #[test]
     fn having_duplicate_count_aliases_uses_factorized_path() {
+        let p_type = iri("http://ex.org/type");
+        let ok = iri("http://ex.org/ok");
         let p1 = iri("http://ex.org/p1");
         let p2 = iri("http://ex.org/p2");
         let mut triples = Vec::new();
         for g in 0..5 {
             let gn = iri(&format!("http://ex.org/g{g}"));
+            triples.push((gn.clone(), p_type.clone(), ok.clone()));
             for m in 0..=g {
                 let mn = iri(&format!("http://ex.org/m{g}_{m}"));
                 triples.push((gn.clone(), p1.clone(), mn.clone()));
@@ -1407,6 +1411,7 @@ mod tests {
         let q = r#"
             SELECT ?g (COUNT(?l) AS ?cnt)
             WHERE {
+                ?g <http://ex.org/type> <http://ex.org/ok> .
                 ?g <http://ex.org/p1> ?m .
                 ?m <http://ex.org/p2> ?l .
             }
@@ -1420,6 +1425,7 @@ mod tests {
         let q_star = r#"
             SELECT ?g (COUNT(*) AS ?cnt)
             WHERE {
+                ?g <http://ex.org/type> <http://ex.org/ok> .
                 ?g <http://ex.org/p1> ?m .
                 ?m <http://ex.org/p2> ?l .
             }

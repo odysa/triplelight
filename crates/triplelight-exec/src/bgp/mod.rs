@@ -865,8 +865,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// Distinct ascending centers from `plan.lists`. When there is only one list, scans it sequentially instead of
     /// issuing one `seek` per candidate; if that list is also `plan.probes[0]` (`plan.lead_is_probe`), returns
     /// `skip_first = true` (and per-candidate counts when `need_counts` is true) so `plan.probes[0]` is not re-probed.
-    fn star_candidates(&self, plan: &StarPlan, center: usize, need_counts: bool) -> (Vec<TermId>, Option<Vec<u64>>, bool) {
-        if plan.lists.len() == 1 {
+    fn star_candidates(&self, plan: &StarPlan, center: usize, need_counts: bool, allow_scan: bool) -> (Vec<TermId>, Option<Vec<u64>>, bool) {
+        if allow_scan && plan.lists.len() == 1 {
             let (perm, key) = plan.lists[0];
             let k = key.iter().position(|s| matches!(s, Slot::Var(v) if *v == center)).unwrap();
             let mut prefix = [UNBOUND; 3];
@@ -918,7 +918,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             let n = self.intersect_count(&plan.list_prefixes);
             return (n, n);
         }
-        let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, true);
+        let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, false, false);
         let probes = if skip_first { &plan.probes[1..] } else { &plan.probes[..] };
         let part = |values: &[TermId], base_counts: Option<&[u64]>| {
             self.check();
@@ -953,7 +953,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// (exact SPARQL bag multiplicity); when `distinct` is true, each surviving center is emitted once.
     pub(crate) fn project_star_center(&self, pats: &[[Slot; 3]], center: usize, distinct: bool) -> Vec<TermId> {
         let Some(plan) = self.star_plan(pats, center) else { return Vec::new() };
-        let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, !distinct);
+        let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, !distinct, true);
         let probes = if skip_first { &plan.probes[1..] } else { &plan.probes[..] };
         if probes.is_empty() && init_counts.is_none() {
             self.check_budget(candidates.len());
