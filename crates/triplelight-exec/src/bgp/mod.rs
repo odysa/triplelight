@@ -101,6 +101,23 @@ fn fold_morsel() -> usize {
     if let Some(n) = TEST_FOLD_MORSEL.with(|c| c.get()) { return n }
     FOLD_MORSEL
 }
+
+#[cfg(test)]
+thread_local! {
+    /// Test hook: force the subject-bounds switch (`subject_bounds_on`) on or off for this thread.
+    static TEST_SUBJECT_BOUNDS: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    /// Test hook: rows the streamed ranged first step handed on to the next steps (after its object range and bounds).
+    static STREAM_ROWS_KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Subject-bounds pushdown into the streamed first step (#254 L1): `TRIPLELIGHT_SUBJECT_BOUNDS=1`, off by default so
+/// the stock build is the A side of its A/B. Answer-preserving either way.
+fn subject_bounds_on() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_SUBJECT_BOUNDS.with(|c| c.get()) { return on }
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TRIPLELIGHT_SUBJECT_BOUNDS").is_ok_and(|v| v == "1"))
+}
 /// Input rows from which a probe join sorts its rows by the probe key first (`Bgp::sorted_probe`).
 const SORTED_PROBE_MIN_ROWS: usize = 16 * 1024;
 /// Cost of one index probe (a seek plus a short range read) in scanned rows, for choosing between one probe per input
@@ -231,6 +248,41 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         self.snap.seek(perm, prefix, t).unwrap_or_else(|e| storage_failure(e))
     }
 
+    /// The smallest and largest subject of predicate `q` (`Pso` key position 1) in the merged view, overlay terms
+    /// included; `None` when `q` has no triples. One seek for the minimum, a seek-driven binary search for the maximum
+    /// (at most 64 seeks), so it costs a few index searches per query.
+    fn subject_span(&self, q: TermId) -> Option<(TermId, TermId)> {
+        let lo = self.seek(Perm::Pso, &[q], TermId(1))?;
+        // Invariant: some subject is >= a (a is one), and none is > b.
+        let (mut a, mut b) = (lo.0, u64::MAX);
+        while a < b {
+            let mid = a + (b - a).div_ceil(2);
+            match self.seek(Perm::Pso, &[q], TermId(mid)) { Some(v) => a = v.0, None => b = mid - 1 }
+        }
+        Some((lo, TermId(a)))
+    }
+
+    /// #254 L1: bounds on the subject variable of the streamed first pattern `pats[first]` (`?s p ?o`) implied by the
+    /// rest of the BGP: every other pattern `?s q _` with a constant, index-backed predicate (`seek_is_indexed`) needs
+    /// `?s` among `q`'s subjects, so a first-step row whose subject lies outside `[min, max]` of any of them cannot reach a solution. The intersection
+    /// of those spans, `Some((1, 0))` (empty) when one predicate has no triples; `None` when no pattern constrains `?s`
+    /// or the switch is off. Pure ID bounds: correct for any dictionary numbering, effective when the numbering
+    /// clusters the constrained subjects (term-text order in the unified dictionary).
+    fn first_subject_bounds(&self, pats: &[[Slot; 3]], first: usize) -> Option<(TermId, TermId)> {
+        if !subject_bounds_on() { return None }
+        let Slot::Var(s) = pats[first][0] else { return None };
+        let mut span: Option<(TermId, TermId)> = None;
+        for (j, pat) in pats.iter().enumerate() {
+            if j == first || pat[0] != Slot::Var(s) { continue }
+            let Slot::Const(Some(q)) = pat[1] else { continue };
+            // A derived order (RDFS `rdf:type`) answers each seek by building the matching rows: no bound from it.
+            if !self.snap.seek_is_indexed(Perm::Pso, &[q]) { continue }
+            let (lo, hi) = self.subject_span(q).unwrap_or((TermId(1), TermId(0)));
+            span = Some(match span { None => (lo, hi), Some((a, b)) => (a.max(lo), b.min(hi)) });
+        }
+        span
+    }
+
     /// Variables bound in every row of `rows`.
     fn bound_in_every_row(&self, rows: &[TermId]) -> HashSet<usize> {
         let w = self.w;
@@ -344,7 +396,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             let pat = &pats[pi];
             let mut after = bound.clone();
             for s in pat { if let Slot::Var(v) = s { after.insert(*v); } }
-            let streamed = self.stream_unit(pat, &rows, &mut |mut out: Vec<TermId>, total: usize| {
+            // Only the ranged path uses the bounds: any other first step pays no seeks (Alex 2ad45c2a).
+            let span = if self.ranged(pat, |v| rows[v] != UNBOUND).is_some() { self.first_subject_bounds(pats, pi) } else { None };
+            let streamed = self.stream_unit(pat, &rows, span, &mut |mut out: Vec<TermId>, total: usize| {
                 // As `join_step`: the budget check, then `post` with step 0's bindings, then the remaining steps; the
                 // next steps see the whole first step's size (`total`) for their merge decisions, as when it was one Vec.
                 if let Some(b) = self.budget && (out.len() as u64 * 8) > b.available() {
@@ -365,7 +419,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// return for that one row (a pushed object range, `extend_range`, or one index probe, `probe_row`: no other access
     /// path takes a single input row), handed to `emit` in morsels of at most `FOLD_MORSEL` rows together with the
     /// first step's total row estimate. `false`, having emitted nothing, if the step is fully bound.
-    fn stream_unit(&self, pat: &[Slot; 3], row: &[TermId], emit: &mut dyn FnMut(Vec<TermId>, usize)) -> bool {
+    /// `span` (#254 L1, `first_subject_bounds`): only rows whose subject lies in `[lo, hi]` can reach a solution, so the
+    /// ranged path skips the others, and its per-object scans start at `lo` and stop past `hi`. The rows kept are a
+    /// subsequence of the unbounded rows, in the same order.
+    fn stream_unit(&self, pat: &[Slot; 3], row: &[TermId], span: Option<(TermId, TermId)>, emit: &mut dyn FnMut(Vec<TermId>, usize)) -> bool {
         let w = self.w;
         let cap = w * fold_morsel();
         let mut buf: Vec<TermId> = Vec::new();
@@ -377,19 +434,30 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             // `extend_range` for one row: the same dense-scan or per-object choice, matches in index order.
             let order = Perm::Pos.order();
             let total = r.rows as usize;
-            let mut take = |b: TripleBatch, all: bool, buf: &mut Vec<TermId>| {
+            // Returns true once a row's subject is past `span`'s end: within one object the subjects ascend, so a
+            // per-object scan (`all`) stops there; the dense scan (objects interleaved) only skips.
+            let mut take = |b: TripleBatch, all: bool, buf: &mut Vec<TermId>| -> bool {
                 for i in 0..b.len() {
                     if !all && r.objects.binary_search(&b.cols[1][i]).is_err() { continue }
+                    if let Some((lo, hi)) = span {
+                        let s = b.cols[2][i];
+                        if s > hi { if all { return true } continue }
+                        if s < lo { continue }
+                    }
                     let t = [b.cols[0][i], b.cols[1][i], b.cols[2][i]];
+                    #[cfg(test)]
+                    STREAM_ROWS_KEPT.with(|c| c.set(c.get() + 1));
                     push_extension(buf, row, pat, &order, 1, |k| t[k]);
                     flush(buf, total, false);
                 }
+                false
             };
             if r.objects.len() as u64 * PROBE_ROWS > self.count(Perm::Pos, &[p]) {
-                for b in self.snap.scan(Perm::Pos, &[p]) { self.check(); take(b.unwrap_or_else(|e| storage_failure(e)), false, &mut buf) }
+                for b in self.snap.scan(Perm::Pos, &[p]) { self.check(); take(b.unwrap_or_else(|e| storage_failure(e)), false, &mut buf); }
             } else {
                 for &obj in &r.objects {
-                    for b in self.snap.scan(Perm::Pos, &[p, obj]) { self.check(); take(b.unwrap_or_else(|e| storage_failure(e)), true, &mut buf) }
+                    let scan = match span { Some((lo, _)) => self.snap.scan_from(Perm::Pos, &[p, obj], lo), None => self.snap.scan(Perm::Pos, &[p, obj]) };
+                    for b in scan { self.check(); if take(b.unwrap_or_else(|e| storage_failure(e)), true, &mut buf) { break } }
                 }
             }
             flush(&mut buf, total, true);
@@ -1446,6 +1514,151 @@ pub(crate) mod sorted_probe_tests {
             }
             TEST_FOLD_MORSEL.with(|m| m.set(None));
         }
+    }
+
+    /// #254 L1: with the subject-bounds switch on, the streamed ranged first step (`?s :date ?d`, range pushed) skips
+    /// rows whose subject lies outside the `[min, max]` subjects of the other pattern's predicate (`?s :for ?p`), and
+    /// the fold hands over the same bag as `eval_order` and as the switch off. Dated subjects come in three ID blocks
+    /// (products below, reviews between, offers above), as term-text numbering lays out BSBM; a second layout
+    /// interleaves them (load-order numbering: same answers, little skipped); a third constrains `?s` by a predicate
+    /// with no triples (empty bag). Both range paths: per-object scans (two dates) and the dense scan (all dates).
+    #[test]
+    fn subject_bounds_skip_rows_that_cannot_join_and_keep_the_bag() {
+        let c = |id| Slot::Const(Some(TermId(id)));
+        let sorted = |v: &[TermId]| { let mut rows: Vec<&[TermId]> = v.chunks(3).collect(); rows.sort(); rows.concat() };
+        for clustered in [true, false] {
+            let mut t: Vec<[u64; 3]> = Vec::new();
+            for k in 0..6_000u64 {
+                // kind 0 = product, 1 = review, 2 = offer; clustered: kind decides the ID block, else IDs interleave.
+                let kind = k % 3;
+                let s = if clustered { 1_000_000 + kind * 100_000 + k } else { 1_000_000 + k };
+                t.push([s, 11, 500 + k % 1000]);                        // ?s :date ?d (objects 500..1500)
+                if kind == 1 { t.push([s, 10, 100 + k % 37]) }           // ?s :for ?p, reviews only
+            }
+            let snap = Triples::new(&t);
+            for (objects, case) in [((510..512).map(TermId).collect::<Vec<_>>(), "per-object"), ((500..1500).map(TermId).collect(), "dense")] {
+                for (pats, empty) in [
+                    (vec![[Slot::Var(0), c(11), Slot::Var(2)], [Slot::Var(0), c(10), Slot::Var(1)]], false),
+                    (vec![[Slot::Var(0), c(11), Slot::Var(2)], [Slot::Var(0), c(99), Slot::Var(1)]], true),
+                ] {
+                    let mut ranges = Ranges::default();
+                    let rows = objects.iter().map(|&o| snap.count(Perm::Pos, &[TermId(11), o]).unwrap()).sum();
+                    ranges.insert((TermId(11), 2), ObjRange { objects: objects.clone(), rows });
+                    let bgp = Bgp { snap: &snap, w: 3, ranges: Some(&ranges), sorted_probe: false, order_free: false,
+                                    density_rows: Default::default(), whole_plan: true, interrupt: None, budget: None };
+                    let unit = vec![UNBOUND; 3];
+                    let want = bgp.eval_order(&pats, &[0, 1], unit.clone(), &mut |_, _| {}, None);
+                    assert_eq!(want.is_empty(), empty, "{case}: the fixture");
+                    let mut read = [0usize; 2];
+                    for (i, on) in [false, true].into_iter().enumerate() {
+                        TEST_SUBJECT_BOUNDS.with(|b| b.set(Some(on)));
+                        STREAM_ROWS_KEPT.with(|r| r.set(0));
+                        let mut got = Vec::new();
+                        bgp.eval_order_fold_filtered(&pats, &[0, 1], unit.clone(), false, true, &mut |_, _, _, _| {}, &mut |rows: &[TermId]| got.extend_from_slice(rows));
+                        read[i] = STREAM_ROWS_KEPT.with(|r| r.get());
+                        assert_eq!(sorted(&got), sorted(&want), "{case}, clustered={clustered}, empty={empty}, on={on}: bag");
+                    }
+                    TEST_SUBJECT_BOUNDS.with(|b| b.set(None));
+                    assert!(read[1] <= read[0], "{case}: the bounds kept more rows ({} vs {})", read[1], read[0]);
+                    // Clustered IDs: only the reviews' block (a third of the dated rows) goes on to probe `:for`.
+                    // Interleaved IDs: the span covers nearly everything, so nearly nothing is skipped (answers equal
+                    // above). An empty constraint keeps nothing on either path.
+                    if clustered && !empty { assert_eq!(read[1] * 3, read[0], "{case}: {} vs {} rows kept", read[1], read[0]) }
+                    if empty { assert_eq!(read[1], 0, "{case}: an empty span kept rows") }
+                }
+            }
+        }
+    }
+
+    /// #254 L1 under an update: the span is read from the snapshot each query, so a review added above the old
+    /// maximum subject (an insert into a later snapshot) widens it and is counted, and one deleted at the old minimum
+    /// narrows it, with the fold equal to `eval_order` and to the switch off on each snapshot.
+    #[test]
+    fn subject_bounds_follow_inserts_and_deletes() {
+        let c = |id| Slot::Const(Some(TermId(id)));
+        let sorted = |v: &[TermId]| { let mut rows: Vec<&[TermId]> = v.chunks(3).collect(); rows.sort(); rows.concat() };
+        let mut base: Vec<[u64; 3]> = Vec::new();
+        for k in 0..300u64 {
+            let s = 1_000 + k;
+            base.push([s, 11, 500 + k % 3]);                 // ?s :date ?d
+            if (100..200).contains(&k) { base.push([s, 10, 100 + k % 7]) } // reviews: subjects 1100..1199
+        }
+        let mut inserted = base.clone();
+        inserted.push([5_000, 11, 501]);
+        inserted.push([5_000, 10, 100]);                      // a new review above the old max
+        let deleted: Vec<[u64; 3]> = base.iter().copied().filter(|t| !(t[0] == 1_100 && t[1] == 10)).collect();
+        let pats = vec![[Slot::Var(0), c(11), Slot::Var(2)], [Slot::Var(0), c(10), Slot::Var(1)]];
+        for (t, span) in [(&base, (1_100, 1_199)), (&inserted, (1_100, 5_000)), (&deleted, (1_101, 1_199))] {
+            let snap = Triples::new(t);
+            let mut ranges = Ranges::default();
+            let objects = vec![TermId(501)];
+            let rows = snap.count(Perm::Pos, &[TermId(11), TermId(501)]).unwrap();
+            ranges.insert((TermId(11), 2), ObjRange { objects, rows });
+            let bgp = Bgp { snap: &snap, w: 3, ranges: Some(&ranges), sorted_probe: false, order_free: false,
+                            density_rows: Default::default(), whole_plan: true, interrupt: None, budget: None };
+            assert_eq!(bgp.subject_span(TermId(10)), Some((TermId(span.0), TermId(span.1))));
+            let unit = vec![UNBOUND; 3];
+            let want = bgp.eval_order(&pats, &[0, 1], unit.clone(), &mut |_, _| {}, None);
+            for on in [false, true] {
+                TEST_SUBJECT_BOUNDS.with(|b| b.set(Some(on)));
+                let mut got = Vec::new();
+                bgp.eval_order_fold_filtered(&pats, &[0, 1], unit.clone(), false, true, &mut |_, _, _, _| {}, &mut |rows: &[TermId]| got.extend_from_slice(rows));
+                assert_eq!(sorted(&got), sorted(&want), "span {span:?}, on={on}");
+            }
+            TEST_SUBJECT_BOUNDS.with(|b| b.set(None));
+            assert_eq!(want.chunks(3).any(|r| r[0] == TermId(5_000)), t.len() > base.len(), "the inserted review is in the answer");
+        }
+    }
+
+    /// #254 L1 takes no bound from a predicate whose seeks are not index searches (`seek_is_indexed` false, as RDFS
+    /// entailment's derived `rdf:type`): no span, no seeks, every row kept, same bag.
+    #[test]
+    fn subject_bounds_skip_predicates_without_indexed_seeks() {
+        struct Derived(Triples);
+        impl Dictionary for Derived {
+            fn lookup(&self, t: &Term) -> Result<Option<TermId>, StorageError> { self.0.lookup(t) }
+            fn resolve(&self, id: TermId) -> Result<Term, StorageError> { self.0.resolve(id) }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { self.0.with_term(id, f) }
+        }
+        impl Snapshot for Derived {
+            fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> { self.0.scan(perm, prefix) }
+            fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(perm, prefix) }
+            fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
+                SEEKS.with(|c| c.set(c.get() + 1));
+                self.0.seek(perm, prefix, target)
+            }
+            fn seek_is_indexed(&self, _: Perm, prefix: &[TermId]) -> bool { prefix != [TermId(10)] }
+        }
+        thread_local! { static SEEKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+        let c = |id| Slot::Const(Some(TermId(id)));
+        let mut t: Vec<[u64; 3]> = Vec::new();
+        for k in 0..300u64 { t.push([1_000 + k, 11, 501]); if k % 3 == 0 { t.push([1_000 + k, 10, 7]) } }
+        let snap = Derived(Triples::new(&t));
+        let mut ranges = Ranges::default();
+        ranges.insert((TermId(11), 2), ObjRange { objects: vec![TermId(501)], rows: 300 });
+        let bgp = Bgp { snap: &snap, w: 3, ranges: Some(&ranges), sorted_probe: false, order_free: false,
+                        density_rows: Default::default(), whole_plan: true, interrupt: None, budget: None };
+        let pats = vec![[Slot::Var(0), c(11), Slot::Var(2)], [Slot::Var(0), c(10), Slot::Var(1)]];
+        TEST_SUBJECT_BOUNDS.with(|b| b.set(Some(true)));
+        SEEKS.with(|c| c.set(0));
+        assert_eq!(bgp.first_subject_bounds(&pats, 0), None, "a derived predicate gave a bound");
+        assert_eq!(SEEKS.with(|c| c.get()), 0, "the span was searched anyway");
+        TEST_SUBJECT_BOUNDS.with(|b| b.set(None));
+    }
+
+    /// The subject span is the exact [min, max] of a predicate's subjects, found by seeks; `None` for no triples.
+    #[test]
+    fn subject_span_is_the_predicates_min_and_max_subject() {
+        let t: Vec<[u64; 3]> = vec![[7, 10, 1], [9, 11, 2], [42, 10, 3], [1_000_003, 10, 4], [5, 12, 1]];
+        let snap = Triples::new(&t);
+        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
+        assert_eq!(bgp.subject_span(TermId(10)), Some((TermId(7), TermId(1_000_003))));
+        assert_eq!(bgp.subject_span(TermId(12)), Some((TermId(5), TermId(5))));
+        assert_eq!(bgp.subject_span(TermId(99)), None);
+        let max = vec![[u64::MAX, 13, 1], [3, 13, 2]];
+        let snap = Triples::new(&max);
+        let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, order_free: false, density_rows: Default::default(), whole_plan: false, interrupt: None, budget: None };
+        assert_eq!(bgp.subject_span(TermId(13)), Some((TermId(3), TermId(u64::MAX))));
     }
 
     /// A fold over many morsels never builds a constant's whole-range table once per morsel because of the whole

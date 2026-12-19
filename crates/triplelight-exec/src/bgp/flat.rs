@@ -201,6 +201,59 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         true
     }
 
+    /// #254 L2 (`try_dual_fold_join`): one order-free fold of `patterns` for two filter sets whose pushed ranges restrict
+    /// the same (predicate, object variable) pairs. The first step scans the union of both sides' objects once; every
+    /// joined morsel then goes to `fold(0, ..)` with `filters[0]` applied and to `fold(1, ..)` with `filters[1]`
+    /// applied. Filters are pure functions of a row's bindings and the BGP is an inner join, so applying them after the
+    /// last step keeps exactly the rows each side's `eval_bgp_fold_filtered` folds (as a bag). `false`, having folded
+    /// nothing, where `eval_bgp_fold_filtered` would be, or when the two sides' ranges differ in what they restrict.
+    pub(crate) fn eval_bgp_fold_dual(&self, patterns: &[TriplePattern], filters: [&[(&Expression, Vec<usize>)]; 2], fold: &mut dyn FnMut(usize, &[TermId])) -> bool {
+        #[cfg(feature = "rdf-12")]
+        if patterns.iter().any(crate::triple_term::has_triple_term) { return false }
+        let w = self.vars.len();
+        if w == 0 || self.force_wide_tables || self.auto_wide_tables { return false }
+        let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
+        if pats.iter().any(|p| p.iter().any(|s| matches!(s, Slot::Const(None)))) { return true }
+        if self.wcoj && pats.len() >= 3 && pats.iter().all(pattern::no_repeated_var) && pattern::cyclic(&pats) { return false }
+        let unit = vec![UNBOUND; w];
+        let sides = [self.object_ranges(patterns, &pats, filters[0], &unit), self.object_ranges(patterns, &pats, filters[1], &unit)];
+        if sides[0].is_empty() || sides[0].len() != sides[1].len() || !sides[0].keys().all(|k| sides[1].contains_key(k)) { return false }
+        let mut ranges = super::range::Ranges::default();
+        for (key, a) in &sides[0] {
+            let b = &sides[1][key];
+            let mut objects: Vec<TermId> = a.objects.iter().chain(&b.objects).copied().collect();
+            objects.sort_unstable();
+            objects.dedup();
+            // An estimate for the planner and the next steps' access paths: exact unless the windows overlap.
+            ranges.insert(*key, super::range::ObjRange { objects, rows: a.rows + b.rows });
+        }
+        let Some((order, _)) = self.planned_order_est(&pats, true, &ranges, false) else { return false };
+        let bound: HashSet<usize> = pats.iter().flatten().filter_map(|s| if let Slot::Var(v) = s { Some(*v) } else { None }).collect();
+        let mut memos: [crate::id_hash::IdMap<Option<expr::Num>>; 2] = Default::default();
+        let mut route = |rows: &[TermId]| {
+            for (side, memo) in memos.iter_mut().enumerate() {
+                let mut kept = rows.to_vec();
+                let mut applied = vec![false; filters[side].len()];
+                self.apply_filters(&mut kept, w, filters[side], &bound, &mut applied, memo);
+                if !kept.is_empty() { fold(side, &kept) }
+            }
+        };
+        on_data!(self, |g| {
+            let bgp = Bgp {
+                snap: g,
+                w,
+                ranges: Some(&ranges),
+                sorted_probe: self.sorted_probe,
+                order_free: true,
+                density_rows: Default::default(), whole_plan: self.fold_stream_first,
+                interrupt: self.interrupt,
+                budget: self.budget,
+            };
+            bgp.eval_order_fold_filtered(&pats, &order, unit.clone(), self.fold_reverse_morsels, self.fold_stream_first, &mut |_, _, _, _| {}, &mut route)
+        });
+        true
+    }
+
     /// `eval_bgp_fold_filtered` from the rows of a sideways join (`fold_join_group`), keeping row order. The order is the one
     /// `eval_bgp_flat` takes for these rows: planned, else greedy's (`Bgp::greedy_order`, found without the join).
     /// `false` if the BGP needs a path the fold does not cover, or finding greedy's order would cost too much.

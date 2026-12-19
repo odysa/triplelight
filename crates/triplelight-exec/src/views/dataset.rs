@@ -83,6 +83,7 @@ impl Snapshot for UnionGraph<'_> {
         for b in self.scan(perm, prefix) { n += b?.len() as u64 }
         Ok(n)
     }
+    fn seek_is_indexed(&self, perm: Perm, prefix: &[TermId]) -> bool { self.members.iter().all(|m| m.seek_is_indexed(perm, prefix)) }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
         let mut best: Option<TermId> = None;
         for m in &self.members {

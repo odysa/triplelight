@@ -410,6 +410,7 @@ impl Snapshot for Entailed<'_> {
         if self.delegates(perm, prefix) { return self.base.count(perm, prefix) }
         Ok(self.rows(perm, prefix)?.len() as u64)
     }
+    fn seek_is_indexed(&self, perm: Perm, prefix: &[TermId]) -> bool { self.delegates(perm, prefix) && self.base.seek_is_indexed(perm, prefix) }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
         if self.delegates(perm, prefix) { return self.base.seek(perm, prefix, target) }
         if prefix.len() >= 3 { return Ok(None) }

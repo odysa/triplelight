@@ -18,6 +18,21 @@ use expr::Num;
 use rayon::prelude::*;
 use triplelight_rdf::{Literal, Term, Variable};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression};
+
+/// #254 L2 state of one query: whether the dual fold is on (`Options::dual_fold`), and the Group tables the Join being
+/// dual-folded computed for its two sides, by Group node address. `try_dual_fold_join` fills it right before it
+/// evaluates the sides and empties it right after; empty everywhere else.
+pub(crate) struct DualFold { on: bool, prepared: std::cell::RefCell<Vec<(usize, IdTable)>> }
+
+impl DualFold {
+    pub(crate) fn new(on: bool) -> Self { DualFold { on, prepared: Default::default() } }
+    /// The table prepared for `group` (a Group node), handed over once.
+    pub(crate) fn take(&self, group: &crate::sparql::GraphPattern) -> Option<IdTable> {
+        let mut prepared = self.prepared.borrow_mut();
+        let at = prepared.iter().position(|&(node, _)| node == group as *const _ as usize)?;
+        Some(prepared.swap_remove(at).1)
+    }
+}
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use crate::id_hash::{FastMap, FastSet};
@@ -143,20 +158,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         // Further aggregates equal to the first are aliases of its count, such as the COUNT that HAVING repeats
         // (BI q3's `HAVING (count(?review) > 0)`), as `try_fast_group` treats them.
-        let one_count = match (keys, aggs) {
-            ([key], [(out_var, first), aliases @ ..]) if aliases.iter().all(|(_, a)| a == first) => match first {
-                AggregateExpression::CountSolutions { distinct: false } => Some((key, out_var, None, aliases)),
-                AggregateExpression::FunctionCall { name: AggregateFunction::Count, expr: Expression::Variable(x), distinct: false } =>
-                    Some((key, out_var, Some(*self.vars.get(x.as_str())?), aliases)),
-                _ => None,
-            },
-            _ => None,
-        };
-        let Some((key, out_var, value_col, aliases)) = one_count else {
+        let Some((key, out_var, value_col, aliases)) = self.one_count(keys, aggs) else {
             let w = self.vars.len();
             return self.fold_fast_group(patterns, keys, aggs, |add| self.eval_bgp_fold_filtered(patterns, &filters, false, &mut |rows: &[TermId]| add(rows, rows.len() / w)));
         };
-        let (w, key_col, out_col) = (self.vars.len(), self.var(key), self.var(out_var));
+        let (w, key_col) = (self.vars.len(), self.var(key));
         // The join may reorder its rows only if that cannot change the answer: nothing above observes the group order,
         // or an ORDER BY above sorts on the group key. Groups have distinct keys, but distinct literals can compare
         // equal (`1` and `01`), so under ORDER BY that holds only for IRI and blank-node keys: a fold that meets any
@@ -199,9 +205,31 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             tr.note("order", if redone { "redone-kept" } else if order_free { "free" } else { "kept" });
             tr.finish("fold-count", groups.len());
         }
+        Some(self.count_table(key_col, out_var, aliases, groups))
+    }
+
+    /// One key and one non-DISTINCT COUNT, with further aggregates equal to it as aliases of its count (the COUNT
+    /// that HAVING repeats): (key, output variable, counted column or `None` for `COUNT(*)`, aliases).
+    #[allow(clippy::type_complexity)]
+    fn one_count<'q>(&self, keys: &'q [Variable], aggs: &'q [(Variable, AggregateExpression)])
+                     -> Option<(&'q Variable, &'q Variable, Option<usize>, &'q [(Variable, AggregateExpression)])> {
+        match (keys, aggs) {
+            ([key], [(out_var, first), aliases @ ..]) if aliases.iter().all(|(_, a)| a == first) => match first {
+                AggregateExpression::CountSolutions { distinct: false } => Some((key, out_var, None, aliases)),
+                AggregateExpression::FunctionCall { name: AggregateFunction::Count, expr: Expression::Variable(x), distinct: false } =>
+                    Some((key, out_var, Some(*self.vars.get(x.as_str())?), aliases)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The grouped rows of a one-key COUNT fold: key, count literal, and the count copied into each alias.
+    fn count_table(&self, key_col: usize, out_var: &Variable, aliases: &[(Variable, AggregateExpression)], groups: Vec<(TermId, i64)>) -> IdTable {
+        let out_col = self.var(out_var);
         let alias_cols: Vec<usize> = aliases.iter().map(|(v, _)| self.var(v)).collect();
         let mut terms: FastMap<i64, TermId> = FastMap::default();
-        let mut grouped = IdTable::with_capacity(w, groups.len());
+        let mut grouped = IdTable::with_capacity(self.vars.len(), groups.len());
         for (k, count) in groups {
             let mut out = self.empty_row();
             out[key_col] = k;
@@ -209,7 +237,101 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             for &c in &alias_cols { out[c] = out[out_col] }
             grouped.push(&out);
         }
-        Some(grouped)
+        grouped
+    }
+
+    /// #254 L2: an inner Join of two subqueries that each fold one COUNT per key over the same filtered BGP, differing
+    /// only in their pushed ranges (BI q3's two adjacent date windows), with one fold over the union of both sides'
+    /// objects (`eval_bgp_fold_dual`) instead of two. Each side's Group node gets the table its own `try_fold_group`
+    /// would build (same groups and counts; group order is free here) through `DualFold::take`, and the Join is then
+    /// evaluated exactly as `eval_op` does. `Err(input)`, having folded nothing, unless `Options::dual_fold`, no count
+    /// view provider is configured (a view answers such a Group first), both sides are `Project` over
+    /// (Filter|Extend)* over such a Group, the join may reorder groups (as `try_fold_group`'s order-free case), and
+    /// every key is an IRI or blank node when an ORDER BY observes them.
+    pub(crate) fn try_dual_fold_join(&self, left: &crate::sparql::GraphPattern, right: &crate::sparql::GraphPattern, input: IdTable) -> Result<IdTable, IdTable> {
+        let Some(tables) = super::phase::group(|| self.dual_fold_tables(left, right)) else { return Err(input) };
+        *self.dual.prepared.borrow_mut() = tables;
+        let l = self.eval(left, input);
+        let out = if super::scope_safe(right) { self.eval(right, l) } else {
+            let r = self.eval(right, self.unit());
+            super::phase::join(|| self.join_within_budget(l, r))
+        };
+        let unused = std::mem::take(&mut *self.dual.prepared.borrow_mut());
+        debug_assert!(unused.is_empty(), "a dual-fold table was not consumed");
+        Ok(out)
+    }
+
+    /// The two Group tables of `try_dual_fold_join`, by Group node address, or `None` when it does not apply.
+    fn dual_fold_tables<'p>(&self, left: &'p crate::sparql::GraphPattern, right: &'p crate::sparql::GraphPattern) -> Option<Vec<(usize, IdTable)>> {
+        use crate::sparql::GraphPattern;
+        if !self.dual.on || self.general_group || self.range_count_provider.is_some() { return None }
+        let group_of = |p: &'p GraphPattern| -> Option<&'p GraphPattern> {
+            let GraphPattern::Project { inner, .. } = p else { return None };
+            let mut q: &GraphPattern = inner;
+            loop {
+                match q {
+                    GraphPattern::Filter { inner, .. } | GraphPattern::Extend { inner, .. } => q = &**inner,
+                    GraphPattern::Group { .. } => return Some(q),
+                    _ => return None,
+                }
+            }
+        };
+        let nodes = [group_of(left)?, group_of(right)?];
+        let mut sides = Vec::with_capacity(2);
+        for node in nodes {
+            let GraphPattern::Group { inner, variables, aggregates } = node else { return None };
+            let GraphPattern::Filter { expr, inner: bgp } = &**inner else { return None };
+            let GraphPattern::Bgp { patterns } = &**bgp else { return None };
+            if crate::conjuncts(expr).iter().any(|c| self.unifiable_equality(c, patterns).is_some()) { return None }
+            let (early, late) = self.pushed_filters(expr, bgp);
+            if !late.is_empty() || early.is_empty() { return None }
+            sides.push((patterns, variables, aggregates, early));
+        }
+        let (patterns, keys) = (sides[0].0, sides[0].1);
+        if sides[1].0 != patterns || sides[1].1 != keys { return None }
+        let specs = [self.one_count(keys, sides[0].2)?, self.one_count(keys, sides[1].2)?];
+        let w = self.vars.len();
+        let key_col = self.var(specs[0].0);
+        let needs_total_keys = match &*self.row_order.borrow() {
+            crate::RowOrder::Free => false,
+            crate::RowOrder::Sliced => return None,
+            crate::RowOrder::OrderedBy(order) if order.contains(&key_col) => true,
+            crate::RowOrder::OrderedBy(_) => return None,
+        };
+        let mut positions: [FastMap<TermId, usize>; 2] = Default::default();
+        let mut groups: [Vec<(TermId, i64)>; 2] = Default::default();
+        let mut held = self.reserve(0);
+        let mut seen = 0usize;
+        let filters = [sides[0].3.as_slice(), sides[1].3.as_slice()];
+        let folded = self.eval_bgp_fold_dual(patterns, filters, &mut |side: usize, rows: &[TermId]| {
+            let value_col = specs[side].2;
+            for row in rows.chunks_exact(w) {
+                if seen.is_multiple_of(4096) { self.check() }
+                seen += 1;
+                let k = row[key_col];
+                let g = &mut groups[side];
+                let index = *positions[side].entry(k).or_insert_with(|| {
+                    g.push((k, 0));
+                    if g.len().is_multiple_of(4096) { Self::resize(&mut held, g.len() as u64 * 2 * (64 + 8 + 32)) }
+                    g.len() - 1
+                });
+                g[index].1 += i64::from(value_col.is_none_or(|c| row[c] != UNBOUND));
+            }
+        });
+        if !folded { return None }
+        let total_keys = |g: &[(TermId, i64)]| g.iter().all(|&(k, _)| k == UNBOUND
+            || matches!(crate::model::id_tag::of(k), crate::model::id_tag::IRI | crate::model::id_tag::BLANK_NODE));
+        // Under an ORDER BY a literal key could tie with another (`1` and `01`): the single-side fold would redo in
+        // kept order, so leave both sides to it.
+        if needs_total_keys && !groups.iter().all(|g| total_keys(g)) { return None }
+        if crate::plan_trace::enabled() {
+            let mut tr = crate::plan_trace::Trace::new(patterns, 1);
+            tr.note("order", "free");
+            tr.finish("fold-count-dual", groups[0].len() + groups[1].len());
+        }
+        let [g0, g1] = groups;
+        Some(vec![(nodes[0] as *const GraphPattern as usize, self.count_table(key_col, specs[0].1, specs[0].3, g0)),
+                  (nodes[1] as *const GraphPattern as usize, self.count_table(key_col, specs[1].1, specs[1].3, g1))])
     }
 
     /// Any other GROUP BY that the ID hash aggregation covers (several keys or none; COUNT, SUM, AVG, MIN, MAX, SAMPLE,

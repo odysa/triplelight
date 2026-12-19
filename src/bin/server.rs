@@ -768,6 +768,9 @@ fn ablations(args: &[String]) -> Options<'static> {
             other => { eprintln!("unknown --ablate name {other:?} (expected wcoj, count, fast-group, range, charpairs, sortprobe, stream0, csrpaths)"); std::process::exit(2) }
         }
     }
+    // Not an ablation: an opt-in lever for its A/B (#254 L2), off unless the environment turns it on.
+    opts.dual_fold = std::env::var("TRIPLELIGHT_DUAL_FOLD").is_ok_and(|v| v == "1");
+    if opts.dual_fold { eprintln!("levers: dual_fold=true") }
     if args.iter().any(|a| a.starts_with("--ablate=")) {
         eprintln!("ablations: wcoj={} count_pushdown={} fast_group={} range_pushdown={} char_pairs={} sorted_probe={} fold_stream_first={} csr_paths={}", opts.wcoj, opts.count_pushdown, !opts.general_group, opts.range_pushdown, opts.char_pairs, opts.sorted_probe, opts.fold_stream_first, opts.csr_paths);
     }

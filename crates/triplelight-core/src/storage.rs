@@ -138,6 +138,10 @@ pub trait Snapshot: Dictionary + Send + Sync {
         prefix: &[TermId],
         target: TermId,
     ) -> Result<Option<TermId>, StorageError>;
+    /// Whether `seek` under `prefix` is an index search (true for stored orders). A view that answers it by building the
+    /// matching rows first (RDFS entailment's derived `rdf:type`) returns false, so a caller can skip optional
+    /// seek-driven work there (#254 L1's subject span). A wrapper forwards it from what it wraps.
+    fn seek_is_indexed(&self, _perm: Perm, _prefix: &[TermId]) -> bool { true }
     /// Probes on `perm` for a caller that issues many of them, mostly in ascending key order (see `Probe`). The
     /// default answers each by `count` / `seek`; a backend whose search can resume from the previous position should
     /// override it, and a wrapper that forwards `count` and `seek` unchanged to an inner view should forward this too.

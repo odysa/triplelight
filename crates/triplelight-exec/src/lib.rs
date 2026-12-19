@@ -171,6 +171,8 @@ pub struct Options<'a> {
     /// A folded BGP reads its first step's index range in morsels instead of materializing it whole (#175, L6 step B);
     /// answer-preserving, on by default; `--ablate=stream0` turns it off for the A/B switch.
     pub fold_stream_first: bool,
+    /// One fold for a Join of two windowed COUNT subqueries (#254 L2, `try_dual_fold_join`); answer-preserving, off.
+    pub dual_fold: bool,
     /// Test hook: plan BGPs from this estimated work instead of `MIN_OPTIMIZER_WORK`, so a small test store can
     /// reach planner-dependent paths (the folded GROUP BY). Never set in production.
     #[doc(hidden)]
@@ -216,7 +218,7 @@ pub struct Options<'a> {
     /// The working-memory budget of this query (`MemoryBudget`); `None` is unbounded.
     pub memory_budget: Option<&'a MemoryBudget>,
 }
-impl Default for Options<'_> { fn default() -> Self { Options { range_count_provider: None, stats: None, wcoj: true, raw_ids: false, general_group: false, fold_reverse_morsels: false, fold_stream_first: true, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
+impl Default for Options<'_> { fn default() -> Self { Options { range_count_provider: None, stats: None, wcoj: true, raw_ids: false, general_group: false, fold_reverse_morsels: false, fold_stream_first: true, dual_fold: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Entailment::Simple, interrupt: None, memory_budget: None } } }
 
 /// The entailment regime of a query's graph matching.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -391,6 +393,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// What an enclosing operator needs of row order (`RowOrder`): a folded GROUP BY may let its join reorder rows
     /// only when nothing above observes the order, or an ORDER BY above sorts on every group key.
     row_order: std::cell::RefCell<RowOrder>,
+    /// `Options::dual_fold` and the Group tables of the Join being dual-folded (`agg::DualFold`).
+    dual: agg::DualFold,
     /// Dataset of a dataset-aware query (`query_dataset_with`); `None` for plain snapshot queries.
     dataset: Option<&'a dyn DatasetView>,
     /// Named graphs of the active dataset (catalog, or the FROM NAMED graphs present in it), ascending.
@@ -496,6 +500,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             snap,
             data: std::cell::Cell::new(views.default_graph()),
             row_order: std::cell::RefCell::new(RowOrder::Free),
+            dual: agg::DualFold::new(opts.dual_fold),
             dataset,
             named,
             entailed_named: views.named(),
@@ -654,6 +659,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         match p {
             GraphPattern::Bgp { patterns } => self.eval_bgp(patterns, input),
             GraphPattern::Join { left, right } => {
+                let input = match self.try_dual_fold_join(left, right, input) { Ok(out) => return out, Err(input) => input };
                 let l = self.eval(left, input);
                 // Passing the left solutions into the right group (sideways) is only equivalent to SPARQL's
                 // bottom-up join when no FILTER/BIND in the right group reads a variable that group does not bind
@@ -697,7 +703,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             }
             GraphPattern::Slice { inner, start, length } => self.eval_slice(inner, start, length, input),
             GraphPattern::Group { inner, variables, aggregates } => {
-                if let Some(rows) = self.try_range_count_group(p, &input) { rows }
+                if let Some(rows) = self.dual.take(p) { rows }
+                else if let Some(rows) = self.try_range_count_group(p, &input) { rows }
                 else { self.eval_group(inner, variables, aggregates, input) }
             }
             GraphPattern::Graph { name, inner } => self.eval_graph(name, inner, input),

@@ -619,6 +619,7 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
     // forward the cursor too: the default would wrap `self` statelessly and lose `inner`'s cursor (#349)
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> { self.inner.probe(perm) }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.inner.seek(perm, prefix, target) }
+    fn seek_is_indexed(&self, perm: Perm, prefix: &[TermId]) -> bool { self.inner.seek_is_indexed(perm, prefix) }
     fn matching_rows(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 3]]> { self.inner.matching_rows(perm, prefix) }
     fn matching_tail(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> { self.inner.matching_tail(perm, prefix) }
     fn has_rdf12_terms(&self) -> bool { self.inner.has_rdf12_terms() }

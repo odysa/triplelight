@@ -120,7 +120,7 @@ fn union_distinct_group_ask() {
 #[test]
 fn leapfrog_matches_bind_join() {
     let q = "SELECT ?a ?b ?c WHERE { ?a <http://ex/knows> ?b . ?b <http://ex/knows> ?c . ?c <http://ex/knows> ?a }";
-    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { range_count_provider: None, stats: None, wcoj, raw_ids: false, general_group: false, fold_reverse_morsels: false, fold_stream_first: true, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
+    let run = |wcoj| match triplelight::exec::query_with(&store(), q, &triplelight::exec::Options { range_count_provider: None, stats: None, wcoj, raw_ids: false, general_group: false, fold_reverse_morsels: false, fold_stream_first: true, dual_fold: false, plan_min_work: None, count_pushdown: true, range_pushdown: true, numeric_range_pushdown: false, char_pairs: true, sorted_probe: true, force_wide_tables: false, auto_wide_tables: false, csr_paths: true, entailment: Default::default(), interrupt: None, memory_budget: None }).unwrap() {
         QueryResult::Solutions { rows, .. } => { let mut v: Vec<String> = rows.iter().map(|r| format!("{r:?}")).collect(); v.sort(); v }
         _ => unreachable!(),
     };
@@ -1781,4 +1781,63 @@ fn streamed_first_fold_step_matches_materialized_row_for_row() {
         assert_eq!(run(&q, false, false), general, "materialized fold, {q}");
         assert_eq!(run(&q, false, true), general, "streamed fold, {q}");
     }
+}
+
+/// #254 L2: an inner Join of two windowed COUNT subqueries (the BI q3 shape) folded once over the union of both
+/// windows (`Options::dual_fold`) gives exactly the two-fold answer: adjacent, overlapping, disjoint and
+/// empty windows, with and without HAVING, under ORDER BY ... LIMIT and with no order at all. Shapes the dual fold
+/// must leave alone (different BGPs, different keys, a second aggregate) still answer the same. The plan trace shows
+/// the dual fold where it applies.
+#[test]
+fn dual_fold_of_two_windowed_counts_matches_two_folds() {
+    let mut data = String::new();
+    let date = "http://www.w3.org/2001/XMLSchema#date";
+    for r in 0..60_000u32 {
+        let p = r * 7 % 211;
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/for> <http://ex/p{p}> .\n"));
+        data.push_str(&format!("<http://ex/r{r}> <http://ex/date> \"2008-{:02}-{:02}\"^^<{date}> .\n", 1 + r % 12, 1 + r % 28));
+        // Dated rows that join nothing (BSBM's offers and products also carry dc:date).
+        data.push_str(&format!("<http://ex/o{r}> <http://ex/date> \"2008-{:02}-{:02}\"^^<{date}> .\n", 1 + (r / 3) % 12, 1 + r % 28));
+    }
+    // A unified-dictionary disk base: the only layout with text-ordered literal IDs, so the only one where the date
+    // range is pushed (an in-memory store never pushes it, and the dual fold then correctly stays off).
+    let dir = std::env::temp_dir().join(format!("triplelight-dual-fold-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    triplelight::storage::write_disk_snapshot(&dir, &MemorySnapshot::from_ntriples(data.as_bytes()).unwrap()).unwrap();
+    let s = triplelight::storage::DiskSnapshot::open(&dir).unwrap();
+    let stats = triplelight::opt::Stats::from_snapshot(&s).unwrap();
+    let opts = |dual_fold: bool| triplelight::exec::Options { stats: Some(&stats), plan_min_work: Some(0.0), count_pushdown: false, dual_fold, ..Default::default() };
+    let run = |q: &str, dual: bool| -> Vec<String> {
+        match triplelight::exec::query_with(&s, q, &opts(dual)).unwrap() { QueryResult::Solutions { rows, .. } => rows.into_iter().map(|r| format!("{r:?}")).collect(), r => panic!("{r:?}") }
+    };
+    let side = |agg: &str, lo: &str, hi: &str, extra: &str, having: bool| format!(
+        "{{ SELECT ?p (COUNT(?r) AS ?{agg}) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?d {extra} FILTER(?d >= \"2008-{lo}\"^^<{date}> && ?d < \"2008-{hi}\"^^<{date}>) }} GROUP BY ?p {} }}",
+        if having { "HAVING (COUNT(?r) > 0)" } else { "" });
+    let q3 = |a: String, b: String, tail: &str| format!("PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> SELECT ?p (xsd:float(?a)/?b AS ?x) WHERE {{ {a} {b} }} {tail}");
+    let top = "ORDER BY DESC(xsd:float(?a)/?b) ?p LIMIT 10";
+    let mut applies = Vec::new();
+    for (lo1, hi1, lo2, hi2) in [("03-01", "03-29", "02-01", "03-01"), ("03-10", "04-20", "03-01", "03-30"), ("06-01", "06-15", "01-01", "01-20"), ("06-01", "06-15", "13-01", "13-02")] {
+        for having in [false, true] {
+            for tail in [top, ""] {
+                applies.push(q3(side("a", lo1, hi1, "", false), side("b", lo2, hi2, "", having), tail));
+            }
+        }
+    }
+    let leaves = [
+        q3(side("a", "03-01", "03-29", ". ?r <http://ex/date> ?e", false), side("b", "02-01", "03-01", "", true), top),
+        format!("SELECT * WHERE {{ {} {{ SELECT ?r (COUNT(?p) AS ?b) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?d FILTER(?d >= \"2008-02-01\"^^<{date}> && ?d < \"2008-03-01\"^^<{date}>) }} GROUP BY ?r }} }} LIMIT 5", side("a", "03-01", "03-29", "", false)),
+        format!("SELECT * WHERE {{ {} {{ SELECT ?p (COUNT(?r) AS ?b) (MIN(?d) AS ?m) WHERE {{ ?r <http://ex/for> ?p . ?r <http://ex/date> ?d FILTER(?d >= \"2008-02-01\"^^<{date}> && ?d < \"2008-03-01\"^^<{date}>) }} GROUP BY ?p }} }} ORDER BY ?p LIMIT 5", side("a", "03-01", "03-29", "", false)),
+    ];
+    // Row for row under ORDER BY (the key breaks ties); as a bag when nothing orders the groups.
+    let bag = |mut v: Vec<String>| { v.sort(); v };
+    for q in applies.iter().chain(&leaves) {
+        let (dual, two) = (run(q, true), run(q, false));
+        if q.contains("ORDER BY") { assert_eq!(dual, two, "{q}") } else { assert_eq!(bag(dual), bag(two), "{q}") }
+    }
+    assert!(!run(&applies[0], false).is_empty(), "the fixture's adjacent windows share products");
+    let trace = |q: &str| triplelight::exec::plan_trace::explain(&s, q, &opts(true)).unwrap();
+    assert!(trace(&applies[0]).contains("fold-count-dual"), "{}", trace(&applies[0]));
+    for q in &leaves { assert!(!trace(q).contains("fold-count-dual"), "{q}") }
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
 }
