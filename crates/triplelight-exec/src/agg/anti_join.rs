@@ -551,7 +551,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     } else if let Some(&v) = num_memo.get(&v_id) {
                         v
                     } else {
-                        let v = expr::term_num(&self.resolve(v_id));
+                        let mut v = None;
+                        if v_id.0 >> 60 == 0xe {
+                            let borrow = self.scratch.borrow();
+                            v = expr::term_num(&borrow.1[(v_id.0 & !(0xf << 60)) as usize]);
+                        } else {
+                            self.snap
+                                .with_term(v_id, &mut |t| {
+                                    v = expr::term_ref_num(t);
+                                })
+                                .unwrap_or_else(|e| storage_failure(e));
+                        }
                         if num_memo.len() < MEMO_CAP {
                             num_memo.insert(v_id, v);
                         }
@@ -625,28 +635,34 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     if let Some(intr) = interrupt {
                         intr.check();
                     }
-                    seen.clear();
+                    matched.clear();
                     if negated {
+                        // Collect excluded hub keys, sort/dedup once, and merge-walk `k_entries` with zero hashing.
                         Self::for_each_matching(snap, perm, probe, &[p_e_id, g_id], |k_id| {
                             if by_k.contains_key(&k_id) {
-                                seen.insert(k_id);
+                                matched.push(k_id);
                             }
                         });
-                        if seen.is_empty() {
+                        if matched.is_empty() {
                             return Some((g_id, finalize(global)));
                         }
-                        if seen.len() == k_entries.len() {
+                        matched.sort_unstable();
+                        matched.dedup();
+                        if matched.len() == k_entries.len() {
                             return None;
                         }
                         let mut acc = Self::ksum_default();
+                        let mut mi = 0usize;
                         for &(k_id, ks) in &k_entries {
-                            if !seen.contains(&k_id) {
-                                Self::ksum_merge(&mut acc, ks);
+                            if let Some(&excl) = matched.get(mi) && excl == k_id {
+                                mi += 1;
+                                continue;
                             }
+                            Self::ksum_merge(&mut acc, ks);
                         }
                         (acc.rows > 0).then(|| (g_id, finalize(acc)))
                     } else {
-                        matched.clear();
+                        seen.clear();
                         Self::for_each_matching(snap, perm, probe, &[p_e_id, g_id], |k_id| {
                             if by_k.contains_key(&k_id) && seen.insert(k_id) {
                                 matched.push(k_id);

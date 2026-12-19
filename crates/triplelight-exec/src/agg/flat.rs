@@ -3,10 +3,22 @@
 //! or LUBM `GROUP BY ?dept (COUNT(?s) AS ?n) (AVG(?score) AS ?avg)`.
 //! The general route turns every solution into its own `Row` (one allocation each) only for aggregation to read it
 //! once; here the rows are read in place, in the same order, so the groups, their order and their values are the same.
-use super::super::{conjuncts, phase, plan_trace, triple_term_free, Ctx, Row};
-use crate::sparql::{AggregateExpression, GraphPattern};
+use super::super::{conjuncts, expr, phase, plan_trace, storage_failure, triple_term_free, Ctx, Row, UNBOUND};
+use super::{Kind, Spec};
+use crate::id_hash::IdMap;
+use crate::model::{Perm, TermId};
+use crate::pattern::Slot;
+use crate::sparql::{AggregateExpression, GraphPattern, TriplePattern};
 use crate::storage::Snapshot;
+use expr::Num;
+use rayon::prelude::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 use triplelight_rdf::Variable;
+
+/// Subject-aligned `(s, key)` window read from `PSO(p_key)` per parallel merge-aggregate pass.
+const FUSED_WINDOW_ROWS: usize = 65_536;
+/// Minimum `(s, key)` rows per Rayon worker chunk during fused star aggregation.
+const FUSED_MIN_SLICE: usize = 4_096;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// The grouped rows if `inner` is a BGP, or a FILTER over one whose conjuncts all run inside it, and
@@ -47,6 +59,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             bgp_operator.finish(out.len());
             return Ok(out);
         }
+        if filter.is_none()
+            && let Some(out) = phase::group(|| self.try_fused_star_group(patterns, &input, &kidx, &specs))
+        {
+            bgp_operator.finish(out.len());
+            return Ok(out);
+        }
         let flat = self.eval_bgp_filtered_flat(patterns, input, &early);
         let rows_out = flat.len() / w;
         bgp_operator.finish(rows_out);
@@ -72,5 +90,476 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     .expect("fast group specs already validated")
             })
         }))
+    }
+
+    /// Zero-materialization parallel merge-aggregate for unfiltered subject-star BGPs grouping by `?key` with
+    /// non-DISTINCT bare-variable `COUNT`/`SUM`/`AVG` (e.g. `lubm_agg_dept_score`:
+    /// `?s :dept ?dept . ?s :score ?score [. ?s :type <T>]* GROUP BY ?dept`).
+    ///
+    /// Scans `PSO(p_key)` in subject-aligned windows and merge-joins each window in parallel against
+    /// `PSO(p_val)` via `scan_from`, checking optional unary filters with sequential `POS` probes — zero
+    /// intermediate flat row buffer and zero hash join. Exact for `Num::Int`/`Num::Dec`; bails out cleanly (`None`)
+    /// if any `Num::Flt`/`Num::Dbl` value appears so the serial path preserves IEEE-754 rounding order.
+    fn try_fused_star_group(
+        &self,
+        patterns: &[TriplePattern],
+        input: &[Row],
+        kidx: &[usize],
+        specs: &[Spec<'_>],
+    ) -> Option<Vec<Row>> {
+        if self.data.get().is_some()
+            || self.forced_spill(usize::MAX)
+            || input.len() != 1
+            || input[0].iter().any(|&id| id != UNBOUND)
+            || patterns.len() < 2
+        {
+            return None;
+        }
+        let [key_col] = *kidx else { return None };
+        if !Self::all_non_distinct_var_count_sum_avg(specs)
+            || !specs.iter().any(|s| matches!(s.kind, Kind::Sum | Kind::Avg))
+        {
+            return None;
+        }
+
+        let pats: Vec<[Slot; 3]> = patterns.iter().map(|p| self.slots(p)).collect();
+        // Every pattern must have a constant predicate and share the same subject variable.
+        let Slot::Var(s_col) = pats[0][0] else { return None };
+        let mut missing = false;
+        let mut binary_vars: Vec<(Option<TermId>, usize)> = Vec::new();
+        let mut unaries: Vec<(TermId, TermId)> = Vec::new();
+
+        for pat in &pats {
+            let Slot::Var(s) = pat[0] else { return None };
+            if s != s_col {
+                return None;
+            }
+            let pred = match pat[1] {
+                Slot::Const(p) => p,
+                Slot::Var(_) => return None,
+            };
+            match pat[2] {
+                Slot::Var(o_col) => {
+                    if o_col == s_col {
+                        return None;
+                    }
+                    if pred.is_none() {
+                        missing = true;
+                    }
+                    binary_vars.push((pred, o_col));
+                }
+                Slot::Const(c_opt) => {
+                    match (pred, c_opt) {
+                        (Some(p), Some(c)) => unaries.push((p, c)),
+                        _ => missing = true,
+                    }
+                }
+            }
+        }
+
+        // Exactly two binary edges: one binding `key_col` and one binding `val_col` (distinct predicates & vars).
+        if binary_vars.len() != 2 {
+            return None;
+        }
+        let (p_key_opt, p_val_opt, val_col) = match (binary_vars[0], binary_vars[1]) {
+            ((pk, kc), (pv, vc)) if kc == key_col && vc != key_col => (pk, pv, vc),
+            ((pv, vc), (pk, kc)) if kc == key_col && vc != key_col => (pk, pv, vc),
+            _ => return None,
+        };
+        if !specs.iter().all(|s| {
+            matches!(s.kind, Kind::CountAll { .. })
+                || s.col == s_col
+                || s.col == key_col
+                || s.col == val_col
+        }) {
+            return None;
+        }
+
+        let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, input.len()));
+        if missing {
+            if let Some(tr) = tr {
+                tr.finish("fused-star-empty", 0);
+            }
+            return Some(Vec::new());
+        }
+        let (Some(p_key), Some(p_val)) = (p_key_opt, p_val_opt) else {
+            return Some(Vec::new());
+        };
+        if p_key == p_val {
+            return None;
+        }
+
+        let snap = self.snap;
+        if snap.count(Perm::Pso, &[p_key]).unwrap_or_else(|e| storage_failure(e)) == 0
+            || snap.count(Perm::Pso, &[p_val]).unwrap_or_else(|e| storage_failure(e)) == 0
+        {
+            if let Some(tr) = tr {
+                tr.finish("fused-star-empty", 0);
+            }
+            return Some(Vec::new());
+        }
+        for &(p_u, c_u) in &unaries {
+            if snap.count(Perm::Pos, &[p_u, c_u]).unwrap_or_else(|e| storage_failure(e)) == 0 {
+                if let Some(tr) = tr {
+                    tr.finish("fused-star-empty", 0);
+                }
+                return Some(Vec::new());
+            }
+        }
+
+        let interrupt = self.interrupt;
+        let budget = self.budget;
+        let nspec = specs.len();
+        let group_bytes = 64 + 24 * nspec as u64;
+        let bail = AtomicBool::new(false);
+        let n_threads = rayon::current_num_threads().max(1);
+
+        let mut all_partials: Vec<IdMap<Vec<(u64, Option<Num>)>>> = Vec::new();
+        let mut window: Vec<(TermId, TermId)> = Vec::with_capacity(FUSED_WINDOW_ROWS);
+        let mut carry: Vec<(TermId, TermId)> = Vec::new();
+
+        let process_window = |buf: &[(TermId, TermId)]| -> Option<Vec<IdMap<Vec<(u64, Option<Num>)>>>> {
+            if buf.is_empty() || bail.load(Ordering::Relaxed) {
+                return (!bail.load(Ordering::Relaxed)).then(Vec::new);
+            }
+            // Partition `buf` into subject-aligned slices so no subject is ever split across workers.
+            let n_slices = if n_threads >= 2 && buf.len() >= FUSED_MIN_SLICE * 2 {
+                n_threads.min(buf.len() / FUSED_MIN_SLICE)
+            } else {
+                1
+            };
+            let mut ranges: Vec<(usize, usize)> = Vec::with_capacity(n_slices);
+            let mut lo = 0usize;
+            for si in 0..n_slices {
+                if lo >= buf.len() {
+                    break;
+                }
+                let mut hi = if si + 1 == n_slices {
+                    buf.len()
+                } else {
+                    ((buf.len() * (si + 1)) / n_slices).max(lo + 1).min(buf.len())
+                };
+                if hi < buf.len() {
+                    let boundary_s = buf[hi - 1].0;
+                    while hi < buf.len() && buf[hi].0 == boundary_s {
+                        hi += 1;
+                    }
+                }
+                ranges.push((lo, hi));
+                lo = hi;
+            }
+
+            let partials: Vec<Option<IdMap<Vec<(u64, Option<Num>)>>>> = ranges
+                .par_iter()
+                .map(|&(start, end)| {
+                    let slice = &buf[start..end];
+                    let s_lo = slice[0].0;
+                    let s_hi = slice[slice.len() - 1].0;
+                    let mut local: IdMap<Vec<(u64, Option<Num>)>> = IdMap::default();
+                    let mut nums: IdMap<Option<Num>> = IdMap::default();
+                    let mut held = budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e)));
+                    let mut u_probes: Vec<_> = unaries.iter().map(|_| snap.probe(Perm::Pos)).collect();
+                    let mut val_scan = snap.scan_from(Perm::Pso, &[p_val], s_lo);
+                    let mut batch = crate::model::TripleBatch::default();
+                    let mut at = 0usize;
+                    let mut next_val = || -> Option<(TermId, TermId)> {
+                        while at >= batch.len() {
+                            if bail.load(Ordering::Relaxed) {
+                                return None;
+                            }
+                            batch = val_scan.next()?.unwrap_or_else(|e| storage_failure(e));
+                            at = 0;
+                        }
+                        let vs = batch.cols[1][at];
+                        if vs > s_hi {
+                            return None;
+                        }
+                        let vv = batch.cols[2][at];
+                        at += 1;
+                        Some((vs, vv))
+                    };
+                    let mut pending = next_val();
+                    let mut vals: Vec<TermId> = Vec::new();
+                    let mut i = 0usize;
+                    while i < slice.len() {
+                        if i.is_multiple_of(4096) {
+                            if let Some(intr) = interrupt { intr.check(); }
+                            if bail.load(Ordering::Relaxed) { return None; }
+                        }
+                        let s = slice[i].0;
+                        let mut j = i + 1;
+                        while j < slice.len() && slice[j].0 == s {
+                            j += 1;
+                        }
+                        let keys_for_s = &slice[i..j];
+                        i = j;
+
+                        // Check optional unary filters on `s` via sequential POS probes.
+                        let mut ok = true;
+                        for (u_idx, &(p_u, c_u)) in unaries.iter().enumerate() {
+                            if u_probes[u_idx].seek(&[p_u, c_u], s).unwrap_or_else(|e| storage_failure(e)) != Some(s) {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if !ok {
+                            continue;
+                        }
+
+                        // Advance value scan to subject `s` and collect matching values.
+                        while let Some((vs, _)) = pending && vs < s {
+                            pending = next_val();
+                        }
+                        vals.clear();
+                        while let Some((vs, vv)) = pending && vs == s {
+                            vals.push(vv);
+                            pending = next_val();
+                        }
+                        if vals.is_empty() {
+                            continue;
+                        }
+
+                        for &(_, k_id) in keys_for_s {
+                            let mut added = false;
+                            let states = local.entry(k_id).or_insert_with(|| {
+                                added = true;
+                                specs.iter().map(|sp| match sp.kind {
+                                    Kind::Sum | Kind::Avg => (0, Some(Num::Int(0))),
+                                    _ => (0, None),
+                                }).collect()
+                            });
+                            for &v_id in &vals {
+                                for (st, sp) in states.iter_mut().zip(specs) {
+                                    match sp.kind {
+                                        Kind::CountAll { .. } | Kind::Count => st.0 += 1,
+                                        Kind::Sum | Kind::Avg => {
+                                            st.0 += 1;
+                                            if let Some(a) = st.1 {
+                                                let num_id = if sp.col == val_col {
+                                                    v_id
+                                                } else if sp.col == key_col {
+                                                    k_id
+                                                } else {
+                                                    s
+                                                };
+                                                let x = if let Some(&v) = nums.get(&num_id) {
+                                                    v
+                                                } else {
+                                                    let mut v = None;
+                                                    snap.with_term(num_id, &mut |t| { v = expr::term_ref_num(t); })
+                                                        .unwrap_or_else(|e| storage_failure(e));
+                                                    if matches!(v, Some(Num::Flt(_) | Num::Dbl(_))) {
+                                                        bail.store(true, Ordering::Relaxed);
+                                                        return None;
+                                                    }
+                                                    if nums.len() < super::super::MEMO_CAP {
+                                                        nums.insert(num_id, v);
+                                                    }
+                                                    v
+                                                };
+                                                st.1 = x.and_then(|x| expr::num_add(a, x));
+                                            }
+                                        }
+                                        _ => unreachable!(),
+                                    }
+                                }
+                            }
+                            if added && local.len().is_multiple_of(4096) {
+                                Self::resize(&mut held, local.len() as u64 * group_bytes);
+                            }
+                        }
+                    }
+                    Some(local)
+                })
+                .collect();
+
+            if bail.load(Ordering::Relaxed) || partials.iter().any(Option::is_none) {
+                return None;
+            }
+            Some(partials.into_iter().flatten().collect())
+        };
+
+        for batch in snap.scan(Perm::Pso, &[p_key]) {
+            self.check();
+            if bail.load(Ordering::Relaxed) {
+                return None;
+            }
+            let batch = batch.unwrap_or_else(|e| storage_failure(e));
+            for i in 0..batch.len() {
+                window.push((batch.cols[1][i], batch.cols[2][i]));
+            }
+            if window.len() >= FUSED_WINDOW_ROWS {
+                let last_s = window.last().unwrap().0;
+                let mut split = window.len();
+                while split > 0 && window[split - 1].0 == last_s {
+                    split -= 1;
+                }
+                if split == 0 {
+                    // Single subject spans the whole window; keep accumulating until it ends.
+                    continue;
+                }
+                carry.clear();
+                carry.extend_from_slice(&window[split..]);
+                let part = process_window(&window[..split])?;
+                all_partials.extend(part);
+                window.clear();
+                window.append(&mut carry);
+            }
+        }
+        if !window.is_empty() {
+            let part = process_window(&window)?;
+            all_partials.extend(part);
+        }
+
+        let rows = self.merge_and_materialize_exact_num_groups(all_partials, key_col, specs);
+        if let Some(tr) = tr {
+            tr.finish("fused-star-group", rows.len());
+        }
+        Some(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Perm, TermId, TripleBatch};
+    use crate::storage::{Dictionary, Snapshot, StorageError};
+    use crate::{query_with, Options, QueryResult};
+    use std::collections::HashMap;
+    use triplelight_rdf::{Literal, NamedNode, Term, TermRef};
+
+    struct MemSnap {
+        terms: Vec<Term>,
+        ids: HashMap<Term, TermId>,
+        by_perm: Vec<(Perm, Vec<[TermId; 3]>)>,
+    }
+
+    impl MemSnap {
+        fn new(triples: Vec<(Term, Term, Term)>) -> Self {
+            let mut terms = Vec::new();
+            let mut ids = HashMap::new();
+            let mut intern = |t: Term| -> TermId {
+                if let Some(&id) = ids.get(&t) { return id; }
+                let id = TermId((terms.len() + 1) as u64);
+                ids.insert(t.clone(), id);
+                terms.push(t);
+                id
+            };
+            let raw: Vec<[TermId; 3]> = triples.into_iter().map(|(s, p, o)| [intern(s), intern(p), intern(o)]).collect();
+            let by_perm = Perm::ALL.into_iter().map(|perm| {
+                let o = perm.order();
+                let mut rows: Vec<[TermId; 3]> = raw.iter().map(|r| [r[o[0]], r[o[1]], r[o[2]]]).collect();
+                rows.sort();
+                rows.dedup();
+                (perm, rows)
+            }).collect();
+            Self { terms, ids, by_perm }
+        }
+        fn range(&self, perm: Perm, prefix: &[TermId]) -> &[[TermId; 3]] {
+            let rows = &self.by_perm.iter().find(|(p, _)| *p == perm).unwrap().1;
+            let k = prefix.len();
+            let lo = rows.partition_point(|r| &r[..k] < prefix);
+            let hi = rows.partition_point(|r| &r[..k] <= prefix);
+            &rows[lo..hi]
+        }
+    }
+
+    impl Dictionary for MemSnap {
+        fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { Ok(self.ids.get(term).copied()) }
+        fn resolve(&self, id: TermId) -> Result<Term, StorageError> { Ok(self.terms[(id.0 - 1) as usize].clone()) }
+        fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
+            f(self.terms[(id.0 - 1) as usize].as_ref());
+            Ok(())
+        }
+    }
+
+    impl Snapshot for MemSnap {
+        fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
+            let mut batch = TripleBatch::default();
+            for r in self.range(perm, prefix) {
+                for (i, &id) in r.iter().enumerate() { batch.cols[i].push(id); }
+            }
+            Box::new(std::iter::once(Ok(batch)))
+        }
+        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { Ok(self.range(perm, prefix).len() as u64) }
+        fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
+            let rows = self.range(perm, prefix);
+            let k = prefix.len();
+            let idx = rows.partition_point(|r| r[k] < target);
+            Ok(rows.get(idx).map(|r| r[k]))
+        }
+    }
+
+    fn iri(s: &str) -> Term { Term::NamedNode(NamedNode::new_unchecked(s)) }
+    fn sorted_rows(res: QueryResult) -> Vec<Vec<Option<Term>>> {
+        let QueryResult::Solutions { mut rows, .. } = res else { panic!("expected solutions") };
+        rows.sort_by_key(|r| format!("{r:?}"));
+        rows
+    }
+
+    #[test]
+    fn fused_star_group_matches_general_with_multivalued_unary_and_float_bailout() {
+        let p_dept = iri("http://ex.org/dept");
+        let p_score = iri("http://ex.org/score");
+        let p_type = iri("http://ex.org/type");
+        let t_student = iri("http://ex.org/Student");
+        let mut triples = Vec::new();
+        for i in 0..300usize {
+            let s = iri(&format!("http://ex.org/s{i}"));
+            let d1 = iri(&format!("http://ex.org/d{}", i % 10));
+            triples.push((s.clone(), p_dept.clone(), d1));
+            if i % 7 == 0 {
+                triples.push((s.clone(), p_dept.clone(), iri(&format!("http://ex.org/d{}", (i + 3) % 10))));
+            }
+            if i % 5 != 0 {
+                triples.push((s.clone(), p_score.clone(), Literal::from((i * 3) as i64).into()));
+            }
+            if i % 11 == 0 {
+                triples.push((s.clone(), p_score.clone(), Literal::from((i + 1) as i64).into()));
+            }
+            if i % 3 != 0 {
+                triples.push((s, p_type.clone(), t_student.clone()));
+            }
+        }
+        let snap = MemSnap::new(triples.clone());
+        let fast = Options::default();
+        let general = Options { general_group: true, count_pushdown: false, ..Options::default() };
+
+        for q in [
+            "SELECT ?d (COUNT(?s) AS ?n) (SUM(?sc) AS ?sum) (AVG(?sc) AS ?avg) WHERE { ?s <http://ex.org/dept> ?d . ?s <http://ex.org/score> ?sc } GROUP BY ?d",
+            "SELECT ?d (COUNT(?s) AS ?n) (AVG(?sc) AS ?avg) WHERE { ?s <http://ex.org/type> <http://ex.org/Student> . ?s <http://ex.org/dept> ?d . ?s <http://ex.org/score> ?sc } GROUP BY ?d",
+            "SELECT ?d (COUNT(?s) AS ?n) (AVG(?sc) AS ?avg) WHERE { ?s <http://ex.org/dept> ?d . ?s <http://ex.org/score> ?sc . FILTER(?sc >= 100) } GROUP BY ?d",
+        ] {
+            let got = sorted_rows(query_with(&snap, q, &fast).unwrap());
+            let want = sorted_rows(query_with(&snap, q, &general).unwrap());
+            assert_eq!(got, want, "query mismatch: {q}");
+            assert!(!got.is_empty());
+        }
+
+        // Adding a double literal forces clean bail-out to exact serial folding.
+        triples.push((iri("http://ex.org/s1"), p_score, Literal::from(1.5f64).into()));
+        let float_snap = MemSnap::new(triples);
+        let q = "SELECT ?d (COUNT(?s) AS ?n) (AVG(?sc) AS ?avg) WHERE { ?s <http://ex.org/dept> ?d . ?s <http://ex.org/score> ?sc } GROUP BY ?d";
+        assert_eq!(
+            sorted_rows(query_with(&float_snap, q, &fast).unwrap()),
+            sorted_rows(query_with(&float_snap, q, &general).unwrap()),
+        );
+    }
+
+    #[test]
+    fn parallel_exact_sum_avg_flat_matches_general_above_threshold() {
+        let p_dept = iri("http://ex.org/dept");
+        let p_score = iri("http://ex.org/score");
+        let mut triples = Vec::new();
+        for i in 0..(super::super::PARALLEL_COUNT_THRESHOLD + 200) {
+            let s = iri(&format!("http://ex.org/s{i}"));
+            triples.push((s.clone(), p_dept.clone(), iri(&format!("http://ex.org/d{}", i % 8))));
+            triples.push((s, p_score.clone(), Literal::from((i % 97) as i64).into()));
+        }
+        let snap = MemSnap::new(triples);
+        let q = "SELECT ?d (COUNT(?s) AS ?n) (SUM(?sc) AS ?sum) (AVG(?sc) AS ?avg) WHERE { ?s <http://ex.org/dept> ?d . ?s <http://ex.org/score> ?sc . FILTER(?sc >= 10) } GROUP BY ?d";
+        let got = sorted_rows(query_with(&snap, q, &Options::default()).unwrap());
+        let want = sorted_rows(query_with(&snap, q, &Options { general_group: true, count_pushdown: false, ..Options::default() }).unwrap());
+        assert_eq!(got, want);
+        assert_eq!(got.len(), 8);
     }
 }

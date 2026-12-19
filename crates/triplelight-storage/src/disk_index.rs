@@ -871,22 +871,29 @@ where
     }
     /// The first row `>= key` (`> key` when `upper`), as a position; `hint` is where the previous search landed.
     fn bound_from(&self, hint: &mut Hint<N>, key: [TermId; N], upper: bool) -> io::Result<u64> {
-        let Some((block, rows)) = self.block_for(hint, |m| if upper { row_le(m, &key) } else { row_lt(m, &key) })? else { return Ok(self.rows) };
-        let start = if hint.keep { hint.offset } else { 0 };
-        let offset = if upper {
-            find_row_from(&rows, start, |r| row_le(r, &key))
-        } else {
-            find_row_from(&rows, start, |r| row_lt(r, &key))
-        };
-        if hint.keep {
-            hint.offset = offset;
-        }
-        Ok(block as u64 * BLOCK_ROWS + offset as u64)
+        let out = self.with_block_for(
+            hint,
+            |m| if upper { row_le(m, &key) } else { row_lt(m, &key) },
+            |block, rows, start| {
+                let offset = if upper {
+                    find_row_from(rows, start, |r| row_le(r, &key))
+                } else {
+                    find_row_from(rows, start, |r| row_lt(r, &key))
+                };
+                (block as u64 * BLOCK_ROWS + offset as u64, offset)
+            },
+        )?;
+        Ok(out.unwrap_or(self.rows))
     }
-    /// The first block whose last row fails `before` (the block directory is partitioned by it), with its rows, or
-    /// `None` past the end. Starts from `hint`: the hinted block itself when it is the answer, else a galloping search
-    /// forward from it when the answer is ahead, else a binary search of the whole directory. Updates `hint`.
-    fn block_for(&self, hint: &mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, Arc<Vec<[TermId; N]>>)>> {
+    /// Finds the first block whose last row fails `before` (resuming from `hint`), borrows its rows without
+    /// cloning the `Arc` on cursor same-block or thread-local memo hits, and runs `f(block, rows, start_offset)`.
+    /// `f` returns `(result, new_offset)` to update `hint.offset` when `hint.keep` is true.
+    fn with_block_for<R>(
+        &self,
+        hint: &mut Hint<N>,
+        before: impl Fn(&[TermId; N]) -> bool,
+        f: impl Fn(usize, &[[TermId; N]], usize) -> (R, usize),
+    ) -> io::Result<Option<R>> {
         let (last_keys, b) = (&self.last_keys, hint.block);
         let past = |i: usize| before(&last_keys[i]);
         let block = if b < last_keys.len() && !past(b) && (b == 0 || past(b - 1)) {
@@ -904,16 +911,31 @@ where
             last_keys.partition_point(before)
         };
         if block == last_keys.len() { return Ok(None) }
-        let rows = match &hint.rows {
-            Some((id, rows)) if *id == block => Arc::clone(rows),
-            _ => self.block(block as u64)?,
-        };
-        if hint.block != block {
-            hint.offset = 0;
+        let start = if hint.keep && hint.block == block { hint.offset } else { 0 };
+        if let Some((id, rows)) = &hint.rows
+            && *id == block
+        {
+            let (out, next_off) = f(block, rows, start);
+            hint.block = block;
+            if hint.keep { hint.offset = next_off }
+            return Ok(Some(out));
         }
+        let id = block as u64;
+        if !hint.keep {
+            let epoch = self.epoch.load(Ordering::Acquire);
+            if let Some((out, _)) = self.memo_lookup(epoch, id, |rows| f(block, rows, 0)) {
+                hint.block = block;
+                return Ok(Some(out));
+            }
+        }
+        let rows = self.block(id)?;
+        let (out, next_off) = f(block, &rows, start);
         hint.block = block;
-        if hint.keep { hint.rows = Some((block, Arc::clone(&rows))) }
-        Ok(Some((block, rows)))
+        if hint.keep {
+            hint.offset = next_off;
+            hint.rows = Some((block, rows));
+        }
+        Ok(Some(out))
     }
     /// Exact membership check for a full `N`-column key using a single directory and block search.
     pub(super) fn contains(&self, key: &[TermId; N]) -> io::Result<bool> {
@@ -944,7 +966,23 @@ where
         let (mut low, mut high) = ([TermId(0); N], [TermId(u64::MAX); N]);
         low[..prefix.len()].copy_from_slice(prefix);
         high[..prefix.len()].copy_from_slice(prefix);
-        Ok(self.bound_from(hint, low, false)?..self.bound_from(hint, high, true)?)
+        let last_block = self.last_keys.len();
+        let Some(first) = self.with_block_for(hint, |m| row_lt(m, &low), |block, rows, start| {
+            let low_off = find_row_from(rows, start, |r| row_lt(r, &low));
+            let base = block as u64 * BLOCK_ROWS;
+            if block + 1 == last_block || rows.last().is_some_and(|last| !row_le(last, &high)) {
+                let high_off = find_row_from(rows, low_off, |r| row_le(r, &high));
+                (Ok(base + low_off as u64..base + high_off as u64), high_off)
+            } else {
+                (Err(base + low_off as u64), low_off)
+            }
+        })? else {
+            return Ok(self.rows..self.rows);
+        };
+        match first {
+            Ok(range) => Ok(range),
+            Err(lo) => Ok(lo..self.bound_from(hint, high, true)?),
+        }
     }
     /// Counts and seeks that resume from the previous probe's block (`Probe`): about one block step per probe when
     /// the probe keys ascend, and never worse than `range` / `seek_value` otherwise.
@@ -1065,20 +1103,16 @@ where
         let mut key = [TermId(0); N];
         key[..prefix.len()].copy_from_slice(prefix);
         key[prefix.len()] = target;
-        let Some((_, rows)) = self.block_for(hint, |m| row_lt(m, &key))? else { return Ok(None) };
-        let start = if hint.keep { hint.offset } else { 0 };
-        let offset = find_row_from(&rows, start, |r| row_lt(r, &key));
-        if hint.keep {
-            hint.offset = offset;
-        }
-        let Some(row) = rows.get(offset) else {
+        let Some(found) = self.with_block_for(hint, |m| row_lt(m, &key), |_, rows, start| {
+            let offset = find_row_from(rows, start, |r| row_lt(r, &key));
+            let val = rows.get(offset).and_then(|row| {
+                (&row[..prefix.len()] == prefix).then_some(row[prefix.len()])
+            });
+            (val, offset)
+        })? else {
             return Ok(None);
         };
-        if &row[..prefix.len()] == prefix {
-            Ok(Some(row[prefix.len()]))
-        } else {
-            Ok(None)
-        }
+        Ok(found)
     }
     pub fn get(&self, i: u64) -> io::Result<[TermId; N]> {
         self.row(i)
@@ -1121,10 +1155,8 @@ where
     }
 }
 fn push_slice<const N: usize>(dst: &mut [Vec<TermId>; N], rows: &[[TermId; N]]) {
-    for row in rows {
-        for (col, &value) in dst.iter_mut().zip(row) {
-            col.push(value);
-        }
+    for (col_idx, col) in dst.iter_mut().enumerate() {
+        col.extend(rows.iter().map(|row| row[col_idx]));
     }
 }
 
