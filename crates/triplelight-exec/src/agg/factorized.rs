@@ -24,6 +24,30 @@ const PARALLEL_PASSTHROUGH_THRESHOLD: usize = 1_024;
 const EDGE_MORSEL_SIZE: usize = 1_024;
 /// Approximate heap bytes per `IdMap<u64>` entry (key + value + hash table overhead).
 const MAP_ENTRY_BYTES: u64 = 32;
+/// Maximum ID span for a direct-indexed dense multiplicity lookup (`<= 8 MiB` of `u64`s).
+const MAX_DENSE_SPAN: u64 = 1_048_576;
+
+/// Read-only multiplicity lookup: direct-indexed `Vec<u64>` (`0` = absent) when keys are dense, else `IdMap`.
+enum MultLookup<'a> {
+    Dense { base: u64, vals: Vec<u64> },
+    Sparse(&'a IdMap<u64>),
+}
+
+impl MultLookup<'_> {
+    #[inline(always)]
+    fn get(&self, id: TermId) -> Option<u64> {
+        match self {
+            Self::Dense { base, vals } => {
+                let idx = id.0.wrapping_sub(*base) as usize;
+                let &v = vals.get(idx)?;
+                (v != 0).then_some(v)
+            }
+            Self::Sparse(m) => m.get(&id).copied(),
+        }
+    }
+    #[inline(always)]
+    fn contains(&self, id: TermId) -> bool { self.get(id).is_some() }
+}
 
 /// A unary triple pattern on a single variable `u` with constant predicate `p` and constant `c`.
 ///
@@ -685,6 +709,34 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         true
     }
 
+    /// Wraps a multiplicity map in a direct-indexed `Vec<u64>` when its IDs share one tag and are dense enough.
+    fn build_lookup(map: &IdMap<u64>) -> MultLookup<'_> {
+        if map.len() < 1024 {
+            return MultLookup::Sparse(map);
+        }
+        let (mut min_id, mut max_id) = (u64::MAX, 0u64);
+        let mut has_zero = false;
+        for (&k, &v) in map {
+            min_id = min_id.min(k.0);
+            max_id = max_id.max(k.0);
+            has_zero |= v == 0;
+        }
+        if has_zero || (min_id >> 60) != (max_id >> 60) {
+            return MultLookup::Sparse(map);
+        }
+        let Some(span) = max_id.checked_sub(min_id).and_then(|d| d.checked_add(1)) else {
+            return MultLookup::Sparse(map);
+        };
+        if span > MAX_DENSE_SPAN || map.len().saturating_mul(16) < span as usize {
+            return MultLookup::Sparse(map);
+        }
+        let mut vals = vec![0u64; span as usize];
+        for (&k, &v) in map {
+            vals[(k.0 - min_id) as usize] = v;
+        }
+        MultLookup::Dense { base: min_id, vals }
+    }
+
     /// Top-down fused probe: for each `(p_id, p_mult)` in `existing`, walks `mid_id` neighbors along `pm_edge` and
     /// probes `gc_id` neighbors along `mg_edge` with a per-worker stateful `Probe`, summing matching `gc_map` entries.
     fn probe_passthrough_from_parent(
@@ -695,6 +747,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         gc_map: &IdMap<u64>,
     ) -> IdMap<u64> {
         let snap = self.snap;
+        let gc_lookup = Self::build_lookup(gc_map);
         let mid_perm = Self::edge_parent_perm(pm_edge.dir);
         let gc_perm = Self::edge_parent_perm(mg_edge.dir);
         let mut entries: Vec<(TermId, u64)> = existing.into_iter().collect();
@@ -720,7 +773,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     gc_probe.as_mut(),
                                     &[mg_edge.pred, mid_id],
                                     |gc_id| {
-                                        if let Some(&gc_mult) = gc_map.get(&gc_id) {
+                                        if let Some(gc_mult) = gc_lookup.get(gc_id) {
                                             sum += gc_mult;
                                         }
                                     },
@@ -759,7 +812,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     gc_probe.as_mut(),
                     &[mg_edge.pred, mid_id],
                     |gc_id| {
-                        if let Some(&gc_mult) = gc_map.get(&gc_id) {
+                        if let Some(gc_mult) = gc_lookup.get(gc_id) {
                             sum += gc_mult;
                         }
                     },
@@ -786,6 +839,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         parent_filter: Option<&IdMap<u64>>,
     ) -> IdMap<u64> {
         let snap = self.snap;
+        let p_filter = parent_filter.map(Self::build_lookup);
         let mid_perm = Self::edge_child_perm(mg_edge.dir);
         let parent_perm = Self::edge_child_perm(pm_edge.dir);
         let mut entries: Vec<(TermId, u64)> = gc_map.into_iter().collect();
@@ -821,7 +875,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     parent_probe.as_mut(),
                                     &[pm_edge.pred, mid_id],
                                     |p_id| {
-                                        if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
+                                        if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
                                             let entry = local.entry(p_id);
                                             let was_vacant = matches!(entry, Entry::Vacant(_));
                                             *entry.or_insert(0) += gc_mult;
@@ -855,7 +909,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     parent_probe.as_mut(),
                     &[pm_edge.pred, mid_id],
                     |p_id| {
-                        if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
+                        if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
                             let entry = out.entry(p_id);
                             let was_vacant = matches!(entry, Entry::Vacant(_));
                             *entry.or_insert(0) += gc_mult;
@@ -881,6 +935,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         child_map: &IdMap<u64>,
     ) -> IdMap<u64> {
         let snap = self.snap;
+        let child_lookup = Self::build_lookup(child_map);
         let mut entries: Vec<(TermId, u64)> = existing.into_iter().collect();
         entries.sort_unstable_by_key(|&(id, _)| id);
 
@@ -898,7 +953,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             }
                             let mut sum = 0u64;
                             Self::for_each_col_with_probe(snap, parent_perm, probe.as_mut(), &[pred, p_id], |c_id| {
-                                if let Some(&c_mult) = child_map.get(&c_id) {
+                                if let Some(c_mult) = child_lookup.get(c_id) {
                                     sum += c_mult;
                                 }
                             });
@@ -928,7 +983,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             let mut sum = 0u64;
             Self::for_each_col_with_probe(snap, parent_perm, probe.as_mut(), &[pred, p_id], |c_id| {
-                if let Some(&c_mult) = child_map.get(&c_id) {
+                if let Some(c_mult) = child_lookup.get(c_id) {
                     sum += c_mult;
                 }
             });
@@ -953,6 +1008,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         parent_filter: Option<&IdMap<u64>>,
     ) -> IdMap<u64> {
         let snap = self.snap;
+        let p_filter = parent_filter.map(Self::build_lookup);
         let mut entries: Vec<(TermId, u64)> = child_map.into_iter().collect();
         entries.sort_unstable_by_key(|&(id, _)| id);
 
@@ -979,7 +1035,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                 intr.check();
                             }
                             Self::for_each_col_with_probe(snap, child_perm, probe.as_mut(), &[pred, c_id], |p_id| {
-                                if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
+                                if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
                                     let entry = local.entry(p_id);
                                     let was_vacant = matches!(entry, Entry::Vacant(_));
                                     *entry.or_insert(0) += c_mult;
@@ -1004,7 +1060,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 self.check();
             }
             Self::for_each_col_with_probe(snap, child_perm, probe.as_mut(), &[pred, c_id], |p_id| {
-                if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
+                if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
                     let entry = out.entry(p_id);
                     let was_vacant = matches!(entry, Entry::Vacant(_));
                     *entry.or_insert(0) += c_mult;

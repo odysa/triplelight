@@ -12,13 +12,17 @@ use std::sync::{Arc, OnceLock, RwLock};
 
 const MAGIC_V2: &[u8; 8] = b"RDFIDX02";
 const MAGIC_V3: &[u8; 8] = b"RDFIDX03";
-/// `RDFIDX03` plus tag-rotated columns in blocks (`block_codec::ROTATED`, task #105). Written by default; `RDFIDX03`
-/// files stay readable.
+/// `RDFIDX03` plus tag-rotated columns in blocks (`block_codec::ROTATED`, task #105). Still readable.
 const MAGIC_V4: &[u8; 8] = b"RDFIDX04";
+/// `RDFIDX04` with 4-byte CRC-32C block checksums instead of 32-byte SHA-256 (task #143). Written by default;
+/// `RDFIDX02/03/04` stay readable. Footer identity remains SHA-256 of header + directory (binding blocks via CRC-32C).
+const MAGIC_V5: &[u8; 8] = b"RDFIDX05";
 /// Graph-first quad indexes (task #36): four IDs per row, otherwise the `RDFIDX03` layout.
 const MAGIC_QUAD_V1: &[u8; 8] = b"RDFQIX01";
 /// `RDFQIX01` plus tag-rotated columns, as `RDFIDX04` is to `RDFIDX03`.
 const MAGIC_QUAD_V2: &[u8; 8] = b"RDFQIX02";
+/// `RDFQIX02` with 4-byte CRC-32C block checksums, as `RDFIDX05` is to `RDFIDX04`. Written by default.
+const MAGIC_QUAD_V3: &[u8; 8] = b"RDFQIX03";
 const HEADER: u64 = 24;
 /// Cache shares of a triple-only snapshot (see `DiskIndex::open_with_share`).
 pub const DEFAULT_SHARES: usize = 9;
@@ -123,10 +127,13 @@ fn invalid(reason: &'static str) -> io::Error {
 /// width has its own per-thread block memo, so the triple index's hot path is unchanged.
 pub struct Width<const N: usize>;
 pub trait SupportedWidth<const N: usize> {
-    /// The compressed format written, which allows tag-rotated columns.
+    /// The current compressed format written (tag-rotated columns, CRC-32C block checksums).
     #[doc(hidden)]
     const MAGIC: &'static [u8; 8];
-    /// The previous compressed format (no rotated columns), still read.
+    /// Previous compressed format with tag-rotated columns and SHA-256 block checksums (`RDFIDX04`/`RDFQIX02`).
+    #[doc(hidden)]
+    const ROTATED_SHA: &'static [u8; 8];
+    /// Earlier compressed format (no rotated columns, SHA-256 block checksums), still read.
     #[doc(hidden)]
     const OLDER: &'static [u8; 8];
     #[doc(hidden)]
@@ -135,13 +142,15 @@ pub trait SupportedWidth<const N: usize> {
     fn scratch() -> &'static std::thread::LocalKey<std::cell::RefCell<Vec<[TermId; N]>>>;
 }
 impl SupportedWidth<3> for Width<3> {
-    const MAGIC: &'static [u8; 8] = MAGIC_V4;
+    const MAGIC: &'static [u8; 8] = MAGIC_V5;
+    const ROTATED_SHA: &'static [u8; 8] = MAGIC_V4;
     const OLDER: &'static [u8; 8] = MAGIC_V3;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<3>; MEMO_SLOTS]>> { &BLOCK_MEMO }
     fn scratch() -> &'static std::thread::LocalKey<std::cell::RefCell<Vec<[TermId; 3]>>> { &BLOCK_SCRATCH }
 }
 impl SupportedWidth<4> for Width<4> {
-    const MAGIC: &'static [u8; 8] = MAGIC_QUAD_V2;
+    const MAGIC: &'static [u8; 8] = MAGIC_QUAD_V3;
+    const ROTATED_SHA: &'static [u8; 8] = MAGIC_QUAD_V2;
     const OLDER: &'static [u8; 8] = MAGIC_QUAD_V1;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]>> { &BLOCK_MEMO_QUAD }
     fn scratch() -> &'static std::thread::LocalKey<std::cell::RefCell<Vec<[TermId; 4]>>> { &BLOCK_SCRATCH_QUAD }
@@ -214,6 +223,39 @@ where
     write_index_stream(out, count, rows.map(Ok))
 }
 
+/// Compressed index version to write (`V3` = `OLDER`, `V4` = `ROTATED_SHA`, `V5` = `MAGIC` with CRC-32C).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IndexVersion {
+    #[cfg(test)]
+    V3,
+    #[cfg(test)]
+    V4,
+    V5,
+}
+impl IndexVersion {
+    fn rotated(self) -> bool {
+        #[cfg(test)]
+        return !matches!(self, Self::V3);
+        #[cfg(not(test))]
+        true
+    }
+    fn crc32c(self) -> bool {
+        matches!(self, Self::V5)
+    }
+    fn magic<const N: usize>(self) -> &'static [u8; 8]
+    where
+        Width<N>: SupportedWidth<N>,
+    {
+        match self {
+            #[cfg(test)]
+            Self::V3 => <Width<N> as SupportedWidth<N>>::OLDER,
+            #[cfg(test)]
+            Self::V4 => <Width<N> as SupportedWidth<N>>::ROTATED_SHA,
+            Self::V5 => <Width<N> as SupportedWidth<N>>::MAGIC,
+        }
+    }
+}
+
 /// Write a sorted stream whose exact row count is known; propagate source read errors.
 pub fn write_index_stream<const N: usize>(
     out: impl Write,
@@ -224,8 +266,10 @@ where
     Width<N>: SupportedWidth<N>,
 {
     #[cfg(test)]
-    if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_format(out, count, rows, false) }
-    write_index_format(out, count, rows, true)
+    if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) {
+        return write_index_format(out, count, rows, IndexVersion::V3);
+    }
+    write_index_format(out, count, rows, IndexVersion::V5)
 }
 
 /// Write a sorted stream in a single pass without knowing the row count up front, seeking back to
@@ -238,8 +282,10 @@ where
     Width<N>: SupportedWidth<N>,
 {
     #[cfg(test)]
-    if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_seekable_format(out, rows, false) }
-    write_index_seekable_format(out, rows, true)
+    if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) {
+        return write_index_seekable_format(out, rows, IndexVersion::V3);
+    }
+    write_index_seekable_format(out, rows, IndexVersion::V5)
 }
 #[cfg(test)]
 thread_local! {
@@ -260,12 +306,12 @@ pub(super) fn set_index_format_of_this_thread(_older: bool) {
     #[cfg(test)]
     WRITE_OLDER_ON_THIS_THREAD.with(|c| c.set(_older));
 }
-fn index_header<const N: usize>(count: u64, rotate: bool) -> [u8; 24]
+fn index_header<const N: usize>(count: u64, version: IndexVersion) -> [u8; 24]
 where
     Width<N>: SupportedWidth<N>,
 {
     let mut header = [0u8; 24];
-    header[..8].copy_from_slice(if rotate { <Width<N> as SupportedWidth<N>>::MAGIC } else { <Width<N> as SupportedWidth<N>>::OLDER });
+    header[..8].copy_from_slice(version.magic::<N>());
     header[8..16].copy_from_slice(&count.to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
     header
@@ -273,7 +319,7 @@ where
 fn encode_index_body<const N: usize>(
     out: &mut dyn Write,
     rows: impl Iterator<Item = io::Result<[TermId; N]>>,
-    rotate: bool,
+    version: IndexVersion,
 ) -> io::Result<(u64, Vec<u8>)>
 where
     Width<N>: SupportedWidth<N>,
@@ -287,11 +333,15 @@ where
             if block.is_empty() {
                 return Ok(());
             }
-            let bytes = super::block_codec::encode(block, rotate)?;
+            let bytes = super::block_codec::encode(block, version.rotated())?;
             for id in block.last().unwrap() {
                 meta.extend_from_slice(&id.0.to_le_bytes());
             }
-            meta.extend_from_slice(&Sha256::digest(&bytes));
+            if version.crc32c() {
+                meta.extend_from_slice(&super::block_codec::crc32c(&bytes).to_le_bytes());
+            } else {
+                meta.extend_from_slice(&Sha256::digest(&bytes));
+            }
             meta.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
             out.write_all(&bytes)?;
             block.clear();
@@ -312,20 +362,18 @@ where
     flush(&mut block, out, &mut meta)?;
     Ok((written, meta))
 }
-/// `rotate`: the current format (`SupportedWidth::MAGIC`, tag-rotated columns allowed); otherwise the previous one
-/// (`OLDER`), which tests use to check that older files stay readable.
 fn write_index_format<const N: usize>(
     mut out: impl Write,
     count: u64,
     rows: impl Iterator<Item = io::Result<[TermId; N]>>,
-    rotate: bool,
+    version: IndexVersion,
 ) -> io::Result<()>
 where
     Width<N>: SupportedWidth<N>,
 {
-    let header = index_header::<N>(count, rotate);
+    let header = index_header::<N>(count, version);
     out.write_all(&header)?;
-    let (written, meta) = encode_index_body(&mut out, rows, rotate)?;
+    let (written, meta) = encode_index_body(&mut out, rows, version)?;
     if written != count {
         return Err(invalid("iterator length changed"));
     }
@@ -339,15 +387,15 @@ where
 fn write_index_seekable_format<const N: usize>(
     mut out: impl Write + Seek,
     rows: impl Iterator<Item = io::Result<[TermId; N]>>,
-    rotate: bool,
+    version: IndexVersion,
 ) -> io::Result<()>
 where
     Width<N>: SupportedWidth<N>,
 {
     let start = out.stream_position()?;
     out.write_all(&[0u8; 24])?;
-    let (written, meta) = encode_index_body(&mut out, rows, rotate)?;
-    let header = index_header::<N>(written, rotate);
+    let (written, meta) = encode_index_body(&mut out, rows, version)?;
+    let header = index_header::<N>(written, version);
     out.write_all(&meta)?;
     let mut digest = Sha256::new();
     digest.update(header);
@@ -357,11 +405,13 @@ where
     out.write_all(&header)?;
     Ok(())
 }
+/// Compact per-block metadata (16 B vs 48 B previously): CRC-32C lives inline; legacy SHA-256 hashes live in
+/// `DiskIndex::legacy_sha256` so `RDFIDX05`/`RDFQIX03` avoid wasting 28-32 B per block in memory (task #144).
 #[derive(Clone, Copy)]
 struct BlockMeta {
-    checksum: [u8; 32],
     offset: u64,
-    length: usize,
+    length: u32,
+    checksum: u32,
 }
 /// Fast non-cryptographic hasher for `u64` block IDs in `CacheShard::entries`.
 /// Mixes high bits into low bits (`x ^ (x >> 33)`) because all keys in one shard share the same `id % 16` low bits.
@@ -526,8 +576,10 @@ pub struct DiskIndex<const N: usize = 3> {
     /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
     last_keys: Vec<[TermId; N]>,
     blocks: Vec<BlockMeta>,
+    /// Populated only for legacy SHA-256 formats (`RDFIDX02/03/04`, `RDFQIX01/02`); `None` for CRC-32C formats.
+    legacy_sha256: Option<Vec<[u8; 32]>>,
     compressed: bool,
-    /// The format allows tag-rotated block columns (`RDFIDX04`/`RDFQIX02`).
+    /// The format allows tag-rotated block columns (`RDFIDX04`/`RDFIDX05`, `RDFQIX02`/`RDFQIX03`).
     rotated: bool,
     cache: Vec<RwLock<CacheShard<N>>>,
     shard_capacity: usize,
@@ -560,10 +612,11 @@ where
         let file = File::open(path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
-        let (compressed, rotated) = match &header[..8] {
-            m if N == 3 && m == MAGIC_V2 => (false, false),
-            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (true, false),
-            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (true, true),
+        let (compressed, rotated, use_crc32c) = match &header[..8] {
+            m if N == 3 && m == MAGIC_V2 => (false, false, false),
+            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (true, false, false),
+            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (true, true, false),
+            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (true, true, true),
             _ => return Err(invalid("bad index magic or version")),
         };
         let rows = u64::from_le_bytes(header[8..16].try_into().unwrap());
@@ -571,7 +624,13 @@ where
             return Err(invalid("bad block size"));
         }
         let blocks = rows.div_ceil(BLOCK_ROWS);
-        let entry_size = if compressed { row_bytes(N) + 40 } else { META };
+        let entry_size = if !compressed {
+            META
+        } else if use_crc32c {
+            row_bytes(N) + 12
+        } else {
+            row_bytes(N) + 40
+        };
         let meta_len = blocks
             .checked_mul(entry_size)
             .ok_or_else(|| invalid("index length overflow"))?;
@@ -606,20 +665,31 @@ where
         let block_count = usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?;
         let mut last_keys = Vec::with_capacity(block_count);
         let mut entries = Vec::with_capacity(block_count);
+        let mut legacy_sha256 = (!use_crc32c).then(|| Vec::with_capacity(block_count));
         let mut data_pos = HEADER;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;
             let last = decode_row::<N>(&item[..w]);
-            let checksum = item[w..w + 32].try_into().unwrap();
+            let checksum = if use_crc32c {
+                u32::from_le_bytes(item[w..w + 4].try_into().unwrap())
+            } else {
+                legacy_sha256
+                    .as_mut()
+                    .unwrap()
+                    .push(item[w..w + 32].try_into().unwrap());
+                0
+            };
             if last.iter().any(|x| x.0 == 0)
                 || last_keys.last().is_some_and(|prev| *prev >= last)
             {
                 return Err(invalid("invalid block directory"));
             }
-            let len = if compressed {
-                u64::from_le_bytes(item[w + 32..w + 40].try_into().unwrap())
-            } else {
+            let len = if !compressed {
                 (rows - (i as u64) * BLOCK_ROWS).min(BLOCK_ROWS) * ROW
+            } else if use_crc32c {
+                u64::from_le_bytes(item[w + 4..w + 12].try_into().unwrap())
+            } else {
+                u64::from_le_bytes(item[w + 32..w + 40].try_into().unwrap())
             };
             let codec_header = super::block_codec::header_len(N) as u64;
             if compressed && !(codec_header..=codec_header + BLOCK_ROWS * row_bytes(N)).contains(&len) {
@@ -631,9 +701,9 @@ where
                 .ok_or_else(|| invalid("block offset out of range"))?;
             last_keys.push(last);
             entries.push(BlockMeta {
-                checksum,
                 offset: data_pos,
-                length: usize::try_from(len).map_err(|_| invalid("block too large"))?,
+                length: u32::try_from(len).map_err(|_| invalid("block too large"))?,
+                checksum,
             });
             data_pos = next;
         }
@@ -649,6 +719,7 @@ where
             identity: footer,
             last_keys,
             blocks: entries,
+            legacy_sha256,
             compressed,
             rotated,
             cache: (0..16)
@@ -823,12 +894,17 @@ where
             })?;
         let res = READ_BUF.with(|buf| {
             let mut buf = buf.borrow_mut();
-            if buf.len() < meta.length {
-                buf.resize(meta.length, 0);
+            let block_len = meta.length as usize;
+            if buf.len() < block_len {
+                buf.resize(block_len, 0);
             }
-            let bytes = &mut buf[..meta.length];
+            let bytes = &mut buf[..block_len];
             read_exact_at_traced(&self.file, bytes, meta.offset, self.trace_slot)?;
-            if Sha256::digest(&*bytes).as_slice() != meta.checksum {
+            let checksum_ok = match &self.legacy_sha256 {
+                None => super::block_codec::crc32c(&*bytes) == meta.checksum,
+                Some(hashes) => Sha256::digest(&*bytes).as_slice() == hashes[idx],
+            };
+            if !checksum_ok {
                 return Err(invalid("index block checksum mismatch"));
             }
             if self.compressed {
@@ -1355,7 +1431,7 @@ mod tests {
         drop(index);
         std::fs::write(&path, &bytes).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
-        let cut = index.blocks[2].offset as usize + index.blocks[2].length / 2;
+        let cut = index.blocks[2].offset as usize + index.blocks[2].length as usize / 2;
         std::fs::write(&path, &bytes[..cut]).unwrap();
         assert!(index.get(699).is_err());
         std::fs::remove_file(path).unwrap();
@@ -1463,7 +1539,8 @@ mod tests {
         assert!(index.cache[2 % index.cache.len()].read().unwrap().entries.contains_key(&2));
         std::fs::remove_file(path).unwrap();
     }
-    /// `RDFIDX03` files (no rotated columns) stay readable, and `RDFIDX04` stores mixed-tag columns in less space.
+    /// `RDFIDX03` and `RDFIDX04` (SHA-256) stay readable alongside `RDFIDX05` (CRC-32C), and each rejects a flipped
+    /// block byte while leaving untouched blocks readable.
     #[test]
     fn older_and_current_formats_read_the_same_rows_and_mixed_tags_shrink() {
         // Objects mix IRIs (tag 1), literals (tag 3) and inline numbers (tag 0xf), as in an SPO order.
@@ -1471,20 +1548,35 @@ mod tests {
         let rows: Vec<[TermId; 3]> = (0..2000u64)
             .map(|i| [tag(1, 10 + i / 6), tag(1, 3 + i % 6), tag([1, 3, 0xf][(i % 3) as usize], 1 + i * 37)])
             .collect();
-        let (mut current, mut older) = (Vec::new(), Vec::new());
-        write_index_format(&mut current, rows.len() as u64, rows.iter().copied().map(Ok), true).unwrap();
-        write_index_format(&mut older, rows.len() as u64, rows.iter().copied().map(Ok), false).unwrap();
-        assert_eq!(&current[..8], MAGIC_V4);
-        assert_eq!(&older[..8], MAGIC_V3);
-        assert!(current.len() * 3 < older.len() * 2, "rotated object columns: {} against {} bytes", current.len(), older.len());
-        for (name, bytes) in [("current", &current), ("older", &older)] {
+        let (mut v5, mut v4, mut v3) = (Vec::new(), Vec::new(), Vec::new());
+        write_index_format(&mut v5, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V5).unwrap();
+        write_index_format(&mut v4, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V4).unwrap();
+        write_index_format(&mut v3, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V3).unwrap();
+        assert_eq!(&v5[..8], MAGIC_V5);
+        assert_eq!(&v4[..8], MAGIC_V4);
+        assert_eq!(&v3[..8], MAGIC_V3);
+        let blocks = (rows.len() as u64).div_ceil(BLOCK_ROWS) as usize;
+        assert_eq!(v4.len() - v5.len(), blocks * 28, "CRC-32C saves 28 B per directory entry");
+        assert!(v5.len() * 3 < v3.len() * 2, "rotated object columns: {} against {} bytes", v5.len(), v3.len());
+        assert_eq!(std::mem::size_of::<BlockMeta>(), 16);
+        for (name, bytes, expect_legacy) in [("v5", &v5, false), ("v4", &v4, true), ("v3", &v3, true)] {
             let path = std::env::temp_dir().join(format!("rdf-index-format-{name}-{}", std::process::id()));
             std::fs::write(&path, bytes).unwrap();
             let index = DiskIndex::<3>::open(&path).unwrap();
+            assert_eq!(index.legacy_sha256.is_some(), expect_legacy, "{name}");
             index.validate().unwrap();
             let got: Vec<[TermId; 3]> = (0..index.len()).map(|i| index.get(i).unwrap()).collect();
             assert_eq!(got, rows, "{name}");
-            let r = index.range(&[rows[700][0]]).unwrap(); assert_eq!(r.end - r.start, 6, "{name}");
+            let r = index.range(&[rows[700][0]]).unwrap();
+            assert_eq!(r.end - r.start, 6, "{name}");
+            // Flip one byte in block 2: block 0 stays readable, block 2 fails checksum validation.
+            let mut bad = bytes.clone();
+            bad[index.blocks[2].offset as usize + 3] ^= 0xff;
+            std::fs::write(&path, &bad).unwrap();
+            let corrupt = DiskIndex::<3>::open(&path).unwrap();
+            assert!(corrupt.get(0).is_ok(), "{name} block 0 remains readable");
+            let err = corrupt.get(BLOCK_ROWS * 2).unwrap_err();
+            assert!(err.to_string().contains("checksum mismatch"), "{name}: {err}");
             std::fs::remove_file(&path).unwrap();
         }
     }
@@ -1549,7 +1641,7 @@ mod tests {
         assert!(rows.len() > 2 * BLOCK_ROWS as usize, "spans several blocks: {}", rows.len());
         let mut bytes = Vec::new();
         write_index(&mut bytes, rows.clone().into_iter()).unwrap();
-        assert_eq!(&bytes[..8], MAGIC_QUAD_V2);
+        assert_eq!(&bytes[..8], MAGIC_QUAD_V3);
         std::fs::write(&path, &bytes).unwrap();
         let index = DiskIndex::<4>::open(&path).unwrap();
         index.validate().unwrap();
