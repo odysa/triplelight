@@ -74,3 +74,7 @@ See [reproduction instructions](../../bench/weighted_count/README.md) and the [r
 The final build passed all 178 tests across the query, explain, plan_trace and spill targets. The tests include a center spanning batches, overlapping windows, HAVING on a repeated count, overlay changes, a fragmented-ID switch mid-scan, low memory, and a 2^63 count without enumerating the join. The pinned W3C SPARQL 1.1 query suite passed 352 of 353 on both stock and candidate. Both failed cast-decimal. Workspace Clippy passed with all CI features. The structure gate reported the same six field leaks in RDFS and wide tables on both checkouts. The allowlist is unchanged.
 
 A separate one-block confirmation after the optional memo limit gave 245.23 ms baseline and 63.45 ms fused across the four texts (3.87×). It passed the same answer checks and is excluded from the five-block statistics.
+
+## Comparison after merging main
+
+Revision `8229174` introduced a separate shared-count executor. After merging it, the same five-process harness compared the weighted path with the existing shared-count path, which remains active with count pushdown disabled. The trace confirmed that the existing plan used `shared-count-join-dense` for all four BSBM texts. On the same warm disk snapshots, the sum of per-process medians was 135.19 ms for the existing path and 52.17 ms for the weighted path. The median paired speedup was 2.53×, with a range of 1.89–3.23×. All outputs passed the independent checks. This was a development run on a shared VM with concurrent compilation and tests.
