@@ -1,0 +1,278 @@
+{
+  "meta": {
+    "load_timeout_s": 600,
+    "query_timeout_s": 120,
+    "slow_threshold_ms": 10000.0,
+    "timestamp_utc": "2026-12-19T23:29:30Z"
+  },
+  "engines": {
+    "triplelight": {
+      "bsbm": {
+        "version": "TripleLight 0.1.0",
+        "load_s": 10.967,
+        "load_status": "ok",
+        "store_mb": 117.25,
+        "stats_ready_log": "statistics ready after 0.95s",
+        "queries": {
+          "bi_q1_factorized_tree": {
+            "status": "ok",
+            "median_ms": 40.25,
+            "min_ms": 39.06,
+            "max_ms": 44.57,
+            "all_ms": [
+              39.06,
+              39.52,
+              40.25,
+              44.44,
+              44.57
+            ],
+            "warmup1_ms": 95.16,
+            "n_timed": 5,
+            "rows": 10,
+            "bytes": 1790,
+            "exact_hash": "10:8352a627bd96a0f7",
+            "numeric_hash": "10:81d6c66383a9ca07",
+            "sample_rows": [
+              {
+                "productType": {
+                  "type": "uri",
+                  "value": "http://bsbm.org/ProductType0"
+                },
+                "reviewCount": {
+                  "type": "literal",
+                  "value": "200",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              },
+              {
+                "productType": {
+                  "type": "uri",
+                  "value": "http://bsbm.org/ProductType1"
+                },
+                "reviewCount": {
+                  "type": "literal",
+                  "value": "200",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          "bi_q3_shared_ranges": {
+            "status": "ok",
+            "median_ms": 183.42,
+            "min_ms": 180.33,
+            "max_ms": 197.42,
+            "all_ms": [
+              180.33,
+              181.22,
+              183.42,
+              189.24,
+              197.42
+            ],
+            "warmup1_ms": 230.61,
+            "n_timed": 5,
+            "rows": 10,
+            "bytes": 1651,
+            "exact_hash": "10:e75a18b109875073",
+            "numeric_hash": "10:7289d6d56c70c3bc",
+            "sample_rows": [
+              {
+                "product": {
+                  "type": "uri",
+                  "value": "http://bsbm.org/Product10011"
+                },
+                "ratio": {
+                  "type": "literal",
+                  "value": "2.0",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#float"
+                }
+              },
+              {
+                "product": {
+                  "type": "uri",
+                  "value": "http://bsbm.org/Product10023"
+                },
+                "ratio": {
+                  "type": "literal",
+                  "value": "2.0",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#float"
+                }
+              }
+            ]
+          },
+          "bi_q4_expr_not_exists": {
+            "status": "ok",
+            "median_ms": 13.09,
+            "min_ms": 12.48,
+            "max_ms": 14.09,
+            "all_ms": [
+              12.48,
+              12.89,
+              13.09,
+              13.35,
+              14.09
+            ],
+            "warmup1_ms": 22.68,
+            "n_timed": 5,
+            "rows": 10,
+            "bytes": 1709,
+            "exact_hash": "10:34014343b29c04e3",
+            "numeric_hash": "10:b4b0f37b695e1c84",
+            "sample_rows": [
+              {
+                "feature": {
+                  "type": "uri",
+                  "value": "http://bsbm.org/Feature31"
+                },
+                "avgPrice": {
+                  "type": "literal",
+                  "value": "524.85406",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#float"
+                }
+              },
+              {
+                "feature": {
+                  "type": "uri",
+                  "value": "http://bsbm.org/Feature20"
+                },
+                "avgPrice": {
+                  "type": "literal",
+                  "value": "524.6054",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#float"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "lubm": {
+        "version": "TripleLight 0.1.0",
+        "load_s": 15.986,
+        "load_status": "ok",
+        "store_mb": 136.4,
+        "stats_ready_log": "statistics ready after 0.87s",
+        "queries": {
+          "lubm_q9_triangle_wcoj": {
+            "status": "ok",
+            "median_ms": 937.49,
+            "min_ms": 873.11,
+            "max_ms": 945.29,
+            "all_ms": [
+              873.11,
+              933.29,
+              937.49,
+              943.79,
+              945.29
+            ],
+            "warmup1_ms": 1129.32,
+            "n_timed": 5,
+            "rows": 1200000,
+            "bytes": 298295696,
+            "exact_hash": "1200000:a07970fff52e34c6",
+            "numeric_hash": "1200000:a07970fff52e34c6"
+          },
+          "lubm_q14_large_scan": {
+            "status": "ok",
+            "median_ms": 254.16,
+            "min_ms": 252.27,
+            "max_ms": 270.97,
+            "all_ms": [
+              252.27,
+              252.89,
+              254.16,
+              254.81,
+              270.97
+            ],
+            "warmup1_ms": 268.24,
+            "n_timed": 5,
+            "rows": 1200000,
+            "bytes": 102568938,
+            "exact_hash": "1200000:f15b2d0a06e41251",
+            "numeric_hash": "1200000:f15b2d0a06e41251"
+          },
+          "lubm_agg_dept_score": {
+            "status": "ok",
+            "median_ms": 30.88,
+            "min_ms": 30.4,
+            "max_ms": 34.32,
+            "all_ms": [
+              30.4,
+              30.76,
+              30.88,
+              31.41,
+              34.32
+            ],
+            "warmup1_ms": 57.33,
+            "n_timed": 5,
+            "rows": 10,
+            "bytes": 2679,
+            "exact_hash": "10:69314764ccb5d8f7",
+            "numeric_hash": "10:2a61a0bfdc661698",
+            "sample_rows": [
+              {
+                "dept": {
+                  "type": "uri",
+                  "value": "http://www.Department0.University0.edu"
+                },
+                "n": {
+                  "type": "literal",
+                  "value": "12000",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+                },
+                "avg": {
+                  "type": "literal",
+                  "value": "450.0",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#decimal"
+                }
+              },
+              {
+                "dept": {
+                  "type": "uri",
+                  "value": "http://www.Department0.University20.edu"
+                },
+                "n": {
+                  "type": "literal",
+                  "value": "12000",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+                },
+                "avg": {
+                  "type": "literal",
+                  "value": "490.0",
+                  "datatype": "http://www.w3.org/2001/XMLSchema#decimal"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "watdiv": {
+        "version": "TripleLight 0.1.0",
+        "load_s": 6.828,
+        "load_status": "ok",
+        "store_mb": 49.36,
+        "stats_ready_log": "statistics ready after 0.44s",
+        "queries": {
+          "watdiv_c3_star_center": {
+            "status": "ok",
+            "median_ms": 221.59,
+            "min_ms": 212.83,
+            "max_ms": 228.19,
+            "all_ms": [
+              212.83,
+              220.54,
+              221.59,
+              224.05,
+              228.19
+            ],
+            "warmup1_ms": 262.75,
+            "n_timed": 5,
+            "rows": 833334,
+            "bytes": 65648245,
+            "exact_hash": "833334:4e93c77e41754968",
+            "numeric_hash": "833334:4e93c77e41754968"
+          }
+        }
+      }
+    }
+  }
+}

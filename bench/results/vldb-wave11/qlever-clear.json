@@ -1,0 +1,658 @@
+{
+  "bsbm": {
+    "version": "/qlever/qlever-server 173d20c",
+    "load_s": 30.063,
+    "load_status": "ok",
+    "store_mb": 127.61,
+    "cache_args": "-c 1MB -e 1MB -E 1MB -k 0",
+    "queries": {
+      "queries": {
+        "bi_q1_factorized_tree": {
+          "status": "ok",
+          "median_ms": 97.45,
+          "min_ms": 94.96,
+          "max_ms": 100.17,
+          "all_ms": [
+            94.96,
+            97.43,
+            97.45,
+            98.14,
+            100.17
+          ],
+          "warmup1_ms": 110.93,
+          "n_timed": 5,
+          "rows": 10,
+          "bytes": 1815,
+          "exact_hash": "10:eac103c44e73c414",
+          "numeric_hash": "10:81d6c66383a9ca07",
+          "sample_rows": [
+            {
+              "productType": {
+                "type": "uri",
+                "value": "http://bsbm.org/ProductType0"
+              },
+              "reviewCount": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#int",
+                "type": "literal",
+                "value": "200"
+              }
+            },
+            {
+              "productType": {
+                "type": "uri",
+                "value": "http://bsbm.org/ProductType1"
+              },
+              "reviewCount": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#int",
+                "type": "literal",
+                "value": "200"
+              }
+            }
+          ]
+        },
+        "bi_q3_shared_ranges": {
+          "status": "ok",
+          "median_ms": 483.75,
+          "min_ms": 471.24,
+          "max_ms": 495.39,
+          "all_ms": [
+            471.24,
+            474.31,
+            483.75,
+            488.65,
+            495.39
+          ],
+          "warmup1_ms": 475.19,
+          "n_timed": 5,
+          "rows": 10,
+          "bytes": 1737,
+          "exact_hash": "10:34b4b2425bd580c0",
+          "numeric_hash": "10:7289d6d56c70c3bc",
+          "sample_rows": [
+            {
+              "product": {
+                "type": "uri",
+                "value": "http://bsbm.org/Product10011"
+              },
+              "ratio": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+                "type": "literal",
+                "value": "2.0"
+              }
+            },
+            {
+              "product": {
+                "type": "uri",
+                "value": "http://bsbm.org/Product10023"
+              },
+              "ratio": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+                "type": "literal",
+                "value": "2.0"
+              }
+            }
+          ]
+        },
+        "bi_q4_expr_not_exists": {
+          "status": "ok",
+          "median_ms": 921.91,
+          "min_ms": 916.04,
+          "max_ms": 954.11,
+          "all_ms": [
+            916.04,
+            920.27,
+            921.91,
+            946.87,
+            954.11
+          ],
+          "warmup1_ms": 922.72,
+          "n_timed": 5,
+          "rows": 10,
+          "bytes": 1849,
+          "exact_hash": "10:34ed6e3768a787d2",
+          "numeric_hash": "10:d3d329fdd0faaef7",
+          "sample_rows": [
+            {
+              "feature": {
+                "type": "uri",
+                "value": "http://bsbm.org/Feature31"
+              },
+              "avgPrice": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+                "type": "literal",
+                "value": "524.8540540541"
+              }
+            },
+            {
+              "feature": {
+                "type": "uri",
+                "value": "http://bsbm.org/Feature20"
+              },
+              "avgPrice": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+                "type": "literal",
+                "value": "524.6054054054"
+              }
+            }
+          ]
+        }
+      },
+      "cache_states": [
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 1280,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 1280,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 1280,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 1280,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 1280,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 1280,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 1280,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 640,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 640,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 640,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 640,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 640,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 640,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        }
+      ]
+    }
+  },
+  "lubm": {
+    "version": "/qlever/qlever-server 173d20c",
+    "load_s": 34.397,
+    "load_status": "ok",
+    "store_mb": 134.22,
+    "cache_args": "-c 1MB -e 1MB -E 1MB -k 0",
+    "queries": {
+      "queries": {
+        "lubm_agg_dept_score": {
+          "status": "ok",
+          "median_ms": 126.95,
+          "min_ms": 124.07,
+          "max_ms": 127.68,
+          "all_ms": [
+            124.07,
+            125.54,
+            126.95,
+            127.14,
+            127.68
+          ],
+          "warmup1_ms": 140.36,
+          "n_timed": 5,
+          "rows": 10,
+          "bytes": 2705,
+          "exact_hash": "10:8500da86396d1eea",
+          "numeric_hash": "10:2a61a0bfdc661698",
+          "sample_rows": [
+            {
+              "dept": {
+                "type": "uri",
+                "value": "http://www.Department0.University0.edu"
+              },
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#int",
+                "type": "literal",
+                "value": "12000"
+              },
+              "avg": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+                "type": "literal",
+                "value": "450.0"
+              }
+            },
+            {
+              "dept": {
+                "type": "uri",
+                "value": "http://www.Department0.University20.edu"
+              },
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#int",
+                "type": "literal",
+                "value": "12000"
+              },
+              "avg": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+                "type": "literal",
+                "value": "490.0"
+              }
+            }
+          ]
+        }
+      },
+      "cache_states": [
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 2400,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 2400,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 2400,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 2400,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 2400,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        },
+        {
+          "previous": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 2400,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 1
+          },
+          "cleared": {
+            "cache-size-pinned": 0,
+            "cache-size-unpinned": 0,
+            "num-results-pinned-named": 0,
+            "num-results-pinned-unnamed": 0,
+            "num-results-unpinned": 0
+          }
+        }
+      ]
+    }
+  }
+}
