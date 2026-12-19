@@ -146,14 +146,15 @@ pub struct Options<'a> {
     /// identical; this exists for differential verification (tests, release checks, benchmark controls).
     pub general_group: bool,
     /// Answer eligible aggregates by exact index counts (`try_count_group`: index-range counts, last-level counts,
-    /// products of disconnected parts). Turning it off evaluates them by full enumeration with identical answers;
-    /// it exists for ablations and differential checks.
+    /// products of disconnected parts) or weighted grouped stars. Turning it off evaluates them by full
+    /// enumeration with identical answers for ablations and differential checks.
     pub count_pushdown: bool,
     /// Range-filter pushdown (`range.rs`): a pattern `?s <p> ?d` under FILTER bounds on `?d` with `xsd:date`
     /// constants scans only the object IDs that can pass them, when the store orders literal IDs by text and `<p>`'s
-    /// dates are canonical, the range holds at most 15% of `<p>`'s triples, and the BGP's solution order cannot
+    /// dates are canonical, the range is selective, and the BGP's solution order cannot
     /// reach the answers (no SUM/AVG/MIN/MAX/SAMPLE/GROUP_CONCAT above it, no LIMIT/OFFSET over an ORDER BY that may
-    /// tie). The filter still runs, so turning it off gives the same answers; it exists for ablations
+    /// tie). Ordinary scans use a 15% ceiling. Weighted stars can combine up to 128 distinct objects
+    /// across windows, including denser ranges. The filter still runs. This switch exists for ablations
     /// (`--ablate=range`) and differential checks.
     pub range_pushdown: bool,
     /// Permit integer and decimal FILTER bounds to become ID ranges on the ordinary triple-index path.
@@ -469,7 +470,7 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// stored-literal objects of a predicate if its literals of that datatype are all canonical, else `None`.
     range_checks: RefCell<HashMap<(TermId, &'static str), Option<std::sync::Arc<[TermId]>>>>,
     /// BGPs (by the address of their pattern list in the query) whose solution order cannot change the answers:
-    /// the only ones range pushdown may reorder (`range::reorderable_bgps`).
+    /// the only ones range scans and weighted counts may reorder (`range::reorderable_bgps`).
     range_reorderable: HashSet<usize>,
     projected_bgp: Option<bgp::ProjectedBgp>,
     /// LIMIT (+OFFSET) of a Slice directly above the next ORDER BY (through at most a Project): lets ORDER BY keep
@@ -519,7 +520,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         };
         let mut range_reorderable = HashSet::new();
         // With FROM / FROM NAMED the default graph is not `snap`, so no BGP is marked.
-        if opts.range_pushdown && spec.is_none() {
+        if (opts.range_pushdown || opts.count_pushdown) && spec.is_none() {
             let nodes = |p: &triplelight_rdf::NamedNode| range::iri_objects(snap, p);
             range::reorderable_bgps(pattern, true, &nodes, &mut range_reorderable);
         }
@@ -674,6 +675,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
     fn eval_op(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+        if self.count_pushdown && matches!(p, GraphPattern::Group { .. } | GraphPattern::Join { .. })
+            && let Some(rows) = self.weighted_count(p, &input) { return rows }
         match p {
             GraphPattern::Bgp { patterns } => self.eval_bgp(patterns, input),
             GraphPattern::Join { left, right } => {

@@ -339,14 +339,27 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         out
     }
 
-    fn object_range(&self, p: TermId, bounds: &[Bound]) -> Option<ObjRange> {
+    /// Small object lists for transposing grouped stars. Reuse the same interval proof,
+    /// but choose between the two index orders using the cost of the whole group.
+    pub(super) fn star_objects(&self, p: TermId, filters: &[&Expression], limit: usize) -> Option<Vec<TermId>> {
+        let bounds: Vec<_> = filters.iter().filter_map(|e| self.range_bound(e, self.numeric_range_pushdown).map(|(_, b)| b)).collect();
+        if bounds.is_empty() { return None }
+        self.range_objects(p, &bounds, limit)
+    }
+
+    fn range_objects(&self, p: TermId, bounds: &[Bound], limit: usize) -> Option<Vec<TermId>> {
         let (lo, hi, literals) = self.literal_interval(p, bounds)?;
         let mut objects: Vec<TermId> = if lo < hi {
             let a = literals.partition_point(|&x| x < lo);
             let b = literals.partition_point(|&x| x < hi);
+            if b - a > limit { return None }
             literals[a..b].to_vec()
         } else { Vec::new() };
-        self.objects_until(p, FIRST_UNORDERED, None, usize::MAX, &mut objects);
+        self.objects_until(p, FIRST_UNORDERED, None, limit - objects.len(), &mut objects).then_some(objects)
+    }
+
+    fn object_range(&self, p: TermId, bounds: &[Bound]) -> Option<ObjRange> {
+        let objects = self.range_objects(p, bounds, usize::MAX)?;
         // Selectivity gate: a range holding more than `MAX_FRACTION` of the predicate's triples is not pushed, so the
         // pattern keeps exactly the unranged plan (reading most of a predicate object by object, then joining in
         // object order, loses to its subject-ordered scan). Exact counts, one per object, stopping past the limit.

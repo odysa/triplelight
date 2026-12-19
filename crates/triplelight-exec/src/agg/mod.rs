@@ -10,6 +10,7 @@ mod count;
 mod flat;
 mod general;
 mod spilled;
+mod weighted;
 use super::{expr, Ctx, Row, UNBOUND};
 use crate::model::TermId;
 use crate::storage::Snapshot;

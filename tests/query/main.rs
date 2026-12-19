@@ -14,6 +14,7 @@ mod unordered_limit;
 #[cfg(feature = "rdf-12")]
 mod sparql12;
 mod wide_table;
+mod weighted_count;
 
 #[cfg(not(feature = "rdfs"))]
 #[test]
