@@ -114,6 +114,14 @@ def run(url, pid, queries, out, runs, clear=False):
         print(name, result["rows_sha256"][0], round(result["median_ms"], 3), flush=True)
 
 
+def load_queries(suite):
+    if suite.startswith("synthetic:"):
+        from workload import SUITES
+        return SUITES[suite.split(":", 1)[1]][1]
+    files = sorted(Path(suite).glob("*.rq"))
+    return [(p.stem, p.read_text()) for p in files if not p.name.startswith(".")]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suite", help="directory of .rq files, or synthetic:bsbm/lubm/watdiv")
@@ -124,11 +132,7 @@ if __name__ == "__main__":
     parser.add_argument("--store", type=Path)
     parser.add_argument("--qlever", help="loopback server URL, ending in /")
     args = parser.parse_args()
-    if args.suite.startswith("synthetic:"):
-        from workload import SUITES
-        queries = SUITES[args.suite.split(":")[1]][1]
-    else:
-        queries = [(p.stem, p.read_text()) for p in sorted(Path(args.suite).glob("*.rq")) if not p.name.startswith(".")]
+    queries = load_queries(args.suite)
     if not queries or args.runs < 1:
         parser.error("need queries and at least one timed run")
     if args.qlever:
