@@ -11,15 +11,17 @@ use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::{Perm, TermId};
 use crate::pattern::Slot;
 use crate::sparql::{NamedNodePattern, TriplePattern};
-use crate::storage::Snapshot;
+use crate::storage::{Probe, Snapshot};
 use rayon::prelude::*;
 use std::collections::hash_map::Entry;
 use std::collections::VecDeque;
 
 /// Minimum bounded domain size to switch edge propagation to Rayon parallel chunks.
-const PARALLEL_EDGE_THRESHOLD: usize = 16_384;
+const PARALLEL_EDGE_THRESHOLD: usize = 2_048;
+/// Minimum domain size to parallelize fused pass-through chain propagation.
+const PARALLEL_PASSTHROUGH_THRESHOLD: usize = 1_024;
 /// Entries per Rayon work chunk during parallel edge propagation.
-const EDGE_MORSEL_SIZE: usize = 4_096;
+const EDGE_MORSEL_SIZE: usize = 1_024;
 /// Approximate heap bytes per `IdMap<u64>` entry (key + value + hash table overhead).
 const MAP_ENTRY_BYTES: u64 = 32;
 
@@ -69,8 +71,10 @@ struct ParentEdge {
 
 struct TreePlan {
     root: usize,
-    /// BFS order from `root`; iterating in reverse yields a post-order traversal.
-    bfs_order: Vec<usize>,
+    /// Children of each node, sorted ascending by estimated subtree cardinality.
+    children: Vec<Vec<usize>>,
+    /// Post-order DFS traversal matching `children` order (every child completes before its parent).
+    post_order: Vec<usize>,
     parent_edge: Vec<Option<ParentEdge>>,
     unaries: Vec<Vec<Unary>>,
     missing_const: bool,
@@ -221,6 +225,7 @@ fn build_tree_plan(
     // BFS from `root` to verify connectivity and orient every edge `parent -> child`.
     let mut visited = vec![false; n_vars];
     let mut parent_edge: Vec<Option<ParentEdge>> = vec![None; n_vars];
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); n_vars];
     let mut bfs_order = Vec::with_capacity(n_vars);
     let mut queue = VecDeque::with_capacity(n_vars);
 
@@ -232,6 +237,7 @@ fn build_tree_plan(
             if !visited[v] {
                 visited[v] = true;
                 parent_edge[v] = Some(ParentEdge { parent: u, pred, dir });
+                children[u].push(v);
                 queue.push_back(v);
             }
         }
@@ -241,16 +247,85 @@ fn build_tree_plan(
         return None;
     }
 
-    Some(TreePlan { root, bfs_order, parent_edge, unaries, missing_const })
+    // Estimate each node's subtree cardinality bottom-up and order every parent's children smallest-first so
+    // selective branches restrict shared ancestors before larger sibling subtrees execute.
+    if !missing_const {
+        let snap = self.snap;
+        let mut subtree_est = vec![u64::MAX; n_vars];
+        for &u in bfs_order.iter().rev() {
+            let mut est = u64::MAX;
+            for unary in &unaries[u] {
+                let c = snap.count(unary.perm, &unary.prefix).unwrap_or_else(|e| storage_failure(e));
+                if c == 0 {
+                    missing_const = true;
+                    break;
+                }
+                est = est.min(c);
+            }
+            if missing_const {
+                break;
+            }
+            if est == u64::MAX
+                && let Some(edge) = parent_edge[u]
+            {
+                let c = snap
+                    .count(edge.dir.parent_perm(), &[edge.pred])
+                    .unwrap_or_else(|e| storage_failure(e));
+                if c == 0 {
+                    missing_const = true;
+                    break;
+                }
+                est = c;
+            }
+            for &ch in &children[u] {
+                est = est.min(subtree_est[ch]);
+            }
+            subtree_est[u] = est;
+        }
+        if !missing_const {
+            for ch in &mut children {
+                ch.sort_unstable_by_key(|&v| subtree_est[v]);
+            }
+        }
+    }
+
+    // Iterative post-order DFS matching the sorted `children` order.
+    let mut post_order = Vec::with_capacity(n_vars);
+    let mut stack: Vec<(usize, bool)> = Vec::with_capacity(n_vars);
+    stack.push((root, false));
+    while let Some((u, expanded)) = stack.pop() {
+        if expanded {
+            post_order.push(u);
+        } else {
+            stack.push((u, true));
+            for &ch in children[u].iter().rev() {
+                stack.push((ch, false));
+            }
+        }
+    }
+
+    Some(TreePlan { root, children, post_order, parent_edge, unaries, missing_const })
+}
+
+/// Returns `true` when `node` is a pure bridge variable (non-root, no unaries, exactly one child) whose
+/// multiplicity map can be bypassed by fusing `parent <- node <- child`.
+fn is_passthrough_bridge(plan: &TreePlan, node: usize) -> bool {
+    plan.parent_edge[node].is_some()
+        && plan.unaries[node].is_empty()
+        && plan.children[node].len() == 1
 }
 
 /// Runs bottom-up post-order cardinality propagation, returning the root's non-empty multiplicity map (or `None` if any
 /// branch yields zero matches).
 fn propagate_bottom_up(&self, plan: &TreePlan) -> Option<IdMap<u64>> {
-    let n_vars = plan.bfs_order.len();
+    let n_vars = plan.post_order.len();
     let mut mult: Vec<Option<IdMap<u64>>> = vec![None; n_vars];
+    let mut fused = vec![false; n_vars];
 
-    for &u in plan.bfs_order.iter().rev() {
+    for &u in &plan.post_order {
+        if fused[u] {
+            continue;
+        }
         self.check();
 
         if !plan.unaries[u].is_empty() && !self.apply_unaries(&plan.unaries[u], &mut mult[u]) {
@@ -258,8 +333,25 @@ fn propagate_bottom_up(&self, plan: &TreePlan) -> Option<IdMap<u64>> {
         }
 
         if let Some(edge) = plan.parent_edge[u] {
+            let parent = edge.parent;
+            if Self::is_passthrough_bridge(plan, parent)
+                && mult[parent].is_none()
+                && let Some(gc_map) = mult[u].take()
+            {
+                let pm_edge = plan.parent_edge[parent].unwrap();
+                fused[parent] = true;
+                if !self.propagate_passthrough_edge(
+                    pm_edge,
+                    edge,
+                    gc_map,
+                    &mut mult[pm_edge.parent],
+                ) {
+                    return None;
+                }
+                continue;
+            }
             let child_map = mult[u].take();
-            if !self.propagate_edge(edge, child_map, &mut mult[edge.parent]) {
+            if !self.propagate_edge(edge, child_map, &mut mult[parent]) {
                 return None;
             }
         }
@@ -477,6 +569,233 @@ fn propagate_edge(
     }
 }
 
+/// Fused propagation across a pass-through bridge variable (`parent <- mid <- gc`) without materializing
+/// `mult[mid]`. Returns `false` if `parent_map` becomes empty.
+fn propagate_passthrough_edge(
+    &self,
+    pm_edge: ParentEdge,
+    mg_edge: ParentEdge,
+    gc_map: IdMap<u64>,
+    parent_map: &mut Option<IdMap<u64>>,
+) -> bool {
+    if gc_map.is_empty() {
+        return false;
+    }
+    if parent_map.as_ref().is_some_and(IdMap::is_empty) {
+        return false;
+    }
+    if parent_map
+        .as_ref()
+        .is_some_and(|p| p.len() <= gc_map.len().saturating_mul(16))
+    {
+        let existing = parent_map.take().unwrap();
+        let next = self.probe_passthrough_from_parent(pm_edge, mg_edge, existing, &gc_map);
+        if next.is_empty() {
+            return false;
+        }
+        *parent_map = Some(next);
+        return true;
+    }
+
+    let mut edge_contrib = self.accumulate_passthrough_from_gc(
+        pm_edge,
+        mg_edge,
+        gc_map,
+        parent_map.as_ref(),
+    );
+    if edge_contrib.is_empty() {
+        return false;
+    }
+    if let Some(existing) = parent_map.take() {
+        for (p_id, contrib) in &mut edge_contrib {
+            *contrib *= existing[p_id];
+        }
+    }
+    *parent_map = Some(edge_contrib);
+    true
+}
+
+/// Top-down fused probe: for each `(p_id, p_mult)` in `existing`, walks `mid_id` neighbors along `pm_edge` and
+/// probes `gc_id` neighbors along `mg_edge` with a per-worker stateful `Probe`, summing matching `gc_map` entries.
+fn probe_passthrough_from_parent(
+    &self,
+    pm_edge: ParentEdge,
+    mg_edge: ParentEdge,
+    existing: IdMap<u64>,
+    gc_map: &IdMap<u64>,
+) -> IdMap<u64> {
+    let snap = self.snap;
+    let mid_perm = pm_edge.dir.parent_perm();
+    let gc_perm = mg_edge.dir.parent_perm();
+    let mut entries: Vec<(TermId, u64)> = existing.into_iter().collect();
+    entries.sort_unstable_by_key(|&(id, _)| id);
+
+    if entries.len() >= PARALLEL_PASSTHROUGH_THRESHOLD && rayon::current_num_threads() >= 2 {
+        let interrupt = self.interrupt;
+        let kept: Vec<(TermId, u64)> = entries
+            .par_chunks(EDGE_MORSEL_SIZE)
+            .map_init(
+                || snap.probe(gc_perm),
+                |gc_probe, chunk| {
+                    let mut local = Vec::new();
+                    for (i, &(p_id, p_mult)) in chunk.iter().enumerate() {
+                        if i.is_multiple_of(4096) && let Some(intr) = interrupt {
+                            intr.check();
+                        }
+                        let mut sum = 0u64;
+                        for_each_col(snap, mid_perm, &[pm_edge.pred, p_id], 2, |mid_id| {
+                            for_each_col_with_probe(
+                                snap,
+                                gc_perm,
+                                gc_probe.as_mut(),
+                                &[mg_edge.pred, mid_id],
+                                |gc_id| {
+                                    if let Some(&gc_mult) = gc_map.get(&gc_id) {
+                                        sum += gc_mult;
+                                    }
+                                },
+                            );
+                        });
+                        if sum > 0 {
+                            local.push((p_id, p_mult * sum));
+                        }
+                    }
+                    local
+                },
+            )
+            .flat_map_iter(|v| v)
+            .collect();
+        let _held = self.reserve(kept.len() as u64 * MAP_ENTRY_BYTES);
+        let mut out = IdMap::with_capacity_and_hasher(kept.len(), Default::default());
+        for (p_id, m) in kept {
+            out.insert(p_id, m);
+        }
+        return out;
+    }
+
+    let mut gc_probe = snap.probe(gc_perm);
+    let mut out: IdMap<u64> = IdMap::default();
+    let mut held = self.reserve(0);
+    for (i, (p_id, p_mult)) in entries.into_iter().enumerate() {
+        if i.is_multiple_of(4096) {
+            self.check();
+        }
+        let mut sum = 0u64;
+        for_each_col(snap, mid_perm, &[pm_edge.pred, p_id], 2, |mid_id| {
+            for_each_col_with_probe(
+                snap,
+                gc_perm,
+                gc_probe.as_mut(),
+                &[mg_edge.pred, mid_id],
+                |gc_id| {
+                    if let Some(&gc_mult) = gc_map.get(&gc_id) {
+                        sum += gc_mult;
+                    }
+                },
+            );
+        });
+        if sum > 0 {
+            out.insert(p_id, p_mult * sum);
+            if out.len().is_multiple_of(4096) {
+                Self::resize(&mut held, out.len() as u64 * MAP_ENTRY_BYTES);
+            }
+        }
+    }
+    Self::resize(&mut held, out.len() as u64 * MAP_ENTRY_BYTES);
+    out
+}
+
+/// Bottom-up fused accumulation: walks `(gc_id, gc_mult)` through `mid_id` straight into `edge_contrib[p_id]`
+/// without materializing `mult[mid]`.
+fn accumulate_passthrough_from_gc(
+    &self,
+    pm_edge: ParentEdge,
+    mg_edge: ParentEdge,
+    gc_map: IdMap<u64>,
+    parent_filter: Option<&IdMap<u64>>,
+) -> IdMap<u64> {
+    let snap = self.snap;
+    let mid_perm = mg_edge.dir.child_perm();
+    let parent_perm = pm_edge.dir.child_perm();
+    let mut entries: Vec<(TermId, u64)> = gc_map.into_iter().collect();
+    entries.sort_unstable_by_key(|&(id, _)| id);
+
+    if entries.len() >= PARALLEL_PASSTHROUGH_THRESHOLD && rayon::current_num_threads() >= 2 {
+        let interrupt = self.interrupt;
+        let budget = self.budget;
+        let chunk_size = (entries.len() / (rayon::current_num_threads() * 4)).max(EDGE_MORSEL_SIZE);
+        let partials: Vec<IdMap<u64>> = entries
+            .par_chunks(chunk_size)
+            .fold(
+                || {
+                    (
+                        IdMap::<u64>::default(),
+                        budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e))),
+                    )
+                },
+                |(mut local, mut held), chunk| {
+                    let mut parent_probe = snap.probe(parent_perm);
+                    for (i, &(gc_id, gc_mult)) in chunk.iter().enumerate() {
+                        if i.is_multiple_of(4096) && let Some(intr) = interrupt {
+                            intr.check();
+                        }
+                        for_each_col(snap, mid_perm, &[mg_edge.pred, gc_id], 2, |mid_id| {
+                            for_each_col_with_probe(
+                                snap,
+                                parent_perm,
+                                parent_probe.as_mut(),
+                                &[pm_edge.pred, mid_id],
+                                |p_id| {
+                                    if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
+                                        let entry = local.entry(p_id);
+                                        let was_vacant = matches!(entry, Entry::Vacant(_));
+                                        *entry.or_insert(0) += gc_mult;
+                                        if was_vacant && local.len().is_multiple_of(4096) {
+                                            Self::resize(&mut held, local.len() as u64 * MAP_ENTRY_BYTES);
+                                        }
+                                    }
+                                },
+                            );
+                        });
+                    }
+                    (local, held)
+                },
+            )
+            .map(|(local, _)| local)
+            .collect();
+        return self.merge_id_maps(partials);
+    }
+
+    let mut parent_probe = snap.probe(parent_perm);
+    let mut out: IdMap<u64> = IdMap::default();
+    let mut held = self.reserve(0);
+    for (i, (gc_id, gc_mult)) in entries.into_iter().enumerate() {
+        if i.is_multiple_of(4096) {
+            self.check();
+        }
+        for_each_col(snap, mid_perm, &[mg_edge.pred, gc_id], 2, |mid_id| {
+            for_each_col_with_probe(
+                snap,
+                parent_perm,
+                parent_probe.as_mut(),
+                &[pm_edge.pred, mid_id],
+                |p_id| {
+                    if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
+                        let entry = out.entry(p_id);
+                        let was_vacant = matches!(entry, Entry::Vacant(_));
+                        *entry.or_insert(0) += gc_mult;
+                        if was_vacant && out.len().is_multiple_of(4096) {
+                            Self::resize(&mut held, out.len() as u64 * MAP_ENTRY_BYTES);
+                        }
+                    }
+                },
+            );
+        });
+    }
+    Self::resize(&mut held, out.len() as u64 * MAP_ENTRY_BYTES);
+    out
+}
+
 /// Probes each `(p_id, p_mult)` in `existing` against `parent_perm(pred, p_id)` and multiplies by the sum of
 /// matching `child_map` multiplicities.
 fn probe_from_parent(
@@ -487,29 +806,35 @@ fn probe_from_parent(
     child_map: &IdMap<u64>,
 ) -> IdMap<u64> {
     let snap = self.snap;
-    if existing.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
+    let mut entries: Vec<(TermId, u64)> = existing.into_iter().collect();
+    entries.sort_unstable_by_key(|&(id, _)| id);
+
+    if entries.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
         let interrupt = self.interrupt;
-        let entries: Vec<(TermId, u64)> = existing.into_iter().collect();
         let kept: Vec<(TermId, u64)> = entries
             .par_chunks(EDGE_MORSEL_SIZE)
-            .flat_map_iter(|chunk| {
-                let mut local = Vec::new();
-                for (i, &(p_id, p_mult)) in chunk.iter().enumerate() {
-                    if i.is_multiple_of(4096) && let Some(intr) = interrupt {
-                        intr.check();
-                    }
-                    let mut sum = 0u64;
-                    for_each_col(snap, parent_perm, &[pred, p_id], 2, |c_id| {
-                        if let Some(&c_mult) = child_map.get(&c_id) {
-                            sum += c_mult;
+            .map_init(
+                || snap.probe(parent_perm),
+                |probe, chunk| {
+                    let mut local = Vec::new();
+                    for (i, &(p_id, p_mult)) in chunk.iter().enumerate() {
+                        if i.is_multiple_of(4096) && let Some(intr) = interrupt {
+                            intr.check();
                         }
-                    });
-                    if sum > 0 {
-                        local.push((p_id, p_mult * sum));
+                        let mut sum = 0u64;
+                        for_each_col_with_probe(snap, parent_perm, probe.as_mut(), &[pred, p_id], |c_id| {
+                            if let Some(&c_mult) = child_map.get(&c_id) {
+                                sum += c_mult;
+                            }
+                        });
+                        if sum > 0 {
+                            local.push((p_id, p_mult * sum));
+                        }
                     }
-                }
-                local
-            })
+                    local
+                },
+            )
+            .flat_map_iter(|v| v)
             .collect();
         let _held = self.reserve(kept.len() as u64 * MAP_ENTRY_BYTES);
         let mut out = IdMap::with_capacity_and_hasher(kept.len(), Default::default());
@@ -519,14 +844,15 @@ fn probe_from_parent(
         return out;
     }
 
+    let mut probe = snap.probe(parent_perm);
     let mut out: IdMap<u64> = IdMap::default();
     let mut held = self.reserve(0);
-    for (i, (p_id, p_mult)) in existing.into_iter().enumerate() {
+    for (i, (p_id, p_mult)) in entries.into_iter().enumerate() {
         if i.is_multiple_of(4096) {
             self.check();
         }
         let mut sum = 0u64;
-        for_each_col(snap, parent_perm, &[pred, p_id], 2, |c_id| {
+        for_each_col_with_probe(snap, parent_perm, probe.as_mut(), &[pred, p_id], |c_id| {
             if let Some(&c_mult) = child_map.get(&c_id) {
                 sum += c_mult;
             }
@@ -552,10 +878,12 @@ fn accumulate_from_child(
     parent_filter: Option<&IdMap<u64>>,
 ) -> IdMap<u64> {
     let snap = self.snap;
-    if child_map.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
+    let mut entries: Vec<(TermId, u64)> = child_map.into_iter().collect();
+    entries.sort_unstable_by_key(|&(id, _)| id);
+
+    if entries.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
         let interrupt = self.interrupt;
         let budget = self.budget;
-        let entries: Vec<(TermId, u64)> = child_map.into_iter().collect();
         let partials: Vec<IdMap<u64>> = entries
             .par_chunks(EDGE_MORSEL_SIZE)
             .fold(
@@ -591,7 +919,7 @@ fn accumulate_from_child(
 
     let mut out: IdMap<u64> = IdMap::default();
     let mut held = self.reserve(0);
-    for (i, (c_id, c_mult)) in child_map.into_iter().enumerate() {
+    for (i, (c_id, c_mult)) in entries.into_iter().enumerate() {
         if i.is_multiple_of(4096) {
             self.check();
         }
@@ -635,6 +963,38 @@ fn merge_id_maps(&self, partials: Vec<IdMap<u64>>) -> IdMap<u64> {
     Self::resize(&mut held, merged.len() as u64 * MAP_ENTRY_BYTES);
     merged
 }
+}
+
+/// Calls `f` for every value in key position `2` of `perm` matching `prefix` using zero-copy slices when available
+/// or a stateful `Probe::seek` cursor otherwise (avoiding per-probe iterator/batch allocations on disk snapshots).
+#[inline]
+fn for_each_col_with_probe<S: Snapshot + ?Sized>(
+    snap: &S,
+    perm: Perm,
+    probe: &mut dyn Probe,
+    prefix: &[TermId; 2],
+    mut f: impl FnMut(TermId),
+) {
+    if let Some(tails) = snap.matching_tail(perm, prefix) {
+        for t in tails {
+            f(t[1]);
+        }
+        return;
+    }
+    if let Some(rows) = snap.matching_rows(perm, prefix) {
+        for r in rows {
+            f(r[2]);
+        }
+        return;
+    }
+    let mut target = TermId(0);
+    while let Some(id) = probe.seek(prefix, target).unwrap_or_else(|e| storage_failure(e)) {
+        f(id);
+        let Some(next) = id.0.checked_add(1) else {
+            break;
+        };
+        target = TermId(next);
+    }
 }
 
 /// Calls `f` for every value in key position `col` (`1` or `2`) of `perm` matching `prefix` (`prefix.len() >= 1`).
@@ -1111,5 +1471,176 @@ mod tests {
         "#;
         let rows = assert_factorized_matches_general(&snap, q, Some("factorized-tree"));
         assert_eq!(rows.len(), 5);
+    }
+
+    struct SeekOnlySnap<'a>(&'a MemSnap);
+
+    impl Dictionary for SeekOnlySnap<'_> {
+        fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
+            self.0.lookup(term)
+        }
+        fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
+            self.0.resolve(id)
+        }
+        fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
+            self.0.with_term(id, f)
+        }
+    }
+
+    impl Snapshot for SeekOnlySnap<'_> {
+        fn scan<'a>(
+            &'a self,
+            perm: Perm,
+            prefix: &[TermId],
+        ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
+            self.0.scan(perm, prefix)
+        }
+        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+            self.0.count(perm, prefix)
+        }
+        fn seek(
+            &self,
+            perm: Perm,
+            prefix: &[TermId],
+            target: TermId,
+        ) -> Result<Option<TermId>, StorageError> {
+            self.0.seek(perm, prefix, target)
+        }
+    }
+
+    #[test]
+    fn passthrough_top_down_and_seek_probe_match_general() {
+        let p_type = iri("http://ex.org/type");
+        let p_producer = iri("http://ex.org/producer");
+        let p_country = iri("http://ex.org/country");
+        let p_review_for = iri("http://ex.org/reviewFor");
+        let p_reviewer = iri("http://ex.org/reviewer");
+        let us = iri("http://ex.org/country/US");
+
+        // 1,200 US products (>= PARALLEL_PASSTHROUGH_THRESHOLD = 1,024), 100 US reviewers
+        // (1,200 <= 100 * 16 = 1,600 => top-down fused parallel probe!).
+        // Each product gets multiple reviews, including two reviews from the SAME reviewer (instance-level diamond).
+        let mut triples = Vec::new();
+        for pr in 0..20usize {
+            triples.push((iri(&format!("http://ex.org/prod/{pr}")), p_country.clone(), us.clone()));
+        }
+        for rv in 0..100usize {
+            triples.push((iri(&format!("http://ex.org/revr/{rv}")), p_country.clone(), us.clone()));
+        }
+        for p in 0..1_200usize {
+            let prod = iri(&format!("http://ex.org/product/{p}"));
+            triples.push((prod.clone(), p_type.clone(), iri(&format!("http://ex.org/pt/{}", p % 5))));
+            triples.push((prod.clone(), p_producer.clone(), iri(&format!("http://ex.org/prod/{}", p % 20))));
+            let same_revr = iri(&format!("http://ex.org/revr/{}", p % 100));
+            for r in 0..3usize {
+                let rev = iri(&format!("http://ex.org/review/{p}_{r}"));
+                triples.push((rev.clone(), p_review_for.clone(), prod.clone()));
+                let revr = if r < 2 {
+                    same_revr.clone()
+                } else {
+                    iri(&format!("http://ex.org/revr/{}", (p + 1) % 100))
+                };
+                triples.push((rev, p_reviewer.clone(), revr));
+            }
+        }
+        let snap = MemSnap::new(triples);
+
+        // Pattern order puts the large ?review branch before ?producer to verify min-cardinality ordering.
+        let q = r#"
+            SELECT ?pt (COUNT(?review) AS ?cnt)
+            WHERE {
+                ?review <http://ex.org/reviewFor> ?product .
+                ?review <http://ex.org/reviewer> ?reviewer .
+                ?reviewer <http://ex.org/country> <http://ex.org/country/US> .
+                ?product <http://ex.org/type> ?pt .
+                ?product <http://ex.org/producer> ?producer .
+                ?producer <http://ex.org/country> <http://ex.org/country/US> .
+            }
+            GROUP BY ?pt
+        "#;
+        let expected = assert_factorized_matches_general(&snap, q, Some("factorized-tree"));
+        assert_eq!(expected.len(), 5);
+
+        // Also exercise the stateful Probe::seek path when matching_rows / matching_tail return None.
+        let seek_snap = SeekOnlySnap(&snap);
+        let (seek_res, lines) = plan_trace::capture(|| {
+            query_with(&seek_snap, q, &Options { count_pushdown: false, ..Options::default() }).unwrap()
+        });
+        assert_eq!(sorted_rows(seek_res), expected);
+        assert!(lines.iter().any(|l| l.contains("strategy=factorized-tree")));
+    }
+
+    #[test]
+    fn passthrough_bottom_up_and_cascading_chain_match_general() {
+        let p_a = iri("http://ex.org/a");
+        let p_b = iri("http://ex.org/b");
+        let p_c = iri("http://ex.org/c");
+        let p_d = iri("http://ex.org/d");
+        let p_tag = iri("http://ex.org/tag");
+        let ok = iri("http://ex.org/ok");
+
+        // Trigger bottom-up fused pass-through: parent has 200 entries (> 10 * 16 = 160).
+        let mut triples = Vec::new();
+        for g in 0..5usize {
+            let gn = iri(&format!("http://ex.org/g{g}"));
+            for p in 0..40usize {
+                let pn = iri(&format!("http://ex.org/p{g}_{p}"));
+                triples.push((pn.clone(), p_a.clone(), gn.clone()));
+                triples.push((pn.clone(), p_tag.clone(), ok.clone()));
+                let mn = iri(&format!("http://ex.org/m{g}_{p}"));
+                triples.push((mn.clone(), p_b.clone(), pn));
+                let gc = iri(&format!("http://ex.org/gc{}", (g * 40 + p) % 10));
+                triples.push((mn, p_c.clone(), gc));
+            }
+        }
+        for k in 0..10usize {
+            triples.push((iri(&format!("http://ex.org/gc{k}")), p_tag.clone(), ok.clone()));
+        }
+        let snap = MemSnap::new(triples);
+
+        let q_bu = r#"
+            SELECT ?g (COUNT(?m) AS ?cnt)
+            WHERE {
+                ?p <http://ex.org/a> ?g .
+                ?p <http://ex.org/tag> <http://ex.org/ok> .
+                ?m <http://ex.org/b> ?p .
+                ?m <http://ex.org/c> ?gc .
+                ?gc <http://ex.org/tag> <http://ex.org/ok> .
+            }
+            GROUP BY ?g
+        "#;
+        let rows_bu = assert_factorized_matches_general(&snap, q_bu, Some("factorized-tree"));
+        assert_eq!(rows_bu.len(), 5);
+
+        // 5-node chain (root <- a <- b <- c <- d) exercises cascading bridge fusion.
+        let mut chain_triples = Vec::new();
+        for i in 0..12usize {
+            let r = iri(&format!("http://ex.org/r{}", i % 3));
+            let a = iri(&format!("http://ex.org/a{i}"));
+            let b = iri(&format!("http://ex.org/b{i}"));
+            let c = iri(&format!("http://ex.org/c{i}"));
+            let d = iri(&format!("http://ex.org/d{}", i % 4));
+            chain_triples.push((r, p_a.clone(), a.clone()));
+            chain_triples.push((a, p_b.clone(), b.clone()));
+            chain_triples.push((b, p_c.clone(), c.clone()));
+            chain_triples.push((c, p_d.clone(), d));
+        }
+        for k in 0..4usize {
+            chain_triples.push((iri(&format!("http://ex.org/d{k}")), p_tag.clone(), ok.clone()));
+        }
+        let chain_snap = MemSnap::new(chain_triples);
+        let q_chain = r#"
+            SELECT ?r (COUNT(?d) AS ?cnt)
+            WHERE {
+                ?r <http://ex.org/a> ?a .
+                ?a <http://ex.org/b> ?b .
+                ?b <http://ex.org/c> ?c .
+                ?c <http://ex.org/d> ?d .
+                ?d <http://ex.org/tag> <http://ex.org/ok> .
+            }
+            GROUP BY ?r
+        "#;
+        let rows_chain = assert_factorized_matches_general(&chain_snap, q_chain, Some("factorized-tree"));
+        assert_eq!(rows_chain.len(), 3);
     }
 }
