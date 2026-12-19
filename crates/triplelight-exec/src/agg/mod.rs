@@ -16,6 +16,7 @@ mod flat;
 mod general;
 mod shared;
 mod spilled;
+mod weighted;
 use super::{expr, phase, Ctx, Row, UNBOUND};
 use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::TermId;

@@ -1,5 +1,7 @@
 # Optimizer
 
+For the grouped COUNT executor and its measurements, see [Weighted stars](weighted-count/README.md).
+
 **How the engine uses it today.** The executor orders each basic graph pattern greedily, using the exact
 index-prefix count for a sampled current binding and penalizing disconnected patterns. Eligible cyclic patterns use
 leapfrog triejoin; their variable order comes from `choose_variable_order` when the same planner gate passes

@@ -290,6 +290,10 @@ fn updates_in_the_delta_are_returned() {
         assert_eq!(on < off, pushed, "pushed down: {on} rows vs {off}");
         let joined = format!("SELECT ?r ?p WHERE {{ ?r <urn:date> ?d . ?r <urn:for> ?p FILTER({cond}) }}");
         assert!(on_off(snap, &joined).0.iter().any(|r| r.starts_with("<urn:new1>")));
+        let grouped = format!("SELECT ?p (COUNT(*) AS ?n) WHERE {{ ?r <urn:for> ?p . ?r <urn:date> ?d FILTER({cond}) }} GROUP BY ?p");
+        let direct = counting(snap);
+        assert_eq!(answers(&direct, &grouped, &opts(true)),
+            answers(&direct, &grouped, &Options { count_pushdown: false, ..Default::default() }));
         got
     };
     let before = check(&*store.snapshot(), true);
@@ -687,4 +691,52 @@ fn a_sort_merge_after_a_range_keeps_every_multiplicity() {
             assert_eq!(got, answers(&reference, &q, &opts(true)), "{q}");
         }
     }
+}
+
+#[test]
+fn grouped_windows_transpose_once_and_recheck_each_distinct_term() {
+    use triplelight::exec::{MemoryBudget, plan_trace};
+    let nt = format!(
+        "<urn:a> <urn:for> <urn:p> .\n<urn:a> <urn:for> <urn:q> .\n\
+         <urn:a> <urn:date> {} .\n<urn:a> <urn:date> {} .\n\
+         <urn:a> <urn:date> \"2007-01-02\" .\n\
+         <urn:b> <urn:for> <urn:p> .\n<urn:b> <urn:date> {} .\n",
+        d("2007-01-01"), d("2007-01-02"), d("2007-01-03"));
+    let base = disk("grouped-windows", &nt);
+    let q = format!(
+        "SELECT ?p ?a ?b WHERE {{ {{ SELECT ?p (COUNT(*) AS ?a) WHERE {{ ?s <urn:for> ?p . ?s <urn:date> ?d FILTER(?d <= {}) }} GROUP BY ?p }} \
+         {{ SELECT ?p (COUNT(*) AS ?b) WHERE {{ ?s <urn:for> ?p . ?s <urn:date> ?d FILTER(?d >= {}) }} GROUP BY ?p }} }} ORDER BY ?p",
+        d("2007-01-02"), d("2007-01-02"));
+    let expected = ordered(&base.snap, &q, &Options { count_pushdown: false, ..Default::default() });
+    assert_eq!(expected.len(), 2);
+    for (limit, merge) in [(1 << 20, false), (4096, true)] {
+        let budget = MemoryBudget::new(limit);
+        let options = Options { memory_budget: Some(&budget), ..Default::default() };
+        let (got, trace) = plan_trace::capture(|| ordered(&base.snap, &q, &options));
+        assert_eq!(got, expected);
+        assert_eq!(trace.len(), 1);
+        assert!(trace[0].contains("postings=3 hits=3"), "{trace:?}");
+        assert_eq!(trace[0].contains("merge=1"), merge);
+        assert_eq!(budget.used(), 0);
+    }
+}
+
+#[test]
+fn fragmented_centers_resume_after_a_completed_tile() {
+    // Ten key-bearing subjects, separated by more than a tile of unrelated
+    // dictionary entries. The first eight tiles exhaust the small-input budget.
+    let mut nt = String::new();
+    for i in 0..10 {
+        nt += &format!("<urn:c{i}> <urn:for> <urn:p> .\n<urn:c{i}> <urn:date> {} .\n", d("2007-01-01"));
+        if i < 9 {
+            for j in 0..16384 {
+                nt += &format!("<urn:c{i}a{j}> <urn:padding> <urn:c{i}b{j}> .\n");
+            }
+        }
+    }
+    let base = disk("grouped-resume", &nt);
+    let q = format!("SELECT ?p (COUNT(*) AS ?n) WHERE {{ ?s <urn:for> ?p . ?s <urn:date> ?d FILTER(?d >= {}) }} GROUP BY ?p", d("2007-01-01"));
+    let (got, trace) = triplelight::exec::plan_trace::capture(|| ordered(&base.snap, &q, &opts(true)));
+    assert_eq!(got, ordered(&base.snap, &q, &Options { count_pushdown: false, ..Default::default() }));
+    assert!(trace[0].contains("postings=1 hits=10 merge=1"), "{trace:?}");
 }

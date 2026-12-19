@@ -1323,8 +1323,9 @@ mod tests {
             }
         "#;
 
-        let general = Options { general_group: true, ..Options::default() };
-        let fast = Options::default();
+        let general = Options { general_group: true, count_pushdown: false, ..Options::default() };
+        // Exercise this operator with the weighted COUNT path disabled.
+        let fast = Options { count_pushdown: false, ..Options::default() };
 
         for (name, query) in [("disjoint", q_disjoint), ("overlap+having", q_overlap_and_having)] {
             let expected = sorted_solutions(query_with(&snap_dense, query, &general).unwrap());
@@ -1460,8 +1461,9 @@ mod tests {
             } ORDER BY DESC(xsd:float(?monthCount)/?monthBeforeCount) ?product LIMIT 10
         "#;
 
-        let general = Options { general_group: true, ..Options::default() };
-        let fast = Options::default();
+        let general = Options { general_group: true, count_pushdown: false, ..Options::default() };
+        // Exercise this operator with the weighted COUNT path disabled.
+        let fast = Options { count_pushdown: false, ..Options::default() };
 
         let expected = sorted_solutions(query_with(&snap_dense, query, &general).unwrap());
         assert_eq!(expected.len(), 10, "expected LIMIT 10 results");
@@ -1553,9 +1555,9 @@ mod tests {
             } ORDER BY DESC(xsd:float(?monthCount)/?monthBeforeCount) ?product LIMIT 10
         "#;
         let expected = sorted_solutions(
-            query_with(&snap, query, &Options { general_group: true, ..Options::default() }).unwrap(),
+            query_with(&snap, query, &Options { general_group: true, count_pushdown: false, ..Options::default() }).unwrap(),
         );
-        let (res, trace) = plan_trace::capture(|| query_with(&snap, query, &Options::default()).unwrap());
+        let (res, trace) = plan_trace::capture(|| query_with(&snap, query, &Options { count_pushdown: false, ..Options::default() }).unwrap());
         assert!(
             trace.iter().any(|l| l.contains("strategy=shared-count-join-dense")),
             "expected dense strategy on matching_rows snap, got {trace:?}"
@@ -1600,10 +1602,10 @@ mod tests {
             rows.sort_unstable();
         }
         let expected_wide = sorted_solutions(
-            query_with(&base_snap, query, &Options { general_group: true, ..Options::default() }).unwrap(),
+            query_with(&base_snap, query, &Options { general_group: true, count_pushdown: false, ..Options::default() }).unwrap(),
         );
         let (wide_seek_res, wide_seek_trace) =
-            plan_trace::capture(|| query_with(&base_snap, query, &Options::default()).unwrap());
+            plan_trace::capture(|| query_with(&base_snap, query, &Options { count_pushdown: false, ..Options::default() }).unwrap());
         assert!(
             wide_seek_trace.iter().any(|l| l.contains("strategy=shared-count-join-dense")),
             "80k product span (seek path) should use dense 640 KB tile, got {wide_seek_trace:?}"
@@ -1612,7 +1614,7 @@ mod tests {
 
         let wide_rows_snap = RowsSnap(base_snap);
         let (wide_rows_res, wide_rows_trace) =
-            plan_trace::capture(|| query_with(&wide_rows_snap, query, &Options::default()).unwrap());
+            plan_trace::capture(|| query_with(&wide_rows_snap, query, &Options { count_pushdown: false, ..Options::default() }).unwrap());
         assert!(
             wide_rows_trace.iter().any(|l| l.contains("strategy=shared-count-join-dense")),
             "80k product span (matching_rows path) should use dense 640 KB tile, got {wide_rows_trace:?}"
