@@ -341,26 +341,35 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     fn object_range(&self, p: TermId, bounds: &[Bound]) -> Option<ObjRange> {
         let (lo, hi, literals) = self.literal_interval(p, bounds)?;
-        let mut objects: Vec<TermId> = if lo < hi {
+        let lit_slice = if lo < hi {
             let a = literals.partition_point(|&x| x < lo);
             let b = literals.partition_point(|&x| x < hi);
-            literals[a..b].to_vec()
-        } else { Vec::new() };
-        self.objects_until(p, FIRST_UNORDERED, None, usize::MAX, &mut objects);
+            &literals[a..b]
+        } else {
+            &[]
+        };
+        let mut unordered = Vec::new();
+        self.objects_until(p, FIRST_UNORDERED, None, usize::MAX, &mut unordered);
         // Selectivity gate: a range holding more than `MAX_FRACTION` of the predicate's triples is not pushed, so the
         // pattern keeps exactly the unranged plan (reading most of a predicate object by object, then joining in
-        // object order, loses to its subject-ordered scan). Exact counts, one per object, stopping past the limit.
-        let total = self.snap.count(Perm::Pos, &[p]).unwrap_or_else(|e| storage_failure(e));
+        // object order, loses to its subject-ordered scan). Exact counts via a stateful POS cursor, stopping past the limit.
+        let mut probe = self.snap.probe(Perm::Pos);
+        let total = probe.count(&[p]).unwrap_or_else(|e| storage_failure(e));
         let limit = (total as f64 * MAX_FRACTION) as u64;
         let mut rows = 0u64;
-        for &o in &objects {
-            rows += self.snap.count(Perm::Pos, &[p, o]).unwrap_or_else(|e| storage_failure(e));
+        for &o in lit_slice.iter().chain(unordered.iter()) {
+            rows += probe.count(&[p, o]).unwrap_or_else(|e| storage_failure(e));
             if rows > limit { break }
         }
         let frac = if total == 0 { 0.0 } else { rows as f64 / total as f64 };
         let pushed = rows <= limit;
         super::phase::range_decision(pushed, frac);
-        pushed.then_some(ObjRange { objects, rows })
+        pushed.then(|| {
+            let mut objects = Vec::with_capacity(lit_slice.len() + unordered.len());
+            objects.extend_from_slice(lit_slice);
+            objects.extend_from_slice(&unordered);
+            ObjRange { objects, rows }
+        })
     }
 
     fn literal_interval(&self, p: TermId, bounds: &[Bound]) -> Option<(TermId, TermId, Arc<[TermId]>)> {
@@ -421,9 +430,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Appends the distinct objects of `p` in `[from, to)` (`to = None`: no upper end), ascending, found by index
     /// seeks. Returns false, having appended `limit` of them, if there are more than `limit`.
     fn objects_until(&self, p: TermId, from: TermId, to: Option<TermId>, limit: usize, out: &mut Vec<TermId>) -> bool {
+        let mut probe = self.snap.probe(Perm::Pos);
         let mut x = from;
         let start = out.len();
-        while let Some(o) = self.snap.seek(Perm::Pos, &[p], x).unwrap_or_else(|e| storage_failure(e)) {
+        while let Some(o) = probe.seek(&[p], x).unwrap_or_else(|e| storage_failure(e)) {
             if to.is_some_and(|t| o >= t) { break }
             if out.len() - start == limit { return false }
             out.push(o);

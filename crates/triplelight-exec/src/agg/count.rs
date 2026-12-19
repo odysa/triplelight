@@ -303,17 +303,46 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if bound.len() == 2 {
             return self.count(perm, &bound);
         }
-        let mut n = 0;
-        let mut next = TermId(1);
-        while let Some(value) = on_data!(self, |g| g.seek(perm, &bound, next))
-            .unwrap_or_else(|e| storage_failure(e))
-        {
-            n += 1;
-            if value.0 == u64::MAX {
-                break;
+        let col = bound.len();
+        on_data!(self, |g| {
+            if let Some(tails) = g.matching_tail(perm, &bound) {
+                let mut n = 0u64;
+                let mut last = None;
+                for t in tails {
+                    let v = t[col - 1];
+                    if last != Some(v) {
+                        last = Some(v);
+                        n += 1;
+                    }
+                }
+                return n;
             }
-            next = TermId(value.0 + 1);
-        }
-        n
+            if let Some(rows) = g.matching_rows(perm, &bound) {
+                let mut n = 0u64;
+                let mut last = None;
+                for r in rows {
+                    let v = r[col];
+                    if last != Some(v) {
+                        last = Some(v);
+                        n += 1;
+                    }
+                }
+                return n;
+            }
+            let mut probe = g.probe(perm);
+            let mut n = 0;
+            let mut next = TermId(1);
+            while let Some(value) = probe
+                .seek(&bound, next)
+                .unwrap_or_else(|e| storage_failure(e))
+            {
+                n += 1;
+                if value.0 == u64::MAX {
+                    break;
+                }
+                next = TermId(value.0 + 1);
+            }
+            n
+        })
     }
 }

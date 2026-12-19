@@ -463,18 +463,25 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             let start_row = start.min(bgp_rows);
             let end_row = length.map_or(bgp_rows, |l| start_row.saturating_add(l).min(bgp_rows));
             out_rows = end_row - start_row;
-            self.fits((flat.len().saturating_add(out_rows.saturating_mul(proj_w)) as u64).saturating_mul(8));
-            ids = Vec::with_capacity(out_rows * proj_w);
-            if proj_w == 1 {
-                let c0 = idx[0];
-                for (n, row) in flat[start_row * w..end_row * w].chunks_exact(w).enumerate() {
-                    if n & 4095 == 0 { self.check(); }
-                    ids.push(row[c0]);
-                }
-            } else if proj_w > 1 {
-                for (n, row) in flat[start_row * w..end_row * w].chunks_exact(w).enumerate() {
-                    if n & 4095 == 0 { self.check(); }
-                    for &c in &idx { ids.push(row[c]); }
+            if w == 1 && proj_w == 1 && start_row == 0 {
+                // Single-variable query without OFFSET (e.g. LUBM Q14): reuse `flat` directly with zero copy.
+                let mut v = flat;
+                v.truncate(end_row);
+                ids = v;
+            } else {
+                self.fits((flat.len().saturating_add(out_rows.saturating_mul(proj_w)) as u64).saturating_mul(8));
+                ids = Vec::with_capacity(out_rows * proj_w);
+                if proj_w == 1 {
+                    let c0 = idx[0];
+                    for (n, row) in flat[start_row * w..end_row * w].chunks_exact(w).enumerate() {
+                        if n & 4095 == 0 { self.check(); }
+                        ids.push(row[c0]);
+                    }
+                } else if proj_w > 1 {
+                    for (n, row) in flat[start_row * w..end_row * w].chunks_exact(w).enumerate() {
+                        if n & 4095 == 0 { self.check(); }
+                        for &c in &idx { ids.push(row[c]); }
+                    }
                 }
             }
         } else {

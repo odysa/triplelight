@@ -421,12 +421,14 @@ impl DiskSnapshot {
     ///    every order. Do not reorder these phases.
     pub fn verify(&self) -> io::Result<()> {
         use rayon::prelude::*;
+        let mut kind_ranges: [Option<(u64, u64)>; 5] = [None; 5];
         if let DictionaryBackend::Unified(unified) = &self.dictionary {
             // Every block decode already enforces: one kind per block, strictly increasing IDs and, inside a kind,
             // strictly increasing term text that agrees with the kind. That makes (ID <-> term) one bijection and
             // `find_term` exact, so a single pass over all blocks is the whole dictionary check.
             unified.clear_cache()?;
-            let count = unified.check_text_order()?;
+            let (count, ranges) = unified.check_text_order_with_ranges()?;
+            kind_ranges = ranges;
             if count == 0 && !self.index(Perm::Spo).is_empty() {
                 return Err(bad("dictionary is empty but the indexes are not"));
             }
@@ -489,13 +491,27 @@ impl DiskSnapshot {
         // Phase 3.
         self.verify_permutations()?;
         // Phase 4: SPO only, skipping an ID equal to the previous row's in the same column.
+        // For unified dictionaries whose kinds have dense contiguous ID intervals (verified in phase 1),
+        // membership is an exact range check; otherwise fall back to `with_term`.
         let spo = self.index(Perm::Spo);
         let mut last = [None; 3];
-        for i in 0..spo.len() {
-            for (k, id) in spo.get(i)?.into_iter().enumerate() {
-                if last[k] != Some(id) {
-                    self.with_term(id, &mut |_| ())?;
-                    last[k] = Some(id);
+        for block_id in 0..spo.block_count() {
+            let rows = spo.block(block_id as u64)?;
+            for row in rows.iter() {
+                for (k, &id) in row.iter().enumerate() {
+                    if last[k] != Some(id) {
+                        let kind = crate::model::id_tag::of(id) as usize;
+                        if kind < kind_ranges.len()
+                            && let Some((lo, hi)) = kind_ranges[kind]
+                        {
+                            if !(lo..=hi).contains(&id.0) {
+                                return Err(bad("unknown term ID"));
+                            }
+                        } else {
+                            self.with_term(id, &mut |_| ())?;
+                        }
+                        last[k] = Some(id);
+                    }
                 }
             }
         }
@@ -557,24 +573,37 @@ impl DiskSnapshot {
         named.catalog.binary_search_by_key(&g, |&(id, _)| id).ok()?;
         Some(DiskGraph { snap: std::sync::Arc::clone(self), g, seek_memo: Default::default() })
     }
-    /// Exhaustively check that every row of every permutation is in SPO (the six orders in parallel). Together with
-    /// strictly sorted indexes of equal length (`verify` phase 2) this means all permutations hold the same set.
-    /// This can be expensive; open() does not perform it.
+    /// Exhaustively check that every row of every non-SPO permutation is in SPO (block chunks in parallel).
+    /// Together with strictly sorted indexes of equal length (`verify` phase 2) this means all permutations hold the
+    /// same set. This can be expensive; open() does not perform it.
     pub fn verify_permutations(&self) -> io::Result<()> {
         use rayon::prelude::*;
+        const CHUNK_BLOCKS: usize = 64;
         let base = self.index(Perm::Spo);
-        Perm::ALL.par_iter().try_for_each(|&perm| -> io::Result<()> {
-            let Some(index) = self.kept(perm) else { return Ok(()) };
+        let tasks: Vec<(Perm, usize, usize)> = Perm::ALL
+            .into_iter()
+            .filter(|&perm| perm != Perm::Spo)
+            .filter_map(|perm| {
+                let blocks = self.kept(perm)?.block_count();
+                Some((0..blocks).step_by(CHUNK_BLOCKS).map(move |start| {
+                    (perm, start, (start + CHUNK_BLOCKS).min(blocks))
+                }))
+            })
+            .flatten()
+            .collect();
+        tasks.into_par_iter().try_for_each(|(perm, start, end)| -> io::Result<()> {
+            let index = self.index(perm);
             let order = perm.order();
-            for i in 0..index.len() {
-                let row = index.get(i)?;
-                let mut spo = [TermId(0); 3];
-                for k in 0..3 {
-                    spo[order[k]] = row[k];
-                }
-                let matching = base.range(&spo)?;
-                if matching.end - matching.start != 1 {
-                    return Err(bad("permutation contents disagree"));
+            for block_id in start..end {
+                let rows = index.block(block_id as u64)?;
+                for row in rows.iter() {
+                    let mut spo = [TermId(0); 3];
+                    for k in 0..3 {
+                        spo[order[k]] = row[k];
+                    }
+                    if !base.contains(&spo)? {
+                        return Err(bad("permutation contents disagree"));
+                    }
                 }
             }
             Ok(())

@@ -413,11 +413,87 @@ thread_local! {
     /// Test-only: runs inside `clear_cache` between emptying the shards and bumping the epoch.
     static CLEAR_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce(&dyn std::any::Any)>>> = const { std::cell::RefCell::new(None) };
 }
-/// Where the previous search of one index landed: a block id (`usize::MAX` for none) and, for a cursor (`keep`), its
-/// rows. A one-off search keeps only the id: holding the rows would cost two more atomic updates of a hot block's
-/// shared count per search, which contend across threads (suspected in #349's slower parallel leapfrog on LUBM q9).
-struct Hint<const N: usize> { block: usize, keep: bool, rows: Option<(usize, Arc<Vec<[TermId; N]>>)> }
-impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, keep: false, rows: None } } }
+/// Where the previous search of one index landed: a block id (`usize::MAX` for none), the row offset inside that
+/// block, and, for a cursor (`keep`), its rows. A one-off search keeps only the id: holding the rows would cost two
+/// more atomic updates of a hot block's shared count per search, which contend across threads (suspected in #349's
+/// slower parallel leapfrog on LUBM q9).
+struct Hint<const N: usize> { block: usize, offset: usize, keep: bool, rows: Option<(usize, Arc<Vec<[TermId; N]>>)> }
+impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, offset: 0, keep: false, rows: None } } }
+
+const LINEAR_STEP: usize = 16;
+
+#[inline(always)]
+fn row_lt<const N: usize>(a: &[TermId; N], b: &[TermId; N]) -> bool {
+    let mut lt = false;
+    let mut eq = true;
+    let mut i = 0;
+    while i < N {
+        let x = a[i].0;
+        let y = b[i].0;
+        lt |= eq & (x < y);
+        eq &= x == y;
+        i += 1;
+    }
+    lt
+}
+
+#[inline(always)]
+fn row_le<const N: usize>(a: &[TermId; N], b: &[TermId; N]) -> bool {
+    let mut gt = false;
+    let mut eq = true;
+    let mut i = 0;
+    while i < N {
+        let x = a[i].0;
+        let y = b[i].0;
+        gt |= eq & (x > y);
+        eq &= x == y;
+        i += 1;
+    }
+    !gt
+}
+
+/// First index in `rows` where `before` is false, starting from the hinted `start` offset:
+/// checks `LINEAR_STEP` rows linearly when advancing forward before galloping, and narrows
+/// backward searches to `..start - 1`.
+#[inline]
+fn find_row_from<const N: usize>(
+    rows: &[[TermId; N]],
+    start: usize,
+    before: impl Fn(&[TermId; N]) -> bool,
+) -> usize {
+    let len = rows.len();
+    let start = start.min(len);
+    if start == 0 {
+        return rows.partition_point(before);
+    }
+    if start < len && before(&rows[start]) {
+        let lin_end = (start + 1 + LINEAR_STEP).min(len);
+        let mut i = start + 1;
+        while i < lin_end {
+            if !before(&rows[i]) {
+                return i;
+            }
+            i += 1;
+        }
+        if i >= len {
+            return len;
+        }
+        let mut lo = i;
+        let mut step = 1usize;
+        let mut hi = lo;
+        while hi < len && before(&rows[hi]) {
+            lo = hi + 1;
+            hi = lo.saturating_add(step);
+            step <<= 1;
+        }
+        let end = hi.min(len);
+        lo + rows[lo..end].partition_point(&before)
+    } else if !before(&rows[start - 1]) {
+        rows[..start - 1].partition_point(before)
+    } else {
+        start
+    }
+}
 /// `DiskIndex::cursor`: `range` and `seek_value` that resume from the previous call's block.
 pub struct Cursor<'a, const N: usize> { index: &'a DiskIndex<N>, hint: Hint<N> }
 impl<const N: usize> Cursor<'_, N>
@@ -648,7 +724,7 @@ where
             Some(f(&m[0].as_ref().unwrap().3))
         })
     }
-    fn block(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
+    pub(super) fn block(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         // Per-thread memo of recently used blocks: leapfrog seeks and index nested-loop probes hit the same few
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
         // (mutex waits dominated a disk LUBM-1000 Q2 profile). Blocks are immutable for an index instance, so a
@@ -676,7 +752,9 @@ where
                 if cache_trace_enabled() && let Some(i) = self.trace_slot {
                     HITS[i].fetch_add(1, Ordering::Relaxed);
                 }
-                referenced.store(true, Ordering::Relaxed);
+                if !referenced.load(Ordering::Relaxed) {
+                    referenced.store(true, Ordering::Relaxed);
+                }
                 return Ok(Arc::clone(value));
             }
             cache.generation
@@ -691,7 +769,9 @@ where
         if let Some(hook) = MISS_HOOK.with(|h| h.borrow_mut().take()) { hook(self as &dyn std::any::Any) }
         let mut cache = shard.write().map_err(|_| poisoned())?;
         if let Some((value, referenced)) = cache.entries.get(&id) {
-            referenced.store(true, Ordering::Relaxed);
+            if !referenced.load(Ordering::Relaxed) {
+                referenced.store(true, Ordering::Relaxed);
+            }
             return Ok(Arc::clone(value));
         }
         if cache.generation != generation {
@@ -791,8 +871,16 @@ where
     }
     /// The first row `>= key` (`> key` when `upper`), as a position; `hint` is where the previous search landed.
     fn bound_from(&self, hint: &mut Hint<N>, key: [TermId; N], upper: bool) -> io::Result<u64> {
-        let Some((block, rows)) = self.block_for(hint, |m| m < &key || (upper && m == &key))? else { return Ok(self.rows) };
-        let offset = rows.partition_point(|r| *r < key || (upper && *r == key));
+        let Some((block, rows)) = self.block_for(hint, |m| if upper { row_le(m, &key) } else { row_lt(m, &key) })? else { return Ok(self.rows) };
+        let start = if hint.keep { hint.offset } else { 0 };
+        let offset = if upper {
+            find_row_from(&rows, start, |r| row_le(r, &key))
+        } else {
+            find_row_from(&rows, start, |r| row_lt(r, &key))
+        };
+        if hint.keep {
+            hint.offset = offset;
+        }
         Ok(block as u64 * BLOCK_ROWS + offset as u64)
     }
     /// The first block whose last row fails `before` (the block directory is partitioned by it), with its rows, or
@@ -820,9 +908,30 @@ where
             Some((id, rows)) if *id == block => Arc::clone(rows),
             _ => self.block(block as u64)?,
         };
+        if hint.block != block {
+            hint.offset = 0;
+        }
         hint.block = block;
         if hint.keep { hint.rows = Some((block, Arc::clone(&rows))) }
         Ok(Some((block, rows)))
+    }
+    /// Exact membership check for a full `N`-column key using a single directory and block search.
+    pub(super) fn contains(&self, key: &[TermId; N]) -> io::Result<bool> {
+        let block = self.last_keys.partition_point(|m| row_lt(m, key));
+        if block == self.last_keys.len() {
+            return Ok(false);
+        }
+        let id = block as u64;
+        let epoch = self.epoch.load(Ordering::Acquire);
+        if let Some(found) = self.memo_lookup(epoch, id, |rows| {
+            let at = rows.partition_point(|r| row_lt(r, key));
+            rows.get(at) == Some(key)
+        }) {
+            return Ok(found);
+        }
+        let rows = self.block(id)?;
+        let at = rows.partition_point(|r| row_lt(r, key));
+        Ok(rows.get(at) == Some(key))
     }
     pub fn range(&self, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> { self.range_from(&mut Hint::default(), prefix) }
     fn range_from(&self, hint: &mut Hint<N>, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> {
@@ -914,7 +1023,9 @@ where
                         if cache_trace_enabled() && let Some(i) = self.trace_slot {
                             HITS[i].fetch_add(1, Ordering::Relaxed);
                         }
-                        referenced.store(true, Ordering::Relaxed);
+                        if !referenced.load(Ordering::Relaxed) {
+                            referenced.store(true, Ordering::Relaxed);
+                        }
                         push_slice(dst, &value[from..from + count]);
                         true
                     } else {
@@ -954,8 +1065,12 @@ where
         let mut key = [TermId(0); N];
         key[..prefix.len()].copy_from_slice(prefix);
         key[prefix.len()] = target;
-        let Some((_, rows)) = self.block_for(hint, |m| m < &key)? else { return Ok(None) };
-        let offset = rows.partition_point(|r| *r < key);
+        let Some((_, rows)) = self.block_for(hint, |m| row_lt(m, &key))? else { return Ok(None) };
+        let start = if hint.keep { hint.offset } else { 0 };
+        let offset = find_row_from(&rows, start, |r| row_lt(r, &key));
+        if hint.keep {
+            hint.offset = offset;
+        }
         let Some(row) = rows.get(offset) else {
             return Ok(None);
         };
@@ -993,6 +1108,9 @@ where
             out.extend_from_slice(&part[skip..]);
         }
         Ok(out)
+    }
+    pub(super) fn block_count(&self) -> usize {
+        self.blocks.len()
     }
     /// Read and verify every data block; can be expensive for large indexes.
     pub fn validate(&self) -> io::Result<()> {
@@ -1621,6 +1739,47 @@ mod tests {
             let _ = index.block(id).unwrap();
             assert_eq!(slot0_id(), Some(id));
         }
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn row_cmp_find_row_from_and_contains_match_oracle() {
+        let rows: Vec<[TermId; 3]> = (0..128u64)
+            .map(|i| [TermId(i / 4 + 1), TermId((i % 4) * 3 + 1), TermId(i * 5 + 2)])
+            .collect();
+        for a in rows.iter().step_by(7) {
+            for b in rows.iter().step_by(9) {
+                assert_eq!(row_lt(a, b), a < b);
+                assert_eq!(row_le(a, b), a <= b);
+            }
+        }
+        for start in [0usize, 1, 15, 16, 40, 127, 128] {
+            for target_idx in [0usize, 1, 10, 16, 30, 50, 127] {
+                let target = rows[target_idx];
+                assert_eq!(find_row_from(&rows, start, |r| row_lt(r, &target)), rows.partition_point(|r| r < &target));
+                assert_eq!(find_row_from(&rows, start, |r| row_le(r, &target)), rows.partition_point(|r| r <= &target));
+            }
+            let beyond = [TermId(999), TermId(999), TermId(999)];
+            assert_eq!(find_row_from(&rows, start, |r| row_lt(r, &beyond)), rows.len());
+            let before = [TermId(0), TermId(0), TermId(0)];
+            assert_eq!(find_row_from(&rows, start, |r| row_lt(r, &before)), 0);
+        }
+
+        let path = std::env::temp_dir().join(format!("rdf-contains-{}", std::process::id()));
+        let mut bytes = Vec::new();
+        let big: Vec<[TermId; 3]> = (1..=600u64)
+            .map(|i| [TermId(i / 3 + 1), TermId(i % 3 + 1), TermId(i * 7)])
+            .collect();
+        write_index(&mut bytes, big.clone().into_iter()).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+        for row in big.iter().step_by(19) {
+            assert!(index.contains(row).unwrap());
+            // Repeat hit exercises the memo_lookup fast path.
+            assert!(index.contains(row).unwrap());
+            assert!(!index.contains(&[row[0], row[1], TermId(row[2].0 + 1)]).unwrap());
+        }
+        assert!(!index.contains(&[TermId(1), TermId(1), TermId(1)]).unwrap());
+        assert!(!index.contains(&[TermId(9999), TermId(1), TermId(1)]).unwrap());
         std::fs::remove_file(path).unwrap();
     }
 }
