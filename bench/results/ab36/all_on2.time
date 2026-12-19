@@ -1,0 +1,23 @@
+opened disk snapshot tools/rdfdb-disk-bsbm10 in 0.18s
+optimizer statistics: building in background
+serving SPARQL at http://127.0.0.1:7979/sparql
+statistics ready after 5.87s
+time: command terminated abnormally
+      131.59 real       220.97 user         5.88 sys
+          1598144512  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              351067  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                 810  messages sent
+                 816  messages received
+                   0  signals received
+                 456  voluntary context switches
+              609348  involuntary context switches
+        664129073911  instructions retired
+        284311522650  cycles elapsed
+          1428392048  peak memory footprint
