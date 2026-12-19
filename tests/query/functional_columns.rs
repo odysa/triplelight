@@ -58,12 +58,52 @@ fn disk_columns_respect_partial_domains_reuse_and_overlay_changes() {
     std::fs::write(&source, data).unwrap();
     build_disk_snapshot(&store, Some(&source)).unwrap();
     let snap = DiskSnapshot::open(&store).unwrap();
-    let id = |s| {
+    let id = |s: &str| {
         snap.lookup(&NamedNode::new_unchecked(s).into())
             .unwrap()
             .unwrap()
     };
     let (key, n, multi) = (id("urn:key"), id("urn:n"), id("urn:multi"));
+    // A tight work cap must leave admission available to the next query.
+    // An interrupted builder cannot poison the cache or publish a prefix.
+    let cold = DiskSnapshot::open(&store).unwrap();
+    let no_scan = || panic!("unexpected scan");
+    assert!(
+        cold.functional_column(key, u64::MAX, &no_scan)
+            .unwrap()
+            .is_none()
+    );
+    assert!(cold.functional_column(key, 10, &no_scan).unwrap().is_none());
+    let interrupted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = cold.functional_column(key, u64::MAX, &|| {
+            assert!(
+                cold.functional_column(key, u64::MAX, &no_scan)
+                    .unwrap()
+                    .is_none()
+            );
+            panic!("cancel admission");
+        });
+    }));
+    assert!(interrupted.is_err());
+    let rebuilt = cold
+        .functional_column(key, u64::MAX, &|| {})
+        .unwrap()
+        .unwrap();
+    assert_eq!(rebuilt.get(id("urn:s09999")), Some(id("urn:g5")));
+    // Evict stale seen-only entries without losing an admitted column.
+    for i in 0..300 {
+        let predicate = id(&format!("urn:s{i:05}"));
+        assert!(
+            cold.functional_column(predicate, u64::MAX, &no_scan)
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert!(Arc::ptr_eq(
+        &rebuilt,
+        &cold.functional_column(key, 0, &no_scan).unwrap().unwrap()
+    ));
+    drop(cold);
     let group = "SELECT ?g (COUNT(*) AS ?c) (SUM(?v) AS ?s) (AVG(?v) AS ?a) WHERE { ?x <urn:key> ?g . ?x <urn:n> ?v } GROUP BY ?g";
     let tree = "SELECT ?g (COUNT(?s) AS ?c) WHERE { ?s <urn:key> ?g . ?s <urn:link> ?x . ?x <urn:tag> <urn:t1> } GROUP BY ?g";
     let ranges = r#"PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
