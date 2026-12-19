@@ -62,7 +62,8 @@ const JSON_TYPE_12: &str = "application/sparql-results+json; version=1.2";
 
 fn term_ref_json(t: TermRef<'_>, out: &mut String) {
     match t {
-        TermRef::NamedNode(n) => { out.push_str("{\"type\":\"uri\",\"value\":"); esc(n.as_str(), out); }
+        // Valid RFC 3987 IRIs never contain `"`, `\`, or C0 control bytes (`< 0x20`).
+        TermRef::NamedNode(n) => { out.push_str("{\"type\":\"uri\",\"value\":\""); out.push_str(n.as_str()); out.push('"'); }
         TermRef::BlankNode(b) => { out.push_str("{\"type\":\"bnode\",\"value\":"); esc(b.as_str(), out); }
         TermRef::Literal(l) => {
             out.push_str("{\"type\":\"literal\",\"value\":"); esc(l.value(), out);
@@ -72,7 +73,9 @@ fn term_ref_json(t: TermRef<'_>, out: &mut String) {
                 #[cfg(feature = "rdf-12")]
                 if let Some(dir) = l.direction() { out.push_str(",\"its:dir\":"); esc(direction_str(dir), out); }
             }
-            else if l.datatype() != triplelight_rdf::vocab::xsd::STRING { out.push_str(",\"datatype\":"); esc(l.datatype().as_str(), out); }
+            else if l.datatype() != triplelight_rdf::vocab::xsd::STRING {
+                out.push_str(",\"datatype\":\""); out.push_str(l.datatype().as_str()); out.push('"');
+            }
         }
         // SPARQL 1.2 Query Results JSON: {"type":"triple","value":{"subject":S,"predicate":P,"object":O}}, recursive.
         #[cfg(feature = "rdf-12")]
@@ -210,10 +213,12 @@ pub fn serialize_ids_to<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: 
     Ok(())
 }
 
-/// SPARQL JSON for id solutions, pulled one piece at a time: the head, then one parallel window of rows per call, then the
-/// closing braces. `S` is `&IdSolutions` or an owned `IdSolutions`, so a response body can own its rows and be read lazily
-/// (peak memory is two windows, the one being returned and the next one formatted meanwhile, and the first piece is available before the later rows are decoded). The pieces concatenate to
-/// exactly `serialize_ids_v`. After an `Err` the stream is unusable: the output so far is a truncated body.
+/// SPARQL JSON for id solutions, pulled one window of row chunks at a time: the head, then one parallel window of chunk
+/// strings per call (without joining the window into one allocation), then the closing braces. `S` is `&IdSolutions` or
+/// an owned `IdSolutions`, so a response body can own its rows and drain each chunk straight into the output buffer
+/// (peak memory is one window of rows, and the first bytes are available before the later rows are decoded). The chunks
+/// concatenate to exactly `serialize_ids_v`. After an `Err` the stream is unusable: the output so far is a truncated
+/// body.
 pub struct IdsJsonStream<S> {
     sol: S,
     writer: SolutionsWriter,
@@ -221,9 +226,6 @@ pub struct IdsJsonStream<S> {
     next_item: usize,
     first_rows: bool,
     finished: bool,
-    /// The next window, formatted on the pool while the previous piece was being joined (its chunk strings and end), or the
-    /// error that formatting it hit, returned on the call after the piece that was already complete.
-    ahead: Option<Result<(Vec<String>, usize), crate::storage::StorageError>>,
 }
 
 impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
@@ -233,75 +235,241 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         let version12 = store_has_rdf12 || rows.scratch.values().any(is_rdf12);
         let mut head = String::new();
         let writer = SolutionsWriter::start(&rows.vars, version12, &mut head);
-        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false, ahead: None }
+        Self { sol, writer, head: Some(head), next_item: 0, first_rows: true, finished: false }
     }
 
-    /// The next piece of the body, or `None` once the closing braces have been returned.
-    pub fn next_piece<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<String>, crate::storage::StorageError> {
+    /// The next window of body chunks, or `None` once the closing braces have been returned. The leading `,` is stripped
+    /// from the first chunk of the first row window only.
+    pub fn next_chunks<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<Vec<String>>, crate::storage::StorageError> {
         use rayon::prelude::*;
-        if let Some(head) = self.head.take() { return Ok(Some(head)) }
+        if let Some(head) = self.head.take() { return Ok(Some(vec![head])) }
         if self.finished { return Ok(None) }
         let sol: &IdSolutions = self.sol.borrow();
         let w = sol.width();
         if w == 0 {
             self.finished = true;
-            return Ok(Some(format!("{}]}}}}", vec!["{}"; sol.rows].join(","))));
+            return Ok(Some(vec![format!("{}]}}}}", vec!["{}"; sol.rows].join(","))]));
         }
         if self.next_item >= sol.ids.len() {
             self.finished = true;
-            return Ok(Some("]}}".to_string()));
+            return Ok(Some(vec!["]}}".to_string()]));
         }
         let chunk = w * 4096;
         let window = chunk * rayon::current_num_threads().max(1) * 4;
+        let end = (self.next_item + window).min(sol.ids.len());
         let writer = &self.writer;
-        let format = |from: usize| -> Result<(Vec<String>, usize), crate::storage::StorageError> {
-            let end = (from + window).min(sol.ids.len());
-            let strings = sol.ids[from..end].par_chunks(chunk).map(|c| rows_json(sol, writer, dict, c, w)).collect::<Result<_, _>>()?;
-            Ok((strings, end))
-        };
-        // This window was formatted ahead during the previous call, or (on the first rows call) is formatted now.
-        let (strings, end) = match self.ahead.take() { Some(ready) => ready?, None => format(self.next_item)? };
-        // Joining this window's chunks is serial, so the next window is formatted on the pool meanwhile (#105: the pool
-        // otherwise sat idle through every join). Two windows are alive at once, not one.
-        let first_rows = self.first_rows;
-        let join = || {
-            let mut piece = String::with_capacity(strings.iter().map(String::len).sum());
-            for (i, s) in strings.iter().enumerate() { piece.push_str(if first_rows && i == 0 { s.strip_prefix(',').unwrap_or(s) } else { s }) }
-            piece
-        };
-        let (piece, ahead) = if end < sol.ids.len() { let (p, a) = rayon::join(join, || format(end)); (p, Some(a)) } else { (join(), None) };
-        self.first_rows = false;
-        self.ahead = ahead;
+        let mut strings: Vec<String> = sol.ids[self.next_item..end]
+            .par_chunks(chunk)
+            .map(|c| rows_json(sol, writer, dict, c, w))
+            .collect::<Result<_, _>>()?;
+        if self.first_rows
+            && let Some(first) = strings.iter_mut().find(|s| !s.is_empty())
+        {
+            if first.starts_with(',') {
+                first.remove(0);
+            }
+            self.first_rows = false;
+        }
         self.next_item = end;
-        Ok(Some(piece))
+        Ok(Some(strings))
     }
+
+    /// The next piece of the body, or `None` once the closing braces have been returned.
+    pub fn next_piece<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<String>, crate::storage::StorageError> {
+        let Some(mut chunks) = self.next_chunks(dict)? else { return Ok(None) };
+        if chunks.len() == 1 {
+            return Ok(Some(chunks.pop().unwrap()));
+        }
+        Ok(Some(concat_pieces(&chunks)))
+    }
+}
+
+const PAR_FORMAT_MIN_ROWS: usize = 8_192;
+const PAR_FORMAT_MIN_SUBCHUNK: usize = 2_048;
+
+/// Sub-chunk row count for parallel row formatting within `rows_json`, or `None` when serial is faster.
+fn parallel_subchunk(rows: usize) -> Option<usize> {
+    let threads = rayon::current_num_threads();
+    if rows < PAR_FORMAT_MIN_ROWS || threads < 2 {
+        return None;
+    }
+    Some((rows / (threads * 2)).max(PAR_FORMAT_MIN_SUBCHUNK))
+}
+
+fn concat_pieces(pieces: &[String]) -> String {
+    let mut out = String::with_capacity(pieces.iter().map(String::len).sum());
+    for p in pieces { out.push_str(p); }
+    out
+}
+
+/// Fast path for a 1-column non-decreasing chunk with no `UNBOUND` or scratch IDs.
+/// Strictly ascending chunks decode directly from `chunk` (zero extra `Vec`); chunks with duplicate runs RLE-encode
+/// into unique IDs, decode and format each row fragment once, and repeat it `run_len` times into an exact-sized `out`.
+fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, chunk: &[TermId], has_dups: bool) -> Result<String, crate::storage::StorageError> {
+    if !has_dups {
+        // While `dict.with_terms` delivers callbacks in index order (the sorted dictionary fast path), emit directly
+        // into `out` and never allocate `arena` or `span`. Fall back to `arena` + `span` for any out-of-order suffix
+        // to preserve the `Dictionary::with_terms` contract.
+        let mut out = String::new();
+        let mut expected = 0usize;
+        let mut in_order = true;
+        let mut arena = String::new();
+        let mut span: Vec<(u32, u32)> = Vec::new();
+        dict.with_terms(chunk, &mut |i, t| {
+            if in_order && i == expected {
+                if expected == 0 {
+                    out.reserve(chunk.len() * (3 + name.len() + 64));
+                }
+                out.push_str(",{");
+                out.push_str(name);
+                term_ref_json(t, &mut out);
+                out.push('}');
+                expected += 1;
+            } else {
+                if in_order {
+                    in_order = false;
+                    let remaining = chunk.len() - expected;
+                    arena.reserve(remaining * 64);
+                    span.resize(remaining, (0, 0));
+                }
+                let start = arena.len();
+                term_ref_json(t, &mut arena);
+                span[i - expected] = (start as u32, arena.len() as u32);
+            }
+        })?;
+        if in_order {
+            return Ok(out);
+        }
+        let write_span = |sp: &[(u32, u32)], dst: &mut String| {
+            for &(a, b) in sp {
+                dst.push_str(",{");
+                dst.push_str(name);
+                dst.push_str(&arena[a as usize..b as usize]);
+                dst.push('}');
+            }
+        };
+        if let Some(sub) = parallel_subchunk(span.len()).filter(|&s| s < span.len()) {
+            use rayon::prelude::*;
+            let pieces: Vec<String> = span.par_chunks(sub).map(|sp| {
+                let bytes: usize = sp.iter().map(|&(a, b)| 3 + name.len() + (b - a) as usize).sum();
+                let mut piece = String::with_capacity(bytes);
+                write_span(sp, &mut piece);
+                piece
+            }).collect();
+            if out.is_empty() {
+                return Ok(concat_pieces(&pieces));
+            }
+            out.reserve(pieces.iter().map(String::len).sum());
+            for p in &pieces { out.push_str(p); }
+            return Ok(out);
+        }
+        let extra_bytes: usize = span.iter().map(|&(a, b)| 3 + name.len() + (b - a) as usize).sum();
+        out.reserve(extra_bytes);
+        write_span(&span, &mut out);
+        return Ok(out);
+    }
+    let mut unique: Vec<TermId> = Vec::with_capacity(chunk.len());
+    let mut runs: Vec<usize> = Vec::with_capacity(chunk.len());
+    for &id in chunk {
+        if unique.last() == Some(&id) {
+            *runs.last_mut().unwrap() += 1;
+        } else {
+            unique.push(id);
+            runs.push(1);
+        }
+    }
+    let mut arena = String::with_capacity(unique.len() * (3 + name.len() + 64));
+    let mut span: Vec<(u32, u32)> = vec![(0, 0); unique.len()];
+    dict.with_terms(&unique, &mut |i, t| {
+        let start = arena.len();
+        arena.push_str(",{");
+        arena.push_str(name);
+        term_ref_json(t, &mut arena);
+        arena.push('}');
+        span[i] = (start as u32, arena.len() as u32);
+    })?;
+    let write_rle = |sp: &[(u32, u32)], rn: &[usize], out: &mut String| {
+        for (&(a, b), &n) in sp.iter().zip(rn) {
+            let frag = &arena[a as usize..b as usize];
+            for _ in 0..n {
+                out.push_str(frag);
+            }
+        }
+    };
+    if let Some(sub) = parallel_subchunk(chunk.len()).filter(|&s| s < span.len()) {
+        use rayon::prelude::*;
+        let pieces: Vec<String> = span.par_chunks(sub).zip(runs.par_chunks(sub)).map(|(sp, rn)| {
+            let bytes: usize = sp.iter().zip(rn).map(|(&(a, b), &n)| (b - a) as usize * n).sum();
+            let mut piece = String::with_capacity(bytes);
+            write_rle(sp, rn, &mut piece);
+            piece
+        }).collect();
+        return Ok(concat_pieces(&pieces));
+    }
+    let total_bytes: usize = span.iter().zip(&runs).map(|(&(a, b), &n)| (b - a) as usize * n).sum();
+    let mut out = String::with_capacity(total_bytes);
+    write_rle(&span, &runs, &mut out);
+    Ok(out)
 }
 
 /// The JSON rows of one chunk of ids (each row starts with a comma).
 fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &SolutionsWriter, dict: &D, chunk: &[TermId], w: usize) -> Result<String, crate::storage::StorageError> {
+    let has_scratch = !sol.scratch.is_empty();
+    // Single-column non-decreasing chunks (e.g. a single-variable index scan like LUBM q14, or a star-center
+    // projection like WatDiv C3) need neither sorting nor hash-map lookups.
+    if w == 1 && !has_scratch && chunk.first().is_none_or(|&id| id != UNBOUND) {
+        let mut non_decreasing = true;
+        let mut has_dups = false;
+        for p in chunk.windows(2) {
+            if p[0] > p[1] { non_decreasing = false; break }
+            if p[0] == p[1] { has_dups = true }
+        }
+        if non_decreasing {
+            return rows_json_sorted_1col(&writer.names[0], dict, chunk, has_dups);
+        }
+    }
     // Decode every distinct stored ID of this chunk with one batched dictionary call (one cache access per
     // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
     // order; an error discards the whole chunk.
-    let mut distinct: Vec<TermId> = chunk.iter().copied().filter(|id| *id != UNBOUND && !sol.scratch.contains_key(id)).collect();
+    let mut distinct: Vec<TermId> = chunk.iter().copied().filter(|id| *id != UNBOUND && !(has_scratch && sol.scratch.contains_key(id))).collect();
     distinct.sort_unstable();
     distinct.dedup();
-    // Fragments go into one arena string (no allocation per term); `span[i]` locates term i.
+    // Fragments go into one arena string (no allocation per term); `spans` maps each ID to its slice in O(1).
     let mut arena = String::with_capacity(distinct.len() * 64);
-    let mut span: Vec<(u32, u32)> = vec![(0, 0); distinct.len()];
+    let mut spans: crate::id_hash::IdMap<(u32, u32)> =
+        crate::id_hash::IdMap::with_capacity_and_hasher(distinct.len(), Default::default());
     dict.with_terms(&distinct, &mut |i, t| {
         let start = arena.len();
         term_ref_json(t, &mut arena);
-        span[i] = (start as u32, arena.len() as u32);
+        spans.insert(distinct[i], (start as u32, arena.len() as u32));
     })?;
-    let mut out = String::with_capacity(chunk.len() / w * 96);
-    for row in chunk.chunks_exact(w) {
-        writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), &mut out, |id, out| {
-            match sol.scratch.get(&id) {
-                Some(t) => term_json(t, out),
-                None => { let (a, b) = span[distinct.binary_search(&id).expect("decoded above")]; out.push_str(&arena[a as usize..b as usize]) }
-            }
-        });
+    let avg_term = arena.len().checked_div(distinct.len()).unwrap_or(64);
+    let var_bytes: usize = writer.names.iter().map(String::len).sum();
+    let row_est = 3 + var_bytes + w.saturating_mul(avg_term + 1);
+    let write_rows = |sub_chunk: &[TermId], out: &mut String| {
+        for row in sub_chunk.chunks_exact(w) {
+            writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), out, |id, out| {
+                if has_scratch && let Some(t) = sol.scratch.get(&id) {
+                    term_json(t, out);
+                } else {
+                    let (a, b) = spans[&id];
+                    out.push_str(&arena[a as usize..b as usize]);
+                }
+            });
+        }
+    };
+    let chunk_rows = chunk.len() / w;
+    if let Some(sub_rows) = parallel_subchunk(chunk_rows).filter(|&s| s < chunk_rows) {
+        use rayon::prelude::*;
+        let pieces: Vec<String> = chunk.par_chunks(sub_rows * w).map(|sub_chunk| {
+            let mut piece = String::with_capacity((sub_chunk.len() / w).saturating_mul(row_est));
+            write_rows(sub_chunk, &mut piece);
+            piece
+        }).collect();
+        return Ok(concat_pieces(&pieces));
     }
+    let mut out = String::with_capacity(chunk_rows.saturating_mul(row_est));
+    write_rows(chunk, &mut out);
     Ok(out)
 }
 
@@ -368,32 +536,104 @@ fn tsv_term(t: TermRef<'_>, out: &mut String) {
     }
 }
 
-/// Lexical form for CSV: the IRI, `_:label`, or the literal's lexical value, with no type markers. A triple term is
-/// `<<( s p o )>>` with each part in this form, except that a literal part is wrapped in double quotes with embedded
-/// quotes doubled (as in the draft's example).
-fn csv_term(t: TermRef<'_>, inner: bool, out: &mut String) {
+/// True if an RFC 4180 CSV field containing `s` must be wrapped in double quotes.
+fn csv_needs_quote(s: &str) -> bool {
+    s.as_bytes().iter().any(|&b| matches!(b, b',' | b'"' | b'\n' | b'\r'))
+}
+
+/// Append `s` to `out`, replacing each `"` with `quote_rep` without allocating.
+fn push_escaped_quotes(s: &str, quote_rep: &str, out: &mut String) {
+    let mut rest = s;
+    while let Some(i) = rest.find('"') {
+        out.push_str(&rest[..i]);
+        out.push_str(quote_rep);
+        rest = &rest[i + 1..];
+    }
+    out.push_str(rest);
+}
+
+/// True if formatting `t` as a CSV field produces a comma, quote, or line break requiring RFC 4180 quoting.
+fn csv_term_needs_quote(t: TermRef<'_>, inner: bool) -> bool {
     match t {
-        TermRef::NamedNode(n) => out.push_str(n.as_str()),
-        TermRef::BlankNode(b) => { out.push_str("_:"); out.push_str(b.as_str()); }
-        TermRef::Literal(l) if inner => { out.push('"'); out.push_str(&l.value().replace('"', "\"\"")); out.push('"'); }
-        TermRef::Literal(l) => out.push_str(l.value()),
+        TermRef::NamedNode(n) => csv_needs_quote(n.as_str()),
+        TermRef::BlankNode(b) => csv_needs_quote(b.as_str()),
+        TermRef::Literal(l) => inner || csv_needs_quote(l.value()),
+        #[cfg(feature = "rdf-12")]
+        TermRef::Triple(t) => {
+            let s = match t.subject.as_ref() {
+                triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => TermRef::NamedNode(n),
+                triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => TermRef::BlankNode(b),
+            };
+            csv_term_needs_quote(s, true)
+                || csv_term_needs_quote(TermRef::NamedNode(t.predicate.as_ref()), true)
+                || csv_term_needs_quote(t.object.as_ref(), true)
+        }
+    }
+}
+
+/// Lexical form for CSV written directly into `out`: the IRI, `_:label`, or the literal's lexical value, with no type
+/// markers. A triple term is `<<( s p o )>>` with each part in this form, except that a literal part is wrapped in
+/// double quotes with embedded quotes doubled (as in the draft's example). When `outer_quoted` is true, every emitted
+/// `"` is doubled once more for the enclosing RFC 4180 field quotes.
+fn csv_term_escaped(t: TermRef<'_>, inner: bool, outer_quoted: bool, out: &mut String) {
+    match t {
+        TermRef::NamedNode(n) => {
+            if outer_quoted { push_escaped_quotes(n.as_str(), "\"\"", out); } else { out.push_str(n.as_str()); }
+        }
+        TermRef::BlankNode(b) => {
+            out.push_str("_:");
+            if outer_quoted { push_escaped_quotes(b.as_str(), "\"\"", out); } else { out.push_str(b.as_str()); }
+        }
+        TermRef::Literal(l) if inner => {
+            if outer_quoted {
+                out.push_str("\"\"");
+                push_escaped_quotes(l.value(), "\"\"\"\"", out);
+                out.push_str("\"\"");
+            } else {
+                out.push('"');
+                push_escaped_quotes(l.value(), "\"\"", out);
+                out.push('"');
+            }
+        }
+        TermRef::Literal(l) => {
+            if outer_quoted { push_escaped_quotes(l.value(), "\"\"", out); } else { out.push_str(l.value()); }
+        }
         #[cfg(feature = "rdf-12")]
         TermRef::Triple(t) => {
             out.push_str("<<( ");
             match t.subject.as_ref() {
-                triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => csv_term(TermRef::NamedNode(n), true, out),
-                triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => csv_term(TermRef::BlankNode(b), true, out),
+                triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => csv_term_escaped(TermRef::NamedNode(n), true, outer_quoted, out),
+                triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => csv_term_escaped(TermRef::BlankNode(b), true, outer_quoted, out),
             }
-            out.push(' '); csv_term(TermRef::NamedNode(t.predicate.as_ref()), true, out);
-            out.push(' '); csv_term(t.object.as_ref(), true, out);
+            out.push(' ');
+            csv_term_escaped(TermRef::NamedNode(t.predicate.as_ref()), true, outer_quoted, out);
+            out.push(' ');
+            csv_term_escaped(t.object.as_ref(), true, outer_quoted, out);
             out.push_str(" )>>");
         }
     }
 }
 
+/// Write a term as an RFC 4180 CSV field directly into `out` without allocating.
+fn csv_term_field(t: TermRef<'_>, out: &mut String) {
+    if csv_term_needs_quote(t, false) {
+        out.push('"');
+        csv_term_escaped(t, false, true, out);
+        out.push('"');
+    } else {
+        csv_term_escaped(t, false, false, out);
+    }
+}
+
 /// RFC 4180 field: quoted, with quotes doubled, when it holds a comma, a quote or a line break.
 fn csv_field(s: &str, out: &mut String) {
-    if s.contains([',', '"', '\n', '\r']) { out.push('"'); out.push_str(&s.replace('"', "\"\"")); out.push('"'); } else { out.push_str(s); }
+    if csv_needs_quote(s) {
+        out.push('"');
+        push_escaped_quotes(s, "\"\"", out);
+        out.push('"');
+    } else {
+        out.push_str(s);
+    }
 }
 
 /// SPARQL Results TSV for a solutions result: a header of `?var` names, then one tab-separated row per solution; an unbound
@@ -423,7 +663,7 @@ pub fn serialize_csv(r: &QueryResult) -> Option<(&'static str, String)> {
     for row in rows {
         for (i, cell) in row.iter().enumerate() {
             if i > 0 { out.push(',') }
-            if let Some(t) = cell { let mut f = String::new(); csv_term(t.as_ref(), false, &mut f); csv_field(&f, &mut out) }
+            if let Some(t) = cell { csv_term_field(t.as_ref(), &mut out) }
         }
         out.push_str("\r\n");
     }
@@ -504,6 +744,334 @@ mod tests {
     fn boolean_and_graph_results_have_no_csv_or_tsv_form() {
         assert!(serialize_tsv(&QueryResult::Boolean(true)).is_none());
         assert!(serialize_csv(&QueryResult::Boolean(true)).is_none());
+    }
+
+    #[test]
+    fn serialize_ids_matches_decoded_serialize() {
+        use std::collections::HashMap;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        struct MapDict {
+            terms: HashMap<TermId, Term>,
+            decoded: AtomicUsize,
+        }
+        impl Dictionary for MapDict {
+            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
+            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
+                self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
+            }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                f(self.resolve(id)?.as_ref());
+                Ok(())
+            }
+            // Deliver callbacks in reverse order to ensure `rows_json` does not rely on callback order.
+            fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
+                for (i, &id) in ids.iter().enumerate().rev() {
+                    f(i, self.resolve(id)?.as_ref());
+                }
+                Ok(())
+            }
+        }
+        let dict = MapDict {
+            terms: HashMap::from([
+                (TermId(1), iri("http://example/s1")),
+                (TermId(2), iri("http://example/s2")),
+                (TermId(3), lit("hello \"world\"\n")),
+                (TermId(4), Literal::new_typed_literal("42", NamedNode::new_unchecked("http://www.w3.org/2001/XMLSchema#integer")).into()),
+            ]),
+            decoded: AtomicUsize::new(0),
+        };
+        let scratch_id = TermId(0xe << 60 | 1);
+        let scratch = HashMap::from([(scratch_id, lit("computed"))]);
+        // 1. Single-column strictly sorted (takes the sorted fast path without RLE).
+        let sorted_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(1), TermId(2), TermId(3), TermId(4)],
+            scratch: HashMap::new(),
+            rows: 4,
+        };
+        assert_eq!(serialize_ids(&sorted_1col, &dict).unwrap(), serialize(&sorted_1col.decode(&dict)).1);
+        // 1b. Single-column non-decreasing with duplicate runs (takes the RLE fast path).
+        let rle_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(1), TermId(1), TermId(1), TermId(2), TermId(3), TermId(3), TermId(4), TermId(4), TermId(4), TermId(4)],
+            scratch: HashMap::new(),
+            rows: 10,
+        };
+        dict.decoded.store(0, Ordering::Relaxed);
+        assert_eq!(serialize_ids(&rle_1col, &dict).unwrap(), serialize(&rle_1col.decode(&dict)).1);
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), 4, "RLE fast path decodes each unique ID once");
+        // 1c. Single-column all-identical run (RLE edge case: 1 unique ID).
+        let all_same_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(3); 7],
+            scratch: HashMap::new(),
+            rows: 7,
+        };
+        dict.decoded.store(0, Ordering::Relaxed);
+        assert_eq!(serialize_ids(&all_same_1col, &dict).unwrap(), serialize(&all_same_1col.decode(&dict)).1);
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), 1, "all-identical RLE decodes 1 unique ID");
+        // 1d. Single-column non-decreasing starting with UNBOUND (must fall back to general path).
+        let unbound_sorted_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![UNBOUND, UNBOUND, TermId(1), TermId(1)],
+            scratch: HashMap::new(),
+            rows: 4,
+        };
+        assert_eq!(serialize_ids(&unbound_sorted_1col, &dict).unwrap(), serialize(&unbound_sorted_1col.decode(&dict)).1);
+        // 2. Single-column with duplicates, UNBOUND, and scratch (takes the general path).
+        let mixed_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(2), UNBOUND, TermId(2), scratch_id, TermId(1)],
+            scratch: scratch.clone(),
+            rows: 5,
+        };
+        assert_eq!(serialize_ids(&mixed_1col, &dict).unwrap(), serialize(&mixed_1col.decode(&dict)).1);
+        // 3. Multi-column with repeated IDs, UNBOUND, and scratch.
+        let multi_col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x"), Variable::new_unchecked("y"), Variable::new_unchecked("z")],
+            ids: vec![
+                TermId(1), TermId(3), UNBOUND,
+                TermId(2), TermId(3), scratch_id,
+                TermId(1), TermId(4), TermId(2),
+            ],
+            scratch,
+            rows: 3,
+        };
+        assert_eq!(serialize_ids(&multi_col, &dict).unwrap(), serialize(&multi_col.decode(&dict)).1);
+    }
+
+    #[test]
+    fn rows_json_parallel_matches_serial_serialize() {
+        use std::collections::HashMap;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        struct MapDict {
+            terms: HashMap<TermId, Term>,
+            decoded: AtomicUsize,
+        }
+        impl Dictionary for MapDict {
+            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
+            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
+                self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
+            }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                f(self.resolve(id)?.as_ref());
+                Ok(())
+            }
+            fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
+                for (i, &id) in ids.iter().enumerate().rev() {
+                    f(i, self.resolve(id)?.as_ref());
+                }
+                Ok(())
+            }
+        }
+        fn wrap_chunk(vars: &[Variable], rows_body: &str) -> String {
+            let mut out = String::new();
+            let _ = SolutionsWriter::start(vars, false, &mut out);
+            out.push_str(rows_body.strip_prefix(',').unwrap_or(rows_body));
+            out.push_str("]}}");
+            out
+        }
+
+        const N: usize = 10_000;
+        let xsd_int = NamedNode::new_unchecked("http://www.w3.org/2001/XMLSchema#integer");
+        let mut terms = HashMap::with_capacity(N);
+        for i in 0..N {
+            let id = TermId(i as u64 + 1);
+            let t = match i % 5 {
+                0 => iri(&format!("http://www.Department0.University0.edu/UndergraduateStudent{i}")),
+                1 => Literal::new_typed_literal(i.to_string(), xsd_int.as_ref()).into(),
+                2 => lit(&format!("val \"quoted\" \\ line\n{i}")),
+                3 => Literal::new_language_tagged_literal_unchecked(format!("label-{i}"), "en").into(),
+                _ => BlankNode::new_unchecked(format!("b{i}")).into(),
+            };
+            terms.insert(id, t);
+        }
+        let dict = MapDict { terms, decoded: AtomicUsize::new(0) };
+
+        // 1. 1-column strictly ascending (LUBM Q14 pattern).
+        let vars_1 = vec![Variable::new_unchecked("x")];
+        let sorted_ids: Vec<TermId> = (1..=N as u64).map(TermId).collect();
+        let sol_sorted = IdSolutions { vars: vars_1.clone(), ids: sorted_ids, scratch: HashMap::new(), rows: N };
+        let mut head = String::new();
+        let w1 = SolutionsWriter::start(&vars_1, false, &mut head);
+        let body = rows_json(&sol_sorted, &w1, &dict, &sol_sorted.ids, 1).unwrap();
+        assert_eq!(wrap_chunk(&vars_1, &body), serialize(&sol_sorted.decode(&dict)).1);
+
+        // 2. 1-column non-decreasing RLE (WatDiv C3 pattern: >= 2048 unique IDs across >= 10_000 rows).
+        let mut rle_ids = Vec::with_capacity(N);
+        for i in 1..=3_500u64 {
+            let run = if i <= 3_000 { 3 } else { 2 };
+            rle_ids.extend(std::iter::repeat_n(TermId(i), run));
+        }
+        let rle_rows = rle_ids.len();
+        assert!(rle_rows >= N);
+        let sol_rle = IdSolutions { vars: vars_1.clone(), ids: rle_ids, scratch: HashMap::new(), rows: rle_rows };
+        dict.decoded.store(0, Ordering::Relaxed);
+        let body = rows_json(&sol_rle, &w1, &dict, &sol_rle.ids, 1).unwrap();
+        assert_eq!(wrap_chunk(&vars_1, &body), serialize(&sol_rle.decode(&dict)).1);
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), 3_500);
+
+        // 3. 3-column mixed with repeated IDs, UNBOUND, and scratch (LUBM Q9 pattern).
+        let scratch_id = TermId(0xe << 60 | 7);
+        let scratch = HashMap::from([(scratch_id, lit("computed \"value\""))]);
+        let vars_3 = vec![Variable::new_unchecked("s"), Variable::new_unchecked("p"), Variable::new_unchecked("o")];
+        let mut multi_ids = Vec::with_capacity(N * 3);
+        for i in 0..N as u64 {
+            let s = TermId((i * 7) % N as u64 + 1);
+            let p = if i % 11 == 0 { UNBOUND } else { TermId((i * 3) % 500 + 1) };
+            let o = if i % 13 == 0 { scratch_id } else { TermId((N as u64 - i).max(1)) };
+            multi_ids.extend([s, p, o]);
+        }
+        let sol_multi = IdSolutions { vars: vars_3.clone(), ids: multi_ids, scratch, rows: N };
+        let mut head3 = String::new();
+        let w3 = SolutionsWriter::start(&vars_3, false, &mut head3);
+        let body = rows_json(&sol_multi, &w3, &dict, &sol_multi.ids, 3).unwrap();
+        assert_eq!(wrap_chunk(&vars_3, &body), serialize(&sol_multi.decode(&dict)).1);
+    }
+
+    #[test]
+    fn next_chunks_matches_next_piece_and_ordered_matches_out_of_order() {
+        use std::collections::HashMap;
+        #[derive(Clone, Copy)]
+        enum OrderMode { InOrder, PartialOutOfOrder, Reverse }
+        struct OrderedDict {
+            terms: HashMap<TermId, Term>,
+            mode: OrderMode,
+        }
+        impl Dictionary for OrderedDict {
+            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
+            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
+                self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
+            }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                f(self.resolve(id)?.as_ref());
+                Ok(())
+            }
+            fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                match self.mode {
+                    OrderMode::InOrder => {
+                        for (i, &id) in ids.iter().enumerate() { f(i, self.resolve(id)?.as_ref()); }
+                    }
+                    OrderMode::PartialOutOfOrder => {
+                        let split = ids.len() / 2;
+                        for (i, &id) in ids[..split].iter().enumerate() { f(i, self.resolve(id)?.as_ref()); }
+                        for (i, &id) in ids[split..].iter().enumerate().rev() { f(split + i, self.resolve(id)?.as_ref()); }
+                    }
+                    OrderMode::Reverse => {
+                        for (i, &id) in ids.iter().enumerate().rev() { f(i, self.resolve(id)?.as_ref()); }
+                    }
+                }
+                Ok(())
+            }
+        }
+        const N: usize = 9_000;
+        let mut terms = HashMap::with_capacity(N);
+        for i in 1..=N as u64 {
+            let t = if i % 3 == 0 { lit(&format!("v\"{i}\"\n")) } else { iri(&format!("http://example/r{i}")) };
+            terms.insert(TermId(i), t);
+        }
+        let ids: Vec<TermId> = (1..=N as u64).map(TermId).collect();
+        let sol = IdSolutions { vars: vec![Variable::new_unchecked("x")], ids, scratch: HashMap::new(), rows: N };
+        let expected_decoded = serialize(&IdSolutions {
+            vars: sol.vars.clone(),
+            ids: sol.ids.clone(),
+            scratch: HashMap::new(),
+            rows: sol.rows,
+        }.decode(&OrderedDict { terms: terms.clone(), mode: OrderMode::InOrder })).1;
+
+        for mode in [OrderMode::InOrder, OrderMode::PartialOutOfOrder, OrderMode::Reverse] {
+            let dict = OrderedDict { terms: terms.clone(), mode };
+            let mut s_chunks = IdsJsonStream::new(&sol, false);
+            let mut from_chunks = String::new();
+            let mut chunk_count = 0usize;
+            while let Some(chunks) = s_chunks.next_chunks(&dict).unwrap() {
+                for c in chunks {
+                    from_chunks.push_str(&c);
+                    chunk_count += 1;
+                }
+            }
+            let mut s_piece = IdsJsonStream::new(&sol, false);
+            let mut from_piece = String::new();
+            while let Some(piece) = s_piece.next_piece(&dict).unwrap() {
+                from_piece.push_str(&piece);
+            }
+            assert_eq!(from_chunks, from_piece, "next_chunks vs next_piece mismatch");
+            assert_eq!(from_chunks, expected_decoded, "decoded parity mismatch");
+            assert!(chunk_count >= 5, "expected multiple row chunks plus head and trailer, got {chunk_count}");
+        }
+        // Empty solution and zero-width solution parity.
+        for empty in [
+            IdSolutions { vars: vec![Variable::new_unchecked("x")], ids: vec![], scratch: HashMap::new(), rows: 0 },
+            IdSolutions { vars: vec![], ids: vec![], scratch: HashMap::new(), rows: 3 },
+        ] {
+            let dict = OrderedDict { terms: terms.clone(), mode: OrderMode::InOrder };
+            let mut sc = IdsJsonStream::new(&empty, false);
+            let mut gc = String::new();
+            while let Some(cs) = sc.next_chunks(&dict).unwrap() { for c in cs { gc.push_str(&c); } }
+            let mut sp = IdsJsonStream::new(&empty, false);
+            let mut gp = String::new();
+            while let Some(p) = sp.next_piece(&dict).unwrap() { gp.push_str(&p); }
+            assert_eq!(gc, gp);
+        }
+    }
+
+    #[test]
+    fn csv_escaping_matches_reference() {
+        fn ref_csv_term(t: TermRef<'_>, inner: bool, out: &mut String) {
+            match t {
+                TermRef::NamedNode(n) => out.push_str(n.as_str()),
+                TermRef::BlankNode(b) => { out.push_str("_:"); out.push_str(b.as_str()); }
+                TermRef::Literal(l) if inner => { out.push('"'); out.push_str(&l.value().replace('"', "\"\"")); out.push('"'); }
+                TermRef::Literal(l) => out.push_str(l.value()),
+                #[cfg(feature = "rdf-12")]
+                TermRef::Triple(t) => {
+                    out.push_str("<<( ");
+                    match t.subject.as_ref() {
+                        triplelight_rdf::NamedOrBlankNodeRef::NamedNode(n) => ref_csv_term(TermRef::NamedNode(n), true, out),
+                        triplelight_rdf::NamedOrBlankNodeRef::BlankNode(b) => ref_csv_term(TermRef::BlankNode(b), true, out),
+                    }
+                    out.push(' ');
+                    ref_csv_term(TermRef::NamedNode(t.predicate.as_ref()), true, out);
+                    out.push(' ');
+                    ref_csv_term(t.object.as_ref(), true, out);
+                    out.push_str(" )>>");
+                }
+            }
+        }
+        fn ref_csv_field(s: &str, out: &mut String) {
+            if s.contains([',', '"', '\n', '\r']) {
+                out.push('"');
+                out.push_str(&s.replace('"', "\"\""));
+                out.push('"');
+            } else {
+                out.push_str(s);
+            }
+        }
+        let rows = vec![
+            vec![Some(lit("plain")), Some(lit("a,b")), Some(lit("a\"b"))],
+            vec![Some(lit("a\nb")), Some(lit("a\rb")), Some(lit("\"\"quoted, \r\n\"\""))],
+            vec![Some(iri("http://example/a")), Some(BlankNode::new_unchecked("b0").into()), None],
+        ];
+        let vars = vec!["a", "b,c", "d\"e"];
+        let r = result(&vars, rows.clone());
+        let (_, got) = serialize_csv(&r).unwrap();
+        let mut expected = String::new();
+        for (i, v) in vars.iter().enumerate() { if i > 0 { expected.push(',') } ref_csv_field(v, &mut expected); }
+        expected.push_str("\r\n");
+        for row in &rows {
+            for (i, cell) in row.iter().enumerate() {
+                if i > 0 { expected.push(',') }
+                if let Some(t) = cell {
+                    let mut f = String::new();
+                    ref_csv_term(t.as_ref(), false, &mut f);
+                    ref_csv_field(&f, &mut expected);
+                }
+            }
+            expected.push_str("\r\n");
+        }
+        assert_eq!(got, expected);
     }
 
     #[cfg(feature = "rdf-12")]

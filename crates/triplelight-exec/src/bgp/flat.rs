@@ -34,6 +34,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let table_ranges = table_ranges.unwrap_or_else(|| self.table_intervals(&star.columns, filters));
         let mut numeric_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
         let mut out = Vec::new();
+        let mut flat = Vec::new();
         let started = trace.as_ref().map(|_| Instant::now());
         let mut scanned = 0u64;
         let mut emitted = 0u64;
@@ -47,7 +48,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     (out.len().saturating_add(batch.len().saturating_mul(width)) as u64)
                         .saturating_mul(8),
                 );
-                let mut flat = Vec::with_capacity(batch.len().saturating_mul(width));
+                flat.clear();
+                flat.reserve(batch.len().saturating_mul(width));
                 for row in 0..batch.len() {
                     let base = flat.len();
                     flat.resize(base + width, UNBOUND);
@@ -67,7 +69,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     &mut vec![false; filters.len()],
                     &mut numeric_memo,
                 );
-                out.extend(flat);
+                out.extend_from_slice(&flat);
             }
             let counters = scan.counters();
             scanned += counters.subjects_scanned;
@@ -342,5 +344,409 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             tr.finish(strategy, out.len() / w)
         }
         out
+    }
+
+    /// Zero-explosion flat fast path for `SELECT` over `[Slice] -> [Distinct|Reduced] -> Project -> (Bgp | Filter(Bgp))`
+    /// on the default graph: evaluates the BGP directly into a flat `Vec<TermId>` and projects into `IdSolutions`
+    /// without materializing `Vec<Row>`.
+    pub(crate) fn try_flat_select(&self, pattern: &GraphPattern, vars: &[Variable]) -> Option<IdSolutions> {
+        if self.data.get().is_some() || self.vars.is_empty() { return None }
+        let (slice_node, slice_bounds, after_slice) = match pattern {
+            GraphPattern::Slice { inner, start, length } => (Some(pattern), Some((*start, *length)), inner.as_ref()),
+            _ => (None, None, pattern),
+        };
+        let (distinct_node, after_distinct) = match after_slice {
+            GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => (Some(after_slice), inner.as_ref()),
+            _ => (None, after_slice),
+        };
+        let GraphPattern::Project { inner: proj_inner, .. } = after_distinct else { return None };
+        let (filter_node, bgp_node, patterns, filter_expr) = match proj_inner.as_ref() {
+            GraphPattern::Bgp { patterns } => (None, proj_inner.as_ref(), patterns.as_slice(), None),
+            GraphPattern::Filter { expr, inner } => match inner.as_ref() {
+                GraphPattern::Bgp { patterns } => (Some(proj_inner.as_ref()), inner.as_ref(), patterns.as_slice(), Some(expr)),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        if !triple_term_free(patterns) { return None }
+        // Keep `eval_slice`'s early-stopping `first_matches` scan for an unordered LIMIT over a single-pattern BGP.
+        if slice_bounds.is_some_and(|(_, l)| l.is_some())
+            && distinct_node.is_none()
+            && filter_expr.is_none()
+            && patterns.len() == 1
+        {
+            return None;
+        }
+        let early = match filter_expr {
+            None => Vec::new(),
+            Some(expr) => {
+                // `eval_filter` rewrites `?a = ?b` over non-literals into a join; leave those to it.
+                if conjuncts(expr).iter().any(|c| self.unifiable_equality(c, patterns).is_some()) {
+                    return None;
+                }
+                let (early, late) = self.pushed_filters(expr, bgp_node);
+                if early.is_empty() || !late.is_empty() {
+                    return None;
+                }
+                early
+            }
+        };
+
+        self.check();
+        let slice_op = slice_node.map(|n| plan_trace::operator(n, 1));
+        let distinct_op = distinct_node.map(|n| plan_trace::operator(n, 1));
+        let project_op = plan_trace::operator(after_distinct, 1);
+        let filter_op = filter_node.map(|n| plan_trace::operator(n, 1));
+        let bgp_op = plan_trace::operator(bgp_node, 1);
+
+        let w = self.vars.len();
+        let idx: Vec<usize> = vars.iter().map(|v| self.var(v)).collect();
+        let (start, length) = slice_bounds.unwrap_or((0, None));
+
+        // Single-variable star projection (e.g. WatDiv C3): intersect center candidates and multiply leaf
+        // range counts without materializing any leaf columns.
+        if early.is_empty() && idx.len() == 1 && patterns.len() >= 2 && !self.force_wide_tables {
+            let proj_slot = idx[0];
+            let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
+            if pats.iter().all(pattern::no_repeated_var)
+                && pats.iter().all(|p| matches!(p[1], Slot::Const(_)))
+                && pattern::star_center(&pats) == Some(proj_slot)
+            {
+                let missing = pats.iter().flatten().any(|s| matches!(s, Slot::Const(None)));
+                let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
+                let all_ids = if missing {
+                    Vec::new()
+                } else {
+                    let join = Bgp {
+                        snap: self.snap,
+                        w,
+                        ranges: None,
+                        sorted_probe: self.sorted_probe,
+                        interrupt: self.interrupt,
+                        budget: self.budget,
+                    };
+                    phase::bgp(|| join.project_star_center(&pats, proj_slot, distinct_node.is_some()))
+                };
+                if let Some(tr) = tr {
+                    tr.finish(if missing { "empty" } else { "project-star-center" }, all_ids.len());
+                }
+                let total_rows = all_ids.len();
+                bgp_op.finish(total_rows);
+                if let Some(op) = filter_op { op.finish(total_rows); }
+                project_op.finish(total_rows);
+                if let Some(op) = distinct_op { op.finish(total_rows); }
+                let start_row = start.min(total_rows);
+                let end_row = length.map_or(total_rows, |l| start_row.saturating_add(l).min(total_rows));
+                let out_rows = end_row - start_row;
+                let ids = if start_row == 0 && end_row == total_rows {
+                    all_ids
+                } else {
+                    all_ids[start_row..end_row].to_vec()
+                };
+                if let Some(op) = slice_op { op.finish(out_rows); }
+                return Some(IdSolutions { vars: vars.to_vec(), ids, scratch: HashMap::new(), rows: out_rows });
+            }
+        }
+
+        let flat = self.eval_bgp_filtered_flat(patterns, vec![self.empty_row()], &early);
+        let bgp_rows = flat.len() / w;
+        bgp_op.finish(bgp_rows);
+        if let Some(op) = filter_op { op.finish(bgp_rows); }
+        project_op.finish(bgp_rows);
+        self.fits((flat.len() as u64).saturating_mul(8));
+
+        let proj_w = idx.len();
+        let mut ids;
+        let out_rows;
+
+        if distinct_node.is_none() {
+            let start_row = start.min(bgp_rows);
+            let end_row = length.map_or(bgp_rows, |l| start_row.saturating_add(l).min(bgp_rows));
+            out_rows = end_row - start_row;
+            self.fits((flat.len().saturating_add(out_rows.saturating_mul(proj_w)) as u64).saturating_mul(8));
+            ids = Vec::with_capacity(out_rows * proj_w);
+            if proj_w == 1 {
+                let c0 = idx[0];
+                for (n, row) in flat[start_row * w..end_row * w].chunks_exact(w).enumerate() {
+                    if n & 4095 == 0 { self.check(); }
+                    ids.push(row[c0]);
+                }
+            } else if proj_w > 1 {
+                for (n, row) in flat[start_row * w..end_row * w].chunks_exact(w).enumerate() {
+                    if n & 4095 == 0 { self.check(); }
+                    for &c in &idx { ids.push(row[c]); }
+                }
+            }
+        } else {
+            let stop_at = if plan_trace::enabled() {
+                usize::MAX
+            } else {
+                length.map_or(usize::MAX, |l| start.saturating_add(l))
+            };
+            ids = Vec::new();
+            let mut distinct_seen = 0usize;
+            let mut emitted = 0usize;
+            match idx.as_slice() {
+                [] => {
+                    if bgp_rows > 0 {
+                        distinct_seen = 1;
+                        if start == 0 && length != Some(0) { emitted = 1; }
+                    }
+                }
+                &[c0] => {
+                    let mut seen: id_hash::FastSet<TermId> = id_hash::FastSet::default();
+                    for (n, row) in flat.chunks_exact(w).enumerate() {
+                        if n & 4095 == 0 { self.check(); }
+                        let v0 = row[c0];
+                        if seen.insert(v0) {
+                            if distinct_seen >= start && length.is_none_or(|l| emitted < l) {
+                                ids.push(v0);
+                                emitted += 1;
+                            }
+                            distinct_seen += 1;
+                            if distinct_seen >= stop_at { break; }
+                        }
+                    }
+                }
+                &[c0, c1] => {
+                    let mut seen: id_hash::FastSet<[TermId; 2]> = id_hash::FastSet::default();
+                    for (n, row) in flat.chunks_exact(w).enumerate() {
+                        if n & 4095 == 0 { self.check(); }
+                        let k = [row[c0], row[c1]];
+                        if seen.insert(k) {
+                            if distinct_seen >= start && length.is_none_or(|l| emitted < l) {
+                                ids.extend_from_slice(&k);
+                                emitted += 1;
+                            }
+                            distinct_seen += 1;
+                            if distinct_seen >= stop_at { break; }
+                        }
+                    }
+                }
+                cols => {
+                    let mut seen: id_hash::FastSet<Vec<TermId>> = id_hash::FastSet::default();
+                    let mut key = vec![UNBOUND; cols.len()];
+                    for (n, row) in flat.chunks_exact(w).enumerate() {
+                        if n & 4095 == 0 { self.check(); }
+                        for (dst, &c) in key.iter_mut().zip(cols) { *dst = row[c]; }
+                        if !seen.contains(&key) {
+                            seen.insert(key.clone());
+                            if distinct_seen >= start && length.is_none_or(|l| emitted < l) {
+                                ids.extend_from_slice(&key);
+                                emitted += 1;
+                            }
+                            distinct_seen += 1;
+                            if distinct_seen >= stop_at { break; }
+                        }
+                    }
+                }
+            }
+            if let Some(op) = distinct_op { op.finish(distinct_seen); }
+            out_rows = emitted;
+        }
+        if let Some(op) = slice_op { op.finish(out_rows); }
+        let scratch = self.collect_scratch(&ids);
+        Some(IdSolutions { vars: vars.to_vec(), ids, scratch, rows: out_rows })
+    }
+}
+
+#[cfg(test)]
+mod flat_select_tests {
+    use super::*;
+    use crate::model::TripleBatch;
+    use crate::storage::{Dictionary, StorageError};
+    use triplelight_rdf::{Literal, NamedNode, TermRef};
+
+    struct MemSnap {
+        terms: Vec<Term>,
+        ids: HashMap<Term, TermId>,
+        by_perm: Vec<(Perm, Vec<[TermId; 3]>)>,
+    }
+
+    impl MemSnap {
+        fn new(triples: &[(Term, Term, Term)]) -> Self {
+            let mut terms = Vec::new();
+            let mut ids = HashMap::new();
+            let mut intern = |t: &Term| -> TermId {
+                if let Some(&id) = ids.get(t) { return id; }
+                let idx = terms.len() as u64 + 1;
+                let tag = match t {
+                    Term::NamedNode(_) => 1u64 << 60,
+                    Term::BlankNode(_) => 2u64 << 60,
+                    Term::Literal(_) => 3u64 << 60,
+                    #[cfg(feature = "rdf-12")]
+                    Term::Triple(_) => 4u64 << 60,
+                };
+                let id = TermId(tag | idx);
+                terms.push(t.clone());
+                ids.insert(t.clone(), id);
+                id
+            };
+            let encoded: Vec<[TermId; 3]> = triples.iter().map(|(s, p, o)| [intern(s), intern(p), intern(o)]).collect();
+            let by_perm = [Perm::Spo, Perm::Pos, Perm::Osp, Perm::Sop, Perm::Pso, Perm::Ops].into_iter().map(|perm| {
+                let o = perm.order();
+                let mut rows: Vec<[TermId; 3]> = encoded.iter().map(|x| o.map(|i| x[i])).collect();
+                rows.sort();
+                rows.dedup();
+                (perm, rows)
+            }).collect();
+            Self { terms, ids, by_perm }
+        }
+
+        fn matching(&self, perm: Perm, prefix: &[TermId]) -> Vec<[TermId; 3]> {
+            let rows = &self.by_perm.iter().find(|(p, _)| *p == perm).unwrap().1;
+            let k = prefix.len();
+            let lo = rows.partition_point(|r| &r[..k] < prefix);
+            let hi = rows.partition_point(|r| &r[..k] <= prefix);
+            rows[lo..hi].to_vec()
+        }
+    }
+
+    impl Dictionary for MemSnap {
+        fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
+            Ok(self.ids.get(term).copied())
+        }
+        fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
+            let idx = (id.0 & !(0xf << 60)) as usize;
+            self.terms.get(idx - 1).cloned().ok_or_else(|| StorageError::other("unknown id"))
+        }
+        fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
+            let t = self.resolve(id)?;
+            f(t.as_ref());
+            Ok(())
+        }
+    }
+
+    impl Snapshot for MemSnap {
+        fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
+            let mut b = TripleBatch::default();
+            for r in self.matching(perm, prefix) {
+                for (i, id) in r.into_iter().enumerate() { b.cols[i].push(id); }
+            }
+            Box::new(std::iter::once(Ok(b)))
+        }
+        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+            Ok(self.matching(perm, prefix).len() as u64)
+        }
+        fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
+            Ok(self.matching(perm, prefix).into_iter().map(|r| r[prefix.len()]).find(|id| *id >= target))
+        }
+    }
+
+    fn iri(s: &str) -> Term { Term::NamedNode(NamedNode::new_unchecked(s)) }
+    fn int(n: i64) -> Term { Term::Literal(Literal::from(n)) }
+
+    fn fixture_snap() -> MemSnap {
+        let mut triples = Vec::new();
+        for p in 0..8 {
+            let prod = iri(&format!("urn:p{p}"));
+            let cat = iri(&format!("urn:c{}", p % 3));
+            triples.push((prod.clone(), iri("urn:cat"), cat));
+            triples.push((prod.clone(), iri("urn:score"), int(p as i64 * 10)));
+            // Multiple offers per product to create duplicate projections and repeated EXISTS keys.
+            for o in 0..12 {
+                let offer = iri(&format!("urn:o{p}_{o}"));
+                triples.push((offer.clone(), iri("urn:product"), prod.clone()));
+                triples.push((offer, iri("urn:price"), int((p * 10 + o) as i64)));
+            }
+            if p % 2 == 0 {
+                triples.push((prod.clone(), iri("urn:feat"), iri(&format!("urn:f{}", p % 4))));
+                triples.push((prod.clone(), iri("urn:tag"), iri("urn:hot")));
+            }
+            if p % 3 == 0 {
+                triples.push((prod, iri("urn:opt"), iri(&format!("urn:f{}", p % 4))));
+            }
+        }
+        MemSnap::new(&triples)
+    }
+
+    fn assert_flat_select_matches_general(snap: &MemSnap, sparql: &str, expect_flat: bool) {
+        let q = crate::sparql::parse_query(sparql, None).unwrap();
+        let Query::Select { pattern, .. } = &q else { panic!("expected SELECT") };
+        let opts = Options { raw_ids: true, ..Options::default() };
+        let views = Views::new(None, snap as &dyn Snapshot, None, None, &[]).unwrap();
+        let mut ctx = Ctx::for_query(snap, None, &views, Vec::new(), &q, &opts, udf::QueryExtensions::default(), path::CsrLimits::default());
+        fn projected(p: &GraphPattern) -> Option<&Vec<Variable>> {
+            match p {
+                GraphPattern::Project { variables, .. } => Some(variables),
+                GraphPattern::Slice { inner, .. } | GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => projected(inner),
+                _ => None,
+            }
+        }
+        let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
+        ctx.register_all(pattern);
+
+        let flat = ctx.try_flat_select(pattern, &vars);
+        assert_eq!(flat.is_some(), expect_flat, "unexpected flat fast-path eligibility for: {sparql}");
+        if let Some(flat_sol) = flat {
+            let rows = ctx.eval(pattern, vec![ctx.empty_row()]);
+            let idx: Vec<usize> = vars.iter().map(|v| ctx.var(v)).collect();
+            let mut ids = Vec::with_capacity(rows.len() * idx.len());
+            for r in &rows { for &i in &idx { ids.push(r[i]); } }
+            assert_eq!(flat_sol.vars, vars, "vars mismatch for: {sparql}");
+            assert_eq!(flat_sol.rows, rows.len(), "row count mismatch for: {sparql}");
+            assert_eq!(flat_sol.ids, ids, "ids mismatch for: {sparql}");
+        }
+    }
+
+    #[test]
+    fn flat_select_matches_general_path_across_shapes() {
+        let snap = fixture_snap();
+        let flat_queries = [
+            "SELECT ?p WHERE { ?p <urn:cat> ?c }",
+            "SELECT ?p ?c WHERE { ?p <urn:cat> ?c . ?p <urn:score> ?s }",
+            "SELECT ?p ?c ?s WHERE { ?p <urn:cat> ?c . ?p <urn:score> ?s }",
+            "SELECT ?p ?missing WHERE { ?p <urn:cat> ?c }",
+            "SELECT ?x WHERE {}",
+            "SELECT ?p ?s WHERE { ?p <urn:cat> ?c . ?p <urn:score> ?s FILTER(?s > 20 && ?s < 60) }",
+            "SELECT DISTINCT ?c WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c }",
+            "SELECT REDUCED ?c ?p WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c }",
+            "SELECT DISTINCT ?c ?p ?s WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c . ?p <urn:score> ?s }",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c } OFFSET 5 LIMIT 17",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c } LIMIT 0",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c } OFFSET 500 LIMIT 10",
+            "SELECT DISTINCT ?p WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c } OFFSET 2 LIMIT 4",
+            "SELECT DISTINCT ?c ?s WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c . ?p <urn:score> ?s FILTER(?s >= 20) } OFFSET 1 LIMIT 3",
+        ];
+        for q in flat_queries {
+            assert_flat_select_matches_general(&snap, q, true);
+        }
+        assert_flat_select_matches_general(&snap, "SELECT ?p WHERE { ?p <urn:score> ?s } ORDER BY ?s", false);
+        assert_flat_select_matches_general(&snap, "SELECT ?p WHERE { ?p <urn:cat> ?c } LIMIT 3", false);
+    }
+
+    #[test]
+    fn exists_batch_matches_row_by_row_for_repeated_keys_and_unbounds() {
+        let snap = fixture_snap();
+        let queries = [
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p FILTER EXISTS { ?p <urn:tag> <urn:hot> } }",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p FILTER NOT EXISTS { ?p <urn:tag> <urn:hot> } }",
+            "SELECT ?o ?p ?f WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c . ?p <urn:feat> ?f FILTER EXISTS { ?p <urn:feat> ?f . ?p <urn:tag> <urn:hot> } }",
+            "SELECT ?o ?p ?f WHERE { ?o <urn:product> ?p . ?p <urn:cat> ?c . ?p <urn:feat> ?f FILTER NOT EXISTS { ?p <urn:opt> ?f } }",
+            "SELECT ?o ?p ?f WHERE { ?o <urn:product> ?p OPTIONAL { ?p <urn:opt> ?f } FILTER EXISTS { ?p <urn:feat> ?f } }",
+            "SELECT ?o ?p ?f WHERE { ?o <urn:product> ?p OPTIONAL { ?p <urn:opt> ?f } FILTER NOT EXISTS { ?p <urn:feat> ?f } }",
+            "SELECT ?p ?c WHERE { ?p <urn:cat> ?c FILTER EXISTS { ?p <urn:tag> <urn:hot> } }",
+            "SELECT ?p ?c WHERE { ?p <urn:cat> ?c FILTER NOT EXISTS { ?p <urn:tag> <urn:hot> } }",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p FILTER EXISTS { { ?p <urn:tag> <urn:hot> } UNION { ?p <urn:opt> ?f } } }",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p FILTER NOT EXISTS { { ?p <urn:tag> <urn:hot> } UNION { ?p <urn:opt> ?f } } }",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p FILTER EXISTS { <urn:p0> <urn:tag> <urn:hot> } }",
+            "SELECT ?o ?p WHERE { ?o <urn:product> ?p FILTER NOT EXISTS { <urn:p0> <urn:tag> <urn:missing> } }",
+        ];
+        for sparql in queries {
+            let q = crate::sparql::parse_query(sparql, None).unwrap();
+            let Query::Select { pattern, .. } = &q else { panic!("expected SELECT") };
+            let GraphPattern::Project { inner, .. } = pattern else { panic!("expected Project") };
+            let GraphPattern::Filter { expr, inner: filter_inner } = inner.as_ref() else { panic!("expected Filter") };
+
+            let opts = Options::default();
+            let views = Views::new(None, &snap as &dyn Snapshot, None, None, &[]).unwrap();
+            let mut ctx = Ctx::for_query(&snap, None, &views, Vec::new(), &q, &opts, udf::QueryExtensions::default(), path::CsrLimits::default());
+            ctx.register_all(pattern);
+
+            let input_rows = ctx.eval(filter_inner, vec![ctx.empty_row()]);
+            let batched = ctx.exists_batch(expr, &input_rows).expect("exists_batch should handle query");
+            let expected: Vec<Row> = input_rows.into_iter().filter(|r| ctx.ebv(expr, r)).collect();
+            assert_eq!(batched, expected, "exists_batch mismatch for: {sparql}");
+        }
     }
 }

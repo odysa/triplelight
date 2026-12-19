@@ -699,16 +699,54 @@ impl Snapshot for DiskSnapshot {
         Box::new(std::iter::from_fn(move || {
             if pos >= index.len() { return None; }
             let end = pos.saturating_add(4096).min(index.len());
-            match index.block_slice_uncached(pos, end) {
-                Ok(rows) => {
-                    pos += rows.len() as u64;
-                    let mut batch = TripleBatch::default();
-                    for row in rows { for (col, value) in batch.cols.iter_mut().zip(row) { col.push(value); } }
+            let mut batch = TripleBatch::default();
+            match index.scan_range_into_uncached(pos, end, &mut batch.cols) {
+                Ok(()) => {
+                    pos = end;
                     Some(Ok(batch))
                 }
                 Err(e) => { pos = index.len(); Some(Err(e)) }
             }
         }))
+    }
+    fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> {
+        let index = self.index(Perm::Spo);
+        let len = index.len();
+        let blocks = len.div_ceil(STATS_INDEX_BLOCK_ROWS);
+        let target_shards = (blocks / STATS_BLOCKS_PER_SHARD).clamp(1, STATS_MAX_SHARDS) as usize;
+        if target_shards == 1 {
+            return vec![Box::new(move || self.scan_for_stats())];
+        }
+        let mut ranges = Vec::with_capacity(target_shards);
+        let mut start = 0u64;
+        for k in 1..target_shards {
+            let target = ((len as u128) * (k as u128) / (target_shards as u128)) as u64;
+            if target <= start {
+                continue;
+            }
+            if target >= len {
+                break;
+            }
+            let end = match next_subject_boundary(index, target, len) {
+                Ok(b) => b,
+                Err(_) => return vec![Box::new(move || self.scan_for_stats())],
+            };
+            if end > start {
+                ranges.push(start..end);
+                start = end;
+            }
+        }
+        if start < len {
+            ranges.push(start..len);
+        }
+        ranges
+            .into_iter()
+            .map(|range| {
+                let shard: triplelight_core::storage::StatsShard<'_> =
+                    Box::new(move || scan_range_uncached(index, range.clone()));
+                shard
+            })
+            .collect()
     }
     /// Positioned on a kept order: the first row at or after `(prefix, from)` by the block directory.
     fn scan_from<'a>(&'a self, perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
@@ -781,23 +819,73 @@ fn scan_positions(index: &DiskIndex, range: std::ops::Range<u64>) -> Box<dyn Ite
         }
         let end = pos.saturating_add(4096).min(range.end);
         let mut batch = TripleBatch::default();
-        while pos < end {
-            match index.block_slice(pos, end) {
-                Ok(rows) => {
-                    pos += rows.len() as u64;
-                    for row in rows {
-                        for (col, value) in batch.cols.iter_mut().zip(row) {
-                            col.push(value);
-                        }
-                    }
-                }
-                Err(e) => {
-                    pos = range.end;
-                    return Some(Err(e));
-                }
+        match index.scan_range_into(pos, end, &mut batch.cols) {
+            Ok(()) => {
+                pos = end;
+                Some(Ok(batch))
+            }
+            Err(e) => {
+                pos = range.end;
+                Some(Err(e))
             }
         }
-        Some(Ok(batch))
+    }))
+}
+
+const STATS_INDEX_BLOCK_ROWS: u64 = 256;
+const STATS_BLOCKS_PER_SHARD: u64 = 64;
+const STATS_MAX_SHARDS: u64 = 32;
+
+/// First row position `>= from` whose subject differs from row `from - 1`'s subject, or `len` if none.
+fn next_subject_boundary(index: &DiskIndex, from: u64, len: u64) -> io::Result<u64> {
+    if from == 0 || from >= len {
+        return Ok(from.min(len));
+    }
+    let mut pos = from - 1;
+    let mut prev_s: Option<TermId> = None;
+    while pos < len {
+        let rows = index.block_slice_uncached(pos, len)?;
+        if rows.is_empty() {
+            return Ok(len);
+        }
+        if let Some(s) = prev_s {
+            if let Some(off) = rows.iter().position(|r| r[0] != s) {
+                return Ok(pos + off as u64);
+            }
+        } else {
+            let s = rows[0][0];
+            prev_s = Some(s);
+            if let Some(off) = rows[1..].iter().position(|r| r[0] != s) {
+                return Ok(pos + 1 + off as u64);
+            }
+        }
+        pos += rows.len() as u64;
+    }
+    Ok(len)
+}
+
+/// Uncached sequential scan of `range` (positions) of `index`, matching `scan_for_stats`.
+fn scan_range_uncached(
+    index: &DiskIndex,
+    range: std::ops::Range<u64>,
+) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_> {
+    let mut pos = range.start;
+    Box::new(std::iter::from_fn(move || {
+        if pos >= range.end {
+            return None;
+        }
+        let end = pos.saturating_add(4096).min(range.end);
+        let mut batch = TripleBatch::default();
+        match index.scan_range_into_uncached(pos, end, &mut batch.cols) {
+            Ok(()) => {
+                pos = end;
+                Some(Ok(batch))
+            }
+            Err(e) => {
+                pos = range.end;
+                Some(Err(e))
+            }
+        }
     }))
 }
 

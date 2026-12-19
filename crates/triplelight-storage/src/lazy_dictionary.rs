@@ -1,6 +1,6 @@
 //! Immutable on-disk dictionary indexes: the unified dictionary of current bases and the two-file layout of RDFSNAP3 (see docs/lazy-dictionary-design.md).
 use super::base_format::MAX_TERM;
-use super::term_block_codec;
+use super::term_block_codec::{self, DecodedBlock};
 use crate::model::{id_tag, TermId};
 use triplelight_rdf::Term;
 use sha2::{Digest, Sha256};
@@ -10,7 +10,10 @@ use std::{
     io::{self, ErrorKind, Write},
     os::unix::fs::FileExt,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, RwLock,
+    },
 };
 const TERM_MAGIC: &[u8; 8] = b"RDFDTM01";
 const ID_MAGIC: &[u8; 8] = b"RDFDID01";
@@ -38,11 +41,11 @@ enum BlockFormat {
     Tagged,
 }
 impl BlockFormat {
-    fn decode(self, bytes: &[u8], canonical: bool) -> io::Result<Vec<(TermId, Term)>> {
+    fn decode(self, bytes: &[u8], canonical: bool) -> io::Result<DecodedBlock> {
         match self {
-            Self::Fixed => term_block_codec::decode(bytes, false, canonical),
-            Self::Lean => term_block_codec::decode(bytes, true, canonical),
-            Self::Tagged => term_block_codec::decode_tagged(bytes, canonical),
+            Self::Fixed => term_block_codec::decode_block(bytes, false, canonical),
+            Self::Lean => term_block_codec::decode_block(bytes, true, canonical),
+            Self::Tagged => term_block_codec::decode_tagged_block(bytes, canonical),
         }
     }
     /// Literal blocks are compressed: their text is most of a dictionary and front coding barely shrinks it.
@@ -130,13 +133,13 @@ struct Meta {
     length: usize,
     hash: [u8; 32],
 }
-/// One cached decoded block: its rows, its charged size, its position in `Cache::keys`, and a reference bit set by
-/// hits and cleared by eviction sampling.
+/// One cached decoded block: its flat-arena block, its charged size, its position in `Cache::keys`, and a reference
+/// bit set by hits (atomically under a shared read lock) and cleared by eviction sampling (under the write lock).
 struct Entry {
-    rows: Arc<Vec<(TermId, Term)>>,
+    block: Arc<DecodedBlock>,
     size: usize,
     pos: usize,
-    referenced: bool,
+    referenced: AtomicBool,
 }
 /// One cache shard. Eviction is scan-resistant: a miss into a full shard is admitted only with probability
 /// 1/`ADMIT_ONE_IN`, and room is made by sampling `EVICTION_SAMPLE` residents and evicting an unreferenced one
@@ -178,10 +181,12 @@ impl Cache {
         self.rng = x;
         x.wrapping_mul(0x2545_f491_4f6c_dd1d)
     }
-    fn get(&mut self, key: (usize, usize)) -> Option<Arc<Vec<(TermId, Term)>>> {
-        let entry = self.entries.get_mut(&key)?;
-        entry.referenced = true;
-        Some(Arc::clone(&entry.rows))
+    fn get(&self, key: (usize, usize)) -> Option<Arc<DecodedBlock>> {
+        let entry = self.entries.get(&key)?;
+        if !entry.referenced.load(Ordering::Relaxed) {
+            entry.referenced.store(true, Ordering::Relaxed);
+        }
+        Some(Arc::clone(&entry.block))
     }
     // An inconsistent cache is reported as an I/O error, as before B2, rather than panicking under the shard lock
     // (which would poison it and hide the cause behind "lock poisoned").
@@ -203,8 +208,8 @@ impl Cache {
             let pos = (self.next() % self.keys.len() as u64) as usize;
             last = pos;
             let entry = self.entries.get_mut(&self.keys[pos]).ok_or_else(|| bad("dictionary cache invariant"))?;
-            if entry.referenced {
-                entry.referenced = false;
+            if *entry.referenced.get_mut() {
+                *entry.referenced.get_mut() = false;
                 cleared[n] = pos;
             } else if victim.is_none() && !cleared.contains(&pos) {
                 victim = Some(pos);
@@ -212,8 +217,8 @@ impl Cache {
         }
         self.remove_at(victim.unwrap_or(last))
     }
-    /// Caches `rows` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
-    fn insert(&mut self, key: (usize, usize), rows: &Arc<Vec<(TermId, Term)>>, size: usize, budget: usize) -> io::Result<u64> {
+    /// Caches `block` if admitted; returns the number of evicted blocks. Never exceeds `budget`.
+    fn insert(&mut self, key: (usize, usize), block: &Arc<DecodedBlock>, size: usize, budget: usize) -> io::Result<u64> {
         if size > budget || self.entries.contains_key(&key) {
             return Ok(0);
         }
@@ -235,7 +240,7 @@ impl Cache {
             evicted += 1;
         }
         self.used += size;
-        self.entries.insert(key, Entry { rows: Arc::clone(rows), size, pos: self.keys.len(), referenced: false });
+        self.entries.insert(key, Entry { block: Arc::clone(block), size, pos: self.keys.len(), referenced: AtomicBool::new(false) });
         self.keys.push(key);
         Ok(evicted)
     }
@@ -249,7 +254,7 @@ impl Cache {
     }
 }
 pub(super) struct DictionaryCache {
-    shards: Vec<Mutex<Cache>>,
+    shards: Vec<RwLock<Cache>>,
     shard_budget: usize,
 }
 impl DictionaryCache {
@@ -258,14 +263,48 @@ impl DictionaryCache {
     pub(super) fn with_shares(shares: usize) -> Arc<Self> {
         Arc::new(Self {
             shard_budget: super::disk_index::cache_budget_mb().saturating_mul(1024 * 1024).saturating_mul(3) / shares.max(3) / 16,
-            shards: (0..16).map(|i| Mutex::new(Cache::new(i))).collect(),
+            shards: (0..16).map(|i| RwLock::new(Cache::new(i))).collect(),
         })
     }
+}
+/// Exponential search (galloping) for the first index in `slice` where `pred` is false, assuming `slice` is
+/// partitioned by `pred`. Fast when the target is near the start of `slice`.
+#[inline]
+fn gallop<T>(slice: &[T], mut pred: impl FnMut(&T) -> bool) -> usize {
+    if slice.is_empty() || !pred(&slice[0]) {
+        return 0;
+    }
+    let mut lo = 0;
+    let mut step = 1;
+    while step < slice.len() - lo && pred(&slice[lo + step]) {
+        lo += step;
+        step <<= 1;
+    }
+    let hi = lo.saturating_add(step).min(slice.len());
+    lo + 1 + slice[lo + 1..hi].partition_point(|x| pred(x))
+}
+/// Binary search for the first index in `block` where `pred(block.nt_bytes(i))` is false.
+#[inline]
+fn partition_point_nt(block: &DecodedBlock, mut pred: impl FnMut(&[u8]) -> bool) -> usize {
+    let mut lo = 0usize;
+    let mut hi = block.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if pred(block.nt_bytes(mid)) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
 }
 pub(super) struct LazyIndex {
     file: File,
     order: Order,
     entries: Vec<Meta>,
+    /// `Order::Id` and `Order::Unified` only: contiguous copy of each block's last ID so binary search and galloping
+    /// operate on packed `u64`s without chasing `Meta::last` heap pointers.
+    last_ids: Vec<u64>,
     identity: [u8; 32],
     cache: Arc<DictionaryCache>,
     /// How the file's blocks are encoded, from its magic.
@@ -351,6 +390,11 @@ impl LazyIndex {
         let mut pos = 4usize;
         let mut next = 8u64;
         let mut entries: Vec<Meta> = Vec::with_capacity(count);
+        let mut last_ids: Vec<u64> = if matches!(order, Order::Id | Order::Unified) {
+            Vec::with_capacity(count)
+        } else {
+            Vec::new()
+        };
         for _ in 0..count {
             let end = pos
                 .checked_add(16)
@@ -396,18 +440,22 @@ impl LazyIndex {
             if entries.last().is_some_and(|e| e.last >= last) {
                 return Err(bad("unsorted dictionary directory"));
             }
-            if matches!(order, Order::Unified) {
-                let kind = id_kind(u64::from_be_bytes(last.as_slice().try_into().unwrap()));
-                if text_kind(&last_text) != Some(kind) {
-                    return Err(bad("dictionary block kind disagrees with its last term"));
-                }
-                // Inside one kind, block order is term-text order.
-                if let Some(prev) = entries.last() {
-                    let prev_kind = id_kind(u64::from_be_bytes(prev.last.as_slice().try_into().unwrap()));
-                    if prev_kind == kind && prev.last_text >= last_text {
+            if matches!(order, Order::Id | Order::Unified) {
+                let last_id = u64::from_be_bytes(last.as_slice().try_into().unwrap());
+                if matches!(order, Order::Unified) {
+                    let kind = id_kind(last_id);
+                    if text_kind(&last_text) != Some(kind) {
+                        return Err(bad("dictionary block kind disagrees with its last term"));
+                    }
+                    // Inside one kind, block order is term-text order.
+                    if let (Some(&prev_id), Some(prev)) = (last_ids.last(), entries.last())
+                        && id_kind(prev_id) == kind
+                        && prev.last_text >= last_text
+                    {
                         return Err(bad("unsorted dictionary directory"));
                     }
                 }
+                last_ids.push(last_id);
             }
             next = next
                 .checked_add(length as u64)
@@ -429,6 +477,7 @@ impl LazyIndex {
             file,
             order,
             entries,
+            last_ids,
             identity,
             format,
             cache,
@@ -437,7 +486,7 @@ impl LazyIndex {
     pub(super) fn identity(&self) -> [u8; 32] {
         self.identity
     }
-    fn block(&self, index: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
+    fn block(&self, index: usize) -> io::Result<Arc<DecodedBlock>> {
         self.block_traced(index, match self.order {
             Order::Term => 6,
             Order::Id | Order::Unified => 7,
@@ -445,38 +494,39 @@ impl LazyIndex {
     }
     /// `trace_slot` only labels the counters (6 = looked up by term, 7 = by ID). Both lookup paths of a unified
     /// dictionary read the same blocks, so they share one cache entry.
-    fn block_traced(&self, index: usize, trace_slot: usize) -> io::Result<Arc<Vec<(TermId, Term)>>> {
+    fn block_traced(&self, index: usize, trace_slot: usize) -> io::Result<Arc<DecodedBlock>> {
         let shard = &self.cache.shards[index % self.cache.shards.len()];
-        let lock = || shard.lock().map_err(|_| io::Error::other("dictionary cache lock poisoned"));
+        let poisoned = || io::Error::other("dictionary cache lock poisoned");
         let cache_slot = match self.order {
             Order::Term => 6,
             Order::Id | Order::Unified => 7,
         };
-        if let Some(value) = lock()?.get((cache_slot, index)) {
+        if let Some(value) = shard.read().map_err(|_| poisoned())?.get((cache_slot, index)) {
             super::disk_index::trace_dictionary(trace_slot, 0, 1);
             return Ok(value);
         }
         super::disk_index::trace_dictionary(trace_slot, 1, 1);
         // A miss reads, checks and decodes without the shard lock (#105), so parallel output decoding does not queue
         // behind one shard's disk read and decode. Two threads missing the same block may both decode it; blocks are
-        // immutable, the first insert wins, and the other's rows are returned without being cached.
-        let (rows, size) = self.read_block(index, Some(trace_slot))?;
-        let rows = Arc::new(rows);
-        let mut cache = lock()?;
+        // immutable, the first insert wins, and the other's block is returned without being cached.
+        let block = self.read_block(index, Some(trace_slot))?;
+        let size = block.heap_bytes();
+        let block = Arc::new(block);
+        let mut cache = shard.write().map_err(|_| poisoned())?;
         if let Some(value) = cache.get((cache_slot, index)) {
             return Ok(value);
         }
-        let evicted = cache.insert((cache_slot, index), &rows, size, self.cache.shard_budget)?;
+        let evicted = cache.insert((cache_slot, index), &block, size, self.cache.shard_budget)?;
         if evicted > 0 {
             super::disk_index::trace_dictionary(trace_slot, 4, evicted);
         }
-        Ok(rows)
+        Ok(block)
     }
     /// Reads one verified block without admitting it to the query cache.
-    fn read_block(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+    fn read_block(&self, index: usize, trace_slot: Option<usize>) -> io::Result<DecodedBlock> {
         super::disk_index::timed_read(super::disk_index::READ_DICTIONARY, || self.read_block_untimed(index, trace_slot))
     }
-    fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<(Vec<(TermId, Term)>, usize)> {
+    fn read_block_untimed(&self, index: usize, trace_slot: Option<usize>) -> io::Result<DecodedBlock> {
         let meta = self
             .entries
             .get(index)
@@ -486,66 +536,83 @@ impl LazyIndex {
         if Sha256::digest(&bytes).as_slice() != meta.hash {
             return Err(bad("dictionary block checksum mismatch"));
         }
-        let rows = self.format.decode(&bytes, false)?;
-        let keys: Vec<_> = rows.iter().map(|(id, t)| self.order.key(*id, t)).collect();
-        if keys.windows(2).any(|w| w[0] >= w[1])
-            || keys.last() != Some(&meta.last)
-            || (index > 0 && keys[0] <= self.entries[index - 1].last)
-        {
-            return Err(bad("invalid dictionary block order"));
+        let block = self.format.decode(&bytes, false)?;
+        match self.order {
+            Order::Id | Order::Unified => {
+                let ids = block.ids();
+                if ids.windows(2).any(|w| w[0] >= w[1])
+                    || ids.last().map(|id| id.0) != Some(self.last_ids[index])
+                    || (index > 0 && ids[0].0 <= self.last_ids[index - 1])
+                {
+                    return Err(bad("invalid dictionary block order"));
+                }
+            }
+            Order::Term => {
+                let mut prev: Option<&[u8]> = None;
+                for i in 0..block.len() {
+                    let key = block.nt_bytes(i);
+                    if let Some(p) = prev {
+                        if p >= key {
+                            return Err(bad("invalid dictionary block order"));
+                        }
+                    } else if index > 0 && key <= self.entries[index - 1].last.as_slice() {
+                        return Err(bad("invalid dictionary block order"));
+                    }
+                    prev = Some(key);
+                }
+                if prev != Some(meta.last.as_slice()) {
+                    return Err(bad("invalid dictionary block order"));
+                }
+            }
         }
         if matches!(self.order, Order::Unified) {
-            self.check_unified_block(index, meta, &rows)?;
+            self.check_unified_block(index, meta, &block)?;
         }
-        let size = bytes
-            .len()
-            .saturating_add(keys.iter().map(Vec::len).sum::<usize>())
-            .saturating_add(rows.len() * 128);
-        Ok((rows, size))
+        Ok(block)
+    }
+
+    /// Block index range `[lo, hi)` for `kind` in `Order::Unified` / `Order::Id`.
+    fn kind_range(&self, kind: u64) -> (usize, usize) {
+        let lo = self.last_ids.partition_point(|&id| id_kind(id) < kind);
+        let hi = self.last_ids.partition_point(|&id| id_kind(id) <= kind);
+        (lo, hi)
     }
 
     /// Walks unified literal blocks without evicting cached query data.
     pub(super) fn for_each_literal_uncached(&self, f: &mut dyn FnMut(TermId, &triplelight_rdf::Literal) -> io::Result<()>) -> io::Result<()> {
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let first = self.entries.partition_point(|entry| kind_of(entry) < id_tag::LITERAL);
-        let end = self.entries.partition_point(|entry| kind_of(entry) <= id_tag::LITERAL);
+        let (first, end) = self.kind_range(id_tag::LITERAL);
         for index in first..end {
-            for (id, term) in self.read_block(index, None)?.0 {
-                let Term::Literal(literal) = term else { return Err(bad("non-literal in literal block")); };
+            let block = self.read_block(index, None)?;
+            for (i, &id) in block.ids().iter().enumerate() {
+                let triplelight_rdf::TermRef::Literal(lit) = block.term_ref(i) else {
+                    return Err(bad("non-literal in literal block"));
+                };
+                let literal = lit.into_owned();
                 f(id, &literal)?;
             }
         }
         Ok(())
     }
 
-    /// Cheap checks on every unified block load: one kind (by the term variant, no text rendering), the last term
-    /// equal to the directory's last text, and continuation of the previous block of the same kind. The strictly
-    /// increasing text order inside a block is checked exhaustively by `check_text_order` (used by `verify`), not on
-    /// every load, so the ID lookup path does not render each term back to text.
-    fn check_unified_block(&self, index: usize, meta: &Meta, rows: &[(TermId, Term)]) -> io::Result<()> {
-        let kind = id_kind(rows[0].0 .0);
-        for (id, term) in rows {
-            let variant = match term {
-                Term::NamedNode(_) => id_tag::IRI,
-                Term::BlankNode(_) => id_tag::BLANK_NODE,
-                Term::Literal(_) => id_tag::LITERAL,
-                #[cfg(feature = "rdf-12")]
-                Term::Triple(_) => id_tag::TRIPLE_TERM,
-            };
-            if id_kind(id.0) != kind || variant != kind {
+    /// Cheap checks on every unified block load: one kind, the last term equal to the directory's last text, and
+    /// continuation of the previous block of the same kind. The strictly increasing text order inside a block is
+    /// checked exhaustively by `check_text_order` (used by `verify`), not on every load.
+    fn check_unified_block(&self, index: usize, meta: &Meta, block: &DecodedBlock) -> io::Result<()> {
+        let ids = block.ids();
+        let kind = id_kind(ids[0].0);
+        for (i, id) in ids.iter().enumerate() {
+            if id_kind(id.0) != kind || block.kind(i) != kind {
                 return Err(bad("dictionary block mixes kinds or a term disagrees with its kind"));
             }
         }
-        if rows.last().map(|(_, t)| t.to_string().into_bytes()).as_deref() != Some(meta.last_text.as_slice()) {
+        if block.nt_bytes(block.len() - 1) != meta.last_text.as_slice() {
             return Err(bad("invalid dictionary block order"));
         }
-        if index > 0 {
-            let prev = &self.entries[index - 1];
-            if id_kind(u64::from_be_bytes(prev.last.as_slice().try_into().unwrap())) == kind
-                && rows[0].1.to_string().as_bytes() <= prev.last_text.as_slice()
-            {
-                return Err(bad("invalid dictionary block order"));
-            }
+        if index > 0
+            && id_kind(self.last_ids[index - 1]) == kind
+            && block.nt_bytes(0) <= self.entries[index - 1].last_text.as_slice()
+        {
+            return Err(bad("invalid dictionary block order"));
         }
         Ok(())
     }
@@ -555,40 +622,53 @@ impl LazyIndex {
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
-        // Canonical text, which the read path does not re-check (`term_block_codec::decode`): every block, read
+        // Canonical text, which the read path does not re-check (`term_block_codec::decode_block`): every block, read
         // directly (not through the cache) and decoded with the full check.
-        for meta in &self.entries {
+        let mut previous: Option<(u64, Vec<u8>)> = None;
+        let mut count = 0u64;
+        for (index, meta) in self.entries.iter().enumerate() {
             let mut bytes = vec![0; meta.length];
             exact(&self.file, &mut bytes, meta.offset)?;
             if Sha256::digest(&bytes).as_slice() != meta.hash {
                 return Err(bad("dictionary block checksum mismatch"));
             }
-            self.format.decode(&bytes, true)?;
-        }
-        let mut previous: Option<(u64, String)> = None;
-        let mut count = 0u64;
-        self.for_each(&mut |id, term| {
-            count += 1;
-            let text = term.to_string();
-            let kind = id_kind(id.0);
-            if text_kind(text.as_bytes()) != Some(kind) {
-                return Err(bad("dictionary term disagrees with its kind"));
-            }
-            if let Some((pk, ptext)) = &previous
-                && *pk == kind
-                && *ptext >= text
+            let block = self.format.decode(&bytes, true)?;
+            let ids = block.ids();
+            if ids.windows(2).any(|w| w[0] >= w[1])
+                || ids.last().map(|id| id.0) != Some(self.last_ids[index])
+                || (index > 0 && ids[0].0 <= self.last_ids[index - 1])
             {
-                return Err(bad("dictionary terms not strictly sorted inside a kind"));
+                return Err(bad("invalid dictionary block order"));
             }
-            previous = Some((kind, text));
-            Ok(())
-        })?;
+            self.check_unified_block(index, meta, &block)?;
+            for (i, &id) in ids.iter().enumerate() {
+                count += 1;
+                let text = block.nt_bytes(i);
+                let kind = id_kind(id.0);
+                if text_kind(text) != Some(kind) || block.kind(i) != kind {
+                    return Err(bad("dictionary term disagrees with its kind"));
+                }
+                if let Some((pk, ptext)) = &previous
+                    && *pk == kind
+                    && ptext.as_slice() >= text
+                {
+                    return Err(bad("dictionary terms not strictly sorted inside a kind"));
+                }
+                if let Some((pk, ptext)) = &mut previous {
+                    *pk = kind;
+                    ptext.clear();
+                    ptext.extend_from_slice(text);
+                } else {
+                    previous = Some((kind, text.to_vec()));
+                }
+            }
+        }
         Ok(count)
     }
     pub(super) fn clear_cache(&self) -> io::Result<()> {
         for shard in &self.cache.shards {
             let mut cache = shard
-                .lock()
+                .write()
                 .map_err(|_| io::Error::other("dictionary cache lock poisoned"))?;
             cache.clear();
         }
@@ -599,9 +679,10 @@ impl LazyIndex {
         f: &mut dyn FnMut(TermId, &Term) -> io::Result<()>,
     ) -> io::Result<()> {
         for index in 0..self.entries.len() {
-            let rows = self.block(index)?;
-            for (id, term) in rows.iter() {
-                f(*id, term)?;
+            let block = self.block(index)?;
+            for (i, &id) in block.ids().iter().enumerate() {
+                let term = block.term_ref(i).into_owned();
+                f(id, &term)?;
             }
         }
         Ok(())
@@ -610,12 +691,12 @@ impl LazyIndex {
     /// blocks are read.
     #[cfg(feature = "rdf-12")]
     pub(super) fn for_each_of_kind(&self, kind: u64, f: &mut dyn FnMut(TermId, &Term) -> io::Result<()>) -> io::Result<()> {
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let lo = self.entries.partition_point(|e| kind_of(e) < kind);
-        let hi = self.entries.partition_point(|e| kind_of(e) <= kind);
+        let (lo, hi) = self.kind_range(kind);
         for index in lo..hi {
-            for (id, term) in self.block(index)?.iter() {
-                f(*id, term)?;
+            let block = self.block(index)?;
+            for (i, &id) in block.ids().iter().enumerate() {
+                let term = block.term_ref(i).into_owned();
+                f(id, &term)?;
             }
         }
         Ok(())
@@ -625,12 +706,26 @@ impl LazyIndex {
         if i == self.entries.len() {
             return Ok(None);
         }
-        let rows = self.block(i)?;
-        let at = rows.partition_point(|(id, t)| self.order.key(*id, t).as_slice() < key);
-        Ok(rows
-            .get(at)
-            .filter(|(id, t)| self.order.key(*id, t) == key)
-            .cloned())
+        let block = self.block(i)?;
+        match self.order {
+            Order::Term => {
+                let at = partition_point_nt(&block, |t| t < key);
+                if at < block.len() && block.nt_bytes(at) == key {
+                    Ok(Some((block.ids()[at], block.term_ref(at).into_owned())))
+                } else {
+                    Ok(None)
+                }
+            }
+            Order::Id | Order::Unified => {
+                let ids = block.ids();
+                let at = ids.partition_point(|id| id.0.to_be_bytes().as_slice() < key);
+                if at < ids.len() && ids[at].0.to_be_bytes().as_slice() == key {
+                    Ok(Some((ids[at], block.term_ref(at).into_owned())))
+                } else {
+                    Ok(None)
+                }
+            }
+        }
     }
     /// Unified order only: look a term up by its N-Triples text. The first byte gives the kind, whose blocks are a
     /// contiguous run; inside it ID order is text order, so the per-block last text locates the one block to read.
@@ -639,16 +734,18 @@ impl LazyIndex {
             return Err(bad("wrong dictionary index"));
         }
         let Some(kind) = text_kind(text) else { return Ok(None) };
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let lo = self.entries.partition_point(|e| kind_of(e) < kind);
-        let hi = self.entries.partition_point(|e| kind_of(e) <= kind);
+        let (lo, hi) = self.kind_range(kind);
         let i = lo + self.entries[lo..hi].partition_point(|e| e.last_text.as_slice() < text);
         if i == hi {
             return Ok(None);
         }
-        let rows = self.block_traced(i, 6)?;
-        let at = rows.partition_point(|(_, t)| t.to_string().as_bytes() < text);
-        Ok(rows.get(at).filter(|(_, t)| t.to_string().as_bytes() == text).cloned())
+        let block = self.block_traced(i, 6)?;
+        let at = partition_point_nt(&block, |t| t < text);
+        if at < block.len() && block.nt_bytes(at) == text {
+            Ok(Some((block.ids()[at], block.term_ref(at).into_owned())))
+        } else {
+            Ok(None)
+        }
     }
     /// Unified order only: the smallest ID of `kind` whose term text is `>= text` (`> text` if `strict`), or `None`
     /// when every term of that kind is smaller. Inside a kind, ID order is text order, so this is the same block
@@ -657,18 +754,16 @@ impl LazyIndex {
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
-        let kind_of = |e: &Meta| id_kind(u64::from_be_bytes(e.last.as_slice().try_into().unwrap()));
-        let lo = self.entries.partition_point(|e| kind_of(e) < kind);
-        let hi = self.entries.partition_point(|e| kind_of(e) <= kind);
+        let (lo, hi) = self.kind_range(kind);
         let below = |t: &[u8]| if strict { t <= text } else { t < text };
         // The first block of the kind whose last text qualifies holds the answer: every earlier block is below.
         let i = lo + self.entries[lo..hi].partition_point(|e| below(e.last_text.as_slice()));
         if i == hi {
             return Ok(None);
         }
-        let rows = self.block_traced(i, 6)?;
-        let at = rows.partition_point(|(_, t)| below(t.to_string().as_bytes()));
-        rows.get(at).map(|(id, _)| Some(*id)).ok_or_else(|| bad("invalid dictionary block order"))
+        let block = self.block_traced(i, 6)?;
+        let at = partition_point_nt(&block, below);
+        block.ids().get(at).copied().map(Some).ok_or_else(|| bad("invalid dictionary block order"))
     }
     /// Group requests by on-disk block. Callback positions are original input indices.
     pub(super) fn with_ids(
@@ -679,31 +774,59 @@ impl LazyIndex {
         if !matches!(self.order, Order::Id | Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
+        if ids.is_empty() {
+            return Ok(());
+        }
+        // Fast path when input IDs are already sorted ascending (the common case from sorted result streams / Arrow):
+        // skip allocating and sorting a request buffer, galloping across blocks and within each block's entries.
+        if ids.windows(2).all(|w| w[0] <= w[1]) {
+            let mut block_id = 0usize;
+            let mut pos = 0usize;
+            while pos < ids.len() {
+                let first_id = ids[pos];
+                block_id += gallop(&self.last_ids[block_id..], |&last| last < first_id.0);
+                if block_id == self.last_ids.len() {
+                    return Err(bad("unknown term ID"));
+                }
+                let block_last = self.last_ids[block_id];
+                let block = self.block(block_id)?;
+                let block_ids = block.ids();
+                let mut at = 0usize;
+                while pos < ids.len() && ids[pos].0 <= block_last {
+                    let id = ids[pos];
+                    at += gallop(&block_ids[at..], |candidate| candidate.0 < id.0);
+                    if block_ids.get(at) != Some(&id) {
+                        return Err(bad("unknown term ID"));
+                    }
+                    f(pos, block.term_ref(at));
+                    pos += 1;
+                }
+                block_id += 1;
+            }
+            return Ok(());
+        }
         let mut requests = Vec::with_capacity(ids.len());
         for (position, &id) in ids.iter().enumerate() {
-            let key = id.0.to_be_bytes();
-            let block = self
-                .entries
-                .partition_point(|e| e.last.as_slice() < key.as_slice());
-            if block == self.entries.len() {
+            let block = self.last_ids.partition_point(|&last| last < id.0);
+            if block == self.last_ids.len() {
                 return Err(bad("unknown term ID"));
             }
             requests.push((block, position, id));
         }
-        requests.sort_unstable_by_key(|r| r.0);
+        requests.sort_unstable_by_key(|&(block, _, id)| (block, id.0));
         let mut start = 0;
         while start < requests.len() {
             let block_id = requests[start].0;
             let end = start + requests[start..].partition_point(|r| r.0 == block_id);
             let block = self.block(block_id)?;
+            let block_ids = block.ids();
+            let mut at = 0usize;
             for &(_, position, id) in &requests[start..end] {
-                let at = block.partition_point(|(candidate, _)| candidate.0 < id.0);
-                let term = &block
-                    .get(at)
-                    .filter(|(candidate, _)| *candidate == id)
-                    .ok_or_else(|| bad("unknown term ID"))?
-                    .1;
-                f(position, term.as_ref());
+                at += gallop(&block_ids[at..], |candidate| candidate.0 < id.0);
+                if block_ids.get(at) != Some(&id) {
+                    return Err(bad("unknown term ID"));
+                }
+                f(position, block.term_ref(at));
             }
             start = end;
         }
@@ -717,21 +840,17 @@ impl LazyIndex {
         if !matches!(self.order, Order::Id | Order::Unified) {
             return Err(bad("wrong dictionary index"));
         }
-        let key = id.0.to_be_bytes();
-        let i = self
-            .entries
-            .partition_point(|e| e.last.as_slice() < key.as_slice());
-        if i == self.entries.len() {
+        let i = self.last_ids.partition_point(|&last| last < id.0);
+        if i == self.last_ids.len() {
             return Err(bad("unknown term ID"));
         }
-        let rows = self.block(i)?;
-        let at = rows.partition_point(|(v, _)| v.0 < id.0);
-        let term = &rows
-            .get(at)
-            .filter(|(v, _)| *v == id)
-            .ok_or_else(|| bad("unknown term ID"))?
-            .1;
-        f(term.as_ref());
+        let block = self.block(i)?;
+        let block_ids = block.ids();
+        let at = block_ids.partition_point(|v| v.0 < id.0);
+        if block_ids.get(at) != Some(&id) {
+            return Err(bad("unknown term ID"));
+        }
+        f(block.term_ref(at));
         Ok(())
     }
 }
@@ -1409,12 +1528,85 @@ mod tests {
         drop(terms);
         std::fs::remove_dir_all(dir).unwrap();
     }
+
+    #[test]
+    fn with_ids_sorted_fast_path_handles_duplicates_skips_errors_and_concurrent_reads() {
+        // Gallop matches partition_point across sizes and target positions.
+        for len in [0usize, 1, 2, 3, 7, 8, 16, 63, 64, 129] {
+            let data: Vec<u64> = (0..len as u64).map(|i| i * 2 + 1).collect();
+            for target in 0..=(len as u64 * 2 + 2) {
+                assert_eq!(
+                    gallop(&data, |&v| v < target),
+                    data.partition_point(|&v| v < target),
+                    "len={len} target={target}"
+                );
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("rdf-lazy-sorted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let rows = sample_terms();
+        let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
+        legacy_dictionary(&dir, &entries);
+        convert_unified(&dir).unwrap();
+        let index = Arc::new(LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified).unwrap());
+        let mut all_ids: Vec<TermId> = rows.iter().map(|(id, _)| TermId(*id)).collect();
+        all_ids.sort_unstable();
+
+        // Empty batch.
+        index.with_ids(&[], &mut |_, _| panic!("empty batch must not invoke callback")).unwrap();
+
+        // Sorted batch with duplicates and multi-block skips.
+        let mut sorted_ids = Vec::new();
+        for (k, &id) in all_ids.iter().enumerate() {
+            if k % 17 == 0 || k == all_ids.len() - 1 {
+                sorted_ids.push(id);
+                if k % 34 == 0 {
+                    sorted_ids.push(id);
+                }
+            }
+        }
+        let mut got = vec![None; sorted_ids.len()];
+        index.with_ids(&sorted_ids, &mut |i, t| got[i] = Some(t.into_owned())).unwrap();
+        for (pos, &id) in sorted_ids.iter().enumerate() {
+            let mut single = None;
+            index.with_id(id, &mut |t| single = Some(t.into_owned())).unwrap();
+            assert_eq!(got[pos], single, "mismatch at {pos}");
+        }
+
+        // Unknown IDs in sorted batches: before first, gap inside a block, and past last.
+        assert!(index.with_ids(&[TermId(1), all_ids[0]], &mut |_, _| ()).is_err());
+        assert!(index.with_ids(&[all_ids[0], TermId((1 << 60) | 999_999)], &mut |_, _| ()).is_err());
+        assert!(index.with_ids(&[all_ids[0], TermId(u64::MAX)], &mut |_, _| ()).is_err());
+
+        // Concurrent readers hitting the same cached blocks under RwLock read locks.
+        let sorted_ids = Arc::new(sorted_ids);
+        let expected = Arc::new(got);
+        let handles: Vec<_> = (0..4)
+            .map(|_| {
+                let ix = Arc::clone(&index);
+                let ids = Arc::clone(&sorted_ids);
+                let exp = Arc::clone(&expected);
+                std::thread::spawn(move || {
+                    for _ in 0..8 {
+                        let mut out = vec![None; ids.len()];
+                        ix.with_ids(&ids, &mut |i, t| out[i] = Some(t.into_owned())).unwrap();
+                        assert_eq!(out, *exp);
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
 
 #[cfg(test)]
 mod admission_cache_tests {
     use super::*;
-    fn rows() -> Arc<Vec<(TermId, Term)>> { Arc::new(Vec::new()) }
+    fn rows() -> Arc<DecodedBlock> { Arc::new(DecodedBlock::empty()) }
 
     #[test]
     fn budget_is_never_exceeded_and_full_shards_admit_about_one_in_four() {
@@ -1498,12 +1690,12 @@ mod b2_hit_bench {
     use super::*;
     use std::collections::VecDeque;
     struct OldCache {
-        entries: HashMap<(usize, usize), (Arc<Vec<(TermId, Term)>>, usize)>,
+        entries: HashMap<(usize, usize), (Arc<DecodedBlock>, usize)>,
         order: VecDeque<(usize, usize)>,
         used: usize,
     }
     impl OldCache {
-        fn get(&self, key: (usize, usize)) -> Option<Arc<Vec<(TermId, Term)>>> {
+        fn get(&self, key: (usize, usize)) -> Option<Arc<DecodedBlock>> {
             self.entries.get(&key).map(|(v, _)| Arc::clone(v))
         }
     }
@@ -1512,7 +1704,7 @@ mod b2_hit_bench {
     fn b2_hit_path() {
         const BLOCKS: usize = 3_400; // ~54,231 Q9 blocks / 16 shards
         const LOOKUPS: usize = 2_000_000;
-        let rows = Arc::new(Vec::new());
+        let rows = Arc::new(DecodedBlock::empty());
         let mut old = OldCache { entries: HashMap::new(), order: VecDeque::new(), used: 0 };
         let mut new = Cache::new(7);
         for i in 0..BLOCKS {
@@ -1551,7 +1743,7 @@ mod b2_hit_bench {
     fn b2_miss_path() {
         const CAP: usize = 3_400;
         const MISSES: usize = 1_000_000;
-        let rows = Arc::new(Vec::new());
+        let rows = Arc::new(DecodedBlock::empty());
         let budget = CAP * 10;
         let mut old = OldCache { entries: HashMap::new(), order: VecDeque::new(), used: 0 };
         let mut new = Cache::new(7);
@@ -1626,6 +1818,51 @@ mod format_tests {
             sizes.push(std::fs::metadata(&path).unwrap().len());
         }
         assert!(sizes[1] < sizes[0] && sizes[2] < sizes[1], "each format is smaller than the last: {sizes:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn with_ids_unsorted_handles_duplicates_out_of_order_and_missing() {
+        // Odd IDs across 3 blocks (> 512 entries) so even IDs test in-block and inter-block gaps.
+        let rows: Vec<(TermId, Term)> = (0..600u64)
+            .map(|i| (TermId((1 << 60) | (i * 2 + 1)), NamedNode::new(format!("http://example.org/u/{i:05}")).unwrap().into()))
+            .collect();
+        let expected: std::collections::HashMap<TermId, Term> = rows.iter().cloned().collect();
+        let dir = std::env::temp_dir().join(format!("rdf-dict-unsorted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("dict");
+        write_index(&path, Order::Unified, rows.iter().cloned().map(Ok)).unwrap();
+        let index = LazyIndex::open(&path, Order::Unified).unwrap();
+        assert!(index.entries.len() >= 3, "expected multiple blocks");
+
+        let pick = |i: u64| TermId((1 << 60) | (i * 2 + 1));
+        let query = vec![
+            pick(599), pick(0), pick(300), pick(599), pick(12), pick(255), pick(256),
+            pick(0), pick(511), pick(512), pick(256), pick(12), pick(400), pick(1),
+        ];
+        let mut seen = vec![None; query.len()];
+        index.with_ids(&query, &mut |pos, t| {
+            assert!(seen[pos].is_none(), "duplicate callback for position {pos}");
+            seen[pos] = Some(t.into_owned());
+        }).unwrap();
+        for (pos, id) in query.iter().enumerate() {
+            assert_eq!(seen[pos].as_ref(), expected.get(id), "mismatch at pos {pos}");
+        }
+
+        // Missing IDs: in-block gap, between-block gap, below min, above max.
+        for missing in [
+            TermId((1 << 60) | 2),
+            TermId((1 << 60) | 512),
+            TermId(1 << 60),
+            TermId((1 << 60) | 9999),
+        ] {
+            let mut bad_query = vec![pick(300), pick(0), missing];
+            assert!(index.with_ids(&bad_query, &mut |_, _| {}).is_err(), "expected error for {missing:?}");
+            bad_query.reverse();
+            assert!(index.with_ids(&bad_query, &mut |_, _| {}).is_err(), "expected error for reversed {missing:?}");
+        }
+
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

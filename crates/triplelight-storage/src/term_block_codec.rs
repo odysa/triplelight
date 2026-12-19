@@ -1,9 +1,211 @@
 //! Front-coded RDF term blocks. Block payloads are checksummed by the caller.
-use crate::model::TermId;
-use triplelight_rdf::Term;
+use crate::model::{id_tag, TermId};
+use std::fmt::Write as _;
 use std::io::{self, ErrorKind};
+use triplelight_rdf::{BlankNodeRef, LiteralRef, NamedNodeRef, Term, TermRef};
 use super::base_format::MAX_TERM;
 const MAX_BLOCK: usize = MAX_TERM + 8192;
+const XSD_STRING: &[u8] = b"http://www.w3.org/2001/XMLSchema#string";
+
+#[derive(Clone, Copy)]
+enum EntryKind {
+    /// `<iri>` directly in `nt_arena[nt_start + 1 .. nt_end - 1]`.
+    IriInline,
+    /// Unescaped IRI in `unescaped[a..b]`.
+    IriUnescaped,
+    /// `_:id` directly in `nt_arena[nt_start + 2 .. nt_end]`.
+    BlankInline,
+    /// Blank node ID in `unescaped[a..b]`.
+    BlankUnescaped,
+    /// Simple literal in `nt_arena[a..b]` (covers both `"v"` and normalized `"v"^^xsd:string`).
+    SimpleInline,
+    /// Simple literal in `unescaped[a..b]`.
+    SimpleUnescaped,
+    /// Language-tagged literal: value in `nt_arena[nt_start + 1 .. a]`, lang in `nt_arena[b..c]`.
+    LangInline,
+    /// Language-tagged literal: value in `unescaped[a..b]`, lang in `unescaped[b..c]`.
+    LangUnescaped,
+    /// Directional language-tagged literal (`rdf-12`): value in `nt_arena[nt_start + 1 .. a]`, lang in `nt_arena[b..c]`.
+    #[cfg(feature = "rdf-12")]
+    DirLangInline(triplelight_rdf::BaseDirection),
+    /// Directional language-tagged literal (`rdf-12`): value in `unescaped[a..b]`, lang in `unescaped[b..c]`.
+    #[cfg(feature = "rdf-12")]
+    DirLangUnescaped(triplelight_rdf::BaseDirection),
+    /// Typed literal: value in `nt_arena[nt_start + 1 .. a]`, datatype in `nt_arena[b..c]`.
+    TypedInline,
+    /// Typed literal: value in `unescaped[a..b]`, datatype in `unescaped[b..c]`.
+    TypedUnescaped,
+    /// RDF 1.2 triple term at `triples[a]`.
+    #[cfg(feature = "rdf-12")]
+    Triple,
+}
+
+#[derive(Clone, Copy)]
+struct EntryMeta {
+    nt_start: u32,
+    nt_end: u32,
+    a: u32,
+    b: u32,
+    c: u32,
+    kind: EntryKind,
+}
+
+/// Flat-arena decoded dictionary block: contiguous IDs for L1-dense binary search/gallop, front-coded N-Triples text
+/// expanded in place into `nt_arena`, and compact per-entry metadata for zero-allocation `TermRef` views.
+pub(super) struct DecodedBlock {
+    ids: Box<[TermId]>,
+    nt_arena: Box<[u8]>,
+    unescaped: Box<[u8]>,
+    entries: Box<[EntryMeta]>,
+    #[cfg(feature = "rdf-12")]
+    triples: Box<[triplelight_rdf::Triple]>,
+}
+
+#[inline]
+fn utf8_slice(buf: &[u8], start: u32, end: u32) -> &str {
+    // SAFETY: `decode_block` validates every `nt_arena` entry with `str::from_utf8` and only slices on ASCII framing
+    // byte boundaries; `unescaped` is only populated from valid `&str` bytes and sliced on those exact boundaries.
+    unsafe { std::str::from_utf8_unchecked(&buf[start as usize..end as usize]) }
+}
+
+impl DecodedBlock {
+    #[cfg(test)]
+    pub(super) fn empty() -> Self {
+        Self {
+            ids: Box::new([]),
+            nt_arena: Box::new([]),
+            unescaped: Box::new([]),
+            entries: Box::new([]),
+            #[cfg(feature = "rdf-12")]
+            triples: Box::new([]),
+        }
+    }
+
+    #[inline]
+    pub(super) fn len(&self) -> usize {
+        self.ids.len()
+    }
+
+    #[inline]
+    #[allow(dead_code)]
+    pub(super) fn is_empty(&self) -> bool {
+        self.ids.is_empty()
+    }
+
+    #[inline]
+    pub(super) fn ids(&self) -> &[TermId] {
+        &self.ids
+    }
+
+    #[inline]
+    pub(super) fn nt_bytes(&self, i: usize) -> &[u8] {
+        let e = &self.entries[i];
+        &self.nt_arena[e.nt_start as usize..e.nt_end as usize]
+    }
+
+    #[inline]
+    pub(super) fn kind(&self, i: usize) -> u64 {
+        match self.entries[i].kind {
+            EntryKind::IriInline | EntryKind::IriUnescaped => id_tag::IRI,
+            EntryKind::BlankInline | EntryKind::BlankUnescaped => id_tag::BLANK_NODE,
+            EntryKind::SimpleInline
+            | EntryKind::SimpleUnescaped
+            | EntryKind::LangInline
+            | EntryKind::LangUnescaped
+            | EntryKind::TypedInline
+            | EntryKind::TypedUnescaped => id_tag::LITERAL,
+            #[cfg(feature = "rdf-12")]
+            EntryKind::DirLangInline(_) | EntryKind::DirLangUnescaped(_) => id_tag::LITERAL,
+            #[cfg(feature = "rdf-12")]
+            EntryKind::Triple => id_tag::TRIPLE_TERM,
+        }
+    }
+
+    #[inline]
+    pub(super) fn term_ref(&self, i: usize) -> TermRef<'_> {
+        let e = &self.entries[i];
+        match e.kind {
+            EntryKind::IriInline => TermRef::NamedNode(NamedNodeRef::new_unchecked(utf8_slice(
+                &self.nt_arena,
+                e.nt_start + 1,
+                e.nt_end - 1,
+            ))),
+            EntryKind::IriUnescaped => TermRef::NamedNode(NamedNodeRef::new_unchecked(utf8_slice(
+                &self.unescaped,
+                e.a,
+                e.b,
+            ))),
+            EntryKind::BlankInline => TermRef::BlankNode(BlankNodeRef::new_unchecked(utf8_slice(
+                &self.nt_arena,
+                e.nt_start + 2,
+                e.nt_end,
+            ))),
+            EntryKind::BlankUnescaped => TermRef::BlankNode(BlankNodeRef::new_unchecked(utf8_slice(
+                &self.unescaped,
+                e.a,
+                e.b,
+            ))),
+            EntryKind::SimpleInline => TermRef::Literal(LiteralRef::new_simple_literal(utf8_slice(
+                &self.nt_arena,
+                e.a,
+                e.b,
+            ))),
+            EntryKind::SimpleUnescaped => TermRef::Literal(LiteralRef::new_simple_literal(utf8_slice(
+                &self.unescaped,
+                e.a,
+                e.b,
+            ))),
+            EntryKind::LangInline => TermRef::Literal(LiteralRef::new_language_tagged_literal_unchecked(
+                utf8_slice(&self.nt_arena, e.nt_start + 1, e.a),
+                utf8_slice(&self.nt_arena, e.b, e.c),
+            )),
+            EntryKind::LangUnescaped => TermRef::Literal(LiteralRef::new_language_tagged_literal_unchecked(
+                utf8_slice(&self.unescaped, e.a, e.b),
+                utf8_slice(&self.unescaped, e.b, e.c),
+            )),
+            #[cfg(feature = "rdf-12")]
+            EntryKind::DirLangInline(dir) => TermRef::Literal(
+                LiteralRef::new_directional_language_tagged_literal_unchecked(
+                    utf8_slice(&self.nt_arena, e.nt_start + 1, e.a),
+                    utf8_slice(&self.nt_arena, e.b, e.c),
+                    dir,
+                ),
+            ),
+            #[cfg(feature = "rdf-12")]
+            EntryKind::DirLangUnescaped(dir) => TermRef::Literal(
+                LiteralRef::new_directional_language_tagged_literal_unchecked(
+                    utf8_slice(&self.unescaped, e.a, e.b),
+                    utf8_slice(&self.unescaped, e.b, e.c),
+                    dir,
+                ),
+            ),
+            EntryKind::TypedInline => TermRef::Literal(LiteralRef::new_typed_literal(
+                utf8_slice(&self.nt_arena, e.nt_start + 1, e.a),
+                NamedNodeRef::new_unchecked(utf8_slice(&self.nt_arena, e.b, e.c)),
+            )),
+            EntryKind::TypedUnescaped => TermRef::Literal(LiteralRef::new_typed_literal(
+                utf8_slice(&self.unescaped, e.a, e.b),
+                NamedNodeRef::new_unchecked(utf8_slice(&self.unescaped, e.b, e.c)),
+            )),
+            #[cfg(feature = "rdf-12")]
+            EntryKind::Triple => TermRef::Triple(&self.triples[e.a as usize]),
+        }
+    }
+
+    pub(super) fn heap_bytes(&self) -> usize {
+        #[cfg(feature = "rdf-12")]
+        let triple_bytes = std::mem::size_of_val(&*self.triples);
+        #[cfg(not(feature = "rdf-12"))]
+        let triple_bytes = 0;
+        std::mem::size_of::<Self>()
+            + std::mem::size_of_val(&*self.ids)
+            + self.nt_arena.len()
+            + self.unescaped.len()
+            + std::mem::size_of_val(&*self.entries)
+            + triple_bytes
+    }
+}
+
 fn bad(s: &'static str) -> io::Error {
     io::Error::new(ErrorKind::InvalidData, s)
 }
@@ -39,20 +241,22 @@ pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u
     }
     let mut result = Vec::new();
     result.extend_from_slice(&(entries.len() as u16).to_le_bytes());
-    let mut previous = Vec::new();
+    let mut previous = String::new();
+    let mut current = String::new();
     let mut previous_id: Option<u64> = None;
     for (id, term) in entries {
         if id.0 == 0 {
             return Err(bad("zero term ID"));
         }
-        let text = term.to_string();
-        let text = text.as_bytes();
+        current.clear();
+        let _ = write!(&mut current, "{term}");
+        let text = current.as_bytes();
         if text.len() > MAX_TERM {
             return Err(bad("term too large"));
         }
         let prefix = text
             .iter()
-            .zip(&previous)
+            .zip(previous.as_bytes())
             .take_while(|(a, b)| a == b)
             .count();
         let suffix = &text[prefix..];
@@ -74,19 +278,274 @@ pub(super) fn encode(entries: &[(TermId, Term)], lean: bool) -> io::Result<Vec<u
         if result.len() > MAX_BLOCK {
             return Err(bad("term block too large"));
         }
-        previous.clear();
-        previous.extend_from_slice(text);
+        std::mem::swap(&mut previous, &mut current);
     }
     Ok(result)
 }
-/// Strictly decode a complete bounded block; no unchecked parsing of disk bytes. `lean` as for `encode`.
+fn push_parsed_term(
+    term: Term,
+    nt_start: u32,
+    nt_end: u32,
+    unescaped: &mut Vec<u8>,
+    #[cfg(feature = "rdf-12")] triples: &mut Vec<triplelight_rdf::Triple>,
+) -> io::Result<EntryMeta> {
+    let push_bytes = |buf: &mut Vec<u8>, s: &str| -> io::Result<(u32, u32)> {
+        let start = u32::try_from(buf.len()).map_err(|_| bad("term block too large"))?;
+        buf.extend_from_slice(s.as_bytes());
+        let end = u32::try_from(buf.len()).map_err(|_| bad("term block too large"))?;
+        Ok((start, end))
+    };
+    match term {
+        Term::NamedNode(node) => {
+            let (a, b) = push_bytes(unescaped, node.as_str())?;
+            Ok(EntryMeta { nt_start, nt_end, a, b, c: 0, kind: EntryKind::IriUnescaped })
+        }
+        Term::BlankNode(node) => {
+            let (a, b) = push_bytes(unescaped, node.as_str())?;
+            Ok(EntryMeta { nt_start, nt_end, a, b, c: 0, kind: EntryKind::BlankUnescaped })
+        }
+        Term::Literal(lit) => {
+            let lr = lit.as_ref();
+            let (a, b) = push_bytes(unescaped, lr.value())?;
+            #[cfg(feature = "rdf-12")]
+            if let (Some(lang), Some(dir)) = (lr.language(), lr.direction()) {
+                let (_, c) = push_bytes(unescaped, lang)?;
+                return Ok(EntryMeta { nt_start, nt_end, a, b, c, kind: EntryKind::DirLangUnescaped(dir) });
+            }
+            if let Some(lang) = lr.language() {
+                let (_, c) = push_bytes(unescaped, lang)?;
+                Ok(EntryMeta { nt_start, nt_end, a, b, c, kind: EntryKind::LangUnescaped })
+            } else if lr.datatype() == triplelight_rdf::vocab::xsd::STRING {
+                Ok(EntryMeta { nt_start, nt_end, a, b, c: 0, kind: EntryKind::SimpleUnescaped })
+            } else {
+                let (_, c) = push_bytes(unescaped, lr.datatype().as_str())?;
+                Ok(EntryMeta { nt_start, nt_end, a, b, c, kind: EntryKind::TypedUnescaped })
+            }
+        }
+        #[cfg(feature = "rdf-12")]
+        Term::Triple(triple) => {
+            let idx = u32::try_from(triples.len()).map_err(|_| bad("term block too large"))?;
+            triples.push(*triple);
+            Ok(EntryMeta { nt_start, nt_end, a: idx, b: 0, c: 0, kind: EntryKind::Triple })
+        }
+    }
+}
+
+fn parse_fallback(
+    strval: &str,
+    nt_start: u32,
+    nt_end: u32,
+    unescaped: &mut Vec<u8>,
+    #[cfg(feature = "rdf-12")] triples: &mut Vec<triplelight_rdf::Triple>,
+) -> io::Result<EntryMeta> {
+    let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+    push_parsed_term(
+        term,
+        nt_start,
+        nt_end,
+        unescaped,
+        #[cfg(feature = "rdf-12")]
+        triples,
+    )
+}
+
+/// Fast structural N-Triples parser for SHA-256-verified blocks (`canonical == false`): skips RFC 3987 IRI, BCP 47
+/// language-tag, and blank-node identifier validation while still rejecting malformed framing and falling back to
+/// `Term::from_str` for escapes, uppercase language tags, and RDF 1.2 triple terms.
+fn parse_entry_fast(
+    strval: &str,
+    nt_start: u32,
+    nt_end: u32,
+    unescaped: &mut Vec<u8>,
+    #[cfg(feature = "rdf-12")] triples: &mut Vec<triplelight_rdf::Triple>,
+) -> io::Result<EntryMeta> {
+    let bytes = strval.as_bytes();
+    let Some(&first) = bytes.first() else {
+        return Err(bad("invalid RDF term"));
+    };
+    #[cfg(feature = "rdf-12")]
+    if bytes.starts_with(b"<<(") {
+        return parse_fallback(strval, nt_start, nt_end, unescaped, triples);
+    }
+    match first {
+        b'<' => {
+            if bytes.len() < 2 || bytes[bytes.len() - 1] != b'>' {
+                return Err(bad("invalid RDF term"));
+            }
+            for &b in &bytes[1..bytes.len() - 1] {
+                if b == b'\\' {
+                    return parse_fallback(
+                        strval,
+                        nt_start,
+                        nt_end,
+                        unescaped,
+                        #[cfg(feature = "rdf-12")]
+                        triples,
+                    );
+                }
+                if b <= 0x20 || b == b'<' || b == b'>' {
+                    return Err(bad("invalid RDF term"));
+                }
+            }
+            Ok(EntryMeta { nt_start, nt_end, a: 0, b: 0, c: 0, kind: EntryKind::IriInline })
+        }
+        b'_' => {
+            if !bytes.starts_with(b"_:") || bytes.len() < 3 {
+                return Err(bad("invalid RDF term"));
+            }
+            if bytes[2..].iter().any(|&b| b <= 0x20) {
+                return Err(bad("invalid RDF term"));
+            }
+            Ok(EntryMeta { nt_start, nt_end, a: 0, b: 0, c: 0, kind: EntryKind::BlankInline })
+        }
+        b'"' => {
+            let mut close = 1usize;
+            while close < bytes.len() {
+                match bytes[close] {
+                    b'"' => break,
+                    b'\\' => {
+                        return parse_fallback(
+                            strval,
+                            nt_start,
+                            nt_end,
+                            unescaped,
+                            #[cfg(feature = "rdf-12")]
+                            triples,
+                        );
+                    }
+                    _ => close += 1,
+                }
+            }
+            if close == bytes.len() {
+                return Err(bad("invalid RDF term"));
+            }
+            let val_end = nt_start + close as u32;
+            let rest = &bytes[close + 1..];
+            if rest.is_empty() {
+                return Ok(EntryMeta {
+                    nt_start,
+                    nt_end,
+                    a: nt_start + 1,
+                    b: val_end,
+                    c: 0,
+                    kind: EntryKind::SimpleInline,
+                });
+            }
+            if let Some(lang_bytes) = rest.strip_prefix(b"@") {
+                if lang_bytes.is_empty() {
+                    return Err(bad("invalid RDF term"));
+                }
+                for &b in lang_bytes {
+                    if b.is_ascii_uppercase() {
+                        return parse_fallback(
+                            strval,
+                            nt_start,
+                            nt_end,
+                            unescaped,
+                            #[cfg(feature = "rdf-12")]
+                            triples,
+                        );
+                    }
+                    if !(b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+                        return Err(bad("invalid RDF term"));
+                    }
+                }
+                let lang_start = val_end + 2;
+                #[cfg(feature = "rdf-12")]
+                if let Some(dash) = lang_bytes.windows(2).position(|w| w == b"--") {
+                    if dash == 0 {
+                        return Err(bad("invalid RDF term"));
+                    }
+                    let dir = match &lang_bytes[dash + 2..] {
+                        b"ltr" => triplelight_rdf::BaseDirection::Ltr,
+                        b"rtl" => triplelight_rdf::BaseDirection::Rtl,
+                        _ => return Err(bad("invalid RDF term")),
+                    };
+                    return Ok(EntryMeta {
+                        nt_start,
+                        nt_end,
+                        a: val_end,
+                        b: lang_start,
+                        c: lang_start + dash as u32,
+                        kind: EntryKind::DirLangInline(dir),
+                    });
+                }
+                return Ok(EntryMeta {
+                    nt_start,
+                    nt_end,
+                    a: val_end,
+                    b: lang_start,
+                    c: nt_end,
+                    kind: EntryKind::LangInline,
+                });
+            }
+            if let Some(dt_framed) = rest.strip_prefix(b"^^<") {
+                let Some(dt) = dt_framed.strip_suffix(b">") else {
+                    return Err(bad("invalid RDF term"));
+                };
+                for &b in dt {
+                    if b == b'\\' {
+                        return parse_fallback(
+                            strval,
+                            nt_start,
+                            nt_end,
+                            unescaped,
+                            #[cfg(feature = "rdf-12")]
+                            triples,
+                        );
+                    }
+                    if b <= 0x20 || b == b'<' || b == b'>' {
+                        return Err(bad("invalid RDF term"));
+                    }
+                }
+                if dt == XSD_STRING {
+                    return Ok(EntryMeta {
+                        nt_start,
+                        nt_end,
+                        a: nt_start + 1,
+                        b: val_end,
+                        c: 0,
+                        kind: EntryKind::SimpleInline,
+                    });
+                }
+                return Ok(EntryMeta {
+                    nt_start,
+                    nt_end,
+                    a: val_end,
+                    b: val_end + 4,
+                    c: nt_end - 1,
+                    kind: EntryKind::TypedInline,
+                });
+            }
+            if rest[0].is_ascii_whitespace() {
+                return parse_fallback(
+                    strval,
+                    nt_start,
+                    nt_end,
+                    unescaped,
+                    #[cfg(feature = "rdf-12")]
+                    triples,
+                );
+            }
+            Err(bad("invalid RDF term"))
+        }
+        _ => parse_fallback(
+            strval,
+            nt_start,
+            nt_end,
+            unescaped,
+            #[cfg(feature = "rdf-12")]
+            triples,
+        ),
+    }
+}
+
+/// Decode a complete bounded block into a flat-arena `DecodedBlock`. `lean` as for `encode`.
 ///
-/// `canonical`: also require every term to re-serialize to exactly its stored text. That re-serializes all 256 terms
-/// of a block, so the read path (block-cache misses) skips it: the block's SHA-256 and the parse already reject
-/// corruption, and the text was canonical when the build wrote it. `verify` (`check_text_order`) runs it on every
-/// block. If a store's text were ever noncanonical (an old or buggy writer), the read path would still decode it, but
-/// lookups of a term's canonical form could miss its ID; that is why `verify` refuses such a store.
-pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec<(TermId, Term)>> {
+/// `canonical`: run full `Term::from_str` validation and require every term to re-serialize to exactly its stored text.
+/// The read path (block-cache misses on SHA-256-verified blocks) skips it and uses structural framing; `verify`
+/// (`check_text_order`) runs it on every block.
+pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Result<DecodedBlock> {
     if data.len() > MAX_BLOCK {
         return Err(bad("term block too large"));
     }
@@ -98,8 +557,15 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
         return Err(bad("invalid term block count"));
     }
     let mut pos = 2usize;
-    let mut previous = Vec::new();
-    let mut result = Vec::with_capacity(count);
+    let mut ids = Vec::with_capacity(count);
+    let mut nt_arena = Vec::with_capacity(data.len().saturating_mul(2));
+    let mut unescaped = Vec::new();
+    let mut entries = Vec::with_capacity(count);
+    #[cfg(feature = "rdf-12")]
+    let mut triples = Vec::new();
+    let mut canonical_buf = String::new();
+    let mut prev_start = 0usize;
+    let mut prev_len = 0usize;
     let mut previous_id: Option<u64> = None;
     for _ in 0..count {
         let (id, prefix, suffix, header) = if lean {
@@ -107,7 +573,10 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
             let delta = get_varint(data, &mut p)?;
             let id = match previous_id {
                 None => delta,
-                Some(prev) => prev.checked_add(delta).filter(|_| delta > 0).ok_or_else(|| bad("invalid term block prefix or ID"))?,
+                Some(prev) => prev
+                    .checked_add(delta)
+                    .filter(|_| delta > 0)
+                    .ok_or_else(|| bad("invalid term block prefix or ID"))?,
             };
             let prefix = usize::try_from(get_varint(data, &mut p)?).map_err(|_| bad("term too large"))?;
             let suffix = usize::try_from(get_varint(data, &mut p)?).map_err(|_| bad("term too large"))?;
@@ -127,29 +596,72 @@ pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec
             .checked_add(suffix)
             .filter(|v| *v <= data.len())
             .ok_or_else(|| bad("truncated term suffix"))?;
-        let length = prefix
+        let _length = prefix
             .checked_add(suffix)
             .filter(|v| *v <= MAX_TERM)
             .ok_or_else(|| bad("term too large"))?;
-        if id.0 == 0 || prefix > previous.len() {
+        if id.0 == 0 || prefix > prev_len {
             return Err(bad("invalid term block prefix or ID"));
         }
-        let mut text = Vec::with_capacity(length);
-        text.extend_from_slice(&previous[..prefix]);
-        text.extend_from_slice(&data[header..end]);
-        let strval = std::str::from_utf8(&text).map_err(|_| bad("invalid term UTF-8"))?;
-        let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
-        if canonical && term.to_string() != strval {
-            return Err(bad("noncanonical RDF term"));
+        let nt_start = nt_arena.len();
+        if prefix > 0 {
+            nt_arena.extend_from_within(prev_start..prev_start + prefix);
         }
-        result.push((id, term));
-        previous = text;
+        nt_arena.extend_from_slice(&data[header..end]);
+        let nt_end = nt_arena.len();
+        prev_start = nt_start;
+        prev_len = nt_end - nt_start;
+        let nt_start_u32 = u32::try_from(nt_start).map_err(|_| bad("term block too large"))?;
+        let nt_end_u32 = u32::try_from(nt_end).map_err(|_| bad("term block too large"))?;
+        let strval = std::str::from_utf8(&nt_arena[nt_start..nt_end]).map_err(|_| bad("invalid term UTF-8"))?;
+        let meta = if canonical {
+            let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
+            canonical_buf.clear();
+            let _ = write!(&mut canonical_buf, "{term}");
+            if canonical_buf != strval {
+                return Err(bad("noncanonical RDF term"));
+            }
+            push_parsed_term(
+                term,
+                nt_start_u32,
+                nt_end_u32,
+                &mut unescaped,
+                #[cfg(feature = "rdf-12")]
+                &mut triples,
+            )?
+        } else {
+            parse_entry_fast(
+                strval,
+                nt_start_u32,
+                nt_end_u32,
+                &mut unescaped,
+                #[cfg(feature = "rdf-12")]
+                &mut triples,
+            )?
+        };
+        ids.push(id);
+        entries.push(meta);
         pos = end;
     }
     if pos != data.len() {
         return Err(bad("trailing term block bytes"));
     }
-    Ok(result)
+    Ok(DecodedBlock {
+        ids: ids.into_boxed_slice(),
+        nt_arena: nt_arena.into_boxed_slice(),
+        unescaped: unescaped.into_boxed_slice(),
+        entries: entries.into_boxed_slice(),
+        #[cfg(feature = "rdf-12")]
+        triples: triples.into_boxed_slice(),
+    })
+}
+
+#[cfg(test)]
+pub(super) fn decode(data: &[u8], lean: bool, canonical: bool) -> io::Result<Vec<(TermId, Term)>> {
+    let block = decode_block(data, lean, canonical)?;
+    Ok((0..block.len())
+        .map(|i| (block.ids()[i], block.term_ref(i).into_owned()))
+        .collect())
 }
 #[cfg(test)]
 mod tests {
@@ -227,6 +739,64 @@ mod tests {
         bad.extend_from_slice(b"<a ");
         assert!(decode(&bad, true, false).is_err());
     }
+    #[test]
+    fn decoded_block_fast_path_matches_canonical_and_rejects_malformed_framing() {
+        let terms = vec![
+            (TermId((1 << 60) | 1), NamedNode::new("http://example.org/a").unwrap().into()),
+            (TermId((1 << 60) | 2), NamedNode::new("urn:é/path").unwrap().into()),
+            (TermId((2 << 60) | 1), BlankNode::new("b0").unwrap().into()),
+            (TermId((3 << 60) | 1), Literal::new_simple_literal("plain").into()),
+            (TermId((3 << 60) | 2), Literal::new_language_tagged_literal("bonjour", "fr-ca").unwrap().into()),
+            (
+                TermId((3 << 60) | 3),
+                Literal::new_typed_literal("42", NamedNode::new("http://www.w3.org/2001/XMLSchema#integer").unwrap()).into(),
+            ),
+        ];
+        let encoded = encode(&terms, true).unwrap();
+        let fast = decode_block(&encoded, true, false).unwrap();
+        let strict = decode_block(&encoded, true, true).unwrap();
+        assert_eq!(fast.len(), terms.len());
+        assert!(!fast.is_empty());
+        assert!(fast.unescaped.is_empty(), "unescaped arena stays empty for blocks without escapes");
+        assert!(fast.heap_bytes() > fast.nt_arena.len());
+        for (i, (id, term)) in terms.iter().enumerate() {
+            assert_eq!(fast.ids()[i], *id);
+            assert_eq!(fast.term_ref(i), term.as_ref());
+            assert_eq!(strict.term_ref(i), term.as_ref());
+            assert_eq!(fast.nt_bytes(i), term.to_string().as_bytes());
+            assert_eq!(fast.kind(i), id.0 >> 60);
+        }
+        // Escaped literal uses the fallback path and still produces identical TermRef.
+        let escaped = vec![(TermId((3 << 60) | 9), Literal::new_simple_literal("line1\n\"line2\"\\").into())];
+        let esc_bytes = encode(&escaped, true).unwrap();
+        let esc_block = decode_block(&esc_bytes, true, false).unwrap();
+        assert!(!esc_block.unescaped.is_empty());
+        assert_eq!(esc_block.term_ref(0), escaped[0].1.as_ref());
+        // Malformed framing is rejected on the fast path.
+        for bad_text in [
+            b"" as &[u8],
+            b"<a ",
+            b"<a><b>",
+            b"<a b>",
+            b"_:",
+            b"_:a b",
+            b"\"unclosed",
+            b"\"a\"@",
+            b"\"a\"@en!",
+            b"\"a\"^^<http://example.org/dt",
+            b"\"a\"^^<http://example.org/dt>x",
+            b"\"bad\\z\"",
+            b"not-a-term",
+            &[b'"', 0xff, b'"'],
+        ] {
+            let mut raw = vec![1, 0];
+            put_varint(&mut raw, 1);
+            put_varint(&mut raw, 0);
+            put_varint(&mut raw, bad_text.len() as u64);
+            raw.extend_from_slice(bad_text);
+            assert!(decode_block(&raw, true, false).is_err(), "expected error for {bad_text:?}");
+        }
+    }
 }
 
 /// `RDFDID04` (#105): a one-byte codec tag, then the lean block (`encode(_, true)`): stored as is (`RAW`), or as one
@@ -253,16 +823,25 @@ pub(super) fn encode_tagged(entries: &[(TermId, Term)], compress: bool) -> io::R
     Ok(out)
 }
 
-/// Decodes an `RDFDID04` block; `canonical` as for `decode`. A zstd frame may not expand past the largest lean block.
-pub(super) fn decode_tagged(data: &[u8], canonical: bool) -> io::Result<Vec<(TermId, Term)>> {
+/// Decodes an `RDFDID04` block into a `DecodedBlock`; `canonical` as for `decode_block`. A zstd frame may not expand
+/// past the largest lean block.
+pub(super) fn decode_tagged_block(data: &[u8], canonical: bool) -> io::Result<DecodedBlock> {
     match data.split_first() {
-        Some((&RAW, rest)) => decode(rest, true, canonical),
+        Some((&RAW, rest)) => decode_block(rest, true, canonical),
         Some((&ZSTD, rest)) => {
             let lean = zstd::bulk::decompress(rest, MAX_BLOCK).map_err(|_| bad("invalid compressed term block"))?;
-            decode(&lean, true, canonical)
+            decode_block(&lean, true, canonical)
         }
         _ => Err(bad("invalid term block codec")),
     }
+}
+
+#[cfg(test)]
+pub(super) fn decode_tagged(data: &[u8], canonical: bool) -> io::Result<Vec<(TermId, Term)>> {
+    let block = decode_tagged_block(data, canonical)?;
+    Ok((0..block.len())
+        .map(|i| (block.ids()[i], block.term_ref(i).into_owned()))
+        .collect())
 }
 
 #[cfg(test)]

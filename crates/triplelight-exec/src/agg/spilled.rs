@@ -16,16 +16,16 @@ use crate::id_hash::FastSet;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// For the general path, which holds its input once more in the groups: spill when twice the input does not fit.
-    pub(crate) fn should_spill_general(&self, rows: usize) -> bool {
+    pub(super) fn should_spill_general(&self, rows: usize) -> bool {
         self.budget.is_some_and(|b| b.spill_dir_for(rows, (rows as u64 * self.row_bytes()).saturating_mul(2)).is_some())
     }
 
     /// Whether the input of `rows` rows must spill even if it fits (`MemoryBudget::with_spill_rows`).
-    pub(crate) fn forced_spill(&self, rows: usize) -> bool { self.budget.is_some_and(|b| b.forces_spill(rows)) }
+    pub(super) fn forced_spill(&self, rows: usize) -> bool { self.budget.is_some_and(|b| b.forces_spill(rows)) }
 
     /// Runs `f` in memory. `None` if it ran out of budget and the query can spill instead (`spillable` and a scratch
     /// directory); its reservations were returned by the unwind. Other stops (cancel, timeout, storage) pass through.
-    pub(crate) fn in_memory_or_spill<T>(&self, spillable: bool, f: impl FnOnce() -> T) -> Option<T> {
+    pub(super) fn in_memory_or_spill<T>(&self, spillable: bool, f: impl FnOnce() -> T) -> Option<T> {
         if !(spillable && self.budget.is_some_and(|b| b.scratch_dir().is_some())) { return Some(f()) }
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
             Ok(v) => Some(v),
@@ -36,7 +36,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// Writes a GROUP BY input of `n_rows` rows (each `vars.len()` IDs, keys at `kidx`) to disk by key partition. The
     /// caller then drops its in-memory rows and calls `group_partitions`. The write buffers are charged while it runs.
-    pub(crate) fn spill_for_group<'r>(&self, kidx: &[usize], n_rows: usize, rows: impl IntoIterator<Item = &'r [TermId]>) -> spill::Spill {
+    pub(super) fn spill_for_group<'r>(&self, kidx: &[usize], n_rows: usize, rows: impl IntoIterator<Item = &'r [TermId]>) -> spill::Spill {
         let budget = self.budget.expect("spill needs a budget");
         let dir = budget.scratch_dir().expect("spill needs a scratch directory");
         let (parts, buffer) = spill::partitions_for(n_rows as u64 * self.row_bytes(), budget.available());
@@ -48,7 +48,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// Groups each partition with `group`, which must emit one row per group, in first-seen order, and merges the
     /// partitions' groups back into first-seen order. The merged result is charged as it grows.
-    pub(crate) fn group_partitions(&self, spilled: &spill::Spill, kidx: &[usize], group: impl Fn(Vec<Row>) -> Vec<Row>) -> Vec<Row> {
+    pub(super) fn group_partitions(&self, spilled: &spill::Spill, kidx: &[usize], group: impl Fn(Vec<Row>) -> Vec<Row>) -> Vec<Row> {
         let mut held = self.reserve(0);
         let mut out: Vec<(u64, Row)> = Vec::new();
         let mut key: Vec<TermId> = Vec::with_capacity(kidx.len());

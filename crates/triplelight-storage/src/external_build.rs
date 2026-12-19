@@ -1,10 +1,10 @@
 //! External construction of compressed snapshots; bounded run buffers, with scratch on disk.
 use super::{
     Snapshot,
-    disk_index::{DiskIndex, write_index_stream},
+    disk_index::{DiskIndex, write_index_seekable},
     base_format::{CATALOG_FILE, FILES, QUAD_FILES},
     external_sort::ExternalSort,
-    fixed_sort::{FixedSort, read_fixed},
+    fixed_sort::{FixedSort, FixedStream},
 };
 use crate::model::{Perm, TermId};
 use triplelight_rdf::{Term, Triple};
@@ -104,7 +104,7 @@ where
 {
     const { assert!(W == 8 * N) };
     let mut sorter = FixedSort::<W>::new(dir, run_budget)?;
-    let mut input = BufReader::new(File::open(raw)?);
+    let mut input = BufReader::with_capacity(256 * 1024, File::open(raw)?);
     let mut row = [0u8; W];
     let mut key = [0u8; W];
     for _ in 0..count {
@@ -112,14 +112,14 @@ where
         key_of(&row, &mut key);
         sorter.push(key)?;
     }
-    let sorted = sorter.finish()?;
-    let mut reader = UniqueRows::<N, W>::open(&sorted)?;
-    let mut unique = 0u64;
-    while reader.next().transpose()?.is_some() { unique += 1; }
-    let rows = UniqueRows::<N, W>::open(&sorted)?;
+    drop(input);
+    let rows = UniqueRows::<N, W>::new(sorter.finish_stream()?);
     let path = dir.join(name);
-    let mut output = BufWriter::new(OpenOptions::new().write(true).create_new(true).open(&path)?);
-    write_index_stream(&mut output, unique, rows)?;
+    let mut output = BufWriter::with_capacity(
+        256 * 1024,
+        OpenOptions::new().write(true).create_new(true).open(&path)?,
+    );
+    write_index_seekable(&mut output, rows)?;
     output.flush()?; output.get_ref().sync_all()?; drop(output);
     Ok(DiskIndex::<N>::open(path)?.identity())
 }
@@ -155,6 +155,7 @@ pub(super) struct Builder {
     /// triple count. When set, the term sort holds each shard's distinct terms, not every occurrence, and `finish` maps
     /// the rows to global IDs by array lookup instead of sorting one record per occurrence.
     dedup_rows: Option<Vec<DedupShard>>,
+    scratch: Vec<u8>,
 }
 /// One shard of a deduplicating parse: its rows file (three big-endian local IDs per triple), the number of local IDs it
 /// handed out (dense from 0) and its number of triples.
@@ -179,7 +180,7 @@ impl Builder {
     }
     /// Counts one triple whose terms the deduplicating parse recorded itself (`dedup_shard`).
     fn count_triple(&mut self) { self.triples += 1 }
-    fn push_term_record(&mut self, record: Vec<u8>) -> io::Result<()> { self.terms.push(record) }
+    fn push_term_slice(&mut self, record: &[u8]) -> io::Result<()> { self.terms.push_slice(record) }
     /// Ends this shard's term sort: its sorted run file, the largest record it saw, and its triple count.
     fn finish_shard(&mut self) -> io::Result<(std::path::PathBuf, usize, u64)> {
         let path = self.terms.finish()?;
@@ -203,6 +204,7 @@ impl Builder {
             index_workers: 1,
             orders: kept_orders_setting(),
             dedup_rows: None,
+            scratch: Vec::new(),
         })
     }
     fn add(&mut self, terms: [String; 3]) -> io::Result<()> {
@@ -242,11 +244,12 @@ impl Builder {
             }
             #[cfg(feature = "rdf-12")]
             if term.starts_with("<<(") { self.push_parts(&term)? }
-            let mut r = term.into_bytes();
-            r.push(0);
-            r.extend_from_slice(&triple_id.to_be_bytes());
-            r.push(pos as u8);
-            self.terms.push(r)?;
+            self.scratch.clear();
+            self.scratch.extend_from_slice(term.as_bytes());
+            self.scratch.push(0);
+            self.scratch.extend_from_slice(&triple_id.to_be_bytes());
+            self.scratch.push(pos as u8);
+            self.terms.push_slice(&self.scratch)?;
         }
         Ok(())
     }
@@ -260,11 +263,12 @@ impl Builder {
         for part in [t.subject.to_string(), t.predicate.to_string(), t.object.to_string()] {
             if part.len() > MAX_TERM { return Err(bad("invalid or oversized encoded RDF term")) }
             if part.starts_with("<<(") { self.push_parts(&part)? }
-            let mut r = part.into_bytes();
-            r.push(0);
-            r.extend_from_slice(&FREE_ROW.to_be_bytes());
-            r.push(FREE_POS);
-            self.terms.push(r)?;
+            self.scratch.clear();
+            self.scratch.extend_from_slice(part.as_bytes());
+            self.scratch.push(0);
+            self.scratch.extend_from_slice(&FREE_ROW.to_be_bytes());
+            self.scratch.push(FREE_POS);
+            self.terms.push_slice(&self.scratch)?;
         }
         Ok(())
     }
@@ -272,6 +276,7 @@ impl Builder {
         // The last merge is not written out: records stream straight from the runs into the dictionary pass.
         let mut stream = self.terms.finish_stream()?;
         let mut mapping = FixedSort::<17>::new(dir, MEMORY)?;
+        mapping.sort_parallel();
         let mut dict = BufWriter::new(
             OpenOptions::new()
                 .read(true)
@@ -288,7 +293,8 @@ impl Builder {
         // written as RDFSNAP7, which carries `has_rdf12_terms` and which builds without RDF 1.2 support refuse.
         #[cfg_attr(not(feature = "rdf-12"), allow(unused_mut))]
         let mut rdf12 = false;
-        while let Some(r) = stream.next_record()? {
+        let mut r = Vec::new();
+        while stream.next_record_into(&mut r)? {
             if r.len() < 10 || r[r.len() - 10] != 0 {
                 return Err(bad("malformed term run"));
             }
@@ -333,8 +339,7 @@ impl Builder {
         // The term runs have been fully consumed; free them before the mapping sort and index builds.
         stream.discard()?;
         checkpoint(1)?;
-        let assignments = mapping.finish()?;
-        let mut input = BufReader::new(File::open(&assignments)?);
+        let mut assignments = mapping.finish_stream()?;
         let raw = dir.join(".triples.raw");
         let quad_raw = dir.join(".quads.raw");
         let mut triples =
@@ -352,15 +357,17 @@ impl Builder {
         if let Some(shards) = self.dedup_rows.take() {
             // The deduplicating parse reads N-Triples only; it has no quad or graph-name rows to remap.
             if self.quads + self.graph_names > 0 { return Err(bad("deduplicated build with named graphs")) }
-            remap_dedup(&mut input, &shards, &mut triples, self.triples)?;
+            remap_dedup(&mut assignments, &shards, &mut triples, self.triples)?;
         } else {
         for row in 0..rows {
             let arity = if row < self.triples { 3 } else if row < self.triples + self.quads { 4 } else { 1 };
             let mut current_id = None;
             let mut ids = [[0u8; 8]; 4];
             for pos in 0..arity as u8 {
-                let mut r = [0u8; 17];
-                if !read_fixed(&mut input, &mut r)? { return Err(bad("missing term assignment")) }
+                let r = match assignments.next() {
+                    Some(r) => r?,
+                    None => return Err(bad("missing term assignment")),
+                };
                 if r[8] != pos { return Err(bad("invalid term assignment")); }
                 let id = u64::from_be_bytes(r[..8].try_into().unwrap());
                 if pos == 0 {
@@ -383,16 +390,15 @@ impl Builder {
         }
         if let Some(mut q) = quads.take() { q.flush()?; }
         // Only row-less part records (RDF 1.2 triple-term parts, `push_parts`) may follow the rows; they sort last.
-        let mut extra = [0u8; 17];
-        while read_fixed(&mut input, &mut extra)? {
+        for extra in assignments.by_ref() {
+            let extra = extra?;
             let free = cfg!(feature = "rdf-12") && extra[..8] == FREE_ROW.to_be_bytes() && extra[8] == FREE_POS;
             if !free { return Err(bad("extra term assignment")) }
         }
         }
         triples.flush()?;
         drop(triples);
-        drop(input);
-        fs::remove_file(&assignments)?;
+        drop(assignments);
         checkpoint(2)?;
         let dictionary_identity = super::lazy_dictionary::convert_unified(dir)?;
         checkpoint(3)?;
@@ -438,7 +444,6 @@ impl Builder {
         #[cfg(feature = "rdf-12")]
         if rdf12 { identities.push(write_triple_terms(dir)?) }
         // Finish and remove all scratch before publishing the manifest.
-        drop(mapping);
         drop(self.terms);
         let mut manifest = BufWriter::new(
             OpenOptions::new()
@@ -510,19 +515,19 @@ fn write_catalog(dir: &Path, mut graph_ids: Vec<u64>) -> io::Result<[u8; 32]> {
     out.get_ref().sync_all()?;
     Ok(identity)
 }
-/// The distinct rows of a sorted `FixedSort` output of `W` = `8 * N`-byte records, read without a per-row allocation.
+/// The distinct rows of a sorted `FixedStream<W>` of `W` = `8 * N`-byte records, decoded without allocation.
 struct UniqueRows<const N: usize, const W: usize> {
-    input: BufReader<File>,
+    stream: FixedStream<W>,
     previous: Option<[u8; W]>,
     done: bool,
 }
 impl<const N: usize, const W: usize> UniqueRows<N, W> {
-    fn open(path: &Path) -> io::Result<Self> {
-        Ok(Self {
-            input: BufReader::with_capacity(64 * 1024, File::open(path)?),
+    fn new(stream: FixedStream<W>) -> Self {
+        Self {
+            stream,
             previous: None,
             done: false,
-        })
+        }
     }
 }
 impl<const N: usize, const W: usize> Iterator for UniqueRows<N, W> {
@@ -531,10 +536,9 @@ impl<const N: usize, const W: usize> Iterator for UniqueRows<N, W> {
         if self.done {
             return None;
         }
-        let mut bytes = [0u8; W];
         loop {
-            match read_fixed(&mut self.input, &mut bytes) {
-                Ok(true) => {
+            match self.stream.next() {
+                Some(Ok(bytes)) => {
                     if self.previous == Some(bytes) {
                         continue;
                     }
@@ -546,11 +550,11 @@ impl<const N: usize, const W: usize> Iterator for UniqueRows<N, W> {
                     self.previous = Some(bytes);
                     return Some(Ok(row));
                 }
-                Ok(false) => {
+                None => {
                     self.done = true;
                     return None;
                 }
-                Err(e) => {
+                Some(Err(e)) => {
                     self.done = true;
                     return Some(Err(e));
                 }
@@ -634,7 +638,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
             handles.push(scope.spawn(move || -> io::Result<(Builder, (std::path::PathBuf, usize, u64), Option<DedupShard>)> {
                 let mut b = Builder::with_budget(dir, worker_budget)?;
                 let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
-                let input = BufReader::new(file.take(end - start));
+                let input = BufReader::with_capacity(256 * 1024, file.take(end - start));
                 if let Some(map_bytes) = dedup {
                     let shard_rows = dedup_shard(dir, shard, &mut b, input, map_bytes)?;
                     let sorted = b.finish_shard()?;
@@ -666,7 +670,8 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         paths.push(path.clone());
         observed = observed.max(*max);
     }
-    let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), shards.min(3))?;
+    let index_workers = shards.min(kept_orders_setting().count_ones() as usize).max(1);
+    let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), index_workers)?;
     drop(builders);
     combined.finish(dir)
 }
@@ -698,6 +703,42 @@ fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
     index.validate()?;
     Ok(index.identity())
 }
+#[derive(Default, Clone, Copy)]
+struct FastBuildHasher;
+struct FastHasher(u64);
+impl std::hash::BuildHasher for FastBuildHasher {
+    type Hasher = FastHasher;
+    fn build_hasher(&self) -> Self::Hasher { FastHasher(0) }
+}
+impl std::hash::Hasher for FastHasher {
+    #[inline]
+    fn finish(&self) -> u64 { self.0 }
+    #[inline]
+    fn write(&mut self, mut bytes: &[u8]) {
+        const K: u64 = 0x517cc1b727220a95;
+        let mut h = self.0;
+        while bytes.len() >= 8 {
+            let w = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+            h = (h.rotate_left(5) ^ w).wrapping_mul(K);
+            bytes = &bytes[8..];
+        }
+        if bytes.len() >= 4 {
+            let w = u32::from_ne_bytes(bytes[..4].try_into().unwrap()) as u64;
+            h = (h.rotate_left(5) ^ w).wrapping_mul(K);
+            bytes = &bytes[4..];
+        }
+        if bytes.len() >= 2 {
+            let w = u16::from_ne_bytes(bytes[..2].try_into().unwrap()) as u64;
+            h = (h.rotate_left(5) ^ w).wrapping_mul(K);
+            bytes = &bytes[2..];
+        }
+        if let Some(&b) = bytes.first() {
+            h = (h.rotate_left(5) ^ b as u64).wrapping_mul(K);
+        }
+        self.0 = h;
+    }
+}
+
 /// One shard of a deduplicating parse (task #91). Each distinct term gets a local ID, dense from 0 in order of first
 /// appearance, and each triple is written as three big-endian local IDs. When the term map outgrows `map_bytes` it is
 /// pushed into the shard's sorter as records `(text, 0, shard << 56 | local ID, 0)` and cleared, so a term seen again
@@ -706,52 +747,65 @@ fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, m
     use std::collections::HashMap;
     let rows_path = dir.join(format!(".rows-{shard}"));
     let mut rows = BufWriter::with_capacity(1 << 20, OpenOptions::new().write(true).create_new(true).open(&rows_path)?);
-    let mut map: HashMap<String, u64> = HashMap::new();
+    let mut map: HashMap<String, u64, FastBuildHasher> = HashMap::with_hasher(FastBuildHasher);
+    let mut rec_buf: Vec<u8> = Vec::with_capacity(256);
     let (mut used, mut next, mut flushes, mut sorted_bytes) = (0usize, 0u64, 0u64, 0u64);
-    let flush = |map: &mut HashMap<String, u64>, b: &mut Builder, sorted_bytes: &mut u64| -> io::Result<()> {
+    let flush = |map: &mut HashMap<String, u64, FastBuildHasher>, b: &mut Builder, rec_buf: &mut Vec<u8>, sorted_bytes: &mut u64| -> io::Result<()> {
         for (text, local) in map.drain() {
-            let mut r = text.into_bytes();
-            r.push(0);
-            r.extend_from_slice(&(((shard as u64) << 56) | local).to_be_bytes());
-            r.push(0);
-            *sorted_bytes += r.len() as u64;
-            b.push_term_record(r)?;
+            rec_buf.clear();
+            rec_buf.extend_from_slice(text.as_bytes());
+            rec_buf.push(0);
+            rec_buf.extend_from_slice(&(((shard as u64) << 56) | local).to_be_bytes());
+            rec_buf.push(0);
+            *sorted_bytes += rec_buf.len() as u64;
+            b.push_term_slice(rec_buf)?;
         }
         Ok(())
     };
-    for t in triplelight_core::ntriples::read_ntriples(input) {
-        let t: Triple = t?;
+    #[cfg_attr(not(feature = "rdf-12"), allow(unused_variables))]
+    fn intern_term(
+        term: &str,
+        map: &mut HashMap<String, u64, FastBuildHasher>,
+        next: &mut u64,
+        used: &mut usize,
+        rows: &mut BufWriter<File>,
+        b: &mut Builder,
+    ) -> io::Result<()> {
+        if term.len() > MAX_TERM || term.as_bytes().contains(&0) {
+            return Err(bad("invalid or oversized encoded RDF term"));
+        }
+        let local = match map.get(term) {
+            Some(&local) => local,
+            None => {
+                // RDF 1.2: a triple term's parts become dictionary terms too, as row-less records (`push_parts`).
+                #[cfg(feature = "rdf-12")]
+                if term.starts_with("<<(") { b.push_parts(term)? }
+                let local = *next;
+                *next += 1;
+                *used += term.len();
+                map.insert(term.to_owned(), local);
+                local
+            }
+        };
+        rows.write_all(&local.to_be_bytes())
+    }
+    triplelight_core::ntriples::for_each_ntriples_raw(input, |s, p, o| {
         // The deduplicating parse numbers rows by position, so it needs only the bound.
         b.check_shard_room()?;
-        for term in [t.subject.to_string(), t.predicate.to_string(), t.object.to_string()] {
-            if term.len() > MAX_TERM || term.as_bytes().contains(&0) {
-                return Err(bad("invalid or oversized encoded RDF term"));
-            }
-            // RDF 1.2: a triple term's parts become dictionary terms too, as row-less records (`push_parts`).
-            #[cfg(feature = "rdf-12")]
-            if term.starts_with("<<(") && !map.contains_key(term.as_str()) { b.push_parts(&term)? }
-            let local = match map.get(term.as_str()) {
-                Some(&local) => local,
-                None => {
-                    let local = next;
-                    next += 1;
-                    used += term.len();
-                    map.insert(term, local);
-                    local
-                }
-            };
-            rows.write_all(&local.to_be_bytes())?;
-        }
+        intern_term(s, &mut map, &mut next, &mut used, &mut rows, b)?;
+        intern_term(p, &mut map, &mut next, &mut used, &mut rows, b)?;
+        intern_term(o, &mut map, &mut next, &mut used, &mut rows, b)?;
         b.count_triple();
         // Text bytes plus the table itself: each bucket holds a `String` header (24 bytes) and a `u64`, plus one control
         // byte, and the bucket array grows by powers of two, so charge its capacity rather than its length.
         if used + map.capacity() * 33 > map_bytes {
-            flush(&mut map, b, &mut sorted_bytes)?;
+            flush(&mut map, b, &mut rec_buf, &mut sorted_bytes)?;
             flushes += 1;
             used = 0;
         }
-    }
-    flush(&mut map, b, &mut sorted_bytes)?;
+        Ok(())
+    })?;
+    flush(&mut map, b, &mut rec_buf, &mut sorted_bytes)?;
     rows.flush()?;
     // `flushes` counts the map evictions during the parse (the final drain is not one).
     if std::env::var_os("TRIPLELIGHT_DEDUP_TRACE").is_some() {
@@ -762,7 +816,7 @@ fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, m
 /// Writes `.triples.raw` rows from the dedup rows files: `assignments` holds one 17-byte record per local ID
 /// `(shard << 56 | local, 0, global ID)`, sorted by local ID, so each shard's IDs arrive dense and in order and its
 /// local-to-global table is read into memory.
-fn remap_dedup(assignments: &mut impl Read, shards: &[DedupShard], out: &mut impl Write, triples: u64) -> io::Result<()> {
+fn remap_dedup(assignments: &mut FixedStream<17>, shards: &[DedupShard], out: &mut impl Write, triples: u64) -> io::Result<()> {
     const LOCAL: u64 = (1 << 56) - 1;
     let mut table: Vec<u64> = Vec::new();
     let mut done = 0usize;
@@ -783,9 +837,9 @@ fn remap_dedup(assignments: &mut impl Read, shards: &[DedupShard], out: &mut imp
         fs::remove_file(&sh.rows)?;
         Ok(sh.triples)
     };
-    // The mapping is a `FixedSort<17>` output since #90: raw 17-byte records, no length prefix.
-    let mut r = [0u8; 17];
-    while read_fixed(assignments, &mut r)? {
+    // The mapping is a `FixedSort<17>` stream since #90: raw 17-byte records, no length prefix.
+    for r in assignments {
+        let r = r?;
         let id = u64::from_be_bytes(r[..8].try_into().unwrap());
         // Row-less RDF 1.2 part records (`push_parts`) sort after every row; they map to no row.
         if cfg!(feature = "rdf-12") && id == FREE_ROW && r[8] == FREE_POS { continue }
@@ -805,7 +859,7 @@ pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
     fs::create_dir(dir)?;
     let mut builder = Builder::new(dir)?;
     if let Some(path) = path {
-        let input = BufReader::new(File::open(path)?);
+        let input = BufReader::with_capacity(256 * 1024, File::open(path)?);
         for t in triplelight_core::ntriples::read_ntriples(input) {
             let t: Triple = t?;
             builder.add([

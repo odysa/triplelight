@@ -1,6 +1,8 @@
 //! Left-deep, order-aware subset DP for small BGPs, connected greedy extension for large BGPs.
 use super::plan::{JoinTree, Slot, TriplePattern};
-use super::stats::{Stats, cardinal, has_repeated_variable, scan_permutation, slots, variables};
+use super::stats::{
+    BgpScratch, Stats, cardinal, has_repeated_variable, scan_permutation, slots, variables,
+};
 use crate::model::Perm;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -331,13 +333,14 @@ fn dp_index(patterns: &[TriplePattern], stats: &Stats) -> Candidate {
         last[1 << i] = i;
     }
     let mut subset = Vec::with_capacity(patterns.len());
+    let mut scratch = BgpScratch::default();
     for mask in 1usize..full {
         if mask.is_power_of_two() {
             continue;
         }
         subset.clear();
         subset.extend(pattern_subset(patterns, mask));
-        cardinalities[mask] = stats.estimate_bgp(&subset);
+        cardinalities[mask] = stats.estimate_bgp_with_scratch(&subset, &mut scratch);
         let mut remaining = mask;
         while remaining != 0 {
             let i = remaining.trailing_zeros() as usize;
@@ -386,12 +389,15 @@ fn dp(patterns: &[TriplePattern], stats: &Stats, mode: BinaryJoinMode) -> Candid
             keep(&mut states[1 << i], c.clone());
         }
     }
+    let mut subset = Vec::with_capacity(n);
+    let mut scratch = BgpScratch::default();
     for mask in 1usize..full {
         if mask.count_ones() < 2 {
             continue;
         }
-        let subset: Vec<_> = pattern_subset(patterns, mask).collect();
-        let rows = stats.estimate_bgp(&subset);
+        subset.clear();
+        subset.extend(pattern_subset(patterns, mask));
+        let rows = stats.estimate_bgp_with_scratch(&subset, &mut scratch);
         let mut best = BTreeMap::new();
         for (i, leaf) in leaves.iter().enumerate() {
             if mask & (1 << i) == 0 {
@@ -424,6 +430,8 @@ fn greedy(patterns: &[TriplePattern], stats: &Stats, mode: BinaryJoinMode) -> Ca
         .unwrap();
     let mut chosen = vec![first];
     let mut current = scans(&patterns[first], stats, mode);
+    let mut subset = Vec::with_capacity(patterns.len());
+    let mut scratch = BgpScratch::default();
     while chosen.len() < patterns.len() {
         let vars = &current[0].vars;
         let connected = (0..patterns.len())
@@ -433,13 +441,10 @@ fn greedy(patterns: &[TriplePattern], stats: &Stats, mode: BinaryJoinMode) -> Ca
             if chosen.contains(&i) || (connected && vars.is_disjoint(&variables(&patterns[i]))) {
                 continue;
             }
-            let subset: Vec<_> = chosen
-                .iter()
-                .copied()
-                .chain(std::iter::once(i))
-                .map(|j| patterns[j])
-                .collect();
-            let rows = stats.estimate_bgp(&subset);
+            subset.clear();
+            subset.extend(chosen.iter().map(|&j| patterns[j]));
+            subset.push(patterns[i]);
+            let rows = stats.estimate_bgp_with_scratch(&subset, &mut scratch);
             let mut candidates = BTreeMap::new();
             for left in &current {
                 for right in scans(&patterns[i], stats, mode) {
@@ -533,9 +538,11 @@ pub fn choose_variable_order(patterns: &[TriplePattern], stats: &Stats) -> Vec<u
         let mut last = vec![0usize; full];
         cost[0] = 0.0;
         for mask in 1usize..full {
-            let selected: Vec<_> = (0..n).filter(|i| mask & (1 << i) != 0).collect();
-            let rows = model.rows(&selected);
-            for &i in &selected {
+            let rows = model.rows_mask(mask as u16);
+            let mut remaining = mask;
+            while remaining != 0 {
+                let i = remaining.trailing_zeros() as usize;
+                remaining &= remaining - 1;
                 let outer = mask ^ (1 << i);
                 let candidate = cardinal(cost[outer] + model.bind_cost(rows, i));
                 if candidate < cost[mask] {
@@ -555,19 +562,21 @@ pub fn choose_variable_order(patterns: &[TriplePattern], stats: &Stats) -> Vec<u
         order
     } else {
         let mut selected = Vec::with_capacity(n);
+        let mut seen = vec![None::<f64>; n];
         while selected.len() < n {
-            let i = (0..n)
-                .filter(|i| !selected.contains(i))
-                .min_by(|a, b| {
-                    let mut trial = selected.clone();
-                    trial.push(*a);
-                    let ca = cardinal(model.bind_cost(model.rows(&trial), *a));
-                    *trial.last_mut().unwrap() = *b;
-                    let cb = cardinal(model.bind_cost(model.rows(&trial), *b));
-                    ca.total_cmp(&cb).then(a.cmp(b))
-                })
-                .unwrap();
-            selected.push(i);
+            let mut best: Option<(usize, f64)> = None;
+            for i in 0..n {
+                if selected.contains(&i) {
+                    continue;
+                }
+                selected.push(i);
+                let c = cardinal(model.bind_cost(model.rows_with_buf(&selected, &mut seen), i));
+                selected.pop();
+                if best.is_none_or(|(bi, bc)| c.total_cmp(&bc).then(i.cmp(&bi)).is_lt()) {
+                    best = Some((i, c));
+                }
+            }
+            selected.push(best.unwrap().0);
         }
         selected.into_iter().map(|i| model.var(i)).collect()
     }
@@ -585,6 +594,7 @@ pub fn variable_order_work(
         return None;
     }
     let mut selected = Vec::with_capacity(order.len());
+    let mut seen = vec![None::<f64>; model.len()];
     let mut work = 0.0;
     for v in order {
         let i = model.index_of(*v)?;
@@ -592,13 +602,15 @@ pub fn variable_order_work(
             return None;
         }
         selected.push(i);
-        work = cardinal(work + model.bind_cost(model.rows(&selected), i));
+        work = cardinal(work + model.bind_cost(model.rows_with_buf(&selected, &mut seen), i));
     }
     Some(work)
 }
 struct PrefixRelation {
     rows: f64,
-    domains: Vec<(usize, f64)>,
+    domains: [(usize, f64); 3],
+    domain_len: usize,
+    var_mask: u16,
 }
 /// Uniform-domain cost model of a trie variable order over one BGP. Variables are addressed by index `0..len()` in
 /// ascending variable order; a prefix of the order is a slice of such indices.
@@ -625,16 +637,24 @@ impl PrefixModel {
             }
             unique.push(*p);
             let rows = stats.estimate_pattern(p).rows;
-            let domains = stats
-                .variable_domains(&[*p])
-                .into_iter()
-                .map(|(v, d)| {
-                    let i = vars.binary_search(&v).unwrap();
-                    degree[i] += 1.0;
-                    (i, d.min(rows.max(1.0)))
-                })
-                .collect();
-            relations.push(PrefixRelation { rows, domains });
+            let mut domains = [(0usize, 0.0f64); 3];
+            let mut domain_len = 0;
+            let mut var_mask = 0u16;
+            for (v, d) in stats.variable_domains(&[*p]) {
+                let i = vars.binary_search(&v).unwrap();
+                degree[i] += 1.0;
+                domains[domain_len] = (i, d.min(rows.max(1.0)));
+                domain_len += 1;
+                if i < 16 {
+                    var_mask |= 1u16 << i;
+                }
+            }
+            relations.push(PrefixRelation {
+                rows,
+                domains,
+                domain_len,
+                var_mask,
+            });
         }
         Self {
             vars,
@@ -660,28 +680,67 @@ impl PrefixModel {
     fn bind_cost(&self, rows: f64, i: usize) -> f64 {
         rows * self.degree[i] * self.seek
     }
-    /// Estimated rows of the prefix `selected` (indices, in any order).
-    fn rows(&self, selected: &[usize]) -> f64 {
+    /// Allocation-free `rows` for the `n <= 12` subset-DP loop.
+    fn rows_mask(&self, mask: u16) -> f64 {
         let mut joined = 1.0;
-        let mut seen = vec![None::<f64>; self.vars.len()];
+        let mut seen = [None::<f64>; 12];
         for relation in &self.relations {
             if relation.rows == 0.0 {
                 return 0.0;
             }
-            let present: Vec<_> = relation
-                .domains
-                .iter()
-                .filter(|(i, _)| selected.contains(i))
-                .collect();
-            if present.is_empty() {
+            if relation.var_mask & mask == 0 {
                 continue;
             }
-            let projected = present
+            let mut present = [(0usize, 0.0f64); 3];
+            let mut present_len = 0;
+            for &(i, d) in &relation.domains[..relation.domain_len] {
+                if mask & (1u16 << i) != 0 {
+                    present[present_len] = (i, d);
+                    present_len += 1;
+                }
+            }
+            let projected = present[..present_len]
                 .iter()
-                .fold(1.0, |n, (_, d)| cardinal(n * d))
+                .fold(1.0, |n, &(_, d)| cardinal(n * d))
                 .min(relation.rows);
             joined = cardinal(joined * projected);
-            for &&(i, d) in &present {
+            for &(i, d) in &present[..present_len] {
+                let domain = d.min(projected.max(1.0));
+                if let Some(prior) = seen[i] {
+                    joined /= prior.max(domain);
+                    seen[i] = Some(prior.min(domain));
+                } else {
+                    seen[i] = Some(domain);
+                }
+            }
+        }
+        cardinal(joined)
+    }
+    /// Estimated rows of the prefix `selected` (indices, in any order), reusing `seen`.
+    fn rows_with_buf(&self, selected: &[usize], seen: &mut [Option<f64>]) -> f64 {
+        let mut joined = 1.0;
+        seen.fill(None);
+        for relation in &self.relations {
+            if relation.rows == 0.0 {
+                return 0.0;
+            }
+            let mut present = [(0usize, 0.0f64); 3];
+            let mut present_len = 0;
+            for &(i, d) in &relation.domains[..relation.domain_len] {
+                if selected.contains(&i) {
+                    present[present_len] = (i, d);
+                    present_len += 1;
+                }
+            }
+            if present_len == 0 {
+                continue;
+            }
+            let projected = present[..present_len]
+                .iter()
+                .fold(1.0, |n, &(_, d)| cardinal(n * d))
+                .min(relation.rows);
+            joined = cardinal(joined * projected);
+            for &(i, d) in &present[..present_len] {
                 let domain = d.min(projected.max(1.0));
                 if let Some(prior) = seen[i] {
                     joined /= prior.max(domain);
@@ -781,5 +840,36 @@ mod compact_dp_tests {
                 );
             }
         }
+    }
+    #[test]
+    fn prefix_model_rows_mask_matches_slice_rows() {
+        let mut triples: Vec<_> = (0..60u64)
+            .map(|i| [TermId(i % 11), TermId(10 + i % 4), TermId((i * 5) % 13)])
+            .collect();
+        triples.sort();
+        triples.dedup();
+        let stats = Stats::from_spo(triples).unwrap();
+        let patterns: Vec<_> = (0..6u32)
+            .map(|i| TriplePattern {
+                s: Slot::Var(i % 5),
+                p: Slot::Const(TermId(10 + u64::from(i % 4))),
+                o: Slot::Var((i + 1) % 6),
+            })
+            .collect();
+        let model = PrefixModel::new(&patterns, &stats);
+        let n = model.len();
+        assert!(n <= 12);
+        let mut seen = vec![None; n];
+        for mask in 1usize..(1 << n) {
+            let selected: Vec<_> = (0..n).filter(|i| mask & (1 << i) != 0).collect();
+            assert_eq!(
+                model.rows_mask(mask as u16).to_bits(),
+                model.rows_with_buf(&selected, &mut seen).to_bits(),
+                "mask={mask}"
+            );
+        }
+        let order = choose_variable_order(&patterns, &stats);
+        assert_eq!(order.len(), n);
+        assert!(variable_order_work(&patterns, &stats, &order).is_some_and(f64::is_finite));
     }
 }
