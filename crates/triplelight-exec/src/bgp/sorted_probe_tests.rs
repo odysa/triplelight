@@ -582,3 +582,24 @@ fn count_binary_last_probe_cache_matches_stateless_count() {
     let expected_dup = (bgp.eval_greedy(&pats_dup, &[], vec![UNBOUND; 2], &mut noop, None).len() / 2) as u64;
     assert_eq!(bgp.count_binary(&pats_dup, Some(&[0, 1])), expected_dup);
 }
+
+#[test]
+fn leapfrog_rechecks_every_other_iterator_after_a_middle_seek_advances() {
+    // All lists exceed the small-list cutoff. The second iterator advances
+    // 1 to 2. Checking it twice would incorrectly emit 2, absent from #3.
+    let mut triples = Vec::new();
+    for list in 0..4 {
+        for x in 1 + list..=LF_SMALL_LIST_MAX as u64 + 1 + 2 * list {
+            triples.push([42, 100 + list, x]);
+        }
+    }
+    let snap = Triples::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 1, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+    let p = |id| Slot::Const(Some(TermId(id)));
+    let pats: Vec<_> = (0..4).map(|list| [p(42), p(100 + list), Slot::Var(0)]).collect();
+    for n in 2..=4 {
+        let expected: Vec<_> = (n as u64..=LF_SMALL_LIST_MAX as u64 + 1).map(TermId).collect();
+        assert_eq!(bgp.leapfrog(&pats[..n], &[UNBOUND], None), expected, "{n} lists");
+        assert_eq!(bgp.count_leapfrog(&pats[..n], None), expected.len() as u64);
+    }
+}

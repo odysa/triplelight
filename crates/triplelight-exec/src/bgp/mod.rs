@@ -1219,8 +1219,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             while agreed < its.len() {
                 let it = &its[i];
                 let Some(y) = probes[it.pat].seek(&it.prefix[..it.k], x).unwrap_or_else(|e| storage_failure(e)) else { break 'outer };
-                if y == x { agreed += 1; i = (i + 1) % its.len(); }
-                else { x = y; agreed = 1; i = usize::from(i == 0); }
+                if y == x { agreed += 1; }
+                else { x = y; agreed = 1; }
+                // The current iterator already agrees with x. Always advance
+                // cyclically so a new candidate visits every other iterator once.
+                i = if i + 1 == its.len() { 0 } else { i + 1 };
             }
             emit(x, probes);
             if x.0 == u64::MAX { break }
