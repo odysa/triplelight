@@ -463,10 +463,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             let start_row = start.min(bgp_rows);
             let end_row = length.map_or(bgp_rows, |l| start_row.saturating_add(l).min(bgp_rows));
             out_rows = end_row - start_row;
-            if w == 1 && proj_w == 1 && start_row == 0 {
-                // Single-variable query without OFFSET (e.g. LUBM Q14): reuse `flat` directly with zero copy.
+            if start_row == 0 && idx.iter().copied().eq(0..w) {
+                // Identity projection in slot order: only LIMIT can shorten this buffer.
                 let mut v = flat;
-                v.truncate(end_row);
+                v.truncate(end_row * w);
                 ids = v;
             } else {
                 self.fits((flat.len().saturating_add(out_rows.saturating_mul(proj_w)) as u64).saturating_mul(8));
