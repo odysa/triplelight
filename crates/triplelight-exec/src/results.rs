@@ -277,28 +277,100 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
     }
 }
 
+/// Fast path for a 1-column non-decreasing chunk with no `UNBOUND` or scratch IDs.
+/// Strictly ascending chunks decode directly from `chunk` (zero extra `Vec`); chunks with duplicate runs RLE-encode
+/// into unique IDs, decode and format each row fragment once, and repeat it `run_len` times into an exact-sized `out`.
+fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, chunk: &[TermId], has_dups: bool) -> Result<String, crate::storage::StorageError> {
+    if !has_dups {
+        let mut arena = String::with_capacity(chunk.len() * 64);
+        let mut span: Vec<(u32, u32)> = vec![(0, 0); chunk.len()];
+        dict.with_terms(chunk, &mut |i, t| {
+            let start = arena.len();
+            term_ref_json(t, &mut arena);
+            span[i] = (start as u32, arena.len() as u32);
+        })?;
+        let mut out = String::with_capacity(chunk.len() * (3 + name.len()) + arena.len());
+        for &(a, b) in &span {
+            out.push_str(",{");
+            out.push_str(name);
+            out.push_str(&arena[a as usize..b as usize]);
+            out.push('}');
+        }
+        return Ok(out);
+    }
+    let mut unique: Vec<TermId> = Vec::with_capacity(chunk.len());
+    let mut runs: Vec<usize> = Vec::with_capacity(chunk.len());
+    for &id in chunk {
+        if unique.last() == Some(&id) {
+            *runs.last_mut().unwrap() += 1;
+        } else {
+            unique.push(id);
+            runs.push(1);
+        }
+    }
+    let mut arena = String::with_capacity(unique.len() * (3 + name.len() + 64));
+    let mut span: Vec<(u32, u32)> = vec![(0, 0); unique.len()];
+    dict.with_terms(&unique, &mut |i, t| {
+        let start = arena.len();
+        arena.push_str(",{");
+        arena.push_str(name);
+        term_ref_json(t, &mut arena);
+        arena.push('}');
+        span[i] = (start as u32, arena.len() as u32);
+    })?;
+    let total_bytes: usize = span.iter().zip(&runs).map(|(&(a, b), &n)| (b - a) as usize * n).sum();
+    let mut out = String::with_capacity(total_bytes);
+    for (&(a, b), &n) in span.iter().zip(&runs) {
+        let frag = &arena[a as usize..b as usize];
+        for _ in 0..n {
+            out.push_str(frag);
+        }
+    }
+    Ok(out)
+}
+
 /// The JSON rows of one chunk of ids (each row starts with a comma).
 fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &SolutionsWriter, dict: &D, chunk: &[TermId], w: usize) -> Result<String, crate::storage::StorageError> {
+    let has_scratch = !sol.scratch.is_empty();
+    // Single-column non-decreasing chunks (e.g. a single-variable index scan like LUBM q14, or a star-center
+    // projection like WatDiv C3) need neither sorting nor hash-map lookups.
+    if w == 1 && !has_scratch && chunk.first().is_none_or(|&id| id != UNBOUND) {
+        let mut non_decreasing = true;
+        let mut has_dups = false;
+        for p in chunk.windows(2) {
+            if p[0] > p[1] { non_decreasing = false; break }
+            if p[0] == p[1] { has_dups = true }
+        }
+        if non_decreasing {
+            return rows_json_sorted_1col(&writer.names[0], dict, chunk, has_dups);
+        }
+    }
     // Decode every distinct stored ID of this chunk with one batched dictionary call (one cache access per
     // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
     // order; an error discards the whole chunk.
-    let mut distinct: Vec<TermId> = chunk.iter().copied().filter(|id| *id != UNBOUND && !sol.scratch.contains_key(id)).collect();
+    let mut distinct: Vec<TermId> = chunk.iter().copied().filter(|id| *id != UNBOUND && !(has_scratch && sol.scratch.contains_key(id))).collect();
     distinct.sort_unstable();
     distinct.dedup();
-    // Fragments go into one arena string (no allocation per term); `span[i]` locates term i.
+    // Fragments go into one arena string (no allocation per term); `spans` maps each ID to its slice in O(1).
     let mut arena = String::with_capacity(distinct.len() * 64);
-    let mut span: Vec<(u32, u32)> = vec![(0, 0); distinct.len()];
+    let mut spans: crate::id_hash::IdMap<(u32, u32)> =
+        crate::id_hash::IdMap::with_capacity_and_hasher(distinct.len(), Default::default());
     dict.with_terms(&distinct, &mut |i, t| {
         let start = arena.len();
         term_ref_json(t, &mut arena);
-        span[i] = (start as u32, arena.len() as u32);
+        spans.insert(distinct[i], (start as u32, arena.len() as u32));
     })?;
-    let mut out = String::with_capacity(chunk.len() / w * 96);
+    let avg_term = arena.len().checked_div(distinct.len()).unwrap_or(64);
+    let var_bytes: usize = writer.names.iter().map(String::len).sum();
+    let est = (chunk.len() / w).saturating_mul(3 + var_bytes + w.saturating_mul(avg_term + 1));
+    let mut out = String::with_capacity(est);
     for row in chunk.chunks_exact(w) {
         writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), &mut out, |id, out| {
-            match sol.scratch.get(&id) {
-                Some(t) => term_json(t, out),
-                None => { let (a, b) = span[distinct.binary_search(&id).expect("decoded above")]; out.push_str(&arena[a as usize..b as usize]) }
+            if has_scratch && let Some(t) = sol.scratch.get(&id) {
+                term_json(t, out);
+            } else {
+                let (a, b) = spans[&id];
+                out.push_str(&arena[a as usize..b as usize]);
             }
         });
     }
@@ -504,6 +576,101 @@ mod tests {
     fn boolean_and_graph_results_have_no_csv_or_tsv_form() {
         assert!(serialize_tsv(&QueryResult::Boolean(true)).is_none());
         assert!(serialize_csv(&QueryResult::Boolean(true)).is_none());
+    }
+
+    #[test]
+    fn serialize_ids_matches_decoded_serialize() {
+        use std::collections::HashMap;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        struct MapDict {
+            terms: HashMap<TermId, Term>,
+            decoded: AtomicUsize,
+        }
+        impl Dictionary for MapDict {
+            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
+            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
+                self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
+            }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                f(self.resolve(id)?.as_ref());
+                Ok(())
+            }
+            // Deliver callbacks in reverse order to ensure `rows_json` does not rely on callback order.
+            fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+                self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
+                for (i, &id) in ids.iter().enumerate().rev() {
+                    f(i, self.resolve(id)?.as_ref());
+                }
+                Ok(())
+            }
+        }
+        let dict = MapDict {
+            terms: HashMap::from([
+                (TermId(1), iri("http://example/s1")),
+                (TermId(2), iri("http://example/s2")),
+                (TermId(3), lit("hello \"world\"\n")),
+                (TermId(4), Literal::new_typed_literal("42", NamedNode::new_unchecked("http://www.w3.org/2001/XMLSchema#integer")).into()),
+            ]),
+            decoded: AtomicUsize::new(0),
+        };
+        let scratch_id = TermId(0xe << 60 | 1);
+        let scratch = HashMap::from([(scratch_id, lit("computed"))]);
+        // 1. Single-column strictly sorted (takes the sorted fast path without RLE).
+        let sorted_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(1), TermId(2), TermId(3), TermId(4)],
+            scratch: HashMap::new(),
+            rows: 4,
+        };
+        assert_eq!(serialize_ids(&sorted_1col, &dict).unwrap(), serialize(&sorted_1col.decode(&dict)).1);
+        // 1b. Single-column non-decreasing with duplicate runs (takes the RLE fast path).
+        let rle_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(1), TermId(1), TermId(1), TermId(2), TermId(3), TermId(3), TermId(4), TermId(4), TermId(4), TermId(4)],
+            scratch: HashMap::new(),
+            rows: 10,
+        };
+        dict.decoded.store(0, Ordering::Relaxed);
+        assert_eq!(serialize_ids(&rle_1col, &dict).unwrap(), serialize(&rle_1col.decode(&dict)).1);
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), 4, "RLE fast path decodes each unique ID once");
+        // 1c. Single-column all-identical run (RLE edge case: 1 unique ID).
+        let all_same_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(3); 7],
+            scratch: HashMap::new(),
+            rows: 7,
+        };
+        dict.decoded.store(0, Ordering::Relaxed);
+        assert_eq!(serialize_ids(&all_same_1col, &dict).unwrap(), serialize(&all_same_1col.decode(&dict)).1);
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), 1, "all-identical RLE decodes 1 unique ID");
+        // 1d. Single-column non-decreasing starting with UNBOUND (must fall back to general path).
+        let unbound_sorted_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![UNBOUND, UNBOUND, TermId(1), TermId(1)],
+            scratch: HashMap::new(),
+            rows: 4,
+        };
+        assert_eq!(serialize_ids(&unbound_sorted_1col, &dict).unwrap(), serialize(&unbound_sorted_1col.decode(&dict)).1);
+        // 2. Single-column with duplicates, UNBOUND, and scratch (takes the general path).
+        let mixed_1col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x")],
+            ids: vec![TermId(2), UNBOUND, TermId(2), scratch_id, TermId(1)],
+            scratch: scratch.clone(),
+            rows: 5,
+        };
+        assert_eq!(serialize_ids(&mixed_1col, &dict).unwrap(), serialize(&mixed_1col.decode(&dict)).1);
+        // 3. Multi-column with repeated IDs, UNBOUND, and scratch.
+        let multi_col = IdSolutions {
+            vars: vec![Variable::new_unchecked("x"), Variable::new_unchecked("y"), Variable::new_unchecked("z")],
+            ids: vec![
+                TermId(1), TermId(3), UNBOUND,
+                TermId(2), TermId(3), scratch_id,
+                TermId(1), TermId(4), TermId(2),
+            ],
+            scratch,
+            rows: 3,
+        };
+        assert_eq!(serialize_ids(&multi_col, &dict).unwrap(), serialize(&multi_col.decode(&dict)).1);
     }
 
     #[cfg(feature = "rdf-12")]

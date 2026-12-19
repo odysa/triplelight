@@ -140,18 +140,28 @@ impl<'a> Line<'a> {
 
     /// `IRIREF`: `<`, then any bytes but `>` with `\u`/`\U` escapes, then `>`; the result must be an absolute IRI.
     fn iri(&mut self) -> Result<String, LineError> {
-        let mut bytes = Vec::new();
-        let mut i = self.pos + 1;
+        let rest = &self.data[self.pos + 1..];
+        let Some(end) = find_byte2(rest, b'>', b'\\') else { return Err("Unterminated IRI".into()) };
+        if rest[end] == b'>' {
+            if self.capped && end + 2 > MAX_TOKEN { return Err(LineError::TooLarge) }
+            let iri = std::str::from_utf8(&rest[..end]).map_err(|e| format!("Invalid UTF-8: {e}"))?;
+            triplelight_iri::Iri::validate(iri).map_err(|e| format!("Invalid IRI <{iri}>: {e}"))?;
+            self.pos += end + 2;
+            return Ok(iri.to_owned());
+        }
+        let mut bytes = Vec::with_capacity(end + 16);
+        bytes.extend_from_slice(&rest[..end]);
+        let mut i = self.pos + 1 + end;
         loop {
-            let rest = &self.data[i..];
-            let Some(end) = rest.iter().position(|&b| b == b'>' || b == b'\\') else { return Err("Unterminated IRI".into()) };
-            bytes.extend_from_slice(&rest[..end]);
-            i += end;
-            if self.data[i] == b'>' { break }
             let (c, len) = escape(&self.data[i..], false)?;
             let mut buf = [0; 4];
             bytes.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
             i += len;
+            let rest = &self.data[i..];
+            let Some(end) = find_byte2(rest, b'>', b'\\') else { return Err("Unterminated IRI".into()) };
+            bytes.extend_from_slice(&rest[..end]);
+            i += end;
+            if self.data[i] == b'>' { break }
         }
         if self.capped && i + 1 - self.pos > MAX_TOKEN { return Err(LineError::TooLarge) }
         self.pos = i + 1;
@@ -179,16 +189,32 @@ impl<'a> Line<'a> {
 
     /// `STRING_LITERAL_QUOTE`, with `ECHAR` and `UCHAR` escapes; raw line breaks are not allowed.
     fn string(&mut self) -> Result<String, LineError> {
-        let mut out = String::new();
-        let mut i = self.pos + 1;
+        let rest = &self.data[self.pos + 1..];
+        let end = find_byte4(rest, b'"', b'\\', b'\n', b'\r').ok_or("Unterminated string literal")?;
+        let head = std::str::from_utf8(&rest[..end]).map_err(|e| format!("Invalid UTF-8: {e}"))?;
+        match rest[end] {
+            b'"' => {
+                if self.capped && end + 2 > MAX_TOKEN { return Err(LineError::TooLarge) }
+                self.pos += end + 2;
+                return Ok(head.to_owned());
+            }
+            b'\\' => {}
+            _ => return Err("Line jumps are not allowed in string literals, use \\n".into()),
+        }
+        let mut out = String::with_capacity(end + 16);
+        out.push_str(head);
+        let mut i = self.pos + 1 + end;
         loop {
+            let (c, len) = escape(&self.data[i..], true)?;
+            out.push(c);
+            i += len;
             let rest = &self.data[i..];
-            let end = rest.iter().position(|&b| matches!(b, b'"' | b'\\' | b'\n' | b'\r')).ok_or("Unterminated string literal")?;
+            let end = find_byte4(rest, b'"', b'\\', b'\n', b'\r').ok_or("Unterminated string literal")?;
             out.push_str(std::str::from_utf8(&rest[..end]).map_err(|e| format!("Invalid UTF-8: {e}"))?);
             i += end;
             match self.data[i] {
                 b'"' => { if self.capped && i + 1 - self.pos > MAX_TOKEN { return Err(LineError::TooLarge) } self.pos = i + 1; return Ok(out) }
-                b'\\' => { let (c, len) = escape(&self.data[i..], true)?; out.push(c); i += len }
+                b'\\' => {}
                 _ => return Err("Line jumps are not allowed in string literals, use \\n".into()),
             }
         }
@@ -250,6 +276,66 @@ impl<'a> Line<'a> {
         self.pos += consumed;
         Ok(tag.to_owned())
     }
+}
+
+/// Fast SWAR scan for the first occurrence of `b1` or `b2`.
+#[inline]
+fn find_byte2(bytes: &[u8], b1: u8, b2: u8) -> Option<usize> {
+    const LO: u64 = 0x0101_0101_0101_0101;
+    const HI: u64 = 0x8080_8080_8080_8080;
+    let m1 = LO * u64::from(b1);
+    let m2 = LO * u64::from(b2);
+    let mut i = 0;
+    while i + 8 <= bytes.len() {
+        let w = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
+        let x1 = w ^ m1;
+        let x2 = w ^ m2;
+        let hit = (x1.wrapping_sub(LO) & !x1 | x2.wrapping_sub(LO) & !x2) & HI;
+        if hit != 0 {
+            return Some(i + (hit.trailing_zeros() >> 3) as usize);
+        }
+        i += 8;
+    }
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b1 || b == b2 { return Some(i); }
+        i += 1;
+    }
+    None
+}
+
+/// Fast SWAR scan for the first occurrence of any of `b1`, `b2`, `b3`, or `b4`.
+#[inline]
+fn find_byte4(bytes: &[u8], b1: u8, b2: u8, b3: u8, b4: u8) -> Option<usize> {
+    const LO: u64 = 0x0101_0101_0101_0101;
+    const HI: u64 = 0x8080_8080_8080_8080;
+    let m1 = LO * u64::from(b1);
+    let m2 = LO * u64::from(b2);
+    let m3 = LO * u64::from(b3);
+    let m4 = LO * u64::from(b4);
+    let mut i = 0;
+    while i + 8 <= bytes.len() {
+        let w = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
+        let x1 = w ^ m1;
+        let x2 = w ^ m2;
+        let x3 = w ^ m3;
+        let x4 = w ^ m4;
+        let hit = ((x1.wrapping_sub(LO) & !x1)
+            | (x2.wrapping_sub(LO) & !x2)
+            | (x3.wrapping_sub(LO) & !x3)
+            | (x4.wrapping_sub(LO) & !x4))
+            & HI;
+        if hit != 0 {
+            return Some(i + (hit.trailing_zeros() >> 3) as usize);
+        }
+        i += 8;
+    }
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b1 || b == b2 || b == b3 || b == b4 { return Some(i); }
+        i += 1;
+    }
+    None
 }
 
 /// `UCHAR` (`\uXXXX`, `\UXXXXXXXX`), and with `echar` also `\t \b \n \r \f \" \' \\`. Returns the character and the
@@ -364,36 +450,71 @@ impl<R: BufRead> StatementReader<R> {
     /// A reader over input already in memory: no token or line limit, as `oxttl`'s slice parsers.
     fn uncapped(input: R, with_graph: bool) -> Self { Self { input, with_graph, capped: false, line: 0, buf: Vec::new(), done: false } }
 
-    /// Reads the next line into `buf` (without its break). `Ok(false)` at the end of the input.
-    fn read_line(&mut self) -> Result<bool, ReadError> {
-        self.buf.clear();
-        let mut any = false;
+    fn consume_trailing_lf(&mut self) -> Result<(), ReadError> {
         loop {
-            let available = match self.input.fill_buf() { Ok(b) => b, Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue, Err(e) => return Err(ReadError::Io(e)) };
-            if available.is_empty() { return Ok(any) }
-            any = true;
-            if let Some(i) = available.iter().position(|&b| b == b'\n' || b == b'\r') {
-                let cr = available[i] == b'\r';
-                if self.capped && self.buf.len() + i > MAX_LINE { return Err(too_large("line")) }
-                self.buf.extend_from_slice(&available[..i]);
-                self.input.consume(i + 1);
-                // `\r\n` is one line break.
-                if cr {
-                    loop {
-                        match self.input.fill_buf() {
-                            Ok(b) => { if b.first() == Some(&b'\n') { self.input.consume(1) } break }
-                            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                            Err(e) => return Err(ReadError::Io(e)),
-                        }
-                    }
+            match self.input.fill_buf() {
+                Ok(b) => {
+                    if b.first() == Some(&b'\n') { self.input.consume(1); }
+                    return Ok(());
                 }
-                return Ok(true);
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(ReadError::Io(e)),
+            }
+        }
+    }
+
+    /// Reads and parses the next line, borrowing directly from `input`'s buffer when a complete line
+    /// is already buffered and falling back to `self.buf` only across buffer boundaries or at EOF
+    /// without a trailing line break. Returns `Ok(None)` at EOF.
+    fn read_and_parse_line(&mut self) -> Result<Option<LineResult>, ReadError> {
+        let available = loop {
+            match self.input.fill_buf() {
+                Ok(b) => break b,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(ReadError::Io(e)),
+            }
+        };
+        if available.is_empty() { return Ok(None); }
+        if let Some(i) = find_byte2(available, b'\n', b'\r') {
+            if self.capped && i > MAX_LINE { return Err(too_large("line")); }
+            let cr = available[i] == b'\r';
+            let crlf_in_buf = cr && available.get(i + 1) == Some(&b'\n');
+            let cr_at_end = cr && i + 1 == available.len();
+            let parsed = parse_document_line(&available[..i], self.with_graph, self.capped);
+            self.input.consume(if crlf_in_buf { i + 2 } else { i + 1 });
+            if cr_at_end { self.consume_trailing_lf()?; }
+            return Ok(Some(parsed));
+        }
+        self.buf.clear();
+        let n = available.len();
+        if self.capped && n > MAX_LINE { return Err(too_large("line")); }
+        self.buf.extend_from_slice(available);
+        self.input.consume(n);
+        loop {
+            let available = loop {
+                match self.input.fill_buf() {
+                    Ok(b) => break b,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(ReadError::Io(e)),
+                }
+            };
+            if available.is_empty() { break; }
+            if let Some(i) = find_byte2(available, b'\n', b'\r') {
+                let cr = available[i] == b'\r';
+                if self.capped && self.buf.len() + i > MAX_LINE { return Err(too_large("line")); }
+                self.buf.extend_from_slice(&available[..i]);
+                let crlf_in_buf = cr && available.get(i + 1) == Some(&b'\n');
+                let cr_at_end = cr && i + 1 == available.len();
+                self.input.consume(if crlf_in_buf { i + 2 } else { i + 1 });
+                if cr_at_end { self.consume_trailing_lf()?; }
+                break;
             }
             let n = available.len();
-            if self.capped && self.buf.len() + n > MAX_LINE { return Err(too_large("line")) }
+            if self.capped && self.buf.len() + n > MAX_LINE { return Err(too_large("line")); }
             self.buf.extend_from_slice(available);
             self.input.consume(n);
         }
+        Ok(Some(parse_document_line(&self.buf, self.with_graph, self.capped)))
     }
 }
 
@@ -401,11 +522,11 @@ impl<R: BufRead> Iterator for StatementReader<R> {
     type Item = Result<Quad, ReadError>;
     fn next(&mut self) -> Option<Self::Item> {
         while !self.done {
-            match self.read_line() {
-                Ok(false) => self.done = true,
-                Ok(true) => {
+            match self.read_and_parse_line() {
+                Ok(None) => self.done = true,
+                Ok(Some(result)) => {
                     self.line += 1;
-                    match parse_document_line(&self.buf, self.with_graph, self.capped) {
+                    match result {
                         Ok(Some(q)) => return Some(Ok(q)),
                         Ok(None) => {}
                         Err(LineError::Syntax(e)) => { self.done = true; return Some(Err(ReadError::Syntax(format!("line {}: {e}", self.line)))) }
@@ -467,7 +588,7 @@ pub fn split_ntriples_file(path: &std::path::Path, parts: usize) -> std::io::Res
     bounds.windows(2).map(|w| {
         let mut file = std::fs::File::open(path)?;
         file.seek(SeekFrom::Start(w[0]))?;
-        Ok(read_ntriples(std::io::BufReader::new(file.take(w[1] - w[0]))))
+        Ok(read_ntriples(std::io::BufReader::with_capacity(256 * 1024, file.take(w[1] - w[0]))))
     }).collect()
 }
 

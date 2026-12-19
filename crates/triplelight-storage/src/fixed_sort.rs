@@ -4,6 +4,7 @@
 //! byte order, duplicates kept. Runs hold raw records with no length prefix, a run fills with `memory / W` records (no
 //! per-record allocation or header), and the in-run sort compares 8-byte big-endian chunks, which is byte order. The
 //! merge is a heap over at most `FAN_IN` runs, as in `ExternalSort`.
+use rayon::prelude::*;
 use std::{
     cmp::{Ordering, Reverse},
     collections::BinaryHeap,
@@ -14,6 +15,9 @@ use std::{
 };
 const FAN_IN: usize = 32;
 const BUF: usize = 64 * 1024;
+const STREAM_BUF: usize = 256 * 1024;
+const RADIX_FALLBACK: usize = 64;
+const PARALLEL_RADIX_MIN: usize = 100_000;
 static NONCE: AtomicU64 = AtomicU64::new(0);
 
 /// Lexicographic byte order of two records, compared eight bytes at a time.
@@ -26,6 +30,99 @@ fn compare<const W: usize>(a: &[u8; W], b: &[u8; W]) -> Ordering {
         i += 8;
     }
     a[i..].cmp(&b[i..])
+}
+
+/// In-place American Flag partition of `slice` by byte `depth`, given its exact 256-bucket `counts`.
+fn partition_american_flag<const W: usize>(slice: &mut [[u8; W]], depth: usize, counts: &[usize; 256]) {
+    let mut starts = [0usize; 256];
+    let mut sum = 0usize;
+    for b in 0..256 {
+        starts[b] = sum;
+        sum += counts[b];
+    }
+    let mut ends = [0usize; 256];
+    for b in 0..256 {
+        ends[b] = starts[b] + counts[b];
+    }
+    let mut next = starts;
+    for b in 0..256 {
+        while next[b] < ends[b] {
+            let target = slice[next[b]][depth] as usize;
+            if target == b {
+                next[b] += 1;
+            } else {
+                let dst = next[target];
+                slice.swap(next[b], dst);
+                next[target] = dst + 1;
+            }
+        }
+    }
+}
+
+/// Adaptive MSB radix sort (American Flag sort): skips byte positions where all records share one byte value
+/// without moving any data, and falls back to comparison sort for small slices.
+fn radix_sort<const W: usize>(slice: &mut [[u8; W]], mut depth: usize) {
+    loop {
+        if depth >= W {
+            return;
+        }
+        if slice.len() <= RADIX_FALLBACK {
+            slice.sort_unstable_by(compare::<W>);
+            return;
+        }
+        let mut counts = [0usize; 256];
+        for r in slice.iter() {
+            counts[r[depth] as usize] += 1;
+        }
+        if counts[slice[0][depth] as usize] == slice.len() {
+            depth += 1;
+            continue;
+        }
+        partition_american_flag(slice, depth, &counts);
+        let mut rest = slice;
+        for len in counts {
+            let (head, tail) = rest.split_at_mut(len);
+            rest = tail;
+            if head.len() > 1 {
+                radix_sort(head, depth + 1);
+            }
+        }
+        return;
+    }
+}
+
+/// Parallel adaptive MSB radix sort: partitions the first non-uniform byte in place and sorts buckets in parallel
+/// with rayon whenever the slice has at least `PARALLEL_RADIX_MIN` records.
+fn radix_sort_parallel<const W: usize>(slice: &mut [[u8; W]], mut depth: usize) {
+    loop {
+        if depth >= W {
+            return;
+        }
+        if slice.len() < PARALLEL_RADIX_MIN {
+            radix_sort(slice, depth);
+            return;
+        }
+        let mut counts = [0usize; 256];
+        for r in slice.iter() {
+            counts[r[depth] as usize] += 1;
+        }
+        if counts[slice[0][depth] as usize] == slice.len() {
+            depth += 1;
+            continue;
+        }
+        partition_american_flag(slice, depth, &counts);
+        let mut rest = slice;
+        let mut buckets: Vec<&mut [[u8; W]]> = Vec::new();
+        for len in counts {
+            let (head, tail) = rest.split_at_mut(len);
+            rest = tail;
+            if head.len() > 1 {
+                buckets.push(head);
+            }
+        }
+        buckets.into_par_iter().for_each(|sub| radix_sort_parallel(sub, depth + 1));
+        return;
+    }
 }
 
 /// Reads one record. `Ok(false)` at a clean end of input; a partial record is an error.
@@ -43,12 +140,58 @@ pub(super) fn read_fixed<const W: usize>(input: &mut impl Read, record: &mut [u8
     Ok(true)
 }
 
+struct ScratchDir(PathBuf);
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+enum StreamKind<const W: usize> {
+    Memory(std::vec::IntoIter<[u8; W]>),
+    Merge {
+        readers: Vec<BufReader<File>>,
+        heap: BinaryHeap<Reverse<([u8; W], usize)>>,
+        _scratch: ScratchDir,
+    },
+}
+
+/// Streaming sorted output of a `FixedSort`: either an in-memory iterator (zero scratch disk I/O when everything fit
+/// in one run) or a k-way merge iterator holding the scratch directory guard until dropped.
+pub(super) struct FixedStream<const W: usize>(StreamKind<W>);
+
+impl<const W: usize> Iterator for FixedStream<W> {
+    type Item = io::Result<[u8; W]>;
+    fn next(&mut self) -> Option<Self::Item> {
+        match &mut self.0 {
+            StreamKind::Memory(iter) => iter.next().map(Ok),
+            StreamKind::Merge { readers, heap, .. } => {
+                let Reverse((head, i)) = heap.pop()?;
+                let mut next = [0u8; W];
+                match read_fixed(&mut readers[i], &mut next) {
+                    Ok(true) => {
+                        heap.push(Reverse((next, i)));
+                        Some(Ok(head))
+                    }
+                    Ok(false) => Some(Ok(head)),
+                    Err(e) => {
+                        heap.clear();
+                        Some(Err(e))
+                    }
+                }
+            }
+        }
+    }
+}
+
 pub(super) struct FixedSort<const W: usize> {
-    dir: PathBuf,
+    dir: ScratchDir,
     pending: Vec<[u8; W]>,
     /// Records per run: the memory budget divided by the record width.
     capacity: usize,
+    memory_bytes: usize,
     fan_in: usize,
+    parallel: bool,
     next: u64,
     runs: Vec<PathBuf>,
 }
@@ -65,17 +208,21 @@ impl<const W: usize> FixedSort<W> {
             let n = NONCE.fetch_add(1, AtomicOrdering::Relaxed);
             let d = parent.join(format!(".rdf-fixed-sort-{}-{n}", std::process::id()));
             match fs::create_dir(&d) {
-                Ok(()) => break d,
+                Ok(()) => break ScratchDir(d),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(e),
             }
         };
-        Ok(Self { dir, pending: Vec::new(), capacity, fan_in, next: 0, runs: Vec::new() })
+        Ok(Self { dir, pending: Vec::new(), capacity, memory_bytes, fan_in, parallel: false, next: 0, runs: Vec::new() })
+    }
+    /// Enables rayon-parallel top-level bucket sorting when a run has at least `PARALLEL_RADIX_MIN` records.
+    pub(super) fn sort_parallel(&mut self) {
+        self.parallel = true;
     }
     fn path(&mut self) -> PathBuf {
         let n = self.next;
         self.next += 1;
-        self.dir.join(format!("run-{n}"))
+        self.dir.0.join(format!("run-{n}"))
     }
     pub(super) fn push(&mut self, record: [u8; W]) -> io::Result<()> {
         if self.pending.len() == self.capacity { self.flush()? }
@@ -83,9 +230,16 @@ impl<const W: usize> FixedSort<W> {
         self.pending.push(record);
         Ok(())
     }
+    fn sort_pending(&mut self) {
+        if self.parallel {
+            radix_sort_parallel(&mut self.pending, 0);
+        } else {
+            radix_sort(&mut self.pending, 0);
+        }
+    }
     fn flush(&mut self) -> io::Result<()> {
         if self.pending.is_empty() { return Ok(()) }
-        self.pending.sort_unstable_by(compare::<W>);
+        self.sort_pending();
         let path = self.path();
         let mut out = BufWriter::with_capacity(BUF, OpenOptions::new().write(true).create_new(true).open(&path)?);
         for record in &self.pending { out.write_all(record)? }
@@ -95,16 +249,8 @@ impl<const W: usize> FixedSort<W> {
         self.runs.push(path);
         Ok(())
     }
-    /// Sorts everything pushed and returns a private scratch file of the records in order, valid until this sorter is
-    /// dropped.
-    pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
-        self.flush()?;
-        if self.runs.is_empty() {
-            let path = self.path();
-            File::create(&path)?;
-            self.runs.push(path);
-        }
-        while self.runs.len() > 1 {
+    fn merge_down(&mut self, target_runs: usize) -> io::Result<()> {
+        while self.runs.len() > target_runs {
             let old = std::mem::take(&mut self.runs);
             let mut next = Vec::new();
             for group in old.chunks(self.fan_in) {
@@ -120,12 +266,44 @@ impl<const W: usize> FixedSort<W> {
             }
             self.runs = next;
         }
+        Ok(())
+    }
+    /// Sorts everything pushed and returns a private scratch file of the records in order, valid until this sorter is
+    /// dropped.
+    pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
+        self.flush()?;
+        if self.runs.is_empty() {
+            let path = self.path();
+            File::create(&path)?;
+            self.runs.push(path);
+        }
+        self.merge_down(1)?;
         Ok(self.runs[0].clone())
     }
-}
-impl<const W: usize> Drop for FixedSort<W> {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.dir);
+    /// Sorts everything pushed and returns a streaming iterator of records in order. When all records fit in a single
+    /// run, yields directly from memory with zero scratch disk writes/reads; otherwise streams a k-way merge of at
+    /// most `fan_in` runs while holding the scratch directory until the stream is dropped.
+    pub(super) fn finish_stream(mut self) -> io::Result<FixedStream<W>> {
+        if self.runs.is_empty() {
+            self.sort_pending();
+            return Ok(FixedStream(StreamKind::Memory(self.pending.into_iter())));
+        }
+        self.flush()?;
+        self.merge_down(self.fan_in)?;
+        let buf = STREAM_BUF.min(self.memory_bytes / self.runs.len().max(1)).max(W);
+        let mut readers = self
+            .runs
+            .iter()
+            .map(|p| File::open(p).map(|f| BufReader::with_capacity(buf, f)))
+            .collect::<io::Result<Vec<_>>>()?;
+        let mut heap = BinaryHeap::with_capacity(readers.len());
+        let mut record = [0u8; W];
+        for (i, r) in readers.iter_mut().enumerate() {
+            if read_fixed(r, &mut record)? {
+                heap.push(Reverse((record, i)));
+            }
+        }
+        Ok(FixedStream(StreamKind::Merge { readers, heap, _scratch: self.dir }))
     }
 }
 fn merge<const W: usize>(paths: &[PathBuf], dest: &Path) -> io::Result<()> {
@@ -161,9 +339,26 @@ mod tests {
         let mut input = BufReader::new(File::open(path).unwrap());
         let (mut out, mut r) = (Vec::new(), [0u8; W]);
         while read_fixed(&mut input, &mut r).unwrap() { out.push(r) }
-        let dir = sort.dir.clone();
+        let dir = sort.dir.0.clone();
         drop(sort);
         assert!(!dir.exists(), "scratch is removed on drop");
+        out
+    }
+    fn sorted_by_stream<const W: usize>(records: &[[u8; W]], run: Option<usize>, parallel: bool) -> Vec<[u8; W]> {
+        let mut sort = FixedSort::<W>::new(&std::env::temp_dir(), 1 << 20).unwrap();
+        if let Some(run) = run { sort.capacity = run }
+        if parallel { sort.sort_parallel() }
+        let dir = sort.dir.0.clone();
+        for r in records { sort.push(*r).unwrap() }
+        let single_run = sort.runs.is_empty();
+        let stream = sort.finish_stream().unwrap();
+        if single_run {
+            assert!(!dir.exists(), "zero-spill single-run path removes scratch immediately");
+        } else {
+            assert!(dir.exists(), "multi-run stream keeps scratch alive until dropped");
+        }
+        let out: Vec<_> = stream.collect::<io::Result<_>>().unwrap();
+        assert!(!dir.exists(), "scratch is removed once stream is dropped");
         out
     }
     fn sorted_by_external<const W: usize>(records: &[[u8; W]]) -> Vec<[u8; W]> {
@@ -213,5 +408,44 @@ mod tests {
         assert!(read_fixed::<24>(&mut short, &mut [0; 24]).is_err());
         let mut empty: &[u8] = &[];
         assert!(!read_fixed::<24>(&mut empty, &mut [0; 24]).unwrap());
+    }
+
+    #[test]
+    fn finish_stream_matches_finish_across_zero_spill_and_multi_run() {
+        for (n, distinct) in [(0, 1), (1, 1), (5_000, u64::MAX), (5_000, 7), (5_000, 1), (5_000, 200)] {
+            let rows = records::<24>(n, 0x1234_5678_9abc_def1 ^ n as u64, distinct);
+            let expect = sorted_by_fixed(&rows, None);
+            for run in [None, Some(1), Some(50), Some(4_999)] {
+                assert_eq!(sorted_by_stream(&rows, run, false), expect, "stream n={n} distinct={distinct} run={run:?}");
+            }
+        }
+        // Multi-round merge via finish_stream (more than fan_in runs).
+        let rows = records::<24>(10_000, 42, u64::MAX);
+        assert_eq!(sorted_by_stream(&rows, Some(20), false), sorted_by_fixed(&rows, Some(20)));
+    }
+
+    #[test]
+    fn parallel_radix_sort_handles_large_mapping_and_zero_prefixes() {
+        // 120,000 17-byte records mimicking (shard << 56 | local_id, 0, term_id) with zero high bytes.
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let rows: Vec<[u8; 17]> = (0..120_000u64)
+            .map(|i| {
+                x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+                let shard = (x % 4) << 56;
+                let id = shard | (x & 0x0000_ffff);
+                let mut r = [0u8; 17];
+                r[..8].copy_from_slice(&id.to_be_bytes());
+                r[8] = (i % 3) as u8;
+                r[9..17].copy_from_slice(&(i.wrapping_mul(2654435761) & 0x000f_ffff).to_be_bytes());
+                r
+            })
+            .collect();
+        let mut expected = rows.clone();
+        expected.sort_unstable_by(compare::<17>);
+        let mut sort = FixedSort::<17>::new(&std::env::temp_dir(), 16 << 20).unwrap();
+        sort.sort_parallel();
+        for &r in &rows { sort.push(r).unwrap() }
+        let got: Vec<[u8; 17]> = sort.finish_stream().unwrap().collect::<io::Result<_>>().unwrap();
+        assert_eq!(got, expected);
     }
 }

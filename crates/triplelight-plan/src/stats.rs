@@ -1,15 +1,43 @@
 //! SPO-stream statistics. Characteristic-set predicate presence is exact;
 //! multiplicity independence, bounded object frequencies and chain NDVs are estimates.
 use super::plan::{Slot, TriplePattern};
-use crate::model::{Perm, TermId};
-use crate::model::TripleBatch;
+use crate::model::{Perm, TermId, TripleBatch, id_tag};
 use crate::storage::{Snapshot, StorageError};
 
 /// A fresh SPO scan of the triples statistics are built from.
 pub type StatsScan<'a> = Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
+
+#[derive(Default)]
+struct FastHasher(u64);
+impl Hasher for FastHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517cc1b727220a95);
+        }
+    }
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(i)).wrapping_mul(0x517cc1b727220a95);
+    }
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517cc1b727220a95);
+    }
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.write_u64(i as u64);
+    }
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+type FastHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FastHasher>>;
 
 const HISTOGRAM_SIZE: usize = 64;
 const MAX_CARD: f64 = 1e300;
@@ -133,14 +161,14 @@ pub struct Stats {
     pub subject_count: u64,
     pub duplicate_triples_ignored: u64,
     characteristic_sets: Arc<Vec<CharacteristicSet>>,
-    cs_lookup: Arc<HashMap<Vec<TermId>, usize>>,
+    cs_lookup: Arc<FastHashMap<Vec<TermId>, usize>>,
     predicates: Arc<BTreeMap<TermId, Property>>,
     objects: Distinct,
     equality: [u64; 8],
     exact_counts: HashMap<TriplePattern, u64>,
     exact_object_cs_counts: HashMap<TriplePattern, Vec<u64>>,
     star_estimates: HashMap<Vec<TriplePattern>, f64>,
-    planning_domains: HashMap<TriplePattern, BTreeMap<u32, f64>>,
+    planning_domains: HashMap<TriplePattern, Vec<(u32, f64)>>,
     /// Characteristic pairs by predicate (empty for statistics loaded from a `TLSTATS1` payload).
     char_pairs: Arc<BTreeMap<TermId, PredicatePairs>>,
     /// Ablation switch: when set, `estimate_bgp` ignores `char_pairs` (the pre-pairs estimates, bit for bit).
@@ -386,63 +414,111 @@ impl Stats {
     /// Characteristic-set stars, then uniform NDV selectivity between remaining groups/chains.
     /// Estimates guide plans; approximate zero is never used as a correctness filter.
     pub fn estimate_bgp(&self, patterns: &[TriplePattern]) -> f64 {
+        self.estimate_bgp_with_scratch(patterns, &mut BgpScratch::default())
+    }
+    pub(crate) fn estimate_bgp_with_scratch(
+        &self,
+        patterns: &[TriplePattern],
+        scratch: &mut BgpScratch,
+    ) -> f64 {
         if patterns.is_empty() {
             return 1.0;
         }
-        let mut unique = Vec::new();
+        scratch.unique.clear();
         for p in patterns {
-            if !unique.contains(p) {
-                unique.push(*p);
+            if !scratch.unique.contains(p) {
+                scratch.unique.push(*p);
             }
         }
-        let mut by_subject: BTreeMap<(u8, u64), Vec<TriplePattern>> = BTreeMap::new();
-        for p in unique {
+        scratch.keyed.clear();
+        for (idx, p) in scratch.unique.iter().enumerate() {
             let key = match p.s {
-                Slot::Var(v) => (0, u64::from(v)),
-                Slot::Const(id) => (1, id.0),
+                Slot::Var(v) => (0u8, u64::from(v)),
+                Slot::Const(id) => (1u8, id.0),
             };
-            by_subject.entry(key).or_default().push(p);
+            scratch.keyed.push((key, idx));
         }
-        let by_subject: Vec<Vec<TriplePattern>> = by_subject.into_values().collect();
-        let mut groups = Vec::new();
-        let mut merged = vec![false; by_subject.len()];
-        if self.uses_char_pairs() {
+        scratch.keyed.sort_unstable();
+        scratch.by_subject_flat.clear();
+        scratch.by_subject_ranges.clear();
+        let mut group_start = 0usize;
+        let mut prev_key = scratch.keyed[0].0;
+        for &(key, idx) in &scratch.keyed {
+            if key != prev_key {
+                scratch
+                    .by_subject_ranges
+                    .push((group_start, scratch.by_subject_flat.len()));
+                group_start = scratch.by_subject_flat.len();
+                prev_key = key;
+            }
+            scratch.by_subject_flat.push(scratch.unique[idx]);
+        }
+        scratch
+            .by_subject_ranges
+            .push((group_start, scratch.by_subject_flat.len()));
+
+        let num_groups = scratch.by_subject_ranges.len();
+        scratch.group_patterns.clear();
+        scratch.groups.clear();
+        scratch.merged.clear();
+        scratch.merged.resize(num_groups, false);
+        if self.uses_char_pairs() && num_groups >= 2 {
             // Stars linked subject-to-object become one group whose rows come from the characteristic pairs; the
             // loop below joins it to the rest exactly as it joins any other group.
-            for (members, rows) in self.pair_components(&by_subject) {
-                let mut patterns = Vec::new();
+            let components = self.pair_components(
+                &scratch.by_subject_flat,
+                &scratch.by_subject_ranges,
+                &mut scratch.pair,
+            );
+            for (members, rows) in components {
+                let start = scratch.group_patterns.len();
                 for g in members {
-                    merged[g] = true;
-                    patterns.extend_from_slice(&by_subject[g]);
+                    scratch.merged[g] = true;
+                    let (s, e) = scratch.by_subject_ranges[g];
+                    scratch
+                        .group_patterns
+                        .extend_from_slice(&scratch.by_subject_flat[s..e]);
                 }
-                groups.push((patterns, rows));
+                scratch
+                    .groups
+                    .push((start, scratch.group_patterns.len(), rows));
             }
         }
-        for (i, group) in by_subject.into_iter().enumerate() {
-            if merged[i] {
+        for i in 0..num_groups {
+            if scratch.merged[i] {
                 continue;
             }
-            if let Some(rows) = self.estimate_star(&group) {
-                groups.push((group, rows));
+            let (s, e) = scratch.by_subject_ranges[i];
+            let group = &scratch.by_subject_flat[s..e];
+            if let Some(rows) = self.estimate_star(group) {
+                let start = scratch.group_patterns.len();
+                scratch.group_patterns.extend_from_slice(group);
+                scratch
+                    .groups
+                    .push((start, scratch.group_patterns.len(), rows));
             } else {
-                for p in group {
-                    groups.push((vec![p], self.estimate_pattern(&p).rows));
+                for &p in group {
+                    let start = scratch.group_patterns.len();
+                    scratch.group_patterns.push(p);
+                    scratch
+                        .groups
+                        .push((start, start + 1, self.estimate_pattern(&p).rows));
                 }
             }
         }
-        groups.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let mut seen: BTreeMap<u32, f64> = BTreeMap::new();
+        scratch.groups.sort_by(|a, b| a.2.total_cmp(&b.2));
+        scratch.seen.clear();
         let mut rows = 1.0;
-        for (group, count) in groups {
-            let domains = self.variable_domains(&group);
+        for &(start, end, count) in &scratch.groups {
+            self.fill_variable_domains(&scratch.group_patterns[start..end], &mut scratch.domains);
             rows = cardinal(rows * count);
-            for (var, ndv) in domains {
+            for &(var, ndv) in &scratch.domains {
                 let ndv = ndv.min(count.max(1.0)).max(1.0);
-                if let Some(prior) = seen.get_mut(&var) {
+                if let Some((_, prior)) = scratch.seen.iter_mut().find(|(v, _)| *v == var) {
                     rows /= prior.max(ndv);
                     *prior = prior.min(ndv);
                 } else {
-                    seen.insert(var, ndv);
+                    scratch.seen.push((var, ndv));
                 }
             }
             rows = cardinal(rows);
@@ -456,10 +532,9 @@ impl Stats {
         if group.len() < 2 || group.iter().any(|p| !matches!(p.p, Slot::Const(_))) {
             return None;
         }
-        let mut objects = BTreeSet::new();
-        for p in group {
+        for (i, p) in group.iter().enumerate() {
             if let Slot::Var(v) = p.o
-                && (p.s == p.o || !objects.insert(v))
+                && (p.s == p.o || group[..i].iter().any(|q| q.o == Slot::Var(v)))
             {
                 return None;
             }
@@ -547,52 +622,75 @@ impl Stats {
     /// with a star's predicates have `rows_S = 0`, so only compatible pairs count. A component whose estimate is zero
     /// (or not finite), or with a link predicate without pairs, is not returned: its stars keep the independence
     /// estimate.
-    fn pair_components(&self, groups: &[Vec<TriplePattern>]) -> Vec<(Vec<usize>, f64)> {
+    fn pair_components(
+        &self,
+        flat: &[TriplePattern],
+        ranges: &[(usize, usize)],
+        scratch: &mut PairScratch,
+    ) -> Vec<(Vec<usize>, f64)> {
+        let group_slice = |i: usize| &flat[ranges[i].0..ranges[i].1];
         let star_ok = |g: &[TriplePattern]| {
-            let mut objects = BTreeSet::new();
             matches!(g[0].s, Slot::Var(_))
-                && g.iter().all(|p| {
+                && g.iter().enumerate().all(|(i, p)| {
                     matches!(p.p, Slot::Const(_))
                         && p.s != p.o
                         && match p.o {
-                            Slot::Var(v) => objects.insert(v),
+                            Slot::Var(v) => !g[..i].iter().any(|q| q.o == Slot::Var(v)),
                             Slot::Const(_) => true,
                         }
                 })
         };
-        let eligible: Vec<bool> = groups.iter().map(|g| star_ok(g.as_slice())).collect();
-        let mut star_of: BTreeMap<u32, usize> = BTreeMap::new();
-        for (i, g) in groups.iter().enumerate() {
-            if let (true, Slot::Var(v)) = (eligible[i], g[0].s) {
-                star_of.insert(v, i);
+        scratch.eligible.clear();
+        scratch.star_of.clear();
+        for (i, &(s, e)) in ranges.iter().enumerate() {
+            let ok = star_ok(&flat[s..e]);
+            scratch.eligible.push(ok);
+            if let (true, Slot::Var(v)) = (ok, flat[s].s) {
+                scratch.star_of.push((v, i));
             }
         }
-        let mut occurrences: BTreeMap<u32, usize> = BTreeMap::new();
-        for p in groups.iter().flatten() {
-            for v in slots(p).into_iter().filter_map(|s| if let Slot::Var(v) = s { Some(v) } else { None }) {
-                *occurrences.entry(v).or_default() += 1;
-            }
+        if scratch.star_of.len() < 2 {
+            return Vec::new();
         }
-        let mut links = Vec::new();
-        for (a, g) in groups.iter().enumerate() {
-            if !eligible[a] {
-                continue;
-            }
-            for (k, p) in g.iter().enumerate() {
-                if let Slot::Var(v) = p.o
-                    && let Some(&b) = star_of.get(&v)
-                    && b != a
-                    && occurrences[&v] == groups[b].len() + 1
-                {
-                    links.push(Link { from: a, pattern: k, to: b });
+        scratch.occurrences.clear();
+        for p in flat {
+            for s in slots(p) {
+                if let Slot::Var(v) = s {
+                    if let Some((_, c)) = scratch.occurrences.iter_mut().find(|(k, _)| *k == v) {
+                        *c += 1;
+                    } else {
+                        scratch.occurrences.push((v, 1));
+                    }
                 }
             }
         }
-        if links.is_empty() {
+        scratch.links.clear();
+        for a in 0..ranges.len() {
+            if !scratch.eligible[a] {
+                continue;
+            }
+            for (k, p) in group_slice(a).iter().enumerate() {
+                if let Slot::Var(v) = p.o
+                    && let Ok(pos) = scratch.star_of.binary_search_by_key(&v, |&(k, _)| k)
+                {
+                    let b = scratch.star_of[pos].1;
+                    if b != a
+                        && scratch
+                            .occurrences
+                            .iter()
+                            .find(|(k, _)| *k == v)
+                            .is_some_and(|&(_, count)| count == group_slice(b).len() + 1)
+                    {
+                        scratch.links.push(Link { from: a, pattern: k, to: b });
+                    }
+                }
+            }
+        }
+        if scratch.links.is_empty() {
             return Vec::new();
         }
         // Components of the link graph (union-find over group indices).
-        let mut parent: Vec<usize> = (0..groups.len()).collect();
+        let mut parent: Vec<usize> = (0..ranges.len()).collect();
         fn find(parent: &mut [usize], mut i: usize) -> usize {
             while parent[i] != i {
                 parent[i] = parent[parent[i]];
@@ -600,18 +698,18 @@ impl Stats {
             }
             i
         }
-        for l in &links {
+        for l in &scratch.links {
             let (x, y) = (find(&mut parent, l.from), find(&mut parent, l.to));
             if x != y {
                 parent[x] = y;
             }
         }
         let mut components: BTreeMap<usize, (Vec<usize>, Vec<Link>)> = BTreeMap::new();
-        for l in &links {
+        for l in &scratch.links {
             let r = find(&mut parent, l.from);
             components.entry(r).or_default().1.push(*l);
         }
-        for g in 0..groups.len() {
+        for g in 0..ranges.len() {
             let r = find(&mut parent, g);
             if let Some(c) = components.get_mut(&r) {
                 c.0.push(g);
@@ -626,24 +724,27 @@ impl Stats {
             // any other variable occurs once. Otherwise a join inside the component would be ignored.
             let mut inside: BTreeMap<u32, usize> = BTreeMap::new();
             for &g in &members {
-                for p in &groups[g] {
+                for p in group_slice(g) {
                     for v in slots(p).into_iter().filter_map(|s| if let Slot::Var(v) = s { Some(v) } else { None }) {
                         *inside.entry(v).or_default() += 1;
                     }
                 }
             }
-            let consistent = inside.iter().all(|(v, n)| match star_of.get(v) {
-                Some(&b) if members.contains(&b) => {
-                    *n == groups[b].len() + usize::from(links.iter().any(|l| l.to == b))
+            let consistent = inside.iter().all(|(&v, n)| {
+                match scratch.star_of.binary_search_by_key(&v, |&(k, _)| k) {
+                    Ok(pos) if members.contains(&scratch.star_of[pos].1) => {
+                        let b = scratch.star_of[pos].1;
+                        *n == group_slice(b).len() + usize::from(links.iter().any(|l| l.to == b))
+                    }
+                    _ => *n == 1,
                 }
-                _ => *n == 1,
             });
             if !consistent {
                 continue;
             }
             let vectors: BTreeMap<usize, Vec<f64>> =
-                members.iter().map(|&g| (g, self.star_vector(&groups[g]))).collect();
-            let Some(w) = self.absorb(members[0], None, groups, &links, &vectors) else {
+                members.iter().map(|&g| (g, self.star_vector(group_slice(g)))).collect();
+            let Some(w) = self.absorb(members[0], None, flat, ranges, &links, &vectors) else {
                 continue;
             };
             let rows = cardinal(w.iter().sum());
@@ -659,7 +760,8 @@ impl Stats {
         &self,
         node: usize,
         parent_link: Option<usize>,
-        groups: &[Vec<TriplePattern>],
+        flat: &[TriplePattern],
+        ranges: &[(usize, usize)],
         links: &[Link],
         vectors: &BTreeMap<usize, Vec<f64>>,
     ) -> Option<Vec<f64>> {
@@ -669,7 +771,7 @@ impl Stats {
             if Some(li) == parent_link || (l.from != node && l.to != node) {
                 continue;
             }
-            let Slot::Const(pred) = groups[l.from][l.pattern].p else {
+            let Slot::Const(pred) = flat[ranges[l.from].0 + l.pattern].p else {
                 unreachable!()
             };
             let table = self.char_pairs.get(&pred)?;
@@ -680,7 +782,7 @@ impl Stats {
             let mut msg = vec![0.0; sets.len()];
             if l.from == node {
                 // Node is the subject side: per subject set, the object-side rows each `p` triple reaches.
-                let child = self.absorb(l.to, Some(li), groups, links, vectors)?;
+                let child = self.absorb(l.to, Some(li), flat, ranges, links, vectors)?;
                 for &(cs, co, n) in &table.pairs {
                     let (cs, co) = (cs as usize, co as usize);
                     msg[cs] += n as f64 * child[co] / subjects_in(co);
@@ -697,7 +799,7 @@ impl Stats {
                 }
             } else {
                 // Node is the object side: per object set, the subject-side rows whose `p` triples reach it.
-                let child = self.absorb(l.from, Some(li), groups, links, vectors)?;
+                let child = self.absorb(l.from, Some(li), flat, ranges, links, vectors)?;
                 for &(cs, co, n) in &table.pairs {
                     let (cs, co) = (cs as usize, co as usize);
                     let t = triples_in(cs);
@@ -726,9 +828,9 @@ impl Stats {
         prepared.star_estimates.clear();
         prepared.planning_domains.clear();
         for p in patterns {
-            prepared
-                .planning_domains
-                .insert(*p, self.variable_domains(&[*p]));
+            let mut domains = Vec::new();
+            self.fill_variable_domains(&[*p], &mut domains);
+            prepared.planning_domains.insert(*p, domains);
         }
         let mut groups: BTreeMap<(u8, u64), Vec<TriplePattern>> = BTreeMap::new();
         for p in patterns {
@@ -816,14 +918,23 @@ impl Stats {
         prepared
     }
     pub(crate) fn variable_domains(&self, patterns: &[TriplePattern]) -> BTreeMap<u32, f64> {
-        let mut result: BTreeMap<u32, f64> = BTreeMap::new();
+        let mut buf = Vec::new();
+        self.fill_variable_domains(patterns, &mut buf);
+        buf.into_iter().collect()
+    }
+    fn fill_variable_domains(&self, patterns: &[TriplePattern], out: &mut Vec<(u32, f64)>) {
+        out.clear();
+        let mut insert = |var: u32, domain: f64| {
+            if let Some((_, old)) = out.iter_mut().find(|(v, _)| *v == var) {
+                *old = old.min(domain);
+            } else {
+                out.push((var, domain));
+            }
+        };
         for p in patterns {
             if let Some(domains) = self.planning_domains.get(p) {
-                for (&var, &domain) in domains {
-                    result
-                        .entry(var)
-                        .and_modify(|old| *old = old.min(domain))
-                        .or_insert(domain);
+                for &(var, domain) in domains {
+                    insert(var, domain);
                 }
                 continue;
             }
@@ -840,15 +951,35 @@ impl Stats {
                         _ => property.map_or_else(|| self.objects.count(), Property::ndv_objects),
                     }
                     .max(1.0);
-                    result
-                        .entry(v)
-                        .and_modify(|x| *x = x.min(domain))
-                        .or_insert(domain);
+                    insert(v, domain);
                 }
             }
         }
-        result
+        out.sort_unstable_by_key(|&(v, _)| v);
     }
+}
+
+/// Reusable scratch buffers for `Stats::estimate_bgp_with_scratch`.
+#[derive(Default)]
+pub(crate) struct BgpScratch {
+    unique: Vec<TriplePattern>,
+    keyed: Vec<((u8, u64), usize)>,
+    by_subject_flat: Vec<TriplePattern>,
+    by_subject_ranges: Vec<(usize, usize)>,
+    merged: Vec<bool>,
+    group_patterns: Vec<TriplePattern>,
+    groups: Vec<(usize, usize, f64)>,
+    seen: Vec<(u32, f64)>,
+    domains: Vec<(u32, f64)>,
+    pair: PairScratch,
+}
+
+#[derive(Default)]
+struct PairScratch {
+    eligible: Vec<bool>,
+    star_of: Vec<(u32, usize)>,
+    occurrences: Vec<(u32, usize)>,
+    links: Vec<Link>,
 }
 
 /// A subject-to-object join between two stars of a BGP: pattern `pattern` of group `from` has as object the
@@ -865,7 +996,10 @@ struct Builder {
     stats: Stats,
     last: Option<[TermId; 3]>,
     current: Vec<[TermId; 3]>,
-    cs_index: BTreeMap<Vec<TermId>, usize>,
+    pred_buf: Vec<TermId>,
+    predicates: FastHashMap<TermId, Property>,
+    characteristic_sets: Vec<CharacteristicSet>,
+    cs_index: FastHashMap<Vec<TermId>, usize>,
     /// Every subject in SPO order, and its characteristic set (for the characteristic-pair pass).
     subjects: Vec<TermId>,
     subject_sets: Vec<u32>,
@@ -884,16 +1018,6 @@ impl Builder {
                 self.flush_subject();
             }
         }
-        let new_predicate_subject = self
-            .last
-            .is_none_or(|last| last[0] != t[0] || last[1] != t[1]);
-        let prop = Arc::make_mut(&mut self.stats.predicates)
-            .entry(t[1])
-            .or_default();
-        prop.add(t);
-        if new_predicate_subject {
-            prop.subjects += 1;
-        }
         self.stats.triple_count += 1;
         self.stats.objects.add(t[2]);
         self.stats.equality[equality_mask(t)] += 1;
@@ -906,66 +1030,100 @@ impl Builder {
             return;
         }
         self.stats.subject_count += 1;
-        let key: Vec<_> = self
-            .current
-            .iter()
-            .map(|t| t[1])
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect();
-        let index = *self.cs_index.entry(key.clone()).or_insert_with(|| {
-            Arc::make_mut(&mut self.stats.characteristic_sets).push(CharacteristicSet {
-                predicates: key,
+        // `self.current` is in SPO order for one subject, so `t[1]` is non-decreasing.
+        self.pred_buf.clear();
+        let mut prev_p = None;
+        for t in &self.current {
+            if prev_p != Some(t[1]) {
+                self.pred_buf.push(t[1]);
+                prev_p = Some(t[1]);
+            }
+        }
+        let index = if let Some(&idx) = self.cs_index.get(self.pred_buf.as_slice()) {
+            idx
+        } else {
+            let key = self.pred_buf.clone();
+            let idx = self.characteristic_sets.len();
+            self.characteristic_sets.push(CharacteristicSet {
+                predicates: key.clone(),
                 subjects: 0,
                 properties: BTreeMap::new(),
             });
-            self.stats.characteristic_sets.len() - 1
-        });
+            self.cs_index.insert(key, idx);
+            idx
+        };
         self.subjects.push(self.current[0][0]);
         self.subject_sets.push(index as u32);
-        let cs = &mut Arc::make_mut(&mut self.stats.characteristic_sets)[index];
+        let cs = &mut self.characteristic_sets[index];
         cs.subjects += 1;
-        for t in self.current.drain(..) {
-            cs.properties.entry(t[1]).or_default().add(t);
+        // Coalesce contiguous runs of identical (s, p) so each predicate map is probed once per run.
+        let mut i = 0;
+        while i < self.current.len() {
+            let p = self.current[i][1];
+            let mut end = i + 1;
+            while end < self.current.len() && self.current[end][1] == p {
+                end += 1;
+            }
+            let global_prop = self.predicates.entry(p).or_default();
+            global_prop.subjects += 1;
+            let cs_prop = cs.properties.entry(p).or_default();
+            for &t in &self.current[i..end] {
+                global_prop.add(t);
+                cs_prop.add(t);
+            }
+            i = end;
         }
+        self.current.clear();
     }
     /// The statistics without pairs, and the pair pass seeded with every subject's set.
     fn finish(mut self) -> (Stats, PairBuilder) {
         self.flush_subject();
-        self.stats.cs_lookup = Arc::new(
-            self.stats
-                .characteristic_sets
-                .iter()
-                .enumerate()
-                .map(|(i, cs)| (cs.predicates.clone(), i))
-                .collect(),
-        );
-        let pairs = PairBuilder {
-            subjects: self.subjects,
-            subject_sets: self.subject_sets,
-            ..PairBuilder::default()
-        };
+        self.stats.predicates = Arc::new(self.predicates.into_iter().collect());
+        self.stats.characteristic_sets = Arc::new(self.characteristic_sets);
+        self.stats.cs_lookup = Arc::new(self.cs_index);
+        let pairs = PairBuilder::new(self.subjects, self.subject_sets);
         (self.stats, pairs)
     }
 }
 
 /// Second pass over the same sorted SPO input: counts characteristic pairs.
-#[derive(Default)]
 struct PairBuilder {
     subjects: Vec<TermId>,
     subject_sets: Vec<u32>,
+    min_subject: TermId,
+    max_subject: TermId,
     /// Position of the current subject in `subjects` (the pass visits subjects in the same order).
     at: usize,
     last: Option<[TermId; 3]>,
-    counts: HashMap<(TermId, u32, u32), u64>,
+    counts: FastHashMap<(TermId, u32, u32), u64>,
     other: BTreeMap<TermId, u64>,
 }
 impl PairBuilder {
+    fn new(subjects: Vec<TermId>, subject_sets: Vec<u32>) -> Self {
+        let min_subject = subjects.first().copied().unwrap_or(TermId(u64::MAX));
+        let max_subject = subjects.last().copied().unwrap_or(TermId(0));
+        Self {
+            subjects,
+            subject_sets,
+            min_subject,
+            max_subject,
+            at: 0,
+            last: None,
+            counts: FastHashMap::default(),
+            other: BTreeMap::new(),
+        }
+    }
     fn push(&mut self, t: [TermId; 3]) {
         if self.last == Some(t) {
             return;
         }
         self.last = Some(t);
+        if matches!(id_tag::of(t[2]), id_tag::LITERAL | id_tag::INLINE)
+            || t[2] < self.min_subject
+            || t[2] > self.max_subject
+        {
+            return;
+        }
         while self.at < self.subjects.len() && self.subjects[self.at] < t[0] {
             self.at += 1;
         }
@@ -1196,6 +1354,48 @@ mod sketch_tests {
         }
         assert!((7_000.0..13_000.0).contains(&d.count()), "{}", d.count());
     }
+    #[test]
+    fn pair_builder_skips_literals_and_reused_scratch_matches_fresh_estimate() {
+        let iri = |n: u64| TermId((id_tag::IRI << 60) | n);
+        let bnode = |n: u64| TermId((id_tag::BLANK_NODE << 60) | n);
+        let lit = |n: u64| TermId((id_tag::LITERAL << 60) | n);
+        let inline = |n: u64| TermId((id_tag::INLINE << 60) | n);
+        let tt = |n: u64| TermId((id_tag::TRIPLE_TERM << 60) | n);
+        let (p_link, p_lit, p_inline, p_type) = (iri(100), iri(101), iri(102), iri(103));
+        let mut triples = vec![
+            [iri(1), p_link, bnode(2)],
+            [iri(1), p_lit, lit(1)],
+            [iri(1), p_inline, inline(1)],
+            [bnode(2), p_link, tt(3)],
+            [bnode(2), p_type, iri(900)],
+            [tt(3), p_type, iri(901)],
+        ];
+        triples.sort();
+        let st = Stats::from_spo(triples).unwrap();
+        assert!(st.char_pairs(p_link).is_some());
+        assert_eq!(st.char_pairs(p_lit), None);
+        assert_eq!(st.char_pairs(p_inline), None);
+        let patterns = [
+            TriplePattern { s: Slot::Var(0), p: Slot::Const(p_link), o: Slot::Var(1) },
+            TriplePattern { s: Slot::Var(1), p: Slot::Const(p_link), o: Slot::Var(2) },
+            TriplePattern { s: Slot::Var(1), p: Slot::Const(p_type), o: Slot::Var(3) },
+            TriplePattern { s: Slot::Var(2), p: Slot::Const(p_type), o: Slot::Var(4) },
+        ];
+        let mut scratch = BgpScratch::default();
+        for mask in 1usize..(1 << patterns.len()) {
+            let subset: Vec<_> = patterns
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, p)| *p)
+                .collect();
+            assert_eq!(
+                st.estimate_bgp_with_scratch(&subset, &mut scratch).to_bits(),
+                st.estimate_bgp(&subset).to_bits(),
+                "mask={mask}"
+            );
+        }
+    }
 }
 
 // ---------- persistence (task #34): the scan-derived core, without the lazily filled query caches ----------
@@ -1370,7 +1570,7 @@ impl Stats {
         }
         let char_pairs = if with_pairs { r.pairs(&sets, &predicates)? } else { BTreeMap::new() };
         if r.at != buf.len() { return Err(DecodeError::TrailingBytes) }
-        let cs_lookup: HashMap<Vec<TermId>, usize> = sets.iter().enumerate().map(|(i, cs)| (cs.predicates.clone(), i)).collect();
+        let cs_lookup: FastHashMap<Vec<TermId>, usize> = sets.iter().enumerate().map(|(i, cs)| (cs.predicates.clone(), i)).collect();
         if cs_lookup.len() != sets.len() { return Err(DecodeError::Malformed("duplicate characteristic set")) }
         let st = Stats {
             triple_count, subject_count, duplicate_triples_ignored,

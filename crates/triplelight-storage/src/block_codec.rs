@@ -37,39 +37,51 @@ pub(super) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     });
     let stored = |c: usize, v: u64| if rotated[c] { v.rotate_left(TAG_BITS) } else { v };
     let base: [u64; N] = std::array::from_fn(|c| if c == 0 { rows[0][0].0 } else { rows.iter().map(|r| stored(c, r[c].0)).min().unwrap() });
-    let mut values: [Vec<u64>; N] = std::array::from_fn(|_| Vec::with_capacity(rows.len()));
+    let count = rows.len();
+    let mut values = [[0u64; 256]; N];
+    let mut max_vals = [0u64; N];
     let mut prev = base[0];
-    for row in rows {
+    for (r, row) in rows.iter().enumerate() {
         let first = row[0]
             .0
             .checked_sub(prev)
             .ok_or_else(|| invalid("unsorted first column"))?;
-        values[0].push(first);
+        values[0][r] = first;
+        max_vals[0] |= first;
         prev = row[0].0;
         for c in 1..N {
-            values[c].push(stored(c, row[c].0) - base[c]);
+            let v = stored(c, row[c].0) - base[c];
+            values[c][r] = v;
+            max_vals[c] |= v;
         }
     }
-    let widths = values
-        .each_ref()
-        .map(|v| (64 - v.iter().copied().max().unwrap_or(0).leading_zeros()) as u8);
-    let mut out = Vec::with_capacity(header_len(N) + rows.len() * N * 8);
+    let widths = max_vals.map(bit_width);
+    let body_len: usize = widths.iter().map(|&w| (count * w as usize).div_ceil(8)).sum();
+    let mut out = Vec::with_capacity(header_len(N) + body_len);
     for n in base {
         out.extend_from_slice(&n.to_le_bytes());
     }
     out.extend(widths.iter().zip(rotated).map(|(w, r)| if r { w | ROTATED } else { *w }));
     for col in 0..N {
         let width = widths[col] as usize;
+        if width == 0 {
+            continue;
+        }
         let mut acc = 0u128;
         let mut bits = 0usize;
-        for &value in &values[col] {
+        for &value in &values[col][..count] {
             acc |= (value as u128) << bits;
             bits += width;
-            while bits >= 8 {
-                out.push(acc as u8);
-                acc >>= 8;
-                bits -= 8;
+            if bits >= 64 {
+                out.extend_from_slice(&(acc as u64).to_le_bytes());
+                acc >>= 64;
+                bits -= 64;
             }
+        }
+        while bits >= 8 {
+            out.push(acc as u8);
+            acc >>= 8;
+            bits -= 8;
         }
         if bits != 0 {
             out.push(acc as u8);
@@ -94,6 +106,17 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
     let mut cursor = header_len(N);
     for col in 0..N {
         let width = widths[col] as usize;
+        if width == 0 {
+            let val = if rotated[col] {
+                TermId(base[col].rotate_right(TAG_BITS))
+            } else {
+                TermId(base[col])
+            };
+            for row in &mut rows {
+                row[col] = val;
+            }
+            continue;
+        }
         let len = (count * width).div_ceil(8);
         let end = cursor
             .checked_add(len)
@@ -102,26 +125,57 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
         let slice = &data[cursor..end];
         let (mut acc, mut bits, mut at) = (0u128, 0usize, 0usize);
         let mask = (1u128 << width) - 1; // width <= 64, checked above
-        let mut last = base[col];
-        for row in &mut rows {
-            while bits < width {
-                acc |= (slice[at] as u128) << bits;
-                bits += 8;
-                at += 1;
+        if col == 0 {
+            let mut last = base[0];
+            for row in &mut rows {
+                if bits < width {
+                    if at + 8 <= slice.len() {
+                        acc |= u128::from(u64::from_le_bytes(slice[at..at + 8].try_into().unwrap())) << bits;
+                        bits += 64;
+                        at += 8;
+                    } else {
+                        while bits < width {
+                            acc |= u128::from(slice[at]) << bits;
+                            bits += 8;
+                            at += 1;
+                        }
+                    }
+                }
+                let delta = (acc & mask) as u64;
+                acc >>= width;
+                bits -= width;
+                let value = last
+                    .checked_add(delta)
+                    .ok_or_else(|| invalid("compressed ID overflow"))?;
+                row[0] = TermId(value);
+                last = value;
             }
-            let delta = (acc & mask) as u64;
-            acc >>= width;
-            bits -= width;
-            let value = if col == 0 {
-                last.checked_add(delta)
-            } else {
-                base[col].checked_add(delta)
+        } else {
+            let col_base = base[col];
+            for row in &mut rows {
+                if bits < width {
+                    if at + 8 <= slice.len() {
+                        acc |= u128::from(u64::from_le_bytes(slice[at..at + 8].try_into().unwrap())) << bits;
+                        bits += 64;
+                        at += 8;
+                    } else {
+                        while bits < width {
+                            acc |= u128::from(slice[at]) << bits;
+                            bits += 8;
+                            at += 1;
+                        }
+                    }
+                }
+                let delta = (acc & mask) as u64;
+                acc >>= width;
+                bits -= width;
+                let value = col_base
+                    .checked_add(delta)
+                    .ok_or_else(|| invalid("compressed ID overflow"))?;
+                row[col] = TermId(value);
             }
-            .ok_or_else(|| invalid("compressed ID overflow"))?;
-            row[col] = TermId(value);
-            last = value;
         }
-        if acc != 0 {
+        if acc != 0 || slice[at..].iter().any(|&b| b != 0) {
             return Err(invalid("nonzero compressed padding"));
         }
         // Undo the tag rotation in a separate pass, so the unpacking loop stays branch-free for every column.
