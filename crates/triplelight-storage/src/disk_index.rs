@@ -29,7 +29,7 @@ pub const DEFAULT_SHARES: usize = 9;
 /// Cache shares when a base also has the six quad orders.
 pub const DATASET_SHARES: usize = 15;
 const ROW: u64 = 24;
-const BLOCK_ROWS: u64 = 256;
+pub(super) const BLOCK_ROWS: u64 = 256;
 const META: u64 = 56;
 // Instrumentation branch only: counters are process-wide and include concurrent
 // work; a single-query run after background statistics has finished isolates it.
@@ -1246,6 +1246,11 @@ where
     }
     pub(super) fn block_count(&self) -> usize {
         self.blocks.len()
+    }
+    /// Payload budget left if every block is resident. Blocks distribute round-robin across shards.
+    pub(super) fn spare_cache_bytes(&self) -> u64 {
+        let capacity = self.shard_capacity * self.cache.len();
+        capacity.saturating_sub(self.block_count()) as u64 * BLOCK_ROWS * row_bytes(N)
     }
     /// Read and verify every data block; can be expensive for large indexes.
     pub fn validate(&self) -> io::Result<()> {
