@@ -98,8 +98,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     ///
     /// Scans `PSO(p_key)` in subject-aligned windows and merge-joins each window in parallel against
     /// `PSO(p_val)` via `scan_from`, checking optional unary filters with sequential `POS` probes — zero
-    /// intermediate flat row buffer and zero hash join. Exact for `Num::Int`/`Num::Dec`; bails out cleanly (`None`)
-    /// if any `Num::Flt`/`Num::Dbl` value appears so the serial path preserves IEEE-754 rounding order.
+    /// intermediate flat row buffer and zero hash join. Only integers with a proven bound on intermediate
+    /// sums are reordered. Other numeric inputs return to serial evaluation.
     fn try_fused_star_group(
         &self,
         patterns: &[TriplePattern],
@@ -190,8 +190,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
 
         let snap = self.snap;
-        if snap.count(Perm::Pso, &[p_key]).unwrap_or_else(|e| storage_failure(e)) == 0
-            || snap.count(Perm::Pso, &[p_val]).unwrap_or_else(|e| storage_failure(e)) == 0
+        // At most one key edge per (subject, group) in an RDF set, so
+        // every value edge contributes at most once to any one group.
+        let max_group = snap.count(Perm::Pso, &[p_val]).unwrap_or_else(|e| storage_failure(e));
+        if max_group == 0 || snap.count(Perm::Pso, &[p_key]).unwrap_or_else(|e| storage_failure(e)) == 0
         {
             if let Some(tr) = tr {
                 tr.finish("fused-star-empty", 0);
@@ -301,7 +303,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             let mut v = None;
                             snap.with_term(num_id, &mut |t| { v = expr::term_ref_num(t); })
                                 .unwrap_or_else(|e| storage_failure(e));
-                            if matches!(v, Some(Num::Flt(_) | Num::Dbl(_))) {
+                            if !Self::safe_partial(v, max_group) {
                                 bail.store(true, Ordering::Relaxed);
                                 return None;
                             }
@@ -387,6 +389,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     break;
                                 };
                                 if *u_at >= b.len() {
+                                    if let Some(intr) = interrupt { intr.check(); }
                                     *u_batch = u_it.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
                                     *u_at = 0;
                                     continue;
@@ -415,6 +418,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             let Some(b) = batch.as_ref() else { break None };
                             if at >= b.len() {
                                 if bail.load(Ordering::Relaxed) { return None; }
+                                if let Some(intr) = interrupt { intr.check(); }
                                 batch = val_scan.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
                                 at = 0;
                                 continue;
@@ -439,6 +443,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         extra_vals.clear();
                         while let Some(b) = batch.as_ref() {
                             if at >= b.len() {
+                                if let Some(intr) = interrupt { intr.check(); }
                                 batch = val_scan.next().map(|r| r.unwrap_or_else(|e| storage_failure(e)));
                                 at = 0;
                                 continue;
@@ -455,8 +460,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             }
                         }
 
-                        for &(_, k_id) in keys_for_s {
+                        for (ki, &(_, k_id)) in keys_for_s.iter().enumerate() {
+                            if ki != 0 && ki.is_multiple_of(256) && let Some(intr) = interrupt { intr.check(); }
                             for idx in 0..=extra_vals.len() {
+                                if idx != 0 && idx.is_multiple_of(4096) && let Some(intr) = interrupt { intr.check(); }
                                 let v_id = if idx == 0 { v0 } else { extra_vals[idx - 1] };
                                 if let Some(col) = fast_num_col && fallback.is_none() {
                                     let num_id = if col == val_col {
@@ -526,6 +533,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 if bail.load(Ordering::Relaxed) {
                     break;
                 }
+                self.check();
                 let Some(next_b) = scan.next() else { break };
                 let b = next_b.unwrap_or_else(|e| storage_failure(e));
                 for i in 0..b.len() {
@@ -705,6 +713,26 @@ mod tests {
             sorted_rows(query_with(&float_snap, q, &fast).unwrap()),
             sorted_rows(query_with(&float_snap, q, &general).unwrap()),
         );
+    }
+
+    #[test]
+    fn checked_sum_does_not_depend_on_parallel_slice_boundaries() {
+        let mut triples = Vec::new();
+        for i in 0..8192 {
+            let subject = iri(&format!("urn:s{i:04}"));
+            let value = match i { 4095 => -1, 4096 => i64::MAX, 4097 => 1, _ => 0 };
+            triples.push((subject.clone(), iri("urn:key"), iri("urn:group")));
+            triples.push((subject, iri("urn:val"), Literal::from(value).into()));
+        }
+        let snap = MemSnap::new(triples);
+        let q = "SELECT ?k (SUM(?v) AS ?sum) WHERE { ?s <urn:key> ?k . ?s <urn:val> ?v } GROUP BY ?k";
+        let want = sorted_rows(query_with(&snap, q, &Options { general_group: true, ..Options::default() }).unwrap());
+        assert_eq!(want[0][1], Some(Literal::from(i64::MAX).into()));
+        for threads in [1, 2] {
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+            let got = pool.install(|| sorted_rows(query_with(&snap, q, &Options::default()).unwrap()));
+            assert_eq!(got, want);
+        }
     }
 
     #[test]

@@ -410,7 +410,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         right_flat: &[TermId],
         w: usize,
     ) -> Option<Vec<Row>> {
-        let row_est = (right_flat.len() / w).min(1 << 16);
+        let row_est = if self.budget.is_some() { 0 } else { (right_flat.len() / w).min(1 << 16) };
         let mut by_k: IdMap<u64> = IdMap::with_capacity_and_hasher(row_est, Default::default());
         let mut expr_memo: IdMap<bool> = IdMap::default();
         let mut last_expr: (TermId, bool) = (UNBOUND, false);
@@ -534,7 +534,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         right_flat: &[TermId],
         w: usize,
     ) -> Option<Vec<Row>> {
-        let row_est = (right_flat.len() / w).min(1 << 16);
+        let row_est = if self.budget.is_some() { 0 } else { (right_flat.len() / w).min(1 << 16) };
         let mut by_k: IdMap<KSum> = IdMap::with_capacity_and_hasher(row_est, Default::default());
         let mut num_memo: IdMap<Option<Num>> = IdMap::default();
         let mut last_num: (TermId, Option<Num>) = (UNBOUND, None);
