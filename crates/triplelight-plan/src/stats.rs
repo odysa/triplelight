@@ -295,9 +295,12 @@ impl Stats {
         Ok(stats)
     }
     /// Two SPO passes over disjoint, sorted, subject-aligned shards whose concatenation equals the full SPO order.
-    /// With two or more shards, both passes run in parallel via `std::thread::scope` and merge in deterministic shard
-    /// order `0..shards.len()`, so the resulting synopsis and `encode()` depend only on the data and shard layout.
+    /// With two or more shards, both passes run across a bounded worker pool (up to `available_parallelism`) and merge
+    /// in deterministic shard order `0..shards.len()`, so the resulting synopsis and `encode()` depend only on the data
+    /// and shard layout.
     pub fn from_shard_scans<'a>(shards: Vec<StatsShard<'a>>) -> Result<Self, StatsError> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
         if shards.is_empty() {
             return Ok(Self::default());
         }
@@ -314,25 +317,42 @@ impl Stats {
             stats.char_pairs = Arc::new(pairs.into_counts().finish());
             return Ok(stats);
         }
+        let workers = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(shards.len());
+        let next = AtomicUsize::new(0);
         let built: Vec<Builder> = std::thread::scope(|scope| {
-            let handles: Vec<_> = shards
-                .iter()
-                .map(|shard| {
+            let next_ref = &next;
+            let shards_ref = shards.as_slice();
+            let handles: Vec<_> = (0..workers)
+                .map(|_| {
                     scope.spawn(move || {
-                        let mut b = Builder::default();
-                        for_each_triple(shard(), |t| b.push(t))?;
-                        b.flush_subject();
-                        Ok::<_, StatsError>(b)
+                        let mut out = Vec::new();
+                        loop {
+                            let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                            if idx >= shards_ref.len() {
+                                break;
+                            }
+                            let mut b = Builder::default();
+                            for_each_triple((shards_ref[idx])(), |t| b.push(t))?;
+                            b.flush_subject();
+                            out.push((idx, b));
+                        }
+                        Ok::<_, StatsError>(out)
                     })
                 })
                 .collect();
-            handles
-                .into_iter()
-                .map(|h| match h.join() {
-                    Ok(r) => r,
+            let mut slots: Vec<Option<Builder>> = (0..shards.len()).map(|_| None).collect();
+            for h in handles {
+                let items = match h.join() {
+                    Ok(r) => r?,
                     Err(p) => std::panic::resume_unwind(p),
-                })
-                .collect::<Result<Vec<_>, _>>()
+                };
+                for (idx, b) in items {
+                    slots[idx] = Some(b);
+                }
+            }
+            Ok::<_, StatsError>(slots.into_iter().map(Option::unwrap).collect())
         })?;
         let mut offsets = Vec::with_capacity(built.len());
         let mut cursor = 0usize;
@@ -341,30 +361,45 @@ impl Stats {
             cursor += b.subjects.len();
         }
         let (mut stats, subjects, subject_sets) = merge_builders(built)?;
+        let next = AtomicUsize::new(0);
         let pair_parts: Vec<PairCounts> = std::thread::scope(|scope| {
+            let next_ref = &next;
+            let shards_ref = shards.as_slice();
+            let offsets_ref = offsets.as_slice();
             let subjects_ref = subjects.as_slice();
             let sets_ref = subject_sets.as_slice();
-            let handles: Vec<_> = shards
-                .iter()
-                .zip(offsets.iter().copied())
-                .map(|(shard, start_at)| {
+            let handles: Vec<_> = (0..workers)
+                .map(|_| {
                     scope.spawn(move || {
-                        let mut pairs = PairSliceBuilder::new(subjects_ref, sets_ref, start_at);
-                        for_each_triple(shard(), |t| {
-                            pairs.push(t);
-                            Ok(())
-                        })?;
-                        Ok::<_, StatsError>(pairs.into_counts())
+                        let mut out = Vec::new();
+                        loop {
+                            let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                            if idx >= shards_ref.len() {
+                                break;
+                            }
+                            let mut pairs =
+                                PairSliceBuilder::new(subjects_ref, sets_ref, offsets_ref[idx]);
+                            for_each_triple((shards_ref[idx])(), |t| {
+                                pairs.push(t);
+                                Ok(())
+                            })?;
+                            out.push((idx, pairs.into_counts()));
+                        }
+                        Ok::<_, StatsError>(out)
                     })
                 })
                 .collect();
-            handles
-                .into_iter()
-                .map(|h| match h.join() {
-                    Ok(r) => r,
+            let mut slots: Vec<Option<PairCounts>> = (0..shards.len()).map(|_| None).collect();
+            for h in handles {
+                let items = match h.join() {
+                    Ok(r) => r?,
                     Err(p) => std::panic::resume_unwind(p),
-                })
-                .collect::<Result<Vec<_>, _>>()
+                };
+                for (idx, counts) in items {
+                    slots[idx] = Some(counts);
+                }
+            }
+            Ok::<_, StatsError>(slots.into_iter().map(Option::unwrap).collect())
         })?;
         let merged_pairs = pair_parts
             .into_iter()
@@ -1211,10 +1246,15 @@ fn for_each_triple(
 
 /// Merge subject-disjoint, sorted shard builders in deterministic shard order `0..W`.
 fn merge_builders(shards: Vec<Builder>) -> Result<(Stats, Vec<TermId>, Vec<u32>), StatsError> {
+    let total_subjects: usize = shards.iter().map(|b| b.subjects.len()).sum();
     let mut iter = shards.into_iter();
     let Some(mut merged) = iter.next() else {
         return Ok((Stats::default(), Vec::new(), Vec::new()));
     };
+    merged.subjects.reserve(total_subjects.saturating_sub(merged.subjects.len()));
+    merged
+        .subject_sets
+        .reserve(total_subjects.saturating_sub(merged.subject_sets.len()));
     for other in iter {
         if other.subjects.is_empty() {
             merged.stats.duplicate_triples_ignored += other.stats.duplicate_triples_ignored;

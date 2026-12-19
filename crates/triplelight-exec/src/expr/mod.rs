@@ -185,8 +185,11 @@ pub(super) fn num_op(op: char, x: Num, y: Num) -> Option<Num> {
 }
 
 fn num(t: &Term) -> Option<Num> {
-    let Term::Literal(l) = t else { return None };
-    let local = xsd_local(l)?;
+    term_ref_num(t.as_ref())
+}
+
+pub(super) fn literal_num(l: triplelight_rdf::LiteralRef<'_>) -> Option<Num> {
+    let local = l.datatype().as_str().strip_prefix("http://www.w3.org/2001/XMLSchema#")?;
     if !NUMERIC.contains(&local) { return None }
     let v = l.value().trim();
     match local {
@@ -197,9 +200,17 @@ fn num(t: &Term) -> Option<Num> {
     }
 }
 
+/// Numeric value of a borrowed term without allocating an owned `Term`.
+pub(super) fn term_ref_num(t: triplelight_rdf::TermRef<'_>) -> Option<Num> {
+    match t {
+        triplelight_rdf::TermRef::Literal(l) => literal_num(l),
+        _ => None,
+    }
+}
+
 /// Exact integer/decimal value for the conservative ID-range proof. Float/double cannot use that proof.
 pub(super) fn range_decimal(l: triplelight_rdf::LiteralRef<'_>) -> Option<Decimal> {
-    num(&l.into_owned().into())?.dec()
+    literal_num(l)?.dec()
 }
 
 pub(super) fn string_value(t: &Term) -> Option<String> {

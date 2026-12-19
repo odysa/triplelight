@@ -16,7 +16,7 @@ mod flat;
 mod general;
 mod shared;
 mod spilled;
-use super::{expr, phase, Ctx, Row, UNBOUND};
+use super::{expr, phase, storage_failure, Ctx, Row, UNBOUND};
 use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::TermId;
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern};
@@ -557,7 +557,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     ) -> Vec<Row> {
         enum GroupIndex {
             Empty,
-            Single(usize, IdMap<usize>),
+            Single(usize, IdMap<usize>, Option<(TermId, usize)>),
             Multi(FastMap<Vec<TermId>, usize>, Vec<TermId>),
         }
         let mut nums: IdMap<Option<Num>> = IdMap::default();
@@ -595,7 +595,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut groups: Vec<(Vec<TermId>, Vec<State>, Vec<Seen>)> = Vec::new();
         let mut index = match kidx {
             [] => GroupIndex::Empty,
-            [col] => GroupIndex::Single(*col, IdMap::default()),
+            [col] => GroupIndex::Single(*col, IdMap::default(), None),
             _ => GroupIndex::Multi(FastMap::default(), Vec::with_capacity(kidx.len())),
         };
         // MIN/MAX per (group, aggregate) that met an error.
@@ -612,20 +612,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     }
                     0
                 }
-                GroupIndex::Single(col, map) => {
+                GroupIndex::Single(col, map, last) => {
                     let k = r[*col];
-                    match map.get(&k) {
-                        Some(&g) => g,
-                        None => {
-                            let g = groups.len();
-                            map.insert(k, g);
-                            groups.push((vec![k], fresh(), fresh_seen()));
-                            if groups.len().is_multiple_of(4096) {
-                                Self::resize(&mut held, groups.len() as u64 * group_bytes);
+                    if let Some((lk, lg)) = *last && lk == k {
+                        lg
+                    } else {
+                        let g = match map.get(&k) {
+                            Some(&g) => g,
+                            None => {
+                                let g = groups.len();
+                                map.insert(k, g);
+                                groups.push((vec![k], fresh(), fresh_seen()));
+                                if groups.len().is_multiple_of(4096) {
+                                    Self::resize(&mut held, groups.len() as u64 * group_bytes);
+                                }
+                                poisoned.extend(std::iter::repeat_n(false, specs.len()));
+                                g
                             }
-                            poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                            g
-                        }
+                        };
+                        *last = Some((k, g));
+                        g
                     }
                 }
                 GroupIndex::Multi(map, key) => {
@@ -674,7 +680,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     let x = if let Some(&v) = nums.get(&id) {
                                         v
                                     } else {
-                                        let v = expr::term_num(&self.resolve(id));
+                                        let mut v = None;
+                                        if id.0 >> 60 == 0xe {
+                                            let borrow = self.scratch.borrow();
+                                            v = expr::term_num(&borrow.1[(id.0 & !(0xf << 60)) as usize]);
+                                        } else {
+                                            on_data!(self, |g| g.with_term(id, &mut |t| { v = expr::term_ref_num(t); }))
+                                                .unwrap_or_else(|e| storage_failure(e));
+                                        }
                                         nums.insert(id, v);
                                         v
                                     };

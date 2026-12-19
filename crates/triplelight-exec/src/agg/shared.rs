@@ -201,7 +201,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     let work = Self::merge_work_vals(&left_vals, &right_vals);
-    let (total_rows, max_side_rows) = self.estimate_side_rows(p_val, &left_vals, &right_vals);
+    let (total_rows, max_side_rows) = self.estimate_side_rows(p_val, &work, left_vals.len(), right_vals.len());
     let key_is_object = left_spec.key_is_object;
     let parallel = total_rows >= PAR_MIN_ROWS && work.len() > 1;
 
@@ -380,48 +380,51 @@ fn execute_dense(
 ) -> Vec<[u32; 2]> {
     let base = tile.min_key.0;
     let len = tile.len;
-    let scan_one = |acc: &mut Vec<[u32; 2]>, item: WorkVal| {
-        if let Some(i) = interrupt {
-            i.check();
-        }
-        let mut key_probe = None;
-        let add_l = u32::from(item.mask & 1);
-        let add_r = u32::from((item.mask >> 1) & 1);
-        Self::for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
-            Self::for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
-                let idx = (k.0 - base) as usize;
-                let slot = &mut acc[idx];
-                slot[0] += add_l;
-                slot[1] += add_r;
-            });
-        });
-    };
-
-    if parallel {
-        work.par_iter()
-            .fold(
-                || vec![[0u32; 2]; len],
-                |mut acc, &item| {
-                    scan_one(&mut acc, item);
-                    acc
-                },
-            )
-            .reduce(
-                || vec![[0u32; 2]; len],
-                |mut a, b| {
-                    for (dst, src) in a.iter_mut().zip(b) {
-                        dst[0] += src[0];
-                        dst[1] += src[1];
-                    }
-                    a
-                },
-            )
-    } else {
+    let run_worker = |next: &std::sync::atomic::AtomicUsize| -> Vec<[u32; 2]> {
+        use std::sync::atomic::Ordering;
         let mut acc = vec![[0u32; 2]; len];
-        for &item in work {
-            scan_one(&mut acc, item);
+        let mut key_probe = None;
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let Some(&item) = work.get(i) else { break };
+            if let Some(int) = interrupt {
+                int.check();
+            }
+            let add_l = u32::from(item.mask & 1);
+            let add_r = u32::from((item.mask >> 1) & 1);
+            Self::for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
+                Self::for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
+                    let idx = (k.0 - base) as usize;
+                    let slot = &mut acc[idx];
+                    slot[0] += add_l;
+                    slot[1] += add_r;
+                });
+            });
         }
         acc
+    };
+
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    if parallel {
+        let n_workers = rayon::current_num_threads().max(1).min(work.len());
+        (0..n_workers)
+            .into_par_iter()
+            .map(|_| run_worker(&next))
+            .reduce(Vec::new, |mut a, b| {
+                if a.is_empty() {
+                    return b;
+                }
+                if b.is_empty() {
+                    return a;
+                }
+                for (dst, src) in a.iter_mut().zip(b) {
+                    dst[0] += src[0];
+                    dst[1] += src[1];
+                }
+                a
+            })
+    } else {
+        run_worker(&next)
     }
 }
 
@@ -434,31 +437,35 @@ fn execute_sparse(
     work: &[WorkVal],
     parallel: bool,
 ) -> IdMap<[u64; 2]> {
-    let scan_one = |acc: &mut IdMap<[u64; 2]>, item: WorkVal| {
-        if let Some(i) = interrupt {
-            i.check();
-        }
+    let run_worker = |next: &std::sync::atomic::AtomicUsize| -> IdMap<[u64; 2]> {
+        use std::sync::atomic::Ordering;
+        let mut acc = IdMap::<[u64; 2]>::default();
         let mut key_probe = None;
-        let add_l = u64::from(item.mask & 1);
-        let add_r = u64::from((item.mask >> 1) & 1);
-        Self::for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
-            Self::for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
-                let slot = acc.entry(k).or_insert([0, 0]);
-                slot[0] += add_l;
-                slot[1] += add_r;
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let Some(&item) = work.get(i) else { break };
+            if let Some(int) = interrupt {
+                int.check();
+            }
+            let add_l = u64::from(item.mask & 1);
+            let add_r = u64::from((item.mask >> 1) & 1);
+            Self::for_each_val_entity(snap, interrupt, p_val, item.val, |entity| {
+                Self::for_each_entity_key(snap, key_perm, &mut key_probe, p_key, entity, |k| {
+                    let slot = acc.entry(k).or_insert([0, 0]);
+                    slot[0] += add_l;
+                    slot[1] += add_r;
+                });
             });
-        });
+        }
+        acc
     };
 
+    let next = std::sync::atomic::AtomicUsize::new(0);
     if parallel {
-        work.par_iter()
-            .fold(
-                IdMap::<[u64; 2]>::default,
-                |mut acc, &item| {
-                    scan_one(&mut acc, item);
-                    acc
-                },
-            )
+        let n_workers = rayon::current_num_threads().max(1).min(work.len());
+        (0..n_workers)
+            .into_par_iter()
+            .map(|_| run_worker(&next))
             .reduce(IdMap::default, |mut a, mut b| {
                 if a.len() < b.len() {
                     std::mem::swap(&mut a, &mut b);
@@ -471,11 +478,7 @@ fn execute_sparse(
                 a
             })
     } else {
-        let mut acc = IdMap::default();
-        for &item in work {
-            scan_one(&mut acc, item);
-        }
-        acc
+        run_worker(&next)
     }
 }
 
@@ -767,10 +770,10 @@ fn collect_objects_in_range(
     out: &mut Vec<TermId>,
 ) -> bool {
     let start = out.len();
+    let mut probe = self.snap.probe(Perm::Pos);
     let mut x = from;
-    while let Some(o) = self
-        .snap
-        .seek(Perm::Pos, &[p], x)
+    while let Some(o) = probe
+        .seek(&[p], x)
         .unwrap_or_else(|e| storage_failure(e))
     {
         if to.is_some_and(|t| o >= t) {
@@ -789,46 +792,51 @@ fn collect_objects_in_range(
 }
 
 /// Returns `(estimated_total_rows, max_side_rows_upper_bound)` for parallelization and dense-tile overflow safety.
-fn estimate_side_rows(&self, p_val: TermId, left_vals: &[TermId], right_vals: &[TermId]) -> (u64, u64) {
-    if left_vals.len() + right_vals.len() <= 4096 {
-        let count_side = |vals: &[TermId]| -> u64 {
-            vals.iter()
-                .map(|&v| {
-                    self.snap
-                        .count(Perm::Pos, &[p_val, v])
-                        .unwrap_or_else(|e| storage_failure(e))
-                })
-                .sum()
-        };
-        let l = count_side(left_vals);
-        let r = count_side(right_vals);
+fn estimate_side_rows(&self, p_val: TermId, work: &[WorkVal], left_len: usize, right_len: usize) -> (u64, u64) {
+    let mut probe = self.snap.probe(Perm::Pos);
+    if left_len + right_len <= 4096 {
+        let (mut l, mut r) = (0u64, 0u64);
+        for &item in work {
+            let c = probe
+                .count(&[p_val, item.val])
+                .unwrap_or_else(|e| storage_failure(e));
+            if item.mask & 1 != 0 {
+                l += c;
+            }
+            if item.mask & 2 != 0 {
+                r += c;
+            }
+        }
         return (l.saturating_add(r), l.max(r));
     }
-    let p_val_total = self
-        .snap
-        .count(Perm::Pos, &[p_val])
+    let p_val_total = probe
+        .count(&[p_val])
         .unwrap_or_else(|e| storage_failure(e));
-    let sample_side = |vals: &[TermId]| -> u64 {
-        const SAMPLES: usize = 64;
-        let step = (vals.len() / SAMPLES).max(1);
-        let mut sampled = 0u64;
-        let mut sum = 0u64;
-        for &v in vals.iter().step_by(step).take(SAMPLES) {
-            sum += self
-                .snap
-                .count(Perm::Pos, &[p_val, v])
-                .unwrap_or_else(|e| storage_failure(e));
-            sampled += 1;
+    const SAMPLES: usize = 64;
+    let step = (work.len() / SAMPLES).max(1);
+    let (mut l_sum, mut l_n, mut r_sum, mut r_n) = (0u64, 0u64, 0u64, 0u64);
+    for &item in work.iter().step_by(step).take(SAMPLES) {
+        let c = probe
+            .count(&[p_val, item.val])
+            .unwrap_or_else(|e| storage_failure(e));
+        if item.mask & 1 != 0 {
+            l_sum += c;
+            l_n += 1;
         }
-        let est = sum
-            .saturating_mul(vals.len() as u64)
+        if item.mask & 2 != 0 {
+            r_sum += c;
+            r_n += 1;
+        }
+    }
+    let scale = |sum: u64, sampled: u64, len: usize| -> u64 {
+        sum.saturating_mul(len as u64)
             .checked_div(sampled)
             .unwrap_or(0)
-            .max(vals.len() as u64);
-        est.min(p_val_total)
+            .max(len as u64)
+            .min(p_val_total)
     };
-    let l = sample_side(left_vals);
-    let r = sample_side(right_vals);
+    let l = scale(l_sum, l_n, left_len);
+    let r = scale(r_sum, r_n, right_len);
     (l.saturating_add(r), p_val_total)
 }
 

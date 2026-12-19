@@ -231,7 +231,7 @@ fn from_shard_scans_matches_single_shard_byte_for_byte_without_overflow() {
     triples.dedup();
     let single = Stats::from_spo(triples.clone()).unwrap();
     let single_bytes = single.encode();
-    for n_shards in [1, 2, 4, 7] {
+    for n_shards in [1, 2, 4, 7, 32] {
         let mut shards = split_subject_aligned(&triples, n_shards);
         if n_shards > 1 {
             shards.insert(1, Vec::new());

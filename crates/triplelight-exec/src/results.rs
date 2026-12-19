@@ -63,7 +63,12 @@ const JSON_TYPE_12: &str = "application/sparql-results+json; version=1.2";
 fn term_ref_json(t: TermRef<'_>, out: &mut String) {
     match t {
         // Valid RFC 3987 IRIs never contain `"`, `\`, or C0 control bytes (`< 0x20`).
-        TermRef::NamedNode(n) => { out.push_str("{\"type\":\"uri\",\"value\":\""); out.push_str(n.as_str()); out.push('"'); }
+        TermRef::NamedNode(n) => {
+            out.push_str("{\"type\":\"uri\",\"value\":\"");
+            out.push_str(n.as_str());
+            out.push_str("\"}");
+            return;
+        }
         TermRef::BlankNode(b) => { out.push_str("{\"type\":\"bnode\",\"value\":"); esc(b.as_str(), out); }
         TermRef::Literal(l) => {
             out.push_str("{\"type\":\"literal\",\"value\":"); esc(l.value(), out);
@@ -74,7 +79,10 @@ fn term_ref_json(t: TermRef<'_>, out: &mut String) {
                 if let Some(dir) = l.direction() { out.push_str(",\"its:dir\":"); esc(direction_str(dir), out); }
             }
             else if l.datatype() != triplelight_rdf::vocab::xsd::STRING {
-                out.push_str(",\"datatype\":\""); out.push_str(l.datatype().as_str()); out.push('"');
+                out.push_str(",\"datatype\":\"");
+                out.push_str(l.datatype().as_str());
+                out.push_str("\"}");
+                return;
             }
         }
         // SPARQL 1.2 Query Results JSON: {"type":"triple","value":{"subject":S,"predicate":P,"object":O}}, recursive.
@@ -104,7 +112,7 @@ impl SolutionsWriter {
         out.push_str("{\"head\":{\"vars\":[");
         for (i, v) in vars.iter().enumerate() { if i > 0 { out.push(',') } esc(v.as_str(), out); }
         out.push_str(if version12 { "],\"version\":\"1.2\"},\"results\":{\"bindings\":[" } else { "]},\"results\":{\"bindings\":[" });
-        let names = vars.iter().map(|v| { let mut s = String::new(); esc(v.as_str(), &mut s); s.push(':'); s }).collect();
+        let names: Vec<String> = vars.iter().map(|v| { let mut s = String::new(); esc(v.as_str(), &mut s); s.push(':'); s }).collect();
         Self { names }
     }
 
@@ -121,6 +129,27 @@ impl SolutionsWriter {
         out.push('}');
     }
 
+    /// Write a row of stored IDs directly from a pre-formatted fragment lookup (no `Option` wrapping when all bound).
+    fn row_ids<'a>(&self, row: &[TermId], out: &mut String, frag: impl Fn(TermId) -> &'a str) {
+        out.push_str(",{");
+        if !row.contains(&UNBOUND) {
+            for (i, (name, &id)) in self.names.iter().zip(row).enumerate() {
+                if i > 0 { out.push(',') }
+                out.push_str(name);
+                out.push_str(frag(id));
+            }
+        } else {
+            let mut first = true;
+            for (name, &id) in self.names.iter().zip(row) {
+                if id == UNBOUND { continue }
+                if !first { out.push(',') }
+                first = false;
+                out.push_str(name);
+                out.push_str(frag(id));
+            }
+        }
+        out.push('}');
+    }
 }
 
 /// Serializes `items` in parallel chunks of `chunk` items and appends them to `out` in order, a bounded window of
@@ -318,7 +347,13 @@ fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, ch
         dict.with_terms(chunk, &mut |i, t| {
             if in_order && i == expected {
                 if expected == 0 {
-                    out.reserve(chunk.len() * (3 + name.len() + 64));
+                    // Use compile-time literals in the hot loop (so LLVM emits immediate stores instead of dynamic
+                    // memcpy) and size from the first term (+4 slack for digit growth) to avoid a chunk realloc.
+                    let est = match t {
+                        TermRef::NamedNode(n) => name.len() + n.as_str().len() + 32,
+                        _ => 3 + name.len() + 64,
+                    };
+                    out.reserve(chunk.len().saturating_mul(est));
                 }
                 out.push_str(",{");
                 out.push_str(name);
@@ -391,8 +426,12 @@ fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, ch
     let write_rle = |sp: &[(u32, u32)], rn: &[usize], out: &mut String| {
         for (&(a, b), &n) in sp.iter().zip(rn) {
             let frag = &arena[a as usize..b as usize];
-            for _ in 0..n {
+            if n == 1 {
                 out.push_str(frag);
+            } else {
+                for _ in 0..n {
+                    out.push_str(frag);
+                }
             }
         }
     };
@@ -431,7 +470,11 @@ fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &Solution
     // Decode every distinct stored ID of this chunk with one batched dictionary call (one cache access per
     // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
     // order; an error discards the whole chunk.
-    let mut distinct: Vec<TermId> = chunk.iter().copied().filter(|id| *id != UNBOUND && !(has_scratch && sol.scratch.contains_key(id))).collect();
+    let mut distinct: Vec<TermId> = if !has_scratch && !chunk.contains(&UNBOUND) {
+        chunk.to_vec()
+    } else {
+        chunk.iter().copied().filter(|id| *id != UNBOUND && !(has_scratch && sol.scratch.contains_key(id))).collect()
+    };
     distinct.sort_unstable();
     distinct.dedup();
     // Fragments go into one arena string (no allocation per term); `spans` maps each ID to its slice in O(1).
@@ -447,12 +490,21 @@ fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &Solution
     let var_bytes: usize = writer.names.iter().map(String::len).sum();
     let row_est = 3 + var_bytes + w.saturating_mul(avg_term + 1);
     let write_rows = |sub_chunk: &[TermId], out: &mut String| {
+        if !has_scratch {
+            for row in sub_chunk.chunks_exact(w) {
+                writer.row_ids(row, out, |id| {
+                    let &(a, b) = &spans[&id];
+                    &arena[a as usize..b as usize]
+                });
+            }
+            return;
+        }
         for row in sub_chunk.chunks_exact(w) {
             writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), out, |id, out| {
-                if has_scratch && let Some(t) = sol.scratch.get(&id) {
+                if let Some(t) = sol.scratch.get(&id) {
                     term_json(t, out);
                 } else {
-                    let (a, b) = spans[&id];
+                    let &(a, b) = &spans[&id];
                     out.push_str(&arena[a as usize..b as usize]);
                 }
             });

@@ -684,6 +684,7 @@ impl<S: Snapshot> crate::Dictionary for WithTables<S> {
 impl<S: Snapshot> Snapshot for WithTables<S> {
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.inner.scan(perm, prefix) }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + '_> { self.inner.scan_for_stats() }
+    fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> { self.inner.scan_for_stats_shards() }
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> { self.inner.first_keys(perm) }
     fn scan_from<'a>(&'a self, perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.inner.scan_from(perm, prefix, from) }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { self.inner.count(perm, prefix) }
@@ -1173,6 +1174,33 @@ mod tests {
         assert_eq!(n, 1);
         assert!(changed.wide_tables().is_none(), "stale tables must not answer");
         assert_eq!(changed.count(Perm::Spo, &[]).unwrap(), before + 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// `WithTables` must forward `scan_for_stats_shards` so parallel statistics builds stay sharded on disk snapshots.
+    #[test]
+    fn with_tables_forwards_stats_shards() {
+        struct MultiShardSnap(MemorySnapshot);
+        impl Dictionary for MultiShardSnap {
+            fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { self.0.lookup(term) }
+            fn resolve(&self, id: TermId) -> Result<Term, StorageError> { self.0.resolve(id) }
+            fn with_term(&self, id: TermId, f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>)) -> Result<(), StorageError> { self.0.with_term(id, f) }
+        }
+        impl Snapshot for MultiShardSnap {
+            fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.0.scan(perm, prefix) }
+            fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> {
+                vec![
+                    Box::new(move || self.0.scan(Perm::Spo, &[])),
+                    Box::new(|| Box::new(std::iter::empty())),
+                    Box::new(|| Box::new(std::iter::empty())),
+                ]
+            }
+            fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(perm, prefix) }
+            fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(perm, prefix, target) }
+        }
+        let dir = table_dir("stats-shards");
+        let (with, _) = WithTables::open_persisted(MultiShardSnap(data()), &dir, BASE, BuildOptions { min_fill: 0.6, min_share: 0.0 }, true).unwrap();
+        assert_eq!(with.scan_for_stats_shards().len(), 3);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

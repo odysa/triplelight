@@ -277,7 +277,8 @@ impl Builder {
         let mut stream = self.terms.finish_stream()?;
         let mut mapping = FixedSort::<17>::new(dir, MEMORY)?;
         mapping.sort_parallel();
-        let mut dict = BufWriter::new(
+        let mut dict = BufWriter::with_capacity(
+            256 * 1024,
             OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -342,12 +343,17 @@ impl Builder {
         let mut assignments = mapping.finish_stream()?;
         let raw = dir.join(".triples.raw");
         let quad_raw = dir.join(".quads.raw");
-        let mut triples =
-            BufWriter::new(OpenOptions::new().write(true).create_new(true).open(&raw)?);
+        let mut triples = BufWriter::with_capacity(
+            1 << 20,
+            OpenOptions::new().write(true).create_new(true).open(&raw)?,
+        );
         // Created whenever there are named graphs, also when all of them are empty (the quad orders are then built
         // from an empty file).
         let mut quads = if self.quads + self.graph_names > 0 {
-            Some(BufWriter::new(OpenOptions::new().write(true).create_new(true).open(&quad_raw)?))
+            Some(BufWriter::with_capacity(
+                256 * 1024,
+                OpenOptions::new().write(true).create_new(true).open(&quad_raw)?,
+            ))
         } else {
             None
         };
