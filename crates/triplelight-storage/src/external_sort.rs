@@ -10,14 +10,31 @@ use std::{
 };
 const FAN_IN: usize = 32;
 const BUF: usize = 8192;
+const IO_BUF: usize = 65536;
 static NONCE: AtomicU64 = AtomicU64::new(0);
 fn bad(msg: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg)
 }
 
+#[derive(Clone, Copy)]
+struct Entry {
+    prefix: u64,
+    off: u32,
+    len: u32,
+}
+
+#[inline]
+fn record_prefix(record: &[u8]) -> u64 {
+    let mut bytes = [0u8; 8];
+    let n = record.len().min(8);
+    bytes[..n].copy_from_slice(&record[..n]);
+    u64::from_be_bytes(bytes)
+}
+
 pub(super) struct ExternalSort {
     dir: PathBuf,
-    pending: Vec<Vec<u8>>,
+    arena: Vec<u8>,
+    entries: Vec<Entry>,
     used: usize,
     run_budget: usize,
     max_record: usize,
@@ -54,7 +71,8 @@ impl ExternalSort {
         };
         Ok(Self {
             dir,
-            pending: Vec::new(),
+            arena: Vec::new(),
+            entries: Vec::new(),
             used: 0,
             run_budget: memory_bytes,
             max_record,
@@ -75,44 +93,67 @@ impl ExternalSort {
         self.next += 1;
         self.dir.join(format!("run-{n}"))
     }
-    pub(super) fn push(&mut self, record: Vec<u8>) -> io::Result<()> {
+    pub(super) fn push_slice(&mut self, record: &[u8]) -> io::Result<()> {
         if record.len() > self.max_record {
             return Err(bad("sort record exceeds configured maximum"));
         }
         let cost = record
-            .capacity()
-            .checked_add(std::mem::size_of::<Vec<u8>>())
+            .len()
+            .checked_add(std::mem::size_of::<Entry>())
             .ok_or_else(|| bad("record size overflow"))?;
         if cost > self.run_budget {
             return Err(bad("sort record exceeds run budget"));
         }
-        if !self.pending.is_empty() && self.used.saturating_add(cost) > self.run_budget {
+        if !self.entries.is_empty()
+            && (self.used.saturating_add(cost) > self.run_budget
+                || self.arena.len().saturating_add(record.len()) > u32::MAX as usize)
+        {
             self.flush()?;
         }
+        let off = u32::try_from(self.arena.len()).map_err(|_| bad("record size overflow"))?;
+        let len = u32::try_from(record.len()).map_err(|_| bad("record size overflow"))?;
+        self.arena.extend_from_slice(record);
+        self.entries.push(Entry {
+            prefix: record_prefix(record),
+            off,
+            len,
+        });
         self.observed_max = self.observed_max.max(record.len());
         self.used += cost;
-        self.pending.push(record);
         Ok(())
     }
+    pub(super) fn push(&mut self, record: Vec<u8>) -> io::Result<()> {
+        self.push_slice(&record)
+    }
     fn flush(&mut self) -> io::Result<()> {
-        if self.pending.is_empty() {
+        if self.entries.is_empty() {
             return Ok(());
         }
-        self.pending.sort_unstable();
+        let arena = &self.arena;
+        self.entries.sort_unstable_by(|a, b| {
+            a.prefix.cmp(&b.prefix).then_with(|| {
+                let a_start = a.off as usize;
+                let b_start = b.off as usize;
+                arena[a_start..a_start + a.len as usize]
+                    .cmp(&arena[b_start..b_start + b.len as usize])
+            })
+        });
         let path = self.path();
         let mut out = BufWriter::with_capacity(
-            BUF,
+            IO_BUF,
             OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .open(&path)?,
         );
-        for record in &self.pending {
-            write_record(&mut out, record)?;
+        for entry in &self.entries {
+            let start = entry.off as usize;
+            write_record(&mut out, &self.arena[start..start + entry.len as usize])?;
         }
         out.flush()?;
         drop(out);
-        self.pending.clear();
+        self.entries.clear();
+        self.arena.clear();
         self.used = 0;
         self.runs.push(path);
         Ok(())
@@ -121,7 +162,7 @@ impl ExternalSort {
     /// Each successful rename transfers cleanup ownership to this sorter.
     /// `observed_max` is the largest record in those files (their sorter's `observed_max()`).
     pub(super) fn import_sorted(&mut self, paths: &[PathBuf], observed_max: usize) -> io::Result<()> {
-        if !self.pending.is_empty() || !self.runs.is_empty() { return Err(bad("import requires an empty sorter")); }
+        if !self.entries.is_empty() || !self.runs.is_empty() { return Err(bad("import requires an empty sorter")); }
         for source in paths {
             let path = self.path();
             fs::rename(source, &path)?;
@@ -139,11 +180,15 @@ impl ExternalSort {
         let per_head = self.observed_max.saturating_add(BUF + 128).max(1);
         (self.merge_budget / per_head).min(FAN_IN).max(self.fan_in)
     }
+    fn io_buf_capacity(&self, width: usize) -> usize {
+        (self.merge_budget / width.max(1) / 4).clamp(BUF, IO_BUF)
+    }
     /// Returns a private scratch file containing sorted length-prefixed records.
     /// It remains valid until this sorter is dropped.
     /// Merge rounds until at most `limit` runs remain (`limit` of at least 1).
     fn reduce_runs(&mut self, limit: usize) -> io::Result<()> {
         let width = self.merge_width();
+        let buf_cap = self.io_buf_capacity(width);
         while self.runs.len() > limit.max(1) {
             let old = std::mem::take(&mut self.runs);
             let mut next = Vec::new();
@@ -153,7 +198,7 @@ impl ExternalSort {
                     // A lone run is already sorted; move it instead of copying it through a merge.
                     fs::rename(only, &path)?;
                 } else {
-                    merge(group, &path, self.max_record)?;
+                    merge(group, &path, self.max_record, buf_cap)?;
                     // Free this group's inputs now, not after the whole round, so a round does not hold both its
                     // inputs and its outputs. A failure leaves files only in the private scratch directory, which
                     // `Drop` removes.
@@ -169,6 +214,8 @@ impl ExternalSort {
     }
     pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
         self.flush()?;
+        self.arena = Vec::new();
+        self.entries = Vec::new();
         if self.runs.is_empty() {
             let path = self.path();
             File::create(&path)?;
@@ -181,17 +228,21 @@ impl ExternalSort {
     /// from at most one merge width of runs. The stream borrows the sorter, so the scratch directory outlives it.
     pub(super) fn finish_stream(&mut self) -> io::Result<SortedStream<'_>> {
         self.flush()?;
+        self.arena = Vec::new();
+        self.entries = Vec::new();
         let width = self.merge_width();
         self.reduce_runs(width)?;
         let max = self.max_record;
+        let buf_cap = self.io_buf_capacity(width);
         let mut readers = self
             .runs
             .iter()
-            .map(|p| File::open(p).map(|f| BufReader::with_capacity(BUF, f)))
+            .map(|p| File::open(p).map(|f| BufReader::with_capacity(buf_cap, f)))
             .collect::<io::Result<Vec<_>>>()?;
         let mut heap = BinaryHeap::new();
         for (i, r) in readers.iter_mut().enumerate() {
-            if let Some(record) = read_record(r, max)? {
+            let mut record = Vec::new();
+            if read_record_into(r, &mut record, max)? {
                 heap.push(Reverse((record, i)));
             }
         }
@@ -206,12 +257,23 @@ pub(super) struct SortedStream<'a> {
     heap: BinaryHeap<Reverse<(Vec<u8>, usize)>>,
 }
 impl SortedStream<'_> {
-    pub(super) fn next_record(&mut self) -> io::Result<Option<Vec<u8>>> {
-        let Some(Reverse((record, i))) = self.heap.pop() else { return Ok(None) };
-        if let Some(next) = read_record(&mut self.readers[i], self.sort.max_record)? {
-            self.heap.push(Reverse((next, i)));
+    pub(super) fn next_record_into(&mut self, out: &mut Vec<u8>) -> io::Result<bool> {
+        let Some(Reverse((mut record, i))) = self.heap.pop() else {
+            return Ok(false);
+        };
+        std::mem::swap(out, &mut record);
+        if read_record_into(&mut self.readers[i], &mut record, self.sort.max_record)? {
+            self.heap.push(Reverse((record, i)));
         }
-        Ok(Some(record))
+        Ok(true)
+    }
+    pub(super) fn next_record(&mut self) -> io::Result<Option<Vec<u8>>> {
+        let mut out = Vec::new();
+        if self.next_record_into(&mut out)? {
+            Ok(Some(out))
+        } else {
+            Ok(None)
+        }
     }
     /// Remove the run files once the stream has been fully consumed.
     pub(super) fn discard(self) -> io::Result<()> {
@@ -233,11 +295,11 @@ fn write_record(out: &mut impl Write, record: &[u8]) -> io::Result<()> {
     out.write_all(&n.to_le_bytes())?;
     out.write_all(record)
 }
-pub(super) fn read_record(input: &mut impl Read, max: usize) -> io::Result<Option<Vec<u8>>> {
+fn read_record_into(input: &mut impl Read, buf: &mut Vec<u8>, max: usize) -> io::Result<bool> {
     let mut head = [0u8; 4];
     loop {
         match input.read(&mut head[..1]) {
-            Ok(0) => return Ok(None),
+            Ok(0) => return Ok(false),
             Ok(_) => break,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => return Err(e),
@@ -248,29 +310,38 @@ pub(super) fn read_record(input: &mut impl Read, max: usize) -> io::Result<Optio
     if len > max {
         return Err(bad("corrupt sort record length"));
     }
-    let mut bytes = vec![0; len];
-    input.read_exact(&mut bytes)?;
-    Ok(Some(bytes))
+    buf.resize(len, 0);
+    input.read_exact(buf)?;
+    Ok(true)
 }
-fn merge(paths: &[PathBuf], dest: &Path, max: usize) -> io::Result<()> {
+pub(super) fn read_record(input: &mut impl Read, max: usize) -> io::Result<Option<Vec<u8>>> {
+    let mut bytes = Vec::new();
+    if read_record_into(input, &mut bytes, max)? {
+        Ok(Some(bytes))
+    } else {
+        Ok(None)
+    }
+}
+fn merge(paths: &[PathBuf], dest: &Path, max: usize, buf_cap: usize) -> io::Result<()> {
     let mut readers = paths
         .iter()
-        .map(|p| File::open(p).map(|f| BufReader::with_capacity(BUF, f)))
+        .map(|p| File::open(p).map(|f| BufReader::with_capacity(buf_cap, f)))
         .collect::<io::Result<Vec<_>>>()?;
     let mut heap = BinaryHeap::new();
     for (i, r) in readers.iter_mut().enumerate() {
-        if let Some(record) = read_record(r, max)? {
+        let mut record = Vec::new();
+        if read_record_into(r, &mut record, max)? {
             heap.push(Reverse((record, i)));
         }
     }
     let mut out = BufWriter::with_capacity(
-        BUF,
+        buf_cap,
         OpenOptions::new().write(true).create_new(true).open(dest)?,
     );
-    while let Some(Reverse((record, i))) = heap.pop() {
+    while let Some(Reverse((mut record, i))) = heap.pop() {
         write_record(&mut out, &record)?;
-        if let Some(next) = read_record(&mut readers[i], max)? {
-            heap.push(Reverse((next, i)));
+        if read_record_into(&mut readers[i], &mut record, max)? {
+            heap.push(Reverse((record, i)));
         }
     }
     out.flush()
@@ -401,5 +472,40 @@ mod tests {
         assert!(read_record(&mut &[20u8, 0, 0, 0][..], 10).is_err());
         assert!(read_record(&mut &[3u8, 0, 0, 0, 1][..], 10).is_err());
         assert!(ExternalSort::new(&std::env::temp_dir(), 100, 1000).is_err());
+    }
+
+    #[test]
+    fn prefix_ties_and_reused_buffers_preserve_lexicographic_order() {
+        let parent = std::env::temp_dir();
+        let mut sort = ExternalSort::new(&parent, 60_000, 1000).unwrap();
+        sort.run_budget = 96;
+        let samples: Vec<&[u8]> = vec![
+            b"",
+            b"\0",
+            b"\0\0",
+            b"a",
+            b"a\0",
+            b"a\0\0\0\0\0\0\0",
+            b"a\0\0\0\0\0\0\0\0",
+            b"a\0\0\0\0\0\0\0\x01",
+            b"aaaaaaaa",
+            b"aaaaaaaa\0",
+            b"aaaaaaaaa",
+            b"aaaaaaab",
+            b"a\x01",
+        ];
+        let mut expected: Vec<Vec<u8>> = samples.iter().rev().map(|s| s.to_vec()).collect();
+        for s in samples.iter().rev() {
+            sort.push_slice(s).unwrap();
+        }
+        expected.sort_unstable();
+        let mut stream = sort.finish_stream().unwrap();
+        let mut actual = Vec::new();
+        let mut buf = Vec::new();
+        while stream.next_record_into(&mut buf).unwrap() {
+            actual.push(buf.clone());
+        }
+        assert_eq!(actual, expected);
+        stream.discard().unwrap();
     }
 }

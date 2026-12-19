@@ -5,6 +5,70 @@ use triplelight_rdf::{Term, Triple};
 use std::collections::HashMap;
 
 const INLINE: u64 = crate::model::id_tag::INLINE << 60;
+const IO_BUF_CAPACITY: usize = 256 * 1024;
+const PARALLEL_SORT_THRESHOLD: usize = 100_000;
+const SCAN_BATCH_SIZE: usize = 4096;
+
+/// Fast non-cryptographic 64-bit FxHash-style hasher for internal `TermArena` hash tables.
+#[derive(Clone, Default)]
+struct FastBuildHasher;
+
+struct FastHasher(u64);
+
+impl FastHasher {
+    const K: u64 = 0x517cc1b727220a95;
+    #[inline]
+    fn mix(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(Self::K);
+    }
+}
+
+impl std::hash::BuildHasher for FastBuildHasher {
+    type Hasher = FastHasher;
+    #[inline]
+    fn build_hasher(&self) -> FastHasher {
+        FastHasher(0)
+    }
+}
+
+impl std::hash::Hasher for FastHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        let h = self.0;
+        h ^ (h >> 32)
+    }
+    #[inline]
+    fn write(&mut self, mut bytes: &[u8]) {
+        while bytes.len() >= 8 {
+            let (chunk, rest) = bytes.split_at(8);
+            self.mix(u64::from_ne_bytes(chunk.try_into().unwrap()));
+            bytes = rest;
+        }
+        if bytes.len() >= 4 {
+            let (chunk, rest) = bytes.split_at(4);
+            self.mix(u64::from(u32::from_ne_bytes(chunk.try_into().unwrap())));
+            bytes = rest;
+        }
+        if bytes.len() >= 2 {
+            let (chunk, rest) = bytes.split_at(2);
+            self.mix(u64::from(u16::from_ne_bytes(chunk.try_into().unwrap())));
+            bytes = rest;
+        }
+        if let Some(&b) = bytes.first() {
+            self.mix(u64::from(b));
+        }
+    }
+    #[inline]
+    fn write_u8(&mut self, i: u8) { self.mix(u64::from(i)); }
+    #[inline]
+    fn write_u16(&mut self, i: u16) { self.mix(u64::from(i)); }
+    #[inline]
+    fn write_u32(&mut self, i: u32) { self.mix(u64::from(i)); }
+    #[inline]
+    fn write_u64(&mut self, i: u64) { self.mix(i); }
+    #[inline]
+    fn write_usize(&mut self, i: usize) { self.mix(i as u64); }
+}
 fn inline_ref(term: triplelight_rdf::TermRef<'_>) -> Option<TermId> {
     if let triplelight_rdf::TermRef::Literal(l) = term {
         let b = l.value().as_bytes();
@@ -84,15 +148,15 @@ struct ArenaEntry {
 struct TermArena {
     text: String,
     direct: Vec<ArenaEntry>,
-    inline: HashMap<TermId, ArenaEntry>,
+    inline: HashMap<TermId, ArenaEntry, FastBuildHasher>,
     by_term: hashbrown::HashTable<(u64, TermId)>,
-    hasher: std::hash::RandomState,
+    hasher: FastBuildHasher,
     len: usize,
     /// RDF 1.2 triple terms by ID, and their IDs by term. Their parts are stored terms too (`MemorySnapshot::intern`).
     #[cfg(feature = "rdf-12")]
-    triples: HashMap<TermId, Box<Triple>>,
+    triples: HashMap<TermId, Box<Triple>, FastBuildHasher>,
     #[cfg(feature = "rdf-12")]
-    triple_ids: HashMap<Triple, TermId>,
+    triple_ids: HashMap<Triple, TermId, FastBuildHasher>,
     /// Set once a triple term or a directional literal is stored (`Snapshot::has_rdf12_terms`).
     #[cfg(feature = "rdf-12")]
     rdf12: bool,
@@ -316,13 +380,15 @@ pub struct MemorySnapshot {
 impl MemorySnapshot {
     /// Parse N-Triples and construct a snapshot only if the entire input is valid.
     pub fn from_ntriples(reader: impl std::io::Read) -> std::io::Result<Self> {
-        let triples = triplelight_core::ntriples::read_ntriples(std::io::BufReader::new(reader)).collect::<Result<Vec<_>, _>>()?;
-        Ok(Self::from_triples(triples))
+        let reader = std::io::BufReader::with_capacity(IO_BUF_CAPACITY, reader);
+        Self::try_from_triples(triplelight_core::ntriples::read_ntriples(reader))
+            .map_err(std::io::Error::from)
     }
     /// Parse Turtle and reject the entire load on syntax or I/O errors.
     pub fn from_turtle(reader: impl std::io::Read) -> std::io::Result<Self> {
-        let triples = triplelight_core::turtle::read_turtle(std::io::BufReader::new(reader)).collect::<Result<Vec<_>, _>>()?;
-        Ok(Self::from_triples(triples))
+        let reader = std::io::BufReader::with_capacity(IO_BUF_CAPACITY, reader);
+        Self::try_from_triples(triplelight_core::turtle::read_turtle(reader))
+            .map_err(std::io::Error::from)
     }
     /// Parse an N-Triples file in bounded worker threads, then sort the six indexes in parallel.
     /// Dictionary construction remains serial and the full parsed dataset remains in memory.
@@ -369,8 +435,9 @@ impl MemorySnapshot {
         let mut store = Self { arena: TermArena::default(), indexes: Default::default() };
         // Only the subject-predicate-object rows grow during the load; the other five orders are derived once the
         // deduplicated triple count is known, so no permutation carries growth slack or duplicates.
-        let mut spo = Vec::new();
-        for triple in triples {
+        let iter = triples.into_iter();
+        let mut spo = Vec::with_capacity(iter.size_hint().0);
+        for triple in iter {
             let triple = triple?;
             spo.push([
                 store.intern(triple.subject.as_ref().into()),
@@ -388,11 +455,15 @@ impl MemorySnapshot {
         };
         debug_assert_eq!(Perm::Spo.order(), [0, 1, 2]);
         use rayon::prelude::*;
-        if parallel_sort { spo.par_sort_unstable() } else { spo.sort_unstable() }
+        if parallel_sort || spo.len() >= PARALLEL_SORT_THRESHOLD {
+            spo.par_sort_unstable();
+        } else {
+            spo.sort_unstable();
+        }
         spo.dedup();
         spo.shrink_to_fit();
         let derived: Vec<Perm> = Perm::ALL.into_iter().filter(|&p| p != Perm::Spo).collect();
-        let built: Vec<(Perm, PermIndex)> = if parallel_sort {
+        let built: Vec<(Perm, PermIndex)> = if parallel_sort || spo.len() >= PARALLEL_SORT_THRESHOLD {
             derived.par_iter().map(|&p| (p, permute(&spo, p))).collect()
         } else {
             derived.iter().map(|&p| (p, permute(&spo, p))).collect()
@@ -623,18 +694,38 @@ impl Snapshot for MemorySnapshot {
         prefix: &[TermId],
     ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         let index = self.index(perm);
-        let mut rows: Box<dyn Iterator<Item = [TermId; 3]> + 'a> = match prefix.first() {
-            None => Box::new(index.rows()),
-            Some(&first) => Box::new(index.tail(prefix).iter().map(move |t| [first, t[0], t[1]])),
-        };
-        Box::new(std::iter::from_fn(move || {
-            let mut b = TripleBatch::default();
-            for r in rows.by_ref().take(4096) {
-                for (column, value) in b.cols.iter_mut().zip(r) {
-                    column.push(value);
+        if let Some(&first) = prefix.first() {
+            return Box::new(index.tail(prefix).chunks(SCAN_BATCH_SIZE).map(move |chunk| {
+                let n = chunk.len();
+                let col0 = vec![first; n];
+                let mut col1 = Vec::with_capacity(n);
+                let mut col2 = Vec::with_capacity(n);
+                for &[a, b] in chunk {
+                    col1.push(a);
+                    col2.push(b);
                 }
+                Ok(TripleBatch { cols: [col0, col1, col2] })
+            }));
+        }
+        let mut rows = index.rows();
+        let mut remaining = index.len();
+        Box::new(std::iter::from_fn(move || {
+            if remaining == 0 {
+                return None;
             }
-            (!b.is_empty()).then_some(Ok(b))
+            let n = remaining.min(SCAN_BATCH_SIZE);
+            remaining -= n;
+            let mut cols = [
+                Vec::with_capacity(n),
+                Vec::with_capacity(n),
+                Vec::with_capacity(n),
+            ];
+            for r in rows.by_ref().take(n) {
+                cols[0].push(r[0]);
+                cols[1].push(r[1]);
+                cols[2].push(r[2]);
+            }
+            Some(Ok(TripleBatch { cols }))
         }))
     }
     fn matching_tail(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> {

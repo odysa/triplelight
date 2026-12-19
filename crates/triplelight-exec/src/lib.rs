@@ -314,15 +314,19 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
     ctx.register_all(pattern);
-    let rows = ctx.eval(pattern, vec![ctx.empty_row()]);
-    let idx: Vec<usize> = vars.iter().map(|v| ctx.var(v)).collect();
-    // Keep results as IDs: projected columns in a flat buffer, plus the few computed (scratch) terms.
-    let w = idx.len();
-    let mut ids = Vec::with_capacity(rows.len() * w);
-    for r in &rows { for &i in &idx { ids.push(r[i]) } }
-    let scratch: HashMap<TermId, Term> = ids.iter().filter(|id| id.0 >> 60 == 0xe)
-        .map(|&id| (id, ctx.resolve(id))).collect();
-    let sol = IdSolutions { vars, ids, scratch, rows: rows.len() };
+    let sol = match ctx.try_flat_select(pattern, &vars) {
+        Some(sol) => sol,
+        None => {
+            let rows = ctx.eval(pattern, vec![ctx.empty_row()]);
+            let idx: Vec<usize> = vars.iter().map(|v| ctx.var(v)).collect();
+            // Keep results as IDs: projected columns in a flat buffer, plus the few computed (scratch) terms.
+            let w = idx.len();
+            let mut ids = Vec::with_capacity(rows.len() * w);
+            for r in &rows { for &i in &idx { ids.push(r[i]) } }
+            let scratch = ctx.collect_scratch(&ids);
+            IdSolutions { vars, ids, scratch, rows: rows.len() }
+        }
+    };
     if opts.raw_ids { return Ok(QueryResult::Ids(sol)) }
     Ok(sol.decode(snap))
 }
@@ -677,6 +681,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         match p {
             GraphPattern::Bgp { patterns } => self.eval_bgp(patterns, input),
             GraphPattern::Join { left, right } => {
+                if let Some(rows) = self.try_shared_count_join(left, right, &input) {
+                    return rows;
+                }
                 let l = self.eval(left, input);
                 // Passing the left solutions into the right group (sideways) is only equivalent to SPARQL's
                 // bottom-up join when no FILTER/BIND in the right group reads a variable that group does not bind
@@ -705,11 +712,25 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     for (i, x) in r.iter_mut().enumerate() { if !keep.contains(&i) { *x = UNBOUND } }
                     r
                 }).collect();
+                if input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND) {
+                    return projected;
+                }
                 phase::join(|| self.join_within_budget(input, projected))
             }
             GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => {
-                let mut seen = HashSet::new();
-                self.eval(inner, input).into_iter().filter(|r| seen.insert(r.clone())).collect()
+                let rows = self.eval(inner, input);
+                if rows.len() <= 1 { return rows }
+                if self.vars.len() == 1 {
+                    let mut seen: id_hash::FastSet<TermId> = id_hash::FastSet::default();
+                    rows.into_iter().filter(|r| seen.insert(r[0])).collect()
+                } else {
+                    let mut seen: id_hash::FastSet<Row> = id_hash::FastSet::default();
+                    rows.into_iter().filter(|r| {
+                        if seen.contains(r) { return false }
+                        seen.insert(r.clone());
+                        true
+                    }).collect()
+                }
             }
             GraphPattern::Slice { inner, start, length } => self.eval_slice(inner, start, length, input),
             GraphPattern::Group { inner, variables, aggregates } => self.eval_group(inner, variables, aggregates, input),
@@ -1264,31 +1285,45 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let id = *r.get(*self.vars.get(v.as_str())?)?;
         (id != UNBOUND).then(|| self.resolve(id))
     }
-    /// `FILTER [NOT] EXISTS { P }` over many rows as one batched evaluation (a semi-/anti-join): P is evaluated
-    /// once with one input row per distinct binding of P's variables, and each row is kept by set membership.
-    /// Only for P built from BGPs, joins and EXISTS-free filters, whose evaluation distributes over input rows.
+    fn collect_scratch(&self, ids: &[TermId]) -> HashMap<TermId, Term> {
+        if self.scratch.borrow().1.is_empty() {
+            HashMap::new()
+        } else {
+            ids.iter().filter(|id| id.0 >> 60 == 0xe)
+                .map(|&id| (id, self.resolve(id))).collect()
+        }
+    }
+
+    /// `FILTER [NOT] EXISTS { P }` with deduplicated key probing: identifies the variables referenced by `P`
+    /// (`needed_slots`), deduplicates input rows by those slot values without per-row `Vec<TermId>` allocations for
+    /// 0/1/2-slot keys, and evaluates `P` once per distinct key. When `P` is distributive, all rows bind the same
+    /// subset of `needed_slots`, and there are at least 64 rows, all distinct keys are evaluated in a single batched
+    /// semi-/anti-join; otherwise each distinct key (including `UNBOUND` values) is probed once and memoized locally.
     fn exists_batch(&self, expr: &Expression, rows: &[Row]) -> Option<Vec<Row>> {
         let (neg, p) = match expr {
             Expression::Exists(p) => (false, &**p),
             Expression::Not(e) => match &**e { Expression::Exists(p) => (true, &**p), _ => return None },
             _ => return None,
         };
-        if rows.len() < 64 || !distributive(p) { return None }
+        if !memo_safe(p) { return None }
+        if rows.is_empty() { return Some(Vec::new()) }
         let mut names = Vec::new();
         walk_vars(p, &mut names);
+        walk_sort_and_aggregate_exprs(p, &mut names);
         let w = rows[0].len();
-        let idx: Vec<usize> = names.iter().filter_map(|n| self.vars.get(n).copied()).filter(|&i| i < w).collect();
-        let key: Vec<usize> = idx.iter().copied().filter(|&i| rows[0][i] != UNBOUND).collect();
-        // Every row must bind exactly the same P variables (so one key layout describes all of them).
-        if rows.iter().any(|r| idx.iter().any(|&i| (r[i] != UNBOUND) != key.contains(&i))) { return None }
-        let mut reps: Vec<Row> = Vec::new();
-        let mut seen: id_hash::FastSet<Vec<TermId>> = id_hash::FastSet::default();
-        for r in rows {
-            let k: Vec<TermId> = key.iter().map(|&i| r[i]).collect();
-            if seen.insert(k) { let mut x = self.empty_row(); for &i in &key { x[i] = r[i] } reps.push(x) }
+        let needed_slots: Vec<usize> = names.iter().filter_map(|n| self.vars.get(n).copied()).filter(|&i| i < w).collect();
+        if needed_slots.is_empty() {
+            let matched = !self.eval(p, vec![self.empty_row()]).is_empty();
+            return Some(if matched != neg { rows.to_vec() } else { Vec::new() });
         }
-        let hits: id_hash::FastSet<Vec<TermId>> = self.eval(p, reps).iter().map(|r| key.iter().map(|&i| r[i]).collect()).collect();
-        Some(rows.iter().filter(|r| hits.contains(&key.iter().map(|&i| r[i]).collect::<Vec<_>>()) != neg).cloned().collect())
+        if rows.len() >= 64 && distributive(p) {
+            let key: Vec<usize> = needed_slots.iter().copied().filter(|&i| rows[0][i] != UNBOUND).collect();
+            let uniform = rows.iter().all(|r| needed_slots.iter().all(|&i| (r[i] != UNBOUND) == key.contains(&i)));
+            if uniform {
+                return Some(self.exists_batch_distributive(p, neg, rows, &key));
+            }
+        }
+        Some(self.exists_batch_dedup(p, neg, rows, &needed_slots))
     }
 
     pub(crate) fn exists(&self, p: &GraphPattern, r: &Row) -> bool {

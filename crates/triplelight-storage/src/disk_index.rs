@@ -4,7 +4,7 @@ use crate::model::TermId;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
-use std::io::{self, ErrorKind, Write};
+use std::io::{self, ErrorKind, Seek, SeekFrom, Write};
 use std::os::unix::fs::FileExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -223,6 +223,20 @@ where
     if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_format(out, count, rows, false) }
     write_index_format(out, count, rows, true)
 }
+
+/// Write a sorted stream in a single pass without knowing the row count up front, seeking back to
+/// overwrite the 24-byte header once all rows and the directory footer have been written.
+pub fn write_index_seekable<const N: usize>(
+    out: impl Write + Seek,
+    rows: impl Iterator<Item = io::Result<[TermId; N]>>,
+) -> io::Result<()>
+where
+    Width<N>: SupportedWidth<N>,
+{
+    #[cfg(test)]
+    if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) { return write_index_seekable_format(out, rows, false) }
+    write_index_seekable_format(out, rows, true)
+}
 #[cfg(test)]
 thread_local! {
     static WRITE_OLDER_ON_THIS_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -242,14 +256,7 @@ pub(super) fn set_index_format_of_this_thread(_older: bool) {
     #[cfg(test)]
     WRITE_OLDER_ON_THIS_THREAD.with(|c| c.set(_older));
 }
-/// `rotate`: the current format (`SupportedWidth::MAGIC`, tag-rotated columns allowed); otherwise the previous one
-/// (`OLDER`), which tests use to check that older files stay readable.
-fn write_index_format<const N: usize>(
-    mut out: impl Write,
-    count: u64,
-    rows: impl Iterator<Item = io::Result<[TermId; N]>>,
-    rotate: bool,
-) -> io::Result<()>
+fn index_header<const N: usize>(count: u64, rotate: bool) -> [u8; 24]
 where
     Width<N>: SupportedWidth<N>,
 {
@@ -257,7 +264,16 @@ where
     header[..8].copy_from_slice(if rotate { <Width<N> as SupportedWidth<N>>::MAGIC } else { <Width<N> as SupportedWidth<N>>::OLDER });
     header[8..16].copy_from_slice(&count.to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
-    out.write_all(&header)?;
+    header
+}
+fn encode_index_body<const N: usize>(
+    out: &mut dyn Write,
+    rows: impl Iterator<Item = io::Result<[TermId; N]>>,
+    rotate: bool,
+) -> io::Result<(u64, Vec<u8>)>
+where
+    Width<N>: SupportedWidth<N>,
+{
     let mut meta = Vec::new();
     let mut block = Vec::with_capacity(BLOCK_ROWS as usize);
     let mut previous = None;
@@ -286,13 +302,29 @@ where
         block.push(row);
         written += 1;
         if block.len() == BLOCK_ROWS as usize {
-            flush(&mut block, &mut out, &mut meta)?;
+            flush(&mut block, out, &mut meta)?;
         }
     }
+    flush(&mut block, out, &mut meta)?;
+    Ok((written, meta))
+}
+/// `rotate`: the current format (`SupportedWidth::MAGIC`, tag-rotated columns allowed); otherwise the previous one
+/// (`OLDER`), which tests use to check that older files stay readable.
+fn write_index_format<const N: usize>(
+    mut out: impl Write,
+    count: u64,
+    rows: impl Iterator<Item = io::Result<[TermId; N]>>,
+    rotate: bool,
+) -> io::Result<()>
+where
+    Width<N>: SupportedWidth<N>,
+{
+    let header = index_header::<N>(count, rotate);
+    out.write_all(&header)?;
+    let (written, meta) = encode_index_body(&mut out, rows, rotate)?;
     if written != count {
         return Err(invalid("iterator length changed"));
     }
-    flush(&mut block, &mut out, &mut meta)?;
     out.write_all(&meta)?;
     let mut digest = Sha256::new();
     digest.update(header);
@@ -300,16 +332,53 @@ where
     out.write_all(&digest.finalize())?;
     Ok(())
 }
+fn write_index_seekable_format<const N: usize>(
+    mut out: impl Write + Seek,
+    rows: impl Iterator<Item = io::Result<[TermId; N]>>,
+    rotate: bool,
+) -> io::Result<()>
+where
+    Width<N>: SupportedWidth<N>,
+{
+    let start = out.stream_position()?;
+    out.write_all(&[0u8; 24])?;
+    let (written, meta) = encode_index_body(&mut out, rows, rotate)?;
+    let header = index_header::<N>(written, rotate);
+    out.write_all(&meta)?;
+    let mut digest = Sha256::new();
+    digest.update(header);
+    digest.update(&meta);
+    out.write_all(&digest.finalize())?;
+    out.seek(SeekFrom::Start(start))?;
+    out.write_all(&header)?;
+    Ok(())
+}
 #[derive(Clone, Copy)]
-struct BlockMeta<const N: usize> {
-    last: [TermId; N],
+struct BlockMeta {
     checksum: [u8; 32],
     offset: u64,
     length: usize,
 }
+/// Fast non-cryptographic hasher for `u64` block IDs in `CacheShard::entries`.
+/// Mixes high bits into low bits (`x ^ (x >> 33)`) because all keys in one shard share the same `id % 16` low bits.
+#[derive(Default)]
+struct BlockIdHasher(u64);
+impl std::hash::Hasher for BlockIdHasher {
+    fn finish(&self) -> u64 { self.0 }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+    fn write_u64(&mut self, i: u64) {
+        let x = (self.0 ^ i).wrapping_mul(0x517c_c1b7_2722_0a95);
+        self.0 = x ^ (x >> 33);
+    }
+}
+type BlockIdBuildHasher = std::hash::BuildHasherDefault<BlockIdHasher>;
 struct CacheShard<const N: usize> {
     /// Block id -> (rows, CLOCK referenced bit). The bit is atomic so hits need only the shard's read lock.
-    entries: HashMap<u64, (Arc<Vec<[TermId; N]>>, AtomicBool)>,
+    entries: HashMap<u64, (Arc<Vec<[TermId; N]>>, AtomicBool), BlockIdBuildHasher>,
     clock: VecDeque<u64>,
     /// Bumped by `clear_cache`; a block read from disk is inserted only if no clear happened since its lookup began.
     generation: u64,
@@ -324,6 +393,8 @@ pub type MemoEntry<const N: usize> = Option<(u64, u64, u64, Arc<Vec<[TermId; N]>
 thread_local! {
     static BLOCK_MEMO: std::cell::RefCell<[MemoEntry<3>; MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; MEMO_SLOTS]) };
     static BLOCK_MEMO_QUAD: std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; MEMO_SLOTS]) };
+    /// Per-thread scratch buffer for raw on-disk block bytes, avoiding a heap allocation on every cache miss.
+    static READ_BUF: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 #[cfg(test)]
 thread_local! {
@@ -369,7 +440,9 @@ pub struct DiskIndex<const N: usize = 3> {
     file: File,
     rows: u64,
     identity: [u8; 32],
-    blocks: Vec<BlockMeta<N>>,
+    /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
+    last_keys: Vec<[TermId; N]>,
+    blocks: Vec<BlockMeta>,
     compressed: bool,
     /// The format allows tag-rotated block columns (`RDFIDX04`/`RDFQIX02`).
     rotated: bool,
@@ -447,14 +520,16 @@ where
         if check.finalize().as_slice() != footer {
             return Err(invalid("index header/directory checksum mismatch"));
         }
-        let mut entries = Vec::new();
+        let block_count = usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?;
+        let mut last_keys = Vec::with_capacity(block_count);
+        let mut entries = Vec::with_capacity(block_count);
         let mut data_pos = HEADER;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;
             let last = decode_row::<N>(&item[..w]);
             let checksum = item[w..w + 32].try_into().unwrap();
             if last.iter().any(|x| x.0 == 0)
-                || entries.last().is_some_and(|b: &BlockMeta<N>| b.last >= last)
+                || last_keys.last().is_some_and(|prev| *prev >= last)
             {
                 return Err(invalid("invalid block directory"));
             }
@@ -471,8 +546,8 @@ where
                 .checked_add(len)
                 .filter(|n| *n <= offset)
                 .ok_or_else(|| invalid("block offset out of range"))?;
+            last_keys.push(last);
             entries.push(BlockMeta {
-                last,
                 checksum,
                 offset: data_pos,
                 length: usize::try_from(len).map_err(|_| invalid("block too large"))?,
@@ -489,13 +564,14 @@ where
             rows,
             trace_slot,
             identity: footer,
+            last_keys,
             blocks: entries,
             compressed,
             rotated,
             cache: (0..16)
                 .map(|_| {
                     RwLock::new(CacheShard {
-                        entries: HashMap::new(),
+                        entries: HashMap::with_hasher(BlockIdBuildHasher::default()),
                         clock: VecDeque::new(),
                         generation: 0,
                     })
@@ -614,26 +690,38 @@ where
             return Err(invalid("block out of range"));
         }
         let n = (self.rows - start).min(BLOCK_ROWS) as usize;
+        let idx = id as usize;
         let meta = self
             .blocks
-            .get(id as usize)
+            .get(idx)
             .ok_or_else(|| invalid("missing block directory entry"))?;
-        let mut bytes = vec![0; meta.length];
-        read_exact_at_traced(&self.file, &mut bytes, meta.offset, self.trace_slot)?;
-        if Sha256::digest(&bytes).as_slice() != meta.checksum {
-            return Err(invalid("index block checksum mismatch"));
-        }
-        let rows: Vec<_> = if self.compressed {
-            super::block_codec::decode::<N>(&bytes, n, self.rotated)?
-        } else {
-            bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>).collect()
-        };
-        if rows.iter().any(|r| r.iter().any(|id| id.0 == 0))
-            || rows.windows(2).any(|w| w[0] >= w[1])
-            || rows.last() != Some(&meta.last)
-            || (id > 0 && rows[0] <= self.blocks[id as usize - 1].last)
+        let rows: Vec<[TermId; N]> = READ_BUF.with(|buf| {
+            let mut buf = buf.borrow_mut();
+            if buf.len() < meta.length {
+                buf.resize(meta.length, 0);
+            }
+            let bytes = &mut buf[..meta.length];
+            read_exact_at_traced(&self.file, bytes, meta.offset, self.trace_slot)?;
+            if Sha256::digest(&*bytes).as_slice() != meta.checksum {
+                return Err(invalid("index block checksum mismatch"));
+            }
+            if self.compressed {
+                super::block_codec::decode::<N>(bytes, n, self.rotated)
+            } else {
+                Ok(bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>).collect())
+            }
+        })?;
+        if rows.last() != Some(&self.last_keys[idx])
+            || (idx > 0 && rows[0] <= self.last_keys[idx - 1])
         {
             return Err(invalid("invalid index block ordering"));
+        }
+        let mut prev: Option<[TermId; N]> = None;
+        for &row in &rows {
+            if row.iter().any(|id| id.0 == 0) || prev.is_some_and(|p| p >= row) {
+                return Err(invalid("invalid index block ordering"));
+            }
+            prev = Some(row);
         }
         Ok(rows)
     }
@@ -656,23 +744,23 @@ where
     /// `None` past the end. Starts from `hint`: the hinted block itself when it is the answer, else a galloping search
     /// forward from it when the answer is ahead, else a binary search of the whole directory. Updates `hint`.
     fn block_for(&self, hint: &mut Hint<N>, before: impl Fn(&[TermId; N]) -> bool) -> io::Result<Option<(usize, Arc<Vec<[TermId; N]>>)>> {
-        let (blocks, b) = (&self.blocks, hint.block);
-        let past = |i: usize| before(&blocks[i].last);
-        let block = if b < blocks.len() && !past(b) && (b == 0 || past(b - 1)) {
+        let (last_keys, b) = (&self.last_keys, hint.block);
+        let past = |i: usize| before(&last_keys[i]);
+        let block = if b < last_keys.len() && !past(b) && (b == 0 || past(b - 1)) {
             probe_trace(PROBE_SAME_BLOCK);
             b
-        } else if b < blocks.len() && past(b) {
+        } else if b < last_keys.len() && past(b) {
             // Every block below `lo` is before the key; widen the step until a block that is not.
             probe_trace(PROBE_GALLOP);
             let (mut lo, mut hi, mut step) = (b + 1, b + 1, 1);
-            while hi < blocks.len() && past(hi) { lo = hi + 1; hi = lo + step; step *= 2; }
-            let end = hi.min(blocks.len());
-            lo + blocks[lo..end].partition_point(|m| before(&m.last))
+            while hi < last_keys.len() && past(hi) { lo = hi + 1; hi = lo + step; step *= 2; }
+            let end = hi.min(last_keys.len());
+            lo + last_keys[lo..end].partition_point(before)
         } else {
             probe_trace(PROBE_FULL);
-            blocks.partition_point(|m| before(&m.last))
+            last_keys.partition_point(before)
         };
-        if block == blocks.len() { return Ok(None) }
+        if block == last_keys.len() { return Ok(None) }
         let rows = match &hint.rows {
             Some((id, rows)) if *id == block => Arc::clone(rows),
             _ => self.block(block as u64)?,
@@ -710,10 +798,14 @@ where
     /// Read a full-scan block without populating the shared query cache.
     pub fn block_slice_uncached(&self, start: u64, end: u64) -> io::Result<Vec<[TermId; N]>> {
         if start >= end || end > self.rows { return Err(invalid("invalid block slice")); }
-        let rows = self.read_block(start / BLOCK_ROWS)?;
+        let mut rows = self.read_block(start / BLOCK_ROWS)?;
         let from = (start % BLOCK_ROWS) as usize;
         let count = (end - start).min(BLOCK_ROWS - start % BLOCK_ROWS) as usize;
-        Ok(rows[from..from + count].to_vec())
+        if from > 0 {
+            rows.copy_within(from..from + count, 0);
+        }
+        rows.truncate(count);
+        Ok(rows)
     }
 
     pub fn seek_value(&self, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> {
@@ -915,6 +1007,34 @@ mod tests {
         let err = write_index_stream(Vec::new(), 2, input.into_iter()).unwrap_err();
         assert!(err.to_string().contains("source failed"));
         assert!(write_index_stream(Vec::new(), 2, [Ok(row)].into_iter()).is_err());
+    }
+    #[test]
+    fn write_index_seekable_is_byte_identical_to_write_index_stream() {
+        for n in [0usize, 1, 256, 600] {
+            let rows: Vec<[TermId; 3]> = (1..=n as u64)
+                .map(|i| [TermId((1 << 60) | i), TermId((1 << 60) | (i % 7 + 1)), TermId((3 << 60) | (i * 13))])
+                .collect();
+            let mut stream_bytes = Vec::new();
+            write_index_stream(&mut stream_bytes, rows.len() as u64, rows.iter().copied().map(Ok)).unwrap();
+            let mut seekable_bytes = io::Cursor::new(Vec::new());
+            write_index_seekable(&mut seekable_bytes, rows.iter().copied().map(Ok)).unwrap();
+            assert_eq!(seekable_bytes.into_inner(), stream_bytes, "triple n={n}");
+
+            let qrows: Vec<[TermId; 4]> = (1..=n as u64)
+                .map(|i| [TermId(10 + i / 50), TermId(i), TermId(1), TermId(i * 3)])
+                .collect();
+            let mut qstream = Vec::new();
+            write_index_stream(&mut qstream, qrows.len() as u64, qrows.iter().copied().map(Ok)).unwrap();
+            let mut qseekable = io::Cursor::new(Vec::new());
+            write_index_seekable(&mut qseekable, qrows.iter().copied().map(Ok)).unwrap();
+            assert_eq!(qseekable.into_inner(), qstream, "quad n={n}");
+        }
+        // Rejects unsorted, duplicate, zero IDs, and propagates source errors.
+        assert!(write_index_seekable(io::Cursor::new(Vec::new()), [Ok([TermId(0), TermId(1), TermId(2)])].into_iter()).is_err());
+        let dup = [TermId(1), TermId(2), TermId(3)];
+        assert!(write_index_seekable(io::Cursor::new(Vec::new()), [Ok(dup), Ok(dup)].into_iter()).is_err());
+        let err = write_index_seekable(io::Cursor::new(Vec::new()), [Ok(dup), Err(io::Error::other("boom"))].into_iter()).unwrap_err();
+        assert!(err.to_string().contains("boom"));
     }
     #[test]
     fn block_boundaries_cache_and_late_short_read() {
