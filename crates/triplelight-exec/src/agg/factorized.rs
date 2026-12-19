@@ -11,7 +11,7 @@ use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::{Perm, TermId};
 use crate::pattern::Slot;
 use crate::sparql::{NamedNodePattern, TriplePattern};
-use crate::storage::{Probe, Snapshot};
+use crate::storage::Snapshot;
 use rayon::prelude::*;
 use std::collections::hash_map::Entry;
 use std::collections::VecDeque;
@@ -684,6 +684,29 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if parent_map.as_ref().is_some_and(IdMap::is_empty) {
             return false;
         }
+        // A bridge of the form parent <- subject -> grandchild can contract
+        // by aligning two partial functions, even with different ID ranges.
+        if matches!((pm_edge.dir, mg_edge.dir), (EdgeDir::Backward, EdgeDir::Forward))
+            && parent_map.as_ref().is_none_or(|p| p.len() >= PARALLEL_PASSTHROUGH_THRESHOLD)
+            && let Some((parents, children)) = self.column_pair(pm_edge.pred, mg_edge.pred)
+        {
+            let weights = children.translate(|id| Some(gc_map.get(&id).copied().unwrap_or(0))).unwrap();
+            let sums = self.fold_aligned::<u64>(
+                &parents, &children,
+                |sum, code| *sum = sum.saturating_add(weights[code]),
+                |sum, other| *sum = sum.saturating_add(other),
+            );
+            let previous = parent_map.take();
+            let mut next = IdMap::default();
+            for (id, sum) in parents.groups(sums) {
+                if sum == 0 { continue; }
+                let weight = previous.as_ref().map_or(1, |p| p.get(&id).copied().unwrap_or(0));
+                if weight != 0 { next.insert(id, weight.saturating_mul(sum)); }
+            }
+            let found = !next.is_empty();
+            *parent_map = Some(next);
+            return found;
+        }
         if parent_map
             .as_ref()
             .is_some_and(|p| p.len() <= gc_map.len().saturating_mul(16))
@@ -772,11 +795,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                 intr.check();
                             }
                             let mut sum = 0u64;
-                            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[pm_edge.pred, p_id], |mid_id| {
-                                Self::for_each_col_with_probe(
-                                    snap,
-                                    gc_perm,
-                                    gc_probe.as_mut(),
+                            super::visit(mid_probe.as_mut(), &[pm_edge.pred, p_id], |mid_id| {
+                                super::visit(gc_probe.as_mut(),
                                     &[mg_edge.pred, mid_id],
                                     |gc_id| {
                                         if let Some(gc_mult) = gc_lookup.get(gc_id) {
@@ -811,11 +831,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 self.check();
             }
             let mut sum = 0u64;
-            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[pm_edge.pred, p_id], |mid_id| {
-                Self::for_each_col_with_probe(
-                    snap,
-                    gc_perm,
-                    gc_probe.as_mut(),
+            super::visit(mid_probe.as_mut(), &[pm_edge.pred, p_id], |mid_id| {
+                super::visit(gc_probe.as_mut(),
                     &[mg_edge.pred, mid_id],
                     |gc_id| {
                         if let Some(gc_mult) = gc_lookup.get(gc_id) {
@@ -874,11 +891,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             if i.is_multiple_of(4096) && let Some(intr) = interrupt {
                                 intr.check();
                             }
-                            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[mg_edge.pred, gc_id], |mid_id| {
-                                Self::for_each_col_with_probe(
-                                    snap,
-                                    parent_perm,
-                                    parent_probe.as_mut(),
+                            super::visit(mid_probe.as_mut(), &[mg_edge.pred, gc_id], |mid_id| {
+                                super::visit(parent_probe.as_mut(),
                                     &[pm_edge.pred, mid_id],
                                     |p_id| {
                                         if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
@@ -909,11 +923,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if i.is_multiple_of(4096) {
                 self.check();
             }
-            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[mg_edge.pred, gc_id], |mid_id| {
-                Self::for_each_col_with_probe(
-                    snap,
-                    parent_perm,
-                    parent_probe.as_mut(),
+            super::visit(mid_probe.as_mut(), &[mg_edge.pred, gc_id], |mid_id| {
+                super::visit(parent_probe.as_mut(),
                     &[pm_edge.pred, mid_id],
                     |p_id| {
                         if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
@@ -960,7 +971,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                 intr.check();
                             }
                             let mut sum = 0u64;
-                            Self::for_each_col_with_probe(snap, parent_perm, probe.as_mut(), &[pred, p_id], |c_id| {
+                            super::visit(probe.as_mut(), &[pred, p_id], |c_id| {
                                 if let Some(c_mult) = child_lookup.get(c_id) {
                                     sum = sum.saturating_add(c_mult);
                                 }
@@ -990,7 +1001,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 self.check();
             }
             let mut sum = 0u64;
-            Self::for_each_col_with_probe(snap, parent_perm, probe.as_mut(), &[pred, p_id], |c_id| {
+            super::visit(probe.as_mut(), &[pred, p_id], |c_id| {
                 if let Some(c_mult) = child_lookup.get(c_id) {
                     sum = sum.saturating_add(c_mult);
                 }
@@ -1042,7 +1053,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             if i.is_multiple_of(4096) && let Some(intr) = interrupt {
                                 intr.check();
                             }
-                            Self::for_each_col_with_probe(snap, child_perm, probe.as_mut(), &[pred, c_id], |p_id| {
+                            super::visit(probe.as_mut(), &[pred, c_id], |p_id| {
                                 if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
                                     let entry = local.entry(p_id);
                                     let was_vacant = matches!(entry, Entry::Vacant(_));
@@ -1068,7 +1079,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if i.is_multiple_of(4096) {
                 self.check();
             }
-            Self::for_each_col_with_probe(snap, child_perm, probe.as_mut(), &[pred, c_id], |p_id| {
+            super::visit(probe.as_mut(), &[pred, c_id], |p_id| {
                 if p_filter.as_ref().is_none_or(|pf| pf.contains(p_id)) {
                     let entry = out.entry(p_id);
                     let was_vacant = matches!(entry, Entry::Vacant(_));
@@ -1109,38 +1120,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         Self::resize(&mut held, merged.len() as u64 * MAP_ENTRY_BYTES);
         merged
-    }
-
-    /// Calls `f` for every value in key position `2` of `perm` matching `prefix` using zero-copy slices when available
-    /// or a stateful `Probe::seek` cursor otherwise (avoiding per-probe iterator/batch allocations on disk snapshots).
-    #[inline]
-    fn for_each_col_with_probe(
-        snap: &S,
-        perm: Perm,
-        probe: &mut dyn Probe,
-        prefix: &[TermId; 2],
-        mut f: impl FnMut(TermId),
-    ) {
-        if let Some(tails) = snap.matching_tail(perm, prefix) {
-            for t in tails {
-                f(t[1]);
-            }
-            return;
-        }
-        if let Some(rows) = snap.matching_rows(perm, prefix) {
-            for r in rows {
-                f(r[2]);
-            }
-            return;
-        }
-        let mut target = TermId(0);
-        while let Some(id) = probe.seek(prefix, target).unwrap_or_else(|e| storage_failure(e)) {
-            f(id);
-            let Some(next) = id.0.checked_add(1) else {
-                break;
-            };
-            target = TermId(next);
-        }
     }
 
     /// Calls `f` for every value in key position `col` (`1` or `2`) of `perm` matching `prefix` (`prefix.len() >= 1`).

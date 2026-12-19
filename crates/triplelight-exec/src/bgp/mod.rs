@@ -350,6 +350,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if let Some(out) = self.extend_sort_merge(pat, rows) { return (out, "sort-merge") }
         if let Some(out) = self.extend_hash(pat, rows) { return (out, "hash") }
         if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
+        if let Some(out) = self.extend_pairs(pat, rows) { return (out, "cursor") }
         if rows.len() / w.max(1) >= 2 * MORSEL {
             let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).map(|c| self.extend_seq(pat, c)).collect();
             (parts.concat(), "probe-par")
@@ -663,6 +664,55 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let mut out = Vec::with_capacity(parts.iter().map(|p| p.0.len()).sum());
         for &(p, start, end) in &segment { out.extend_from_slice(&parts[p as usize].0[start..end]) }
         Some(out)
+    }
+
+    /// A constant predicate and exactly one uniformly bound endpoint.
+    /// Reuse a cursor across the morsel instead of allocating a scan per row.
+    fn extend_pairs(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
+        let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = *pat else { return None };
+        let w = self.w;
+        if s == o || w == 0 || rows.len() / w < 32 { return None; }
+        let (key, free, perm) = if rows[s] == UNBOUND { (o, s, Perm::Pos) } else { (s, o, Perm::Pso) };
+        if rows.chunks_exact(w).any(|r| r[key] == UNBOUND || r[free] != UNBOUND) { return None; }
+        // A functional predicate admits one direct lookup per bound subject.
+        // Avoid constructing a whole column to accelerate a handful of probes.
+        let n = rows.len() / w;
+        if perm == Perm::Pso && self.budget.is_none() && n >= 8192
+            && let Some(column) = self.snap.functional_column(p, (n as u64).saturating_mul(128), &|| self.check()).unwrap_or_else(|e| storage_failure(e))
+        {
+            let mut out = Vec::with_capacity(rows.len());
+            for (i, row) in rows.chunks_exact(w).enumerate() {
+                if i.is_multiple_of(CHECK_ROWS) { self.check(); }
+                if let Some(id) = column.get(row[key]) {
+                    let slot = out.len() + free;
+                    out.extend_from_slice(row);
+                    out[slot] = id;
+                }
+            }
+            return Some(out);
+        }
+        let expand = |chunk: &[TermId]| {
+            let mut probe = self.snap.probe(perm);
+            let mut out = Vec::with_capacity(chunk.len());
+            for (i, row) in chunk.chunks_exact(w).enumerate() {
+                if i.is_multiple_of(CHECK_ROWS) { self.check(); }
+                probe.visit(&[p, row[key]], &mut |id| {
+                    if out.len().is_multiple_of(w * CHECK_ROWS) {
+                        self.check();
+                        self.check_budget(rows.len().saturating_add(out.len()).saturating_add(w));
+                    }
+                    let slot = out.len() + free;
+                    out.extend_from_slice(row);
+                    out[slot] = id;
+                }).unwrap_or_else(|e| storage_failure(e));
+            }
+            out
+        };
+        Some(if rows.len() / w >= 2 * MORSEL {
+            rows.par_chunks(w * MORSEL).map(expand).collect::<Vec<_>>().concat()
+        } else {
+            expand(rows)
+        })
     }
 
     fn extend_seq(&self, pat: &[Slot; 3], rows: &[TermId]) -> Vec<TermId> {

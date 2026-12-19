@@ -106,37 +106,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
     }
 
-    /// Calls `f` for every column-2 value in `perm` matching the 2-element `prefix`.
-    #[inline]
-    fn for_each_matching(
-        snap: &S,
-        perm: Perm,
-        probe: &mut dyn Probe,
-        prefix: &[TermId; 2],
-        mut f: impl FnMut(TermId),
-    ) {
-        if let Some(tails) = snap.matching_tail(perm, prefix) {
-            for t in tails {
-                f(t[1]);
-            }
-            return;
-        }
-        if let Some(rows) = snap.matching_rows(perm, prefix) {
-            for r in rows {
-                f(r[2]);
-            }
-            return;
-        }
-        let mut target = TermId(0);
-        while let Some(id) = probe.seek(prefix, target).unwrap_or_else(|e| storage_failure(e)) {
-            f(id);
-            let Some(next) = id.0.checked_add(1) else {
-                break;
-            };
-            target = TermId(next);
-        }
-    }
-
     /// Variables exported by `p`, or `None` if `p` contains a construct we decline to analyze.
     fn visible_vars(p: &GraphPattern) -> Option<FastSet<String>> {
         let mut out = FastSet::default();
@@ -484,7 +453,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     seen.clear();
                     let mut matched_keys = 0u64;
                     let mut matched_count = 0u64;
-                    Self::for_each_matching(snap, perm, probe, &[p_e_id, g_id], |k_id| {
+                    super::visit(probe, &[p_e_id, g_id], |k_id| {
                         if let Some(&c) = by_k.get(&k_id) && seen.insert(k_id) {
                             matched_keys += 1;
                             matched_count += c;
@@ -524,6 +493,43 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             out.push(row);
         }
         Some(out)
+    }
+
+    /// When only a small fraction of hubs survive, transpose the membership
+    /// test. One word per hub encodes all groups. Exact prefix counts bound
+    /// both directions, so a high-degree hub cannot force a full expansion.
+    fn hub_masks(
+        &self,
+        pred: TermId,
+        perm: Perm,
+        groups: &[TermId],
+        hubs: &[(TermId, KSum)],
+    ) -> Option<Vec<u64>> {
+        if self.budget.is_some() || !(4..=64).contains(&groups.len()) || hubs.len() > 8192 {
+            return None;
+        }
+        let reverse = match perm {
+            Perm::Pos => Perm::Pso,
+            Perm::Pso => Perm::Pos,
+            _ => unreachable!(),
+        };
+        let mut forward = self.snap.probe(perm);
+        let edges: u64 = groups.iter().map(|&g| {
+            forward.count(&[pred, g]).unwrap_or_else(|e| storage_failure(e))
+        }).sum();
+        let mut remaining = (edges / 4).checked_sub(8 * hubs.len() as u64)?;
+        let bits: IdMap<u64> = groups.iter().enumerate().map(|(i, &g)| (g, 1u64 << i)).collect();
+        let mut probe = self.snap.probe(reverse);
+        let mut masks = Vec::with_capacity(hubs.len());
+        for &(id, _) in hubs {
+            if masks.len().is_multiple_of(256) { self.check(); }
+            let prefix = [pred, id];
+            remaining = remaining.checked_sub(probe.count(&prefix).unwrap_or_else(|e| storage_failure(e)))?;
+            let mut mask = 0;
+            super::visit(probe.as_mut(), &prefix, |g| mask |= bits.get(&g).copied().unwrap_or(0));
+            masks.push(mask);
+        }
+        Some(masks)
     }
 
     fn eval_anti_join_sum_avg(
@@ -653,14 +659,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 let perm = plan.perm;
                 let negated = plan.negated;
                 let interrupt = self.interrupt;
-                let eval_one = |probe: &mut dyn Probe, seen: &mut FastSet<TermId>, matched: &mut Vec<TermId>, g_id: TermId| {
+                let masks = self.hub_masks(p_e_id, perm, group_ids, &k_entries);
+                let eval_one = |probe: &mut dyn Probe, seen: &mut FastSet<TermId>, matched: &mut Vec<TermId>, (i, &g_id): (usize, &TermId)| {
                     if let Some(intr) = interrupt {
                         intr.check();
+                    }
+                    if let Some(masks) = &masks {
+                        let mut acc = Self::ksum_default();
+                        for (&mask, &(_, ks)) in masks.iter().zip(&k_entries) {
+                            if (mask & (1 << i) != 0) != negated {
+                                Self::ksum_merge(&mut acc, ks);
+                            }
+                        }
+                        return (acc.rows > 0).then(|| (g_id, finalize(acc)));
                     }
                     matched.clear();
                     if negated {
                         // Collect excluded hub keys, sort/dedup once, and merge-walk `k_entries` with zero hashing.
-                        Self::for_each_matching(snap, perm, probe, &[p_e_id, g_id], |k_id| {
+                        super::visit(probe, &[p_e_id, g_id], |k_id| {
                             if by_k.contains_key(&k_id) {
                                 matched.push(k_id);
                             }
@@ -687,7 +703,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         (acc.rows > 0).then(|| (g_id, finalize(acc)))
                     } else {
                         seen.clear();
-                        Self::for_each_matching(snap, perm, probe, &[p_e_id, g_id], |k_id| {
+                        super::visit(probe, &[p_e_id, g_id], |k_id| {
                             if by_k.contains_key(&k_id) && seen.insert(k_id) {
                                 matched.push(k_id);
                             }
@@ -707,10 +723,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 };
                 if group_ids.len() >= PARALLEL_GROUP_THRESHOLD && rayon::current_num_threads() >= 2 {
                     group_ids
-                        .par_iter()
+                        .par_iter().enumerate()
                         .map_init(
                             || (snap.probe(perm), FastSet::default(), Vec::new()),
-                            |(probe, seen, matched), &g_id| eval_one(probe.as_mut(), seen, matched, g_id),
+                            |(probe, seen, matched), group| eval_one(probe.as_mut(), seen, matched, group),
                         )
                         .collect()
                 } else {
@@ -718,8 +734,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     let mut seen = FastSet::default();
                     let mut matched = Vec::new();
                     group_ids
-                        .iter()
-                        .map(|&g_id| eval_one(probe.as_mut(), &mut seen, &mut matched, g_id))
+                        .iter().enumerate()
+                        .map(|group| eval_one(probe.as_mut(), &mut seen, &mut matched, group))
                         .collect()
                 }
             }
@@ -1013,6 +1029,79 @@ mod tests {
         "#;
         assert_eq!(assert_matches_general(&rev_snap, q_rev_not).len(), 5);
         assert_eq!(assert_matches_general(&rev_snap, q_rev_pos).len(), 5);
+    }
+
+    #[test]
+    fn hub_masks_cover_high_bit_and_fall_back_at_65_groups() {
+        let group = |i| iri(&format!("urn:g{i}"));
+        let good = iri("urn:good");
+        let bad = iri("urn:bad");
+        for n in [64, 65] {
+            let mut triples = vec![
+                (good.clone(), iri("urn:value"), int_lit(1)),
+                (good.clone(), iri("urn:value"), int_lit(3)),
+                (bad.clone(), iri("urn:value"), str_lit("not numeric")),
+            ];
+            let mut links = vec![
+                (good.clone(), 0), (good.clone(), 62), (good.clone(), 64),
+                (bad.clone(), 62), (bad.clone(), 63),
+            ];
+            for i in 0..n {
+                triples.push((group(i), iri("urn:group"), int_lit(1)));
+                // Forward scans visit many hubs outside the aggregate's domain.
+                for j in 0..3 {
+                    links.push((iri(&format!("urn:inactive{j}")), i));
+                }
+            }
+            for (hub, i) in links {
+                triples.push((hub.clone(), iri("urn:tag"), group(i)));
+                triples.push((group(i), iri("urn:item"), hub));
+            }
+            let snap = MemSnap::new(triples);
+            let groups: Vec<_> = (0..n).map(|i| snap.ids[&group(i)]).collect();
+            let hubs = [&good, &bad].map(|k| (snap.ids[k], super::Ctx::<MemSnap>::ksum_default()));
+            let views = crate::views::Views::new(None, &snap, None, None, &[]).unwrap();
+            let ask = crate::sparql::Query::Ask {
+                dataset: None,
+                pattern: crate::sparql::GraphPattern::Bgp { patterns: Vec::new() },
+                base_iri: None,
+            };
+            let ctx = super::Ctx::for_query(
+                &snap, None, &views, Vec::new(), &ask, &Options::default(), Default::default(), Default::default(),
+            );
+            for (perm, pred, edge) in [
+                (Perm::Pos, "urn:tag", "?k <urn:tag> ?g"),
+                (Perm::Pso, "urn:item", "?g <urn:item> ?k"),
+            ] {
+                // A differential test alone could silently pass via the forward scan.
+                let masks = ctx.hub_masks(snap.ids[&iri(pred)], perm, &groups, &hubs);
+                let expected = (n == 64).then_some(vec![1 | (1u64 << 62), (1u64 << 62) | (1u64 << 63)]);
+                assert_eq!(masks, expected, "{edge}, {n} groups");
+                for negation in ["", "NOT"] {
+                    for aggregate in ["SUM", "AVG"] {
+                        let query = format!(r#"
+                            SELECT ?g ({aggregate}(?v) AS ?result) WHERE {{
+                                {{ SELECT DISTINCT ?g WHERE {{ ?g <urn:group> 1 }} }}
+                                ?k <urn:value> ?v .
+                                FILTER {negation} EXISTS {{ {edge} }}
+                            }} GROUP BY ?g
+                        "#);
+                        let rows = assert_matches_general(&snap, &query);
+                        // g62 matches both hubs. g0 and g63 match opposite hubs,
+                        // so negation switches which aggregate is an error.
+                        let positive = negation.is_empty();
+                        let matched = 3 + usize::from(n == 65);
+                        assert_eq!(rows.len(), if positive { matched } else { n - 1 });
+                        let defined = |i| {
+                            let g = Some(group(i));
+                            rows.iter().find(|r| r[0] == g).unwrap()[1].is_some()
+                        };
+                        assert_eq!(defined(0), positive);
+                        assert_eq!(defined(63), !positive);
+                    }
+                }
+            }
+        }
     }
 
     #[test]

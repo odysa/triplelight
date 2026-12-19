@@ -553,6 +553,31 @@ where
     pub fn count(&mut self, prefix: &[TermId]) -> io::Result<u64> { self.index.range_from(&mut self.hint, prefix).map(|r| r.end - r.start) }
     pub fn seek_value(&mut self, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> { self.index.seek_value_from(&mut self.hint, prefix, target) }
 }
+impl Cursor<'_, 3> {
+    /// Locate the prefix once per block. The cursor pins the decoded block,
+    /// so a callback can freely reenter the index through another cursor.
+    pub(super) fn visit_tail(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> io::Result<()> {
+        let mut low = [prefix[0], prefix[1], TermId(0)];
+        loop {
+            let Some(start) = self.index.with_block_for(
+                &mut self.hint,
+                |m| row_lt(m, &low),
+                |_, rows, start| {
+                    let at = find_row_from(rows, start, |r| row_lt(r, &low));
+                    (at, at)
+                },
+            )? else { return Ok(()) };
+            let (_, rows) = self.hint.rows.as_ref().expect("a cursor retains its block");
+            for row in &rows[start..] {
+                if row[..2] != *prefix { return Ok(()); }
+                emit(row[2]);
+                self.hint.offset += 1;
+            }
+            let Some(next) = rows.last().unwrap()[2].0.checked_add(1) else { return Ok(()) };
+            low[2] = TermId(next);
+        }
+    }
+}
 /// Block-directory searches by kind (`TRIPLELIGHT_TRACE_BLOCK_CACHE`): the hinted block was the answer, a galloping
 /// search forward from it, a binary search of the whole directory. Process-wide and reset by whoever takes them, so a
 /// per-request reading is exact only when one request runs at a time (as the cache counters); logging only.
@@ -1580,6 +1605,30 @@ mod tests {
             std::fs::remove_file(&path).unwrap();
         }
     }
+    #[test]
+    fn cursor_visits_complete_prefixes_across_blocks_and_nested_reads() {
+        let path = std::env::temp_dir().join(format!("rdf-index-visit-{}", std::process::id()));
+        let mut rows = vec![[TermId(1), TermId(1), TermId(1)]];
+        rows.extend((1..=1023).map(|n| [TermId(1), TermId(2), TermId(n)]));
+        rows.push([TermId(1), TermId(3), TermId(u64::MAX)]);
+        let mut bytes = Vec::new();
+        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+        std::fs::write(&path, bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+        let mut outer = index.cursor();
+        let mut inner = index.cursor();
+        for s in [2, 3, 1, 0, 4, 2, 2] {
+            let prefix = [TermId(1), TermId(s)];
+            let mut got = Vec::new();
+            outer.visit_tail(&prefix, &mut |id| {
+                assert_eq!(inner.count(&[prefix[0], prefix[1], id]).unwrap(), 1);
+                got.push(id);
+            }).unwrap();
+            assert_eq!(got, rows.iter().filter(|r| r[..2] == prefix).map(|r| r[2]).collect::<Vec<_>>());
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+
     /// A cursor answers every count and seek as a sorted-row model does (and as the stateless `range`), for probe sequences
     /// that mostly ascend (landing in the same block, galloping ahead across many blocks) and sometimes jump back.
     #[test]

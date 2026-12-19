@@ -7,5 +7,6 @@ pub mod ntriples;
 pub mod rdf;
 pub mod turtle;
 pub mod storage;
+pub mod column;
 pub mod text;
 pub mod wide;

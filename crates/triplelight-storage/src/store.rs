@@ -222,6 +222,10 @@ impl Snapshot for Overlay {
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
     /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives
     /// commits that publish new overlays only until the first change).
+    fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>, std::io::Error> {
+        if self.delta.untouched(Perm::Pso, &[p]) { self.base.functional_column(p, max_rows, check) } else { Ok(None) }
+    }
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> {
         if self.delta.is_empty() { self.base.object_memo() } else { Some(&self.object_memo) }
     }
@@ -277,12 +281,19 @@ impl Snapshot for Overlay {
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
         // With no changes in this order, `count` and `seek` are the base's own answers.
         if self.delta.adds[slot(perm)].is_empty() && self.delta.dels[slot(perm)].is_empty() { return self.base.probe(perm) }
-        Box::new(OverlayProbe(self, perm))
+        Box::new(OverlayProbe(self, perm, self.base.probe(perm)))
     }
 }
 /// `Overlay::probe` with changes in the order: each probe merges them, as `count` / `seek` do.
-struct OverlayProbe<'a>(&'a Overlay, Perm);
+struct OverlayProbe<'a>(&'a Overlay, Perm, Box<dyn triplelight_core::storage::Probe + 'a>);
 impl triplelight_core::storage::Probe for OverlayProbe<'_> {
+    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
+        if self.0.delta.untouched(self.1, prefix) { return self.2.visit(prefix, emit); }
+        for batch in self.0.scan(self.1, prefix) {
+            for &id in &batch?.cols[2] { emit(id); }
+        }
+        Ok(())
+    }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }

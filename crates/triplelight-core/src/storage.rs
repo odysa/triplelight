@@ -2,6 +2,8 @@
 use crate::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::{NamedNodeRef, Term, TermRef};
 
+use crate::column::FunctionalColumn;
+
 pub type StorageError = std::io::Error;
 
 pub trait Dictionary {
@@ -79,13 +81,38 @@ pub fn scan_from_by_scan<'a>(snap: &'a (impl Snapshot + ?Sized), perm: Perm, pre
 /// previous probe landed and search forward from there, so a caller whose probe keys ascend (a star join walking
 /// sorted candidates) pays about a merge step per probe instead of a full index search.
 pub trait Probe {
+    /// Visit all last-column IDs for a two-key prefix, in ascending order.
+    /// On error discard any output already delivered to the callback.
+    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
+        visit_by_seek(self, prefix, emit)
+    }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError>;
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError>;
+}
+
+fn visit_by_seek(probe: &mut (impl Probe + ?Sized), prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
+    let mut target = TermId(0);
+    while let Some(id) = probe.seek(prefix, target)? {
+        emit(id);
+        let Some(next) = id.0.checked_add(1) else { break };
+        target = TermId(next);
+    }
+    Ok(())
 }
 
 /// `Snapshot::probe` by the snapshot's own stateless `count` and `seek`.
 struct Stateless<'a, S: ?Sized>(&'a S, Perm);
 impl<S: Snapshot + ?Sized> Probe for Stateless<'_, S> {
+    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
+        if let Some(tail) = self.0.matching_tail(self.1, prefix) {
+            for pair in tail { emit(pair[1]); }
+        } else if let Some(rows) = self.0.matching_rows(self.1, prefix) {
+            for row in rows { emit(row[2]); }
+        } else {
+            return visit_by_seek(self, prefix, emit);
+        }
+        Ok(())
+    }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }
@@ -163,6 +190,11 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// per-predicate check), shared by every query on it. Only an immutable view may return one; `None` (the default)
     /// makes the executor recompute per query.
     fn object_memo(&self) -> Option<&ObjectMemo> { None }
+    /// Optional, complete subject-to-object projection of a predicate in this exact view.
+    /// A backend may decline at any time. Build only for predicates with at
+    /// most `max_build_rows` edges, polling `check`. Cached reads have no such limit.
+    fn functional_column(&self, _predicate: TermId, _max_build_rows: u64, _check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<FunctionalColumn>>, StorageError> { Ok(None) }
     /// The wide tables of this view (#140), an extra access path for subject stars; see `crate::wide`. Only a view
     /// whose contents equal the tables' (an immutable base, or an overlay with an empty delta over it) may return
     /// them. Inferred-triple views (RDFS) and named-graph views without tables return `None` (the default).
