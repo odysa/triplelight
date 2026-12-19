@@ -35,15 +35,15 @@ const COUNT_MORSEL_ROWS: usize = 8_192;
 const COUNT_BYTES_PER_GROUP: u64 = 64 + 8 + 32;
 
 #[derive(Clone, Copy)]
-enum Kind { CountAll { distinct: bool }, Count, Sum, Avg, Min, Max, Sample }
+pub(super) enum Kind { CountAll { distinct: bool }, Count, Sum, Avg, Min, Max, Sample }
 
 #[derive(Clone, Copy)]
-enum Arg<'e> {
+pub(super) enum Arg<'e> {
     Var,
     Expr(&'e Expression),
 }
 
-struct Spec<'e> { kind: Kind, col: usize, distinct: bool, out: usize, arg: Arg<'e> }
+pub(super) struct Spec<'e> { pub(super) kind: Kind, pub(super) col: usize, distinct: bool, out: usize, arg: Arg<'e> }
 
 enum State {
     CountAll(u64, Option<FastSet<Vec<TermId>>>),
@@ -539,13 +539,212 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(&kidx, &specs, aggs) {
             return Some(self.count_one_key_flat(flat, w, key_col, value_col, &out_cols));
         }
-        if flat.len() / w >= PARALLEL_COUNT_THRESHOLD
-            && rayon::current_num_threads() >= 2
-            && Self::all_non_distinct_var_count(&specs)
-        {
-            return Some(self.count_multi_parallel_flat(flat, w, &kidx, &specs));
+        if flat.len() / w >= PARALLEL_COUNT_THRESHOLD && rayon::current_num_threads() >= 2 {
+            if Self::all_non_distinct_var_count(&specs) {
+                return Some(self.count_multi_parallel_flat(flat, w, &kidx, &specs));
+            }
+            if let [key_col] = kidx.as_slice()
+                && Self::all_non_distinct_var_count_sum_avg(&specs)
+                && let Some(out) = self.try_parallel_exact_sum_avg_flat(flat, w, *key_col, &specs)
+            {
+                return Some(out);
+            }
         }
         Some(self.fast_group_iter(flat.chunks_exact(w), &kidx, &specs))
+    }
+
+    /// Whether every aggregate is a non-DISTINCT bare-variable `COUNT(*)` / `COUNT(?v)` / `SUM(?v)` / `AVG(?v)`.
+    pub(super) fn all_non_distinct_var_count_sum_avg(specs: &[Spec<'_>]) -> bool {
+        !specs.is_empty()
+            && specs.iter().all(|s| {
+                !s.distinct
+                    && matches!(s.arg, Arg::Var)
+                    && matches!(s.kind, Kind::CountAll { distinct: false } | Kind::Count | Kind::Sum | Kind::Avg)
+            })
+    }
+
+    /// Zero-alloc lookup of a numeric term ID (handles scratch tag `0xe` directly without cloning a `Term`).
+    pub(super) fn decode_num_id(&self, id: TermId) -> Option<Num> {
+        let mut v = None;
+        if id.0 >> 60 == 0xe {
+            let borrow = self.scratch.borrow();
+            v = expr::term_num(&borrow.1[(id.0 & !(0xf << 60)) as usize]);
+        } else {
+            on_data!(self, |g| g.with_term(id, &mut |t| { v = expr::term_ref_num(t); }))
+                .unwrap_or_else(|e| storage_failure(e));
+        }
+        v
+    }
+
+    /// Merge thread-local `(count, sum)` state vectors and materialize exact single-key `COUNT`/`SUM`/`AVG` rows.
+    /// Addition and overflow-poisoning (`None`) are associative and commutative for `Num::Int` and `Num::Dec`.
+    pub(super) fn merge_and_materialize_exact_num_groups(
+        &self,
+        partials: Vec<IdMap<Vec<(u64, Option<Num>)>>>,
+        key_col: usize,
+        specs: &[Spec<'_>],
+    ) -> Vec<Row> {
+        let mut partials: Vec<_> = partials.into_iter().filter(|m| !m.is_empty()).collect();
+        if let Some(max_idx) = partials.iter().enumerate().max_by_key(|(_, m)| m.len()).map(|(i, _)| i) {
+            partials.swap(0, max_idx);
+        }
+        let mut partials = partials.into_iter();
+        let mut merged = partials.next().unwrap_or_default();
+        let group_bytes = 64 + 24 * specs.len() as u64;
+        let mut held = self.reserve(merged.len() as u64 * group_bytes);
+        for partial in partials {
+            for (i, (key, p_states)) in partial.into_iter().enumerate() {
+                if i.is_multiple_of(4096) { self.check(); }
+                match merged.entry(key) {
+                    Entry::Vacant(v) => {
+                        v.insert(p_states);
+                        if merged.len().is_multiple_of(4096) {
+                            Self::resize(&mut held, merged.len() as u64 * group_bytes);
+                        }
+                    }
+                    Entry::Occupied(mut o) => {
+                        for (dst, (sn, sacc)) in o.get_mut().iter_mut().zip(p_states) {
+                            dst.0 += sn;
+                            dst.1 = match (dst.1, sacc) {
+                                (Some(a), Some(b)) => expr::num_add(a, b),
+                                _ => None,
+                            };
+                        }
+                    }
+                }
+            }
+        }
+        Self::resize(&mut held, merged.len() as u64 * group_bytes);
+        merged.into_iter().map(|(k, states)| {
+            let mut out = self.empty_row();
+            out[key_col] = k;
+            for (s, (n, acc)) in specs.iter().zip(states) {
+                let v: Option<TermId> = match s.kind {
+                    Kind::CountAll { .. } | Kind::Count => Some(self.intern(&Literal::from(n as i64).into())),
+                    Kind::Sum => acc.map(|a| self.intern(&a.term())),
+                    Kind::Avg => {
+                        if acc.is_none() { None }
+                        else if n == 0 { Some(self.intern(&Literal::from(0i64).into())) }
+                        else { acc.and_then(|a| expr::num_div_count(a, n as i64)).map(|q| self.intern(&q.term())) }
+                    }
+                    _ => unreachable!("exact num groups only accept COUNT/SUM/AVG"),
+                };
+                if let Some(v) = v { out[s.out] = v; }
+            }
+            out
+        }).collect()
+    }
+
+    /// Parallel single-key `COUNT`/`SUM`/`AVG` over a flat row buffer. Exact for `Num::Int` and `Num::Dec`;
+    /// bails out cleanly (`None`) if any row yields `Num::Flt` or `Num::Dbl` so serial folding preserves rounding order.
+    fn try_parallel_exact_sum_avg_flat(
+        &self,
+        flat: &[TermId],
+        w: usize,
+        key_col: usize,
+        specs: &[Spec<'_>],
+    ) -> Option<Vec<Row>> {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        // Reject non-default graphs up front so parallel workers only read the `Sync` snapshot dictionary.
+        if self.data.get().is_some() {
+            return None;
+        }
+        let n_rows = flat.len() / w;
+        let morsel_rows = COUNT_MORSEL_ROWS;
+        let n_workers = rayon::current_num_threads().max(1).min(n_rows.div_ceil(morsel_rows));
+        let next = AtomicUsize::new(0);
+        let bail = AtomicBool::new(false);
+        let snap = self.snap;
+        let interrupt = self.interrupt;
+        let budget = self.budget;
+        let nspec = specs.len();
+        let group_bytes = 64 + 24 * nspec as u64;
+
+        let partials: Vec<Option<IdMap<Vec<(u64, Option<Num>)>>>> = (0..n_workers)
+            .into_par_iter()
+            .map(|_| {
+                let mut local: IdMap<Vec<(u64, Option<Num>)>> = IdMap::default();
+                let mut nums: IdMap<Option<Num>> = IdMap::default();
+                let mut held = budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e)));
+                loop {
+                    if bail.load(Ordering::Relaxed) {
+                        return None;
+                    }
+                    let start_row = next.fetch_add(morsel_rows, Ordering::Relaxed);
+                    if start_row >= n_rows {
+                        break;
+                    }
+                    let end_row = (start_row + morsel_rows).min(n_rows);
+                    for (ri, r) in flat[start_row * w..end_row * w].chunks_exact(w).enumerate() {
+                        if ri.is_multiple_of(4096) {
+                            if let Some(intr) = interrupt { intr.check(); }
+                            if bail.load(Ordering::Relaxed) { return None; }
+                        }
+                        let k = r[key_col];
+                        let mut added = false;
+                        let states = local.entry(k).or_insert_with(|| {
+                            added = true;
+                            specs.iter().map(|s| match s.kind {
+                                Kind::Sum | Kind::Avg => (0, Some(Num::Int(0))),
+                                _ => (0, None),
+                            }).collect()
+                        });
+                        for (st, s) in states.iter_mut().zip(specs) {
+                            match s.kind {
+                                Kind::CountAll { .. } => st.0 += 1,
+                                Kind::Count => {
+                                    if r[s.col] != UNBOUND { st.0 += 1; }
+                                }
+                                Kind::Sum | Kind::Avg => {
+                                    let id = r[s.col];
+                                    if id == UNBOUND {
+                                        st.1 = None;
+                                        continue;
+                                    }
+                                    st.0 += 1;
+                                    if let Some(a) = st.1 {
+                                        let x = if let Some(&v) = nums.get(&id) {
+                                            v
+                                        } else {
+                                            if id.0 >> 60 == 0xe {
+                                                bail.store(true, Ordering::Relaxed);
+                                                return None;
+                                            }
+                                            let mut v = None;
+                                            snap.with_term(id, &mut |t| { v = expr::term_ref_num(t); })
+                                                .unwrap_or_else(|e| storage_failure(e));
+                                            if matches!(v, Some(Num::Flt(_) | Num::Dbl(_))) {
+                                                bail.store(true, Ordering::Relaxed);
+                                                return None;
+                                            }
+                                            if nums.len() < super::MEMO_CAP {
+                                                nums.insert(id, v);
+                                            }
+                                            v
+                                        };
+                                        st.1 = x.and_then(|x| expr::num_add(a, x));
+                                    }
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        if added && local.len().is_multiple_of(4096) {
+                            Self::resize(&mut held, local.len() as u64 * group_bytes);
+                        }
+                    }
+                }
+                Some(local)
+            })
+            .collect();
+
+        if bail.load(Ordering::Relaxed) || partials.iter().any(Option::is_none) {
+            return None;
+        }
+        Some(self.merge_and_materialize_exact_num_groups(
+            partials.into_iter().flatten().collect(),
+            key_col,
+            specs,
+        ))
     }
 
     /// Core ID-based hash aggregation shared by materialized-row and flat-buffer fast paths.
@@ -680,14 +879,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     let x = if let Some(&v) = nums.get(&id) {
                                         v
                                     } else {
-                                        let mut v = None;
-                                        if id.0 >> 60 == 0xe {
-                                            let borrow = self.scratch.borrow();
-                                            v = expr::term_num(&borrow.1[(id.0 & !(0xf << 60)) as usize]);
-                                        } else {
-                                            on_data!(self, |g| g.with_term(id, &mut |t| { v = expr::term_ref_num(t); }))
-                                                .unwrap_or_else(|e| storage_failure(e));
-                                        }
+                                        let v = self.decode_num_id(id);
                                         nums.insert(id, v);
                                         v
                                     };

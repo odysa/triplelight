@@ -384,15 +384,38 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     if i == best_idx {
                         continue;
                     }
-                    let mut probe = snap.probe(u.perm);
-                    let mut checked = 0usize;
-                    cands.retain(|&id| {
-                        checked += 1;
-                        if checked.is_multiple_of(4096) {
-                            self.check();
-                        }
-                        probe.count(&[u.prefix[0], u.prefix[1], id]).unwrap_or_else(|e| storage_failure(e)) > 0
-                    });
+                    if cands.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
+                        let interrupt = self.interrupt;
+                        cands = cands
+                            .par_chunks(EDGE_MORSEL_SIZE)
+                            .map_init(
+                                || snap.probe(u.perm),
+                                |probe, chunk| {
+                                    let mut kept = Vec::new();
+                                    for (j, &id) in chunk.iter().enumerate() {
+                                        if j.is_multiple_of(4096) && let Some(intr) = interrupt {
+                                            intr.check();
+                                        }
+                                        if probe.count(&[u.prefix[0], u.prefix[1], id]).unwrap_or_else(|e| storage_failure(e)) > 0 {
+                                            kept.push(id);
+                                        }
+                                    }
+                                    kept
+                                },
+                            )
+                            .flat_map_iter(|v| v)
+                            .collect();
+                    } else {
+                        let mut probe = snap.probe(u.perm);
+                        let mut checked = 0usize;
+                        cands.retain(|&id| {
+                            checked += 1;
+                            if checked.is_multiple_of(4096) {
+                                self.check();
+                            }
+                            probe.count(&[u.prefix[0], u.prefix[1], id]).unwrap_or_else(|e| storage_failure(e)) > 0
+                        });
+                    }
                     if cands.is_empty() {
                         return false;
                     }
@@ -413,22 +436,55 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 let mut keys: Vec<TermId> = map.keys().copied().collect();
                 keys.sort_unstable();
                 for u in unaries {
-                    let mut probe = snap.probe(u.perm);
-                    let mut kept = Vec::with_capacity(keys.len());
-                    for (i, &id) in keys.iter().enumerate() {
-                        if i.is_multiple_of(4096) {
-                            self.check();
+                    if keys.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
+                        let interrupt = self.interrupt;
+                        let results: Vec<(Vec<TermId>, Vec<TermId>)> = keys
+                            .par_chunks(EDGE_MORSEL_SIZE)
+                            .map_init(
+                                || snap.probe(u.perm),
+                                |probe, chunk| {
+                                    let mut kept = Vec::new();
+                                    let mut dropped = Vec::new();
+                                    for (i, &id) in chunk.iter().enumerate() {
+                                        if i.is_multiple_of(4096) && let Some(intr) = interrupt {
+                                            intr.check();
+                                        }
+                                        if probe.count(&[u.prefix[0], u.prefix[1], id]).unwrap_or_else(|e| storage_failure(e)) == 0 {
+                                            dropped.push(id);
+                                        } else {
+                                            kept.push(id);
+                                        }
+                                    }
+                                    (kept, dropped)
+                                },
+                            )
+                            .collect();
+                        let mut next_keys = Vec::with_capacity(keys.len());
+                        for (kept, dropped) in results {
+                            for id in dropped {
+                                map.remove(&id);
+                            }
+                            next_keys.extend(kept);
                         }
-                        let c = probe
-                            .count(&[u.prefix[0], u.prefix[1], id])
-                            .unwrap_or_else(|e| storage_failure(e));
-                        if c == 0 {
-                            map.remove(&id);
-                        } else {
-                            kept.push(id);
+                        keys = next_keys;
+                    } else {
+                        let mut probe = snap.probe(u.perm);
+                        let mut kept = Vec::with_capacity(keys.len());
+                        for (i, &id) in keys.iter().enumerate() {
+                            if i.is_multiple_of(4096) {
+                                self.check();
+                            }
+                            let c = probe
+                                .count(&[u.prefix[0], u.prefix[1], id])
+                                .unwrap_or_else(|e| storage_failure(e));
+                            if c == 0 {
+                                map.remove(&id);
+                            } else {
+                                kept.push(id);
+                            }
                         }
+                        keys = kept;
                     }
-                    keys = kept;
                     if map.is_empty() {
                         return false;
                     }
@@ -456,6 +512,37 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     Some(p_map) => {
                         if p_map.is_empty() {
                             return false;
+                        }
+                        if p_map.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
+                            let mut entries: Vec<(TermId, u64)> = p_map.drain().collect();
+                            entries.sort_unstable_by_key(|&(id, _)| id);
+                            let interrupt = self.interrupt;
+                            let kept: Vec<(TermId, u64)> = entries
+                                .par_chunks(EDGE_MORSEL_SIZE)
+                                .map_init(
+                                    || snap.probe(parent_perm),
+                                    |probe, chunk| {
+                                        let mut local = Vec::with_capacity(chunk.len());
+                                        for (i, &(p_id, mult)) in chunk.iter().enumerate() {
+                                            if i.is_multiple_of(4096) && let Some(intr) = interrupt {
+                                                intr.check();
+                                            }
+                                            let deg = probe
+                                                .count(&[edge.pred, p_id])
+                                                .unwrap_or_else(|e| storage_failure(e));
+                                            if deg > 0 {
+                                                local.push((p_id, mult * deg));
+                                            }
+                                        }
+                                        local
+                                    },
+                                )
+                                .flat_map_iter(|v| v)
+                                .collect();
+                            for (p_id, mult) in kept {
+                                p_map.insert(p_id, mult);
+                            }
+                            return !p_map.is_empty();
                         }
                         let mut p_ids: Vec<TermId> = p_map.keys().copied().collect();
                         p_ids.sort_unstable();
@@ -618,15 +705,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let kept: Vec<(TermId, u64)> = entries
                 .par_chunks(EDGE_MORSEL_SIZE)
                 .map_init(
-                    || snap.probe(gc_perm),
-                    |gc_probe, chunk| {
+                    || (snap.probe(mid_perm), snap.probe(gc_perm)),
+                    |(mid_probe, gc_probe), chunk| {
                         let mut local = Vec::new();
                         for (i, &(p_id, p_mult)) in chunk.iter().enumerate() {
                             if i.is_multiple_of(4096) && let Some(intr) = interrupt {
                                 intr.check();
                             }
                             let mut sum = 0u64;
-                            Self::for_each_col(snap, mid_perm, &[pm_edge.pred, p_id], 2, |mid_id| {
+                            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[pm_edge.pred, p_id], |mid_id| {
                                 Self::for_each_col_with_probe(
                                     snap,
                                     gc_perm,
@@ -656,6 +743,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return out;
         }
 
+        let mut mid_probe = snap.probe(mid_perm);
         let mut gc_probe = snap.probe(gc_perm);
         let mut out: IdMap<u64> = IdMap::default();
         let mut held = self.reserve(0);
@@ -664,7 +752,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 self.check();
             }
             let mut sum = 0u64;
-            Self::for_each_col(snap, mid_perm, &[pm_edge.pred, p_id], 2, |mid_id| {
+            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[pm_edge.pred, p_id], |mid_id| {
                 Self::for_each_col_with_probe(
                     snap,
                     gc_perm,
@@ -704,25 +792,29 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         entries.sort_unstable_by_key(|&(id, _)| id);
 
         if entries.len() >= PARALLEL_PASSTHROUGH_THRESHOLD && rayon::current_num_threads() >= 2 {
+            use std::sync::atomic::{AtomicUsize, Ordering};
             let interrupt = self.interrupt;
             let budget = self.budget;
-            let chunk_size = (entries.len() / (rayon::current_num_threads() * 4)).max(EDGE_MORSEL_SIZE);
-            let partials: Vec<IdMap<u64>> = entries
-                .par_chunks(chunk_size)
-                .fold(
-                    || {
-                        (
-                            IdMap::<u64>::default(),
-                            budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e))),
-                        )
-                    },
-                    |(mut local, mut held), chunk| {
-                        let mut parent_probe = snap.probe(parent_perm);
-                        for (i, &(gc_id, gc_mult)) in chunk.iter().enumerate() {
+            let n_workers = rayon::current_num_threads().max(1).min(entries.len().div_ceil(EDGE_MORSEL_SIZE));
+            let next = AtomicUsize::new(0);
+            let partials: Vec<IdMap<u64>> = (0..n_workers)
+                .into_par_iter()
+                .map(|_| {
+                    let mut local = IdMap::<u64>::default();
+                    let mut held = budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e)));
+                    let mut mid_probe = snap.probe(mid_perm);
+                    let mut parent_probe = snap.probe(parent_perm);
+                    loop {
+                        let start = next.fetch_add(EDGE_MORSEL_SIZE, Ordering::Relaxed);
+                        if start >= entries.len() {
+                            break;
+                        }
+                        let end = (start + EDGE_MORSEL_SIZE).min(entries.len());
+                        for (i, &(gc_id, gc_mult)) in entries[start..end].iter().enumerate() {
                             if i.is_multiple_of(4096) && let Some(intr) = interrupt {
                                 intr.check();
                             }
-                            Self::for_each_col(snap, mid_perm, &[mg_edge.pred, gc_id], 2, |mid_id| {
+                            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[mg_edge.pred, gc_id], |mid_id| {
                                 Self::for_each_col_with_probe(
                                     snap,
                                     parent_perm,
@@ -741,14 +833,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                 );
                             });
                         }
-                        (local, held)
-                    },
-                )
-                .map(|(local, _)| local)
+                    }
+                    local
+                })
                 .collect();
             return self.merge_id_maps(partials);
         }
 
+        let mut mid_probe = snap.probe(mid_perm);
         let mut parent_probe = snap.probe(parent_perm);
         let mut out: IdMap<u64> = IdMap::default();
         let mut held = self.reserve(0);
@@ -756,7 +848,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if i.is_multiple_of(4096) {
                 self.check();
             }
-            Self::for_each_col(snap, mid_perm, &[mg_edge.pred, gc_id], 2, |mid_id| {
+            Self::for_each_col_with_probe(snap, mid_perm, mid_probe.as_mut(), &[mg_edge.pred, gc_id], |mid_id| {
                 Self::for_each_col_with_probe(
                     snap,
                     parent_perm,
@@ -865,23 +957,28 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         entries.sort_unstable_by_key(|&(id, _)| id);
 
         if entries.len() >= PARALLEL_EDGE_THRESHOLD && rayon::current_num_threads() >= 2 {
+            use std::sync::atomic::{AtomicUsize, Ordering};
             let interrupt = self.interrupt;
             let budget = self.budget;
-            let partials: Vec<IdMap<u64>> = entries
-                .par_chunks(EDGE_MORSEL_SIZE)
-                .fold(
-                    || {
-                        (
-                            IdMap::<u64>::default(),
-                            budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e))),
-                        )
-                    },
-                    |(mut local, mut held), chunk| {
-                        for (i, &(c_id, c_mult)) in chunk.iter().enumerate() {
+            let n_workers = rayon::current_num_threads().max(1).min(entries.len().div_ceil(EDGE_MORSEL_SIZE));
+            let next = AtomicUsize::new(0);
+            let partials: Vec<IdMap<u64>> = (0..n_workers)
+                .into_par_iter()
+                .map(|_| {
+                    let mut local = IdMap::<u64>::default();
+                    let mut held = budget.map(|b| b.try_charge(0).unwrap_or_else(|e| crate::limits::over_budget(e)));
+                    let mut probe = snap.probe(child_perm);
+                    loop {
+                        let start = next.fetch_add(EDGE_MORSEL_SIZE, Ordering::Relaxed);
+                        if start >= entries.len() {
+                            break;
+                        }
+                        let end = (start + EDGE_MORSEL_SIZE).min(entries.len());
+                        for (i, &(c_id, c_mult)) in entries[start..end].iter().enumerate() {
                             if i.is_multiple_of(4096) && let Some(intr) = interrupt {
                                 intr.check();
                             }
-                            Self::for_each_col(snap, child_perm, &[pred, c_id], 2, |p_id| {
+                            Self::for_each_col_with_probe(snap, child_perm, probe.as_mut(), &[pred, c_id], |p_id| {
                                 if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
                                     let entry = local.entry(p_id);
                                     let was_vacant = matches!(entry, Entry::Vacant(_));
@@ -892,21 +989,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                 }
                             });
                         }
-                        (local, held)
-                    },
-                )
-                .map(|(local, _)| local)
+                    }
+                    local
+                })
                 .collect();
             return self.merge_id_maps(partials);
         }
 
+        let mut probe = snap.probe(child_perm);
         let mut out: IdMap<u64> = IdMap::default();
         let mut held = self.reserve(0);
         for (i, (c_id, c_mult)) in entries.into_iter().enumerate() {
             if i.is_multiple_of(4096) {
                 self.check();
             }
-            Self::for_each_col(snap, child_perm, &[pred, c_id], 2, |p_id| {
+            Self::for_each_col_with_probe(snap, child_perm, probe.as_mut(), &[pred, c_id], |p_id| {
                 if parent_filter.is_none_or(|pf| pf.contains_key(&p_id)) {
                     let entry = out.entry(p_id);
                     let was_vacant = matches!(entry, Entry::Vacant(_));
