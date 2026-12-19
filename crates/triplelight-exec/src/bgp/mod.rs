@@ -1,6 +1,7 @@
 //! Basic-graph-pattern evaluation over flat row buffers (`w` IDs per row, no per-row allocation), parallelized
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 mod flat;
+mod triangle;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
 use super::{storage_failure, UNBOUND};
 use super::plan_trace::Trace;
@@ -793,6 +794,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if counts.contains(&0) { return Vec::new() }
         let (order, plans) = lf_plan(pats, &counts, given);
         if order.is_empty() { return row.to_vec() }
+        if let Some((out, _)) = self.triangle(&order, &plans, &counts, Some(row)) {
+            return out;
+        }
         let (first, rest) = self.lf_first_candidates(&plans, order[0], row, &counts, true);
         if first.is_empty() { return Vec::new() }
         let run = |vals: &[TermId], r: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + '_>]| {
@@ -902,6 +906,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         if pats.iter().all(|p| vars_of(p).is_empty()) { return 1; }
         let (order, plans) = lf_plan(pats, &counts, given);
+        if let Some((_, n)) = self.triangle(&order, &plans, &counts, None) {
+            return n;
+        }
         let mut row = vec![UNBOUND; self.w];
         if order.len() == 1 {
             let mut probes = self.make_probes(&plans);
@@ -1264,9 +1271,13 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             return;
         }
         let mut x = TermId(1);
+        let mut visits = 0usize;
         'outer: loop {
             let (mut agreed, mut i) = (0, 0);
             while agreed < its.len() {
+                // One skewed prefix can drive many seeks before the next outer interrupt check.
+                visits += 1;
+                if visits.is_multiple_of(LF_CHECK_ROWS) { self.check(); }
                 let it = &its[i];
                 let Some(y) = probes[it.pat].seek(&it.prefix[..it.k], x).unwrap_or_else(|e| storage_failure(e)) else { break 'outer };
                 if y == x { agreed += 1; }
