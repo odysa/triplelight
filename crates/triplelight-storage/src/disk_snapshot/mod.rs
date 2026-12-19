@@ -1,6 +1,7 @@
 //! Read-only disk-backed snapshot with an in-memory dictionary and bounded index caches.
 //! Snapshot files must remain immutable while open.
 mod columns;
+mod membership;
 mod text_index;
 
 use super::disk_index::{DiskIndex, write_index};
@@ -586,7 +587,7 @@ impl DiskSnapshot {
     pub fn verify_permutations(&self) -> io::Result<()> {
         use rayon::prelude::*;
         const CHUNK_BLOCKS: usize = 64;
-        let base = self.index(Perm::Spo);
+        let base = membership::Membership::new(self.index(Perm::Spo))?;
         let tasks: Vec<(Perm, usize, usize)> = Perm::ALL
             .into_iter()
             .filter(|&perm| perm != Perm::Spo)
@@ -752,7 +753,7 @@ impl Snapshot for DiskSnapshot {
     fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> {
         let index = self.index(Perm::Spo);
         let len = index.len();
-        let blocks = len.div_ceil(STATS_INDEX_BLOCK_ROWS);
+        let blocks = len.div_ceil(crate::disk_index::BLOCK_ROWS);
         let target_shards = (blocks / STATS_BLOCKS_PER_SHARD).clamp(1, STATS_MAX_SHARDS) as usize;
         if target_shards == 1 {
             return vec![Box::new(move || self.scan_for_stats())];
@@ -875,7 +876,6 @@ fn scan_positions(index: &DiskIndex, range: std::ops::Range<u64>) -> Box<dyn Ite
     }))
 }
 
-const STATS_INDEX_BLOCK_ROWS: u64 = 256;
 const STATS_BLOCKS_PER_SHARD: u64 = 64;
 const STATS_MAX_SHARDS: u64 = 32;
 
