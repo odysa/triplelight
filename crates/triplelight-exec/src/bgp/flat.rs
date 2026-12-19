@@ -34,6 +34,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let table_ranges = table_ranges.unwrap_or_else(|| self.table_intervals(&star.columns, filters));
         let mut numeric_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
         let mut out = Vec::new();
+        let mut flat = Vec::new();
         let started = trace.as_ref().map(|_| Instant::now());
         let mut scanned = 0u64;
         let mut emitted = 0u64;
@@ -47,7 +48,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     (out.len().saturating_add(batch.len().saturating_mul(width)) as u64)
                         .saturating_mul(8),
                 );
-                let mut flat = Vec::with_capacity(batch.len().saturating_mul(width));
+                flat.clear();
+                flat.reserve(batch.len().saturating_mul(width));
                 for row in 0..batch.len() {
                     let base = flat.len();
                     flat.resize(base + width, UNBOUND);
@@ -67,7 +69,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     &mut vec![false; filters.len()],
                     &mut numeric_memo,
                 );
-                out.extend(flat);
+                out.extend_from_slice(&flat);
             }
             let counters = scan.counters();
             scanned += counters.subjects_scanned;

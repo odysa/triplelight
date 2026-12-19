@@ -146,6 +146,8 @@ impl Overlay {
     pub(crate) fn base(&self) -> &dyn Snapshot { &*self.base }
     /// The base's triples in SPO order, ignoring the delta: statistics describe the base, and `base_id` says which base.
     pub fn scan_base_for_stats(&self) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + '_> { self.base.scan_for_stats() }
+    /// Subject-aligned SPO shards of the base alone, ignoring the delta (see `Snapshot::scan_for_stats_shards`).
+    pub fn scan_base_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> { self.base.scan_for_stats_shards() }
     /// The number of triples in the base alone.
     pub fn base_triples(&self) -> Result<u64, StorageError> { self.base.count(Perm::Spo, &[]) }
     /// Identity of the base (stable across overlays sharing it).
@@ -242,6 +244,11 @@ impl Snapshot for Overlay {
         if self.delta.is_empty() { return self.base.scan_for_stats(); }
         let (adds, dels) = (range(&self.delta.adds[slot(Perm::Spo)], &[]), range(&self.delta.dels[slot(Perm::Spo)], &[]));
         Box::new(MergeScan { base: self.base.scan_for_stats(), cur: None, at: 0, adds, ai: 0, dels, done: false })
+    }
+
+    fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> {
+        if self.delta.is_empty() { return self.base.scan_for_stats_shards(); }
+        vec![Box::new(move || self.scan_for_stats())]
     }
 
     fn scan_from<'a>(&'a self, perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {

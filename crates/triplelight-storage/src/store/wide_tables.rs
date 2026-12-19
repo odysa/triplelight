@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 use triplelight_core::model::{Perm, TermId};
 use triplelight_core::wide::{ColumnMeta, ScanCounters, TableBatch, TableCatalog, TableId, TableMeta, TableScan, TABLE_BATCH_ROWS};
 
-use super::packed_ids::{take, take_u64, PackedIds, BLOCK};
+use super::packed_ids::{take, take_u64, PackedIds, RangeFit, BLOCK};
 
 use crate::{Snapshot, StorageError};
 use sha2::{Digest, Sha256};
@@ -351,9 +351,31 @@ impl TableCatalog for WideTables {
     fn scan<'a>(&'a self, table: TableId, predicates: &[TermId], ranges: &[Option<(TermId, TermId)>]) -> Box<dyn TableScan + 'a> {
         let t = &self.tables[table as usize];
         let columns = predicates.iter().map(|&p| t.column(p).expect("scan of a predicate that is not a column")).collect();
-        let ranges = (0..predicates.len()).map(|i| ranges.get(i).copied().flatten()).collect();
-        Box::new(Scan { table: t, columns, ranges, next: 0, counters: ScanCounters::default(), picked: vec![Vec::new(); predicates.len()], pending: None, scratch: Vec::with_capacity(BLOCK), carry: None })
+        let ranges: Vec<Option<(TermId, TermId)>> = (0..predicates.len()).map(|i| ranges.get(i).copied().flatten()).collect();
+        let has_ranges = ranges.iter().any(Option::is_some);
+        let k = predicates.len();
+        Box::new(Scan {
+            table: t,
+            columns,
+            ranges,
+            next: 0,
+            counters: ScanCounters::default(),
+            picked: vec![Vec::new(); k],
+            pending: None,
+            scratch: Vec::with_capacity(BLOCK),
+            sel: Vec::new(),
+            ranged_bufs: if has_ranges { vec![Vec::new(); k] } else { Vec::new() },
+            ranged_cached: if has_ranges { vec![false; k] } else { Vec::new() },
+            carry: None,
+        })
     }
+}
+
+enum DenseCarry {
+    /// Block `blk`, remaining contiguous rows `pos..end` (no selection vector needed).
+    All { blk: usize, pos: usize, end: usize },
+    /// Block `blk`, remaining selected rows are `self.sel[pos..]`.
+    Selected { blk: usize, pos: usize },
 }
 
 struct Scan<'a> {
@@ -370,8 +392,14 @@ struct Scan<'a> {
     pending: Option<(usize, Vec<usize>)>,
     /// A decoded block, reused across batches.
     scratch: Vec<u64>,
-    /// Dense scans: a filtered block whose rows did not all fit the last batch (block, remaining positions).
-    carry: Option<(usize, Vec<u32>)>,
+    /// Selection vector reused across dense blocks.
+    sel: Vec<u32>,
+    /// Cached decoded buffers for `Partial` ranged columns of the active dense block (empty when unranged).
+    ranged_bufs: Vec<Vec<u64>>,
+    /// Whether `ranged_bufs[c]` holds the active dense block's decoded values.
+    ranged_cached: Vec<bool>,
+    /// Dense scans: a filtered or full block whose rows did not all fit the last batch.
+    carry: Option<DenseCarry>,
 }
 
 impl Scan<'_> {
@@ -469,37 +497,81 @@ impl Scan<'_> {
         // Fill the batch from successive blocks: a selective range keeps a few rows per block, and many tiny batches
         // cost more downstream than the scan itself. A block that does not fit is carried to the next call.
         while out.len() < TABLE_BATCH_ROWS {
-            let (blk, sel) = match self.carry.take() {
+            let state = match self.carry.take() {
                 Some(c) => c,
                 None => {
                     if self.next >= n { break }
                     let (lo, hi) = (self.next, (self.next + TABLE_BATCH_ROWS).min(n));
+                    let len = hi - lo;
                     self.next = hi;
-                    self.counters.subjects_scanned += (hi - lo) as u64;
-                    self.counters.values_read += (hi - lo) as u64 * k as u64;
-                    self.counters.bytes_read += (hi - lo) as u64 * (8 + 16 * k as u64);
-                    let mut sel: Vec<u32> = (0..(hi - lo) as u32).collect();
+                    self.counters.subjects_scanned += len as u64;
+                    self.counters.values_read += len as u64 * k as u64;
+                    self.counters.bytes_read += len as u64 * (8 + 16 * k as u64);
                     // scan blocks start at multiples of TABLE_BATCH_ROWS, which is the packing block
                     let blk = lo / BLOCK;
+                    if !self.ranged_cached.is_empty() { self.ranged_cached.fill(false); }
+                    let mut filtered = false;
+                    let mut empty = false;
                     for (c, col) in self.columns.iter().enumerate() {
                         let Some((a, b)) = self.ranges[c] else { continue };
-                        col.values.select_in_range(blk, a.0, b.0, &mut self.scratch, &mut sel);
-                        if sel.is_empty() { break }
+                        match col.values.block_range_fit(blk, a.0, b.0) {
+                            RangeFit::All => {}
+                            RangeFit::None => { empty = true; break }
+                            RangeFit::Partial => {
+                                if !filtered {
+                                    self.sel.clear();
+                                    self.sel.extend(0..len as u32);
+                                    filtered = true;
+                                }
+                                col.values.decode_block(blk, &mut self.ranged_bufs[c]);
+                                self.ranged_cached[c] = true;
+                                let vals = &self.ranged_bufs[c];
+                                self.sel.retain(|&r| { let v = vals[r as usize]; v >= a.0 && v < b.0 });
+                                if self.sel.is_empty() { empty = true; break }
+                            }
+                        }
                     }
-                    if sel.is_empty() { continue }
-                    (blk, sel)
+                    if empty { continue }
+                    if filtered {
+                        DenseCarry::Selected { blk, pos: 0 }
+                    } else {
+                        DenseCarry::All { blk, pos: 0, end: len }
+                    }
                 }
             };
-            let take = sel.len().min(TABLE_BATCH_ROWS - out.len());
-            // gather from decoded blocks: one sequential decode per column beats a random `get` per row
-            let scratch = &mut self.scratch;
-            let mut gather = |p: &PackedIds, into: &mut Vec<TermId>| {
-                p.decode_block(blk, scratch);
-                into.extend(sel[..take].iter().map(|&r| TermId(scratch[r as usize])));
-            };
-            gather(&self.table.subjects, &mut out.subjects);
-            for (col, into) in self.columns.iter().zip(out.values.iter_mut()) { gather(&col.values, into) }
-            if take < sel.len() { self.carry = Some((blk, sel[take..].to_vec())) }
+            match state {
+                DenseCarry::All { blk, pos, end } => {
+                    let take = (end - pos).min(TABLE_BATCH_ROWS - out.len());
+                    let range = pos..pos + take;
+                    self.table.subjects.decode_block(blk, &mut self.scratch);
+                    out.subjects.extend(self.scratch[range.clone()].iter().map(|&v| TermId(v)));
+                    for (col, into) in self.columns.iter().zip(out.values.iter_mut()) {
+                        col.values.decode_block(blk, &mut self.scratch);
+                        into.extend(self.scratch[range.clone()].iter().map(|&v| TermId(v)));
+                    }
+                    if pos + take < end {
+                        self.carry = Some(DenseCarry::All { blk, pos: pos + take, end });
+                    }
+                }
+                DenseCarry::Selected { blk, pos } => {
+                    let take = (self.sel.len() - pos).min(TABLE_BATCH_ROWS - out.len());
+                    let slice = &self.sel[pos..pos + take];
+                    self.table.subjects.decode_block(blk, &mut self.scratch);
+                    out.subjects.extend(slice.iter().map(|&r| TermId(self.scratch[r as usize])));
+                    for (c, (col, into)) in self.columns.iter().zip(out.values.iter_mut()).enumerate() {
+                        let src = if self.ranged_cached.get(c) == Some(&true) {
+                            &self.ranged_bufs[c]
+                        } else {
+                            col.values.decode_block(blk, &mut self.scratch);
+                            &self.scratch
+                        };
+                        into.extend(slice.iter().map(|&r| TermId(src[r as usize])));
+                    }
+                    if pos + take < self.sel.len() {
+                        self.carry = Some(DenseCarry::Selected { blk, pos: pos + take });
+                    }
+                }
+            }
         }
         if out.is_empty() { return None }
         self.counters.rows_emitted += out.len() as u64;
@@ -807,6 +879,160 @@ mod tests {
         let sizes: Vec<usize> = std::iter::from_fn(|| scan.next_batch()).map(|b| b.unwrap().len()).collect();
         let total: usize = sizes.iter().sum();
         assert!(total > 0 && sizes.len() == total.div_ceil(TABLE_BATCH_ROWS), "{sizes:?}");
+    }
+
+    #[test]
+    fn dense_scan_handles_all_none_partial_and_carry_splits() {
+        // Build a dense table across 3 blocks (2500 subjects) with a column whose block values
+        // are engineered to hit RangeFit::All (blk 0), RangeFit::None (blk 1), and RangeFit::Partial (blk 2),
+        // plus carry splits across batches.
+        let p_a = TermId(10);
+        let p_b = TermId(20);
+        let n = 2500usize;
+        let subjects: Vec<u64> = (1000..1000 + n as u64).collect();
+        let a_vals: Vec<u64> = (0..n).map(|i| match i / BLOCK {
+            0 => 500 + (i % 5) as u64,          // [500..=504]
+            1 => 2000 + (i % 5) as u64,         // [2000..=2004]
+            _ => 500 + (i % 1000) as u64,       // [500..=951]
+        }).collect();
+        let b_vals: Vec<u64> = (0..n).map(|i| 10_000 + (i % 7) as u64).collect();
+        let table = Table {
+            meta: TableMeta {
+                subjects: n as u64,
+                subject_bytes: 0,
+                columns: vec![
+                    ColumnMeta { predicate: p_a, non_null: n as u64, values: n as u64, bytes: 0 },
+                    ColumnMeta { predicate: p_b, non_null: n as u64, values: n as u64, bytes: 0 },
+                ],
+            },
+            subjects: PackedIds::from_slice(&subjects),
+            columns: vec![
+                Column { predicate: p_a, offsets: None, values: PackedIds::from_slice(&a_vals) },
+                Column { predicate: p_b, offsets: None, values: PackedIds::from_slice(&b_vals) },
+            ],
+            first: 1000,
+            bits: None,
+        };
+        // Sanity check block fits for range [400, 700).
+        let (r_lo, r_hi) = (400u64, 700u64);
+        assert_eq!(table.columns[0].values.block_range_fit(0, r_lo, r_hi), RangeFit::All);
+        assert_eq!(table.columns[0].values.block_range_fit(1, r_lo, r_hi), RangeFit::None);
+        assert_eq!(table.columns[0].values.block_range_fit(2, r_lo, r_hi), RangeFit::Partial);
+
+        let wide = WideTables {
+            tables: vec![table],
+            by_predicate: HashMap::from([(p_a, vec![0]), (p_b, vec![0])]),
+            triples: (n * 2) as u64,
+            covered: Default::default(),
+        };
+
+        let run_case = |ranges: &[Option<(TermId, TermId)>], want_sizes: Option<Vec<usize>>| {
+            let mut scan = wide.scan(0, &[p_a, p_b], ranges);
+            let mut got = Vec::new();
+            let mut sizes = Vec::new();
+            while let Some(b) = scan.next_batch() {
+                let b = b.unwrap();
+                sizes.push(b.len());
+                for r in 0..b.len() {
+                    got.push((b.subjects[r].0, b.values[0][r].0, b.values[1][r].0));
+                }
+            }
+            let want: Vec<(u64, u64, u64)> = (0..n)
+                .map(|i| (subjects[i], a_vals[i], b_vals[i]))
+                .filter(|&(_, a, b)| {
+                    ranges.first().copied().flatten().is_none_or(|(lo, hi)| a >= lo.0 && a < hi.0)
+                        && ranges.get(1).copied().flatten().is_none_or(|(lo, hi)| b >= lo.0 && b < hi.0)
+                })
+                .collect();
+            assert_eq!(got, want);
+            assert_eq!(scan.counters().rows_emitted, want.len() as u64);
+            assert_eq!(scan.counters().subjects_scanned, n as u64);
+            if let Some(ws) = want_sizes {
+                assert_eq!(sizes, ws);
+            }
+        };
+
+        // Mix of All (blk 0 = 1024), None (blk 1 = 0), Partial (blk 2 = 152, i.e. 548..700) -> batches [1024, 152].
+        run_case(&[Some((TermId(r_lo), TermId(r_hi))), None], Some(vec![1024, 152]));
+        // Second ranged column also Partial (10_000..10_004 keeps 4/7 of rows) -> exercises carry on Selected
+        // when blk 0 (All on p_a) + Partial on p_b + blk 2 (Partial on both) span batches.
+        run_case(&[Some((TermId(r_lo), TermId(r_hi))), Some((TermId(10_000), TermId(10_004)))], None);
+        // Empty range (lo >= hi) -> None on every block.
+        run_case(&[Some((TermId(600), TermId(600))), None], Some(vec![]));
+        // All blocks match on both ranged columns -> RangeFit::All carry path.
+        run_case(&[Some((TermId(0), TermId(3000))), Some((TermId(0), TermId(20_000)))], Some(vec![1024, 1024, 452]));
+        // Repeated ranged column with distinct intervals on the same block.
+        let mut scan = wide.scan(0, &[p_a, p_a], &[Some((TermId(r_lo), TermId(r_hi))), Some((TermId(502), TermId(900)))]);
+        let mut got = Vec::new();
+        while let Some(b) = scan.next_batch() {
+            let b = b.unwrap();
+            for r in 0..b.len() { got.push((b.subjects[r].0, b.values[0][r].0, b.values[1][r].0)); }
+        }
+        let want: Vec<(u64, u64, u64)> = (0..n)
+            .map(|i| (subjects[i], a_vals[i], a_vals[i]))
+            .filter(|&(_, a, _)| a >= 502 && a < r_hi)
+            .collect();
+        assert_eq!(got, want);
+        // Force a carry split on Selected across batch boundary: blk 0 (All on p_a, 1024 rows) + blk 2 (Partial, 452 rows),
+        // with p_a filtered to [500, 1000) and p_b to [10_000, 10_006).
+        // Also test a split inside blk 2 when blk 0 only contributes ~500 rows.
+        let table_split = Table {
+            meta: TableMeta {
+                subjects: n as u64,
+                subject_bytes: 0,
+                columns: vec![
+                    ColumnMeta { predicate: p_a, non_null: n as u64, values: n as u64, bytes: 0 },
+                    ColumnMeta { predicate: p_b, non_null: n as u64, values: n as u64, bytes: 0 },
+                ],
+            },
+            subjects: PackedIds::from_slice(&subjects),
+            columns: vec![
+                Column { predicate: p_a, offsets: None, values: PackedIds::from_slice(&(0..n).map(|i| i as u64).collect::<Vec<_>>()) },
+                Column { predicate: p_b, offsets: None, values: PackedIds::from_slice(&(0..n).map(|i| (i * 3) as u64).collect::<Vec<_>>()) },
+            ],
+            first: 1000,
+            bits: None,
+        };
+        let wide_split = WideTables {
+            tables: vec![table_split],
+            by_predicate: HashMap::from([(p_a, vec![0]), (p_b, vec![0])]),
+            triples: (n * 2) as u64,
+            covered: Default::default(),
+        };
+        // blk 0: a in [0..1024), blk 1: [1024..2048), blk 2: [2048..2500).
+        // Filter a in [500, 2400): blk 0 is Partial (524 rows), blk 1 is All (1024 rows -> splits 500 + 524), blk 2 is Partial (352 rows).
+        // Tests Partial->All(carry)->Partial!
+        let mut scan = wide_split.scan(0, &[p_a, p_b], &[Some((TermId(500), TermId(2400))), None]);
+        let mut got = Vec::new();
+        let mut sizes = Vec::new();
+        while let Some(b) = scan.next_batch() {
+            let b = b.unwrap();
+            sizes.push(b.len());
+            for r in 0..b.len() { got.push((b.subjects[r].0, b.values[0][r].0, b.values[1][r].0)); }
+        }
+        let want: Vec<(u64, u64, u64)> = (500..2400).map(|i| (subjects[i], i as u64, (i * 3) as u64)).collect();
+        assert_eq!(got, want);
+        assert_eq!(sizes, vec![1024, 876]);
+        // Filter a in [500, 2400) AND b in [1500, 7200) (both Partial on blk 0 & blk 2; blk 1 is All on both).
+        let mut scan = wide_split.scan(0, &[p_a, p_b], &[Some((TermId(500), TermId(2400))), Some((TermId(1500), TermId(7200)))]);
+        let mut got2 = Vec::new();
+        while let Some(b) = scan.next_batch() {
+            let b = b.unwrap();
+            for r in 0..b.len() { got2.push((b.subjects[r].0, b.values[0][r].0, b.values[1][r].0)); }
+        }
+        assert_eq!(got2, want);
+        // Filter so blk 0 is Partial (~600 rows) and blk 1 is Partial (~600 rows -> carries inside Selected!).
+        let mut scan = wide_split.scan(0, &[p_a, p_b], &[Some((TermId(424), TermId(1624))), None]);
+        let mut got3 = Vec::new();
+        let mut sizes3 = Vec::new();
+        while let Some(b) = scan.next_batch() {
+            let b = b.unwrap();
+            sizes3.push(b.len());
+            for r in 0..b.len() { got3.push((b.subjects[r].0, b.values[0][r].0, b.values[1][r].0)); }
+        }
+        let want3: Vec<(u64, u64, u64)> = (424..1624).map(|i| (subjects[i], i as u64, (i * 3) as u64)).collect();
+        assert_eq!(got3, want3);
+        assert_eq!(sizes3, vec![1024, 176]);
     }
 
     #[test]

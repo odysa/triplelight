@@ -813,15 +813,16 @@ impl LazyIndex {
             }
             requests.push((block, position, id));
         }
-        requests.sort_unstable_by_key(|r| r.0);
+        requests.sort_unstable_by_key(|&(block, _, id)| (block, id.0));
         let mut start = 0;
         while start < requests.len() {
             let block_id = requests[start].0;
             let end = start + requests[start..].partition_point(|r| r.0 == block_id);
             let block = self.block(block_id)?;
             let block_ids = block.ids();
+            let mut at = 0usize;
             for &(_, position, id) in &requests[start..end] {
-                let at = block_ids.partition_point(|candidate| candidate.0 < id.0);
+                at += gallop(&block_ids[at..], |candidate| candidate.0 < id.0);
                 if block_ids.get(at) != Some(&id) {
                     return Err(bad("unknown term ID"));
                 }
@@ -1817,6 +1818,51 @@ mod format_tests {
             sizes.push(std::fs::metadata(&path).unwrap().len());
         }
         assert!(sizes[1] < sizes[0] && sizes[2] < sizes[1], "each format is smaller than the last: {sizes:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn with_ids_unsorted_handles_duplicates_out_of_order_and_missing() {
+        // Odd IDs across 3 blocks (> 512 entries) so even IDs test in-block and inter-block gaps.
+        let rows: Vec<(TermId, Term)> = (0..600u64)
+            .map(|i| (TermId((1 << 60) | (i * 2 + 1)), NamedNode::new(format!("http://example.org/u/{i:05}")).unwrap().into()))
+            .collect();
+        let expected: std::collections::HashMap<TermId, Term> = rows.iter().cloned().collect();
+        let dir = std::env::temp_dir().join(format!("rdf-dict-unsorted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("dict");
+        write_index(&path, Order::Unified, rows.iter().cloned().map(Ok)).unwrap();
+        let index = LazyIndex::open(&path, Order::Unified).unwrap();
+        assert!(index.entries.len() >= 3, "expected multiple blocks");
+
+        let pick = |i: u64| TermId((1 << 60) | (i * 2 + 1));
+        let query = vec![
+            pick(599), pick(0), pick(300), pick(599), pick(12), pick(255), pick(256),
+            pick(0), pick(511), pick(512), pick(256), pick(12), pick(400), pick(1),
+        ];
+        let mut seen = vec![None; query.len()];
+        index.with_ids(&query, &mut |pos, t| {
+            assert!(seen[pos].is_none(), "duplicate callback for position {pos}");
+            seen[pos] = Some(t.into_owned());
+        }).unwrap();
+        for (pos, id) in query.iter().enumerate() {
+            assert_eq!(seen[pos].as_ref(), expected.get(id), "mismatch at pos {pos}");
+        }
+
+        // Missing IDs: in-block gap, between-block gap, below min, above max.
+        for missing in [
+            TermId((1 << 60) | 2),
+            TermId((1 << 60) | 512),
+            TermId(1 << 60),
+            TermId((1 << 60) | 9999),
+        ] {
+            let mut bad_query = vec![pick(300), pick(0), missing];
+            assert!(index.with_ids(&bad_query, &mut |_, _| {}).is_err(), "expected error for {missing:?}");
+            bad_query.reverse();
+            assert!(index.with_ids(&bad_query, &mut |_, _| {}).is_err(), "expected error for reversed {missing:?}");
+        }
+
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -2,7 +2,7 @@
 //! multiplicity independence, bounded object frequencies and chain NDVs are estimates.
 use super::plan::{Slot, TriplePattern};
 use crate::model::{Perm, TermId, TripleBatch, id_tag};
-use crate::storage::{Snapshot, StorageError};
+use crate::storage::{Snapshot, StatsShard, StorageError};
 
 /// A fresh SPO scan of the triples statistics are built from.
 pub type StatsScan<'a> = Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>;
@@ -70,6 +70,11 @@ impl Distinct {
         let rank = ((x >> 7).leading_zeros() - 7 + 1).min(58) as u8;
         self.registers[i] = self.registers[i].max(rank);
     }
+    fn merge(&mut self, other: &Self) {
+        for (a, &b) in self.registers.iter_mut().zip(&other.registers) {
+            *a = (*a).max(b);
+        }
+    }
     fn count(&self) -> f64 {
         let m = 128.0;
         let z: f64 = self
@@ -107,6 +112,30 @@ impl Frequencies {
             });
         }
     }
+    fn merge(&mut self, other: &Self) {
+        self.rounds += other.rounds;
+        for (&id, &c) in &other.counts {
+            *self.counts.entry(id).or_default() += c;
+        }
+        // Maintain `sum(counts) + (HISTOGRAM_SIZE + 1) * rounds == triples` identically:
+        // decrement the `HISTOGRAM_SIZE + 1` smallest entries (tie-break by TermId) by their minimum `d`.
+        while self.counts.len() > HISTOGRAM_SIZE {
+            let mut entries: Vec<(u64, TermId)> =
+                self.counts.iter().map(|(&id, &c)| (c, id)).collect();
+            entries.sort_unstable();
+            let take = &entries[..HISTOGRAM_SIZE + 1];
+            let d = take[0].0;
+            for &(_, id) in take {
+                if let Some(c) = self.counts.get_mut(&id) {
+                    *c -= d;
+                    if *c == 0 {
+                        self.counts.remove(&id);
+                    }
+                }
+            }
+            self.rounds += d;
+        }
+    }
     fn estimate(&self, id: TermId) -> f64 {
         self.counts.get(&id).copied().unwrap_or(0) as f64 + self.rounds as f64 / 2.0
     }
@@ -126,6 +155,27 @@ impl Property {
         self.objects.add(t[2]);
         self.frequencies.add(t[2]);
         self.equality[equality_mask(t)] += 1;
+    }
+    fn merge(&mut self, other: &Self) {
+        self.triples += other.triples;
+        self.subjects += other.subjects;
+        self.objects.merge(&other.objects);
+        self.frequencies.merge(&other.frequencies);
+        for (a, &b) in self.equality.iter_mut().zip(&other.equality) {
+            *a += b;
+        }
+    }
+    fn add_subject(&mut self) {
+        self.subjects += 1;
+    }
+    fn subject_count(&self) -> u64 {
+        self.subjects
+    }
+    fn estimate_object(&self, o: TermId) -> f64 {
+        self.frequencies.estimate(o)
+    }
+    fn frequencies_exact(&self) -> bool {
+        self.frequencies.rounds == 0
     }
     fn ndv_objects(&self) -> f64 {
         self.objects
@@ -215,11 +265,12 @@ impl Stats {
         for t in &triples {
             builder.push(*t)?;
         }
-        let (mut stats, mut pairs) = builder.finish();
+        let (mut stats, subjects, subject_sets) = builder.finish_parts();
+        let mut pairs = PairSliceBuilder::new(&subjects, &subject_sets, 0);
         for t in triples {
             pairs.push(t);
         }
-        stats.char_pairs = Arc::new(pairs.finish());
+        stats.char_pairs = Arc::new(pairs.into_counts().finish());
         Ok(stats)
     }
     /// Two SPO passes. The first builds everything but the characteristic pairs, keeping each subject's set index
@@ -227,35 +278,99 @@ impl Stats {
     /// object's set up by binary search. Auxiliary memory is otherwise bounded object sketches + CS/property
     /// summaries + the largest subject group + at most `MAX_PAIR_KEYS` pair counters.
     pub fn from_snapshot(snapshot: &dyn Snapshot) -> Result<Self, StatsError> {
-        Self::from_scans(|| snapshot.scan_for_stats())
+        Self::from_shard_scans(snapshot.scan_for_stats_shards())
     }
     /// The same two passes over any source that can start a fresh SPO scan each time it is asked (a snapshot's
     /// `scan_for_stats`, or an overlay's base alone, `Overlay::scan_base_for_stats`).
     pub fn from_scans<'a>(scan: impl Fn() -> StatsScan<'a>) -> Result<Self, StatsError> {
-        fn each<'a>(
-            scan: &impl Fn() -> StatsScan<'a>,
-            mut f: impl FnMut([TermId; 3]) -> Result<(), StatsError>,
-        ) -> Result<(), StatsError> {
-            for batch in scan() {
-                let batch = batch?;
-                let n = batch.cols[0].len();
-                if batch.cols[1].len() != n || batch.cols[2].len() != n {
-                    return Err(StatsError::UnequalBatchColumns);
-                }
-                for i in 0..n {
-                    f([batch.cols[0][i], batch.cols[1][i], batch.cols[2][i]])?;
-                }
-            }
-            Ok(())
-        }
         let mut builder = Builder::default();
-        each(&scan, |t| builder.push(t))?;
-        let (mut stats, mut pairs) = builder.finish();
-        each(&scan, |t| {
+        for_each_triple(scan(), |t| builder.push(t))?;
+        let (mut stats, subjects, subject_sets) = builder.finish_parts();
+        let mut pairs = PairSliceBuilder::new(&subjects, &subject_sets, 0);
+        for_each_triple(scan(), |t| {
             pairs.push(t);
             Ok(())
         })?;
-        stats.char_pairs = Arc::new(pairs.finish());
+        stats.char_pairs = Arc::new(pairs.into_counts().finish());
+        Ok(stats)
+    }
+    /// Two SPO passes over disjoint, sorted, subject-aligned shards whose concatenation equals the full SPO order.
+    /// With two or more shards, both passes run in parallel via `std::thread::scope` and merge in deterministic shard
+    /// order `0..shards.len()`, so the resulting synopsis and `encode()` depend only on the data and shard layout.
+    pub fn from_shard_scans<'a>(shards: Vec<StatsShard<'a>>) -> Result<Self, StatsError> {
+        if shards.is_empty() {
+            return Ok(Self::default());
+        }
+        if shards.len() == 1 {
+            let shard = &shards[0];
+            let mut builder = Builder::default();
+            for_each_triple(shard(), |t| builder.push(t))?;
+            let (mut stats, subjects, subject_sets) = builder.finish_parts();
+            let mut pairs = PairSliceBuilder::new(&subjects, &subject_sets, 0);
+            for_each_triple(shard(), |t| {
+                pairs.push(t);
+                Ok(())
+            })?;
+            stats.char_pairs = Arc::new(pairs.into_counts().finish());
+            return Ok(stats);
+        }
+        let built: Vec<Builder> = std::thread::scope(|scope| {
+            let handles: Vec<_> = shards
+                .iter()
+                .map(|shard| {
+                    scope.spawn(move || {
+                        let mut b = Builder::default();
+                        for_each_triple(shard(), |t| b.push(t))?;
+                        b.flush_subject();
+                        Ok::<_, StatsError>(b)
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| match h.join() {
+                    Ok(r) => r,
+                    Err(p) => std::panic::resume_unwind(p),
+                })
+                .collect::<Result<Vec<_>, _>>()
+        })?;
+        let mut offsets = Vec::with_capacity(built.len());
+        let mut cursor = 0usize;
+        for b in &built {
+            offsets.push(cursor);
+            cursor += b.subjects.len();
+        }
+        let (mut stats, subjects, subject_sets) = merge_builders(built)?;
+        let pair_parts: Vec<PairCounts> = std::thread::scope(|scope| {
+            let subjects_ref = subjects.as_slice();
+            let sets_ref = subject_sets.as_slice();
+            let handles: Vec<_> = shards
+                .iter()
+                .zip(offsets.iter().copied())
+                .map(|(shard, start_at)| {
+                    scope.spawn(move || {
+                        let mut pairs = PairSliceBuilder::new(subjects_ref, sets_ref, start_at);
+                        for_each_triple(shard(), |t| {
+                            pairs.push(t);
+                            Ok(())
+                        })?;
+                        Ok::<_, StatsError>(pairs.into_counts())
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| match h.join() {
+                    Ok(r) => r,
+                    Err(p) => std::panic::resume_unwind(p),
+                })
+                .collect::<Result<Vec<_>, _>>()
+        })?;
+        let merged_pairs = pair_parts
+            .into_iter()
+            .reduce(merge_pair_counts)
+            .unwrap_or_default();
+        stats.char_pairs = Arc::new(merged_pairs.finish());
         Ok(stats)
     }
     /// Number of characteristic sets (distinct predicate sets of the subjects) in the synopsis.
@@ -309,7 +424,7 @@ impl Stats {
                 && self
                     .predicates
                     .get(&pred)
-                    .is_some_and(|p| p.frequencies.rounds > 0)
+                    .is_some_and(|p| !p.frequencies_exact())
             {
                 let mut counts = vec![0; self.characteristic_sets.len()];
                 for batch in snapshot.scan(Perm::Pos, &[pred, object]) {
@@ -382,15 +497,15 @@ impl Stats {
             !matches!(pattern.s, Slot::Const(_)) && !matches!(pattern.o, Slot::Const(_));
         if let Slot::Const(o) = pattern.o {
             if let Some(p) = property {
-                rows = p.frequencies.estimate(o).min(rows);
-                exact = p.frequencies.rounds == 0 && !matches!(pattern.s, Slot::Const(_));
+                rows = p.estimate_object(o).min(rows);
+                exact = p.frequencies_exact() && !matches!(pattern.s, Slot::Const(_));
             } else {
                 rows /= self.objects.count().max(1.0);
                 exact = false;
             }
         }
         if matches!(pattern.s, Slot::Const(_)) {
-            rows /= property.map_or(self.subject_count, |p| p.subjects).max(1) as f64;
+            rows /= property.map_or(self.subject_count, Property::subject_count).max(1) as f64;
             exact = false;
         }
         let mask = variable_equality_mask(pattern);
@@ -570,7 +685,7 @@ impl Stats {
             if let Some(prop) = cs.properties.get(&pred) {
                 let matching = match p.o {
                     Slot::Const(o) => self.exact_object_cs_counts.get(p).map_or_else(
-                        || prop.frequencies.estimate(o),
+                        || prop.estimate_object(o),
                         |counts| counts[cs_index] as f64,
                     ),
                     Slot::Var(_) => prop.triples as f64,
@@ -872,7 +987,7 @@ impl Stats {
                     };
                     matching[i] = cs.properties.get(&pred).map_or(0.0, |prop| match p.o {
                         Slot::Const(o) => self.exact_object_cs_counts.get(p).map_or_else(
-                            || prop.frequencies.estimate(o),
+                            || prop.estimate_object(o),
                             |counts| counts[cs_index] as f64,
                         ),
                         Slot::Var(_) => prop.triples as f64,
@@ -946,7 +1061,7 @@ impl Stats {
             for (i, slot) in slots(p).into_iter().enumerate() {
                 if let Slot::Var(v) = slot {
                     let domain = match i {
-                        0 => property.map_or(self.subject_count, |p| p.subjects) as f64,
+                        0 => property.map_or(self.subject_count, Property::subject_count) as f64,
                         1 => self.predicates.len() as f64,
                         _ => property.map_or_else(|| self.objects.count(), Property::ndv_objects),
                     }
@@ -1065,7 +1180,7 @@ impl Builder {
                 end += 1;
             }
             let global_prop = self.predicates.entry(p).or_default();
-            global_prop.subjects += 1;
+            global_prop.add_subject();
             let cs_prop = cs.properties.entry(p).or_default();
             for &t in &self.current[i..end] {
                 global_prop.add(t);
@@ -1075,31 +1190,153 @@ impl Builder {
         }
         self.current.clear();
     }
-    /// The statistics without pairs, and the pair pass seeded with every subject's set.
-    fn finish(mut self) -> (Stats, PairBuilder) {
+}
+
+fn for_each_triple(
+    scan: StatsScan<'_>,
+    mut f: impl FnMut([TermId; 3]) -> Result<(), StatsError>,
+) -> Result<(), StatsError> {
+    for batch in scan {
+        let batch = batch?;
+        let n = batch.cols[0].len();
+        if batch.cols[1].len() != n || batch.cols[2].len() != n {
+            return Err(StatsError::UnequalBatchColumns);
+        }
+        for i in 0..n {
+            f([batch.cols[0][i], batch.cols[1][i], batch.cols[2][i]])?;
+        }
+    }
+    Ok(())
+}
+
+/// Merge subject-disjoint, sorted shard builders in deterministic shard order `0..W`.
+fn merge_builders(shards: Vec<Builder>) -> Result<(Stats, Vec<TermId>, Vec<u32>), StatsError> {
+    let mut iter = shards.into_iter();
+    let Some(mut merged) = iter.next() else {
+        return Ok((Stats::default(), Vec::new(), Vec::new()));
+    };
+    for other in iter {
+        if other.subjects.is_empty() {
+            merged.stats.duplicate_triples_ignored += other.stats.duplicate_triples_ignored;
+            continue;
+        }
+        if merged.subjects.last().is_some_and(|&last| last >= other.subjects[0]) {
+            return Err(StatsError::UnsortedSpo);
+        }
+        merged.stats.triple_count += other.stats.triple_count;
+        merged.stats.subject_count += other.stats.subject_count;
+        merged.stats.duplicate_triples_ignored += other.stats.duplicate_triples_ignored;
+        merged.stats.objects.merge(&other.stats.objects);
+        for (a, &b) in merged.stats.equality.iter_mut().zip(&other.stats.equality) {
+            *a += b;
+        }
+        let mut other_preds: Vec<_> = other.predicates.into_iter().collect();
+        other_preds.sort_unstable_by_key(|(p, _)| *p);
+        for (p, prop) in other_preds {
+            merged.predicates.entry(p).or_default().merge(&prop);
+        }
+        let mut remap = Vec::with_capacity(other.characteristic_sets.len());
+        for other_cs in other.characteristic_sets {
+            let idx = if let Some(&existing) = merged.cs_index.get(other_cs.predicates.as_slice()) {
+                let target = &mut merged.characteristic_sets[existing];
+                target.subjects += other_cs.subjects;
+                for (p, prop) in other_cs.properties {
+                    target.properties.entry(p).or_default().merge(&prop);
+                }
+                existing
+            } else {
+                let idx = merged.characteristic_sets.len();
+                merged.cs_index.insert(other_cs.predicates.clone(), idx);
+                merged.characteristic_sets.push(other_cs);
+                idx
+            };
+            remap.push(idx as u32);
+        }
+        merged.subjects.extend(other.subjects);
+        merged
+            .subject_sets
+            .extend(other.subject_sets.into_iter().map(|s| remap[s as usize]));
+    }
+    Ok(merged.finish_parts())
+}
+
+#[derive(Default)]
+struct PairCounts {
+    counts: FastHashMap<(TermId, u32, u32), u64>,
+    other: BTreeMap<TermId, u64>,
+}
+impl PairCounts {
+    /// Keep the `PAIRS_PER_PREDICATE` largest pairs of each predicate (ties by set indices), the rest into `other`.
+    fn finish(self) -> BTreeMap<TermId, PredicatePairs> {
+        let mut by_predicate: BTreeMap<TermId, Vec<(u32, u32, u64)>> = BTreeMap::new();
+        for ((p, cs, co), n) in self.counts {
+            by_predicate.entry(p).or_default().push((cs, co, n));
+        }
+        let mut out: BTreeMap<TermId, PredicatePairs> = self
+            .other
+            .into_iter()
+            .map(|(p, other)| (p, PredicatePairs { pairs: Vec::new(), other }))
+            .collect();
+        for (p, mut pairs) in by_predicate {
+            pairs.sort_by(|a, b| b.2.cmp(&a.2).then((a.0, a.1).cmp(&(b.0, b.1))));
+            let rest: u64 = pairs.iter().skip(PAIRS_PER_PREDICATE).map(|x| x.2).sum();
+            pairs.truncate(PAIRS_PER_PREDICATE);
+            pairs.sort_by_key(|x| (x.0, x.1));
+            let entry = out.entry(p).or_default();
+            entry.pairs = pairs;
+            entry.other += rest;
+        }
+        out
+    }
+}
+
+fn merge_pair_counts(mut acc: PairCounts, other: PairCounts) -> PairCounts {
+    for (p, n) in other.other {
+        *acc.other.entry(p).or_default() += n;
+    }
+    if acc.counts.len() + other.counts.len() <= MAX_PAIR_KEYS {
+        for (key, n) in other.counts {
+            *acc.counts.entry(key).or_default() += n;
+        }
+    } else {
+        let mut entries: Vec<_> = other.counts.into_iter().collect();
+        entries.sort_unstable_by_key(|&(k, _)| k);
+        for (key, n) in entries {
+            if let Some(v) = acc.counts.get_mut(&key) {
+                *v += n;
+            } else if acc.counts.len() < MAX_PAIR_KEYS {
+                acc.counts.insert(key, n);
+            } else {
+                *acc.other.entry(key.0).or_default() += n;
+            }
+        }
+    }
+    acc
+}
+
+impl Builder {
+    fn finish_parts(mut self) -> (Stats, Vec<TermId>, Vec<u32>) {
         self.flush_subject();
         self.stats.predicates = Arc::new(self.predicates.into_iter().collect());
         self.stats.characteristic_sets = Arc::new(self.characteristic_sets);
         self.stats.cs_lookup = Arc::new(self.cs_index);
-        let pairs = PairBuilder::new(self.subjects, self.subject_sets);
-        (self.stats, pairs)
+        (self.stats, self.subjects, self.subject_sets)
     }
 }
 
-/// Second pass over the same sorted SPO input: counts characteristic pairs.
-struct PairBuilder {
-    subjects: Vec<TermId>,
-    subject_sets: Vec<u32>,
+/// Second pass over the same sorted SPO input (or one subject-aligned shard of it): counts characteristic pairs.
+struct PairSliceBuilder<'a> {
+    subjects: &'a [TermId],
+    subject_sets: &'a [u32],
     min_subject: TermId,
     max_subject: TermId,
-    /// Position of the current subject in `subjects` (the pass visits subjects in the same order).
+    /// Position of the current subject in `subjects` (starts at this shard's offset).
     at: usize,
     last: Option<[TermId; 3]>,
-    counts: FastHashMap<(TermId, u32, u32), u64>,
-    other: BTreeMap<TermId, u64>,
+    counts: PairCounts,
 }
-impl PairBuilder {
-    fn new(subjects: Vec<TermId>, subject_sets: Vec<u32>) -> Self {
+impl<'a> PairSliceBuilder<'a> {
+    fn new(subjects: &'a [TermId], subject_sets: &'a [u32], start_at: usize) -> Self {
         let min_subject = subjects.first().copied().unwrap_or(TermId(u64::MAX));
         let max_subject = subjects.last().copied().unwrap_or(TermId(0));
         Self {
@@ -1107,10 +1344,9 @@ impl PairBuilder {
             subject_sets,
             min_subject,
             max_subject,
-            at: 0,
+            at: start_at,
             last: None,
-            counts: FastHashMap::default(),
-            other: BTreeMap::new(),
+            counts: PairCounts::default(),
         }
     }
     fn push(&mut self, t: [TermId; 3]) {
@@ -1135,35 +1371,16 @@ impl PairBuilder {
             return;
         };
         let key = (t[1], self.subject_sets[self.at], self.subject_sets[o]);
-        if let Some(n) = self.counts.get_mut(&key) {
+        if let Some(n) = self.counts.counts.get_mut(&key) {
             *n += 1;
-        } else if self.counts.len() < MAX_PAIR_KEYS {
-            self.counts.insert(key, 1);
+        } else if self.counts.counts.len() < MAX_PAIR_KEYS {
+            self.counts.counts.insert(key, 1);
         } else {
-            *self.other.entry(t[1]).or_default() += 1;
+            *self.counts.other.entry(t[1]).or_default() += 1;
         }
     }
-    /// Keep the `PAIRS_PER_PREDICATE` largest pairs of each predicate (ties by set indices), the rest into `other`.
-    fn finish(self) -> BTreeMap<TermId, PredicatePairs> {
-        let mut by_predicate: BTreeMap<TermId, Vec<(u32, u32, u64)>> = BTreeMap::new();
-        for ((p, cs, co), n) in self.counts {
-            by_predicate.entry(p).or_default().push((cs, co, n));
-        }
-        let mut out: BTreeMap<TermId, PredicatePairs> = self
-            .other
-            .into_iter()
-            .map(|(p, other)| (p, PredicatePairs { pairs: Vec::new(), other }))
-            .collect();
-        for (p, mut pairs) in by_predicate {
-            pairs.sort_by(|a, b| b.2.cmp(&a.2).then((a.0, a.1).cmp(&(b.0, b.1))));
-            let rest: u64 = pairs.iter().skip(PAIRS_PER_PREDICATE).map(|x| x.2).sum();
-            pairs.truncate(PAIRS_PER_PREDICATE);
-            pairs.sort_by_key(|x| (x.0, x.1));
-            let entry = out.entry(p).or_default();
-            entry.pairs = pairs;
-            entry.other += rest;
-        }
-        out
+    fn into_counts(self) -> PairCounts {
+        self.counts
     }
 }
 
@@ -1623,116 +1840,5 @@ impl Stats {
 }
 
 #[cfg(test)]
-mod persist_tests {
-    use super::*;
-    fn sample() -> Stats {
-        let mut t: Vec<[TermId; 3]> = Vec::new();
-        for s in 1..200u64 {
-            t.push([TermId(s), TermId(1000), TermId(5000 + s % 7)]);
-            if s % 3 == 0 { t.push([TermId(s), TermId(1001), TermId(s)]) }
-            if s % 5 == 0 { t.push([TermId(s), TermId(1002), TermId(9000 + s)]) }
-        }
-        t.sort();
-        Stats::from_spo(t).unwrap()
-    }
-    #[test]
-    fn roundtrip_preserves_core_and_estimates() {
-        let st = sample();
-        let bytes = st.encode();
-        let back = Stats::decode(&bytes, st.triple_count).unwrap();
-        assert_eq!(back.encode(), bytes);
-        assert_eq!((back.triple_count, back.subject_count), (st.triple_count, st.subject_count));
-        let v = |i| Slot::Var(i);
-        let c = |x| Slot::Const(TermId(x));
-        for p in [TriplePattern { s: v(0), p: c(1000), o: v(1) }, TriplePattern { s: v(0), p: c(1001), o: v(0) },
-                  TriplePattern { s: v(0), p: c(1000), o: c(5003) }, TriplePattern { s: v(0), p: v(1), o: v(2) }] {
-            assert_eq!(st.estimate_pattern(&p).rows.to_bits(), back.estimate_pattern(&p).rows.to_bits(), "{p:?}");
-        }
-        let bgp = [TriplePattern { s: v(0), p: c(1000), o: v(1) }, TriplePattern { s: v(0), p: c(1002), o: v(2) }];
-        assert_eq!(st.estimate_bgp(&bgp).to_bits(), back.estimate_bgp(&bgp).to_bits());
-    }
-    /// A per-query clone shares the immutable synopsis instead of copying it (`cache_pattern_counts` then fills only
-    /// the clone's own caches).
-    #[test]
-    fn clone_shares_the_synopsis() {
-        let st = sample();
-        assert!(Arc::ptr_eq(&st.characteristic_sets, &st.clone().characteristic_sets));
-    }
-    #[test]
-    fn version_1_payload_decodes_without_pairs() {
-        let st = sample();
-        assert!(st.uses_char_pairs(), "sample has linked triples (1001 points at its own subject)");
-        let v1 = st.encode_v1();
-        let back = Stats::decode(&v1, st.triple_count).unwrap();
-        assert!(back.char_pairs.is_empty() && !back.uses_char_pairs());
-        // Re-encoding writes version 2 with an empty pair section.
-        assert_eq!(&back.encode()[..8], STATS_FORMAT);
-        // Its estimates are the pre-pairs ones: those of the original with pairs switched off.
-        let mut off = st.clone();
-        off.set_char_pairs(false);
-        let v = |i| Slot::Var(i);
-        let c = |x| Slot::Const(TermId(x));
-        for bgp in [
-            vec![TriplePattern { s: v(0), p: c(1000), o: v(1) }, TriplePattern { s: v(0), p: c(1002), o: v(2) }],
-            vec![TriplePattern { s: v(0), p: c(1001), o: v(1) }, TriplePattern { s: v(1), p: c(1000), o: c(5003) }],
-        ] {
-            assert_eq!(off.estimate_bgp(&bgp).to_bits(), back.estimate_bgp(&bgp).to_bits(), "{bgp:?}");
-        }
-        // A version-1 payload with bytes after it is still rejected.
-        let mut extra = v1.clone(); extra.push(0);
-        assert_eq!(Stats::decode(&extra, st.triple_count).unwrap_err(), DecodeError::TrailingBytes);
-    }
-    #[test]
-    fn malformed_pairs_are_rejected() {
-        let st = sample();
-        let n_t = st.triple_count;
-        let (&p, pp) = st.char_pairs.iter().next().unwrap();
-        let mut too_many = st.clone();
-        Arc::make_mut(&mut too_many.char_pairs).get_mut(&p).unwrap().other = st.predicates[&p].triples + 1;
-        assert!(matches!(Stats::decode(&too_many.encode(), n_t), Err(DecodeError::Malformed(_))));
-        let mut bad_set = st.clone();
-        Arc::make_mut(&mut bad_set.char_pairs).get_mut(&p).unwrap().pairs[0].1 = st.characteristic_sets.len() as u32;
-        assert!(matches!(Stats::decode(&bad_set.encode(), n_t), Err(DecodeError::Malformed(_))));
-        let mut unknown = st.clone();
-        Arc::make_mut(&mut unknown.char_pairs).insert(TermId(424242), pp.clone());
-        assert!(matches!(Stats::decode(&unknown.encode(), n_t), Err(DecodeError::Malformed(_))));
-    }
-    #[test]
-    fn malformed_payloads_are_errors_not_panics() {
-        let st = sample();
-        let n_t = st.triple_count;
-        let bytes = st.encode();
-        for n in 0..bytes.len() { assert!(Stats::decode(&bytes[..n], n_t).is_err(), "prefix {n}") }
-        let mut extra = bytes.clone(); extra.push(0);
-        assert_eq!(Stats::decode(&extra, n_t).unwrap_err(), DecodeError::TrailingBytes);
-        let mut bad = bytes.clone(); bad[0] ^= 1;
-        assert_eq!(Stats::decode(&bad, n_t).unwrap_err(), DecodeError::BadMagic);
-        // A huge declared length must be refused before allocating.
-        let mut huge = bytes[..8 + 24 + 128 + 64].to_vec(); huge.extend_from_slice(&u64::MAX.to_le_bytes());
-        assert!(Stats::decode(&huge, n_t).is_err());
-        // A well-formed payload for a different base (wrong triple count) violates the invariants.
-        assert!(matches!(Stats::decode(&bytes, n_t + 1), Err(DecodeError::Malformed(_))));
-        // Well-formed bytes with an inconsistent total (as a checksum-valid but wrong file would carry).
-        let mut skew = st.clone(); skew.subject_count += 1;
-        assert!(matches!(Stats::decode(&skew.encode(), n_t), Err(DecodeError::Malformed(_))));
-        let mut skew = st.clone(); skew.equality[0] += 1;
-        assert!(matches!(Stats::decode(&skew.encode(), n_t), Err(DecodeError::Malformed(_))));
-        // Review control: a predicate's frequency table cleared without rounds would report an exact zero for an
-        // object that exists; the Misra-Gries total must reject it.
-        let mut cleared = st.clone();
-        Arc::make_mut(&mut cleared.predicates).get_mut(&TermId(1000)).unwrap().frequencies.counts.clear();
-        assert!(matches!(Stats::decode(&cleared.encode(), n_t), Err(DecodeError::Malformed(_))));
-        // An empty characteristic-set property map, and a set property whose totals disagree with the predicate.
-        let mut empty_cs = st.clone();
-        Arc::make_mut(&mut empty_cs.characteristic_sets)[0].properties.clear();
-        assert!(matches!(Stats::decode(&empty_cs.encode(), n_t), Err(DecodeError::Malformed(_))));
-        let mut moved = st.clone();
-        let p = *moved.characteristic_sets[0].predicates.first().unwrap();
-        { let prop = Arc::make_mut(&mut moved.characteristic_sets)[0].properties.get_mut(&p).unwrap();
-          prop.triples += 1; prop.equality[0] += 1; prop.frequencies.rounds = 0;
-          prop.frequencies.counts = BTreeMap::from([(TermId(1), prop.triples)]); }
-        assert!(matches!(Stats::decode(&moved.encode(), n_t), Err(DecodeError::Malformed(_))));
-        // Single-byte corruption anywhere: never a panic (it may still decode if it hits a plain counter).
-        for i in 8..bytes.len() { let mut b = bytes.clone(); b[i] ^= 0xff; let _ = Stats::decode(&b, n_t); }
-    }
-}
+#[path = "stats_tests.rs"]
+mod persist_tests;

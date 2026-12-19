@@ -18,6 +18,14 @@ const TAG_BITS: u32 = 4;
 
 fn bit_width(span: u64) -> u8 { (64 - span.leading_zeros()) as u8 }
 
+fn col_span<const N: usize>(rows: &[[TermId; N]], col: usize, f: impl Fn(u64) -> u64) -> u64 {
+    let (lo, hi) = rows.iter().fold((u64::MAX, 0), |(l, h), r| {
+        let v = f(r[col].0);
+        (l.min(v), h.max(v))
+    });
+    hi - lo
+}
+
 /// `N` 64-bit bases, `N` bit widths, then `N` tightly packed columns (`N` = 3 for triples, 4 for quads; the 3-column
 /// layout is unchanged). First column is delta-coded from the preceding row; the others use block minima, of the IDs
 /// or, if `rotate` allows and it is narrower, of the tag-rotated IDs (flag `ROTATED` in that column's width byte).
@@ -27,13 +35,10 @@ pub(super) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     }
     // Per column after the first: rotate when that gives a narrower span (ties keep the plain IDs).
     let rotated: [bool; N] = std::array::from_fn(|c| {
-        c > 0 && rotate && {
-            let span = |f: &dyn Fn(u64) -> u64| {
-                let (lo, hi) = rows.iter().fold((u64::MAX, 0), |(l, h), r| (l.min(f(r[c].0)), h.max(f(r[c].0))));
-                hi - lo
-            };
-            bit_width(span(&|v| v.rotate_left(TAG_BITS))) < bit_width(span(&|v| v))
-        }
+        c > 0
+            && rotate
+            && bit_width(col_span(rows, c, |v| v.rotate_left(TAG_BITS)))
+                < bit_width(col_span(rows, c, |v| v))
     });
     let stored = |c: usize, v: u64| if rotated[c] { v.rotate_left(TAG_BITS) } else { v };
     let base: [u64; N] = std::array::from_fn(|c| if c == 0 { rows[0][0].0 } else { rows.iter().map(|r| stored(c, r[c].0)).min().unwrap() });
@@ -90,20 +95,140 @@ pub(super) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
     Ok(out)
 }
 
+#[inline(always)]
+fn emit<const N: usize, const DELTA: bool, const CHECKED: bool>(
+    row: &mut [TermId; N],
+    col: usize,
+    state: &mut u64,
+    delta: u64,
+) -> io::Result<()> {
+    let value = if CHECKED {
+        state
+            .checked_add(delta)
+            .ok_or_else(|| invalid("compressed ID overflow"))?
+    } else {
+        state.wrapping_add(delta)
+    };
+    row[col] = TermId(value);
+    if DELTA {
+        *state = value;
+    }
+    Ok(())
+}
+
+fn unpack_column<const N: usize, const DELTA: bool, const CHECKED: bool>(
+    slice: &[u8],
+    rows: &mut [[TermId; N]],
+    col: usize,
+    base: u64,
+    width: usize,
+) -> io::Result<()> {
+    let mut state = base;
+    match width {
+        8 => {
+            for (row, &b) in rows.iter_mut().zip(slice) {
+                emit::<N, DELTA, CHECKED>(row, col, &mut state, u64::from(b))?;
+            }
+        }
+        16 => {
+            for (row, &chunk) in rows.iter_mut().zip(slice.as_chunks::<2>().0) {
+                let delta = u64::from(u16::from_le_bytes(chunk));
+                emit::<N, DELTA, CHECKED>(row, col, &mut state, delta)?;
+            }
+        }
+        32 => {
+            for (row, &chunk) in rows.iter_mut().zip(slice.as_chunks::<4>().0) {
+                let delta = u64::from(u32::from_le_bytes(chunk));
+                emit::<N, DELTA, CHECKED>(row, col, &mut state, delta)?;
+            }
+        }
+        64 => {
+            for (row, &chunk) in rows.iter_mut().zip(slice.as_chunks::<8>().0) {
+                let delta = u64::from_le_bytes(chunk);
+                emit::<N, DELTA, CHECKED>(row, col, &mut state, delta)?;
+            }
+        }
+        _ => {
+            let max_delta = (1u64 << width) - 1;
+            let (mut acc, mut bits, mut at, mut i) = (0u128, 0usize, 0usize, 0usize);
+            let count = rows.len();
+            // Main loop: refill 8 bytes at a time without per-byte bounds checks.
+            while i < count {
+                if bits < width {
+                    if at + 8 > slice.len() {
+                        break;
+                    }
+                    let word = u64::from_le_bytes(slice[at..at + 8].try_into().unwrap());
+                    acc |= u128::from(word) << bits;
+                    bits += 64;
+                    at += 8;
+                }
+                while bits >= width && i < count {
+                    let delta = (acc as u64) & max_delta;
+                    acc >>= width;
+                    bits -= width;
+                    emit::<N, DELTA, CHECKED>(&mut rows[i], col, &mut state, delta)?;
+                    i += 1;
+                }
+            }
+            // Tail loop: fewer than 8 bytes remain in `slice`.
+            while i < count {
+                while bits < width {
+                    acc |= u128::from(slice[at]) << bits;
+                    bits += 8;
+                    at += 1;
+                }
+                let delta = (acc as u64) & max_delta;
+                acc >>= width;
+                bits -= width;
+                emit::<N, DELTA, CHECKED>(&mut rows[i], col, &mut state, delta)?;
+                i += 1;
+            }
+            if acc != 0 || slice[at..].iter().any(|&b| b != 0) {
+                return Err(invalid("nonzero compressed padding"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Decodes one block directly into `out`, reusing its allocation.
 /// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.
-pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) -> io::Result<Vec<[TermId; N]>> {
+pub(super) fn decode_into<const N: usize>(
+    data: &[u8],
+    count: usize,
+    rotate: bool,
+    out: &mut Vec<[TermId; N]>,
+) -> io::Result<()> {
     if count == 0 || count > 256 || data.len() < header_len(N) {
         return Err(invalid("invalid compressed block"));
     }
-    let base: [u64; N] = std::array::from_fn(|i| u64::from_le_bytes(data[i * 8..i * 8 + 8].try_into().unwrap()));
+    let base: [u64; N] =
+        std::array::from_fn(|i| u64::from_le_bytes(data[i * 8..i * 8 + 8].try_into().unwrap()));
     let flags: [u8; N] = std::array::from_fn(|i| data[N * 8 + i]);
     let rotated: [bool; N] = std::array::from_fn(|i| flags[i] & ROTATED != 0);
     let widths: [u8; N] = std::array::from_fn(|i| flags[i] & !ROTATED);
     if widths.iter().any(|w| *w > 64) || (rotated.iter().any(|r| *r) && !rotate) || rotated[0] {
         return Err(invalid("invalid column bit width"));
     }
-    let mut rows = vec![[TermId(0); N]; count];
-    let mut cursor = header_len(N);
+    out.clear();
+    out.resize(count, [TermId(0); N]);
+    let res = decode_columns(&data[header_len(N)..], count, &base, &widths, &rotated, out);
+    if res.is_err() {
+        out.clear();
+    }
+    res
+}
+
+fn decode_columns<const N: usize>(
+    body: &[u8],
+    count: usize,
+    base: &[u64; N],
+    widths: &[u8; N],
+    rotated: &[bool; N],
+    out: &mut [[TermId; N]],
+) -> io::Result<()> {
+    let mut cursor = 0usize;
     for col in 0..N {
         let width = widths[col] as usize;
         if width == 0 {
@@ -112,7 +237,7 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
             } else {
                 TermId(base[col])
             };
-            for row in &mut rows {
+            for row in &mut *out {
                 row[col] = val;
             }
             continue;
@@ -120,74 +245,51 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
         let len = (count * width).div_ceil(8);
         let end = cursor
             .checked_add(len)
-            .filter(|&v| v <= data.len())
+            .filter(|&v| v <= body.len())
             .ok_or_else(|| invalid("truncated compressed column"))?;
-        let slice = &data[cursor..end];
-        let (mut acc, mut bits, mut at) = (0u128, 0usize, 0usize);
-        let mask = (1u128 << width) - 1; // width <= 64, checked above
+        let slice = &body[cursor..end];
         if col == 0 {
-            let mut last = base[0];
-            for row in &mut rows {
-                if bits < width {
-                    if at + 8 <= slice.len() {
-                        acc |= u128::from(u64::from_le_bytes(slice[at..at + 8].try_into().unwrap())) << bits;
-                        bits += 64;
-                        at += 8;
-                    } else {
-                        while bits < width {
-                            acc |= u128::from(slice[at]) << bits;
-                            bits += 8;
-                            at += 1;
-                        }
-                    }
-                }
-                let delta = (acc & mask) as u64;
-                acc >>= width;
-                bits -= width;
-                let value = last
-                    .checked_add(delta)
-                    .ok_or_else(|| invalid("compressed ID overflow"))?;
-                row[0] = TermId(value);
-                last = value;
+            let no_overflow = width < 64 && {
+                let max_delta = (1u64 << width) - 1;
+                (count as u64)
+                    .checked_mul(max_delta)
+                    .and_then(|total| base[0].checked_add(total))
+                    .is_some()
+            };
+            if no_overflow {
+                unpack_column::<N, true, false>(slice, out, 0, base[0], width)?;
+            } else {
+                unpack_column::<N, true, true>(slice, out, 0, base[0], width)?;
             }
         } else {
             let col_base = base[col];
-            for row in &mut rows {
-                if bits < width {
-                    if at + 8 <= slice.len() {
-                        acc |= u128::from(u64::from_le_bytes(slice[at..at + 8].try_into().unwrap())) << bits;
-                        bits += 64;
-                        at += 8;
-                    } else {
-                        while bits < width {
-                            acc |= u128::from(slice[at]) << bits;
-                            bits += 8;
-                            at += 1;
-                        }
-                    }
-                }
-                let delta = (acc & mask) as u64;
-                acc >>= width;
-                bits -= width;
-                let value = col_base
-                    .checked_add(delta)
-                    .ok_or_else(|| invalid("compressed ID overflow"))?;
-                row[col] = TermId(value);
+            let no_overflow = width < 64 && col_base.checked_add((1u64 << width) - 1).is_some();
+            if no_overflow {
+                unpack_column::<N, false, false>(slice, out, col, col_base, width)?;
+            } else {
+                unpack_column::<N, false, true>(slice, out, col, col_base, width)?;
             }
-        }
-        if acc != 0 || slice[at..].iter().any(|&b| b != 0) {
-            return Err(invalid("nonzero compressed padding"));
         }
         // Undo the tag rotation in a separate pass, so the unpacking loop stays branch-free for every column.
         if rotated[col] {
-            for row in &mut rows { row[col] = TermId(row[col].0.rotate_right(TAG_BITS)) }
+            for row in &mut *out {
+                row[col] = TermId(row[col].0.rotate_right(TAG_BITS));
+            }
         }
         cursor = end;
     }
-    if cursor != data.len() {
+    if cursor != body.len() {
         return Err(invalid("compressed block trailing bytes"));
     }
-    Ok(rows)
+    Ok(())
+}
+
+/// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.
+#[cfg(test)]
+pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) -> io::Result<Vec<[TermId; N]>> {
+    let mut out = Vec::new();
+    decode_into(data, count, rotate, &mut out)?;
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -280,5 +382,116 @@ mod tests {
         let mut bad = data.clone();
         bad[24] |= ROTATED;
         assert!(decode::<3>(&bad, 256, true).is_err(), "the delta-coded first column is never rotated");
+    }
+    #[test]
+    fn decode_into_covers_all_target_widths_rotation_and_buffer_reuse() {
+        let mut reusable: Vec<[TermId; 3]> = vec![[TermId(999); 3]; 128];
+        let mut max_cap = reusable.capacity();
+        for width in [0u32, 1, 7, 8, 13, 16, 32, 48, 63, 64] {
+            let max_val = if width == 64 {
+                u64::MAX
+            } else {
+                (1u64 << width) - 1
+            };
+            for count in [1usize, 3, 7, 16, 65, 256] {
+                let mut rows = Vec::with_capacity(count);
+                let mut first = 1u64;
+                let mut step_state = 0x1234_5678_9abc_def0u64 ^ ((width as u64) << 16) ^ count as u64;
+                for i in 0..count {
+                    step_state = step_state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let delta = if width == 0 || i == 0 {
+                        0
+                    } else if width == 64 && i == count - 1 {
+                        u64::MAX - first
+                    } else {
+                        let d = step_state & max_val;
+                        // Keep col 0 ascending without overflowing u64.
+                        d.min((u64::MAX - first) / (count as u64).max(1))
+                    };
+                    first += delta;
+                    let c1 = if width == 0 {
+                        42
+                    } else if i == count - 1 {
+                        10u64.saturating_add(max_val)
+                    } else {
+                        10u64.saturating_add(step_state & max_val)
+                    };
+                    let c2 = if width == 0 {
+                        7
+                    } else if width >= 62 && i % 2 == 0 {
+                        ((1 + (i % 3) as u64) << 60) | (step_state & 0x00ff_ffff)
+                    } else {
+                        (step_state.rotate_left(17)) & max_val
+                    };
+                    rows.push([TermId(first), TermId(c1), TermId(c2)]);
+                }
+                for rotate in [false, true] {
+                    let encoded = encode(&rows, rotate).unwrap();
+                    // Verify decode_into matches encode and reuses capacity once large enough.
+                    decode_into(&encoded, count, rotate, &mut reusable).unwrap();
+                    assert_eq!(reusable, rows, "width={width} count={count} rotate={rotate}");
+                    assert_eq!(decode::<3>(&encoded, count, rotate).unwrap(), rows);
+                    if count <= max_cap {
+                        assert_eq!(reusable.capacity(), max_cap, "should reuse existing buffer");
+                    } else {
+                        max_cap = reusable.capacity();
+                    }
+                    // Truncated column input is rejected and clears out.
+                    if encoded.len() > header_len(3) {
+                        assert!(decode_into(&encoded[..encoded.len() - 1], count, rotate, &mut reusable).is_err());
+                        assert!(reusable.is_empty());
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn decode_into_rejects_overflow_including_zero_base_and_bad_padding() {
+        let mut out = vec![[TermId(7); 3]; 4];
+        // col 0 cumulative overflow with base = 0 and width = 63, count = 3:
+        // 3 * (2^63 - 1) > u64::MAX (saturating_mul alone would hide this!).
+        let mut raw = Vec::new();
+        for b in [0u64, 0, 0] {
+            raw.extend_from_slice(&b.to_le_bytes());
+        }
+        raw.extend_from_slice(&[63, 0, 0]);
+        let mut col0 = vec![0u8; (3 * 63usize).div_ceil(8)];
+        let (mut acc, mut bits, mut pos) = (0u128, 0usize, 0usize);
+        for _ in 0..3 {
+            acc |= ((1u128 << 63) - 1) << bits;
+            bits += 63;
+            while bits >= 8 {
+                col0[pos] = acc as u8;
+                acc >>= 8;
+                bits -= 8;
+                pos += 1;
+            }
+        }
+        if bits != 0 {
+            col0[pos] = acc as u8;
+        }
+        raw.extend_from_slice(&col0);
+        assert!(decode_into(&raw, 3, true, &mut out).is_err());
+        assert!(out.is_empty());
+
+        // col 1 base + delta overflow with width = 8.
+        let mut raw = Vec::new();
+        for b in [1u64, u64::MAX - 2, 1] {
+            raw.extend_from_slice(&b.to_le_bytes());
+        }
+        raw.extend_from_slice(&[0, 8, 0]);
+        raw.extend_from_slice(&[3]);
+        assert!(decode_into(&raw, 1, true, &mut out).is_err());
+        assert!(out.is_empty());
+
+        // Nonzero padding bits in tail loop are rejected.
+        let mut raw = Vec::new();
+        for b in [1u64, 1, 1] {
+            raw.extend_from_slice(&b.to_le_bytes());
+        }
+        raw.extend_from_slice(&[1, 0, 0]);
+        raw.push(0b1000_0000); // top unused bit set
+        assert!(decode_into(&raw, 1, true, &mut out).is_err());
+        assert!(out.is_empty());
     }
 }

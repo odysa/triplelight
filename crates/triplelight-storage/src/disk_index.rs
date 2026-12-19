@@ -131,16 +131,20 @@ pub trait SupportedWidth<const N: usize> {
     const OLDER: &'static [u8; 8];
     #[doc(hidden)]
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<N>; MEMO_SLOTS]>>;
+    #[doc(hidden)]
+    fn scratch() -> &'static std::thread::LocalKey<std::cell::RefCell<Vec<[TermId; N]>>>;
 }
 impl SupportedWidth<3> for Width<3> {
     const MAGIC: &'static [u8; 8] = MAGIC_V4;
     const OLDER: &'static [u8; 8] = MAGIC_V3;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<3>; MEMO_SLOTS]>> { &BLOCK_MEMO }
+    fn scratch() -> &'static std::thread::LocalKey<std::cell::RefCell<Vec<[TermId; 3]>>> { &BLOCK_SCRATCH }
 }
 impl SupportedWidth<4> for Width<4> {
     const MAGIC: &'static [u8; 8] = MAGIC_QUAD_V2;
     const OLDER: &'static [u8; 8] = MAGIC_QUAD_V1;
     fn memo() -> &'static std::thread::LocalKey<std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]>> { &BLOCK_MEMO_QUAD }
+    fn scratch() -> &'static std::thread::LocalKey<std::cell::RefCell<Vec<[TermId; 4]>>> { &BLOCK_SCRATCH_QUAD }
 }
 /// Bytes of one uncompressed row of width `N`.
 const fn row_bytes(n: usize) -> u64 { n as u64 * 8 }
@@ -395,6 +399,9 @@ thread_local! {
     static BLOCK_MEMO_QUAD: std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; MEMO_SLOTS]) };
     /// Per-thread scratch buffer for raw on-disk block bytes, avoiding a heap allocation on every cache miss.
     static READ_BUF: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Per-thread scratch buffers for decoded block rows used by `first_keys` and uncached `scan_range_into`.
+    static BLOCK_SCRATCH: std::cell::RefCell<Vec<[TermId; 3]>> = const { std::cell::RefCell::new(Vec::new()) };
+    static BLOCK_SCRATCH_QUAD: std::cell::RefCell<Vec<[TermId; 4]>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 #[cfg(test)]
 thread_local! {
@@ -612,21 +619,50 @@ where
     pub fn is_empty(&self) -> bool {
         self.rows == 0
     }
+    /// Looks up `(self.instance, epoch, id)` in the per-thread MRU memo. Checks slot 0 with a shared borrow first
+    /// so repeated probes to the same block avoid scanning or mutating the memo; promotes hits from slots `1..` to 0.
+    fn memo_lookup<R>(
+        &self,
+        epoch: u64,
+        id: u64,
+        f: impl FnOnce(&Arc<Vec<[TermId; N]>>) -> R,
+    ) -> Option<R> {
+        let memo = <Width<N> as SupportedWidth<N>>::memo();
+        memo.with(|m| {
+            {
+                let m = m.borrow();
+                if let Some(e) = m[0].as_ref()
+                    && e.0 == self.instance
+                    && e.1 == epoch
+                    && e.2 == id
+                {
+                    return Some(f(&e.3));
+                }
+            }
+            let mut m = m.borrow_mut();
+            let pos = (1..MEMO_SLOTS).find(|&i| {
+                m[i].as_ref()
+                    .is_some_and(|e| e.0 == self.instance && e.1 == epoch && e.2 == id)
+            })?;
+            m.swap(0, pos);
+            Some(f(&m[0].as_ref().unwrap().3))
+        })
+    }
     fn block(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         // Per-thread memo of recently used blocks: leapfrog seeks and index nested-loop probes hit the same few
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
         // (mutex waits dominated a disk LUBM-1000 Q2 profile). Blocks are immutable for an index instance, so a
         // memo entry keyed by (instance, block) never goes stale.
         let epoch = self.epoch.load(Ordering::Acquire);
-        let memo = <Width<N> as SupportedWidth<N>>::memo();
-        if let Some(rows) = memo.with(|m| m.borrow().iter().flatten().find(|e| e.0 == self.instance && e.1 == epoch && e.2 == id).map(|e| Arc::clone(&e.3))) {
+        if let Some(rows) = self.memo_lookup(epoch, id, Arc::clone) {
             return Ok(rows);
         }
         let rows = self.block_shared(id)?;
+        let memo = <Width<N> as SupportedWidth<N>>::memo();
         memo.with(|m| {
             let mut m = m.borrow_mut();
-            let slot = m.iter().position(Option::is_none).unwrap_or_else(|| { m.rotate_left(1); MEMO_SLOTS - 1 });
-            m[slot] = Some((self.instance, epoch, id, Arc::clone(&rows)));
+            m.rotate_right(1);
+            m[0] = Some((self.instance, epoch, id, Arc::clone(&rows)));
         });
         Ok(rows)
     }
@@ -680,13 +716,20 @@ where
     }
     /// Reads, checksums, decodes and validates one block from the file (no caching).
     fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
-        timed_read(READ_INDEX, || self.read_block_untimed(id))
+        let mut rows = Vec::new();
+        self.read_block_into(id, &mut rows)?;
+        Ok(rows)
     }
-    fn read_block_untimed(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
+    /// Reads, checksums, decodes and validates one block directly into `out`, reusing its allocation (no caching).
+    fn read_block_into(&self, id: u64, out: &mut Vec<[TermId; N]>) -> io::Result<()> {
+        timed_read(READ_INDEX, || self.read_block_into_untimed(id, out))
+    }
+    fn read_block_into_untimed(&self, id: u64, out: &mut Vec<[TermId; N]>) -> io::Result<()> {
         let start = id
             .checked_mul(BLOCK_ROWS)
             .ok_or_else(|| invalid("block overflow"))?;
         if start >= self.rows {
+            out.clear();
             return Err(invalid("block out of range"));
         }
         let n = (self.rows - start).min(BLOCK_ROWS) as usize;
@@ -694,8 +737,11 @@ where
         let meta = self
             .blocks
             .get(idx)
-            .ok_or_else(|| invalid("missing block directory entry"))?;
-        let rows: Vec<[TermId; N]> = READ_BUF.with(|buf| {
+            .ok_or_else(|| {
+                out.clear();
+                invalid("missing block directory entry")
+            })?;
+        let res = READ_BUF.with(|buf| {
             let mut buf = buf.borrow_mut();
             if buf.len() < meta.length {
                 buf.resize(meta.length, 0);
@@ -706,24 +752,33 @@ where
                 return Err(invalid("index block checksum mismatch"));
             }
             if self.compressed {
-                super::block_codec::decode::<N>(bytes, n, self.rotated)
+                super::block_codec::decode_into::<N>(bytes, n, self.rotated, out)
             } else {
-                Ok(bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>).collect())
+                out.clear();
+                out.reserve(n);
+                out.extend(bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>));
+                Ok(())
             }
-        })?;
-        if rows.last() != Some(&self.last_keys[idx])
-            || (idx > 0 && rows[0] <= self.last_keys[idx - 1])
+        });
+        if let Err(e) = res {
+            out.clear();
+            return Err(e);
+        }
+        if out.last() != Some(&self.last_keys[idx])
+            || (idx > 0 && out[0] <= self.last_keys[idx - 1])
         {
+            out.clear();
             return Err(invalid("invalid index block ordering"));
         }
         let mut prev: Option<[TermId; N]> = None;
-        for &row in &rows {
+        for &row in out.iter() {
             if row.iter().any(|id| id.0 == 0) || prev.is_some_and(|p| p >= row) {
+                out.clear();
                 return Err(invalid("invalid index block ordering"));
             }
             prev = Some(row);
         }
-        Ok(rows)
+        Ok(())
     }
     fn row(&self, i: u64) -> io::Result<[TermId; N]> {
         if i >= self.rows {
@@ -808,6 +863,87 @@ where
         Ok(rows)
     }
 
+    /// Appends rows in `start..end` column-wise into `dst`, populating the shared block cache and per-thread memo on
+    /// misses (matching `block_slice` caching semantics without allocating intermediate row slices).
+    pub fn scan_range_into(&self, start: u64, end: u64, dst: &mut [Vec<TermId>; N]) -> io::Result<()> {
+        self.scan_range_into_inner(start, end, dst, true)
+    }
+
+    /// Appends rows in `start..end` column-wise into `dst`. Reads from the per-thread memo or shared block cache
+    /// when present; on a cache miss decodes into thread-local scratch without allocating intermediate row slices or
+    /// populating/evicting the shared cache. Leaves `dst` unchanged if an error occurs.
+    pub fn scan_range_into_uncached(&self, start: u64, end: u64, dst: &mut [Vec<TermId>; N]) -> io::Result<()> {
+        self.scan_range_into_inner(start, end, dst, false)
+    }
+
+    fn scan_range_into_inner(&self, start: u64, end: u64, dst: &mut [Vec<TermId>; N], cached: bool) -> io::Result<()> {
+        if start >= end || end > self.rows {
+            return Err(invalid("invalid block slice"));
+        }
+        let orig_lens: [usize; N] = std::array::from_fn(|i| dst[i].len());
+        let total = (end - start) as usize;
+        for col in dst.iter_mut() {
+            col.reserve(total);
+        }
+        let poisoned = || io::Error::other("index cache lock poisoned");
+        let scratch = <Width<N> as SupportedWidth<N>>::scratch();
+        let mut pos = start;
+        let result = (|| -> io::Result<()> {
+            while pos < end {
+                let id = pos / BLOCK_ROWS;
+                let from = (pos % BLOCK_ROWS) as usize;
+                let count = (end - pos).min(BLOCK_ROWS - pos % BLOCK_ROWS) as usize;
+                if cached {
+                    let block = self.block(id)?;
+                    push_slice(dst, &block[from..from + count]);
+                    pos += count as u64;
+                    continue;
+                }
+                let epoch = self.epoch.load(Ordering::Acquire);
+                if self
+                    .memo_lookup(epoch, id, |rows| push_slice(dst, &rows[from..from + count]))
+                    .is_some()
+                {
+                    pos += count as u64;
+                    continue;
+                }
+                let hit = {
+                    let shard = &self.cache[(id as usize) % self.cache.len()];
+                    let cache = shard.read().map_err(|_| poisoned())?;
+                    if let Some((value, referenced)) = cache.entries.get(&id) {
+                        if cache_trace_enabled() && let Some(i) = self.trace_slot {
+                            HITS[i].fetch_add(1, Ordering::Relaxed);
+                        }
+                        referenced.store(true, Ordering::Relaxed);
+                        push_slice(dst, &value[from..from + count]);
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if !hit {
+                    if cache_trace_enabled() && let Some(i) = self.trace_slot {
+                        MISSES[i].fetch_add(1, Ordering::Relaxed);
+                    }
+                    scratch.with(|buf| -> io::Result<()> {
+                        let mut rows = buf.borrow_mut();
+                        self.read_block_into(id, &mut rows)?;
+                        push_slice(dst, &rows[from..from + count]);
+                        Ok(())
+                    })?;
+                }
+                pos += count as u64;
+            }
+            Ok(())
+        })();
+        if result.is_err() {
+            for (col, len) in dst.iter_mut().zip(orig_lens) {
+                col.truncate(len);
+            }
+        }
+        result
+    }
+
     pub fn seek_value(&self, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> {
         self.seek_value_from(&mut Hint::default(), prefix, target)
     }
@@ -836,14 +972,18 @@ where
     /// parallel and without populating the shared cache (like `block_slice_uncached`).
     pub fn first_keys(&self) -> io::Result<Vec<TermId>> {
         use rayon::prelude::*;
+        let scratch = <Width<N> as SupportedWidth<N>>::scratch();
         let parts: Vec<Vec<TermId>> = (0..self.blocks.len())
             .into_par_iter()
             .with_min_len(64)
             .map(|id| {
-                let rows = self.read_block(id as u64)?;
-                let mut keys: Vec<TermId> = Vec::new();
-                for r in &rows { if keys.last() != Some(&r[0]) { keys.push(r[0]) } }
-                Ok(keys)
+                scratch.with(|buf| {
+                    let mut rows = buf.borrow_mut();
+                    self.read_block_into(id as u64, &mut rows)?;
+                    let mut keys: Vec<TermId> = Vec::new();
+                    for r in rows.iter() { if keys.last() != Some(&r[0]) { keys.push(r[0]) } }
+                    Ok(keys)
+                })
             })
             .collect::<io::Result<_>>()?;
         let mut out: Vec<TermId> = Vec::with_capacity(parts.iter().map(Vec::len).sum());
@@ -862,6 +1002,14 @@ where
         Ok(())
     }
 }
+fn push_slice<const N: usize>(dst: &mut [Vec<TermId>; N], rows: &[[TermId; N]]) {
+    for row in rows {
+        for (col, &value) in dst.iter_mut().zip(row) {
+            col.push(value);
+        }
+    }
+}
+
 fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
     read_exact_at_traced(file, buf, offset, None)
 }
@@ -1322,6 +1470,158 @@ mod tests {
         assert!(DiskIndex::<3>::open(&path).is_err());
         std::fs::remove_file(path).unwrap();
         assert!(write_index(Vec::new(), [rows[0], rows[0]].into_iter()).is_err());
+    }
+    #[test]
+    fn read_block_into_reuses_buffer_and_clears_on_error() {
+        let path = std::env::temp_dir().join(format!("rdf-read-into-{}", std::process::id()));
+        let rows: Vec<_> = (1..=600)
+            .map(|i| [TermId(i), TermId(i * 3), TermId(i * 7 + 1)])
+            .collect();
+        let mut bytes = Vec::new();
+        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+        let mut buf = Vec::new();
+        index.read_block_into(0, &mut buf).unwrap();
+        assert_eq!(buf, rows[..256]);
+        let cap = buf.capacity();
+        index.read_block_into(1, &mut buf).unwrap();
+        assert_eq!(buf, rows[256..512]);
+        assert_eq!(buf.capacity(), cap, "reuses existing block buffer");
+        index.read_block_into(2, &mut buf).unwrap();
+        assert_eq!(buf, rows[512..600]);
+        assert_eq!(buf.capacity(), cap, "reuses buffer for partial tail block");
+        assert!(index.read_block_into(3, &mut buf).is_err());
+        assert!(buf.is_empty());
+
+        let mut bad = bytes;
+        bad[index.blocks[1].offset as usize + 4] ^= 0xff;
+        std::fs::write(&path, &bad).unwrap();
+        assert!(index.read_block_into(1, &mut buf).is_err());
+        assert!(buf.is_empty());
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn scan_range_into_matches_rows_across_cache_states_and_rolls_back_on_error() {
+        let path = std::env::temp_dir().join(format!("rdf-scan-range-{}", std::process::id()));
+        let rows: Vec<_> = (1..=700)
+            .map(|i| [TermId(i), TermId(i % 11 + 1), TermId(i * 5)])
+            .collect();
+        let mut bytes = Vec::new();
+        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+
+        let expect_cols = |slice: &[[TermId; 3]]| -> [Vec<TermId>; 3] {
+            let mut cols: [Vec<TermId>; 3] = Default::default();
+            push_slice(&mut cols, slice);
+            cols
+        };
+
+        // Cold uncached scan: covers single partial block, multi-block crossing boundary, and full index without polluting cache.
+        for (s, e) in [(0, 1), (10, 50), (250, 260), (0, 700), (512, 700)] {
+            let mut dst: [Vec<TermId>; 3] = Default::default();
+            index.scan_range_into_uncached(s, e, &mut dst).unwrap();
+            assert_eq!(dst, expect_cols(&rows[s as usize..e as usize]), "cold {s}..{e}");
+        }
+        assert!(
+            index.cache.iter().all(|shard| shard.read().unwrap().entries.is_empty()),
+            "cold scan_range_into_uncached does not pollute the shared cache"
+        );
+        // Invalid ranges fail cleanly without modifying dst.
+        let mut dst = expect_cols(&rows[0..3]);
+        let before = dst.clone();
+        assert!(index.scan_range_into(5, 5, &mut dst).is_err());
+        assert!(index.scan_range_into(10, 5, &mut dst).is_err());
+        assert!(index.scan_range_into(0, 701, &mut dst).is_err());
+        assert_eq!(dst, before);
+
+        // Append semantics (uncached).
+        index.scan_range_into_uncached(3, 6, &mut dst).unwrap();
+        assert_eq!(dst, expect_cols(&rows[0..6]));
+
+        // Mixed warm (memo + shared cache) and cold blocks: warm block 0 (memo) and block 1 (shared cache).
+        assert_eq!(index.get(300).unwrap(), rows[300]);
+        assert_eq!(index.get(10).unwrap(), rows[10]);
+        let mut mixed: [Vec<TermId>; 3] = Default::default();
+        index.scan_range_into_uncached(200, 600, &mut mixed).unwrap();
+        assert_eq!(mixed, expect_cols(&rows[200..600]));
+
+        // Cached scan populates the shared cache for block 2 and matches rows exactly.
+        let mut cached_dst: [Vec<TermId>; 3] = Default::default();
+        index.scan_range_into(512, 700, &mut cached_dst).unwrap();
+        assert_eq!(cached_dst, expect_cols(&rows[512..700]));
+        assert!(
+            index.cache.iter().any(|shard| shard.read().unwrap().entries.contains_key(&2)),
+            "cached scan_range_into must populate the shared cache"
+        );
+
+        // Corruption in block 2 (uncached after cache eviction via fresh handle) errors and rolls dst back.
+        let fresh = DiskIndex::<3>::open(&path).unwrap();
+        let mut bad = bytes;
+        bad[index.blocks[2].offset as usize + 3] ^= 0xff;
+        std::fs::write(&path, &bad).unwrap();
+        let mut dst = expect_cols(&rows[0..2]);
+        let before = dst.clone();
+        assert!(fresh.scan_range_into_uncached(250, 600, &mut dst).is_err());
+        assert_eq!(dst, before, "dst must be rolled back when a later block fails");
+        assert!(fresh.scan_range_into(250, 600, &mut dst).is_err());
+        assert_eq!(dst, before, "dst must be rolled back when a cached scan fails");
+        std::fs::remove_file(path).unwrap();
+
+        // Quad width parity.
+        let qpath = std::env::temp_dir().join(format!("rdf-scan-range-quad-{}", std::process::id()));
+        let qrows: Vec<[TermId; 4]> = (1..=600)
+            .map(|i| [TermId(1 + i / 200), TermId(i), TermId(7), TermId(i * 3)])
+            .collect();
+        let mut qbytes = Vec::new();
+        write_index(&mut qbytes, qrows.clone().into_iter()).unwrap();
+        std::fs::write(&qpath, &qbytes).unwrap();
+        let qindex = DiskIndex::<4>::open(&qpath).unwrap();
+        let mut qdst: [Vec<TermId>; 4] = Default::default();
+        qindex.scan_range_into(100, 580, &mut qdst).unwrap();
+        let mut qwant: [Vec<TermId>; 4] = Default::default();
+        push_slice(&mut qwant, &qrows[100..580]);
+        assert_eq!(qdst, qwant);
+        std::fs::remove_file(qpath).unwrap();
+    }
+    #[test]
+    fn memo_lookup_promotes_hits_to_mru_slot_zero() {
+        let path = std::env::temp_dir().join(format!("rdf-memo-mru-{}", std::process::id()));
+        let rows: Vec<_> = (1..=(BLOCK_ROWS * 10))
+            .map(|i| [TermId(i), TermId(1), TermId(2)])
+            .collect();
+        let mut bytes = Vec::new();
+        write_index(&mut bytes, rows.clone().into_iter()).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+        let slot0_id = || {
+            BLOCK_MEMO.with(|m| {
+                m.borrow()[0]
+                    .as_ref()
+                    .filter(|e| e.0 == index.instance)
+                    .map(|e| e.2)
+            })
+        };
+        // Load blocks 0, 1, 2: last miss lands at slot 0.
+        assert_eq!(index.block(0).unwrap()[0], rows[0]);
+        assert_eq!(slot0_id(), Some(0));
+        assert_eq!(index.block(1).unwrap()[0], rows[BLOCK_ROWS as usize]);
+        assert_eq!(slot0_id(), Some(1));
+        assert_eq!(index.block(2).unwrap()[0], rows[(BLOCK_ROWS * 2) as usize]);
+        assert_eq!(slot0_id(), Some(2));
+        // Hitting block 0 (currently at slot 2) promotes it to slot 0.
+        assert_eq!(index.block(0).unwrap()[0], rows[0]);
+        assert_eq!(slot0_id(), Some(0));
+        // Repeat hit stays at slot 0.
+        assert_eq!(index.block(0).unwrap()[1], rows[1]);
+        assert_eq!(slot0_id(), Some(0));
+        // Filling all 8 slots keeps the most recently loaded/hit block at slot 0.
+        for id in 3..10u64 {
+            let _ = index.block(id).unwrap();
+            assert_eq!(slot0_id(), Some(id));
+        }
+        std::fs::remove_file(path).unwrap();
     }
 }
 
