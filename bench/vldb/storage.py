@@ -5,17 +5,22 @@ Each build gets a fresh directory. All four verifications use the last A store.
 Input and store hashing happens outside timing and warms the filesystem cache.
 Both revisions' verify commands use the native cache budget (one quarter of
 detected physical RAM, 256 MiB if unknown). --low-memory limits builds only.
+Optional space sampling includes temporary and output files. It may miss short
+peaks and adds filesystem metadata traffic during the build.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
 import shutil
+import stat
 import statistics
 import subprocess
 import tempfile
+import threading
 import time
 
 
@@ -34,6 +39,8 @@ def sha256(path):
 
 
 def store_files(store, orders):
+    if store.is_symlink():
+        raise RuntimeError(f"unexpected snapshot symlink: {store}")
     names = {"MANIFEST", "dictionary.unified", "spo", "pso", "pos", "osp"}
     if orders == 6:
         names.update(("sop", "ops"))
@@ -65,14 +72,75 @@ def measure(label, command):
                 user_s=usage.ru_utime, sys_s=usage.ru_stime, peak_rss_bytes=rss)
 
 
-def compare(bins, source, work, orders, budget, reference, result, save):
+def allocated_bytes(store):
+    """Count allocated 512-byte blocks once per file or directory, as in du."""
+    seen = set()
+
+    def charge(info):
+        key = info.st_dev, info.st_ino
+        if key in seen:
+            return 0
+        seen.add(key)
+        return info.st_blocks * 512
+
+    def on_error(error):
+        # Runs can be moved or removed while the directory is being scanned.
+        if not isinstance(error, (FileNotFoundError, NotADirectoryError)):
+            raise error
+
+    total = 0
+    try:
+        for _, _, files, fd in os.fwalk(store, follow_symlinks=False, onerror=on_error):
+            total += charge(os.fstat(fd))
+            for name in files:
+                try:
+                    info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    total += charge(info)
+    except FileNotFoundError:
+        # The first sample may precede creation of the store itself.
+        pass
+    return total
+
+
+def measure_build(label, command, store, sample_space_ms):
+    if sample_space_ms is None:
+        return measure(label, command)
+    finished = threading.Event()
+
+    def sample():
+        count = peak = 0
+        while True:
+            final = finished.wait(sample_space_ms / 1000)
+            peak = max(peak, allocated_bytes(store))
+            count += 1
+            if final:
+                return dict(sample_space_ms=sample_space_ms, space_samples=count,
+                            peak_sampled_allocated_bytes=peak)
+
+    # Blocking wait4 still determines wall time. Include a final scan after
+    # exit even when the entire build takes less than one sampling interval.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        space = pool.submit(sample)
+        try:
+            result = measure(label, command)
+        finally:
+            finished.set()
+        result.update(space.result())
+        return result
+
+
+def compare(bins, source, work, orders, budget, reference, result, save, sample_space_ms=None):
     flags = ["--build-external", f"--orders={orders}"]
     if budget:
         flags.append(f"--build-memory-mb={budget}")
     result.update(build_flags=flags, build=[], verify=[], median_wall_s={})
     for index, label in enumerate("ABBA"):
         store = work / f"build-{index}"
-        sample = measure(label, [bins[label], "build-disk", source, store, *flags])
+        sample = measure_build(label, [bins[label], "build-disk", source, store, *flags],
+                               store, sample_space_ms)
         files = store_files(store, orders)
         if reference is None:
             reference = files
@@ -109,9 +177,13 @@ def main():
     parser.add_argument("inputs", type=Path, help="directory containing bsbm.nt, lubm.nt, watdiv.nt")
     parser.add_argument("output", type=Path, help="JSON report. Temporary stores use the same filesystem")
     parser.add_argument("--six-orders", action="store_true", help="also measure the six-order layout")
+    parser.add_argument("--sample-space-ms", type=int, metavar="N",
+                        help="sample allocated build directory bytes every N milliseconds and at exit")
     parser.add_argument("--low-memory", type=int, metavar="MIB", nargs="?", const=128,
                         help="also repeat four-order builds with a smaller advisory budget (default 128 MiB)")
     args = parser.parse_args()
+    if args.sample_space_ms is not None and not 0 < args.sample_space_ms <= threading.TIMEOUT_MAX * 1000:
+        parser.error("--sample-space-ms requires a positive supported interval")
     if args.low_memory is not None and args.low_memory <= 0:
         parser.error("build memory must be positive")
     bins = {"A": args.baseline.resolve(), "B": args.candidate.resolve()}
@@ -150,7 +222,7 @@ def main():
                 print(suite, name, flush=True)
                 reference = runs["four"]["files"] if budget else None
                 runs[name] = {}
-                compare(bins, source, work, orders, budget, reference, runs[name], save)
+                compare(bins, source, work, orders, budget, reference, runs[name], save, args.sample_space_ms)
         if (boot_id() != report["boot"]
                 or {k: sha256(p) for k, p in bins.items()} != report["binary_sha256"]
                 or {k: sha256(p) for k, p in inputs.items()} != report["input_sha256"]):
