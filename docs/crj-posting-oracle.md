@@ -3010,3 +3010,94 @@ raises a limit error.
 python3 -B -m unittest bench.vldb.crj.postings.test_signs
 python3 -B -m bench.vldb.crj.postings.sign_checks | cmp - "$r/signs/checks.json"
 ```
+
+## Scheduling the stronger inferences against chronology
+
+The [component policy](../bench/vldb/crj/postings/cycles.py) explores
+the first live sink as before. It tests a direct answer or ordinary
+citation before adding a vertex. On popping a nontrivial sink it may
+apply either of two rules.
+
+* `transfer` joins all the members in a permanent equivalence class.
+  The first grounded verdict discharges every member with that sign.
+  The witnessed arcs are permanent. No class can partially disappear.
+* `descent` tests the simultaneous rule on this entire sink before
+  advancing. Every pending obligation of a member stays inside the
+  sink. The independent replay tests the actual required pairs again.
+  The worker retains one conditional flag while scanning each row.
+* `both` tries descent first, otherwise joins the class. If a later
+  descent discharges a previously joined class, one member is counted
+  as an explicit descent and the others as transfers. `priced` uses
+  both rules and the grouped bids at $(4,1)$.
+
+These are local rules on the unresolved table. They need not find every
+certificate of the corresponding offline systems. Their full-round and
+bid lower bounds are for **ordinary chronology**. Indeed the earliest
+member of the live sink in any ordinary plan must use a next token of
+the sink. Otherwise every earlier fact it needs would already be settled
+online, since every visible arc to an unsettled row ends inside the
+sink. All fact signs are exact, irrespective of how the online policy
+established them. Thus full rounds still hit disjoint delivery tokens,
+and the earlier mixed-price charging argument still gives
+$Y\le J_{\rm chron}$ and paid cost at most $dY$. The online stronger
+proofs need not be feasible at their observed price in the ordinary
+model. The conversion bound above gives a comparison to stronger optima
+where needed.
+
+### Why advancing a single representative needs a budget
+
+Let $m\ge3$, $s=m+1$, $q=m+2$, $t=m+3$. Put $s\leftrightarrow q$,
+$q\to t$, $i\to t$ and $s\to t+i$ for $1\le i\le m$. Request
+$(s,t),(q,t)$ in that order. The first two singleton rounds discover
+the mutual contacts. A full third round reads three distinct roles
+including the cheap second event of $q$. Total delivery count is seven.
+`anchor` always takes the first-discovered member's two roles in a
+cycle. Its reverse search reaches $q$ only on step $m+1$ and the
+forward distractions do not help. It spends $2(m+1)$ deliveries.
+The ordinary directional optimum is three by taking the first event
+of $s$ and the first two of $q$. No earlier prefix proves $q$ and
+both demands cannot be proved by those two events alone. This is
+unbounded loss even on a two-member sink at width one.
+
+`reserve` uses both inference rules but only spends an extra pair
+when already funded. Let $F$ count previous full rounds, $D$ be their
+largest number of distinct roles, and $E$ include all deliveries.
+Initially all are zero. Choose the representative alone only in a
+nontrivial sink, after fewer than three consecutive representative
+rounds and when $E+2\le DF$. Otherwise take a full round, update $D$
+and reset the streak. The invariant $E\le DF$ follows by induction.
+A full round adds at most the new $D$ deliveries and raises $F$ by
+one. A representative pair fits by construction. Full obligations
+still have disjoint tokens even with intervening uncharged advances.
+Consequently $F\le E^*_{\rm chron}$ and
+$E\le D E^*_{\rm chron}$. The streak cap bounds consecutive delays.
+It is unnecessary for the price proof.
+
+An alternative per-token cadence illustrates the importance of tracking
+a disappearing component. Take the representative every time, increment
+one counter per other distinct next token and also advance it on its
+$d$th exposure. Clear its counter on **any** advance, preserving all
+other counters across pivots. An optimal token appears at most $d$
+times. Hence $R\le d E^*_{\rm chron}$ rounds. With $H$ the largest
+full offer, all extra deliveries consume disjoint blocks of $d$
+non-representative exposures. Their count is at most $(H-2)R/d$.
+The resulting factor is $2d+H-2$. This variant is a proof alternative
+and has no worker measurements here.
+
+The [schedule check](../bench/vldb/crj/postings/cycle_checks.py)
+includes all 4,224 graph cases above, 1,024 six-vertex cases with two
+mutual contacts and reverse distractions, and four explicit controls.
+For each schedule it reconstructs the delivered prefixes, checks
+feasibility in the appropriate stronger system and compares the charged
+rows to an optimal plan for each ordinary order. It checks the priced
+dual against the exact chronological mixed optimum. The
+[31,512 schedules](../bench/results/crj-posting-oracle/signs/cycles.json)
+include 5,120 class joins and 208 simultaneous groups in the six-vertex
+cases. The reserve also has negative controls. At five pairs, a length
+two shared tail and width four it spends 74 deliveries versus 60 for
+`both`. The budget is a worst-case guarantee.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_cycles
+python3 -B -m bench.vldb.crj.postings.cycle_checks | cmp - "$r/signs/cycles.json"
+```
