@@ -133,8 +133,9 @@ overall and by category. It includes requests left unattempted by a clean
 interruption. No query text, bindings or engine error messages are retained.
 An engine timeout, client timeout, memory limit, row or byte overflow,
 unsupported feature, storage failure, malformed result and transport failure
-remain distinct. Blank-node answers are `unsupported_bnode` because labels
-alone cannot establish identity across systems.
+remain distinct. The primary protocol marks blank-node answers
+`unsupported_bnode` because labels alone cannot establish identity across
+systems.
 
 The checker validates the projected names and typed cells, then calls
 [`run_queries.canonical(body, False)`](../run_queries.py) outside timing.
@@ -283,6 +284,30 @@ and `mapped_triples=56` in the reference and `cross_variant=false` in
 the candidate receipt. Compare complete typed bags only. The fixture
 tests independently materialize a converted graph and check every triple,
 constant lookups, shared bindings, joins, OPTIONAL and property paths.
+
+### Separate blank-node diagnostic
+
+Add `--isolated-bnodes` to **both** the reference and candidate commands
+above, using fresh output directories. Keep these observations separate
+from primary coverage. The two receipts must agree on
+`blank_node_check=isolated-v1`. Preserve the graph variant, suite and
+budgets. Answer checking remains outside the query timer.
+
+The diagnostic accepts a bag only when each row contains at most one
+distinct blank node. The same node can occupy several columns and occur
+in many rows. For each node the checker sorts its incident rows after
+erasing only the blank label. The resulting multiset retains the bound
+columns, all other typed values and duplicates. Sort nodes by these
+multisets and assign fresh labels by rank before computing the usual
+typed bag digest. Tied nodes are interchangeable because their row
+multisets are identical and no row links two nodes. This gives a
+bijection between corresponding blank nodes across matching answers.
+
+Each newly checkable sample records `blank_nodes`. A row containing two
+distinct nodes makes the whole answer `unsupported_bnode`. Partial
+results never acquire a digest. The offline tests compare small bags
+against exhaustive relabelings and run the same graph with different
+blank labels through both Java modes, HTTP and embedded Rust.
 
 ## Offline tests
 

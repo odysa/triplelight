@@ -9,7 +9,7 @@ import sys
 
 import hdt
 from prepare import cases, digest, manifest
-from run import check_body, unique_object
+from run import blank_node_option, check_body, unique_object
 from worker import Worker, session
 
 
@@ -56,6 +56,8 @@ def collect(args):
     if args.index:
         receipt["index_sha256"] = hdt.verify_index(args.index, receipt["hdt_sha256"])
     args.mapping = mapping(args.variant, receipt) if args.variant else []
+    if args.blank_node_check:
+        receipt["blank_node_check"] = args.blank_node_check
     args.output.mkdir()
     statuses = {}
     answers = {}
@@ -68,7 +70,8 @@ def collect(args):
             for case in selected:
                 sample, body = worker.ask(case.query)
                 if body is not None:
-                    sample.update(check_body(body, case.variables, args.max_rows, sample["jena_rows"]))
+                    sample.update(check_body(body, case.variables, args.max_rows, sample["jena_rows"],
+                                             args.blank_node_check))
                     sample["bytes"] = len(body)
                     del body
                 sample["case"] = case.key
@@ -89,6 +92,7 @@ def collect(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    blank_node_option(parser)
     parser.add_argument("source", type=Path, help="verified WDBench checkout containing Queries/")
     hdt.add_arguments(parser)
     parser.add_argument("--index", type=Path, help="verified private FOQ directory built by hdt.py")
