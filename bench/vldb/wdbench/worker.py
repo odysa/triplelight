@@ -104,7 +104,11 @@ class Worker:
 
     def start(self):
         args = self.args
-        env = {k: v for k, v in os.environ.items() if not k.startswith("TRIPLELIGHT_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("TRIPLELIGHT_", "TL_CRJ"))}
+        if getattr(args, "crj", None):
+            env["TL_CRJ"] = args.crj
+            if getattr(args, "dispatch_path", None):
+                env["TL_CRJ_LOG"] = str(args.dispatch_path)
         env.update(TRIPLELIGHT_HOST="127.0.0.1", TRIPLELIGHT_SCRATCH_DIR=self.scratch)
         if self.mode == "http":
             with socket.socket() as sock:
