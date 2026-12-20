@@ -535,3 +535,35 @@ IDs before emitting statistics. A failed request remains in the raw
 stream and prevents a complete table. Each row uses nearest-rank
 percentiles in nanoseconds. Its reciprocal mean is a serial service rate,
 excluding the interval between requests, startup and answer checking.
+
+## Isolating the unchanged V5 format
+
+The [V5 driver](v5_replay.py) compiles one [small Rust probe](v5_replay.rs)
+against each codec with `rustc --edition=2024 -O`. It uses the original
+V5 source and the V5 path in the current source tree. The original file
+is in main at `8627e703`. This probe is for macOS and Linux. It uses
+`wait4` for the maximum resident set of each individual probe process.
+Both executables use a tuple with the same representation as `TermId`.
+Neither takes an adaptive writer option. The candidate decoder receives
+the V5 format at runtime, matching ordinary version dispatch.
+
+```sh
+git show 8627e703a1f897a7360f9139994cb28000a8c15a:crates/triplelight-storage/src/block_codec.rs > "$WORK/original.rs"
+python3 bench/vldb/v5_replay.py "$WORK/original.rs" "$LUBM" --label lubm > lubm-v5.csv
+python3 bench/vldb/v5_replay.py "$WORK/original.rs" "$BSBM" --label bsbm > bsbm-v5.csv
+python3 bench/vldb/v5_replay.py "$WORK/original.rs" "$WD" --label wd > wd-v5.csv
+```
+
+The independent Python reader checks the directory, frame CRCs, ordering
+and fences. The same seed and integer rank strata as the adaptive Rust
+experiment give 1,024 full frames per order. Each temporary input contains
+the original frame bytes and all 256 independently decoded triples per
+frame. Both probes require exact byte equality on encoding and row
+equality on decoding before starting their timers. Each invocation runs
+eight encode/decode rounds over one order and includes result vector
+allocation in the encode clock. The decoder reuses its output allocation.
+CRC, file reads, preparation and comparisons are outside these clocks.
+Peak RSS includes the input sample and runtime. Allocation capacities
+describe the returned vectors, excluding stack space and allocator
+overhead. The sum of encoded capacities measures cumulative output
+allocation across a pass. Only one encoded result is live at a time.

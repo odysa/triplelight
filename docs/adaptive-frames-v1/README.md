@@ -525,3 +525,45 @@ was 14.98 ms on a repeated balance lookup. These observations remain
 in the table. The host was shared, query sizes are uneven, and p99
 uses the second slowest request per cell. These measurements cannot
 establish a tail regression rate or a safe default threshold.
+
+## Isolated V5 control
+
+The [raw V5 replay](v5-pairs.csv.gz) compares the original V5 codec from
+main at `8627e703` with the V5 path at `d75ab79d`. The original source
+also matches main at `48714dc2`. See the [reproduction instructions](../../bench/vldb/adaptive_frames.md#isolating-the-unchanged-v5-format)
+for the independent input reader and Rust probe. This comparison
+isolates the original format from the opt-in formats. V5 encoding now
+groups values before packing. V5 decoding uses bounded word reads,
+byte-grouped narrow lanes and the revised version dispatch. The separate
+paired codec experiment above measured the incremental narrow-lane
+change. There was no change to the wire format.
+
+All 12,288 sampled frames re-encoded to the exact original bytes and
+both probes recovered the same 3,145,728 ordered row positions as the
+Python reader. Every source directory hash matches the earlier source
+list. Summing payload and 36 directory bytes per frame reproduces every
+V5 sample byte count in the earlier paired experiment.
+
+The before and after process order was ABBA BAAB per input, with SPO,
+OSP, POS and PSO in that order at each position. For each position and
+round, sum all four times and divide by 4,096. The table reports medians
+of those 32 observations per arm. Memory figures are medians of the 16
+individual process peaks per input and arm, counting each process once
+across its eight timing rounds.
+
+| Input | Payload bytes, both | Encode ns/frame | Decode ns/frame | Peak RSS bytes |
+| --- | ---: | ---: | ---: | ---: |
+| LUBM-100 | 3,349,664 | 2,486 → 1,596 | 1,307 → 836 | 9,183,232 → 9,199,616 |
+| BSBM | 3,825,120 | 2,378 → 1,633 | 1,194 → 800 | 9,338,880 → 9,330,688 |
+| WDBench | 4,758,272 | 2,570 → 1,666 | 1,465 → 863 | 9,887,744 → 9,912,320 |
+
+Pair adjacent process positions at the same inner round. Encoding was
+faster on 95 of 96 four-order pairs and decoding on all 96. The slower
+encode pair was on BSBM. At the individual order level 14 of 384 encode
+comparisons and 11 of 384 decode comparisons slowed. Process RSS rose
+in 37 of 48 pairs, with changes ranging from −212,992 to +196,608 bytes.
+All output vector capacities matched. The decoded vector used 6,144
+bytes and the largest encoded vector used 1,947 bytes. The repeated
+rounds revisit the same frames in the same processes and are correlated.
+The shared host and standalone compilation preclude a projection to
+whole-store speed or memory, or to the server architecture.
