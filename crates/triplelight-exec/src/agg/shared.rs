@@ -1024,16 +1024,10 @@ fn finalize_pairs(
 
     if let Some(rank) = rank {
         let mut row = self.empty_row();
-        let mut winners = Vec::new();
         let mut keep_left = self.count_test(left_having, &left.agg_cols);
         let mut keep_right = self.count_test(right_having, &right.agg_cols);
-        let passing = pairs.enumerate().filter_map(|(i, (key, l, r))| {
-            // Rejected groups may make up the entire input.
-            if i.is_multiple_of(4096) { self.check(); }
-            (keep_left(l) && keep_right(r)).then_some((key, l, r))
-        });
-        phase::sort(|| rank.select(
-            self.snap, passing,
+        let winners = phase::sort(|| rank.select(
+            self.snap, pairs,
             |expr, l, r| {
                 let (l, r) = (intern_count(l), intern_count(r));
                 for &i in &left.out_cols { row[i] = l; }
@@ -1042,7 +1036,7 @@ fn finalize_pairs(
             },
             |id| self.resolve(id),
             || self.check(),
-            |key, l, r, col, value| winners.push((key, l, r, col, value)),
+            |l, r| keep_left(l) && keep_right(r),
         ));
         return winners.into_iter().map(|(key, l, r, col, value)| {
             let mut out = self.empty_row();

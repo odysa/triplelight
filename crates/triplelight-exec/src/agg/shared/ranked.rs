@@ -102,15 +102,17 @@ impl<'a> Ranking<'a> {
         mut score: impl FnMut(&Expression, u64, u64) -> TermId,
         resolve: impl Fn(TermId) -> Term,
         mut check: impl FnMut(),
-        mut emit: impl FnMut(TermId, u64, u64, usize, TermId),
-    ) {
+        mut accepts: impl FnMut(u64, u64) -> bool,
+    ) -> Vec<(TermId, u64, u64, usize, TermId)> {
         if let Source::Group(_) = self.source {
             let mut groups = Vec::with_capacity(pairs.size_hint().1.unwrap_or(0).min(1 << 16));
             for (i, tuple) in pairs.enumerate() {
                 if i.is_multiple_of(4096) {
                     check();
                 }
-                groups.push(tuple);
+                if accepts(tuple.1, tuple.2) {
+                    groups.push(tuple);
+                }
             }
             let prefix = ranked_top(
                 groups.len(),
@@ -129,13 +131,17 @@ impl<'a> Ranking<'a> {
                     Some(resolve(groups[i].0))
                 })
             });
-            for i in prefix {
-                let (key, l, r) = groups[i];
-                emit(key, l, r, self.output, score(self.expression, l, r));
-            }
-            return;
+            return prefix
+                .into_iter()
+                .map(|i| {
+                    let (key, l, r) = groups[i];
+                    (key, l, r, self.output, score(self.expression, l, r))
+                })
+                .collect();
         }
-        let mut memo: FastMap<(u64, u64), usize> = FastMap::default();
+        // A failed HAVING test is a property of the pair too. Cache it
+        // separately from an eligible group whose score is unbound.
+        let mut memo: FastMap<(u64, u64), Option<usize>> = FastMap::default();
         let mut scores = Vec::new();
         // Dense groups have a tight upper bound. Limit speculative space
         // for sparse or almost-disjoint inputs to two MiB on 64-bit hosts.
@@ -147,14 +153,19 @@ impl<'a> Ranking<'a> {
             let code = if let Some(&slot) = memo.get(&(l, r)) {
                 slot
             } else {
-                let slot = scores.len();
-                scores.push((l, r, score(self.expression, l, r)));
+                let slot = accepts(l, r).then(|| {
+                    let next = scores.len();
+                    scores.push((l, r, score(self.expression, l, r)));
+                    next
+                });
                 if memo.len() < 4096 {
                     memo.insert((l, r), slot);
                 }
                 slot
             };
-            groups.push((key, code));
+            if let Some(code) = code {
+                groups.push((key, code));
+            }
         }
         let decode = |id| (id != UNBOUND).then(|| resolve(id));
         let id = |i: usize, k: usize| {
@@ -191,10 +202,13 @@ impl<'a> Ranking<'a> {
                 decode(id(i, k))
             })
         });
-        for i in prefix {
-            let (key, slot) = groups[i];
-            let (l, r, value) = scores[slot];
-            emit(key, l, r, self.output, value);
-        }
+        prefix
+            .into_iter()
+            .map(|i| {
+                let (key, slot) = groups[i];
+                let (l, r, value) = scores[slot];
+                (key, l, r, self.output, value)
+            })
+            .collect()
     }
 }
