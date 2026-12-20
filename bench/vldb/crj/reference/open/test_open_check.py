@@ -66,6 +66,15 @@ class TraversalWork(unittest.TestCase):
                 check_event(dict(lazy, **{field: value}), answer, 1)
         with self.assertRaises(ValueError):
             check_event(dict(witness, strategy="open-empty"), answer, 1)
+        compact = dict(lazy, strategy="open-compact", shifted=20, pivot_bytes=32)
+        check_event(compact, dict(answer, step=10), 1)
+        for change in (dict(shifted=641), dict(pivot_bytes=31)):
+            with self.assertRaises(ValueError):
+                check_event(dict(compact, **change), dict(answer, step=10), 1)
+        dense = dict(lazy, strategy="open-pivot", step_keys=5)
+        check_event(dense, dict(answer, step_keys=5), 1)
+        with self.assertRaises(ValueError):
+            check_event(dense, dict(answer, step_keys=6), 1)
 
 
 if __name__ == "__main__":

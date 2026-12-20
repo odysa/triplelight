@@ -126,15 +126,22 @@ def check_event(event, answer, memory_mib):
             raise ValueError("incorrect aggregate or overlap")
         if strategy == "open-count":
             fields = ("visited",)
-        elif strategy in ("open-pivot", "open-lazy"):
+        elif strategy in ("open-pivot", "open-lazy", "open-compact"):
             fields = ("active_rows", "pivot_values", "residual_values")
             if (event["membership_seeks"] > event["residual_values"]
-                    or not 0 < event["pivot_bytes"] <= memory_mib << 20):
+                    or not 0 <= event["pivot_bytes"] <= memory_mib << 20
+                    or (event["active_rows"] and not event["pivot_bytes"])):
                 raise ValueError("invalid pivot work or reservation")
-            if strategy == "open-lazy":
+            if strategy in ("open-lazy", "open-compact"):
                 fields += ("max_active",)
+                if strategy == "open-compact" and (event["shifted"] > answer["step"] * 64
+                        or event["pivot_bytes"] < event["max_active"] * 16):
+                    raise ValueError("invalid compact work or reservation")
                 if event["induced_seeks"] < event["active_rows"]:
                     raise ValueError("insufficient induced searches")
+            elif "step_keys" in answer:
+                if event["step_keys"] != answer["step_keys"]:
+                    raise ValueError("wrong synthetic step target domain")
             elif event["step_keys"] < answer["step_shared_objects"]:
                 raise ValueError("incomplete step target domain")
         else:
@@ -213,7 +220,7 @@ if __name__ == "__main__":
     for name in ("store", "source", "binary", "reference", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--mode", choices=("http", "ids"), required=True)
-    parser.add_argument("--arms", choices=ARMS + ("lazy",), nargs="+", default=ARMS)
+    parser.add_argument("--arms", choices=ARMS + ("lazy", "compact"), nargs="+", default=ARMS)
     parser.add_argument("--forms", choices=("select", "count"), nargs="+", default=("select", "count"))
     parser.add_argument("--ids", choices=IDS, nargs="+", default=IDS)
     parser.add_argument("--memory-mb", type=int, default=1024)

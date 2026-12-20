@@ -2,7 +2,8 @@
 //! Count the union of their full postings. Keep the largest posting
 //! compressed, using its cardinality and successor queries for subtraction.
 use super::{Diagnostics, Perm, Probe, Scope, Snapshot, TermId, UNBOUND, count, seek};
-use crate::{id_hash::FastSet, limits::Reservation};
+mod frontier;
+use frontier::{Frontier, Postings};
 use std::{cmp::Reverse, collections::BinaryHeap};
 
 #[derive(Clone, Copy)]
@@ -114,10 +115,18 @@ impl Union {
         p: TermId,
         check: &impl Fn(),
     ) -> Option<u64> {
-        let row = [p, pivot.id];
-        self.pivot_values = self.pivot_values.saturating_add(pivot.degree);
-        let cycle = seek(index, &row, target) == Some(target);
-        let mut n = pivot.degree.checked_sub(u64::from(cycle))?;
+        self.seed(pivot, postings, index, p, check)?;
+        self.merge(target, pivot, index, p, check)
+    }
+
+    fn seed(
+        &mut self,
+        pivot: Key,
+        postings: impl Iterator<Item = TermId>,
+        index: &mut dyn Probe,
+        p: TermId,
+        check: &impl Fn(),
+    ) -> Option<()> {
         for key in postings {
             self.active += 1;
             if key != pivot.id {
@@ -126,6 +135,48 @@ impl Union {
                 self.residual.push(Reverse((first, key)));
             }
         }
+        Some(())
+    }
+
+    /// The previous merge must have drained before a new search can
+    /// reclaim its allocation. A refused merge discards the whole plan.
+    fn begin_root(&mut self, frontier: &mut Frontier<'_>, root: TermId) -> Option<()> {
+        debug_assert!(self.residual.is_empty());
+        frontier.reset(root, || std::mem::take(&mut self.residual).into_vec())
+    }
+
+    fn seed_reusing(
+        &mut self,
+        mut entries: Vec<Entry>,
+        index: &mut dyn Probe,
+        p: TermId,
+        check: &impl Fn(),
+    ) -> Option<()> {
+        self.active += entries.len() as u64 + 1;
+        // Overwrite each former stack link with the first predecessor,
+        // then heapify in the same allocation for the residual merge.
+        for entry in &mut entries {
+            check();
+            let Reverse((id, _)) = *entry;
+            let x = seek(index, &[p, id], UNBOUND)?;
+            *entry = Reverse((x, id));
+        }
+        self.residual = BinaryHeap::from(entries);
+        Some(())
+    }
+
+    fn merge(
+        &mut self,
+        target: TermId,
+        pivot: Key,
+        index: &mut dyn Probe,
+        p: TermId,
+        check: &impl Fn(),
+    ) -> Option<u64> {
+        let row = [p, pivot.id];
+        self.pivot_values = self.pivot_values.saturating_add(pivot.degree);
+        let cycle = seek(index, &row, target) == Some(target);
+        let mut n = pivot.degree.checked_sub(u64::from(cycle))?;
         let mut previous = None;
         let mut next = Some(UNBOUND);
         while let Some(Reverse((x, key))) = self.residual.pop() {
@@ -230,64 +281,38 @@ pub(super) fn count_union<S: Snapshot + ?Sized>(
 /// directly against the index of step targets. Retain no global key array.
 /// The queue contains only active postings for the current suffix key.
 pub(super) struct Lazy<'a> {
-    _work: Option<Reservation<'a>>,
+    frontier: Frontier<'a>,
     index: Box<dyn Probe + 'a>,
     domain: Box<dyn Probe + 'a>,
     predicate: TermId,
-    limit: usize,
-    queue: Vec<TermId>,
-    seen: FastSet<TermId>,
     union: Union,
-    peak: usize,
     seeks: u64,
 }
 
 impl<'a> Lazy<'a> {
-    // One queue slot and one heap entry. Allow an additional 40 bytes per
-    // ID plus fixed slack for the hash table, reserved before insertion.
-    const UNIT: u64 = 64;
-    const FIXED: u64 = 256;
-
     pub(super) fn new<S: Snapshot + ?Sized>(
         ctx: &Scope<'a, S>,
         incoming: Perm,
         predicate: TermId,
+        compact: bool,
     ) -> Option<Self> {
         let mut index = ctx.graph.probe(incoming);
         let edges = count(&mut *index, &[predicate]);
-        let mut n = edges.min(1 << 16);
-        if let Some(b) = ctx.budget {
-            n = n.min(b.available().saturating_sub(Self::FIXED) / Self::UNIT);
-        }
-        if n == 0 && edges != 0 {
-            return None;
-        }
-        let work = ctx
-            .budget
-            .map(|b| b.try_charge(n * Self::UNIT + Self::FIXED))
-            .transpose()
-            .ok()?;
-        let limit = n as usize;
-        let mut seen = FastSet::default();
-        seen.try_reserve(limit).ok()?;
+        let (frontier, heap) = Frontier::new(ctx.budget, edges, compact)?;
+        let union = Union::new(heap, edges.saturating_mul(16));
         Some(Self {
-            _work: work,
+            frontier,
             index,
             domain: ctx.graph.probe(incoming),
             predicate,
-            limit,
-            queue: Vec::with_capacity(limit),
-            seen,
-            union: Union::new(limit, edges.saturating_mul(16)),
-            peak: 0,
+            union,
             seeks: 0,
         })
     }
 
     pub(super) fn report(&self, t: &mut Diagnostics) {
         self.union.report(t);
-        t.note("pivot_bytes", self.limit as u64 * Self::UNIT + Self::FIXED);
-        t.note("max_active", self.peak);
+        self.frontier.report(t);
         t.note("induced_seeks", self.seeks);
     }
 
@@ -309,13 +334,7 @@ impl<'a> Lazy<'a> {
                 from = next;
                 continue;
             }
-            if !self.seen.contains(&x) {
-                if self.queue.len() == self.limit {
-                    return None;
-                }
-                self.seen.insert(x);
-                self.queue.push(x);
-            }
+            self.frontier.admit(x)?;
             let Some(after) = x.0.checked_add(1) else {
                 break;
             };
@@ -325,32 +344,33 @@ impl<'a> Lazy<'a> {
     }
 
     pub(super) fn extra(&mut self, root: TermId, check: impl Fn()) -> Option<u64> {
-        self.queue.clear();
-        self.seen.clear();
-        self.seen.insert(root);
-        self.queue.push(root);
-        let mut head = 0;
+        self.union.begin_root(&mut self.frontier, root)?;
         let mut pivot = Key {
             id: root,
             degree: 0,
         };
-        while head < self.queue.len() {
-            let id = self.queue[head];
-            head += 1;
+        while let Some(id) = self.frontier.next() {
             let degree = count(&mut *self.index, &[self.predicate, id]);
-            if degree > pivot.degree {
+            // Deterministic tie breaking across queue and stack orders.
+            if degree > pivot.degree || degree == pivot.degree && id < pivot.id {
                 pivot = Key { id, degree }
             }
             self.discover(id, &check)?;
         }
-        self.peak = self.peak.max(self.queue.len());
-        self.union.extra(
-            root,
-            pivot,
-            self.queue.iter().copied(),
-            &mut *self.index,
-            self.predicate,
-            &check,
-        )
+        match self.frontier.finish(pivot.id)? {
+            Postings::All(keys) => self.union.seed(
+                pivot,
+                keys.iter().copied(),
+                &mut *self.index,
+                self.predicate,
+                &check,
+            )?,
+            Postings::Residual(entries) => {
+                self.union
+                    .seed_reusing(entries, &mut *self.index, self.predicate, &check)?
+            }
+        }
+        self.union
+            .merge(root, pivot, &mut *self.index, self.predicate, &check)
     }
 }

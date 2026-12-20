@@ -19,6 +19,7 @@ enum Plan {
     Count,
     Pivot,
     Lazy,
+    Compact,
 }
 
 fn policy() -> Option<Plan> {
@@ -29,6 +30,7 @@ fn policy() -> Option<Plan> {
         Ok("count") => Some(Plan::Count),
         Ok("pivot") => Some(Plan::Pivot),
         Ok("lazy") => Some(Plan::Lazy),
+        Ok("compact") => Some(Plan::Compact),
         _ => None,
     })
 }
@@ -119,7 +121,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     // The aggregate caller checks the sole COUNT(*), grouping and input.
     pub(crate) fn try_count_open(&self, inner: &GraphPattern) -> Option<u64> {
         let plan = policy()?;
-        if !matches!(plan, Plan::Count | Plan::Pivot | Plan::Lazy) {
+        if !matches!(plan, Plan::Count | Plan::Pivot | Plan::Lazy | Plan::Compact) {
             return None;
         }
         let GraphPattern::Join { left, right } = inner else {
@@ -221,9 +223,10 @@ impl Suffix {
         &self,
         ctx: &Scope<'_, S>,
         mut total: u64,
+        compact: bool,
         trace: Option<&mut Diagnostics>,
     ) -> Option<u64> {
-        let mut cover = pivot::Lazy::new(ctx, self.incoming(), self.walk.predicate?)?;
+        let mut cover = pivot::Lazy::new(ctx, self.incoming(), self.walk.predicate?, compact)?;
         let hits = self.overlap(
             ctx.graph,
             || ctx.check(),
@@ -247,8 +250,8 @@ impl Suffix {
             .count(Perm::Pso, &[self.edge])
             .unwrap_or_else(|e| storage_failure(e));
         let mut trace = Diagnostics::open();
-        let pivot = if plan == Plan::Lazy {
-            self.lazy(ctx, edges, trace.as_mut())
+        let pivot = if matches!(plan, Plan::Lazy | Plan::Compact) {
+            self.lazy(ctx, edges, plan == Plan::Compact, trace.as_mut())
         } else if plan == Plan::Pivot {
             self.walk.predicate.and_then(|p| {
                 pivot::count_union(ctx, self.incoming(), p, self.edge, edges, trace.as_mut())
@@ -263,9 +266,11 @@ impl Suffix {
             t.note("fallback", result.is_none());
             t.note(
                 "pivot_declined",
-                matches!(plan, Plan::Pivot | Plan::Lazy) && pivot.is_none(),
+                matches!(plan, Plan::Pivot | Plan::Lazy | Plan::Compact) && pivot.is_none(),
             );
-            let label = if plan == Plan::Lazy && pivot.is_some() {
+            let label = if plan == Plan::Compact && pivot.is_some() {
+                "open-compact"
+            } else if plan == Plan::Lazy && pivot.is_some() {
                 "open-lazy"
             } else if pivot.is_some() {
                 "open-pivot"

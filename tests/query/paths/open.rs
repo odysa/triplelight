@@ -57,7 +57,7 @@ fn arm() -> Option<String> {
     std::env::var("TL_CRJ_OPEN").ok().filter(|name| {
         matches!(
             name.as_str(),
-            "witness" | "overlap" | "count" | "pivot" | "lazy"
+            "witness" | "overlap" | "count" | "pivot" | "lazy" | "compact"
         )
     })
 }
@@ -78,9 +78,11 @@ fn open_star_preserves_private_keys_and_the_full_order_in_both_directions() {
             assert_eq!(rows, execute(&graph, &reference).0, "{request}");
             if let Some(plan) = arm() {
                 let strategy = if projection.starts_with('(')
-                    && matches!(plan.as_str(), "count" | "pivot" | "lazy")
+                    && matches!(plan.as_str(), "count" | "pivot" | "lazy" | "compact")
                 {
-                    if plan == "lazy" && step != ":missing" {
+                    if plan == "compact" && step != ":missing" {
+                        "open-compact"
+                    } else if plan == "lazy" && step != ":missing" {
                         "open-lazy"
                     } else if plan == "pivot" && step != ":missing" {
                         "open-pivot"
@@ -136,7 +138,8 @@ fn optional_scope_bound_sources_and_projection_do_not_lose_duplicates() {
         assert!(
             !trace.contains("strategy=open-count")
                 && !trace.contains("strategy=open-pivot")
-                && !trace.contains("strategy=open-lazy"),
+                && !trace.contains("strategy=open-lazy")
+                && !trace.contains("strategy=open-compact"),
             "{q} {trace}"
         );
     }
