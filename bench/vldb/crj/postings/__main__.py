@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from ..prefixes.flow import Checked
+from .model import Prices
 
 
 def main():
@@ -22,7 +23,11 @@ def main():
     private.add_argument("--manifest", type=Path)
     for cmd in (wd, synth, private):
         cmd.add_argument("--flow", type=Path, help="optional existing prefix-flow executable")
+    for cmd in (wd, synth):
+        cmd.add_argument("--alpha", type=int, choices=(1, 4, 16), help="cost per posting in addition to each delivery")
     args = parser.parse_args()
+    if args.command != "replay":
+        args.prices = Prices(alpha=args.alpha, beta=1) if args.alpha else Prices()
     solver = Checked(args.flow.resolve(strict=True)) if args.flow else None
     if args.command == "wdbench":
         from .wdbench import wdbench

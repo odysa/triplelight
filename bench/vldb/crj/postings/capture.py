@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 from ..prefixes.capture import cohort, reference
-from .dispatch import POLICIES
+from .dispatch import POLICIES, WEIGHTED
 
 
 def capture(args, modes):
@@ -38,10 +38,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("source", "store", "binary", "private"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--weighted", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     os.environ["RAYON_NUM_THREADS"] = "2"
-    capture(args, POLICIES)
+    capture(args, WEIGHTED if args.weighted else POLICIES)
 
 
 if __name__ == "__main__":

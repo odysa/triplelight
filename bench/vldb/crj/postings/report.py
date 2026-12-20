@@ -50,8 +50,17 @@ def check(row):
             raise ValueError("invalid posting cost or ratio")
     if not union["dual"] <= opt <= union["paid"] <= 2 * union["dual"]:
         raise ValueError("invalid dual certificate")
-    if (union["rounds"] != union["dual"] or union["paid"] != 2 * union["dual"]
-            or any(arm["paid"] != arm["items"] for arm in (memo, union))):
+    if "beta" in row:
+        alpha = row["alpha"]
+        if (not _natural(alpha) or alpha not in (1, 4, 16) or not _natural(row["beta"]) or row["beta"] != 1
+                or not _natural(union["funded"]) or not union["items"] <= union["funded"] <= 2 * union["rounds"]
+                or union["funded"] * alpha + union["events"] > 2 * union["dual"]
+                or not union["rounds"] <= union["dual"] <= (alpha + 1) * union["rounds"]
+                or not union["rounds"] <= union["events"] <= 2 * union["rounds"]
+                or any(arm["paid"] != arm["items"] * alpha + arm["events"] for arm in (memo, union))):
+            raise ValueError("invalid mixed purchase")
+    elif (union["rounds"] != union["dual"] or union["paid"] != 2 * union["dual"]
+          or any(arm["paid"] != arm["items"] for arm in (memo, union))):
         raise ValueError("invalid unit postings")
 
 

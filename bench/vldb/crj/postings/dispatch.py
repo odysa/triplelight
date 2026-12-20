@@ -8,6 +8,7 @@ from ...wdbench.prepare import digest
 from ..prefixes.capture import reference
 
 POLICIES = tuple(prefix + model for model in ("paired", "meeting") for prefix in ("", "memo-", "union-"))
+WEIGHTED = tuple(f"weighted{a}-{model}" for model in ("paired", "meeting") for a in (1, 4, 16))
 SHAPE = ("rows", "sources", "targets", "pairs")
 CORE = ("events", "edges", "rounds")
 SHARED = ("items", "edge_items", "reused", "reused_edges")
@@ -15,6 +16,8 @@ PROBES = ("seeks", "counts", "peak_bytes")
 
 
 def _metrics(policy):
+    if policy in WEIGHTED:
+        return CORE + SHARED + ("alpha", "dual", "funded")
     return CORE + SHARED if "-" in policy else CORE
 
 
@@ -22,18 +25,21 @@ def _signature(value):
     return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value)
 
 
-def validate(ledger, forecasts):
+def validate(ledger, forecasts, weighted=False):
     """Verify the redacted public ledger against the independent model and HDT evidence."""
     ref = reference()["answers"]
+    modes = WEIGHTED if weighted else POLICIES
     if (set(ledger) != {"version", "revision", "worker_sha256", "inputs", "runs"}
-            or type(ledger["version"]) is not int or ledger["version"] != 1
+            or type(ledger["version"]) is not int or ledger["version"] != (2 if weighted else 1)
             or not re.fullmatch("[0-9a-f]{40}", ledger["revision"])
-            or not _signature(ledger["worker_sha256"]) or set(ledger["inputs"]) != set(POLICIES)
+            or not _signature(ledger["worker_sha256"]) or set(ledger["inputs"]) != set(modes)
             or not all(map(_signature, ledger["inputs"].values()))):
         raise ValueError("invalid dispatch metadata")
-    index = {(r["id"], r["model"]): r for r in forecasts}
-    expected = {(ident, arm) for ident in ref for arm in POLICIES}
-    if len(index) != len(forecasts) or set(index) != {(k, m) for k in ref for m in ("paired", "meeting")}:
+    index = {(r["id"], r["model"], r.get("alpha")): r for r in forecasts}
+    expected = {(ident, arm) for ident in ref for arm in modes}
+    prices = (1, 4, 16) if weighted else (None,)
+    keys = {(k, m, a) for k in ref for m in ("paired", "meeting") for a in prices}
+    if len(index) != len(forecasts) or set(index) != keys:
         raise ValueError("incomplete forecast coverage")
     for row in ledger["runs"]:
         key, policy = row["id"], row["policy"]
@@ -46,9 +52,12 @@ def validate(ledger, forecasts):
                 or row["typed"] != ref[key] or type(row["typed"][0]) is not int):
             raise ValueError("invalid counters or independent typed answer mismatch")
         model = policy.split("-")[-1]
-        forecast = index[key, model]
-        arm = forecast["union" if policy.startswith("union-") else "memo"]
-        if any(row[k] != forecast[k] for k in SHAPE) or any(row[k] != arm[k] for k in _metrics(policy)):
+        if weighted and f"weighted{row['alpha']}-{model}" != policy:
+            raise ValueError("worker price disagrees with policy")
+        forecast = index[key, model, row.get("alpha")]
+        arm = forecast["union" if weighted or policy.startswith("union-") else "memo"]
+        if (any(row[k] != forecast[k] for k in SHAPE)
+                or any(row[k] != arm[k] for k in _metrics(policy) if k != "alpha")):
             raise ValueError("worker and posting replay disagree")
         # These particular inputs have no free domain probes or maximal
         # predecessor IDs. This equality is an observation about this cohort.
@@ -58,9 +67,10 @@ def validate(ledger, forecasts):
         raise ValueError("missing worker runs")
 
 
-def collect(forecasts, binary, prefix, revision):
-    ledger = dict(version=1, revision=revision, worker_sha256=digest(binary.read_bytes()), inputs={}, runs=[])
-    for policy in POLICIES:
+def collect(forecasts, binary, prefix, revision, weighted=False):
+    ledger = dict(version=2 if weighted else 1, revision=revision, worker_sha256=digest(binary.read_bytes()),
+                  inputs={}, runs=[])
+    for policy in (WEIGHTED if weighted else POLICIES):
         raw = prefix.with_name(f"{prefix.name}-{policy}.jsonl").read_bytes()
         ledger["inputs"][policy] = digest(raw)
         for attempt in map(json.loads, raw.splitlines()):
@@ -73,7 +83,7 @@ def collect(forecasts, binary, prefix, revision):
             fields = SHAPE + _metrics(policy) + PROBES
             ledger["runs"].append(dict(id=attempt["id"], policy=policy, typed=attempt["typed"],
                                        **{k: batch[k] for k in fields}))
-    validate(ledger, forecasts)
+    validate(ledger, forecasts, weighted)
     return ledger
 
 
@@ -83,9 +93,10 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("prefix", type=Path)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--weighted", action="store_true")
     args = parser.parse_args()
     forecasts = list(map(json.loads, args.forecasts.read_bytes().splitlines()))
-    result = collect(forecasts, args.binary, args.prefix, args.revision)
+    result = collect(forecasts, args.binary, args.prefix, args.revision, args.weighted)
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

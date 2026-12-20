@@ -140,7 +140,7 @@ def inspect(graph, plus, inverse, meeting, memo, union, *, prices=Prices(), limi
         lower = choice.cost
         missing = [profiles[k] for k, n in choice.lengths.items() if n > profiles[k].cursor.length]
         history.append([lower, extra, len(missing)])
-        if missing and lower < upper:
+        if missing and lower < upper and not prices.beta:
             closure = _closed_lists(missing, streams, choice.lengths, completed, edges, prices)
         if not missing or closure:
             upper = lower
@@ -161,7 +161,8 @@ def inspect(graph, plus, inverse, meeting, memo, union, *, prices=Prices(), limi
         before = extra
         for p in missing:
             length = p.cursor.length
-            stop = min(upper * prices.width, max(1, 2 * length), length + limits.extra - extra)
+            cap = upper // prices.beta if prices.beta else upper * prices.width
+            stop = min(cap, max(1, 2 * length), length + limits.extra - extra)
             extra += p.extend(stop)
             if extra >= limits.extra:
                 break
