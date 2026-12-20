@@ -22,7 +22,9 @@ fn disk_snapshot_cli_survives_process_restart() {
     let report = String::from_utf8(explain.stdout).unwrap();
     assert!(report.contains("patterns=1 in=1 out=2 "), "{report}");
     let second=Command::new(exe).arg("build-disk").arg(&nt).arg(&snapshot).arg("--parallel-load=1").output().unwrap();
-    assert!(!second.status.success());
+    assert_eq!(second.status.code(), Some(1));
+    let error = String::from_utf8_lossy(&second.stderr);
+    assert!(error.contains("disk build failed") && !error.contains("panicked"), "{error}");
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -120,6 +122,35 @@ fn disk_build_help_explains_advisory_memory_and_worker_controls() {
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("--parallel-load=N"));
+    assert!(text.contains("up to 8 workers"));
+    assert!(text.contains("one per retained order (4 or 6)"));
     assert!(text.contains("--build-memory-mb=N"));
     assert!(text.contains("not a process RSS limit"));
+}
+
+#[test]
+fn build_disk_reports_invalid_options_and_data_without_panicking() {
+    let root = std::env::temp_dir().join(format!("triplelight-build-errors-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let run = |name: &str, flag: &str, code: i32, message: &str| {
+        let dest = root.join(format!("{name}-{flag}"));
+        let result = Command::new(env!("CARGO_BIN_EXE_triplelight")).arg("build-disk")
+            .arg(root.join(name)).arg(&dest).arg(flag).output().unwrap();
+        let error = String::from_utf8_lossy(&result.stderr);
+        assert_eq!(result.status.code(), Some(code), "{error}");
+        assert!(error.contains(message) && !error.contains("panicked"), "{error}");
+        assert!(!dest.join("MANIFEST").exists());
+    };
+    for value in ["0", "invalid", ""] {
+        run("missing.nt", &format!("--parallel-load={value}"), 2, "--parallel-load");
+    }
+    run("missing.nt", "--parallel-load", 2, "--parallel-load");
+    run("missing.nt", "--parallel-load=2", 1, "disk build failed");
+    for name in ["bad.nt", "bad.ttl"] {
+        std::fs::write(root.join(name), "not a triple\n").unwrap();
+        run(name, "--parallel-load=1", 1, "disk build failed");
+    }
+    run("bad.nt", "--parallel-load=4", 1, "disk build failed");
+    run("bad.ttl", "--parallel-load=4", 2, "N-Triples only");
+    std::fs::remove_dir_all(root).unwrap();
 }

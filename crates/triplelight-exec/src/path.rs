@@ -60,6 +60,45 @@ enum P {
     Neg(Vec<Option<TermId>>),
 }
 
+impl P {
+    /// Whether a match can be obtained without taking a graph edge.
+    fn nullable(&self) -> bool {
+        match self {
+            Self::Link(_) | Self::Neg(_) => false,
+            Self::Star(_) | Self::Opt(_) => true,
+            Self::Plus(q) | Self::Rev(q) => q.nullable(),
+            Self::Seq(a, b) => a.nullable() && b.nullable(),
+            Self::Alt(a, b) => a.nullable() || b.nullable(),
+        }
+    }
+}
+
+/// A term in the syntax anchors even a zero-length match outside the
+/// graph. A binding in an incoming row only restricts the path's result.
+#[derive(Clone, Copy)]
+enum Endpoint {
+    Term(TermId),
+    Column(usize),
+}
+
+impl Endpoint {
+    fn value(self, row: &Row) -> Option<TermId> {
+        match self {
+            Self::Term(id) => Some(id),
+            Self::Column(i) => (row[i] != UNBOUND).then_some(row[i]),
+        }
+    }
+
+    fn bind(self, row: &mut Row, id: TermId) -> bool {
+        if let Self::Column(i) = self {
+            // Both endpoints can denote the same variable.
+            if row[i] != UNBOUND && row[i] != id { return false }
+            row[i] = id;
+        }
+        true
+    }
+}
+
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     fn resolve_path(&self, p: &Ppe) -> P {
         match p {
@@ -242,61 +281,57 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         nodes
     }
 
-    /// The ID an endpoint has in `row`: a constant (interned, so a term absent from the store still matches itself
-    /// on a zero-length path), a bound variable, or `None` if it is an unbound variable.
-    fn endpoint(&self, tp: &TermPattern, row: &Row) -> Result<Option<TermId>, usize> {
-        match tp {
-            TermPattern::Variable(v) => { let i = self.var(v); if row[i] == UNBOUND { Err(i) } else { Ok(Some(row[i])) } }
-            TermPattern::BlankNode(b) => { let i = self.vars[&format!("_:b{}", b.as_str())]; if row[i] == UNBOUND { Err(i) } else { Ok(Some(row[i])) } }
-            TermPattern::NamedNode(n) => Ok(Some(self.intern(&n.clone().into()))),
-            TermPattern::Literal(l) => Ok(Some(self.intern(&l.clone().into()))),
-            // SPARQL 1.2: a ground triple term is a constant; any other is its hidden variable, unified with the
-            // pattern once the path has bound it (`unify_path_endpoints`). `eval_path` has already returned on a ground
-            // pattern that denotes no RDF term.
+    fn endpoint(&self, tp: &TermPattern) -> Option<Endpoint> {
+        Some(match tp {
+            TermPattern::Variable(v) => Endpoint::Column(self.var(v)),
+            TermPattern::BlankNode(b) => Endpoint::Column(self.vars[&format!("_:b{}", b.as_str())]),
+            TermPattern::NamedNode(n) => Endpoint::Term(self.intern(&n.clone().into())),
+            TermPattern::Literal(l) => Endpoint::Term(self.intern(&l.clone().into())),
+            // A non-ground triple pattern is a hidden variable until
+            // unify_path_endpoints. An invalid ground term has no matches.
             #[cfg(feature = "rdf-12")]
             TermPattern::Triple(t) => match crate::triple_term::hidden_var(t) {
-                Some(h) => { let i = self.vars[&h]; if row[i] == UNBOUND { Err(i) } else { Ok(Some(row[i])) } }
-                None => Ok(Some(crate::triple_term::ground_term(t).map_or(UNBOUND, |term| self.intern(&term)))),
+                Some(h) => Endpoint::Column(self.vars[&h]),
+                None => Endpoint::Term(self.intern(&crate::triple_term::ground_term(t)?)),
             },
-        }
+        })
     }
 
     pub(super) fn eval_path(&self, subject: &TermPattern, path: &Ppe, object: &TermPattern, input: Vec<Row>) -> Vec<Row> {
-        // A ground triple-term endpoint with a literal or triple-term subject is no RDF term: nothing matches it.
-        #[cfg(feature = "rdf-12")]
-        if [subject, object].iter().any(|tp| matches!(tp, TermPattern::Triple(t) if crate::triple_term::is_ground(t) && crate::triple_term::ground_term(t).is_none())) {
+        if input.is_empty() { return input }
+        let (Some(s), Some(o)) = (self.endpoint(subject), self.endpoint(object)) else {
             return Vec::new();
-        }
+        };
         let p = self.resolve_path(path);
+        // SPARQL 1.1 §18.4. Only two variable endpoints restrict the
+        // zero-length identity relation to nodes(G). Every nonempty walk
+        // already witnesses membership at both ends.
+        let nodes_only = matches!((s, o), (Endpoint::Column(_), Endpoint::Column(_))) && p.nullable();
         let mut out = Vec::new();
-        // Rows that bind the endpoints the same way share one traversal.
         let mut memo: FastMap<(Option<TermId>, Option<TermId>), Vec<(TermId, TermId)>> = FastMap::default();
         for (n, row) in input.into_iter().enumerate() {
             if n.is_multiple_of(4096) { self.check() }
-            let s = self.endpoint(subject, &row);
-            let o = self.endpoint(object, &row);
-            // A variable endpoint bound by an earlier pattern (VALUES, BIND, a join) stands for a solution of the path
-            // evaluated on its own, whose zero-length matches range only over the graph's nodes. A term that occurs
-            // in no triple can match no step either, so such a row has no solutions. (A constant written in the path
-            // itself is different: `<x> :p* ?y` matches <x> even if <x> is not in the graph.)
-            if [(subject, s), (object, o)].iter().any(|(tp, e)| matches!(tp, TermPattern::Variable(_) | TermPattern::BlankNode(_))
-                && matches!(e, Ok(Some(x)) if !self.is_graph_node(*x))) { continue }
-            let key = (s.ok().flatten(), o.ok().flatten());
-            let pairs = memo.entry(key).or_insert_with(|| match key {
-                (Some(x), Some(y)) => { let mut v = Vec::new(); self.step(&p, false, x, &mut v); v.into_iter().filter(|&z| z == y).map(|z| (x, z)).collect() }
-                (Some(x), None) => { let mut v = Vec::new(); self.step(&p, false, x, &mut v); v.into_iter().map(|z| (x, z)).collect() }
-                (None, Some(y)) => { let mut v = Vec::new(); self.step(&p, true, y, &mut v); v.into_iter().map(|z| (z, y)).collect() }
-                (None, None) => { let mut v = Vec::new(); self.all_pairs(&p, &mut v); v }
+            let key = (s.value(&row), o.value(&row));
+            let pairs = memo.entry(key).or_insert_with(|| {
+                // Check at most one node per traversal, including misses.
+                // all_pairs enumerates the graph domain itself.
+                if nodes_only && let Some(x) = key.0.or(key.1)
+                    && (key.0.is_none() || key.1.is_none() || key.0 == key.1)
+                    && !self.is_graph_node(x)
+                {
+                    return Vec::new();
+                }
+                let mut v = Vec::new();
+                match key {
+                    (Some(x), Some(y)) => { self.step(&p, false, x, &mut v); v.into_iter().filter(|&z| z == y).map(|z| (x, z)).collect() }
+                    (Some(x), None) => { self.step(&p, false, x, &mut v); v.into_iter().map(|z| (x, z)).collect() }
+                    (None, Some(y)) => { self.step(&p, true, y, &mut v); v.into_iter().map(|z| (z, y)).collect() }
+                    (None, None) => { let mut all = Vec::new(); self.all_pairs(&p, &mut all); all }
+                }
             });
             for &(a, b) in pairs.iter() {
                 let mut r = row.clone();
-                if let Err(i) = s { r[i] = a }
-                if let Err(j) = o {
-                    // `?x path ?x`: the second occurrence must agree with the first.
-                    if r[j] != UNBOUND && r[j] != b { continue }
-                    r[j] = b
-                }
-                out.push(r);
+                if s.bind(&mut r, a) && o.bind(&mut r, b) { out.push(r) }
             }
         }
         #[cfg(feature = "rdf-12")]
