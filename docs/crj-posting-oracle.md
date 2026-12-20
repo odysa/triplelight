@@ -2180,3 +2180,458 @@ python3 -B -m "$s" --ablate project "$PRIVATE/ablate.jsonl" "$WORKER" \
     "$PRIVATE/ablate-worker/probe" --revision b7d9cd4931c572cfeeb9d786565ff817b10eb525 \
     > "$PRIVATE/ablate-runs.jsonl"
 ```
+
+## Independent sink replay
+
+The [five-arm ledger](../bench/results/crj-posting-oracle/sink/runs.jsonl)
+covers the ten frozen batches on worker
+`87cae88ea6e894e8087413adf04b22248e0c39c9`. The
+[model](../bench/vldb/crj/postings/sink_dispatch.py) starts from
+first-distinct input order and ordinary trace commitments. It detects
+meetings independently by computing intersections from scratch. The Rust
+worker tracks incremental arrival marks on revisits. All 50 attempts
+completed, with no fallback, identical typed answers, and matching
+[logical counters](../bench/results/crj-posting-oracle/sink/predictions.jsonl).
+The three controls reproduced their earlier work counts.
+
+| Width | Fixed-order events | Sink events | Sink edges | Component rounds | Frame visits | Contact probes | Live contacts |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 587,922 | 561,578 | 339,118 | 280,677 | 721,146 | 883,742 | 32,335 |
+| 4 | 571,764 | 541,232 | 323,232 | 270,504 | 723,387 | 3,531,283 | 60,835 |
+
+Both widths reduced deliveries on nine batches and tied on
+`c2rpqs/234`. At width four the reduction was 5.34% from the fixed
+order and 18.80% from ordinary meeting. Query `c2rpqs/143` accounted
+for 26,686 of the 30,532 deliveries saved over fixed order. Width
+four itself incurred 22 and 46 more deliveries than width one on
+`c2rpqs/129` and `c2rpqs/133` respectively.
+
+There were 112 non-singleton rounds at each width, all on
+`c2rpqs/143`. The maxima were three members, four distinct roles,
+and DFS depths 11 and 14 at widths one and four respectively. Across
+each ten-batch sum, $E/R$ is below 2.001, a certificate against the
+sum of the best per-batch arbitrary-order prefix costs. This is a
+worst-case bound. The realized ratio can be smaller.
+
+| Width | Misses including live | Final false | Final true | Negative covers | Joint negatives | Joint positives |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 798,865 | 84,649 | 228 | 8,165 | 48 | 2 |
+| 4 | 3,347,860 | 183,080 | 343 | 11,056 | 60 | 7 |
+
+A live contact is a successful lookup of an unfinished demand. It
+still counts as a miss for prior facts. Contact probes now include
+all non-diagonal candidates on each visit, even when the contact's
+role has never opened. This is substantially more table traffic
+than fixed order. Any latency claim requires separate measurement.
+
+```sh
+s=bench.vldb.crj.postings.sink_dispatch
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/sink.jsonl"
+cmp "$PRIVATE/sink.jsonl" "$r/sink/predictions.jsonl"
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/sink-worker"
+python3 -B -m "$s" project "$PRIVATE/sink.jsonl" "$WORKER" \
+    "$PRIVATE/sink-worker/probe" --revision 87cae88ea6e894e8087413adf04b22248e0c39c9 \
+    > "$PRIVATE/sink-runs.jsonl"
+```
+
+### Continuing through a singleton
+
+A width-one or width-four `solo` traversal can stay on a visited pair
+with no live links. Advance its two principals and check ordinary proofs
+and new seed contacts until a proof or a live dependency appears.
+Commit the proof immediately. With a new live link, discard the DFS and
+restart from the earliest unfinished ordinal. With live links already
+present at the initial check, follow the ordinary sink algorithm.
+
+**Guarantee.** While the pair lacks a proof and has no live link it
+constitutes a singleton sink, even if another stack frame now has a
+proof. The charging argument applies to each individual round. Neither
+the fact table nor the eligibility of existing seed contacts changes
+during such a continuation. Testing each new contact once and retaining
+the three negative-cover flags suffices. Thus the $w^2+2w$ bound on
+probes per frame includes the entire continuation. The policy may
+change the order because an ancestor's proof can be delayed.
+
+The [independent forecasts](../bench/results/crj-posting-oracle/solo/predictions.jsonl)
+match all [70 worker attempts](../bench/results/crj-posting-oracle/solo/runs.jsonl)
+at `8f6589ac10023674618aa41445c0376ec1982805`, including the five fresh
+controls, typed answers and absence of fallback.
+
+| Policy | Events | Edges | Rounds | Frames | Probes | Live | Negative covers | Relays |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| solo1 | 561,918 | 339,317 | 280,847 | 424,425 | 67,235 | 9,909 | 8,106 | 224 |
+| solo4 | 541,288 | 323,292 | 270,532 | 431,427 | 271,941 | 25,692 | 11,044 | 341 |
+
+Both reduced total table lookups by over 92%, at the cost of 340 and
+56 additional graph deliveries. At width four the differences were
+$-2,+6,-56,+108$ deliveries on `129`, `133`, `123` and `143`, respectively,
+with six ties. Both widths still had 112 non-singleton rounds with
+at most four roles. The same [literal all-order tests](../bench/results/crj-posting-oracle/solo/checks.json)
+pass on both graph families.
+
+A five-vertex counterexample uses edges $0\to4$, $1\to1,2$ and
+$2\to1,4$ with positive-length demands $(2,4),(1,3),(1,4)$.
+At either width, ordinary sink needs six events and four probes.
+Continuation needs eight events and eight or nine probes. Conversely
+with edges $0\to5$, $1\to3,4$, $2\to1,5$ and demands
+$(2,5),(1,4),(1,5)$, continuation reduces twelve deliveries to ten.
+The best directional prices are five and six respectively.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.sink_checks --solo | cmp - "$r/solo/checks.json"
+s=bench.vldb.crj.postings.sink_dispatch
+python3 -B -m "$s" --solo report
+python3 -B -m "$s" --solo forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/solo.jsonl"
+cmp "$PRIVATE/solo.jsonl" "$r/solo/predictions.jsonl"
+python3 -B -m "$s" --solo capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/solo-worker"
+python3 -B -m "$s" --solo project "$PRIVATE/solo.jsonl" "$WORKER" \
+    "$PRIVATE/solo-worker/probe" --revision 8f6589ac10023674618aa41445c0376ec1982805 \
+    > "$PRIVATE/solo-runs.jsonl"
+```
+
+## When an optimal order can be computed with advice
+
+Consider the subproblem with one common target $t$ and a set of distinct
+sources. Reversing the graph and the requests gives the common-source
+version. A different target in a right or a joint contact can never be
+a demand. Only the left axis can supply a citation here. First remove
+free rows, which can always be finalized immediately. A left contact at
+$t$ itself would already yield direct success.
+
+Fix a reverse prefix length $y$. Let $d_s(y)$ be the least forward
+length that, with that reverse prefix, gives an ordinary physical proof
+for $(s,t)$. It is the first feasible point on $s$'s ordinary
+staircase. The following decomposition assumes access to the completed
+profiles and truth values.
+
+* For a **positive** source, create a virtual root with an arc to $s$
+  of cost $d_s(y)$. For each retained non-self neighbor $v$ with a
+  positive demanded answer, add $v\to s$ of cost its discovery rank
+  at $s$. An order must pay for one such incoming edge per vertex and
+  cannot use a directed cycle. Conversely a rooted spanning branching
+  gives a feasible parent-before-child order. The positive optimum is
+  the minimum branching cost, a classical polynomial-time problem
+  [solved by Edmonds](https://nvlpubs.nist.gov/nistpubs/jres/71B/jresv71Bn4p233_A1b.pdf).
+* For a **negative** source, if the shared reverse stream has exhausted,
+  every such row is free at this $y$. Otherwise its ordinary price is
+  the full forward length $L_s$. A shortcut is eligible only on a
+  complete nonempty window with all its non-self neighbors demanded
+  and negative. Draw arcs from the source to **all** these prerequisites.
+  Set $b_s=e_s$ for these sources (the seed end rank), $b_s=L_s$ for
+  the rest. The negative optimum equals $\sum_s b_s$ plus the minimum
+  cost of a directed feedback vertex set with weights $L_s-b_s$.
+
+For the second equality, vertices with an unmet prerequisite at their
+turn must pay full price. They intersect every directed cycle since the
+first vertex in that cycle is such a vertex. Conversely process a feedback
+set first at full price, then remove sinks of the remaining acyclic graph
+one by one at their base prices. All required predecessors are available.
+The two signs have no cross-dependency. A negative source cannot reach a
+positive source in one step, and positive citations use only true facts.
+Minimize $y$ plus the two costs over zero and the reverse thresholds.
+If every row is negative, paired execution for any fixed order costs
+exactly twice its directional optimum. Each round buys one shared
+reverse step. Until that cursor is exhausted, the current distinct
+source needs its full or shortcut price, independently of the
+other forward streams. Exhaustion stops all remaining work.
+
+### Width one
+
+Here every vertex has at most one potential prerequisite. Let $p_s$
+be its price, infinity when absent. The directed cycles of this partial
+function are vertex-disjoint. Write $b_s(y)=\min(d_s(y),p_s)$. The
+exact all-order directional cost is
+
+$$
+\min_y \left[y+\sum_s b_s(y)
+    + \sum_C\min_{s\in C}\big(d_s(y)-b_s(y)\big)\right].
+$$
+
+Every cycle $C$ must retain one ordinary anchor. Paying its smallest
+penalty suffices, since the other cheaper choices now form an acyclic
+graph. Ties can use the ordinary proof. The
+[algorithm](../bench/vldb/crj/postings/spoke_order.py) sweeps $y$ in
+increasing order. Each change decreases one $d_s$. Its anchor penalty
+is nonincreasing, so a cycle minimum can be updated in constant time.
+For $M$ staircase changes and $n$ sources the sweep, including sorting
+and order reconstruction, costs $O(n+M\log(2+M))$ after the profiles
+are available.
+
+The [checker](../bench/vldb/crj/postings/order_checks.py) validates
+each advised prefix allocation, its reconstructed order, a separate
+fixed-order cut and a real paired schedule. Across the three-vertex
+graphs, all targets, orientations and closures, the 6,144 optima agree
+with all 36,864 order evaluations. There are 896 instances with at
+least one prerequisite cycle.
+
+The following [measurements](../bench/results/crj-posting-oracle/sink/order-checks.json)
+use the hidden-exit family with $L=k^2$ and the last source as winner.
+The paired column assumes the order was supplied. Computing that advice
+from full forward profiles and the one shared reverse profile consumes
+the deliveries in the final column, even if their results are cached.
+
+| $k$ | Best directional price | Paired with advice | Blind sink policy | Full profile deliveries |
+|---:|---:|---:|---:|---:|
+| 2 | 5 | 10 | 13 | 54 |
+| 4 | 19 | 38 | 83 | 642 |
+| 8 | 71 | 142 | 583 | 9,186 |
+| 16 | 271 | 542 | 4,367 | 139,074 |
+
+### Hardness from width two
+
+Both deciding an all-order directional budget and deciding a best
+paired-execution budget are NP-complete at every fixed width at least
+two. This holds for positive-length queries on one target with only
+negative demands. For membership, guess an order and prefixes, or
+simulate the paired execution in a guessed order. Each physical
+stream is polynomial in the explicit graph size.
+
+Reduce from [Karp's Node Cover, item 5](https://www.cs.umd.edu/~gasarch/BLOGPAPERS/Karp.pdf#page=14).
+Use simple connected undirected instances with at least two vertices.
+Connectivity can be enforced by a fresh universal center with $k+2$
+additional leaves and budget $k+1$, for a nontrivial original budget
+$k$. The center is forced.
+
+Replace each undirected vertex with a root and a directed binary
+fan-out chain to its neighbors' roots. For degree above two, send one
+arc to a neighbor and the other to the next private chain vertex,
+until the last vertex has two neighbor arcs. For degree one pad the
+root with a private dead-end child. The resulting $n$ core vertices
+form a strongly connected graph. Each has two outgoing edges, including
+any edge to one of the $p$ dead ends. Every full core traversal costs
+$F=3n+p$, since it sees $2n$ edges and $n+p$ list ends.
+
+The minimum directed feedback set size equals the original vertex
+cover size $\tau$. Each undirected edge gives a directed cycle contained
+in its two endpoint gadgets. Projecting any feedback set to the owners
+of its vertices therefore covers every original edge. Conversely remove
+the roots of a vertex cover. Internal chain vertices can lie on a cycle
+only with their own root, because they have a unique incoming chain
+edge. A remaining cycle would use an edge between uncovered roots.
+
+Demand every core vertex and dead end against a fresh target with
+$nF+p+1$ otherwise isolated incoming parents. No reverse prefix within
+the full forward budget helps. A dead end needs one delivery. Every core
+vertex needs three if both its children are earlier in the order and
+$F$ otherwise. Thus
+
+$$
+ D^*_w=p+3n+(F-3)\tau.
+$$
+
+Test this expression with $k$ in place of $\tau$, or twice that value
+for the paired decision problem. This proves hardness even without
+joint contacts. The finite checker instantiates edges, a path, a
+triangle, a degree-three star and a four-cycle at widths two and four.
+It tests every core order after the dead ends, which can always move
+first without increasing cost.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_order
+python3 -B -m bench.vldb.crj.postings.order_checks | cmp - "$r/sink/order-checks.json"
+```
+
+## An exact arbitrary-order oracle
+
+The [search](../bench/vldb/crj/postings/ground.py) combines a cut
+relaxation, a test for chronological feasibility at the resulting
+allocation, and branching only when that test fails. The objective is
+$D^*_w$. It prices directional prefix deliveries. Choosing a single
+order minimizing the realized paired work is a different objective.
+
+### Relax, then require a first proof
+
+1. Grant all distinct demanded facts at their correct truth values,
+   independently of their position. Still require actual principal
+   prefixes for the chosen citation, including each required seed end.
+   The same two-role staircases and minimum cut apply. Every ordered
+   solution satisfies this relaxation. Conditional subproblems may
+   forbid selected contacts when constructing a particular row's
+   staircase.
+2. At the allocation returned by the cut, mark the rows with ordinary
+   physical or free proofs. For each other row, collect all its
+   affordable alternatives. Each alternative needs either one positive
+   fact or the full set of negative facts for a cover. Repeatedly
+   mark a row when all members of **one** alternative have been marked.
+   Counters and reverse incidence lists suffice, as in
+   [Dowling and Gallier's Horn propagation](https://doi.org/10.1016/0743-1066%2884%2990014-1).
+3. If everything is marked, marking order realizes all proofs at the
+   cut price. If propagation stalls, each unmarked row's every
+   affordable proof needs another unmarked row. Draw arcs to those
+   prerequisites and find any sink component $C$. For each $v\in C$
+   create a child that forbids $v$ to cite **any** member of $C$.
+   Leave other choices intact, including earlier exclusions.
+
+**Why this works.** Every chronological proof must eventually be
+marked, by induction in its chosen order. Conversely the marking order
+is itself such an order. This characterizes feasibility at fixed
+prefixes even if a single pair has multiple alternative proofs.
+If propagation stalls, every ordered plan at any prefix lengths has
+a first member of $C$. In the child for that member its proof is still
+allowed. The children thus cover all feasible plans of the parent.
+Every child removes at least one currently usable contact and rules
+out the parent's particular allocation for its selected row. The
+search terminates on full finite profiles. This argument also covers
+the case where a different minimum cut at the same price would work.
+A failed propagation alone cannot raise the lower bound.
+
+The search explores the smallest inherited lower bound first. A
+feasible ordinary replay supplies the first upper bound. Prune any
+branch at or above the current feasible price. On budget exhaustion
+the minimum active lower bound, capped at the incumbent, is still
+valid. This can be exponential. There are at most $w^2+2w$ possible
+citation contacts per pair. No source-by-target table of candidate
+demands is constructed.
+
+**A necessary branch.** On the positive hidden-exit family a circular
+chain of first-neighbor facts costs just $k$ in the relaxation, against
+$L+k-1$ in every valid optimum. There is an all-negative example too.
+Use disjoint cycles $0\to1\to2\to0$ and $3\to5\to4\to3$ and demand
+$(0,3),(1,4),(2,5)$. Each joint proof needs two steps on each side,
+then cites the next demand. The relaxed cost is 12. An actual first
+proof requires six steps of exhaustion on one side, after which two
+joint proofs suffice. The exact optimum is 14. The
+[tests](../bench/vldb/crj/postings/test_ground.py) exercise both cases
+and the vertex-cover construction.
+
+### Which orders work
+
+At fixed lengths, the subsets that can be grounded form an
+[antimatroid](https://arxiv.org/abs/1508.05465) on the reachable facts.
+The empty set is allowed, deleting the last proved member preserves
+feasibility, and concatenating two valid sequences while skipping
+duplicates proves their union. Thus finalizing **any** available row
+cannot block a continuation. This conclusion also applies to remaining
+work after sunk deliveries. Any extension of the already paid prefixes
+retains the currently enabled proofs.
+
+At an optimum allocation, choose one affordable proof per row. If its
+prerequisite-to-consumer arcs are acyclic, **every** topological order of
+those arcs attains $D^*_w$. Conversely every optimal ordered allocation
+has such a support DAG, obtained by recording its actual justifications.
+As a sufficient case, if the union of all potentially useful arcs is
+acyclic, every topological order of that union attains the unrestricted
+cut optimum. The union need not be known to a blind operator.
+
+Even acyclic dependencies do not guarantee that the blind policy's
+particular order has an optimal directional cut. Use edges $0\to3$,
+$1\to3$, $2\to2,3,4$ and $3\to4$. Request $(2,4),(2,3),(3,4)$.
+The only potentially useful contacts serve the first demand. Its
+reverse cursor immediately sees 2 while the forward cursor sees just
+the self-loop. At widths one and four the blind policy sees no live
+contacts and finishes in that order with six events. The fixed-order
+directional optimum is four. Moving $(3,4)$ first allows one forward
+event at 3 and two at 2 to prove everything for three. A free choice
+made after delivery need not have been free to a planner starting
+from scratch.
+
+### Partial profiles and private receipts
+
+The [driver](../bench/vldb/crj/postings/ground_dispatch.py) starts
+each width independently with the lengths delivered by the ordinary
+meeting control. For a missing physical proof on an unfinished axis,
+the next uninspected token is an optimistic threshold. Every unseen
+contact or meeting likewise needs at least one such extension. If
+the minimizing cut crosses an uninspected boundary, inspect a
+geometric chunk at every such role. From length $l$, try to reach
+$\max(1,2l)$, stopping at exhaustion, the incumbent price or the
+remaining inspection budget. Recompute the relaxation. When the
+chosen allocation is entirely visible, test its actual premises.
+Filtering out an alternative already dominated by an ordinary
+threshold cannot lose a witness at a visible allocation.
+
+The [public receipts](../bench/results/crj-posting-oracle/sink/ground.jsonl)
+use a four-node search budget, including the root, with the
+[large prefix budgets](crj-prefix-inspection.md) per batch and width.
+All 20 optima closed at the root after refinement. No ordering
+assumption about the real graph was needed. A supported optimum
+can exist even though the blind policy encounters cyclic dependencies.
+
+| Width | Fixed-order optimum | Best over orders | Blind deliveries | Blind / best | Cut passes | Extra inspections |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 361,926 | 346,080 | 561,578 | 1.6227 | 68 | 219,912 |
+| 4 | 352,586 | 331,394 | 541,232 | 1.6332 | 71 | 126,459 |
+
+The fractions divide pooled events by summed per-query optima.
+All individual ratios are at most two on this cohort. Ordering reduces
+the optimum by 4.38% and 6.01%. On `c2rpqs/143` alone, the arbitrary-order
+optima are 337,664 and 323,127. Its 413,014 distinct demands took 13
+and 14 cut passes respectively.
+
+Each extra inspection is one **new event position** beyond the
+meeting control's retained prefix for that specific role root within
+the batch. Edge deliveries and list-end markers both count, including
+repeated neighbors. Repeated scans of the same inspected positions add
+nothing. The same physical cell inspected by two roots counts twice.
+Across all ten batches the starting lengths cost 666,578 at either
+width. The two separate inspectors thus see 886,490 and 793,037 event
+positions respectively, including their starting inputs. This
+accounting excludes flow computation, rule propagation and reading
+cached data again. It is separate from graph seeks, elapsed time and
+the optimum's own prefix lengths.
+
+The [finite checks](../bench/results/crj-posting-oracle/sink/ground-checks.json)
+compare the search with literal all-order enumeration on both graph
+families used for the blind bound. All 6,144 optima agree. Among the
+three-vertex instances 784 needed branching in this solver. The
+public report replays the numerical search history, validates trace
+commitments and intersects the results with independently obtained
+bounds. Privately regenerating the receipts checks each proposed
+native flow, the actual graph witnesses and their grounding.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_ground bench.vldb.crj.postings.test_ground_dispatch
+python3 -B -m bench.vldb.crj.postings.ground_checks | cmp - "$r/sink/ground-checks.json"
+s=bench.vldb.crj.postings.ground_dispatch
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/ground.jsonl"
+cmp "$PRIVATE/ground.jsonl" "$r/sink/ground.jsonl"
+```
+
+### Executing the optimal witnesses
+
+A [second replay](../bench/vldb/crj/postings/ground_replay.py) independently
+executes all 20 optimal allocations from fresh cursors. It first reproduces
+the private cut search and checks the published bound histories. In each
+winning plan ordinary and free rows come first in control verdict order.
+Other rows follow in queue order as their premises become available.
+
+For each new role, the verifier delivers exactly its specified prefix
+at first use. It proves the current row using ordinary cursor state or
+the [online seed-window checker](../bench/vldb/crj/postings/spokes.py).
+A fact is inserted only **after** the verifier proves it. The answer
+map must then equal that of the ordinary trace. A further run discards
+the prefix lengths, keeps only the advised order and executes mandatory
+paired progress with fresh cursors.
+
+| Width | Verified optimal events | Edges | Relays | Negative covers | Paired events on that order | Blind events |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 346,080 | 184,255 | 660 | 3,889 | 566,334 | 561,578 |
+| 4 | 331,394 | 175,813 | 943 | 4,643 | 542,252 | 541,232 |
+
+The blind policy saved 4,756 and 1,020 paired events relative to these
+particular permutations. An order attaining the best directional price
+need not minimize mandatory paired work. Neither column for replaying
+advice includes the cost of obtaining it. All three schedules here are
+checked by the reference model. The earlier worker ledger also measures
+the blind schedule.
+
+The [receipts](../bench/results/crj-posting-oracle/sink/witnesses.jsonl)
+commit to the plan with SHA-256 over triples of little-endian unsigned
+64-bit integers, one triple per pair in proof order. Its fields are the
+zero-based first-distinct input ordinal and the two assigned prefix
+lengths. No term IDs or physical paths are included. The public report
+checks arithmetic and coverage. Checking the commitment against actual
+deliveries requires private regeneration.
+
+```sh
+s=bench.vldb.crj.postings.ground_replay
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/witnesses.jsonl"
+cmp "$PRIVATE/witnesses.jsonl" "$r/sink/witnesses.jsonl"
+```

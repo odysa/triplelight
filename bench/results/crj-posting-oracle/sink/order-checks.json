@@ -1,0 +1,257 @@
+{
+  "exhaustive": {
+    "instances": 6144,
+    "orders": 36864,
+    "with_cycles": 896
+  },
+  "gadgets": [
+    {
+      "cover": 1,
+      "edges": [
+        [
+          0,
+          1
+        ]
+      ],
+      "n": 2,
+      "optimum": 13,
+      "permutations": 2,
+      "rank": 8,
+      "width": 2,
+      "worst": 13
+    },
+    {
+      "cover": 1,
+      "edges": [
+        [
+          0,
+          1
+        ]
+      ],
+      "n": 2,
+      "optimum": 13,
+      "permutations": 2,
+      "rank": 8,
+      "width": 4,
+      "worst": 13
+    },
+    {
+      "cover": 1,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "n": 3,
+      "optimum": 19,
+      "permutations": 6,
+      "rank": 11,
+      "width": 2,
+      "worst": 27
+    },
+    {
+      "cover": 1,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "n": 3,
+      "optimum": 19,
+      "permutations": 6,
+      "rank": 11,
+      "width": 4,
+      "worst": 27
+    },
+    {
+      "cover": 2,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "n": 3,
+      "optimum": 21,
+      "permutations": 6,
+      "rank": 9,
+      "width": 2,
+      "worst": 21
+    },
+    {
+      "cover": 2,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "n": 3,
+      "optimum": 21,
+      "permutations": 6,
+      "rank": 9,
+      "width": 4,
+      "worst": 21
+    },
+    {
+      "cover": 1,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "n": 4,
+      "optimum": 33,
+      "permutations": 120,
+      "rank": 18,
+      "width": 2,
+      "worst": 78
+    },
+    {
+      "cover": 1,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "n": 4,
+      "optimum": 33,
+      "permutations": 120,
+      "rank": 18,
+      "width": 4,
+      "worst": 78
+    },
+    {
+      "cover": 2,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "n": 4,
+      "optimum": 30,
+      "permutations": 24,
+      "rank": 12,
+      "width": 2,
+      "worst": 39
+    },
+    {
+      "cover": 2,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "n": 4,
+      "optimum": 30,
+      "permutations": 24,
+      "rank": 12,
+      "width": 4,
+      "worst": 39
+    }
+  ],
+  "selected": [
+    {
+      "changes": 3,
+      "cycles": 1,
+      "k": 2,
+      "optimum": 5,
+      "paired": 10,
+      "profiles": 54
+    },
+    {
+      "changes": 10,
+      "cycles": 1,
+      "k": 4,
+      "optimum": 19,
+      "paired": 38,
+      "profiles": 642
+    },
+    {
+      "changes": 36,
+      "cycles": 1,
+      "k": 8,
+      "optimum": 71,
+      "paired": 142,
+      "profiles": 9186
+    },
+    {
+      "changes": 136,
+      "cycles": 1,
+      "k": 16,
+      "optimum": 271,
+      "paired": 542,
+      "profiles": 139074
+    }
+  ]
+}

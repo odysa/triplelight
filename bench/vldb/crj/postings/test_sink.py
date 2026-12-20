@@ -48,7 +48,7 @@ class SinkCases(unittest.TestCase):
         graph = Graph(range(4), [(0, 1), (1, 0), (2, 3), (3, 2)])
         for width in (1, 4):
             c, optimum, _ = check(graph, [(0, 2), (1, 3)], True, False, width)
-            self.assertEqual((c.rounds, c.events, optimum), (5, 16, 8))
+            self.assertEqual((c.rounds, c.events, c.edges, optimum), (5, 16, 8, 8))
             self.assertEqual((c.cycle_rounds, c.max_scc, c.max_roots), (3, 2, 4))
             self.assertEqual((c.citation_miss, c.live), (21, 7))
 
@@ -65,6 +65,20 @@ class SinkCases(unittest.TestCase):
         c, result = run(g, rows, True, False, 1)
         self.assertEqual(list(result), rows[::-1])
         self.assertEqual((c.rect_yes, c.rounds, c.max_roots), (1, 2, 2))
+
+    def test_solo_can_save_or_add_a_round(self):
+        worse = Graph(range(5), [(0, 4), (1, 1), (1, 2), (2, 1), (2, 4)])
+        better = Graph(range(6), [(0, 5), (2, 1), (2, 5), (1, 3), (1, 4)])
+        for graph, rows, first, second, best in (
+            (worse, [(2, 4), (1, 3), (1, 4)], 6, 8, 5),
+            (better, [(2, 5), (1, 4), (1, 5)], 12, 10, 6),
+        ):
+            for width in (1, 4):
+                a, _ = run(graph, rows, True, False, width)
+                b, optimum, _ = check(graph, rows, True, False, width, solo=True)
+                self.assertEqual((a.events, b.events, optimum), (first, second, best))
+                self.assertLess(b.visits, a.visits)
+                self.assertEqual(b.probes > a.probes, first < second)
 
     def test_visit_and_delivery_limits_never_return_partial_answers(self):
         g, rows = wheel(3, 5, 2)

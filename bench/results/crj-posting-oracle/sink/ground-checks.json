@@ -1,0 +1,48 @@
+{
+  "coupled_cycles": {
+    "branched": 0,
+    "branches": 2048,
+    "instances": 2048,
+    "passes": 2624
+  },
+  "exhaustive": {
+    "branched": 784,
+    "branches": 5520,
+    "instances": 4096,
+    "passes": 7656
+  },
+  "wheels": [
+    {
+      "branches": 3,
+      "cost": 5,
+      "extra_events": 4,
+      "k": 2,
+      "passes": 6,
+      "relaxed": 2
+    },
+    {
+      "branches": 5,
+      "cost": 19,
+      "extra_events": 31,
+      "k": 4,
+      "passes": 14,
+      "relaxed": 4
+    },
+    {
+      "branches": 9,
+      "cost": 71,
+      "extra_events": 380,
+      "k": 8,
+      "passes": 44,
+      "relaxed": 8
+    },
+    {
+      "branches": 17,
+      "cost": 271,
+      "extra_events": 3580,
+      "k": 16,
+      "passes": 128,
+      "relaxed": 16
+    }
+  ]
+}
