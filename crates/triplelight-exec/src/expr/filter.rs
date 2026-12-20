@@ -17,6 +17,18 @@ struct Verdicts<const N: usize> {
 }
 
 impl<const N: usize> Verdicts<N> {
+    /// Build a fresh cache for one conjunct. Only these columns determine
+    /// its result. Never reuse a verdict across expressions or batches.
+    fn retain(
+        rows: &mut Vec<TermId>, width: usize, columns: [usize; N],
+        mut evaluate: impl FnMut(&[TermId]) -> bool, check: impl FnMut(),
+    ) {
+        let mut memo = Self::new(rows.len() / width);
+        retain_rows(rows, width, |row| {
+            memo.test(columns.map(|col| row[col]), || evaluate(row))
+        }, check);
+    }
+
     fn new(rows: usize) -> Self {
         // A two-column verdict occupies 24 bytes on a 64-bit host.
         let size = rows.div_ceil(2).clamp(1, 8192).next_power_of_two();
@@ -91,7 +103,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 if self.budget.is_none() && numeric_memo.len() < 8192 { numeric_memo.insert(id, n); }
                 n
             };
-            let mut evaluate = |r: &[TermId]| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+            let evaluate = |r: &[TermId]| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                 Some(Ok(b)) => b == Some(true),
                 _ => eval_ebv(r),
             };
@@ -99,18 +111,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             // general fallback on hits. Numeric pair keys cover repeated
             // comparisons against a reference value without assuming that
             // either column stays constant across the batch.
-            let count = rows.len() / w;
-            let memoize = self.budget.is_none() && count >= 16;
+            let memoize = self.budget.is_none() && rows.len() / w >= 16;
             let check = || self.check();
             match *vs.as_slice() {
-                [c] if memoize && !impure(e) => {
-                    let mut memo = Verdicts::new(count);
-                    retain_rows(rows, w, |r| memo.test([r[c]], || evaluate(r)), check);
-                }
-                [a, b] if memoize && fast.is_some() => {
-                    let mut memo = Verdicts::new(count);
-                    retain_rows(rows, w, |r| memo.test([r[a], r[b]], || evaluate(r)), check);
-                }
+                [c] if memoize && !impure(e) => Verdicts::retain(rows, w, [c], evaluate, check),
+                [a, b] if memoize && fast.is_some() => Verdicts::retain(rows, w, [a, b], evaluate, check),
                 _ => retain_rows(rows, w, evaluate, check),
             }
         })
