@@ -33,13 +33,12 @@ mod views;
 use views::{dataset, Views};
 mod path;
 mod pattern;
-mod range;
 mod sequence;
 mod expr;
 mod support;
 #[cfg(feature = "rdf-12")]
 mod triple_term;
-use pattern::Slot;
+use pattern::{range, Slot};
 pub mod results;
 
 use crate::model::{Perm, TermId};
