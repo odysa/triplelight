@@ -194,6 +194,40 @@ which engine is correct. In particular, check discrepancies on nullable
 path sequences against the [SPARQL path semantics](https://www.w3.org/TR/sparql11-query/#propertypaths)
 when a term occurs only as a predicate or is absent from the graph.
 
+### Optional reverse index
+
+The native HDT FOQ index accelerates predicate and reverse lookups.
+Generate it once on a filesystem with ample scratch space, then reuse it
+for each suite. Keep the data and index immutable. The explicit builder
+writes exclusively inside a new output directory. The reference reader
+never creates or repairs an index. It rechecks the source and index
+SHA-256 values once per invocation, outside the query timings.
+
+```sh
+python3 "$w/hdt.py" "$hdt" "$work/foq" --tool "$tool" --heap-mb 1536 \
+    --chunk-kib 65536 --build-timeout 21600
+python3 "$w/reference.py" "$src" "$hdt" "$work/indexed-gate" \
+    --tool "$tool" --suite gate --index "$work/foq" --heap-mb 1536 \
+    --timeout 60 --grace 2 --max-rows 100000 --max-bytes 33554432
+```
+
+The builder uses the 3.0.10 disk-sort implementation with one sort worker,
+32-way merging, and disk-backed sequences. A chunk limits the logical
+input size using 24 bytes per tuple. JVM object overhead is additional.
+The build timeout covers the Java process, including a fresh index open.
+Keep `receipt.json` and `reverse.foq` together. The index contains data
+and belongs in private storage.
+
+For capacity planning allow roughly 45 GiB free in addition to the source
+and TripleLight files. This estimate comes from the encoding. During a
+merge the signed deltas for a triple position, object ID and predicate
+ID occupy up to five, five and three bytes respectively for this graph
+with 8,604 predicates. Two copies of all runs could take about 31 GiB
+before filesystem and buffer overhead. The serialized index has two
+bitmaps, one offset per triple, one offset per distinct subject-predicate
+pair and one count per predicate. With up to 31 bits per offset, allow
+about 9.4 GiB after the build. Measure actual space on the target machine.
+
 ## Offline tests
 
 The fixtures use invented patterns and a tiny local graph. No network or

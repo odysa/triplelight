@@ -93,6 +93,7 @@ public final class HdtReference {
         int bytes = Integer.parseInt(args[3]);
         long subjects = Long.parseLong(args[4]);
         try (HDT hdt = HDTManager.mapHDT(Path.of(args[0]))) {
+            if (args.length > 5) HdtIndex.load(hdt, Path.of(args[5]));
             if (subjects > 0 && hdt.getDictionary().getNsubjects() != subjects) {
                 throw new IOException("wrong subject count");
             }

@@ -7,9 +7,16 @@ from pathlib import Path
 import subprocess
 import unittest
 
+import hdt
 import reference
 import run
 from test_protocol import Fixture, body, iri
+
+
+def tiny_hdt(tool, source, target):
+    subprocess.run(["java", "-XX:ActiveProcessorCount=2", "-Xmx256m", "-cp",
+                    hdt.classpath(tool), "TinyHdt", source, target],
+                   check=True, capture_output=True, timeout=30)
 
 
 class Identity(Fixture):
@@ -17,11 +24,11 @@ class Identity(Fixture):
         path = self.root / "input.hdt"
         path.write_bytes(b"$HDTfixture")
         with self.assertRaisesRegex(ValueError, "checksum"):
-            reference.identify(path, False)
-        self.assertIn("hdt_sha256", reference.identify(path, True))
+            hdt.identify(path, False)
+        self.assertIn("hdt_sha256", hdt.identify(path, True))
         path.write_bytes(b"\x1f\x8bcompressed")
         with self.assertRaisesRegex(ValueError, "uncompressed"):
-            reference.identify(path, True)
+            hdt.identify(path, True)
 
 
 @unittest.skipUnless(os.getenv("WDBENCH_REFERENCE"), "provide classes/ and lib/")
@@ -40,9 +47,7 @@ class Reference(Fixture):
             '<urn:a> <urn:anon> _:blank .\n'
         )
         self.hdt = self.data / "fixture.hdt"
-        subprocess.run(["java", "-XX:ActiveProcessorCount=2", "-Xmx256m", "-cp",
-                        reference.classpath(self.tool), "TinyHdt", self.source, self.hdt],
-                       check=True, capture_output=True, timeout=30)
+        tiny_hdt(self.tool, self.source, self.hdt)
 
     def collect(self, target, *flags):
         output = self.root / target
@@ -110,6 +115,50 @@ class Reference(Fixture):
         self.assertEqual(code, 2)
         self.assertEqual(result["coverage"]["all"], {"timeout": 1})
         self.assertFalse(result["answers"])
+
+
+@unittest.skipUnless(os.getenv("WDBENCH_REFERENCE"), "provide classes/ and lib/")
+class ReverseIndex(Fixture):
+    def test_multirun_sort_matches_direct_scan_and_rejects_wrong_index(self):
+        tool = Path(os.environ["WDBENCH_REFERENCE"])
+        source = self.root / "graph.nt"
+        source.write_text("".join(
+            f"<urn:s{s}> <urn:p{p}> <urn:s{o}> .\n"
+            for s in range(600)
+            for p, o in ((0, s % 17), (1, (s + 1) % 17), (1, (s + 2) % 17), (2, s))
+        ))
+        graph = self.root / "input.hdt"
+        tiny_hdt(tool, source, graph)
+        self.patterns(b"?x1 <urn:p1> <urn:s7>", b"?x1 ?x2 <urn:s7>", b"?x1 <urn:p1> ?x2",
+                      b"?x1 <urn:p1> <urn:s7> . ?x1 <urn:p0> ?x2", b"?x1 <urn:p1>/<urn:p0> <urn:s7>",
+                      b"?x1 <urn:p2> ?x1", b"?x1 <urn:p1> <urn:s22>", b"?x1 <urn:p0> ?x1",
+                      b"?x1 <urn:p1> ?x2 . ?x1 <urn:p1> ?x3")
+        options = ["--tool", str(tool), "--heap-mb", "256", "--fixture-triples", "2400"]
+        index = self.root / "index"
+        # 24 logical bytes per tuple and 32-way merging force multiple merge passes.
+        hdt.main([str(graph), str(index), *options, "--chunk-kib", "1", "--build-timeout", "60"])
+        self.assertEqual({p.name for p in index.iterdir()}, {"receipt.json", "reverse.foq"})
+
+        def check(name, *flags):
+            out = self.root / name
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = reference.main([str(self.root), str(graph), str(out), *options, "--suite", "full",
+                                       "--require-complete", *flags])
+            self.assertEqual(code, 0)
+            return json.loads((out / "reference.json").read_text())
+
+        direct = check("direct")
+        mapped = check("mapped", "--index", str(index))
+        self.assertEqual(direct["answers"], mapped["answers"])
+        self.assertEqual([mapped["answers"][f"fixture/{i}"][0] for i in range(1, 10)],
+                         [70, 106, 1200, 70, 70, 600, 0, 17, 2400])
+        self.assertEqual(list(self.root.glob("input.hdt*")), [graph])
+        with self.assertRaisesRegex(ValueError, "another graph"):
+            hdt.verify_index(index, "0" * 64)
+        with (index / "reverse.foq").open("ab") as stream:
+            stream.write(b"!")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            hdt.verify_index(index, mapped["hdt_sha256"])
 
 
 if __name__ == "__main__":
