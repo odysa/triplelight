@@ -1,6 +1,8 @@
 //! One checked V5 predicate frame per direction. No posting allocation
 //! or graph-wide directory beyond the existing index fences.
-use super::{BLOCK_ROWS, Cursor, DiskIndex, READ_INDEX, invalid, read_exact_at_traced, timed_read};
+use super::{
+    BLOCK_ROWS, Cursor, DiskIndex, Hint, READ_INDEX, invalid, read_exact_at_traced, timed_read,
+};
 use crate::{Probe, block_codec, model::TermId};
 use std::{cell::Cell, io};
 use triplelight_core::storage::{FrameAccess, FrameWork};
@@ -136,7 +138,8 @@ impl Lane {
 }
 
 struct Packed<'a> {
-    ordinary: Cursor<'a, 3>,
+    index: &'a DiskIndex<3>,
+    ordinary: Hint<3>,
     bytes: [u8; CAP + 8],
     lane: Option<Lane>,
     access: FrameAccess,
@@ -157,7 +160,8 @@ pub(crate) fn frame_probe<'g>(
         return Box::new(index.cursor());
     }
     Box::new(Packed {
-        ordinary: index.cursor(),
+        index,
+        ordinary: Hint::retained(),
         bytes: [0; CAP + 8],
         lane: None,
         access,
@@ -173,10 +177,6 @@ impl DiskIndex<3> {
     /// the ordinary cursor and its own decoding path.
     fn supports_lanes(&self) -> bool {
         self.compressed && self.legacy_sha256.is_none() && self.osp.is_none()
-    }
-
-    fn frame_for(&self, key: Row) -> usize {
-        self.last_keys.partition_point(|row| row < &key)
     }
 
     /// The directory alone can certify that both boundary keys
@@ -220,9 +220,7 @@ impl DiskIndex<3> {
             Lane::checked(bytes, n, previous, last)
         })
     }
-}
 
-impl Cursor<'_, 3> {
     /// A full-predicate seek accepts mixed postings. Continuations
     /// instead require an uninterrupted transition to the next block.
     /// Never modify hint state during speculation.
@@ -235,16 +233,15 @@ impl Cursor<'_, 3> {
         work: &mut FrameWork,
     ) -> io::Result<Option<(usize, Lane)>> {
         let block = match access {
-            FrameAccess::Predicate => self.index.frame_for(key),
+            FrameAccess::Predicate => self.last_keys.partition_point(|row| row < &key),
             FrameAccess::Continuation => {
-                let Some(i) = after.and_then(|i| self.index.continuation(i, key)) else {
+                let Some(i) = after.and_then(|i| self.continuation(i, key)) else {
                     return Ok(None);
                 };
                 i
             }
         };
         Ok(self
-            .index
             .read_lane(key, block, bytes, work)?
             .map(|lane| (block, lane)))
     }
@@ -265,31 +262,34 @@ impl Packed<'_> {
 
 impl Probe for Packed<'_> {
     fn count(&mut self, prefix: &[TermId]) -> io::Result<u64> {
-        self.ordinary.count(prefix)
+        self.index
+            .range_from(&mut self.ordinary, prefix)
+            .map(|r| r.end - r.start)
     }
 
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> {
         let [p, x] = prefix else {
-            return self.ordinary.seek_value(prefix, target);
+            return self
+                .index
+                .seek_value_from(&mut self.ordinary, prefix, target);
         };
         let key = [*p, *x, target];
         if !self.lane.is_some_and(|lane| lane.covers(key)) {
             let after = self.after(key);
             // Invalidate the old view before the first possible overwrite.
             self.lane = None;
-            if let Some((i, lane)) = self.ordinary.fetch_lane(
-                key,
-                self.access,
-                after,
-                &mut self.bytes,
-                &mut self.work,
-            )? {
+            if let Some((i, lane)) =
+                self.index
+                    .fetch_lane(key, self.access, after, &mut self.bytes, &mut self.work)?
+            {
                 self.block = i;
                 self.lane = Some(lane);
             }
         }
         let Some(lane) = self.lane else {
-            return self.ordinary.seek_value(prefix, target);
+            return self
+                .index
+                .seek_value_from(&mut self.ordinary, prefix, target);
         };
         self.at = lane.locate(&self.bytes, key);
         self.work.seeks += 1;
