@@ -57,6 +57,55 @@ fn zero_or_more_includes_the_start_even_outside_the_graph() {
 }
 
 #[test]
+fn absent_links_keep_only_the_identity_of_a_fixed_term() {
+    for path in [":none*", "^(:none*)", "(^:none)*", "(:none|^:missing)*", ":none?"] {
+        let expected = v(&["<outside>", "<outside>", "<outside>"]);
+        for body in [format!("?s {path} :outside"), format!(":outside {path} ?s")] {
+            assert_eq!(rows(&format!("SELECT ?s WHERE {{ {body} }}")), v(&["<outside>"]));
+            // Two supplied copies and one unbound input each contribute the identity.
+            let q = format!("SELECT ?s WHERE {{ VALUES ?s {{ :a :outside UNDEF :outside }} {body} }}");
+            assert_eq!(rows(&q), expected, "{body}");
+        }
+        let q = format!("SELECT ?s WHERE {{ VALUES ?s {{ :outside }} ?s {path} ?t }}");
+        assert!(rows(&q).is_empty(), "two variable endpoints require a graph node");
+    }
+    assert!(rows("SELECT ?s WHERE { ?s (:none|^:missing)+ :outside }").is_empty());
+    assert_eq!(rows("SELECT ?s WHERE { ?s (:none*|:missing*) :outside }"), v(&["<outside>", "<outside>"]));
+    // An unsupported step may itself admit an empty walk.
+    assert_eq!(rows("SELECT ?s WHERE { ?s (:none?)+ :outside }"), v(&["<outside>"]));
+}
+
+#[test]
+fn absent_links_filter_a_wide_producer_before_its_first_allocation() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, plan_trace, query_with};
+    use triplelight::opt::Stats;
+    let mut nt = String::new();
+    for i in 0..4096 {
+        writeln!(nt, "<urn:k{i}> <urn:member> <urn:yes> .").unwrap();
+        for j in 0..2 { writeln!(nt, "<urn:k{i}> <urn:edge> <urn:v{j}> .").unwrap() }
+    }
+    let graph = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+    let stats = Stats::from_snapshot(&graph).unwrap();
+    for stats in [None, Some(&stats)] {
+        for (path, n) in [
+            ("?s :missing* :k0", 2), (":k0 ^(:missing*) ?s", 2), ("?s (:missing|^:absent)* :k0", 2),
+            ("?s :missing? :k0", 2), ("?s :missing+ :k0", 0), ("?s :missing* :outside", 0),
+        ] {
+            let q = format!("PREFIX : <urn:> SELECT ?o ?s WHERE {{ ?s :member :yes . ?s :edge ?o . {path} }}");
+            let budget = MemoryBudget::new(32 << 10);
+            let opts = Options { stats, memory_budget: Some(&budget), ..Default::default() };
+            let (result, trace) = plan_trace::capture(|| query_with(&graph, &q, &opts));
+            let QueryResult::Solutions { rows, .. } = result.unwrap() else { panic!("SELECT") };
+            assert_eq!(budget.used(), 0);
+            assert!(trace.join(" ").contains("access=path-membership"), "{path}: {trace:?}");
+            assert_eq!(rows.len(), n, "{path}");
+            assert!(rows.iter().all(|r| r[1].as_ref().unwrap().to_string() == "<urn:k0>"));
+        }
+    }
+}
+
+#[test]
 fn fixed_length_paths_keep_duplicates() {
     // Two different intermediates (x1, x2) give two solutions.
     assert_eq!(rows("SELECT ?o WHERE { :a :r/:s ?o }"), v(&["<y>", "<y>"]));
@@ -156,6 +205,83 @@ fn bound_endpoints_and_joins() {
 }
 
 #[test]
+fn fixed_endpoint_frontier_preserves_discovery_order_and_unbound_columns() {
+    let snap = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let run = |select: &str, body: &str| {
+        let q = format!("PREFIX : <http://ex/> SELECT {select} WHERE {{ {body} }}");
+        let QueryResult::Solutions { rows, .. } = query(&snap, &q).unwrap() else { panic!("SELECT") };
+        rows
+    };
+    for p in [":p+", ":p?", "(:r|:p|:r)+", "(^:p|:q|:r)*", "(:missing|:p)+", "^((:r|:p)?)"] {
+        for reverse in [false, true] {
+            let fixed = if reverse { format!("?x {p} :a") } else { format!(":a {p} ?x") };
+            let pair = format!("VALUES ?root {{ :a }} {}", fixed.replace(":a", "?root"));
+            for select in ["?x", "?x ?unbound"] {
+                assert_eq!(run(select, &fixed), run(select, &pair), "{p} {reverse}");
+            }
+        }
+    }
+    assert_eq!(run("?x", ":outside (:r|:p)* ?x").len(), 1);
+    assert!(run("?x", ":outside (:r|:p)+ ?x").is_empty());
+}
+
+fn sorted_sinks() -> MemorySnapshot {
+    use std::fmt::Write;
+    let mut data = String::new();
+    for i in 0..512 { writeln!(data, "<urn:start> <urn:p> <urn:n{i}> .").unwrap(); }
+    MemorySnapshot::from_ntriples(data.as_bytes()).unwrap()
+}
+
+#[test]
+fn a_sorted_first_level_needs_no_hash_table_or_pair_list() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let snap = sorted_sinks();
+    // 512 rows and one ID per queue entry fit. Adding the pair list
+    // or a second copy of the first adjacency would cross the budget.
+    let q = "SELECT DISTINCT ?x WHERE { <urn:start> <urn:p>+ ?x }";
+    let run = |bytes| {
+        let budget = MemoryBudget::new(bytes);
+        let result = query_with(&snap, q, &Options { memory_budget: Some(&budget), ..Default::default() });
+        assert_eq!(budget.used(), 0);
+        result
+    };
+    let QueryResult::Solutions { rows, .. } = run(22000).unwrap() else { panic!("SELECT") };
+    assert_eq!(rows.len(), 512);
+    assert_eq!(run(1024).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+}
+
+#[test]
+fn one_projected_path_returns_its_ids_without_materializing_rows() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let graph = sorted_sinks();
+    let run = |select: &str, body: &str, bytes| {
+        let budget = MemoryBudget::new(bytes);
+        let opts = Options { memory_budget: Some(&budget), raw_ids: true, ..Default::default() };
+        let text = format!("PREFIX : <urn:> SELECT {select} WHERE {{ {body} }}");
+        let result = query_with(&graph, &text, &opts);
+        assert_eq!(budget.used(), 0);
+        result.map(|r| match r { QueryResult::Ids(ids) => ids, _ => panic!("raw SELECT") })
+    };
+    let body = ":start :p+ ?x";
+    let direct = run("?x", body, 4096).unwrap();
+    assert_eq!(direct.len(), 512);
+    assert_eq!(direct.ids.len(), 512);
+    assert!(direct.scratch.is_empty());
+    assert_eq!(run("*", "?x (^:p)+ :start", 4096).unwrap().ids, direct.ids);
+    assert_eq!(run("?x", body, 4095).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(run("?x ?other", body, 4096).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(run("(?x AS ?v)", body, 1 << 20).unwrap().ids, direct.ids);
+    let missing = run("?other", body, 1 << 20).unwrap();
+    assert_eq!(missing.ids, vec![triplelight::exec::UNBOUND; 512]);
+
+    let unknown = run("?x", ":outside (:p|^:p)* ?x", 4096).unwrap();
+    assert_eq!(unknown.len(), 1);
+    assert_eq!(unknown.scratch[&unknown.ids[0]].to_string(), "<urn:outside>");
+    let QueryResult::Solutions { rows, .. } = unknown.decode(&graph) else { panic!("decoded SELECT") };
+    assert_eq!(rows[0][0].as_ref().unwrap().to_string(), "<urn:outside>");
+}
+
+#[test]
 fn endpoints_bound_by_earlier_patterns_must_be_graph_nodes() {
     // W3C values_and_path: the path is evaluated on its own, so its zero-length matches are graph nodes only.
     assert_eq!(rows("SELECT * WHERE { VALUES ?v { 1 } ?v :p? ?v }"), Vec::<String>::new());
@@ -180,6 +306,10 @@ fn anchored_membership_filters_stably_in_both_directions() {
         ("?x :p* :a", ":a"), ("?x :p+ :a", ":a"), (":a :p+ ?x", ":a"),
         (":a ^(:p+) ?x", ":a"), ("?x (^:p)* :a", ":a"), (":e :p+ ?x", ":e"),
         ("?x :p+ :f", ":f"), ("?x :p* :d", ":d"),
+        ("?x (:p|:r)+ :x1", ":x1"), ("?x (:p|:q|^:q|:missing)* :a", ":a"),
+        (":x1 ^((:r|:p)+) ?x", ":x1"), ("?x (:p|^:r|:p)+ :b", ":b"),
+        // The union is outside the repetition. Both matches must survive.
+        ("?x (:p+|:q+) :b", ":b"),
     ] {
         // Two variable endpoints exercise the previous per-pair traversal.
         // Each target appears in the data, including the sink.
@@ -268,16 +398,16 @@ fn membership_selection_precedes_a_disconnected_product_under_budget() {
     let budget = MemoryBudget::new(32 * 1024);
     let opts = Options { memory_budget: Some(&budget), ..Default::default() };
     let run = |p: &str| {
-        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ ?i :entry :tag . ?j :edge ?x . ?x :{p}+ :goal }}");
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ ?i :entry :tag . ?j :edge ?x . ?x {p}+ :goal }}");
         query_with(&graph, &q, &opts)
     };
     // The unfiltered 32 × 256 product needs at least 192 KiB of flat
     // IDs. Only four distinct candidates can reach the target via :via.
-    for _ in 0..2 {
-        let QueryResult::Solutions { rows, .. } = run("via").unwrap() else { panic!("SELECT") };
+    for link in [":via", "(:via|:loop|^:inverse)"] {
+        let QueryResult::Solutions { rows, .. } = run(link).unwrap() else { panic!("SELECT") };
         assert_eq!(rows.len(), 128);
         assert_eq!(budget.used(), 0);
-        assert_eq!(run("all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
+        assert_eq!(run(":all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
         assert_eq!(budget.used(), 0);
     }
 }
@@ -303,6 +433,11 @@ fn anchored_membership_uses_only_the_active_snapshot() {
         let QueryResult::Solutions { rows, .. } = query_dataset_with(ds, ds, &q, &Default::default()).unwrap() else { panic!("SELECT") };
         rows.into_iter().map(|r| r[0].as_ref().unwrap().to_string()).collect::<Vec<_>>()
     };
+    let forward = ":a :p+ ?x";
+    assert_eq!(evaluate(&old, "", "", forward), ["<urn:b>", "<urn:c>", "<urn:goal>"]);
+    assert_eq!(evaluate(&edited, "", "", forward), ["<urn:b>"]);
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", forward), ["<urn:b>", "<urn:goal>"]);
+    assert!(evaluate(&edited, "FROM NAMED :left", "", forward).is_empty());
     let values = "VALUES ?x { :a :b :c :new :a } ?x :p+ :goal";
     assert_eq!(evaluate(&edited, "", "", values), ["<urn:c>", "<urn:new>"]);
     assert_eq!(evaluate(&edited, "", "GRAPH ?g", values), ["<urn:b>"]);
@@ -367,8 +502,10 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     }
     for q in [
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x (:p|^:q)+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p+ ?x }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { :a (:r|:p)+ ?x }",
     ] {
         for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
             let snap = Meter {
