@@ -5,6 +5,10 @@ Use a dedicated Linux host and fresh directories. The deterministic workloads in
 For generator datasets, use [the evaluation scripts](../eval/) and pass a
 directory of SELECT queries such as `bench/lubm` or `bench/watdiv` instead.
 
+Use the [WDBench protocol](wdbench/README.md) for independent coverage
+checks of 2,658 query patterns on the HDT-derived Wikidata graph. Those
+one-shot observations have separate budgets and graph provenance.
+
 ## Build, verify and measure over HTTP
 
 Run from the root of a checkout. Save each revision's binary separately. The
@@ -54,6 +58,10 @@ complete QLever result cache and checks that every cache counter is zero before
 each request, outside the measured interval. Filesystem caches remain warm.
 
 ## Compare HTTP and embedded Rust
+
+[Cross-engine setup and matching](engines/README.md) covers the generated
+LUBM, WatDiv and BSBM inputs. The [Oxigraph runner](oxigraph/README.md)
+uses the same owned-result protocol. See the [same-host comparison](../../docs/perf-vldb-wave22.md).
 
 Build both executables together on Unix. Run one workload against a bare
 `build-disk` base, for example the one prepared above.
