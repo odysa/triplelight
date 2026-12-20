@@ -14,7 +14,7 @@ use crate::model::{id_tag, Perm, TermId};
 use crate::pattern::{self, Slot};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, OrderExpression, TriplePattern};
 mod ranked;
-use ranked::Ranking;
+use ranked::{Having, Ranking};
 use crate::storage::{Probe, Snapshot};
 use crate::{conjuncts, impure, phase, plan_trace, storage_failure, triple_term_free, Ctx, Row, UNBOUND};
 use rayon::prelude::*;
@@ -212,10 +212,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     if let Some(rank) = rank
         && (!rank.accepts(left_spec.key_col, &left_spec.out_cols, &right_spec.out_cols)
             || [&left_spec, &right_spec].iter().any(|side| {
-                // parse_side already checked purity. A count-only test is
-                // independent of both the group key and the opposite side.
+                // Each side can consult only its own key and aggregates.
+                // The decision may vary by group even when the score is shared.
                 side.having.is_some_and(|e| crate::expr_vars(e).iter().any(|name| {
-                    self.vars.get(name).is_none_or(|col| !side.agg_cols.contains(col))
+                    self.vars.get(name).is_none_or(|col| *col != side.key_col && !side.agg_cols.contains(col))
                 }))
             }))
     {
@@ -1025,8 +1025,20 @@ fn finalize_pairs(
 
     if let Some(rank) = rank {
         let mut row = self.empty_row();
-        let mut keep_left = self.count_test(left_having, &left.agg_cols);
-        let mut keep_right = self.count_test(right_having, &right.agg_cols);
+        let left_test = self.residual_test(left_having, left);
+        let mut right_test = self.residual_test(right_having, right);
+        // Both sides see the same bound key. Pure tests reading only that
+        // key need one EBV decision even if they occur on both sides.
+        if let Some(test) = left_test
+            && right_test == Some(test)
+            && crate::expr_vars(test).iter().all(|v| self.vars.get(v) == Some(&left.key_col))
+        {
+            right_test = None;
+        }
+        let (key_left, mut keep_left) = self.group_test(left_test, left);
+        let (key_right, mut keep_right) = self.group_test(right_test, right);
+        let keep = |key, l, r| keep_left(key, l) && keep_right(key, r);
+        let having = if key_left || key_right { Having::PerGroup(keep) } else { Having::PerPair(keep) };
         let winners = phase::sort(|| rank.select(
             self.snap, pairs,
             |expr, l, r| {
@@ -1037,7 +1049,7 @@ fn finalize_pairs(
             },
             |id| self.resolve(id),
             || self.check(),
-            |l, r| keep_left(l) && keep_right(r),
+            having,
         ));
         return winners.into_iter().map(|(key, l, r, col, value)| {
             let mut out = self.empty_row();
@@ -1093,20 +1105,55 @@ fn finalize_pairs(
     out
 }
 
-/// Evaluate the original effective boolean value, including numeric errors.
-/// Scope and determinism have been checked by the ranked-join admission test.
-fn count_test<'b>(&'b self, expr: Option<&'b Expression>, cols: &'b [usize]) -> impl FnMut(u64) -> bool + 'b {
+/// Both counts are positive on the intersection. Remove a proven true
+/// conjunct without touching the other expression, including its errors.
+fn residual_test<'b>(&self, expr: Option<&'b Expression>, side: &SideSpec<'_>) -> Option<&'b Expression> {
+    let mut test = expr?;
+    let positive = |e| self.is_positive_count_check(e, &side.agg_cols);
+    while let Expression::And(a, b) = test {
+        if positive(a) { test = b; }
+        else if positive(b) { test = a; }
+        else { break }
+    }
+    (!positive(test)).then_some(test)
+}
+
+/// Every key here came from a matching edge. BOUND(key) is constant,
+/// but reading its value requires a separate decision for each group.
+/// The two sides use separate rows, as in independent subqueries.
+fn group_test<'b>(
+    &'b self,
+    expr: Option<&'b Expression>,
+    side: &'b SideSpec<'_>,
+) -> (bool, impl FnMut(TermId, u64) -> bool + 'b) {
+    fn reads_value(e: &Expression, key: usize, vars: &std::collections::HashMap<String, usize>) -> bool {
+        match e {
+            Expression::Variable(v) => vars.get(v.as_str()) == Some(&key),
+            Expression::Bound(_) => false,
+            _ => e.children().any(|c| reads_value(c, key, vars)),
+        }
+    }
+    let keyed = expr.is_some_and(|e| reads_value(e, side.key_col, &self.vars));
+    let counted = expr.is_some_and(|e| crate::expr_vars(e).iter()
+        .any(|v| self.vars.get(v).is_some_and(|col| side.agg_cols.contains(col))));
     let mut memo = crate::id_hash::FastMap::default();
     let mut row = expr.map(|_| self.empty_row());
-    move |n| {
+    (keyed, move |key, n| {
         let (Some(expr), Some(row)) = (expr, row.as_mut()) else { return true };
-        if let Some(&result) = memo.get(&n) { return result }
-        let id = self.intern(&Literal::new_typed_literal(n.to_string(), xsd::INTEGER).into());
-        for &i in cols { row[i] = id; }
+        row[side.key_col] = key;
+        if !counted { return self.ebv(expr, row) }
+        // A key-dependent EBV cannot be cached by count. Its literal ID can.
+        let cached = memo.get(&n).copied();
+        let id = match cached {
+            Some((_, result)) if !keyed => return result,
+            Some((id, _)) => id,
+            None => self.intern(&Literal::new_typed_literal(n.to_string(), xsd::INTEGER).into()),
+        };
+        for &i in &side.agg_cols { row[i] = id; }
         let result = self.ebv(expr, row);
-        if memo.len() < 4096 { memo.insert(n, result); }
+        if cached.is_none() && memo.len() < 4096 { memo.insert(n, (id, result)); }
         result
-    }
+    })
 }
 
 /// True when `expr` is `COUNT > 0`, `0 < COUNT`, `COUNT >= 1`, or `1 <= COUNT` over one of `agg_cols`,
@@ -1550,6 +1597,7 @@ mod tests {
             _ => panic!("expected solutions"),
         };
         let ratio = "xsd:float(?monthCount)/?monthBeforeCount";
+        let both = query.replace("GROUP BY ?product }", "GROUP BY ?product HAVING (COUNT(?review) > 0) }");
         for (q, ranked) in [
             (query.to_owned(), true),
             (query.replace("DESC(", "ASC(").replace("LIMIT 10", "OFFSET 3 LIMIT 7"), true),
@@ -1561,7 +1609,23 @@ mod tests {
             (query.replace(" > 0)", " > 999999)"), true),
             (query.replace(" > 0)", " > 1 && COUNT(?review) < 5)"), true),
             (query.replace(" > 0)", " / 0 > 1)"), true),
-            (query.replace(" > 0)", " > 1 && BOUND(?product))"), false),
+            (query.replace(" > 0)", " > 1 && BOUND(?product))"), true),
+            (query.replace(" > 0)", " > 1 && !BOUND(?product))"), true),
+            // Neighboring products share counts. A rejected key must never
+            // poison the next group's score, in either subquery or order.
+            (both.replace(" > 0)", r#" > 0 && STRENDS(STR(?product), "1"))"#), true),
+            (both.replace(" > 0)", r#" > 0 && IF(STRENDS(STR(?product), "1"), 1/0, true))"#), true),
+            (both.replacen(" > 0)", r#" > 0 && STRENDS(STR(?product), "1"))"#, 1)
+                .replace(" > 0)", r#" > 0 && !STRENDS(STR(?product), "1"))"#), true),
+            (both.replace(" > 0)", r#" > 2 && STRENDS(STR(?product), "1"))"#), true),
+            (query.replace(" > 0)", r#" > 2 && STRENDS(STR(?product), "1"))"#), true),
+            (query.replace(" > 0)", r#" > 0 && STRENDS(STR(?product), "1") && COUNT(?review) > 2)"#), true),
+            (query.replace("COUNT(?review) > 0)", r#"STRENDS(STR(?product), "1") && COUNT(?review) > 0)"#), true),
+            (query.replace(" > 0)", r#" > 0 && STRENDS(STR(?product), "1"))"#), true),
+            (query.replacen(" > 0)", r#" > 0 && !STRENDS(STR(?product), "1"))"#, 1), true),
+            (query.replace(" > 0)", r#" > 0 && IF(STRENDS(STR(?product), "1"), 1/0, true))"#), true),
+            (format!("{}ORDER BY ?product LIMIT 7", query.split_once("ORDER BY").unwrap().0
+                .replace(" > 0)", r#" > 0 && STRENDS(STR(?product), "1"))"#)), true),
             (query.replace(&format!("DESC({ratio})"), "DESC(?ratio)"), true),
             (format!("{}ORDER BY ?product OFFSET 3 LIMIT 7", query.split_once("ORDER BY").unwrap().0), true),
             (format!("{}ORDER BY DESC(?product) LIMIT 10", query.split_once("ORDER BY").unwrap().0), true),
