@@ -1,0 +1,1710 @@
+{
+  "scale-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 60,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 8,
+          "timeout": 2
+        },
+        "completed": 0,
+        "hwm_bytes": 204677120,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 1,
+          "timeout": 1
+        },
+        "completed": 1,
+        "hwm_bytes": 258080768,
+        "events": {
+          "rows": 2621440,
+          "pairs": 655360,
+          "events": 1311872,
+          "edges": 1305440,
+          "rounds": 655936,
+          "seeks": 1311872,
+          "scheduler_ns": 319462684,
+          "probe_ns": 79893853,
+          "counts": 0,
+          "eligible": 2,
+          "fallback": 1
+        }
+      },
+      "filter": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 1,
+          "timeout": 1
+        },
+        "completed": 1,
+        "hwm_bytes": 235184128,
+        "events": {
+          "rows": 13651443,
+          "pairs": 11685359,
+          "events": 6618249,
+          "edges": 6575712,
+          "rounds": 3309125,
+          "seeks": 6618249,
+          "scheduler_ns": 2666532193,
+          "probe_ns": 367692392,
+          "counts": 0,
+          "eligible": 11,
+          "fallback": 10
+        }
+      },
+      "retire": {
+        "status": {
+          "memory_limit": 4,
+          "ok": 5,
+          "timeout": 1
+        },
+        "completed": 5,
+        "hwm_bytes": 240254976,
+        "events": {
+          "rows": 91246063,
+          "pairs": 8564203,
+          "events": 17170565,
+          "edges": 17067870,
+          "rounds": 8585283,
+          "seeks": 17170565,
+          "scheduler_ns": 4838295186,
+          "probe_ns": 997318066,
+          "counts": 0,
+          "eligible": 16,
+          "fallback": 11
+        }
+      },
+      "hub": {
+        "status": {
+          "ok": 8,
+          "memory_limit": 2
+        },
+        "completed": 8,
+        "hwm_bytes": 201080832,
+        "events": {
+          "rows": 87566834,
+          "pairs": 3200234,
+          "events": 6434296,
+          "edges": 6358252,
+          "rounds": 3217148,
+          "seeks": 6434296,
+          "scheduler_ns": 2073750911,
+          "probe_ns": 378748588,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 4
+        }
+      },
+      "matching": {
+        "status": {
+          "ok": 8,
+          "memory_limit": 2
+        },
+        "completed": 8,
+        "hwm_bytes": 200572928,
+        "events": {
+          "rows": 87566834,
+          "pairs": 1094126,
+          "events": 10625014,
+          "edges": 10546428,
+          "rounds": 5312508,
+          "seeks": 10625014,
+          "scheduler_ns": 2628352441,
+          "probe_ns": 640974891,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 4
+        }
+      }
+    },
+    "common": []
+  },
+  "scale-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 16,
+          "timeout": 4
+        },
+        "completed": 0,
+        "hwm_bytes": 204992512
+      },
+      "paired": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 2,
+          "timeout": 2
+        },
+        "completed": 1,
+        "hwm_bytes": 257974272
+      },
+      "filter": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 2,
+          "timeout": 2
+        },
+        "completed": 1,
+        "hwm_bytes": 253980672
+      },
+      "retire": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 10,
+          "timeout": 2
+        },
+        "completed": 5,
+        "hwm_bytes": 236363776
+      },
+      "hub": {
+        "status": {
+          "ok": 16,
+          "memory_limit": 4
+        },
+        "completed": 8,
+        "hwm_bytes": 179564544
+      },
+      "matching": {
+        "status": {
+          "ok": 16,
+          "memory_limit": 4
+        },
+        "completed": 8,
+        "hwm_bytes": 198909952
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": {
+          "memory_limit": 2
+        },
+        "diagonal-2048": {
+          "memory_limit": 2
+        },
+        "skew-2048": {
+          "timeout": 2
+        },
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": {
+          "memory_limit": 2
+        },
+        "diagonal-4096": {
+          "memory_limit": 2
+        },
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "paired": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": {
+          "memory_limit": 2
+        },
+        "diagonal-2048": {
+          "memory_limit": 2
+        },
+        "skew-2048": 382.5984,
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": {
+          "memory_limit": 2
+        },
+        "diagonal-4096": {
+          "memory_limit": 2
+        },
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "filter": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": {
+          "memory_limit": 2
+        },
+        "diagonal-2048": {
+          "memory_limit": 2
+        },
+        "skew-2048": 370.0431505,
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": {
+          "memory_limit": 2
+        },
+        "diagonal-4096": {
+          "memory_limit": 2
+        },
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "retire": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": 2.6701855,
+        "diagonal-2048": 3.6301485,
+        "skew-2048": 313.47418,
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": 5.294656,
+        "diagonal-4096": 7.4497285,
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "hub": {
+        "common-2048": 3.600882,
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": 2.9199805,
+        "diagonal-2048": 3.8445705,
+        "skew-2048": 1.4230095,
+        "common-4096": 5.54949,
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": 6.4553855,
+        "diagonal-4096": 8.4198055,
+        "skew-4096": 2.9400655
+      },
+      "matching": {
+        "common-2048": 2.4016385,
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": 3.01002,
+        "diagonal-2048": 3.128113,
+        "skew-2048": 1.4336965,
+        "common-4096": 3.1920175,
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": 6.075132,
+        "diagonal-4096": 6.7557665,
+        "skew-4096": 2.6900065
+      }
+    }
+  },
+  "scale-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 60,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 8,
+          "timeout": 2
+        },
+        "completed": 0,
+        "hwm_bytes": 233451520,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 1,
+          "timeout": 1
+        },
+        "completed": 1,
+        "hwm_bytes": 259993600,
+        "events": {
+          "rows": 2621440,
+          "pairs": 655360,
+          "events": 1311872,
+          "edges": 1305440,
+          "rounds": 655936,
+          "seeks": 1311872,
+          "scheduler_ns": 333909675,
+          "probe_ns": 80036797,
+          "counts": 0,
+          "eligible": 2,
+          "fallback": 1
+        }
+      },
+      "filter": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 1,
+          "timeout": 1
+        },
+        "completed": 1,
+        "hwm_bytes": 268148736,
+        "events": {
+          "rows": 13651443,
+          "pairs": 11685359,
+          "events": 6618249,
+          "edges": 6575712,
+          "rounds": 3309125,
+          "seeks": 6618249,
+          "scheduler_ns": 2536771449,
+          "probe_ns": 356184687,
+          "counts": 0,
+          "eligible": 11,
+          "fallback": 10
+        }
+      },
+      "retire": {
+        "status": {
+          "memory_limit": 4,
+          "ok": 5,
+          "timeout": 1
+        },
+        "completed": 5,
+        "hwm_bytes": 288821248,
+        "events": {
+          "rows": 91246063,
+          "pairs": 8564203,
+          "events": 17170565,
+          "edges": 17067870,
+          "rounds": 8585283,
+          "seeks": 17170565,
+          "scheduler_ns": 4890996593,
+          "probe_ns": 980880973,
+          "counts": 0,
+          "eligible": 16,
+          "fallback": 11
+        }
+      },
+      "hub": {
+        "status": {
+          "ok": 8,
+          "memory_limit": 2
+        },
+        "completed": 8,
+        "hwm_bytes": 270708736,
+        "events": {
+          "rows": 87566834,
+          "pairs": 3200234,
+          "events": 6434296,
+          "edges": 6358252,
+          "rounds": 3217148,
+          "seeks": 6434296,
+          "scheduler_ns": 2165079896,
+          "probe_ns": 359193840,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 4
+        }
+      },
+      "matching": {
+        "status": {
+          "ok": 8,
+          "memory_limit": 2
+        },
+        "completed": 8,
+        "hwm_bytes": 236326912,
+        "events": {
+          "rows": 87566834,
+          "pairs": 1094126,
+          "events": 10625014,
+          "edges": 10546428,
+          "rounds": 5312508,
+          "seeks": 10625014,
+          "scheduler_ns": 2553300522,
+          "probe_ns": 628729583,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 4
+        }
+      }
+    },
+    "common": []
+  },
+  "scale-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 16,
+          "timeout": 4
+        },
+        "completed": 0,
+        "hwm_bytes": 235397120
+      },
+      "paired": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 2,
+          "timeout": 2
+        },
+        "completed": 1,
+        "hwm_bytes": 259731456
+      },
+      "filter": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 2,
+          "timeout": 2
+        },
+        "completed": 1,
+        "hwm_bytes": 268234752
+      },
+      "retire": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 10,
+          "timeout": 2
+        },
+        "completed": 5,
+        "hwm_bytes": 279203840
+      },
+      "hub": {
+        "status": {
+          "ok": 16,
+          "memory_limit": 4
+        },
+        "completed": 8,
+        "hwm_bytes": 278368256
+      },
+      "matching": {
+        "status": {
+          "ok": 16,
+          "memory_limit": 4
+        },
+        "completed": 8,
+        "hwm_bytes": 248750080
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": {
+          "memory_limit": 2
+        },
+        "diagonal-2048": {
+          "memory_limit": 2
+        },
+        "skew-2048": {
+          "timeout": 2
+        },
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": {
+          "memory_limit": 2
+        },
+        "diagonal-4096": {
+          "memory_limit": 2
+        },
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "paired": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": {
+          "memory_limit": 2
+        },
+        "diagonal-2048": {
+          "memory_limit": 2
+        },
+        "skew-2048": 375.6006595,
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": {
+          "memory_limit": 2
+        },
+        "diagonal-4096": {
+          "memory_limit": 2
+        },
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "filter": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": {
+          "memory_limit": 2
+        },
+        "diagonal-2048": {
+          "memory_limit": 2
+        },
+        "skew-2048": 393.135446,
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": {
+          "memory_limit": 2
+        },
+        "diagonal-4096": {
+          "memory_limit": 2
+        },
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "retire": {
+        "common-2048": {
+          "memory_limit": 2
+        },
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": 3.60606,
+        "diagonal-2048": 4.767393,
+        "skew-2048": 320.070457,
+        "common-4096": {
+          "memory_limit": 2
+        },
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": 5.8177255,
+        "diagonal-4096": 9.329593,
+        "skew-4096": {
+          "timeout": 2
+        }
+      },
+      "hub": {
+        "common-2048": 5.010689,
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": 3.520407,
+        "diagonal-2048": 4.479371,
+        "skew-2048": 1.9286665,
+        "common-4096": 5.4460845,
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": 6.6558345,
+        "diagonal-4096": 9.137406,
+        "skew-4096": 3.539794
+      },
+      "matching": {
+        "common-2048": 3.479295,
+        "decoy-2048": {
+          "memory_limit": 2
+        },
+        "negative-2048": 3.6978465,
+        "diagonal-2048": 3.860555,
+        "skew-2048": 2.2925775,
+        "common-4096": 4.787528,
+        "decoy-4096": {
+          "memory_limit": 2
+        },
+        "negative-4096": 6.9093875,
+        "diagonal-4096": 7.5887065,
+        "skew-4096": 4.0951965
+      }
+    }
+  },
+  "small-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 168,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 17,
+          "timeout": 4
+        },
+        "completed": 17,
+        "hwm_bytes": 45805568,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 17,
+          "timeout": 4
+        },
+        "completed": 17,
+        "hwm_bytes": 45490176,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 108552192,
+        "events": {
+          "rows": 1707552,
+          "pairs": 1707552,
+          "events": 2321288,
+          "edges": 2029958,
+          "rounds": 1160644,
+          "seeks": 2321288,
+          "scheduler_ns": 513627688,
+          "probe_ns": 125624430,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 75042816,
+        "events": {
+          "rows": 1707552,
+          "pairs": 1707552,
+          "events": 580654,
+          "edges": 294618,
+          "rounds": 290327,
+          "seeks": 580654,
+          "scheduler_ns": 299913204,
+          "probe_ns": 33046933,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "filter": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 83181568,
+        "events": {
+          "rows": 1707552,
+          "pairs": 1707552,
+          "events": 2321288,
+          "edges": 2029958,
+          "rounds": 1160644,
+          "seeks": 2321288,
+          "scheduler_ns": 489608484,
+          "probe_ns": 123624737,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "retire": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 74584064,
+        "events": {
+          "rows": 1707552,
+          "pairs": 875936,
+          "events": 2321288,
+          "edges": 2029958,
+          "rounds": 1160644,
+          "seeks": 2321288,
+          "scheduler_ns": 392234719,
+          "probe_ns": 127350047,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "hub": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 76439552,
+        "events": {
+          "rows": 1707552,
+          "pairs": 286711,
+          "events": 1138242,
+          "edges": 849600,
+          "rounds": 569121,
+          "seeks": 1138242,
+          "scheduler_ns": 192175406,
+          "probe_ns": 64858832,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "matching": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 59682816,
+        "events": {
+          "rows": 1707552,
+          "pairs": 284032,
+          "events": 858000,
+          "edges": 568717,
+          "rounds": 429000,
+          "seeks": 858000,
+          "scheduler_ns": 130876885,
+          "probe_ns": 48578821,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "common-16",
+      "decoy-16",
+      "split-16",
+      "diagonal-16",
+      "negative-16",
+      "skew-16",
+      "inverse-16",
+      "common-128",
+      "decoy-128",
+      "split-128",
+      "diagonal-128",
+      "negative-128",
+      "skew-128",
+      "inverse-128",
+      "diagonal-512",
+      "negative-512",
+      "skew-512"
+    ]
+  },
+  "small-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 2688,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 272,
+          "timeout": 64
+        },
+        "completed": 17,
+        "hwm_bytes": 42663936,
+        "p50_ms": 10.350254,
+        "p95_ms": 368.45179,
+        "p99_ms": 373.206951,
+        "serial_qps": 8.654317174848346,
+        "sum_query_medians_ms": 1960.29823425,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 272,
+          "timeout": 64
+        },
+        "completed": 17,
+        "hwm_bytes": 43372544,
+        "p50_ms": 10.299282,
+        "p95_ms": 367.926984,
+        "p99_ms": 382.459489,
+        "serial_qps": 8.534803543723815,
+        "sum_query_medians_ms": 1987.533157,
+        "paired_gm_by_block": [
+          0.99413826,
+          0.99314354
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 110764032,
+        "p50_ms": 2.341038,
+        "p95_ms": 54.848851,
+        "p99_ms": 56.754174,
+        "serial_qps": 110.77272060113906,
+        "sum_query_medians_ms": 150.9581195,
+        "paired_gm_by_block": [
+          8.00018015,
+          7.68208143
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 100052992,
+        "p50_ms": 2.40094,
+        "p95_ms": 51.965798,
+        "p99_ms": 53.819699,
+        "serial_qps": 126.0813262972339,
+        "sum_query_medians_ms": 131.8514345,
+        "paired_gm_by_block": [
+          9.91216748,
+          9.70929533
+        ]
+      },
+      "filter": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 83099648,
+        "p50_ms": 2.045372,
+        "p95_ms": 43.304819,
+        "p99_ms": 49.902242,
+        "serial_qps": 128.21667745611055,
+        "sum_query_medians_ms": 129.76576925,
+        "paired_gm_by_block": [
+          8.5340445,
+          8.55986155
+        ]
+      },
+      "retire": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 78319616,
+        "p50_ms": 0.227038,
+        "p95_ms": 11.539324,
+        "p99_ms": 12.18518,
+        "serial_qps": 462.876580133864,
+        "sum_query_medians_ms": 34.50683825,
+        "paired_gm_by_block": [
+          21.07068101,
+          21.31065975
+        ]
+      },
+      "hub": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 80805888,
+        "p50_ms": 0.180331,
+        "p95_ms": 7.135466,
+        "p99_ms": 7.383751,
+        "serial_qps": 1090.5646882477836,
+        "sum_query_medians_ms": 13.576732,
+        "paired_gm_by_block": [
+          43.46577282,
+          42.99551482
+        ]
+      },
+      "matching": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 61902848,
+        "p50_ms": 0.137985,
+        "p95_ms": 3.772018,
+        "p99_ms": 5.275127,
+        "serial_qps": 1415.0494125890577,
+        "sum_query_medians_ms": 9.7743,
+        "paired_gm_by_block": [
+          50.09412183,
+          48.74639246
+        ]
+      }
+    },
+    "common": [
+      "common-16",
+      "decoy-16",
+      "split-16",
+      "diagonal-16",
+      "negative-16",
+      "skew-16",
+      "inverse-16",
+      "common-128",
+      "decoy-128",
+      "split-128",
+      "diagonal-128",
+      "negative-128",
+      "skew-128",
+      "inverse-128",
+      "diagonal-512",
+      "negative-512",
+      "skew-512"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "common-16": 1.05026075,
+        "decoy-16": 1.0544245,
+        "split-16": 0.64483875,
+        "diagonal-16": 0.22316375,
+        "negative-16": 0.2104325,
+        "skew-16": 0.08848675,
+        "inverse-16": 1.0572605,
+        "common-128": 343.14463875,
+        "decoy-128": 351.101628,
+        "split-128": 185.79802875,
+        "diagonal-128": 10.45538175,
+        "negative-128": 10.38467525,
+        "skew-128": 7.72954,
+        "inverse-128": 346.810851,
+        "common-512": {
+          "timeout": 16
+        },
+        "decoy-512": {
+          "timeout": 16
+        },
+        "split-512": {
+          "timeout": 16
+        },
+        "diagonal-512": 165.859247,
+        "negative-512": 163.90307675,
+        "skew-512": 370.7822995,
+        "inverse-512": {
+          "timeout": 16
+        }
+      },
+      "disabled": {
+        "common-16": 1.03104875,
+        "decoy-16": 1.04779,
+        "split-16": 0.637625,
+        "diagonal-16": 0.222938,
+        "negative-16": 0.211468,
+        "skew-16": 0.09363825,
+        "inverse-16": 1.05115375,
+        "common-128": 349.76521725,
+        "decoy-128": 356.04734825,
+        "split-128": 188.6232745,
+        "diagonal-128": 10.52296675,
+        "negative-128": 10.297275,
+        "skew-128": 7.725764,
+        "inverse-128": 351.1273035,
+        "common-512": {
+          "timeout": 16
+        },
+        "decoy-512": {
+          "timeout": 16
+        },
+        "split-512": {
+          "timeout": 16
+        },
+        "diagonal-512": 167.1498535,
+        "negative-512": 165.21383375,
+        "skew-512": 376.76465875,
+        "inverse-512": {
+          "timeout": 16
+        }
+      },
+      "paired": {
+        "common-16": 0.18328625,
+        "decoy-16": 0.171121,
+        "split-16": 0.154984,
+        "diagonal-16": 0.10446825,
+        "negative-16": 0.110235,
+        "skew-16": 0.0722085,
+        "inverse-16": 0.173822,
+        "common-128": 5.843615,
+        "decoy-128": 6.05325125,
+        "split-128": 4.86512475,
+        "diagonal-128": 2.46959725,
+        "negative-128": 2.4688315,
+        "skew-128": 0.78067775,
+        "inverse-128": 5.92524725,
+        "common-512": 143.05923875,
+        "decoy-512": 147.618361,
+        "split-512": 117.135632,
+        "diagonal-512": 53.660049,
+        "negative-512": 54.85012075,
+        "skew-512": 13.07148,
+        "inverse-512": 148.54921625
+      },
+      "meeting": {
+        "common-16": 0.13676075,
+        "decoy-16": 0.13411,
+        "split-16": 0.154894,
+        "diagonal-16": 0.10572725,
+        "negative-16": 0.1030395,
+        "skew-16": 0.07636025,
+        "inverse-16": 0.11818525,
+        "common-128": 3.343851,
+        "decoy-128": 3.60359375,
+        "split-128": 5.235671,
+        "diagonal-128": 2.46307975,
+        "negative-128": 2.45123675,
+        "skew-128": 0.482807,
+        "inverse-128": 3.27085575,
+        "common-512": 64.6563635,
+        "decoy-512": 70.796091,
+        "split-512": 130.582868,
+        "diagonal-512": 51.7509245,
+        "negative-512": 52.075729,
+        "skew-512": 6.344609,
+        "inverse-512": 63.78373225
+      },
+      "filter": {
+        "common-16": 0.1678135,
+        "decoy-16": 0.1639935,
+        "split-16": 0.1365855,
+        "diagonal-16": 0.095122,
+        "negative-16": 0.08755825,
+        "skew-16": 0.0683005,
+        "inverse-16": 0.17077625,
+        "common-128": 5.72323675,
+        "decoy-128": 5.7284415,
+        "split-128": 4.62524325,
+        "diagonal-128": 2.1585275,
+        "negative-128": 2.2138955,
+        "skew-128": 0.7523285,
+        "inverse-128": 5.84439025,
+        "common-512": 142.64832525,
+        "decoy-512": 146.68307825,
+        "split-512": 114.0379425,
+        "diagonal-512": 43.62975025,
+        "negative-512": 45.06820125,
+        "skew-512": 13.131605,
+        "inverse-512": 142.5859245
+      },
+      "retire": {
+        "common-16": 0.16183375,
+        "decoy-16": 0.145688,
+        "split-16": 0.11397475,
+        "diagonal-16": 0.064806,
+        "negative-16": 0.0565435,
+        "skew-16": 0.055318,
+        "inverse-16": 0.14225975,
+        "common-128": 5.456612,
+        "decoy-128": 5.5447895,
+        "split-128": 2.59455125,
+        "diagonal-128": 0.22744925,
+        "negative-128": 0.168371,
+        "skew-128": 0.771767,
+        "inverse-128": 5.5727745,
+        "common-512": 139.072775,
+        "decoy-512": 139.219514,
+        "split-512": 50.25932975,
+        "diagonal-512": 0.82439,
+        "negative-512": 0.5996135,
+        "skew-512": 12.0060965,
+        "inverse-512": 139.7291165
+      },
+      "hub": {
+        "common-16": 0.080364,
+        "decoy-16": 0.18087025,
+        "split-16": 0.1159725,
+        "diagonal-16": 0.0766355,
+        "negative-16": 0.06651925,
+        "skew-16": 0.05787975,
+        "inverse-16": 0.061094,
+        "common-128": 0.18481975,
+        "decoy-128": 7.30380225,
+        "split-128": 2.69062225,
+        "diagonal-128": 0.2623475,
+        "negative-128": 0.203114,
+        "skew-128": 0.129061,
+        "inverse-128": 0.18237125,
+        "common-512": 0.617367,
+        "decoy-512": 168.2284855,
+        "split-512": 51.28899875,
+        "diagonal-512": 0.92394425,
+        "negative-512": 0.6895125,
+        "skew-512": 0.367802,
+        "inverse-512": 0.605779
+      },
+      "matching": {
+        "common-16": 0.07240175,
+        "decoy-16": 0.13098975,
+        "split-16": 0.113021,
+        "diagonal-16": 0.0650705,
+        "negative-16": 0.07228075,
+        "skew-16": 0.054907,
+        "inverse-16": 0.05363125,
+        "common-128": 0.14241275,
+        "decoy-128": 3.89600925,
+        "split-128": 2.6095795,
+        "diagonal-128": 0.22604025,
+        "negative-128": 0.2043235,
+        "skew-128": 0.12259775,
+        "inverse-128": 0.13312,
+        "common-512": 0.424171,
+        "decoy-512": 104.80194125,
+        "split-512": 49.90976675,
+        "diagonal-512": 0.772624,
+        "negative-512": 0.7501325,
+        "skew-512": 0.3551585,
+        "inverse-512": 0.38832275
+      }
+    }
+  },
+  "small-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 168,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 17,
+          "timeout": 4
+        },
+        "completed": 17,
+        "hwm_bytes": 67223552,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 17,
+          "timeout": 4
+        },
+        "completed": 17,
+        "hwm_bytes": 71491584,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 190922752,
+        "events": {
+          "rows": 1707552,
+          "pairs": 1707552,
+          "events": 2321288,
+          "edges": 2029958,
+          "rounds": 1160644,
+          "seeks": 2321288,
+          "scheduler_ns": 515510515,
+          "probe_ns": 124154207,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 195751936,
+        "events": {
+          "rows": 1707552,
+          "pairs": 1707552,
+          "events": 580654,
+          "edges": 294618,
+          "rounds": 290327,
+          "seeks": 580654,
+          "scheduler_ns": 276843519,
+          "probe_ns": 32214552,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "filter": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 163950592,
+        "events": {
+          "rows": 1707552,
+          "pairs": 1707552,
+          "events": 2321288,
+          "edges": 2029958,
+          "rounds": 1160644,
+          "seeks": 2321288,
+          "scheduler_ns": 488196278,
+          "probe_ns": 122194856,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "retire": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 143818752,
+        "events": {
+          "rows": 1707552,
+          "pairs": 875936,
+          "events": 2321288,
+          "edges": 2029958,
+          "rounds": 1160644,
+          "seeks": 2321288,
+          "scheduler_ns": 413270839,
+          "probe_ns": 129819874,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "hub": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 110592000,
+        "events": {
+          "rows": 1707552,
+          "pairs": 286711,
+          "events": 1138242,
+          "edges": 849600,
+          "rounds": 569121,
+          "seeks": 1138242,
+          "scheduler_ns": 201708130,
+          "probe_ns": 63323595,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      },
+      "matching": {
+        "status": {
+          "ok": 21
+        },
+        "completed": 21,
+        "hwm_bytes": 108306432,
+        "events": {
+          "rows": 1707552,
+          "pairs": 284032,
+          "events": 858000,
+          "edges": 568717,
+          "rounds": 429000,
+          "seeks": 858000,
+          "scheduler_ns": 138868398,
+          "probe_ns": 47820020,
+          "counts": 0,
+          "eligible": 21,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "common-16",
+      "decoy-16",
+      "split-16",
+      "diagonal-16",
+      "negative-16",
+      "skew-16",
+      "inverse-16",
+      "common-128",
+      "decoy-128",
+      "split-128",
+      "diagonal-128",
+      "negative-128",
+      "skew-128",
+      "inverse-128",
+      "diagonal-512",
+      "negative-512",
+      "skew-512"
+    ]
+  },
+  "small-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 2688,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 272,
+          "timeout": 64
+        },
+        "completed": 17,
+        "hwm_bytes": 65126400,
+        "p50_ms": 10.888435,
+        "p95_ms": 366.843172,
+        "p99_ms": 372.622148,
+        "serial_qps": 8.595065177262128,
+        "sum_query_medians_ms": 1974.49448425,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 272,
+          "timeout": 64
+        },
+        "completed": 17,
+        "hwm_bytes": 68546560,
+        "p50_ms": 11.006359,
+        "p95_ms": 370.05333,
+        "p99_ms": 378.649671,
+        "serial_qps": 8.504130978711737,
+        "sum_query_medians_ms": 1995.35246925,
+        "paired_gm_by_block": [
+          1.00195385,
+          0.97979935
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 201805824,
+        "p50_ms": 2.957814,
+        "p95_ms": 51.303231,
+        "p99_ms": 55.103422,
+        "serial_qps": 106.1213098380358,
+        "sum_query_medians_ms": 156.957274,
+        "paired_gm_by_block": [
+          5.33446319,
+          5.34829836
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 153964544,
+        "p50_ms": 3.079354,
+        "p95_ms": 51.530984,
+        "p99_ms": 53.921069,
+        "serial_qps": 117.60231460171507,
+        "sum_query_medians_ms": 141.9036365,
+        "paired_gm_by_block": [
+          6.24689839,
+          6.37212407
+        ]
+      },
+      "filter": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 159748096,
+        "p50_ms": 2.538764,
+        "p95_ms": 43.069011,
+        "p99_ms": 105.295884,
+        "serial_qps": 93.01783151282937,
+        "sum_query_medians_ms": 175.32881825,
+        "paired_gm_by_block": [
+          5.74141027,
+          4.35283697
+        ]
+      },
+      "retire": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 185503744,
+        "p50_ms": 1.002935,
+        "p95_ms": 13.126014,
+        "p99_ms": 13.898366,
+        "serial_qps": 339.3358682399145,
+        "sum_query_medians_ms": 48.282799,
+        "paired_gm_by_block": [
+          10.59840886,
+          10.79937107
+        ]
+      },
+      "hub": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 169074688,
+        "p50_ms": 0.587841,
+        "p95_ms": 10.137245,
+        "p99_ms": 10.628841,
+        "serial_qps": 664.4283573528256,
+        "sum_query_medians_ms": 23.84809275,
+        "paired_gm_by_block": [
+          18.07921409,
+          18.02771651
+        ]
+      },
+      "matching": {
+        "status": {
+          "ok": 336
+        },
+        "completed": 21,
+        "hwm_bytes": 131723264,
+        "p50_ms": 0.541094,
+        "p95_ms": 5.700552,
+        "p99_ms": 6.449797,
+        "serial_qps": 840.8912556954925,
+        "sum_query_medians_ms": 18.64883925,
+        "paired_gm_by_block": [
+          19.25584226,
+          19.67546455
+        ]
+      }
+    },
+    "common": [
+      "common-16",
+      "decoy-16",
+      "split-16",
+      "diagonal-16",
+      "negative-16",
+      "skew-16",
+      "inverse-16",
+      "common-128",
+      "decoy-128",
+      "split-128",
+      "diagonal-128",
+      "negative-128",
+      "skew-128",
+      "inverse-128",
+      "diagonal-512",
+      "negative-512",
+      "skew-512"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "common-16": 1.87922375,
+        "decoy-16": 1.56019075,
+        "split-16": 1.05681375,
+        "diagonal-16": 0.60578025,
+        "negative-16": 0.606427,
+        "skew-16": 0.45755775,
+        "inverse-16": 1.4534375,
+        "common-128": 346.49329525,
+        "decoy-128": 357.609521,
+        "split-128": 186.216557,
+        "diagonal-128": 11.12278575,
+        "negative-128": 10.9308545,
+        "skew-128": 8.592571,
+        "inverse-128": 347.7480965,
+        "common-512": {
+          "timeout": 16
+        },
+        "decoy-512": {
+          "timeout": 16
+        },
+        "split-512": {
+          "timeout": 16
+        },
+        "diagonal-512": 164.7152695,
+        "negative-512": 163.01834275,
+        "skew-512": 370.42776025,
+        "inverse-512": {
+          "timeout": 16
+        }
+      },
+      "disabled": {
+        "common-16": 1.89449525,
+        "decoy-16": 1.5356665,
+        "split-16": 1.05608225,
+        "diagonal-16": 0.62055575,
+        "negative-16": 0.592963,
+        "skew-16": 0.4770665,
+        "inverse-16": 1.44235375,
+        "common-128": 351.2978635,
+        "decoy-128": 354.73178725,
+        "split-128": 187.42172175,
+        "diagonal-128": 11.23963075,
+        "negative-128": 11.08000775,
+        "skew-128": 8.804602,
+        "inverse-128": 352.76596025,
+        "common-512": {
+          "timeout": 16
+        },
+        "decoy-512": {
+          "timeout": 16
+        },
+        "split-512": {
+          "timeout": 16
+        },
+        "diagonal-512": 168.23587125,
+        "negative-512": 166.7340595,
+        "skew-512": 375.42178225,
+        "inverse-512": {
+          "timeout": 16
+        }
+      },
+      "paired": {
+        "common-16": 1.0103345,
+        "decoy-16": 0.5750895,
+        "split-16": 0.549829,
+        "diagonal-16": 0.49119125,
+        "negative-16": 0.5197835,
+        "skew-16": 0.43350025,
+        "inverse-16": 0.5510725,
+        "common-128": 8.63056275,
+        "decoy-128": 7.4037895,
+        "split-128": 5.745265,
+        "diagonal-128": 3.12189675,
+        "negative-128": 2.959638,
+        "skew-128": 1.6275105,
+        "inverse-128": 6.889353,
+        "common-512": 143.1910755,
+        "decoy-512": 143.64417375,
+        "split-512": 112.79869475,
+        "diagonal-512": 51.4467635,
+        "negative-512": 51.19190275,
+        "skew-512": 13.80979175,
+        "inverse-512": 139.57464775
+      },
+      "meeting": {
+        "common-16": 0.9613045,
+        "decoy-16": 0.52517975,
+        "split-16": 0.53700075,
+        "diagonal-16": 0.4714125,
+        "negative-16": 0.5170155,
+        "skew-16": 0.43020575,
+        "inverse-16": 0.51668225,
+        "common-128": 4.95802625,
+        "decoy-128": 4.34779725,
+        "split-128": 6.51875,
+        "diagonal-128": 3.518684,
+        "negative-128": 3.0859365,
+        "skew-128": 0.961905,
+        "inverse-128": 3.78069725,
+        "common-512": 61.8241375,
+        "decoy-512": 68.0857455,
+        "split-512": 130.34638675,
+        "diagonal-512": 52.38727675,
+        "negative-512": 51.038191,
+        "skew-512": 7.3475715,
+        "inverse-512": 62.234513
+      },
+      "filter": {
+        "common-16": 1.03452675,
+        "decoy-16": 0.6123715,
+        "split-16": 0.5439015,
+        "diagonal-16": 0.50628275,
+        "negative-16": 0.46539225,
+        "skew-16": 0.45025075,
+        "inverse-16": 0.60253225,
+        "common-128": 10.3211455,
+        "decoy-128": 9.65499575,
+        "split-128": 7.0306355,
+        "diagonal-128": 2.751421,
+        "negative-128": 2.77185375,
+        "skew-128": 1.64422025,
+        "inverse-128": 10.5188655,
+        "common-512": 150.066765,
+        "decoy-512": 162.0675205,
+        "split-512": 123.2117585,
+        "diagonal-512": 49.9090555,
+        "negative-512": 58.295428,
+        "skew-512": 18.21593975,
+        "inverse-512": 164.919021
+      },
+      "retire": {
+        "common-16": 1.014727,
+        "decoy-16": 0.558951,
+        "split-16": 0.4800495,
+        "diagonal-16": 0.452718,
+        "negative-16": 0.44040425,
+        "skew-16": 0.42744925,
+        "inverse-16": 0.5526445,
+        "common-128": 8.66712,
+        "decoy-128": 7.1178055,
+        "split-128": 3.18875425,
+        "diagonal-128": 0.63916,
+        "negative-128": 0.600214,
+        "skew-128": 1.54734125,
+        "inverse-128": 6.663952,
+        "common-512": 134.354284,
+        "decoy-512": 146.07805775,
+        "split-512": 51.7187925,
+        "diagonal-512": 1.394975,
+        "negative-512": 1.06894475,
+        "skew-512": 13.46758875,
+        "inverse-512": 142.10500925
+      },
+      "hub": {
+        "common-16": 0.909989,
+        "decoy-16": 0.5619825,
+        "split-16": 0.5046835,
+        "diagonal-16": 0.4356205,
+        "negative-16": 0.4230935,
+        "skew-16": 0.42774625,
+        "inverse-16": 0.421384,
+        "common-128": 0.57303075,
+        "decoy-128": 10.3433575,
+        "split-128": 3.54866275,
+        "diagonal-128": 0.6962465,
+        "negative-128": 0.630493,
+        "skew-128": 0.4973295,
+        "inverse-128": 0.5682225,
+        "common-512": 1.02856925,
+        "decoy-512": 164.3150145,
+        "split-512": 51.7630725,
+        "diagonal-512": 1.3998775,
+        "negative-512": 1.12921775,
+        "skew-512": 0.77715575,
+        "inverse-512": 0.99339375
+      },
+      "matching": {
+        "common-16": 0.89682675,
+        "decoy-16": 0.58131,
+        "split-16": 0.48827425,
+        "diagonal-16": 0.43327725,
+        "negative-16": 0.4449865,
+        "skew-16": 0.41992275,
+        "inverse-16": 0.40043875,
+        "common-128": 0.50695925,
+        "decoy-128": 5.94790725,
+        "split-128": 3.19982625,
+        "diagonal-128": 0.6285685,
+        "negative-128": 0.590687,
+        "skew-128": 0.47911075,
+        "inverse-128": 0.50398725,
+        "common-512": 1.0760135,
+        "decoy-512": 96.98575225,
+        "split-512": 49.54560625,
+        "diagonal-512": 1.211961,
+        "negative-512": 1.12257975,
+        "skew-512": 0.792216,
+        "inverse-512": 0.767213
+      }
+    }
+  }
+}

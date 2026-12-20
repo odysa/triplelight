@@ -1,0 +1,72 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "79163271da6a76e7c165f2669adf04b81588389c9dc330c50e9db0f791a10359",
+      "release": "347e676e02d96b4ad2d70427c93f82e08ae7e6496aec814feafcfe159e8f5ef7"
+    },
+    "ids": {
+      "main": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd",
+      "release": "9d16758da5193ccaec12a50d90138856e80570363e67f014ea95e4697c4d78c6"
+    }
+  },
+  "fixtures": {
+    "scale": {
+      "split": "products",
+      "arms": [
+        "main",
+        "paired",
+        "filter",
+        "retire",
+        "hub",
+        "matching"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        2048,
+        4096
+      ],
+      "families": [
+        "common",
+        "decoy",
+        "negative",
+        "diagonal",
+        "skew"
+      ]
+    },
+    "small": {
+      "split": "products",
+      "arms": [
+        "main",
+        "disabled",
+        "paired",
+        "meeting",
+        "filter",
+        "retire",
+        "hub",
+        "matching"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        16,
+        128,
+        512
+      ],
+      "families": [
+        "common",
+        "decoy",
+        "split",
+        "diagonal",
+        "negative",
+        "skew",
+        "inverse"
+      ]
+    }
+  }
+}

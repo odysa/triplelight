@@ -45,9 +45,12 @@ jobs:
           cmp bench/results/crj-theory/exhaustive.json "$RUNNER_TEMP/crj-counts.json"
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
+          TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-training > "$RUNNER_TEMP/crj-training.json"
           cmp bench/results/crj-training/summary.json "$RUNNER_TEMP/crj-training.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-products-v1 > "$RUNNER_TEMP/crj-products.json"
+          cmp bench/results/crj-products-v1/summary.json "$RUNNER_TEMP/crj-products.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done

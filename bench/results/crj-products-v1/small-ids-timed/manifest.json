@@ -1,0 +1,190 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "products",
+    "workload_sha256": "040d85e6921f371db2ee6348d36cfde6f287a7e1199a39dafa272b56664d9039",
+    "graph_sha256": "be2bbcb53f7d89a46193084e1bb6d87f15d32b1ba42034ea55a43211f374c9db"
+  },
+  "expected_triples": 17876,
+  "query_sha256": {
+    "common-16": "d6e4ccac32247a9cd8eb2a321d37529520067220cb6929b531d8fcb3a7a7f500",
+    "decoy-16": "8093789e45690a13139532d63c3b975faf2d029d151ad16c96426f2063787e7e",
+    "split-16": "d51fc0fbc209db727c29159fc336c80026c3aae6a5a2da5bac8aeb4c6fb2fbab",
+    "diagonal-16": "3d92485fe28cc4a25c1be645117e7f841e45dd887cc905867ca8c8ec1a5f8ad7",
+    "negative-16": "64138cd1b0683d791c2c1eba5c56c7e5d520cc5eab8c9f7a785dcfb7fea815f7",
+    "skew-16": "bb3ea082fa21fd6c6287a8a8c6d4faf5be0ce304172920a12e42d293ee9281c0",
+    "inverse-16": "dc68c92c8594361d52019cc32c1e90ee705b5e673ecd42f830605ad22ef6bb0c",
+    "common-128": "080fd6b456951f7d3b26966b0f483af3f1e8b49aa2d4f950f0107081de59cd16",
+    "decoy-128": "004306184b34e8117d8d499038e12458d411c6f9bcdc1d30e63e329a6a3bfb23",
+    "split-128": "6af133fafaea80f862886fde10ee8516c1df06945334647cc4539a56edd38de1",
+    "diagonal-128": "12aa0372cabe612b2ddf6af7891c45e3af9cc239cb29c9eae42b41c0ee63ec39",
+    "negative-128": "5152db71680d88f5630f3e764e6467f8774ad62e0071ed2b61ad275b56726197",
+    "skew-128": "592f5fbef87846c007badf77695f6fb7524adc52263fe4c7831558d16e64e73b",
+    "inverse-128": "af061c73c5cc74ef42e3121dccc253fd392b9828cc85b48e1062be9815701748",
+    "common-512": "b93c7138ed86ddf6b24edd7b2a024bf3e34ad23f7a8e3326c274eb649114d6d1",
+    "decoy-512": "933de1617e9a8381d0151e5280463250335cc22779e27888314b6433b58eb988",
+    "split-512": "b5955ab254025ffe77de7a7a2bbefb788e276c7c94dbe41d5f98304f1cf66a00",
+    "diagonal-512": "a6867861d78f5698a7095b1ddf25b880df5cc8c7c8b5b5d5b5d58f4797b97df3",
+    "negative-512": "335ed82bcd2416a2949d024a8b5107196fbdbabb0c152d9869636ffbea9bc3d0",
+    "skew-512": "e84cd3d645474dad53221a2e55fa2fc64b5d4a95d5781355e0008d810a5acf91",
+    "inverse-512": "289463a9d41090d3ef02c249a2e04a42c69a6de6c84a04d15eeeaf7df2649592"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd",
+    "release": "9d16758da5193ccaec12a50d90138856e80570363e67f014ea95e4697c4d78c6"
+  },
+  "store": "8918fedf5b117220936e5065d3e8d6aac486dcf6654da0cd75796c6d3b604ea1",
+  "cache_mib": 6144,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T14:01:35Z",
+  "runs": 3,
+  "warmups": 1,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "filter"
+    ],
+    [
+      0,
+      "retire"
+    ],
+    [
+      0,
+      "hub"
+    ],
+    [
+      0,
+      "matching"
+    ],
+    [
+      0,
+      "matching"
+    ],
+    [
+      0,
+      "hub"
+    ],
+    [
+      0,
+      "retire"
+    ],
+    [
+      0,
+      "filter"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "main"
+    ],
+    [
+      1,
+      "disabled"
+    ],
+    [
+      1,
+      "paired"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "filter"
+    ],
+    [
+      1,
+      "retire"
+    ],
+    [
+      1,
+      "hub"
+    ],
+    [
+      1,
+      "matching"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "matching"
+    ],
+    [
+      1,
+      "hub"
+    ],
+    [
+      1,
+      "retire"
+    ],
+    [
+      1,
+      "filter"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "paired"
+    ],
+    [
+      1,
+      "disabled"
+    ]
+  ],
+  "factor_policy": {
+    "filter": "1",
+    "retire": "retire",
+    "hub": "hub",
+    "matching": "matching"
+  }
+}

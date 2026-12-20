@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-import products
+from workloads import products
 
 
 def unpack(root, destination):
@@ -55,6 +55,10 @@ def check_fixture(run, rows, reference, digest):
             "wrong request or case order")
     for samples in rows.values():
         for sample in samples:
+            for result in sample.get("factor_stats", []):
+                case = cases[sample["id"]]
+                require(result["count"] == case["expected_count"], "wrong factor count")
+                require(0 <= result["bulk"] <= result["count"], "invalid bulk contribution")
             if sample["status"] == "ok":
                 require(sample["typed"] == cases[sample["id"]]["typed"], "independent oracle mismatch")
 
@@ -76,9 +80,15 @@ def by_query(mode, rows):
 def check_logs(root, rows):
     # Joining telemetry by worker verifies the append cursor including empty batches.
     seen = defaultdict(list)
+    factors = defaultdict(list)
     for samples in rows.values():
         for r in samples:
             seen[r["worker"]].extend(r["batches"])
+            if "factor_stats" in r:
+                factors[r["worker"]].extend(r["factor_stats"])
+    for i, records in factors.items():
+        with (root / f"factor-{i}.jsonl").open("rb") as stream:
+            require(records == [json.loads(line) for line in stream], "factor attribution drift")
     for i, records in seen.items():
         with (root / f"events-{i}.jsonl").open("rb") as stream:
             require(records == [json.loads(line) for line in stream], "event attribution drift")

@@ -1,0 +1,99 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "products",
+    "workload_sha256": "73f133432027e3520fafd984dfd5d7a0d360a11a2ef48c19ed0ad8359b8a3194",
+    "graph_sha256": "02cee1dc2bce3c190d92ecbb0a18158bcaab2d62be6487decda135d9e7d5a50d"
+  },
+  "expected_triples": 118272,
+  "query_sha256": {
+    "common-2048": "6978650ea75cc6f8384f81720c91d6db7923064c4f6f24336152f3c76d4d2a16",
+    "decoy-2048": "0b082a91b6e9520f1dd3226e128951ca0a6ce8e086f568e8af84dfb6cdf5dd3a",
+    "negative-2048": "2202905d88940307610ed38d42dc0f4c78572f07c0ec02c1c6eb141f3be15c5b",
+    "diagonal-2048": "cc2e34c216c68cc3d88b7e38d0980eae508dc89777dc0ac1c9fb99cc65a6a905",
+    "skew-2048": "9e39a10c628c64c6abde8655d6721d28e05ce8613a4d3f2c063041726c09d5f5",
+    "common-4096": "08f231f560da43a54f1b4436cb17a61a7b3c97b1a8f17e0bd9ec1e4681986c2a",
+    "decoy-4096": "09c3f365406d770ffd84ad146b40e951d9b1ef6ceca9b6a083a074386f6042b6",
+    "negative-4096": "289db1384c123e7211ce91cb0a3210cb7f6614f3ba2f64b6499d3416d5370352",
+    "diagonal-4096": "06dea702f29952d77e4572b634ef36389f014dda37a954eed6c4a3d5ed09ae1e",
+    "skew-4096": "b178b14b48a6b2754614f02a72064f232f82f0199b25493779412dbb1250909f"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd",
+    "release": "9d16758da5193ccaec12a50d90138856e80570363e67f014ea95e4697c4d78c6"
+  },
+  "store": "8f8a754c22f53d4382374b1320c022cd571a12c342ffe047ce347e708cd79eda",
+  "cache_mib": 6144,
+  "memory_mib": 128,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 6,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T14:41:30Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "filter"
+    ],
+    [
+      0,
+      "retire"
+    ],
+    [
+      0,
+      "hub"
+    ],
+    [
+      0,
+      "matching"
+    ],
+    [
+      0,
+      "matching"
+    ],
+    [
+      0,
+      "hub"
+    ],
+    [
+      0,
+      "retire"
+    ],
+    [
+      0,
+      "filter"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "main"
+    ]
+  ],
+  "factor_policy": {
+    "filter": "1",
+    "retire": "retire",
+    "hub": "hub",
+    "matching": "matching"
+  }
+}
