@@ -11,10 +11,13 @@ use std::{
     path::Path,
 };
 
-const PAYLOADS: u64 = 1 << 28;
+const TAG_BITS: u32 = 3;
+const PAYLOAD_BITS: u32 = u32::BITS - TAG_BITS;
+const PAYLOADS: u64 = 1 << PAYLOAD_BITS;
+const COMPACT_MASK: u64 = (((1 << TAG_BITS) - 1) << 60) | (PAYLOADS - 1);
 
-/// The dictionary assigns consecutive ordinals, tagged in the high four bits. If all
-/// ordinals fit in 28 bits, remove the 32 intervening zero bits. Big-endian order
+/// The base dictionary assigns consecutive ordinals under tags 1 through 4.
+/// Three bits retain these tags, leaving 29 for the ordinal. Big-endian order
 /// and equality are unchanged. Only the raw scratch file and sort runs use this layout.
 #[derive(Clone, Copy)]
 pub(super) struct TripleLayout {
@@ -54,10 +57,10 @@ impl TripleLayout {
         if self.compact {
             let mut row = [[0; 4]; 3];
             for (id, field) in ids.into_iter().zip(&mut row) {
-                if id & ((1 << 60) - 1) >= PAYLOADS {
-                    return Err(bad("dictionary ordinal exceeds scratch width"));
+                if id & !COMPACT_MASK != 0 {
+                    return Err(bad("dictionary ID exceeds scratch width"));
                 }
-                let packed = ((id >> 60) << 28) as u32 | (id as u32);
+                let packed = ((id >> 60) << PAYLOAD_BITS) as u32 | (id as u32);
                 *field = packed.to_be_bytes();
             }
             out.write_all(row.as_flattened())?;
@@ -214,7 +217,7 @@ impl<const N: usize, const W: usize, S: Iterator<Item = io::Result<[u8; W]>>> It
                             let packed =
                                 u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
                                     as u64;
-                            TermId(((packed >> 28) << 60) | (packed & (PAYLOADS - 1)))
+                            TermId(((packed >> PAYLOAD_BITS) << 60) | (packed & (PAYLOADS - 1)))
                         } else {
                             TermId(u64::from_be_bytes(
                                 bytes[i * 8..i * 8 + 8].try_into().unwrap(),
@@ -328,6 +331,28 @@ mod tests {
             }
         }
         assert_eq!(balanced_budget::<24>(2 << 20, 32 << 20), 24 << 20);
+    }
+
+    #[test]
+    fn compact_layout_covers_large_dictionaries_without_truncating_the_tag() {
+        use crate::model::id_tag;
+
+        let mut layout = TripleLayout::for_terms(1 << 29);
+        assert!(layout.compact);
+        assert!(!TripleLayout::for_terms((1 << 29) + 1).compact);
+        let mut bytes = Vec::new();
+        let ids = [
+            (id_tag::IRI << 60) | (1 << 28),
+            (id_tag::LITERAL << 60) | ((1 << 29) - 1),
+            id_tag::TRIPLE_TERM << 60,
+        ];
+        layout.write(&mut bytes, ids).unwrap();
+        let record: [u8; 12] = bytes.try_into().unwrap();
+        let mut rows = UniqueRows::<3, 12, _>::new(std::iter::once(Ok(record)));
+        assert_eq!(rows.next().unwrap().unwrap(), ids.map(TermId));
+        for id in [id_tag::DELTA << 60, (id_tag::IRI << 60) | (1 << 29)] {
+            assert!(layout.write(&mut Vec::new(), [id; 3]).is_err());
+        }
     }
 
     #[test]

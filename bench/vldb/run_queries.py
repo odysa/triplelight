@@ -65,7 +65,7 @@ def measure(url, query, runs, clear=False, ordered=False):
 
 
 @contextmanager
-def server(binary, store, stats, *, plan_log=None, cache_mib=6144, query_memory_mib=None):
+def server(binary, store, stats, *, plan_log=None, cache_mib=6144, query_memory_mib=None, leaf=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -80,7 +80,7 @@ def server(binary, store, stats, *, plan_log=None, cache_mib=6144, query_memory_
     # An untimed diagnostic replay can supply a fresh, seekable log.
     env = None if plan_log is None else dict(os.environ, TRIPLELIGHT_TRACE_PLAN="1")
     with (tempfile.TemporaryFile() if plan_log is None else nullcontext(plan_log)) as log:
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=log, env=env)
+        proc = subprocess.Popen(leaf.command(cmd) if leaf else cmd, stdout=subprocess.DEVNULL, stderr=log, env=env)
         try:
             deadline = time.monotonic() + (300 if stats else 15)
             while time.monotonic() < deadline:
@@ -97,6 +97,8 @@ def server(binary, store, stats, *, plan_log=None, cache_mib=6144, query_memory_
                 time.sleep(.05)
             else:
                 raise RuntimeError(f"server not ready: {messages}")
+            if leaf:
+                leaf.snapshot(proc)
             yield f"http://127.0.0.1:{port}/sparql", proc.pid
         finally:
             proc.terminate()
@@ -121,6 +123,9 @@ def run(url, pid, queries, out, runs, clear=False):
 
 
 def load_queries(suite):
+    if suite == "synthetic:grouped-filters":
+        from workload import grouped_filters
+        return grouped_filters()
     if suite == "synthetic:grouped-slices":
         from workload import grouped_slices
         return grouped_slices()

@@ -200,11 +200,24 @@ def digest(names, bindings, runs, ordered, max_rows):
     return [count, h.hexdigest()]
 
 
-def select(reader, runs, ordered):
-    names = answer = deferred = None
-    for key in reader.members({"head", "results"}):
+def select(reader, runs, ordered, expected_names, qlever=False):
+    names = answer = deferred = meta = None
+    fields = {"head", "results"}
+    if qlever:
+        fields.add("meta")
+    for key in reader.members(fields):
+        if key == "meta":
+            # The pinned QLever JSON writer appends a bounded diagnostic
+            # object. Reject warnings, truncation and unknown extensions.
+            meta = reader.value("{")
+            require(meta.keys() == {"query-time-ms", "result-size-total", "warnings"})
+            require(meta["warnings"] == [])
+            for field in ("query-time-ms", "result-size-total"):
+                require(type(meta[field]) is int and meta[field] >= 0)
+            continue
         if key == "head":
             names = columns(reader.value("{"))
+            require(expected_names is None or set(names) == expected_names)
             continue
         for field in reader.members({"bindings", "ordered", "distinct"}):
             if field != "bindings":
@@ -222,14 +235,17 @@ def select(reader, runs, ordered):
             answer = digest(names, map(json.loads, lines), runs, ordered, reader.max_rows)
         runs.remove(deferred)
     require(answer is not None and answer[0] == reader.rows)
+    if qlever:
+        require(meta is not None and meta["result-size-total"] == reader.rows)
     return answer
 
 
-def verify(stream, *, ordered=False, max_rows=DEFAULT_ROWS, max_bytes=DEFAULT_BYTES, scratch_bytes=DEFAULT_SCRATCH):
+def verify(stream, *, ordered=False, max_rows=DEFAULT_ROWS, max_bytes=DEFAULT_BYTES,
+           scratch_bytes=DEFAULT_SCRATCH, expected_names=None, qlever=False):
     with tempfile.TemporaryDirectory(prefix="select-") as root:
         reader = Reader(stream, max_bytes, max_rows)
         runs = Runs(Path(root), scratch_bytes)
-        answer = select(reader, runs, ordered)
+        answer = select(reader, runs, ordered, expected_names, qlever)
         return dict(typed=answer, bytes=reader.total, wire_sha256=reader.wire.hexdigest(),
                     ordered=ordered, spill_bytes_peak=runs.peak)
 

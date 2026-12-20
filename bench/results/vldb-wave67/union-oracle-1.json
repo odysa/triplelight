@@ -1,0 +1,67 @@
+{
+  "triples": 5122,
+  "sha256": "71b7263e20eb184a21225cec1661cbb7336d2cf9efed938629c040c18c2453ff",
+  "answers": {
+    "connected": [
+      12,
+      "e93b1d33116e5dc19ab79742f1868ef25e0765dee80a0c1d66dadf2425e830da"
+    ],
+    "duplicate": [
+      12,
+      "e93b1d33116e5dc19ab79742f1868ef25e0765dee80a0c1d66dadf2425e830da"
+    ],
+    "sequential": [
+      12,
+      "e93b1d33116e5dc19ab79742f1868ef25e0765dee80a0c1d66dadf2425e830da"
+    ],
+    "reverse": [
+      12,
+      "e93b1d33116e5dc19ab79742f1868ef25e0765dee80a0c1d66dadf2425e830da"
+    ],
+    "mixed": [
+      12,
+      "e93b1d33116e5dc19ab79742f1868ef25e0765dee80a0c1d66dadf2425e830da"
+    ],
+    "miss": [
+      0,
+      "26295775b3ed7269f49e4743e0651d157ce63d52face3727536cca53e2849e06"
+    ],
+    "sparse": [
+      12,
+      "e93b1d33116e5dc19ab79742f1868ef25e0765dee80a0c1d66dadf2425e830da"
+    ],
+    "product": [
+      1152,
+      "79f66a91129623c2218fc8991a9b7feb5a2b8567b9105d60ccc344dabfe6beba"
+    ],
+    "hidden": [
+      1152,
+      "c5ce8b0b62b1267776f6d526a8cd1b3153dd2f4ecf1fbb4d9e9255f64f19e135"
+    ],
+    "single": [
+      12,
+      "e93b1d33116e5dc19ab79742f1868ef25e0765dee80a0c1d66dadf2425e830da"
+    ],
+    "outer": [
+      24,
+      "3b073704610032eb193c103e706f0a1a0185cdcbf4306e8e9e77e6e4dd278c99"
+    ]
+  },
+  "query_sha256": {
+    "connected": "b51e8e7516d9d4da925832a1f835a75a7622b3d6ca44f4b509e8ace2964fa89e",
+    "duplicate": "9fd513309fdf411d93392e9fefd62cbcbe328e8ec286db56b8746ad9c9da7f9c",
+    "sequential": "2b8042a084253eb3246f657808fa3baeb33b8fb0cad5f045c5f8df703202d52e",
+    "reverse": "e08da2ef3d062ada5cccb5c66cbf734d71be8ed4c4845e4f2103f81eab203e2d",
+    "mixed": "fff06912e00f2b66c3608e7df13148b5e918c425a5d8cc56edcf839d3a2cd929",
+    "miss": "0baadde947fdd28029e902f606f12a6a87a05d8503f499f1f2d8b1b825744804",
+    "sparse": "58414c287b45199c3daad5914faec4784dafb308da698f1a3b826e69aa2bbb1d",
+    "product": "09e12ea03393019f00b6ba39818f6ed20efd4bb746ed2ff587957c485e189745",
+    "hidden": "7f40e5f28f2e7fd498e1179175a701f32c0febba912812f7597f264c2c8dca8e",
+    "single": "062db67f3ad26b3658f58eba44e2795f34ccc54cc9a2d7dec80e3221ce83da2e",
+    "outer": "423cbe9f204f9368b30df8e2ed4cdca46482d8fbe1083a33d7762d2ce11c7c80"
+  },
+  "manifest_sha256": "76057d6e514bafd12a60ba32824af775d3ba8bfa7838adbd3cd0a5c9b96b948c",
+  "kind": "union",
+  "items": 96,
+  "width": 8
+}
