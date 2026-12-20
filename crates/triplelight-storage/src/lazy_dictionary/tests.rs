@@ -82,19 +82,39 @@
         assert_eq!(writer.pending_bytes, 0);
         assert_eq!(writer.out, expected);
     }
-    fn legacy_dictionary(dir: &std::path::Path, entries: &[(u64, &str)]) {
+    fn legacy_dictionary(dir: &Path, entries: &[(u64, &str)]) -> StagedRuns {
         let mut bytes = b"RDFDIC01".to_vec();
         bytes.extend_from_slice(&(entries.len() as u64).to_le_bytes());
+        let mut runs = StagedRuns::new();
         for (id, text) in entries {
-            bytes.extend_from_slice(&id.to_le_bytes());
-            bytes.extend_from_slice(&(text.len() as u64).to_le_bytes());
-            bytes.extend_from_slice(text.as_bytes());
+            runs.write(&mut bytes, TermId(*id), text.as_bytes()).unwrap();
         }
         std::fs::write(dir.join("dictionary"), bytes).unwrap();
+        runs
     }
 
-    fn convert_fixture(dir: &Path, terms: usize) -> io::Result<([u8; 32], bool)> {
-        convert_unified(&dir.join("dictionary"), dir, terms as u64)
+    fn convert_fixture(dir: &Path, runs: StagedRuns) -> io::Result<([u8; 32], bool)> {
+        runs.publish(&dir.join("dictionary"), dir)
+    }
+
+    #[test]
+    fn staging_detects_changed_kinds_and_shifted_boundaries_at_equal_file_size() {
+        let literal = 3 << 60;
+        let iri = (1 << 60) | 1;
+        for (name, entries, error) in [
+            ("kind", [(literal, r#""abcde""#), (literal + 1, r#""abcdf""#)], "record outside its staged kind range"),
+            ("long", [(iri, "<urn:aa>"), (literal, r#""abcd""#)], "record outside its staged kind range"),
+            ("short", [(iri, "<urn:>"), (literal, r#""abcdef""#)], "staged dictionary range length mismatch"),
+        ] {
+            let dir = std::env::temp_dir().join(format!("rdf-dict-{name}-{}", std::process::id()));
+            std::fs::create_dir(&dir).unwrap();
+            let runs = legacy_dictionary(&dir, &[(iri, "<urn:a>"), (literal, r#""abcde""#)]);
+            let changed = legacy_dictionary(&dir, &entries);
+            assert_eq!(runs.bytes, changed.bytes);
+            assert_eq!(convert_fixture(&dir, runs).unwrap_err().to_string(), error);
+            assert!(dir.join("dictionary").exists());
+            std::fs::remove_dir_all(dir).unwrap();
+        }
     }
 
     #[test]
@@ -110,19 +130,22 @@
         let dir = std::env::temp_dir().join(format!("rdf-dict-staging-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("dictionary");
-        legacy_dictionary(&dir, &[(1 << 60, "<urn:a>")]);
-        assert_eq!(convert_fixture(&dir, 2).unwrap_err().kind(), ErrorKind::InvalidData);
+        let fixture = || legacy_dictionary(&dir, &[(1 << 60, "<urn:a>")]);
+        let runs = fixture();
+        assert_eq!(convert_fixture(&dir, StagedRuns::new()).unwrap_err().kind(), ErrorKind::InvalidData);
         let mut bytes = std::fs::read(&path).unwrap();
         bytes.pop();
         std::fs::write(&path, &bytes).unwrap();
-        assert_eq!(convert_fixture(&dir, 1).unwrap_err().kind(), ErrorKind::UnexpectedEof);
+        assert_eq!(convert_fixture(&dir, runs).unwrap_err().kind(), ErrorKind::UnexpectedEof);
+        let runs = fixture();
         bytes.extend_from_slice(b">!");
         std::fs::write(&path, &bytes).unwrap();
-        assert_eq!(convert_fixture(&dir, 1).unwrap_err().kind(), ErrorKind::InvalidData);
+        assert_eq!(convert_fixture(&dir, runs).unwrap_err().kind(), ErrorKind::InvalidData);
 
+        let runs = fixture();
         bytes[8..16].copy_from_slice(&100_000_001u64.to_le_bytes());
         std::fs::write(&path, &bytes).unwrap();
-        assert_eq!(convert_fixture(&dir, 100_000_001).unwrap_err().kind(), ErrorKind::InvalidData);
+        assert_eq!(convert_fixture(&dir, runs).unwrap_err().kind(), ErrorKind::InvalidData);
         assert_eq!(convert_legacy(&dir).unwrap_err().to_string(), "dictionary count too large");
         assert!(path.exists());
         assert!(!dir.join(UNIFIED_FILE).exists());
@@ -164,8 +187,8 @@
         rows.push(((1 << 60) | 9000, format!("<urn:y{}>", "a".repeat(1 << 20))));
         rows.push(((1 << 60) | 9001, "<urn:z>".to_owned()));
         let mut entries: Vec<_> = rows.iter().map(|(id, text)| (*id, text.as_str())).collect();
-        legacy_dictionary(&dir, &entries);
-        let (_, rdf12) = convert_fixture(&dir, entries.len()).unwrap();
+        let runs = legacy_dictionary(&dir, &entries);
+        let (_, rdf12) = convert_fixture(&dir, runs).unwrap();
         assert!(!rdf12);
         let expected = dir.join("expected");
         write_index(&expected, Order::Unified, rows.iter().map(|(id, text)| {
@@ -177,8 +200,8 @@
 
         // A malformed short term after the large one still fails despite its valid kind prefix.
         entries.last_mut().unwrap().1 = "<urn:z";
-        legacy_dictionary(&dir, &entries);
-        assert_eq!(convert_fixture(&dir, entries.len()).unwrap_err().kind(), ErrorKind::InvalidData);
+        let runs = legacy_dictionary(&dir, &entries);
+        assert_eq!(convert_fixture(&dir, runs).unwrap_err().kind(), ErrorKind::InvalidData);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -191,9 +214,9 @@
         std::fs::create_dir_all(&b).unwrap();
         let rows = sample_terms();
         let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
-        legacy_dictionary(&a, &entries);
+        let runs = legacy_dictionary(&a, &entries);
         legacy_dictionary(&b, &entries);
-        convert_fixture(&a, entries.len()).unwrap();
+        convert_fixture(&a, runs).unwrap();
         convert_legacy(&b).unwrap();
         assert!(!a.join("dictionary").exists(), "legacy file removed");
         assert_eq!(std::fs::read_dir(&a).unwrap().count(), 1, "only the unified file remains");
@@ -237,8 +260,8 @@
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // No blank nodes at all, and the literal run is a single block.
-        legacy_dictionary(&dir, &[((3 << 60) | 1, "\"x\""), ((1 << 60) | 2, "<urn:a>"), ((1 << 60) | 3, "<urn:b>")]);
-        convert_fixture(&dir, 3).unwrap();
+        let runs = legacy_dictionary(&dir, &[((3 << 60) | 1, "\"x\""), ((1 << 60) | 2, "<urn:a>"), ((1 << 60) | 3, "<urn:b>")]);
+        convert_fixture(&dir, runs).unwrap();
         let u = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified).unwrap();
         assert_eq!(u.find_term(b"<urn:b>").unwrap().unwrap().0, TermId((1 << 60) | 3));
         assert_eq!(u.find_term(b"\"x\"").unwrap().unwrap().0, TermId((3 << 60) | 1));
@@ -260,8 +283,8 @@
         ] {
             let dir = root.join(name);
             std::fs::create_dir_all(&dir).unwrap();
-            legacy_dictionary(&dir, &entries);
-            assert!(convert_fixture(&dir, entries.len()).is_err(), "{name} must be rejected");
+            let runs = legacy_dictionary(&dir, &entries);
+            assert!(convert_fixture(&dir, runs).is_err(), "{name} must be rejected");
         }
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -295,8 +318,8 @@
         std::fs::create_dir_all(&dir).unwrap();
         let rows = sample_terms();
         let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
-        legacy_dictionary(&dir, &entries);
-        convert_fixture(&dir, entries.len()).unwrap();
+        let runs = legacy_dictionary(&dir, &entries);
+        convert_fixture(&dir, runs).unwrap();
         let path = dir.join(UNIFIED_FILE);
         let good = std::fs::read(&path).unwrap();
         // A flipped byte inside the first block: the directory still opens, the block read fails.
@@ -473,8 +496,8 @@
         std::fs::create_dir_all(&dir).unwrap();
         let rows = sample_terms();
         let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
-        legacy_dictionary(&dir, &entries);
-        convert_fixture(&dir, entries.len()).unwrap();
+        let runs = legacy_dictionary(&dir, &entries);
+        convert_fixture(&dir, runs).unwrap();
         let index = Arc::new(LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified).unwrap());
         let mut all_ids: Vec<TermId> = rows.iter().map(|(id, _)| TermId(*id)).collect();
         all_ids.sort_unstable();
@@ -559,8 +582,8 @@
         std::fs::create_dir_all(&dir).unwrap();
         let rows = sample_terms();
         let entries: Vec<(u64, &str)> = rows.iter().map(|(i, t)| (*i, t.as_str())).collect();
-        legacy_dictionary(&dir, &entries);
-        convert_fixture(&dir, entries.len()).unwrap();
+        let runs = legacy_dictionary(&dir, &entries);
+        convert_fixture(&dir, runs).unwrap();
         let path = dir.join(UNIFIED_FILE);
         let index = Arc::new(LazyIndex::open(&path, Order::Unified).unwrap());
         let ids: Arc<Vec<TermId>> = Arc::new(rows.iter().map(|(id, _)| TermId(*id)).collect());

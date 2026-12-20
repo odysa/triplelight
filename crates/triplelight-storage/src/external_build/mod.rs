@@ -281,6 +281,7 @@ impl Builder {
         let mut previous = Vec::new();
         let mut current = TermId(0);
         let mut unique = 0u64;
+        let mut runs = super::lazy_dictionary::StagedRuns::new();
         let mut r = Vec::new();
         while stream.next_record_into(&mut r)? {
             if r.len() < 10 || r[r.len() - 10] != 0 {
@@ -296,9 +297,7 @@ impl Builder {
                 }
                 current = TermId((kind << 60) | unique);
                 unique += 1;
-                dict.write_all(&current.0.to_le_bytes())?;
-                dict.write_all(&(text.len() as u64).to_le_bytes())?;
-                dict.write_all(text)?;
+                runs.write(&mut dict, current, text)?;
                 previous.clear();
                 previous.extend_from_slice(text);
             }
@@ -389,7 +388,7 @@ impl Builder {
         drop(triples);
         drop(assignments);
         checkpoint(2)?;
-        let (dictionary_identity, rdf12) = super::lazy_dictionary::convert_unified(&dictionary, dir, unique)?;
+        let (dictionary_identity, rdf12) = runs.publish(&dictionary, dir)?;
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
