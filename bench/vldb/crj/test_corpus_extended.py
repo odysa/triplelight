@@ -63,7 +63,8 @@ def fixture(tag, observer, ref, contract=panel.contract, tags=v2.TAGS):
     files["complete.json"] = encoded(dict(counts=statuses, digests=hashes)).decode()
     return dict(tag=tag, format="crj-cohort-v1", archive_sha256="f" * 64, files=files,
                 utc_seconds=dict(started=start, receipt=start, complete=start + 5),
-                transfer_sha256=dict(driver=v2.DRIVER, trial_script="b" * 64, sweep_script="c" * 64, **v2.INPUTS),
+                transfer_sha256=dict(driver=v2.DRIVER, trial_script=v2.TRIAL_SCRIPT,
+                                     sweep_script=v2.SWEEP_SCRIPT, **v2.INPUTS),
                 trial_boot_sha256=meta["boot_sha256"], boot_sha256=observer["boot_sha256"])
 
 
@@ -105,10 +106,13 @@ class Extensions(unittest.TestCase):
             root = Path(tmp)
             for name, data in self.inputs.items():
                 (root / name).write_bytes(encoded(data))
-            fields = ("1" * 64, "2" * 64, v2.DRIVER, v2.INPUTS["all-v2.json"],
+            fields = (v2.TRIAL_SCRIPT, v2.SWEEP_SCRIPT, v2.DRIVER, v2.INPUTS["all-v2.json"],
                       v2.INPUTS["checked-v2.json"], v2.INPUTS["extra-v2.json"])
             (root / "extended.ready").write_text(" ".join(fields) + "\n")
             v2.check_preparation(v2.preparation(root))
+            for field in ("trial_script", "sweep_script", "driver"):
+                with self.assertRaisesRegex(ValueError, "unbound v2 inputs"):
+                    v2.check_preparation(v2.preparation(root) | {field: "1"*64})
             (root / "all-v2.json").write_text("[]\n")
             with self.assertRaisesRegex(ValueError, "changed subgroup inputs"):
                 v2.preparation(root)

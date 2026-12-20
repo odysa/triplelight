@@ -5,6 +5,8 @@ SOURCES = {"crj6": "198e542090339656f5ed3cd02a8e35851b1cff90",
            "crj9": "ec899a322e06527b0c5eb5e3514325ed9dff76f0"}
 CAMPAIGN = "a1a0b0d47f44fb20caba68dcb90be79eb8ad6b467e60d63b229c0ade09871301"
 DRIVER = "66e527d5bf66f38d4b196faf6236fef2248acb08713fb2358d1d68cf63f14bf5"
+TRIAL_SCRIPT = "6b2a8d61a5dc475152d039a2ad09b1f712ba4334946f7349c93db56442211443"
+SWEEP_SCRIPT = "5bb52af73be8a675bddf11af6ec5f70f41707b630fbcec3c19757cc9247864f3"
 REFERENCES = {
     "crj-reference/independent-v1.json": LINKS_HASH,
     "crj-support/independent.json": "88c1476dbe1df6f7b3786a37d8540070608d1e87a915397a373e4238b93c2784",
@@ -64,6 +66,7 @@ def preparation(root):
 def check_preparation(receipt):
     require(receipt.keys() == {"trial_script", "sweep_script", "driver", *INPUTS}
             and all(sha(h) for h in receipt.values()) and receipt["driver"] == DRIVER
+            and receipt["trial_script"] == TRIAL_SCRIPT and receipt["sweep_script"] == SWEEP_SCRIPT
             and all(receipt[k] == v for k, v in INPUTS.items()), "unbound v2 inputs")
 
 

@@ -149,6 +149,7 @@ additional identities, checks any duplicate tag against the full-sweep
 hash, and includes the earlier worker-age jobs in its chronology.
 
 ```bash
+mkdir -p "$b/extensions"
 python3 -B "$c/corpus_pack.py" "$raw" "$b/extensions/gates" gate-crj6-both-base gate-crj9-both-integrated
 for phase in additional answers timing filtered; do
   python3 -B "$c/corpus_cohort_pack.py" "$raw" "$b" \
