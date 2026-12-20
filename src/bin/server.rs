@@ -113,7 +113,11 @@ type WriteJob<'a> = Box<dyn FnOnce() + Send + 'a>;
 /// serve another request. Zero-capacity channels keep completed results
 /// out of queues. If all writers are busy, the query worker writes inline.
 #[derive(Clone)]
-struct Writers<'a>(Vec<std::sync::mpsc::SyncSender<WriteJob<'a>>>);
+struct Writers<'a> {
+    slots: Vec<std::sync::mpsc::SyncSender<WriteJob<'a>>>,
+    writing: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    inline_limit: usize,
+}
 
 impl<'a> Writers<'a> {
     fn start(scope: &'a std::thread::Scope<'a, '_>, workers: usize) -> Self {
@@ -128,7 +132,11 @@ impl<'a> Writers<'a> {
             if writer.is_err() { break }
             senders.push(tx);
         }
-        Self(senders)
+        Self {
+            slots: senders,
+            writing: Default::default(),
+            inline_limit: workers.saturating_sub(1),
+        }
     }
 
     fn respond<S>(&self, reply: Box<JsonReply>, req: tiny_http::Request, snap: S)
@@ -148,8 +156,19 @@ impl<'a> Writers<'a> {
     }
 
     fn submit(&self, mut job: WriteJob<'a>) {
+        use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
         use std::sync::mpsc::TrySendError::{Disconnected, Full};
-        for tx in &self.0 {
+        // Ordinary streams finish on their query workers. Only transfer a
+        // response when one more writer could occupy the last query worker.
+        // The count carries no data and is just a scheduling hint.
+        struct Active<'c>(&'c AtomicUsize);
+        impl Drop for Active<'_> {
+            fn drop(&mut self) { self.0.fetch_sub(1, Relaxed); }
+        }
+        let active = self.writing.fetch_add(1, Relaxed);
+        let _active = Active(&self.writing);
+        if active < self.inline_limit { return job() }
+        for tx in &self.slots {
             match tx.try_send(job) {
                 Ok(()) => return,
                 Err(Full(f) | Disconnected(f)) => job = f,
@@ -727,6 +746,20 @@ fn handoff_limits_the_retained_result_and_respects_query_budgets() {
 
 #[cfg(test)]
 #[test]
+fn one_stream_leaves_the_other_worker_free_without_a_handoff() {
+    use std::{sync::mpsc::channel, thread};
+    thread::scope(|scope| {
+        let writers = Writers::start(scope, 2);
+        for _ in 0..3 {
+            let (done, completed) = channel();
+            writers.submit(Box::new(move || done.send(thread::current().id()).unwrap()));
+            assert_eq!(completed.try_recv().unwrap(), thread::current().id());
+        }
+    });
+}
+
+#[cfg(test)]
+#[test]
 fn occupied_writers_apply_backpressure_without_queueing_a_response() {
     use std::sync::mpsc::channel;
     use std::thread;
@@ -735,7 +768,7 @@ fn occupied_writers_apply_backpressure_without_queueing_a_response() {
         let (release, wait) = channel::<()>();
         // Sending to a rendezvous channel waits for the writer to take
         // the first job. Hold it there until the second job has returned.
-        writers.0[0].send(Box::new(move || { let _ = wait.recv(); })).unwrap();
+        writers.slots[0].send(Box::new(move || { let _ = wait.recv(); })).unwrap();
         let (done, completed) = channel();
         writers.submit(Box::new(move || done.send(thread::current().id()).unwrap()));
         assert_eq!(completed.try_recv().unwrap(), thread::current().id());
