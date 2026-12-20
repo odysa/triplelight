@@ -96,6 +96,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }, || self.check());
                 continue;
             }
+            let lexical = self.lexical_test(e);
             let fast = expr::NumFilter::compile(e, &self.vars);
             let mut val = |id: TermId| {
                 if let Some(&n) = numeric_memo.get(&id) { return n }
@@ -105,7 +106,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             };
             let evaluate = |r: &[TermId]| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                 Some(Ok(b)) => b == Some(true),
-                _ => eval_ebv(r),
+                _ => lexical.as_ref().map_or_else(|| eval_ebv(r), |accepts| accepts(r)),
             };
             // A full filter decision avoids decoding, arithmetic and any
             // general fallback on hits. Numeric pair keys cover repeated

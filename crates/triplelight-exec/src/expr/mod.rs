@@ -1,6 +1,7 @@
 //! SPARQL expression evaluation over resolved terms. `None` is the SPARQL "error" value.
 pub(super) mod extend;
 mod filter;
+mod lexical;
 pub(crate) mod order;
 mod sort;
 pub(crate) mod text;
@@ -506,7 +507,7 @@ fn call(
         Function::Contains | Function::StrStarts | Function::StrEnds => {
             let ((x, lx), (y, ly)) = (sl(0)?, sl(1)?);
             if !compat(&lx, &ly) { return None }
-            Some(bool_term(match f { Function::Contains => x.contains(&y), Function::StrStarts => x.starts_with(&y), _ => x.ends_with(&y) }))
+            Some(bool_term(lexical::StringOp::compile(f)?.compare(&x, &y)))
         }
         // No match gives the empty simple literal; a match keeps the first argument's language tag (§17.4.3.7/8).
         Function::StrBefore => {
