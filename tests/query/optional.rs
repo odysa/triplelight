@@ -239,7 +239,7 @@ mod stops {
         let values = ":missing UNDEF ".repeat(64);
         let actual = rows(query(&sparse, &select(&values)).unwrap());
         assert_eq!(actual.len(), 128);
-        assert!(actual.chunks_exact(2).all(|p| p[0] != p[1]));
+        assert!(actual.as_chunks::<2>().0.iter().all(|p| p[0] != p[1]));
         // Resolving all holes in the first step makes the second redundant.
         assert_eq!(sparse.scans.load(Relaxed), 1);
     }
