@@ -692,8 +692,8 @@ fn call(
 }
 
 /// Compiled numeric filter (comparisons over `+ - *` of variables and numeric constants, combined with `&& || !`).
-/// Each distinct term ID is decoded to a number once and memoized, so a filter over many rows does no term
-/// materialization. A variable whose value is unbound or not numeric makes the row fall back to the general evaluator,
+/// The caller supplies a numeric lookup and may memoize repeated IDs within its budget.
+/// A variable whose value is unbound or not numeric makes the row fall back to the general evaluator,
 /// so results are identical to `eval` by construction (comparison is by `f64`, integer arithmetic is checked).
 pub(super) enum NumFilter { Cmp(Ordering, bool, NumExpr, NumExpr), And(Box<NumFilter>, Box<NumFilter>), Or(Box<NumFilter>, Box<NumFilter>), Not(Box<NumFilter>) }
 pub(super) enum NumExpr { Var(usize), Const(Num), Op(char, Box<NumExpr>, Box<NumExpr>), Float(Box<NumExpr>) }

@@ -561,22 +561,43 @@ impl PartialEq<LiteralRef<'_>> for Literal {
 #[inline]
 pub fn print_quoted_str(string: &str, f: &mut impl Write) -> fmt::Result {
     f.write_char('"')?;
-    for c in string.chars() {
-        match c {
-            '\u{8}' => f.write_str("\\b"),
-            '\t' => f.write_str("\\t"),
-            '\n' => f.write_str("\\n"),
-            '\u{C}' => f.write_str("\\f"),
-            '\r' => f.write_str("\\r"),
-            '"' => f.write_str("\\\""),
-            '\\' => f.write_str("\\\\"),
-            '\0'..='\u{1F}' | '\u{7F}' | '\u{FFFE}' | '\u{FFFF}' => {
-                write!(f, "\\u{:04X}", u32::from(c))
-            }
-            _ => f.write_char(c),
-        }?;
+    // Only ASCII controls, quote, backslash, DEL and two scalars starting
+    // with 0xef need escaping. A reduction lets the compiler check a whole
+    // vector of bytes at a time, including the high bytes of ordinary UTF-8.
+    let special = string.as_bytes().iter().fold(false, |found, &b| {
+        found | (b < 32) | (b == b'"') | (b == b'\\') | (b == 127) | (b == 0xef)
+    });
+    if special {
+        write_escaped(string, f)?;
+    } else {
+        f.write_str(string)?;
     }
     f.write_char('"')
+}
+
+fn write_escaped(string: &str, f: &mut impl Write) -> fmt::Result {
+    let mut start = 0;
+    for (i, c) in string.char_indices() {
+        let escape = match c {
+            '\u{8}' => "\\b",
+            '\t' => "\\t",
+            '\n' => "\\n",
+            '\u{C}' => "\\f",
+            '\r' => "\\r",
+            '"' => "\\\"",
+            '\\' => "\\\\",
+            '\0'..='\u{1F}' | '\u{7F}' | '\u{FFFE}' | '\u{FFFF}' => "",
+            _ => continue,
+        };
+        f.write_str(&string[start..i])?;
+        if escape.is_empty() {
+            write!(f, "\\u{:04X}", u32::from(c))?;
+        } else {
+            f.write_str(escape)?;
+        }
+        start = i + c.len_utf8();
+    }
+    f.write_str(&string[start..])
 }
 
 #[cfg(feature = "rdf-12")]
@@ -608,80 +629,82 @@ impl FromStr for Literal {
     }
 }
 
+/// The opening double quote is already consumed. Both delimiters are ASCII,
+/// so the intervening UTF-8 can be copied as a slice, without re-encoding it.
+fn read_quoted(mut s: &str) -> Result<(String, &str), TermParseError> {
+    let mut value = String::with_capacity(s.len());
+    loop {
+        let pos = s.as_bytes().iter().position(|b| matches!(b, b'"' | b'\\'))
+            .ok_or_else(|| TermParseError::msg("Unexpected literal end"))?;
+        value.push_str(&s[..pos]);
+        let tail = &s[pos + 1..];
+        if s.as_bytes()[pos] == b'"' {
+            return Ok((value, tail));
+        }
+        let mut chars = tail.chars();
+        value.push(match chars.next().ok_or_else(|| TermParseError::msg("Unexpected literal end"))? {
+            't' => '\t',
+            'b' => '\u{08}',
+            'n' => '\n',
+            'r' => '\r',
+            'f' => '\u{0C}',
+            '"' => '"',
+            '\'' => '\'',
+            '\\' => '\\',
+            'u' => read_hexa_char(&mut chars, 4)?,
+            'U' => read_hexa_char(&mut chars, 8)?,
+            _ => return Err(TermParseError::msg("Unexpected escaped char")),
+        });
+        s = chars.as_str();
+    }
+}
+
 impl Literal {
     pub(crate) fn read(s: &str) -> Result<(Literal, &str), TermParseError> {
         let s = s.trim();
         if let Some(s) = s.strip_prefix('"') {
-            let mut value = String::with_capacity(s.len());
-            let mut chars = s.chars();
-            while let Some(c) = chars.next() {
-                match c {
-                    '"' => {
-                        let remain = chars.as_str().trim();
-                        return if let Some(remain) = remain.strip_prefix('@') {
-                            let end = remain
-                                .find(|v: char| !v.is_ascii_alphanumeric() && v != '-')
-                                .unwrap_or(remain.len());
-                            let (language, remain) = remain.split_at(end);
-                            #[cfg(feature = "rdf-12")]
-                            if let Some((language, direction)) = language.split_once("--") {
-                                return Ok((
-                                    Literal::new_directional_language_tagged_literal(value, language, match direction {
-                                        "ltr" => BaseDirection::Ltr,
-                                        "rtl" => BaseDirection::Rtl,
-                                        _ => return Err(TermParseError(TermParseErrorKind::Msg(format!("The only two possible base directions are 'rtl' and 'ltr', found '{direction}'"))))
-                                    }).map_err(
-                                        |error| {
-                                            TermParseError(TermParseErrorKind::LanguageTag {
-                                                value: language.to_owned(),
-                                                error,
-                                            })
-                                        },
-                                    )?,
-                                    remain,
-                                ));
-                            }
-                            Ok((
-                                Literal::new_language_tagged_literal(value, language).map_err(
-                                    |error| {
-                                        TermParseError(TermParseErrorKind::LanguageTag {
-                                            value: language.to_owned(),
-                                            error,
-                                        })
-                                    },
-                                )?,
-                                remain,
-                            ))
-                        } else if let Some(remain) = remain.strip_prefix("^^") {
-                            let (datatype, remain) = NamedNode::read(remain)?;
-                            Ok((Literal::new_typed_literal(value, datatype), remain))
-                        } else {
-                            Ok((Literal::new_simple_literal(value), remain))
-                        };
-                    }
-                    '\\' => {
-                        if let Some(c) = chars.next() {
-                            value.push(match c {
-                                't' => '\t',
-                                'b' => '\u{08}',
-                                'n' => '\n',
-                                'r' => '\r',
-                                'f' => '\u{0C}',
-                                '"' => '"',
-                                '\'' => '\'',
-                                '\\' => '\\',
-                                'u' => read_hexa_char(&mut chars, 4)?,
-                                'U' => read_hexa_char(&mut chars, 8)?,
-                                _ => return Err(TermParseError::msg("Unexpected escaped char")),
-                            })
-                        } else {
-                            return Err(TermParseError::msg("Unexpected literal end"));
-                        }
-                    }
-                    _ => value.push(c),
+            let (value, remain) = read_quoted(s)?;
+            let remain = remain.trim();
+            if let Some(remain) = remain.strip_prefix('@') {
+                let end = remain
+                    .find(|v: char| !v.is_ascii_alphanumeric() && v != '-')
+                    .unwrap_or(remain.len());
+                let (language, remain) = remain.split_at(end);
+                #[cfg(feature = "rdf-12")]
+                if let Some((language, direction)) = language.split_once("--") {
+                    return Ok((
+                        Literal::new_directional_language_tagged_literal(value, language, match direction {
+                            "ltr" => BaseDirection::Ltr,
+                            "rtl" => BaseDirection::Rtl,
+                            _ => return Err(TermParseError(TermParseErrorKind::Msg(format!("The only two possible base directions are 'rtl' and 'ltr', found '{direction}'"))))
+                        }).map_err(
+                            |error| {
+                                TermParseError(TermParseErrorKind::LanguageTag {
+                                    value: language.to_owned(),
+                                    error,
+                                })
+                            },
+                        )?,
+                        remain,
+                    ));
                 }
+                Ok((
+                    Literal::new_language_tagged_literal(value, language).map_err(
+                        |error| {
+                            TermParseError(TermParseErrorKind::LanguageTag {
+                                value: language.to_owned(),
+                                error,
+                            })
+                        },
+                    )?,
+                    remain,
+                ))
+            } else if let Some(remain) = remain.strip_prefix("^^") {
+                let (datatype, remain) = NamedNode::read(remain)?;
+                Ok((Literal::new_typed_literal(value, datatype), remain))
+            } else {
+                Ok((Literal::new_simple_literal(value), remain))
             }
-            Err(TermParseError::msg("Unexpected literal end"))
         } else if let Some(remain) = s.strip_prefix("true") {
             Ok((Literal::new_typed_literal("true", xsd::BOOLEAN), remain))
         } else if let Some(remain) = s.strip_prefix("false") {

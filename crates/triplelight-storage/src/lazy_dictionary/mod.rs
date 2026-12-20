@@ -738,27 +738,43 @@ impl LazyIndex {
             first_id: u64,
             last_id: u64,
             kind: u64,
-            first_text: Vec<u8>,
-            last_text: Vec<u8>,
             contiguous: bool,
         }
         const BATCH: usize = 64;
-        let mut previous: Option<(u64, Vec<u8>)> = None;
+        const READ_BYTES: usize = 256 << 10;
         let mut count = 0u64;
         // Track per-kind contiguous ID interval: None = unseen, Some(Some((lo, hi))) = contiguous, Some(None) = has gap.
         let mut kind_state: [Option<Option<(u64, u64)>>; 5] = [None; 5];
-        for batch_start in (0..self.entries.len()).step_by(BATCH) {
-            let batch_end = (batch_start + BATCH).min(self.entries.len());
-            let summaries: Vec<BlockSummary> = (batch_start..batch_end)
-                .into_par_iter()
-                .map(|index| {
-                    let meta = &self.entries[index];
-                    let mut bytes = vec![0; meta.length];
-                    exact(&self.file, &mut bytes, meta.offset)?;
-                    if Sha256::digest(&bytes).as_slice() != meta.hash {
+        for (batch, entries) in self.entries.chunks(BATCH).enumerate() {
+            // The directory validator guarantees adjacency. Coalesce small
+            // blocks and keep parallel reads for batches with large terms.
+            let offset = entries[0].offset;
+            let len: usize = entries.iter().map(|meta| meta.length).sum();
+            let shared = if len <= READ_BYTES {
+                let mut bytes = vec![0; len];
+                exact(&self.file, &mut bytes, offset)?;
+                Some(bytes)
+            } else {
+                None
+            };
+            let summaries: Vec<BlockSummary> = entries
+                .par_iter()
+                .enumerate()
+                .map(|(position, meta)| {
+                    let index = batch * BATCH + position;
+                    let mut local;
+                    let data: &[u8] = if let Some(bytes) = &shared {
+                        let start = (meta.offset - offset) as usize;
+                        &bytes[start..start + meta.length]
+                    } else {
+                        local = vec![0; meta.length];
+                        exact(&self.file, &mut local, meta.offset)?;
+                        &local
+                    };
+                    if Sha256::digest(data).as_slice() != meta.hash {
                         return Err(bad("dictionary block checksum mismatch"));
                     }
-                    let block = self.format.decode(&bytes, true)?;
+                    let block = self.format.decode(data, true)?;
                     let ids = block.ids();
                     if ids.is_empty()
                         || ids.windows(2).any(|w| w[0] >= w[1])
@@ -767,6 +783,9 @@ impl LazyIndex {
                     {
                         return Err(bad("invalid dictionary block order"));
                     }
+                    // This binds the block's last text to the directory
+                    // and checks the first against the previous boundary,
+                    // including across batches. No text copies need to survive.
                     self.check_unified_block(index, meta, &block)?;
                     let kind = id_kind(ids[0].0);
                     let mut prev_text: Option<&[u8]> = None;
@@ -795,19 +814,11 @@ impl LazyIndex {
                         first_id: ids[0].0,
                         last_id: ids[ids.len() - 1].0,
                         kind,
-                        first_text: block.nt_bytes(0).to_vec(),
-                        last_text: block.nt_bytes(ids.len() - 1).to_vec(),
                         contiguous,
                     })
                 })
                 .collect::<io::Result<_>>()?;
             for s in summaries {
-                if let Some((pk, ptext)) = &previous
-                    && *pk == s.kind
-                    && ptext.as_slice() >= s.first_text.as_slice()
-                {
-                    return Err(bad("dictionary terms not strictly sorted inside a kind"));
-                }
                 if s.kind < 5 {
                     let slot = &mut kind_state[s.kind as usize];
                     *slot = Some(match *slot {
@@ -819,7 +830,6 @@ impl LazyIndex {
                     });
                 }
                 count += s.count;
-                previous = Some((s.kind, s.last_text));
             }
         }
         let ranges = std::array::from_fn(|k| kind_state[k].flatten());
@@ -1332,109 +1342,120 @@ fn check_staging_count(count: u64, expected: u64, bytes: u64) -> io::Result<()> 
     Ok(())
 }
 
-/// Unified conversion for a dictionary already in strictly increasing term-text order (the external build
-/// writes it that way). Term text starts with `"` (literal), `<` (IRI) or `_` (blank node), so each kind is one
-/// contiguous run of the file. The unified file wants ID order, which is kind 1, 2, 3 and, inside a kind, the same
-/// text order: the runs are read back in that order. No sort is involved; `write_index` rejects any term that
-/// breaks the order or its kind. Returns the identity and whether an RDF 1.2 manifest is required.
-pub(super) fn convert_unified(legacy: &Path, dir: &Path, expected: u64) -> io::Result<([u8; 32], bool)> {
-    use std::io::{BufReader, Read, Seek, SeekFrom};
-    let (mut input, count) = read_legacy_header(legacy)?;
-    let bytes = input.get_ref().metadata()?.len();
-    check_staging_count(count, expected, bytes)?;
-    // Pass 1: locate each kind's contiguous run using a reusable buffer (skipping full Term parsing here; Pass 2
-    // performs the complete UTF-8, Term::from_str, and canonicalness validation on every record).
-    let mut runs: Vec<(u64, u64, u64)> = Vec::new(); // (kind, byte offset, records)
-    let mut offset = 16u64;
-    let mut scratch = [0u8; 3];
-    let mut header = [0u8; 8];
-    for _ in 0..count {
-        let at = offset;
-        input.read_exact(&mut header)?;
-        let id = u64::from_le_bytes(header);
-        if id == 0 {
-            return Err(bad("zero dictionary ID"));
+/// In canonical text order each term kind occupies one contiguous range.
+/// Remember its exact extent while writing the scratch records. This avoids
+/// rereading the whole file just to discover where the four kinds start.
+pub(super) struct StagedRuns {
+    bytes: u64,
+    runs: Vec<KindRun>,
+}
+
+struct KindRun {
+    kind: u64,
+    start: u64,
+    bytes: u64,
+    records: u64,
+}
+
+impl StagedRuns {
+    pub(super) fn new() -> Self {
+        Self { bytes: 16, runs: Vec::new() }
+    }
+
+    pub(super) fn write(&mut self, out: &mut impl Write, id: TermId, text: &[u8]) -> io::Result<()> {
+        let kind = id_kind(id.0);
+        let size = 16 + text.len() as u64;
+        let next = self.bytes.checked_add(size).ok_or_else(|| bad("dictionary offset overflow"))?;
+        match self.runs.last_mut() {
+            Some(run) if run.kind == kind => {
+                run.bytes += size;
+                run.records += 1;
+            }
+            _ => {
+                if self.runs.len() == 4 {
+                    return Err(bad("too many staged term ranges"));
+                }
+                self.runs.push(KindRun { kind, start: self.bytes, bytes: size, records: 1 });
+            }
         }
-        input.read_exact(&mut header)?;
-        let len = usize::try_from(u64::from_le_bytes(header)).map_err(|_| bad("dictionary term length"))?;
-        if len == 0 || len > MAX_TERM {
-            return Err(bad("dictionary term too long"));
-        }
-        offset = offset.checked_add(16 + len as u64).ok_or_else(|| bad("dictionary offset overflow"))?;
-        if offset > bytes {
+        self.bytes = next;
+        out.write_all(&id.0.to_le_bytes())?;
+        out.write_all(&(text.len() as u64).to_le_bytes())?;
+        out.write_all(text)
+    }
+
+    pub(super) fn publish(mut self, legacy: &Path, dir: &Path) -> io::Result<([u8; 32], bool)> {
+        let (input, count) = read_legacy_header(legacy)?;
+        let bytes = input.get_ref().metadata()?.len();
+        check_staging_count(count, self.runs.iter().map(|r| r.records).sum(), bytes)?;
+        if bytes < self.bytes {
             return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "truncated dictionary term"));
         }
-        let prefix_len = len.min(scratch.len());
-        input.read_exact(&mut scratch[..prefix_len])?;
-        if len > prefix_len {
-            input.seek_relative((len - prefix_len) as i64)?;
+        if bytes != self.bytes { return Err(bad("dictionary trailing bytes")) }
+        self.runs.sort_unstable_by_key(|run| run.kind);
+        if self.runs.windows(2).any(|pair| pair[0].kind == pair[1].kind) {
+            return Err(bad("dictionary kinds are not contiguous"));
         }
-        let kind = id_kind(id);
-        if text_kind(&scratch[..prefix_len]) != Some(kind) {
-            return Err(bad("dictionary term disagrees with its kind"));
-        }
-        match runs.last_mut() {
-            Some(run) if run.0 == kind => run.2 += 1,
-            _ => {
-                if runs.iter().any(|r| r.0 == kind) {
-                    return Err(bad("dictionary kinds are not contiguous"));
-                }
-                runs.push((kind, at, 1));
+        let path = dir.join(UNIFIED_FILE);
+        let rows = StagedTerms {
+            input, runs: self.runs.into_iter(), active: None, canonical: String::new(), text: Vec::new(),
+        };
+        #[cfg_attr(not(feature = "rdf-12"), allow(unused_mut))]
+        let mut rdf12 = false;
+        #[cfg(feature = "rdf-12")]
+        let rows = rows.inspect(|row| {
+            if let Ok((_, term)) = row {
+                rdf12 |= matches!(term, Term::Triple(_)) || matches!(term, Term::Literal(l) if l.direction().is_some());
             }
-        }
+        });
+        write_index(&path, Order::Unified, rows)?;
+        let identity = checked_identity(&path, Order::Unified)?;
+        std::fs::remove_file(legacy)?;
+        Ok((identity, rdf12))
     }
-    let mut extra = [0u8; 1];
-    if offset != bytes || input.read(&mut extra)? != 0 {
-        return Err(bad("dictionary trailing bytes"));
-    }
-    runs.sort_by_key(|r| r.0);
-    // Pass 2: the runs in kind (ID) order.
-    struct Unified {
-        input: BufReader<File>,
-        runs: std::vec::IntoIter<(u64, u64, u64)>,
-        left: u64,
-        failed: bool,
-        canonical: String,
-        text: Vec<u8>,
-    }
-    impl Iterator for Unified {
-        type Item = io::Result<(TermId, Term)>;
-        fn next(&mut self) -> Option<Self::Item> {
-            if self.failed {
-                return None;
-            }
-            while self.left == 0 {
-                let (_, at, n) = self.runs.next()?;
-                if let Err(e) = self.input.seek(SeekFrom::Start(at)) {
-                    self.failed = true;
+}
+
+/// Read the recorded byte ranges in ID order. A damaged length must never
+/// silently move a record between runs, even when the file size is unchanged.
+struct StagedTerms {
+    input: std::io::BufReader<File>,
+    runs: std::vec::IntoIter<KindRun>,
+    active: Option<KindRun>,
+    canonical: String,
+    text: Vec<u8>,
+}
+
+impl Iterator for StagedTerms {
+    type Item = io::Result<(TermId, Term)>;
+    fn next(&mut self) -> Option<Self::Item> {
+        use std::io::{Seek, SeekFrom};
+        let mut run = match self.active.take() {
+            Some(run) => run,
+            None => {
+                let run = self.runs.next()?;
+                if let Err(e) = self.input.seek(SeekFrom::Start(run.start)) {
                     return Some(Err(e));
                 }
-                self.left = n;
+                run
             }
-            self.left -= 1;
-            let row = read_legacy_record(&mut self.input, &mut self.text, &mut self.canonical)
-                .map(|(id, term)| (TermId(id), term));
-            self.failed = row.is_err();
-            Some(row)
+        };
+        let (id, term) = match read_legacy_record(&mut self.input, &mut self.text, &mut self.canonical) {
+            Ok(row) => row,
+            Err(e) => return Some(Err(e)),
+        };
+        let consumed = 16 + self.text.len() as u64;
+        if run.kind != id_kind(id) || consumed > run.bytes {
+            return Some(Err(bad("record outside its staged kind range")));
         }
+        run.records -= 1;
+        run.bytes -= consumed;
+        if run.records == 0 {
+            if run.bytes != 0 { return Some(Err(bad("staged dictionary range length mismatch"))) }
+        } else {
+            self.active = Some(run);
+        }
+        Some(Ok((TermId(id), term)))
     }
-    let path = dir.join(UNIFIED_FILE);
-    let rows = Unified {
-        input, runs: runs.into_iter(), left: 0, failed: false,
-        canonical: String::new(), text: Vec::new(),
-    };
-    #[cfg_attr(not(feature = "rdf-12"), allow(unused_mut))]
-    let mut rdf12 = false;
-    #[cfg(feature = "rdf-12")]
-    let rows = rows.inspect(|row| {
-        if let Ok((_, term)) = row {
-            rdf12 |= matches!(term, Term::Triple(_)) || matches!(term, Term::Literal(l) if l.direction().is_some());
-        }
-    });
-    write_index(&path, Order::Unified, rows)?;
-    let identity = checked_identity(&path, Order::Unified)?;
-    std::fs::remove_file(legacy)?;
-    Ok((identity, rdf12))
 }
 
 /// Convert a freshly written legacy dictionary into two immutable indexes.

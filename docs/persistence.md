@@ -2,7 +2,7 @@
 
 This page describes how TripleLight stores data on disk: the commands, the store directory and its write-ahead log,
 the immutable base formats, how bases are built, opened and verified, and the block cache. The code is in
-`crates/triplelight-storage` (`store.rs`, `disk_snapshot/`, `disk_index.rs`, `lazy_dictionary/mod.rs`,
+`crates/triplelight-storage` (`store.rs`, `disk_snapshot/`, `disk_index/`, `lazy_dictionary/mod.rs`,
 `external_build/mod.rs`).
 
 ## Commands
@@ -164,14 +164,38 @@ that range. Only one pass may pin a given index at a time. Wide ID ranges,
 overlapping passes and insufficient space retain the ordinary membership
 probe. Validation still rereads the on-disk bytes.
 
+If the decoded SPO index exceeds its cache share, repeated probes can be
+expensive. Try `triplelight verify <base> --scratch=<temporary-directory>`
+or `DiskSnapshot::verify_with_scratch`. This always selects the external
+algorithm. Plain `verify` needs no scratch and can finish faster, especially
+when the cache holds SPO. See the [measured tradeoffs](perf-vldb-wave41.md).
+
+Use an existing writable directory you control outside the immutable
+base. Allow 12 bytes per **default graph** triple, or 24 if any SPO ID
+requires the wider layout, plus filesystem overhead. The compact layout
+supports base tags 1 through 4 and ordinals below 2^29. One private file
+is unlinked immediately and its space released on close. An I/O error
+fails verification. Keep the directory and its ancestors stable during use.
+
+The external algorithm reads triple blocks outside the query cache.
+It partitions rows by SPO key range, sorts one range at a time and compares
+every key with SPO. If a bounded directory of predicate runs fits, one
+external comparison suffices and the remaining orders are checked by
+streaming exact pairs per predicate. Otherwise each non-SPO order reuses
+the same scratch file. A sort holds up to 4,194,304 triples (48 MiB compact
+or 96 MiB wide). Write buffers are released before sorting. Dictionary,
+reference, RDF 1.2 and named-graph checks still apply. Quad orders and
+their catalog use the ordinary verification path.
+
 ## Block cache
 
 The decoded block cache targets one quarter of physical memory (macOS
 `hw.memsize`, Linux `MemTotal`) or 256 MiB if unknown. Commands that support
-`--cache-mb=N` can override it. The standalone `verify` command uses the
-default. Each open base has its own target. The dictionary receives three
-shares, each retained triple or quad order receives one, and RDFSNAP7 adds
-one share for the parts table. Without that table a four-order base has seven
+`--cache-mb=N` can override it. Both verification modes accept this option
+after the base directory. It sets the cache target and leaves the external
+sort buffers unchanged. Each open base has its own target. The dictionary
+receives three shares, each retained triple or quad order receives one, and
+RDFSNAP7 adds one share for the parts table. Without that table a four-order base has seven
 shares (eleven with four quad orders) and a six-order base has nine (fifteen
 with six quad orders). The PSO share also funds predicate projections.
 
