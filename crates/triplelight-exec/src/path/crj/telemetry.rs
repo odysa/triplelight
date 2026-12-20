@@ -108,6 +108,9 @@ pub(super) struct Meter {
     rounds: u64,
     deferred: u64,
     repaid: u64,
+    sealed: u64,
+    dual: u128,
+    funded: u64,
     reused: u64,
     reused_edges: u64,
     events: u64,
@@ -240,6 +243,13 @@ impl Meter {
 
     pub(super) fn defer(&mut self) { self.deferred += 1 }
 
+    pub(super) fn raise(&mut self, delta: u8) { self.dual += u128::from(delta) }
+
+    pub(super) fn fund(&mut self) { self.funded += 1 }
+
+    #[cfg(test)]
+    pub(super) fn funding(&self) -> (u128, u64) { (self.dual, self.funded) }
+
     pub(super) fn repay(&mut self) { self.repaid += 1 }
 
     pub(super) fn round(&mut self, space: &Space<'_>) {
@@ -263,6 +273,7 @@ impl Meter {
     }
 
     pub(super) fn decide(&mut self, pair: Pair, proof: Proof, space: &mut Space<'_>) -> Option<()> {
+        self.sealed += u64::from(matches!(proof, Proof::Seal));
         if let Some(t) = &mut self.trace {
             let n = t.decisions.len();
             if n == 4096 { self.trace = None; return Some(()) }
@@ -294,7 +305,15 @@ impl Meter {
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
             }
-            if let Mode::Shared { .. } = mode {
+            if let Mode::Seal { .. } = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"sealed\":{}", self.sealed).unwrap();
+            }
+            if let Mode::Weighted { price, .. } = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"alpha\":{},\"dual\":{},\"funded\":{}", price as u8, self.dual, self.funded).unwrap();
+            }
+            if matches!(mode, Mode::Shared { .. } | Mode::Seal { .. } | Mode::Weighted { .. }) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
                        self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();

@@ -1,0 +1,81 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+      "release": "67bbd4fff46ff036564dc7a6752f9443d8b7abe4c4401796c88ba0c238381293"
+    },
+    "ids": {
+      "main": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+      "release": "c311788f195b3b4097e916e8b25062738f8f657f490ef22c213f47d5a07bf9e0"
+    }
+  },
+  "fixtures": {
+    "held": {
+      "split": "held",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "meeting",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tails": {
+      "split": "tails",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "meeting",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tiny": {
+      "split": "tiny",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "meeting",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "train": {
+      "split": "train",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "meeting",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    }
+  }
+}

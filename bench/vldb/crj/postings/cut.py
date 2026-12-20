@@ -17,7 +17,7 @@ def value(streams, lengths, prices):
         if length > len(streams[root]):
             raise ArithmeticError("plan extends beyond the offered keys")
         bought.update(streams[root][:length])
-    return sum(map(prices.cost, bought))
+    return sum(map(prices.cost, bought)) + prices.beta * sum(lengths.values())
 
 
 def minimum(streams, demands, prices, *, solver=None):
@@ -25,7 +25,7 @@ def minimum(streams, demands, prices, *, solver=None):
     graph = _Flow()
     source, sink = graph.node(), graph.node()
     keys = {key for stream in streams.values() for key in stream}
-    infinity = 1 + sum(map(prices.cost, keys))
+    infinity = 1 + sum(map(prices.cost, keys)) + prices.beta * sum(map(len, streams.values()))
     del keys
     if infinity >= 1 << 64:
         raise OverflowError("posting capacities exceed the portable u64 range")
@@ -51,6 +51,7 @@ def minimum(streams, demands, prices, *, solver=None):
                 graph.arc(a, b, infinity)
 
         owners = {}
+        capacities = Counter()
         for root, chain in marks.items():
             if root[0] != role:
                 continue
@@ -61,6 +62,8 @@ def minimum(streams, demands, prices, *, solver=None):
                 if stop > len(stream):
                     raise ValueError("missing prefix key")
                 threshold = chain[stop]
+                if prices.beta:
+                    capacities[threshold] += prices.beta * (stop - start)
                 if start:
                     imply(threshold, chain[start])
                 for key in stream[start:stop]:
@@ -82,7 +85,6 @@ def minimum(streams, demands, prices, *, solver=None):
                         imply(threshold, -site)
                 start = stop
 
-        capacities = Counter()
         for key, site in owners.items():
             capacities[abs(site)] += prices.cost(key)
         for v, cost in capacities.items():

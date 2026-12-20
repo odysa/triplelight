@@ -30,6 +30,9 @@ def _vectors(graph, inverse, prices):
                     bits[key] = ((1 << cost) - 1) << allocated
                     allocated += cost
                 bought |= bits[key]
+                # This private delivery can never be shared with any other root.
+                bought |= ((1 << prices.beta) - 1) << allocated
+                allocated += prices.beta
                 if neighbor is not None:
                     if neighbor not in queue:
                         queue.append(neighbor)

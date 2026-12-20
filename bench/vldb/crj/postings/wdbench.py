@@ -17,7 +17,7 @@ def _evidence(group):
     return {(r["id"], r["strategy"]): r for r in rows}
 
 
-def _inputs(reader, cases, store, directory, group, policy, solver):
+def _inputs(reader, cases, store, directory, group, policy, solver, prices):
     evidence = _evidence(group)
     ref = reference()
     with (directory / f"{policy}.trace").open("rb") as stream:
@@ -40,7 +40,7 @@ def _inputs(reader, cases, store, directory, group, policy, solver):
             if obj["plus"] != (op == b"+") or obj["inverse"]:
                 raise ValueError("unexpected path shape")
             with open_relation(reader, store, ref["expected_triples"], iri.decode()) as graph:
-                row = replay(graph, obj, solver=solver)
+                row = replay(graph, obj, solver=solver, prices=prices)
                 row["reader_requests"] = graph.pages
             del obj, graph
             if row["pairs"] != old["pairs"] or any(row["memo"][k] != old[k] for k in ("events", "rounds", "edges")):
@@ -59,4 +59,4 @@ def wdbench(args, solver):
         cases = cohort(args.source, args.store, group)
         for policy in POLICIES:
             if args.policy in (policy, "both"):
-                yield from _inputs(args.reader, cases, args.store, getattr(args, group), group, policy, solver)
+                yield from _inputs(args.reader, cases, args.store, getattr(args, group), group, policy, solver, args.prices)

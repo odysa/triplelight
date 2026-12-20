@@ -11,19 +11,24 @@ class Prices:
 
     width: int = 1
     price: object = None
+    alpha: int = 1
+    beta: int = 0
 
     def __post_init__(self):
         if type(self.width) is not int or self.width < 1:
             raise ValueError("positive integer page width required")
+        if (any(type(n) is not int or not 0 <= n < 1 << 64 for n in (self.alpha, self.beta))
+                or not (self.alpha or self.beta)):
+            raise ValueError("expected unsigned weights with at least one positive component")
 
     def key(self, role, cursor, previous):
         v = cursor.pending[0]
         return role, v, previous if self.width == 1 else cursor.offset // self.width
 
     def cost(self, key):
-        value = self.price(key) if self.price is not None else 1
-        if type(value) is not int or not 0 < value < 1 << 64:
-            raise ValueError("expected positive u64 cost known before reading")
+        value = self.price(key) if self.price is not None else self.alpha
+        if type(value) is not int or not 0 <= value < 1 << 64 or not (value or self.beta):
+            raise ValueError("expected valid u64 cost known before reading")
         return value
 
 
@@ -38,11 +43,28 @@ class Run:
     rounds: int = 0
     paid: int = 0
     dual: int = 0
+    funded: int | None = None
 
     def stats(self):
-        return dict(events=self.events, edges=self.edges, reused=self.reused, reused_edges=self.reused_edges,
+        data = dict(events=self.events, edges=self.edges, reused=self.reused, reused_edges=self.reused_edges,
                     items=self.events - self.reused, edge_items=self.edges - self.reused_edges,
                     rounds=self.rounds, paid=self.paid, dual=self.dual)
+        if self.funded is not None:
+            data["funded"] = self.funded
+        return data
+
+
+def _fund(prices, residual, first, second, f, r):
+    """Collapse token-by-token dual raises until at least one event is ready."""
+    x = residual.setdefault(first, prices.cost(first))
+    y = residual.setdefault(second, prices.cost(second))
+    delta = min(x + f.delivery, y + r.delivery)
+    # Reserve the shared item before charging a root's own delivery.
+    # A zero balance need not mean a physical read has happened yet.
+    for cursor, key, remaining in ((f, first, x), (r, second, y)):
+        residual[key] = max(0, remaining - delta)
+        cursor.delivery -= max(0, delta - remaining)
+    return delta
 
 
 def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), audit=None, limit=2_000_000):
@@ -65,27 +87,23 @@ def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), aud
             if (role, v) not in roots:
                 stream = Cursor(v, adjacency)
                 stream.previous = None
+                stream.delivery = prices.beta
                 roots[role, v] = stream
         f, r = roots["f", s], roots["r", t]
         met = meeting and not f.arrived.isdisjoint(r.arrived)
         while (proof := verdict(f, r, met)) is None:
             a, b = prices.key("f", f, f.previous), prices.key("r", r, r.previous)
-            if advance and a not in bought and b not in bought:
-                # Only a blocked pair raises a dual edge. With unit costs
-                # both endpoints saturate and must be delivered in this round.
-                result.rounds += 1
-                x = residual.setdefault(a, prices.cost(a))
-                y = residual.setdefault(b, prices.cost(b))
-                delta = min(x, y)
+            if advance:
+                delta = _fund(prices, residual, a, b, f, r)
+                result.rounds += delta > 0
                 result.dual += delta
-                residual[a], residual[b] = x - delta, y - delta
-            elif not advance:
+            else:
                 result.rounds += 1
             for role, cursor, peer, key in (("f", f, r, a), ("r", r, f, b)):
+                if advance and (residual[key] or cursor.delivery):
+                    continue
                 cached = key in bought
                 if not cached:
-                    if advance and residual.get(key, 1):
-                        continue
                     bought.add(key)
                     result.paid += prices.cost(key)
                 if result.events == limit:
@@ -93,6 +111,8 @@ def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), aud
                 # Even a hit advances this root by one deterministic event.
                 # The immutable graph supplies its value in independent replay.
                 value = cursor.previous = cursor.step()
+                cursor.delivery = prices.beta
+                result.paid += prices.beta
                 result.events += 1
                 result.edges += value is not None
                 if cached:
@@ -110,6 +130,11 @@ def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), aud
         raise ArithmeticError("event counters disagree with prefixes")
     if advance and not result.dual <= result.paid <= 2 * result.dual:
         raise ArithmeticError("invalid dual charge")
+    if advance and prices.beta:
+        result.funded = sum(n == 0 for n in residual.values())
+        reserved = sum(prices.cost(k) for k, n in residual.items() if n == 0) + result.events * prices.beta
+        if not result.paid <= reserved <= 2 * result.dual:
+            raise ArithmeticError("invalid reserved token charge")
     if audit:
         audit.finish()
     return result

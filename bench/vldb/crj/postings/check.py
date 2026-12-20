@@ -15,9 +15,11 @@ class Transcript:
         if obj["predicate_known"] is not graph.known or any(type(obj[k]) is not bool for k in ("plus", "inverse")):
             raise ValueError("incorrect path flags")
         policy = obj["strategy"]
-        if policy not in ("paired", "meeting", "memo-paired", "memo-meeting", "union-paired", "union-meeting"):
+        prefix, _, model = policy.rpartition("-")
+        if model not in ("paired", "meeting") or prefix not in ("", "memo", "union", "weighted1", "weighted4", "weighted16"):
             raise ValueError("unexpected posting policy")
-        self.advance = policy.startswith("union-")
+        self.prices = Prices(alpha=int(prefix[8:]), beta=1) if prefix.startswith("weighted") else Prices()
+        self.advance = prefix.startswith("weighted") or prefix == "union"
         self.meeting = policy.endswith("meeting")
         for name in ("zero", "events", "decisions"):
             if not isinstance(obj[name], list):
@@ -62,6 +64,8 @@ def compare(graph, demands, plus, inverse, meeting, *, solver=None, limits=Limit
     bound = inspect(graph, plus, inverse, meeting, memo, union, prices=prices, limits=limits, solver=solver)
     result = dict(model="meeting" if meeting else "paired", pairs=len(demands),
                   positive=sum(memo.answers.values()), bound=bound)
+    if prices.beta:
+        result.update(alpha=prices.alpha, beta=prices.beta)
     for name, arm in zip(("memo", "union"), runs):
         stats = arm.stats()
         stats["ratio"] = str(Fraction(arm.paid, bound["lower"])) if bound["exact"] and bound["lower"] else None
@@ -74,5 +78,8 @@ def replay(graph, obj, **options):
     demands = pairs(obj["pairs"])
     if len(demands) != len(set(demands)):
         raise ValueError("repeated pivot in distinct trace")
+    if audit.advance and options.get("prices", audit.prices) != audit.prices:
+        raise ValueError("trace strategy disagrees with requested prices")
+    options.setdefault("prices", audit.prices)
     row, _ = compare(graph, demands, obj["plus"], obj["inverse"], audit.meeting, audit=audit, **options)
     return row
