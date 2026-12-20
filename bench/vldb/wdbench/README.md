@@ -1,0 +1,154 @@
+# WDBench coverage on an immutable HDT-derived base
+
+This protocol measures how many complete answers TripleLight returns under
+fixed budgets. It runs one observation per query per mode. Use a separate
+repeated-run design for performance rankings.
+
+## Scope and provenance
+
+The target graph is the [Zenodo HDT release](https://doi.org/10.5281/zenodo.13741626)
+with 1,253,567,798 triples. The [registered A3 plan](../../../docs/eval-plan/PLAN.md)
+uses the Figshare graph, whose [loader](../../eval/datasets.sh) checks
+1,257,169,959 source lines. Keep the two evaluations separate. The HDT run
+cannot satisfy A3 without an equivalence proof. The harness checks the triple
+count and records the base manifest hash. Retain the import receipt separately
+to substantiate provenance and graph identity.
+
+The [upstream query revision](https://github.com/MillenniumDB/WDBench/tree/6767ee2612ad0cde510c3e2791f4ad7acf7794ab)
+is pinned by commit and five SHA-256 checksums. The upstream README attributes
+the two BGP sets and property paths to Wikidata query logs. We make no such
+attribution for the other two categories.
+
+| Category | Cases |
+|---|---:|
+| `single_bgps` | 280 |
+| `multiple_bgps` | 681 |
+| `opts` | 498 |
+| `paths` | 660 |
+| `c2rpqs` | 539 |
+| Total | 2,658 |
+
+The gate takes the six smallest SHA-256 values per category. Hash the ASCII
+category, a slash, and the original one-based decimal ID with no leading
+zeros or newline. Run the selected cases in ascending hash order. Report
+the gate and full corpus separately. Neither selection depends on an answer.
+
+## Freeze the inputs
+
+Use a private directory outside the repository. These commands download
+only the five small pattern files. Do not publish them or the generated
+SELECTs. Keep any reference engine's query logs private as well.
+
+```sh
+w=bench/vldb/wdbench
+work=$(mktemp -d)
+src="$work/source"
+mkdir -p "$src/Queries"
+rev=6767ee2612ad0cde510c3e2791f4ad7acf7794ab
+for name in single_bgps multiple_bgps opts paths c2rpqs
+do
+    curl --fail --location --max-filesize 200000 \
+        "https://raw.githubusercontent.com/MillenniumDB/WDBench/$rev/Queries/$name.txt" \
+        -o "$src/Queries/$name.txt"
+done
+python3 "$w/prepare.py" "$src" "$work/gate.json" --suite gate
+python3 "$w/prepare.py" "$src" "$work/full.json" --suite full
+sha256sum "$work/gate.json" "$work/full.json"
+```
+
+Expected manifest SHA-256 values in that order are
+`3a1a1a09571d6b3e4a863e248e21a55375d9b730fa86074139b74acd5a9d891a`
+and `29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e`.
+Preparation preserves every byte after the first comma except the line
+ending. The wrapper adds `SELECT * WHERE { ` and ` }`. An unordered
+`LIMIT` could select different valid subsets, so no LIMIT is added.
+
+## Build and run
+
+Run on Linux from the root of the same checkout. The standalone Rust driver
+has its own lockfile. Both arms open the same bare disk base read-only with
+statistics disabled. Set `store` to the importer output containing `MANIFEST`.
+
+```sh
+cargo build --release --locked --features server --bin triplelight --target-dir "$work/build"
+cargo build --release --locked --manifest-path "$w/Cargo.toml" --target-dir "$work/build"
+http="$work/build/release/triplelight"
+ids="$work/build/release/wdbench-ids"
+
+RAYON_NUM_THREADS=4 python3 "$w/run.py" "$src" "$store" "$work/gate-run" \
+    --suite gate --http "$http" --ids "$ids" \
+    --cache-mb 6144 --memory-mb 1024 --timeout 60 --grace 2 \
+    --max-rows 100000 --max-bytes 33554432
+```
+
+Use `--suite full` and a fresh output directory for the full protocol.
+Either mode can also run alone. Run one mode at a time on an idle host.
+Preserve the commands, hardware configuration, toolchain, source revisions
+and import receipt with the results.
+
+Each mode keeps one process alive across cases. The startup count check
+is untimed. The engine deadline applies to execution. A second wall
+deadline includes transfer and allows `--grace` extra seconds. The process
+is replaced after a stalled exchange, a transport error or an abandoned
+HTTP body. Check `start` in the samples for cache resets. The filesystem
+cache may be warm. Memory settings are MiB. The engine budget covers
+tracked working memory. Allow separate space for caches, result buffers,
+JSON parsing and spills under `TMPDIR`. The output budgets bound accepted
+answers, not total memory use. An answer with exactly the row cap can pass
+because the engine was asked for every match.
+
+| Field | Interpretation |
+|---|---|
+| `http_ns` | New loopback connection, POST, query execution and complete SPARQL JSON body through the final read |
+| `ids_ns` | Embedded Rust `exec::query_with` over `DiskSnapshot`, including parsing, planning, evaluation and visiting the result ID slices |
+| `wall_ns` | Supervisor exchange, including the Rust worker's subsequent typed export and pipe transfer in ID mode |
+
+The embedded arm excludes owned RDF term materialization. Every accepted ID
+answer is exported through the bounded JSON writer after the ID timer stops.
+Only complete answers have a typed digest. Exclude failed and oversized
+observations from successful latency measurements and show their counts.
+
+## Verification and receipts
+
+`receipt.json` records inputs, hashes and budgets. `samples.jsonl` is flushed
+after every request. `coverage.json` counts every selected case per mode,
+overall and by category. It includes requests left unattempted by a clean
+interruption. No query text, bindings or engine error messages are retained.
+An engine timeout, client timeout, memory limit, row or byte overflow,
+unsupported feature, storage failure, malformed result and transport failure
+remain distinct. Blank-node answers are `unsupported_bnode` because labels
+alone cannot establish identity across systems.
+
+The checker validates the projected names and typed cells, then calls
+[`run_queries.canonical(body, False)`](../run_queries.py) outside timing.
+It compares unordered bags, preserving duplicates, unbound positions, types,
+lexical forms and language tags. Empty bindings count even for projections
+with zero variables. HTTP and Rust share an engine. Their agreement is a
+consistency check. A complete answer is `unverified` until checked against
+an independent reference.
+
+For external verification, pass `--private-rq "$work/rq"` to preparation.
+Run the exact bytes on an independently verified engine over the same
+graph. Add `dataset` set to `10.5281/zenodo.13741626` and an `answers`
+object to a copy of the preparation manifest. Each answer key is its
+`category/id`, with the two-element value returned by `canonical` for a
+complete SPARQL JSON response. Omit unavailable answers. Freeze that file
+before evaluation and pass `--reference FILE`. Supply the engine version,
+graph receipt and provenance separately. The older evaluation driver's
+normalized hashes use a different definition.
+
+A mismatch returns exit code 1. With `--require-complete`, any incomplete
+case also returns 2 when no mismatch occurred. When a reference is supplied
+this flag requires all reference answers to match. The default permits
+incomplete coverage so a timeout does not suppress the remaining cases.
+
+## Offline tests
+
+The fixtures use invented patterns and a tiny local graph. No network or
+WDBench files are needed. Use `--fixture-triples N` only for explicitly
+labelled checks on small test stores.
+
+```sh
+cargo test --locked --release --manifest-path "$w/Cargo.toml" --target-dir "$work/build"
+WDBENCH_HTTP="$http" WDBENCH_IDS="$ids" python3 "$w/test_protocol.py" -v
+```
