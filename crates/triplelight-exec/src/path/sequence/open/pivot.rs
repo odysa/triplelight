@@ -374,3 +374,61 @@ impl<'a> Lazy<'a> {
             .merge(root, pivot, &mut *self.index, self.predicate, &check)
     }
 }
+
+/// Work that a full independent posting search would have observed for
+/// these roots. Keep these exact sizes separate from physical probes.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Volume {
+    active: u64,
+    pivot: u64,
+    residual: u64,
+    max_active: u64,
+}
+
+impl Volume {
+    /// Each active predecessor posting contains exactly one element.
+    pub(super) fn functional(active: u64, roots: u64) -> Option<Self> {
+        Some(Self {
+            active: active.checked_mul(roots)?,
+            pivot: roots,
+            residual: active.checked_sub(1)?.checked_mul(roots)?,
+            max_active: active,
+        })
+    }
+
+    pub(super) fn add(&mut self, part: Self) -> Option<()> {
+        self.active = self.active.checked_add(part.active)?;
+        self.pivot = self.pivot.checked_add(part.pivot)?;
+        self.residual = self.residual.checked_add(part.residual)?;
+        self.max_active = self.max_active.max(part.max_active);
+        Some(())
+    }
+
+    pub(super) fn report(&self, trace: &mut Diagnostics) {
+        trace.note("logical_active_rows", self.active);
+        trace.note("logical_max_active", self.max_active);
+        trace.note("logical_pivot_values", self.pivot);
+        trace.note("logical_residual_values", self.residual);
+    }
+}
+
+impl Lazy<'_> {
+    /// Return a root's exact posting volume alongside its cardinality so a
+    /// certified equivalent root can account for the work it avoided.
+    pub(super) fn measured(&mut self, root: TermId, check: impl Fn()) -> Option<(u64, Volume)> {
+        let active = self.union.active;
+        let pivot = self.union.pivot_values;
+        let residual = self.union.residual_values;
+        let n = self.extra(root, check)?;
+        let active = self.union.active.checked_sub(active)?;
+        Some((
+            n,
+            Volume {
+                active,
+                pivot: self.union.pivot_values.checked_sub(pivot)?,
+                residual: self.union.residual_values.checked_sub(residual)?,
+                max_active: active,
+            },
+        ))
+    }
+}
