@@ -118,6 +118,17 @@ class WorkerAge(unittest.TestCase):
         report = self.folder / "worker-age/summary.json"
         if report.exists():
             self.assertEqual(encoded(result), report.read_bytes())
+            self.assertEqual(result["pending"], [])
+            for tag, (design, _) in panel.AGE_TAGS.items():
+                group = result["campaigns"][tag]
+                self.assertEqual(group["attempts"], 96 if design == age.FRESH else 192)
+                self.assertEqual(group["hdt_matches"], group["attempts"])
+                self.assertEqual(group["first_target_clock"]["n"], 32)
+                start = 1 if design == age.FRESH else 4
+                for arm in group["arms"].values():
+                    self.assertEqual(arm["starts"], 4)
+                    for cells in arm["target"]:
+                        self.assertEqual([r["slot"] for r in cells], list(range(start, start + 3)))
 
 
 if __name__ == "__main__":
