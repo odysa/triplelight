@@ -1156,3 +1156,162 @@ The opt-in Rust implementation has a different scheduling contract.
 python3 -B -m unittest bench.vldb.crj.postings.test_guards
 python3 -B -m bench.vldb.crj.postings.guard_checks | cmp - "$r/guard-checks.json"
 ```
+
+## One fixed auxiliary per direction
+
+The [independent replay](../bench/vldb/crj/postings/relay.py) follows
+`09dbc461019ae9c449faf77016c9333c4e4a5d80`. Here and below costs count
+delivered root events. The ordinary optimum $B$ permits direct hits,
+physical exhaustion and, if enabled, ordinary meetings. The augmented
+optimum $A$ also permits the following positive proof on either side.
+
+1. A principal prefix physically reached its first discovery $h$ other
+   than its seed. This is a fixed property of the ordered adjacency.
+2. The same-role cursor rooted at $h$ physically discovered the goal.
+   The cursor may exist solely for this purpose. All uses of a role-root
+   share one prefix, including its use as a principal elsewhere.
+
+There are no guards, recursive proofs or meetings with an auxiliary.
+A positive return to the seed still counts as a nonempty delivery for
+a direct verdict. The offline solver can buy auxiliary prefixes in
+advance and pays for them even when they have no principal demand.
+Its existing branching rule now includes these extra threshold variables.
+Only the principal variables appear as axes in its conditional cut.
+
+The schedule checks ordinary proofs and already available relay proofs
+before each unresolved round. If a principal already reached $h$ and
+that helper is unfinished, count one exposure for that role-root.
+Every $d$th exposure triggers one helper step. Carry this phase across
+pivots and intervening principal advances. Step both due helpers before
+advancing both principals unconditionally. A discovery in this round
+can first expose a helper in the next. The paired variant omits meetings
+and uses $d=1$. The meeting variants use $d=1,2,4$.
+
+### Sharp finite bounds
+
+Write $R$ for principal rounds and $E$ for all deliveries including
+assistance. If $R=0$ there is no work. Otherwise for any integer $d\ge1$,
+
+$$
+ R\le B,\qquad R\le1+d(A-1),\qquad
+ E\le2R+2\left\lfloor (R-1)/d\right\rfloor .
+$$
+
+In particular
+
+$$
+ E\le 2B+2\left\lfloor (B-1)/d\right\rfloor,\qquad
+ E\le (2d+2)A-2d .
+$$
+
+**Proof.** At the opening of an unresolved round, every ordinary plan
+must extend a current principal prefix. Otherwise its proof would already
+be available. Both next principal tokens are delivered in this round,
+so a fixed ordinary optimum can pay a distinct token per round.
+
+For the augmented plan consider those two next tokens and each next
+token of an exposed unfinished helper. If neither principal needs an
+extension, the plan's relay contact occurred within the current prefix.
+That helper must still need a further delivery, since a cached hit would
+end the pivot. Thus every augmented plan buys a token in this set. Pick
+one such token of an optimum each round. Any one token can occur in at
+most $d$ rounds. It waits at most $d-1$ exposures, and then either a due
+exposure or use as a principal delivers it. An intervening principal
+advance consumes the token even when it leaves the phase unchanged.
+Round one has no exposed helper and consumes its selected principal token
+immediately. This gives the stronger first-round correction. In each
+orientation at most $R-1$ exposures occur in total, so at most
+$\lfloor (R-1)/d\rfloor$ helper steps occur. Substitution gives both
+claims. Only ordered event positions enter the argument. No seek,
+CPU, memory or latency bound follows.
+
+**Simultaneous equality.** For one demand $(s,t)$ and $k\ge1$, let $s$
+point in order to $h$, then $dk-1$ dead leaves, then $t$. Let $h$ point
+to $k-1$ other leaves and then $t$. Give $t$ exactly $dk$ inert incoming
+blockers before $h,s$, and the first blocker $k$ private incoming edges.
+The reverse helper cannot return a proof and stays active. No ordinary
+meeting beats the $dk+1$st forward event. Thus $B=dk+1$ and $A=k+1$,
+the latter by paying one contact and $k$ helper events. Round $dk+1$
+is the first possible win. Its scheduled forward helper and principal
+both arrive at $t$. Each orientation used exactly $k$ auxiliary steps.
+This gives $E=2(dk+1)+2k$, attaining both bounds on the same ordered DAG.
+
+**Why carry matters.** Take $n$ sources each pointing first to one common
+$h$ and then to the same $n$ ordered targets. Also let $h$ point to those
+targets. Give each target $2n+1$ low-ID inert predecessors. Request all
+targets, row by row in order. A plan with $n$ first contacts and $n$
+auxiliary events covers everything. If counters restart on each pivot
+and $d\ge2$, the common forward helper never moves. Each source's first
+pivot takes two rounds, but its first round has no forward helper. All
+other pivots take one round. The only possible reverse helper step is an
+empty list end at the common first blocker. The reverse principals see
+only blockers. The principals alone cost $2n(n+1)$.
+Hence resetting destroys even a constant guarantee for fixed $d>1$.
+
+### Even a fixed first contact makes exact planning hard
+
+The decision problem $A\le Z$ is NP-complete with or without ordinary
+meetings, even on a DAG with only positive requests. This limits the
+scope for a general polynomial-sized min-cut construction. Membership
+follows by checking a vector of physical prefix lengths. For hardness
+start from [Karp's Node Cover, item 5](https://www.cs.umd.edu/~gasarch/BLOGPAPERS/Karp.pdf#page=14).
+Use an undirected simple graph with $m>0$ edges and cover budget
+$1\le k\le |V|$. Put
+
+$$
+ C=4m+1,\qquad L=Ck+4m+1,\qquad Z=mL+Ck+4m .
+$$
+
+Create targets $t_i$ for graph vertices. For each edge $e=(i,j)$ with
+$i<j$ create two sources $a_e,b_e$, a private target $u_e$, and requests
+$(a_e,u_e),(a_e,t_i),(b_e,t_j)$.
+
+* The ordered list of $a_e$ starts with $b_e$, followed by $L-2$ dead
+  leaves, $t_i$ and $u_e$. The list of $b_e$ has $L-1$ dead leaves,
+  $t_j$ and $u_e$. Both sources see their own public target at rank $L$.
+* Give every public target $C-1$ inert incoming blockers before any
+  source. Give each private target $Z+1$ such blockers. They have no
+  incoming edges. Leaves and targets have no outgoing edges. All lists
+  respect one global ID order, with blockers first, $b$ before leaves
+  and public targets before private targets. Sharing dead leaves or
+  blockers across edges is harmless.
+
+Given a cover of size at most $k$, pick one covered endpoint per edge.
+Buy $L+1$ steps for the **other** endpoint's source. That reaches its
+own public target and the private target. If that source is $b_e$, also
+buy one step for $a_e$ to enable its relay through $b_e$. For all chosen
+vertices take the reverse lists through the incident sources. The cost
+is at most $m(L+2)+k(C-1)+2m\le Z$.
+
+Conversely, within budget the private reverse lists see only blockers,
+so they supply no hit, relay or meeting. Each private demand therefore
+forces at least one of its two source prefixes to length $L+1$. Since
+$Z-mL<L$, the other has length below $L$. It cannot prove its public
+demand forward. A short $a_e$ has only $b_e$ as first contact and that
+root cannot reach $t_i$. A short $b_e$ has only a dead leaf. Until the
+corresponding public reverse length reaches $C$, its arrivals are only
+blockers, disjoint from the forward discoveries and useless as reverse
+helpers. Thus vertices with reverse length at least $C$ cover every
+edge. There are at most $\lfloor(Z-mL)/C\rfloor=k$ such vertices. All
+sizes are polynomial. This reduction concerns the static prefix problem.
+It does not impose a forced early verdict or a particular query order.
+
+### Verification of fixed assistance
+
+[Independent checks](../bench/vldb/crj/postings/assist_checks.py) use
+literal queues and enumerate all prefix vectors that can improve the
+current common upper bound. Early pruning is valid because a nonempty-path
+plan without meetings works for the other three variants on this active
+stencil. Over all 512 directed three-vertex graphs, both orientations,
+both path closures and both meeting rules, 149,520 tested vectors gave
+4,096 optima. All agreed with the conditional-cut search. First contacts
+improved 1,310 optima over their ordinary counterparts. All 8,192 schedule
+checks agreed with independent reachability and respected both bounds.
+The [results](../bench/results/crj-posting-oracle/assist-checks.json)
+also cover the tight family, reset counterexample and 16 cover thresholds
+including both outcomes. These are deterministic event counts.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_assist
+python3 -B -m bench.vldb.crj.postings.assist_checks | cmp - "$r/assist-checks.json"
+```

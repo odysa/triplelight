@@ -1,0 +1,520 @@
+{
+  "carry": [
+    {
+      "carried": 29,
+      "first_upper": 8,
+      "mode": "assist-half",
+      "n": 4,
+      "restarted_principals": 40
+    },
+    {
+      "carried": 113,
+      "first_upper": 32,
+      "mode": "assist-half",
+      "n": 16,
+      "restarted_principals": 544
+    },
+    {
+      "carried": 449,
+      "first_upper": 128,
+      "mode": "assist-half",
+      "n": 64,
+      "restarted_principals": 8320
+    },
+    {
+      "carried": 45,
+      "first_upper": 8,
+      "mode": "assist-quarter",
+      "n": 4,
+      "restarted_principals": 40
+    },
+    {
+      "carried": 177,
+      "first_upper": 32,
+      "mode": "assist-quarter",
+      "n": 16,
+      "restarted_principals": 544
+    },
+    {
+      "carried": 705,
+      "first_upper": 128,
+      "mode": "assist-quarter",
+      "n": 64,
+      "restarted_principals": 8320
+    }
+  ],
+  "cover": [
+    {
+      "budget": 103,
+      "cover": false,
+      "cuts": 15,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "k": 1,
+      "meeting": false,
+      "n": 3,
+      "optimum": 108
+    },
+    {
+      "budget": 103,
+      "cover": false,
+      "cuts": 15,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "k": 1,
+      "meeting": true,
+      "n": 3,
+      "optimum": 108
+    },
+    {
+      "budget": 155,
+      "cover": true,
+      "cuts": 15,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "k": 2,
+      "meeting": false,
+      "n": 3,
+      "optimum": 147
+    },
+    {
+      "budget": 155,
+      "cover": true,
+      "cuts": 15,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "k": 2,
+      "meeting": true,
+      "n": 3,
+      "optimum": 147
+    },
+    {
+      "budget": 169,
+      "cover": false,
+      "cuts": 27,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 1,
+      "meeting": false,
+      "n": 4,
+      "optimum": 177
+    },
+    {
+      "budget": 169,
+      "cover": false,
+      "cuts": 27,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 1,
+      "meeting": true,
+      "n": 4,
+      "optimum": 177
+    },
+    {
+      "budget": 254,
+      "cover": true,
+      "cuts": 31,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 2,
+      "meeting": false,
+      "n": 4,
+      "optimum": 245
+    },
+    {
+      "budget": 254,
+      "cover": true,
+      "cuts": 31,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 2,
+      "meeting": true,
+      "n": 4,
+      "optimum": 245
+    },
+    {
+      "budget": 103,
+      "cover": true,
+      "cuts": 13,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 1,
+      "meeting": false,
+      "n": 4,
+      "optimum": 99
+    },
+    {
+      "budget": 103,
+      "cover": true,
+      "cuts": 13,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 1,
+      "meeting": true,
+      "n": 4,
+      "optimum": 99
+    },
+    {
+      "budget": 155,
+      "cover": true,
+      "cuts": 15,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 2,
+      "meeting": false,
+      "n": 4,
+      "optimum": 138
+    },
+    {
+      "budget": 155,
+      "cover": true,
+      "cuts": 15,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "k": 2,
+      "meeting": true,
+      "n": 4,
+      "optimum": 138
+    },
+    {
+      "budget": 53,
+      "cover": false,
+      "cuts": 7,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "k": 1,
+      "meeting": false,
+      "n": 4,
+      "optimum": 56
+    },
+    {
+      "budget": 53,
+      "cover": false,
+      "cuts": 7,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "k": 1,
+      "meeting": true,
+      "n": 4,
+      "optimum": 56
+    },
+    {
+      "budget": 80,
+      "cover": true,
+      "cuts": 7,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "k": 2,
+      "meeting": false,
+      "n": 4,
+      "optimum": 74
+    },
+    {
+      "budget": 80,
+      "cover": true,
+      "cuts": 7,
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "k": 2,
+      "meeting": true,
+      "n": 4,
+      "optimum": 74
+    }
+  ],
+  "exhaustive": {
+    "cases": 4096,
+    "opt_gains": 1310,
+    "schedules": 8192,
+    "tested_vectors": 149520
+  },
+  "tight": [
+    {
+      "basic": 2,
+      "events": 6,
+      "first": 2,
+      "k": 1,
+      "mode": "assist-paired",
+      "rounds": 2
+    },
+    {
+      "basic": 9,
+      "events": 34,
+      "first": 9,
+      "k": 8,
+      "mode": "assist-paired",
+      "rounds": 9
+    },
+    {
+      "basic": 129,
+      "events": 514,
+      "first": 129,
+      "k": 128,
+      "mode": "assist-paired",
+      "rounds": 129
+    },
+    {
+      "basic": 2,
+      "events": 6,
+      "first": 2,
+      "k": 1,
+      "mode": "assist-meeting",
+      "rounds": 2
+    },
+    {
+      "basic": 9,
+      "events": 34,
+      "first": 9,
+      "k": 8,
+      "mode": "assist-meeting",
+      "rounds": 9
+    },
+    {
+      "basic": 129,
+      "events": 514,
+      "first": 129,
+      "k": 128,
+      "mode": "assist-meeting",
+      "rounds": 129
+    },
+    {
+      "basic": 3,
+      "events": 8,
+      "first": 2,
+      "k": 1,
+      "mode": "assist-half",
+      "rounds": 3
+    },
+    {
+      "basic": 17,
+      "events": 50,
+      "first": 9,
+      "k": 8,
+      "mode": "assist-half",
+      "rounds": 17
+    },
+    {
+      "basic": 257,
+      "events": 770,
+      "first": 129,
+      "k": 128,
+      "mode": "assist-half",
+      "rounds": 257
+    },
+    {
+      "basic": 5,
+      "events": 12,
+      "first": 2,
+      "k": 1,
+      "mode": "assist-quarter",
+      "rounds": 5
+    },
+    {
+      "basic": 33,
+      "events": 82,
+      "first": 9,
+      "k": 8,
+      "mode": "assist-quarter",
+      "rounds": 33
+    },
+    {
+      "basic": 513,
+      "events": 1282,
+      "first": 129,
+      "k": 128,
+      "mode": "assist-quarter",
+      "rounds": 513
+    }
+  ]
+}

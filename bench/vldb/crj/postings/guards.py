@@ -29,6 +29,7 @@ class Trail:
                     if len(cursor.pending) == 1:
                         self.solo.append((cursor.length, cursor.pending[0]))
         self.length = cursor.length
+        self.first = next((w for w in self.arrivals if w != root), None)
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,8 @@ def _axis(trails, key, goal, side, guard, relay):
         if relay == "none":
             return Axis(key, direct)
         contacts = profile.heads if relay == "head" else profile.arrivals
+        if relay == "first":
+            side = [(key[0], profile.first)] if profile.first is not None else []
         offers = []
         for k in side:
             rank = contacts.get(k[1])
@@ -99,7 +102,7 @@ def _axis(trails, key, goal, side, guard, relay):
 
 
 def _cells(graph, rows, plus, inverse, meeting, guard, relay, events, work):
-    if guard not in ("none", "sole", "one", "union") or relay not in ("none", "head", "arrival"):
+    if guard not in ("none", "sole", "one", "union") or relay not in ("none", "head", "arrival", "first"):
         raise ValueError("unknown propagation model")
     if len(rows) > work:
         raise LimitExceeded("propagation_inputs")
@@ -111,6 +114,13 @@ def _cells(graph, rows, plus, inverse, meeting, guard, relay, events, work):
         for key in roots:
             trails[key] = Trail(key[1], relation, events)
             events -= trails[key].length
+        if relay == "first":
+            # One auxiliary per principal, with no recursive expansion.
+            helpers = dict.fromkeys(trails[key].first for key in roots)
+            for v in helpers:
+                if v is not None and (side, v) not in trails:
+                    trails[side, v] = Trail(v, relation, events)
+                    events -= trails[side, v].length
         sides[side] = roots
 
     cells = {}
@@ -144,9 +154,11 @@ def _cut(cells, lower, upper, available, penalty):
         both = ((shift(f.root, i), shift(r.root, j)) for i, j in meets)
         certificates[pair] = Certificate.witnesses(x, y, both)
     plan = minimum(certificates)
-    return {(side, root): paid + lower[side, root]
-            for side, allocation in (("f", plan.forward), ("r", plan.reverse))
-            for root, paid in allocation.items()}
+    lengths = lower.copy()  # Includes paid helpers absent from principal axes.
+    for side, allocation in (("f", plan.forward), ("r", plan.reverse)):
+        for root, paid in allocation.items():
+            lengths[side, root] += paid
+    return lengths
 
 
 def _violation(cells, trial, upper):
