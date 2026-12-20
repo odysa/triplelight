@@ -1,6 +1,6 @@
 import unittest
 
-from packed_matrix import compare, summary
+from packed_matrix import compare, proof_value, summary
 
 
 class Replay(unittest.TestCase):
@@ -13,6 +13,16 @@ class Replay(unittest.TestCase):
                               lost={"d": "timeout"}, gained={"c": "timeout"}, mismatch=["e"]))
         with self.assertRaises(ValueError):
             compare(before, {"a": ok})
+
+    def test_product_bounds_and_late_zero(self):
+        self.assertIsNone(proof_value(dict(at_least=100002, factors=[{"rows": 2}, {"at_least": 50001}])))
+        empty = [0, "1" * 64]
+        self.assertEqual(proof_value(dict(rows=0, typed=empty, factors=[{"at_least": 100001}, {"rows": 0}])), empty)
+        for bad in (dict(at_least=100000), dict(at_least=100001, typed=empty),
+                    dict(rows=1, typed=empty), dict(at_least=120000, factors=[{"at_least": 120000}]),
+                    dict(at_least=100003, factors=[{"rows": 2}, {"at_least": 50001}])):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                proof_value(bad)
 
     def test_policy_exposure_and_success_are_distinct(self):
         rows = [dict(status="memory_limit", events={"multi.adaptive": 1, "scratch.borrowed": 1}),

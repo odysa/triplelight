@@ -221,3 +221,48 @@ oversized response after a memory failure remains a failure. A primary
 completion lost by any arm or a mismatched digest causes a nonzero exit
 after the report has been written. Any matched Jena rows are accounted
 for by `packed_compare.py` using the published graph-mapping scope.
+
+## Independent check on the built graph
+
+The optional Python verifier interprets the entire frozen 184-case cohort
+from the pinned query corpus, including all failures. It reads the V5
+predicate–object–subject and predicate–subject–object permutations directly.
+A separate Python reader checks both directory hashes, every frame checksum
+and row ordering for accessed data. The dictionary reader validates the
+selected term blocks and decodes their front coding and literal compression.
+The verifier uses no engine query operator. This checks answers against the
+built graph. A source conversion error common to both stored permutations
+still requires an external reference.
+
+```sh
+python3 "$v/packed_reference.py" "$SOURCE" "$STORE" \
+  "$OUT/wd-main/public.json" "$OUT/reference.json" --all
+python3 "$v/packed_matrix.py" "$OUT" "$OUT/independent.json" \
+  --reference "$OUT/reference.json"
+```
+
+Use Python 3.14 or later for the standard library Zstandard decoder. With
+`--all`, the primary receipt fixes the roster and supplies comparison data
+only after independent enumeration. Without that option the verifier checks
+only cases completed by at least one arm of the supplied receipt.
+
+The interpreter intersects unary prefixes with a monotone lower-bound
+search and binds one variable at a time. A binary relation can introduce
+two previously unseen variables. A repeated variable requires matching IDs
+on both positions of an edge. Ground atoms must exist. Every extension is
+an actual triple, and every satisfying full assignment has one path through
+this enumeration because the graph contains unique triples. The verifier
+retains SPARQL bag semantics by normalizing and hashing the complete typed
+bindings, including isolated blank-node labels.
+
+Let C be the 100,000-row cap. For independent components, after proving a
+positive product lower bound P, enumerate the next component only up to
+floor(C/P) + 1. A threshold hit makes the product exceed C unless a later
+factor is zero. Therefore continue checking later components even after
+saturation. A positive result at or below C implies every factor was
+counted exactly. In this case the verifier also enumerates the full bindings
+and checks the product against their number. A zero factor proves an empty
+answer and permits stopping. A connected query stops after the first C + 1
+rows. A lower bound is never a completed answer or an exact cardinality.
+The matrix replays the factor arithmetic and distinguishes typed matches,
+failures above the row cap and failures within it.
