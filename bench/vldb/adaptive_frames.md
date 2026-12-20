@@ -567,3 +567,47 @@ Peak RSS includes the input sample and runtime. Allocation capacities
 describe the returned vectors, excluding stack space and allocator
 overhead. The sum of encoded capacities measures cumulative output
 allocation across a pass. Only one encoded result is live at a time.
+
+## Direct subject reconstruction
+
+For `RDFPOS07` and `RDFPOS08`, commit `78912e40` leaves the writer,
+on-disk data and source requests unchanged. Previously the gap path
+copied restart records beside the packed bits. Every sliced subject
+passed through a temporary one-column array.
+
+```mermaid
+flowchart LR
+  A[POS restarts] --> B[Temporary gap stream]
+  C[OSP subject bits] --> B
+  B --> D[Temporary subjects]
+  D --> E[Optional mask]
+  E --> F[Final POS rows]
+```
+
+The revised gap decoder takes restart metadata and packed bytes
+separately. The raw scratch array shrinks from 4,345 to 2,049 bytes.
+An unmasked interval has exactly one subject per output row in the same
+order. Those subjects are decoded directly into the final column. A
+masked interval retains temporary subjects. One pass over the mask
+advances the source cursor for each covered position and advances the
+destination only on set bits. Exhausting the destination early or leaving
+a slot unwritten is an error. Padding and endpoints are still checked.
+
+```mermaid
+flowchart LR
+  A[POS restart records] --> D[Decode subject lane]
+  B[Aligned OSP bits] --> D
+  D -->|Contiguous| F[Final POS rows]
+  D -->|Interrupted| M[Temporary subjects]
+  M --> E[Consume mask and validate count]
+  E --> F
+```
+
+Build the release `pos_projection_probe` example at `d75ab79d` and
+`78912e40` and save the binaries as `BEFORE` and `AFTER`. The following
+command runs one paired comparison.
+
+```sh
+python3 bench/vldb/pos_scan_pair.py "$BEFORE" "$AFTER" "$STORES/bsbm/slice/db" \
+  --label bsbm-slice > direct-bsbm-slice.csv
+```

@@ -567,3 +567,55 @@ bytes and the largest encoded vector used 1,947 bytes. The repeated
 rounds revisit the same frames in the same processes and are correlated.
 The shared host and standalone compilation preclude a projection to
 whole-store speed or memory, or to the server architecture.
+
+## Direct reconstruction pilot
+
+The [standalone screen](direct-screen.csv.gz) extracted all 860 sliced
+frames from BSBM slice and sliceV5, interleaved sliceV5, LUBM sliceV5
+and wide slice6000. A Rust release harness validated both implementations
+against the independent Python row decoder before timing about 12,000
+in-memory projections per observation. Each of eight rounds alternated
+the order of old and new over the same frames. No actual file reads are
+included in this screen.
+
+The `direct` trial decoded unmasked subjects straight into the output
+rows. It slowed the masked input. The next cases varied how they emitted
+masked subjects. `indexed` and `cursor` advanced the destination or
+source one position at a time. `bittake` enumerated set bits, `words`
+and `iter` advanced iterators per mask byte, and `chunk` used groups of
+eight source values. The `align` suffix added word-sized realignment,
+and `raw` borrowed restart records directly. `refined` removed a separate
+population count from `iter_raw`. It improved the in-memory median paired
+time by 15–30% in all ten input/threshold combinations. The file-backed
+pilot below shows how much less of this gain reached actual scans.
+
+[All 3,456 scans](direct-subjects.csv.gz) matched the earlier digest,
+bytes and read counts at their respective thresholds. The [driver](../../bench/vldb/pos_scan_pair.py)
+runs three ABBA BAAB blocks per store, alternating the order of 0 and
+128 byte limits. A process opens the same store four times, scanning
+from a fresh decoded cache and then repeating immediately. For each arm,
+take the median of its four first scans and pair adjacent process positions
+within a block at the same threshold. The table reports the median time
+change across 12 pairs for each threshold. The [guide](../../bench/vldb/adaptive_frames.md#direct-subject-reconstruction)
+gives the revisions and command.
+
+| Input and arm | 0 byte limit | 128 byte limit |
+| --- | ---: | ---: |
+| BSBM v5 | +0.3% | +0.2% |
+| BSBM all | −0.3% | +0.9% |
+| BSBM balance | +1.6% | −1.6% |
+| BSBM slice | −6.4% | −9.2% |
+| BSBM sliceV5 | −7.6% | −9.0% |
+| Interleaved sliceV5 | −0.3% | −0.9% |
+| LUBM sliceV5 | −3.5% | −4.2% |
+| Wide slice6000 | −5.5% | −1.3% |
+| Offset slice | −1.4% | −3.2% |
+
+The two BSBM slice arms improved in 44 of 48 first-scan pairs. The
+interleaved result is within the range of the unchanged controls, which
+include the first three rows and the offset store with no sliced frames.
+Median paired changes in repeat latency ranged from −4.0% to +5.5%.
+Peak RSS changes ranged from −1.6% to +3.2% by the same calculation,
+using one process peak per trial. Smaller temporary arrays did not
+produce a consistent reduction in observed process memory. These results
+do not establish a SPARQL benefit.
