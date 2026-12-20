@@ -554,7 +554,9 @@ mod tests {
     fn compact_cursors_reject_projected_ids_with_hidden_high_bits() {
         let root = std::env::temp_dir().join(format!("rdf-cursor-width-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
-        let rows = vec![[TermId(1), TermId(2), TermId(3)]];
+        let rows: Vec<Key> = (1..=BLOCK_ROWS + 1)
+            .map(|s| [TermId(s), TermId(2 + s % 2), TermId(3)])
+            .collect();
         let mut wrong = rows.clone();
         wrong[0][2].0 |= 1 << 40;
         let spo = index(&root.join("spo"), &rows, Perm::Spo);
@@ -564,7 +566,7 @@ mod tests {
         let runs = predicate_runs::Runs::read(&pso).unwrap().unwrap();
         let mut buffer = Vec::new();
         runs.compare::<8, 1>(&spo, &pso, &mut buffer).unwrap();
-        assert_eq!(buffer.len(), BLOCK_ROWS as usize * 8);
+        assert_eq!(buffer.len(), 2 * BLOCK_ROWS as usize * 8);
         for (input, reference) in [(&bad_spo, &pso), (&spo, &bad_pso)] {
             let err = runs
                 .compare::<8, 1>(input, reference, &mut buffer)
@@ -573,7 +575,39 @@ mod tests {
         }
         runs.compare::<16, 1>(&bad_spo, &bad_pso, &mut buffer)
             .unwrap();
-        assert_eq!(buffer.len(), BLOCK_ROWS as usize * 16);
+        assert_eq!(buffer.len(), 2 * BLOCK_ROWS as usize * 16);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn exact_projection_checks_single_dense_and_sparse_predicates() {
+        let root = std::env::temp_dir().join(format!("rdf-projected-runs-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        for predicates in [[3, 3], [u64::MAX - 1, u64::MAX], [3, 5]] {
+            let mut rows: Vec<Key> = (0..BLOCK_ROWS * 2 + 1)
+                .map(|i| {
+                    [
+                        TermId(i + 1),
+                        TermId(predicates[(i % 2) as usize]),
+                        TermId(7),
+                    ]
+                })
+                .collect();
+            let pso = index(&root.join("pso"), &rows, Perm::Pso);
+            let runs = predicate_runs::Runs::read(&pso).unwrap().unwrap();
+            let good = index(&root.join("good"), &rows, Perm::Spo);
+            let mut buffer = Vec::new();
+            runs.compare::<16, 1>(&good, &pso, &mut buffer).unwrap();
+            assert_eq!(buffer.is_empty(), predicates[0] == predicates[1]);
+            for p in [1, 4, 7] {
+                rows[0][1] = TermId(p);
+                let wrong = index(&root.join("wrong"), &rows, Perm::Spo);
+                let err = runs
+                    .compare::<16, 1>(&wrong, &pso, &mut buffer)
+                    .unwrap_err();
+                assert_eq!(err.kind(), ErrorKind::InvalidData);
+            }
+        }
         fs::remove_dir_all(root).unwrap();
     }
 

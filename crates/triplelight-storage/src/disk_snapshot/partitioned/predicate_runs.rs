@@ -67,6 +67,28 @@ impl Runs {
         buffer: &mut Vec<u8>,
     ) -> io::Result<()> {
         const { assert!(P == 1 || P == 2) };
+        let total = self.0.last().map_or(0, |&(_, end)| end);
+        if input.len() != total || reference.len() != total {
+            return Err(disagree());
+        }
+        // With only one predicate the two orders align block for block.
+        // Check both predicate columns and both raw endpoints in place.
+        if let &[(predicate, _)] = self.0.as_slice() {
+            let mut block = Vec::new();
+            let mut next = 0;
+            return input.visit_uncached(0..input.block_count(), |rows| {
+                reference.read_block_into(next, &mut block)?;
+                next += 1;
+                if rows.len() != block.len()
+                    || rows.iter().zip(&block).any(|(row, &[p, a, b])| {
+                        p != predicate || row[P] != predicate || row[0] != a || row[3 - P] != b
+                    })
+                {
+                    return Err(disagree());
+                }
+                Ok(())
+            });
+        }
         let bytes = self.0.len() * BLOCK_ROWS as usize * W;
         if buffer.len() < bytes {
             buffer
@@ -75,12 +97,21 @@ impl Runs {
             buffer.resize(bytes, 0);
         }
         let (pairs, _) = buffer[..bytes].as_chunks_mut::<W>();
-        let mut lookup = HashMap::with_capacity(self.0.len());
+        // The checked PSO directory is strictly increasing. Its endpoint
+        // distance proves contiguity exactly, without an ID-sized table.
+        let first = self.0.first().map_or(0, |&(p, _)| p.0);
+        let dense = self
+            .0
+            .last()
+            .is_some_and(|&(p, _)| p.0 - first == (self.0.len() - 1) as u64);
+        let mut lookup = HashMap::with_capacity(if dense { 0 } else { self.0.len() });
         let mut runs = Vec::with_capacity(self.0.len());
         let mut next = 0;
         let (blocks, _) = pairs.as_chunks_mut::<{ BLOCK_ROWS as usize }>();
         for (&(predicate, end), rows) in self.0.iter().zip(blocks) {
-            lookup.insert(predicate, runs.len());
+            if !dense {
+                lookup.insert(predicate, runs.len());
+            }
             runs.push(Cursor {
                 predicate,
                 next,
@@ -90,15 +121,20 @@ impl Runs {
             });
             next = end;
         }
-        if input.len() != next || reference.len() != next {
-            return Err(disagree());
-        }
         let mut current = 0;
         let mut block = Vec::new();
         input.visit_uncached(0..input.block_count(), |rows| {
             for row in rows {
                 if runs[current].predicate != row[P] {
-                    current = *lookup.get(&row[P]).ok_or_else(disagree)?;
+                    current = if dense {
+                        let slot = row[P].0.wrapping_sub(first);
+                        if slot >= runs.len() as u64 {
+                            return Err(disagree());
+                        }
+                        slot as usize
+                    } else {
+                        *lookup.get(&row[P]).ok_or_else(disagree)?
+                    };
                 }
                 runs[current].compare(
                     reference,
