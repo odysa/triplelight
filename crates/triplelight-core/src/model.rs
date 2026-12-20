@@ -38,6 +38,19 @@ pub mod id_tag {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TermId(pub u64);
 
+impl TermId {
+    /// Whether every ID continues the dense range starting at this ID,
+    /// after exactly `skip` values. Checking the endpoints alone would
+    /// miss a repeated ID followed by a hole in the same batch.
+    pub fn continues(self, skip: usize, ids: &[TermId]) -> bool {
+        if ids.is_empty() { return true; }
+        let Some(next) = self.0.checked_add(skip as u64) else { return false };
+        if next.checked_add((ids.len() - 1) as u64).is_none() { return false; }
+        // An OR reduction lets the compiler check multiple lanes at once.
+        ids.iter().enumerate().fold(0, |diff, (i, s)| diff | (s.0 ^ (next + i as u64))) == 0
+    }
+}
+
 /// The six orderings of (subject, predicate, object).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Perm { Spo, Sop, Pso, Pos, Osp, Ops }

@@ -354,6 +354,7 @@ fn parse_fallback(
 /// `Term::from_str` for escapes, uppercase language tags, and RDF 1.2 triple terms.
 fn parse_entry_fast(
     strval: &str,
+    checked_iri_prefix: usize,
     nt_start: u32,
     nt_end: u32,
     unescaped: &mut Vec<u8>,
@@ -372,7 +373,10 @@ fn parse_entry_fast(
             if bytes.len() < 2 || bytes[bytes.len() - 1] != b'>' {
                 return Err(bad("invalid RDF term"));
             }
-            for &b in &bytes[1..bytes.len() - 1] {
+            // An inline IRI sharing its predecessor's prefix also shares
+            // those structural checks. The prefix may end mid-character,
+            // so UTF-8 is always checked on the complete reconstructed term.
+            for &b in &bytes[checked_iri_prefix.max(1)..bytes.len() - 1] {
                 if b == b'\\' {
                     return parse_fallback(
                         strval,
@@ -542,7 +546,7 @@ fn parse_entry_fast(
 
 /// Decode a complete bounded block into a flat-arena `DecodedBlock`. `lean` as for `encode`.
 ///
-/// `canonical`: run full `Term::from_str` validation and require every term to re-serialize to exactly its stored text.
+/// `canonical`: validate every term and require its stored text to equal its canonical rendering.
 /// The read path (block-cache misses on SHA-256-verified blocks) skips it and uses structural framing; `verify`
 /// (`check_text_order`) runs it on every block.
 pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Result<DecodedBlock> {
@@ -566,6 +570,7 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
     let mut canonical_buf = String::new();
     let mut prev_start = 0usize;
     let mut prev_len = 0usize;
+    let mut inline_iri_end = 0usize;
     let mut previous_id: Option<u64> = None;
     for _ in 0..count {
         let (id, prefix, suffix, header) = if lean {
@@ -614,7 +619,16 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
         let nt_start_u32 = u32::try_from(nt_start).map_err(|_| bad("term block too large"))?;
         let nt_end_u32 = u32::try_from(nt_end).map_err(|_| bad("term block too large"))?;
         let strval = std::str::from_utf8(&nt_arena[nt_start..nt_end]).map_err(|_| bad("invalid term UTF-8"))?;
-        let meta = if canonical {
+        // A raw IRI's canonical rendering is exactly '<', its validated
+        // bytes, then '>'. NamedNodeRef runs the same full IRI grammar as
+        // NamedNode without allocating or reformatting the accepted text.
+        // Escaped spellings and RDF 1.2 triple terms still use the parser.
+        let meta = if canonical
+            && let Some(iri) = strval.strip_prefix('<').and_then(|s| s.strip_suffix('>'))
+            && NamedNodeRef::new(iri).is_ok()
+        {
+            EntryMeta { nt_start: nt_start_u32, nt_end: nt_end_u32, a: 0, b: 0, c: 0, kind: EntryKind::IriInline }
+        } else if canonical {
             let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
             canonical_buf.clear();
             let _ = write!(&mut canonical_buf, "{term}");
@@ -632,6 +646,7 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
         } else {
             parse_entry_fast(
                 strval,
+                prefix.min(inline_iri_end),
                 nt_start_u32,
                 nt_end_u32,
                 &mut unescaped,
@@ -639,6 +654,9 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
                 &mut triples,
             )?
         };
+        // A copied closing '>' must still be checked if the new term
+        // continues past it. Escaped and non-IRI entries give no shortcut.
+        inline_iri_end = if matches!(meta.kind, EntryKind::IriInline) { prev_len - 1 } else { 0 };
         ids.push(id);
         entries.push(meta);
         pos = end;
@@ -720,6 +738,35 @@ mod tests {
         assert!(encode(&[(TermId(5), iri(1)), (TermId(5), iri(2))], true).is_err(), "IDs must ascend in a lean block");
     }
     #[test]
+    fn canonical_iris_match_full_parsing_and_rendering() {
+        let check = |text: &str| {
+            let expected = text.parse::<Term>().ok().filter(|term| term.to_string() == text);
+            let mut block = vec![1, 0];
+            for value in [1 << 60, 0, text.len() as u64] {
+                put_varint(&mut block, value);
+            }
+            block.extend_from_slice(text.as_bytes());
+            let actual = decode_block(&block, true, true).ok();
+            assert_eq!(actual.as_ref().map(|b| b.term_ref(0).into_owned()), expected, "{text:?}");
+            if let Some(b) = actual {
+                assert!(b.unescaped.is_empty(), "{text:?}");
+            }
+        };
+        for value in [
+            "<>", "<relative>", "<urn:>", "<urn:é>", "<urn:a#b#c>", "<urn:a%2F>",
+            "<http://[2001:db8::1]>", "<http://[invalid]>", "<urn:a><urn:b>",
+            r"<urn:\u0041>", r"<urn:\U00000041>", "<urn:%>", " <urn:a>", "<urn:a> ",
+        ] {
+            check(value);
+        }
+        for byte in 0..=127u8 {
+            for separator in ['/', ':', '?', '#', '%', '>', '\\'] {
+                check(&format!("<http://x{separator}{}1>", char::from(byte)));
+            }
+        }
+    }
+
+    #[test]
     fn noncanonical_text_is_refused_only_when_canonical_is_checked() {
         // `"a"^^xsd:string` parses, but serializes as `"a"`: text an older or a buggy writer could have stored.
         let text = br#""a"^^<http://www.w3.org/2001/XMLSchema#string>"#;
@@ -738,6 +785,43 @@ mod tests {
         put_varint(&mut bad, 3);
         bad.extend_from_slice(b"<a ");
         assert!(decode(&bad, true, false).is_err());
+    }
+    #[test]
+    fn shared_iri_prefix_preserves_utf8_escapes_and_framing_checks() {
+        // The common byte prefix ends halfway through a two-byte character.
+        let iri = |s| Term::from(NamedNode::new(s).unwrap());
+        let rows = vec![
+            (TermId(1), iri("urn:é0")),
+            (TermId(2), iri("urn:è1")),
+            (TermId(3), iri("urn:è1")),
+            (TermId(4), iri("urn:é2")),
+        ];
+        for lean in [false, true] {
+            let bytes = encode(&rows, lean).unwrap();
+            assert_eq!(decode(&bytes, lean, false).unwrap(), rows);
+            assert_eq!(decode(&bytes, lean, true).unwrap(), rows);
+        }
+
+        // A noncanonical escape must be parsed again even if the backslash
+        // was copied from the previous term rather than read from the suffix.
+        let pair = |first: &[u8], shared: usize, suffix: &[u8]| {
+            let mut raw = vec![2, 0];
+            for (prefix, bytes) in [(0, first), (shared, suffix)] {
+                put_varint(&mut raw, 1);
+                put_varint(&mut raw, prefix as u64);
+                put_varint(&mut raw, bytes.len() as u64);
+                raw.extend_from_slice(bytes);
+            }
+            decode(&raw, true, false)
+        };
+        let escaped = br"<urn:\u00E9>";
+        let decoded = pair(escaped, escaped.len() - 2, b"8>").unwrap();
+        assert_eq!(decoded, vec![(TermId(1), iri("urn:é")), (TermId(2), iri("urn:è"))]);
+        let first = "<urn:é>".as_bytes();
+        assert!(pair(first, 6, b"x>").is_err(), "invalid UTF-8 across the join");
+        assert!(pair(first, first.len(), b"x>").is_err(), "copied closing delimiter");
+        assert!(pair(first, 5, b" bad>").is_err(), "invalid suffix");
+        assert!(pair(first, 5, br"\z>").is_err(), "invalid escape");
     }
     #[test]
     fn decoded_block_fast_path_matches_canonical_and_rejects_malformed_framing() {

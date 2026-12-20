@@ -28,17 +28,16 @@ mod bgp;
 mod id_hash;
 mod join;
 mod limits;
-use join::join_rows;
 mod views;
 use views::{dataset, Views};
 mod path;
 mod pattern;
-mod range;
+mod sequence;
 mod expr;
 mod support;
 #[cfg(feature = "rdf-12")]
 mod triple_term;
-use pattern::Slot;
+use pattern::{range, Slot};
 pub mod results;
 
 use crate::model::{Perm, TermId};
@@ -122,7 +121,33 @@ impl IdSolutions {
         if let Some(stop) = interrupt { stop.check(); }
         let width = self.width();
         if width == 1 && self.scratch.is_empty() && !ids.contains(&UNBOUND) {
-            return dict.with_terms(ids, &mut |i, term| rows[i] = vec![Some(term.into_owned())]);
+            // Resolve the common IRI variant once per run, including singleton
+            // runs. Leave the per-row copy free of term tag checks.
+            let fill = |batch: &mut [Vec<Option<Term>>], term: triplelight_rdf::TermRef<'_>| {
+                if let triplelight_rdf::TermRef::NamedNode(node) = term {
+                    for row in batch { *row = vec![Some(Term::NamedNode(node.into_owned()))]; }
+                } else {
+                    for row in batch { *row = vec![Some(term.into_owned())]; }
+                }
+            };
+            // Check up to 32 adjacent pairs spread over the batch. Unique
+            // projections skip the full run count. A sampling miss just
+            // leaves the original IDs for the dictionary to read directly.
+            let repeated = ids.windows(2).step_by(1 + ids.len() / 32).any(|p| p[0] == p[1]);
+            let runs = if repeated { 1 + ids.windows(2).filter(|p| p[0] != p[1]).count() } else { ids.len() };
+            if runs > ids.len() / 2 {
+                return dict.with_terms(ids, &mut |i, term| fill(std::slice::from_mut(&mut rows[i]), term));
+            }
+            // Index runs only when that at least halves lookups. Callbacks
+            // may be reordered, so each key needs its original row range.
+            let mut starts = Vec::with_capacity(runs + 1);
+            let mut keys = Vec::with_capacity(runs);
+            starts.push(0);
+            for run in ids.chunk_by(|a, b| a == b) {
+                keys.push(run[0]);
+                starts.push(starts.last().unwrap() + run.len());
+            }
+            return dict.with_terms(&keys, &mut |i, term| fill(&mut rows[starts[i]..starts[i + 1]], term));
         }
 
         // Fill one column at a time. Each row gets exactly one push per column
@@ -288,11 +313,10 @@ fn catching_query_failure<T>(f: impl FnOnce() -> Result<T, QueryError>) -> Resul
     }
 }
 
-fn run<S: Snapshot>(snap: &S, dataset: Option<&dyn DatasetView>, text: &str, opts: &Options<'_>, extensions: udf::QueryExtensions<'_>) -> Result<QueryResult, QueryError> {
+fn parse_query(text: &str, extensions: udf::QueryExtensions<'_>) -> Result<Query, QueryError> {
     let is_aggregate = |iri: &str| extensions.functions.and_then(|f| f.aggregate(iri)).is_some();
     let lookup = extensions.functions.map(|_| &is_aggregate as &dyn Fn(&str) -> bool);
-    let q = phase::parse(|| crate::sparql::parse_query_with_aggregates(text, None, lookup)).map_err(|e| QueryError::new(QueryErrorKind::Syntax, e.to_string()))?;
-    run_query(snap, dataset, &q, opts, extensions)
+    phase::parse(|| crate::sparql::parse_query_with_aggregates(text, None, lookup)).map_err(|e| QueryError::new(QueryErrorKind::Syntax, e.to_string()))
 }
 
 /// Evaluates `text` against an RDF dataset (task #36): `snap` is the dataset's stored default graph and dictionary,
@@ -328,10 +352,19 @@ pub fn query_with_extensions<S: Snapshot>(
     opts: &Options<'_>,
     extensions: udf::QueryExtensions<'_>,
 ) -> Result<QueryResult, QueryError> {
-    catching_query_failure(|| run(snap, dataset, text, opts, extensions))
+    catching_query_failure(|| run_query(snap, dataset, &parse_query(text, extensions)?, opts, extensions))
 }
 
 fn run_query<S: Snapshot>(snap: &S, dataset: Option<&dyn DatasetView>, q: &Query, opts: &Options<'_>, extensions: udf::QueryExtensions<'_>) -> Result<QueryResult, QueryError> {
+    run_with_select(snap, dataset, q, opts, extensions, run_select)
+}
+
+/// A result consumer may specialize SELECT delivery after the same checks,
+/// graph resolution and variable registration as the ordinary evaluator.
+fn run_with_select<S: Snapshot, T: From<QueryResult>>(
+    snap: &S, dataset: Option<&dyn DatasetView>, q: &Query, opts: &Options<'_>, extensions: udf::QueryExtensions<'_>,
+    select: impl FnOnce(&mut Ctx<'_, S>, &S, &GraphPattern, &Options<'_>) -> Result<T, QueryError>,
+) -> Result<T, QueryError> {
     // Reject what we do not evaluate instead of answering it wrongly (ignored GRAPH, a function that errors per row).
     if let Some(reason) = support::unsupported(q, dataset.is_some(), extensions.functions) { return Err(QueryError::new(QueryErrorKind::Unsupported, reason)) }
     // Direct executor callers may request the linked RDFS provider without an embedded registry.
@@ -362,11 +395,14 @@ fn run_query<S: Snapshot>(snap: &S, dataset: Option<&dyn DatasetView>, q: &Query
     let views = Views::new(provider, snap as &dyn Snapshot, default, dataset, &named).unwrap_or_else(|e| storage_failure(e));
     let mut ctx = Ctx::for_query(snap, dataset, &views, named, q, opts, extensions, path::CsrLimits::default());
     match q {
-        Query::Select { pattern, .. } => run_select(&mut ctx, snap, pattern, opts),
+        Query::Select { pattern, .. } => {
+            ctx.register_all(pattern);
+            return select(&mut ctx, snap, pattern, opts);
+        }
         Query::Ask { pattern, .. } => run_ask(&mut ctx, pattern),
         Query::Construct { template, pattern, .. } => run_construct(&mut ctx, template, pattern),
         Query::Describe { pattern, .. } => run_describe(&mut ctx, pattern),
-    }
+    }.map(T::from)
 }
 
 fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPattern, opts: &Options<'_>) -> Result<QueryResult, QueryError> {
@@ -379,7 +415,6 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         }
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
-    ctx.register_all(pattern);
     let sol = match ctx.try_flat_select(pattern, &vars) {
         Some(sol) => sol,
         None => {
@@ -542,9 +577,9 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// the only ones range pushdown may reorder (`range::reorderable_bgps`).
     range_reorderable: HashSet<usize>,
     projected_bgp: Option<bgp::ProjectedBgp>,
-    /// LIMIT (+OFFSET) of a Slice directly above the next ORDER BY (through at most a Project): lets ORDER BY keep
-    /// only the first `k` rows (stable top-k) instead of sorting everything. Taken by that ORDER BY.
-    order_limit: std::cell::Cell<Option<usize>>,
+    /// A bound on the next ORDER BY, consumed before evaluating its input. An intervening
+    /// DISTINCT can require projection and stable duplicate elimination before the cutoff.
+    order_limit: std::cell::Cell<Option<sequence::Limit>>,
     /// The query's BASE IRI, used by IRI()/URI() to resolve relative strings.
     pub(crate) base: Option<String>,
     /// NOW(): one xsd:dateTime per query execution.
@@ -750,6 +785,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 if let Some(rows) = self.try_shared_count_join(left, right, &input) {
                     return rows;
                 }
+                if let Some(rows) = self.try_path_semijoin(left, right, &input, None) {
+                    return rows;
+                }
                 let l = self.eval(left, input);
                 // Passing the left solutions into the right group (sideways) is only equivalent to SPARQL's
                 // bottom-up join when no FILTER/BIND in the right group reads a variable that group does not bind
@@ -817,20 +855,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Path { subject, path, object } => self.eval_path(subject, path, object, input),
             GraphPattern::Service { .. } => panic!("SERVICE is not supported"),
         }
-    }
-
-    fn eval_left_join(&self, left: &GraphPattern, right: &GraphPattern, expression: &Option<Expression>, input: Vec<Row>) -> Vec<Row> {
-        let l = self.eval(left, input);
-        let mut out = Vec::new();
-        // As for Join: the OPTIONAL group sees the left solution only if it is scope-safe. The LeftJoin's own
-        // expression is evaluated on the merged solution either way.
-        let standalone = (!scope_safe(right)).then(|| self.eval(right, vec![self.empty_row()]));
-        for row in l {
-            let merged = match &standalone { Some(r) => phase::join(|| join_rows(vec![row.clone()], r.clone())), None => self.eval(right, vec![row.clone()]) };
-            let ext: Vec<Row> = phase::filter(|| merged.into_iter().filter(|r| expression.as_ref().is_none_or(|e| self.ebv(e, r))).collect());
-            if ext.is_empty() { out.push(row) } else { out.extend(ext) }
-        }
-        out
     }
 
     fn eval_filter(&self, expr: &Expression, inner: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
@@ -955,111 +979,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             }
         }
         out
-    }
-
-    fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
-        let limit = self.order_limit.take();
-        let alias = self.order_alias(inner, expression, &input);
-        if let (Some(top), Some(bound)) = (limit, alias)
-            && self.budget.is_none()
-            && let Some(result) = self.try_ranked_groups(inner, expression, bound, top, &input)
-        {
-            return result;
-        }
-        let rows = self.eval(inner, input);
-        phase::sort(|| self.sort_rows(expression, limit, rows, alias))
-    }
-
-    /// A fresh alias computed immediately below ORDER BY can supply the same pure expression.
-    fn order_alias<'p>(
-        &self,
-        inner: &'p GraphPattern,
-        keys: &[OrderExpression],
-        input: &[Row],
-    ) -> Option<(&'p Expression, usize)> {
-        let GraphPattern::Extend { inner, variable, expression } = inner else { return None };
-        if !keys.iter().any(|key| match key {
-            OrderExpression::Asc(e) | OrderExpression::Desc(e) => e == expression,
-        }) || impure(expression) {
-            return None;
-        }
-        let col = self.var(variable);
-        if input.iter().any(|row| row[col] != UNBOUND) {
-            return None;
-        }
-        let mut names = Vec::new();
-        walk_vars(inner, &mut names);
-        walk_expr(expression, &mut names);
-        // If the expression errors, Extend leaves this fresh column unbound. The operand columns
-        // are unchanged, so ordering by the alias reproduces both values and expression errors.
-        (!names.iter().any(|name| name == variable.as_str())).then_some((expression, col))
-    }
-
-    /// The first `need` solutions of `p` in index order, when `p` is a one-pattern BGP (optionally under a
-    /// projection) evaluated from a single all-unbound row; `None` for any other shape (the caller evaluates fully).
-    fn first_matches(&self, p: &GraphPattern, input: &[Row], need: usize) -> Option<Vec<Row>> {
-        if input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND) { return None }
-        let (patterns, keep) = match p {
-            GraphPattern::Bgp { patterns } => (patterns, None),
-            GraphPattern::Project { inner, variables } => match inner.as_ref() {
-                GraphPattern::Bgp { patterns } => (patterns, Some(variables.iter().map(|v| self.var(v)).collect::<HashSet<usize>>())),
-                _ => return None,
-            },
-            _ => return None,
-        };
-        let [t] = patterns.as_slice() else { return None };
-        #[cfg(feature = "rdf-12")]
-        if triple_term::has_triple_term(t) { return None }
-        let slots = self.slots(t);
-        let mut out = Vec::new();
-        // EXPLAIN names this path: one pattern scanned in index order until `need` solutions.
-        let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
-        if need == 0 || slots.iter().any(|s| matches!(s, Slot::Const(None))) {
-            if let Some(tr) = tr { tr.finish("empty", 0) }
-            return Some(out);
-        }
-        let fixed = slots.map(|s| if let Slot::Const(c) = s { c } else { None });
-        let (perm, prefix, n) = bgp::choose_perm(&fixed);
-        let order = perm.order();
-        on_data!(self, |g| for batch in g.scan(perm, &prefix[..n]) {
-            self.check();
-            let b = batch.unwrap_or_else(|e| storage_failure(e));
-            for ((&c0, &c1), &c2) in b.cols[0].iter().zip(&b.cols[1]).zip(&b.cols[2]) {
-                let key = [c0, c1, c2];
-                let mut row = self.empty_row();
-                // A repeated variable (`?x :p ?x`) must take the same value in every position it occupies.
-                let consistent = (0..3).all(|k| match slots[order[k]] {
-                    Slot::Const(_) => true,
-                    Slot::Var(v) => { let x = key[k]; if row[v] == UNBOUND { row[v] = x; true } else { row[v] == x } }
-                });
-                if !consistent { continue }
-                if let Some(keep) = &keep { for (j, x) in row.iter_mut().enumerate() { if !keep.contains(&j) { *x = UNBOUND } } }
-                out.push(row);
-                if out.len() == need { break }
-            }
-            if out.len() == need { break }
-        });
-        if let Some(tr) = tr { tr.finish("first-k", out.len()) }
-        Some(out)
-    }
-
-    fn eval_slice(&self, inner: &GraphPattern, start: &usize, length: &Option<usize>, input: Vec<Row>) -> Vec<Row> {
-        if let Some(l) = length {
-            let direct = match inner {
-                GraphPattern::OrderBy { .. } => true,
-                GraphPattern::Project { inner, .. } => matches!(inner.as_ref(), GraphPattern::OrderBy { .. }),
-                _ => false,
-            };
-            if direct { self.order_limit.set(Some(start.saturating_add(*l))) }
-            // An unordered slice may return any `start + l` solutions: a one-pattern BGP stops its scan there
-            // instead of materializing every match (ASK and `LIMIT k` over one pattern, #153).
-            else if let Some(rows) = self.first_matches(inner, &input, start.saturating_add(*l)) {
-                return rows.into_iter().skip(*start).collect();
-            }
-        }
-        let rows = self.eval(inner, input);
-        self.order_limit.set(None);
-        rows.into_iter().skip(*start).take(length.unwrap_or(usize::MAX)).collect()
     }
 
     /// `GRAPH <g> P` / `GRAPH ?g P` over the active dataset: P is evaluated with each named graph as the active graph;
@@ -1929,4 +1848,49 @@ fn rename_var(t: &TriplePattern, from: &Variable, to: &Variable) -> TriplePatter
     };
     let pp = match &t.predicate { NamedNodePattern::Variable(v) if v == from => NamedNodePattern::Variable(to.clone()), p => p.clone() };
     TriplePattern { subject: tp(&t.subject), predicate: pp, object: tp(&t.object) }
+}
+
+#[test]
+fn owned_projection_scatters_reversed_runs_across_batch_boundaries() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use triplelight_rdf::{Literal, NamedNode, TermRef};
+
+    struct Reversed {
+        terms: [Term; 2],
+        decoded: AtomicUsize,
+    }
+    impl Dictionary for Reversed {
+        fn lookup(&self, _: &Term) -> Result<Option<TermId>, StorageError> { unreachable!() }
+        fn resolve(&self, _: TermId) -> Result<Term, StorageError> { unreachable!() }
+        fn with_term(&self, _: TermId, _: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { unreachable!() }
+        fn with_terms(&self, ids: &[TermId], emit: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> {
+            self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
+            for (i, &id) in ids.iter().enumerate().rev() {
+                emit(i, self.terms[id.0 as usize - 1].as_ref());
+            }
+            Ok(())
+        }
+    }
+    let dict = Reversed {
+        terms: [NamedNode::new_unchecked("urn:example").into(), Literal::new_simple_literal("x").into()],
+        decoded: AtomicUsize::new(0),
+    };
+    let mut ids = vec![TermId(1); 8200];
+    ids[2..4099].fill(TermId(2));
+    ids[8193..].fill(TermId(2));
+    let sol = IdSolutions {
+        vars: vec![Variable::new_unchecked("x")],
+        ids: ids.clone(),
+        rows: ids.len(),
+        scratch: HashMap::new(),
+    };
+    let QueryResult::Solutions { rows, .. } = sol.decode(&dict) else { unreachable!() };
+    assert_eq!(rows.len(), ids.len());
+    for (row, id) in rows.iter().zip(ids) {
+        assert_eq!(row.len(), 1);
+        assert_eq!(row[0].as_ref(), Some(&dict.terms[id.0 as usize - 1]));
+    }
+    // Each of the three 4096-row batches, including the short last one,
+    // contains two independent runs. A crossing run is read by both workers.
+    assert_eq!(dict.decoded.load(Ordering::Relaxed), 6);
 }

@@ -1,6 +1,8 @@
-//! Compiled triple patterns: the vocabulary shared by the BGP executor (`bgp.rs`), range-filter pushdown (`range.rs`)
-//! and the planners that choose between them. A pattern is `[Slot; 3]` (subject, predicate, object), each slot either
-//! a dictionary constant or a row column.
+//! Compiled triple patterns and the ID ranges inferred from their filters.
+//! Each subject, predicate or object slot holds a dictionary constant or a
+//! row column shared by planning and BGP execution.
+pub(super) mod range;
+
 use crate::model::TermId;
 use std::collections::{HashMap, HashSet};
 

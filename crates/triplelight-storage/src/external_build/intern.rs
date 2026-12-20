@@ -108,7 +108,11 @@ impl Shard {
         let hint = b.push_assignment(text, self.prefix | local, 0)?;
         self.sorted_bytes += (text.len() + 10) as u64;
         if let Some(entry) = self.hints.get_mut(slot) {
-            *entry = if hint <= POSITION { tag | hint } else { 0 };
+            *entry = if (1..=POSITION).contains(&hint) {
+                tag | hint
+            } else {
+                0
+            };
         }
         Ok(0)
     }
