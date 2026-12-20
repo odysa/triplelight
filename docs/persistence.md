@@ -164,12 +164,29 @@ that range. Only one pass may pin a given index at a time. Wide ID ranges,
 overlapping passes and insufficient space retain the ordinary membership
 probe. Validation still rereads the on-disk bytes.
 
+For an SPO index larger than its cache share, run
+`triplelight verify <base> --scratch=<temporary-directory>` or call
+`DiskSnapshot::verify_with_scratch`. Use an existing directory outside the
+base on a disk with space for 12 bytes per triple, or 24 for wide IDs. The
+compact encoding covers base tags 1 through 4 with ordinals below 2^29.
+The command creates one private temporary file, immediately unlinks it and
+releases its space on close. It never removes the directory.
+
+This option checks every triple block without filling the query cache.
+It partitions one permutation at a time by SPO key ranges, sorts each
+partition in memory and compares every row with the corresponding SPO
+blocks. Each partition holds up to 4,194,304 triples (48 MiB compact or
+96 MiB wide). The write buffers are released before sorting. Dictionary,
+named graph, RDF 1.2 and reference checks still apply. Plain `verify` needs
+no scratch directory.
+
 ## Block cache
 
 The decoded block cache targets one quarter of physical memory (macOS
 `hw.memsize`, Linux `MemTotal`) or 256 MiB if unknown. Commands that support
-`--cache-mb=N` can override it. The standalone `verify` command uses the
-default. Each open base has its own target. The dictionary receives three
+`--cache-mb=N` can override it. Both verification modes accept this option
+after the base directory. It sets the cache target and leaves the external
+sort buffers unchanged. Each open base has its own target. The dictionary receives three
 shares, each retained triple or quad order receives one, and RDFSNAP7 adds
 one share for the parts table. Without that table a four-order base has seven
 shares (eleven with four quad orders) and a six-order base has nine (fifteen

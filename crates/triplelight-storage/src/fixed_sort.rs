@@ -91,6 +91,11 @@ fn radix_sort<const W: usize>(slice: &mut [[u8; W]], mut depth: usize) {
     }
 }
 
+/// Sort one in-memory run, sharing the fixed-width external sort's byte order.
+pub(super) fn sort_run<const W: usize>(records: &mut [[u8; W]]) {
+    radix_sort_parallel(records, 0);
+}
+
 /// Parallel adaptive MSB radix sort: partitions the first non-uniform byte in place and sorts buckets in parallel
 /// with rayon whenever the slice has at least `PARALLEL_RADIX_MIN` records.
 fn radix_sort_parallel<const W: usize>(slice: &mut [[u8; W]], mut depth: usize) {
@@ -232,7 +237,7 @@ impl<const W: usize> FixedSort<W> {
     }
     fn sort_pending(&mut self) {
         if self.parallel {
-            radix_sort_parallel(&mut self.pending, 0);
+            sort_run(&mut self.pending);
         } else {
             radix_sort(&mut self.pending, 0);
         }
