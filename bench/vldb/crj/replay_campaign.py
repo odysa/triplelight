@@ -15,8 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-import products
-import returns
+from workloads import products, returns, supports
 
 
 def unpack(root, destination):
@@ -36,7 +35,9 @@ def unpack(root, destination):
 
 
 def fixture(folder, spec):
-    if spec["split"] == "returns":
+    if spec["split"] == "supports":
+        supports.generate(folder, spec["sizes"])
+    elif spec["split"] == "returns":
         returns.generate(folder, spec["sizes"])
     elif "families" in spec:
         products.generate(folder, spec["sizes"], spec["families"])
@@ -58,6 +59,10 @@ def check_fixture(run, rows, reference, digest):
             "wrong request or case order")
     for samples in rows.values():
         for sample in samples:
+            for result in sample.get("factor_stats", []):
+                case = cases[sample["id"]]
+                require(result["count"] == case["expected_count"], "wrong factor count")
+                require(0 <= result["bulk"] <= result["count"], "invalid bulk contribution")
             if sample["status"] == "ok":
                 require(sample["typed"] == cases[sample["id"]]["typed"], "independent oracle mismatch")
 
@@ -81,10 +86,13 @@ def check_logs(root, rows):
     seen = defaultdict(list)
     for samples in rows.values():
         for r in samples:
-            seen[r["worker"]].extend(r["batches"])
-    for i, records in seen.items():
-        with (root / f"events-{i}.jsonl").open("rb") as stream:
-            require(records == [json.loads(line) for line in stream], "event attribution drift")
+            seen["events", r["worker"]].extend(r["batches"])
+            for name in ("factor", "support", "closed"):
+                if name + "_stats" in r:
+                    seen[name, r["worker"]].extend(r[name + "_stats"])
+    for (name, i), records in seen.items():
+        with (root / f"{name}-{i}.jsonl").open("rb") as stream:
+            require(records == [json.loads(line) for line in stream], f"{name} attribution drift")
 
 
 def check_controls(common, name, phase, run):
