@@ -433,7 +433,7 @@ mod tests {
 
     use crate::bgp::sorted_probe_tests::Triples;
     use crate::model::Perm;
-    use super::protocol::{Assistance, Contacts, Tariff};
+    use super::protocol::{Assistance, Contacts, Cycle, Tariff};
     use crate::storage::{Dictionary, StorageError};
     use triplelight_rdf::{Term, TermRef};
     use super::*;
@@ -472,6 +472,12 @@ mod tests {
                         Mode::Bid { wide, tariff: Tariff::Events }, Mode::Bid { wide, tariff: Tariff::Items },
                         Mode::Bid { wide, tariff: Tariff::Equal }, Mode::Bid { wide, tariff: Tariff::Four },
                         Mode::Bid { wide, tariff: Tariff::Sixteen },
+                        Mode::Cycle { wide, rule: Cycle::Transfer },
+                        Mode::Cycle { wide, rule: Cycle::Descent },
+                        Mode::Cycle { wide, rule: Cycle::Both },
+                        Mode::Cycle { wide, rule: Cycle::Priced },
+                        Mode::Cycle { wide, rule: Cycle::Anchor },
+                        Mode::Cycle { wide, rule: Cycle::Reserve },
                     ]) {
                         let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
@@ -492,7 +498,11 @@ mod tests {
                         assert_eq!(rows, filtered, "{bits} {mode:?} {inverse} {zero}");
                         let (events, rounds, _, _) = batch.meter.work();
                         let (_, _, roles) = batch.meter.components();
-                        if let Mode::Bid { tariff, .. } = mode {
+                        if matches!(mode, Mode::Cycle { rule: Cycle::Reserve, .. }) {
+                            let (anchors, streak) = batch.meter.representative_rounds();
+                            assert!(streak <= 3 && events <= (rounds - anchors) * roles);
+                        }
+                        if let Some(tariff) = mode.tariff() {
                             let (alpha, beta) = tariff.prices();
                             let (dual, credit, discount, _, _) = batch.meter.bids();
                             let (items, _) = batch.meter.purchases();
@@ -737,6 +747,71 @@ mod tests {
                 assert!(!attempt.replay(&mut rows, (0,1), 0));
                 assert_eq!(rows, input);
                 assert_eq!(budget.used(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_fixed_representative_misses_a_cheap_exit_at_the_other_member() {
+        for m in [4, 64, 1024] {
+            let (s,q,t) = (m+1,m+2,m+3);
+            let mut edges = vec![[s,8,q],[q,8,s],[q,8,t]];
+            edges.extend((1..=m).flat_map(|i| [[i,8,t],[s,8,t+i]]));
+            let graph = Triples::new(&edges);
+            for rule in [Cycle::Both, Cycle::Reserve, Cycle::Anchor] {
+                let cfg = options(Mode::Cycle { wide: false, rule });
+                let input = vec![vec![TermId(s),TermId(t)],vec![TermId(q),TermId(t)]];
+                let mut rows = input.clone();
+                let mut batch = Crj::new(&graph, link(false,false), &cfg, None, 0, None).unwrap();
+                assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+                assert_eq!(rows, input);
+                let (events, rounds, _, _) = batch.meter.work();
+                let (anchors, streak) = batch.meter.representative_rounds();
+                if rule == Cycle::Anchor {
+                    assert_eq!((events, anchors), (2*(m+1),m-1));
+                } else {
+                    assert_eq!((events, rounds, anchors, streak), (7,3,0,0));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn conditional_cuts_need_a_closed_witness_from_every_member() {
+        for direct in [false, true] {
+            let mut edges = vec![[1,8,2],[2,8,1]];
+            if direct { edges.push([2,8,39]) }
+            edges.extend((5..=38).map(|v| [v,8,39]));
+            let graph = Triples::new(&edges);
+            for rule in [Cycle::Transfer, Cycle::Descent, Cycle::Both, Cycle::Priced, Cycle::Anchor, Cycle::Reserve] {
+                for wide in [false, true] {
+                    for inverse in [false, true] {
+                        let cfg = options(Mode::Cycle { wide, rule });
+                        let input: Vec<_> = [1,2,2,1].map(|s| {
+                            let (l, r) = if inverse { (39, s) } else { (s,39) };
+                            vec![TermId(l), TermId(r)]
+                        }).into();
+                        let mut rows = input.clone();
+                        let mut batch = Crj::new(&graph, link(inverse, false), &cfg, None, 0, None).unwrap();
+                        assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+                        if direct { assert_eq!(rows, input) } else { assert!(rows.is_empty()) }
+                        let (unions, [no, yes], groups, closed) = batch.meter.cycles();
+                        if direct {
+                            assert_eq!((no,groups,closed), (0,0,0));
+                        } else if rule == Cycle::Descent {
+                            assert_eq!((unions,no,yes,groups,closed), (0,0,0,1,2));
+                        } else {
+                            assert_eq!((unions,no,yes), (1,1,0));
+                            if rule == Cycle::Both { assert_eq!((groups,closed), (1,1)) }
+                        }
+                        let budget = MemoryBudget::new(batch.space.peak() - 1);
+                        let refused = Crj::new(&graph, link(inverse, false), &cfg, Some(&budget), 0, None).unwrap();
+                        let mut rows = input.clone();
+                        assert!(!refused.replay(&mut rows, (0,1), 0));
+                        assert_eq!(rows, input);
+                        assert_eq!(budget.used(), 0);
+                    }
+                }
             }
         }
     }

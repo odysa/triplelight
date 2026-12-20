@@ -10,23 +10,47 @@ pub(super) const MAX_CONTACTS: usize = WIDTH * (WIDTH + 2);
 /// A streaming pivot may rule a pair out using the opened-root
 /// directory. An offline demand table must look up even unopened roles.
 pub(super) trait Facts {
-    fn probe(&mut self, pair: Pair, opened: bool, meter: &mut Meter) -> Option<bool>;
+    fn probe(&mut self, pair: Pair, opened: bool, meter: &mut Meter) -> Fact;
     fn linked(&self) -> bool { false }
     fn singleton(&self, _meter: &mut Meter) {}
 }
 
 impl Facts for Earlier<'_> {
-    fn probe(&mut self, (s, t): Pair, opened: bool, meter: &mut Meter) -> Option<bool> {
-        if !opened { return None }
+    fn probe(&mut self, (s, t): Pair, opened: bool, meter: &mut Meter) -> Fact {
+        if !opened { return Fact::Absent }
         let answer = self.lookup(s, t, false);
         meter.citation(answer);
-        answer
+        answer.map_or(Fact::Absent, Fact::Known)
+    }
+}
+
+pub(super) enum Fact {
+    Known(bool),
+    Pending,
+    Absent,
+}
+
+/// Pending arcs can only justify a collective exclusion, never a
+/// standalone verdict. Missing rows cannot participate in either.
+#[derive(Clone, Copy, PartialEq)]
+enum Cover { Final, Conditional, Missing }
+
+impl Cover {
+    fn positive(&mut self, fact: Fact) -> bool {
+        match fact {
+            Fact::Known(true) => return true,
+            Fact::Known(false) => {}
+            Fact::Absent => *self = Self::Missing,
+            Fact::Pending if *self == Self::Final => *self = Self::Conditional,
+            Fact::Pending => {}
+        }
+        false
     }
 }
 
 pub(super) enum Outcome {
     Proven(Proof),
-    Pending,
+    Pending { covered: bool },
     Restart,
 }
 
@@ -53,7 +77,7 @@ struct Window {
     len: usize,
     truncated: bool,
     closed: bool,
-    excluded: bool,
+    excluded: Cover,
 }
 
 impl Side<'_> {
@@ -98,7 +122,7 @@ impl Window {
     fn empty(seed: TermId, closed: bool) -> Self {
         Self {
             seed, neighbors: [(UNBOUND, false); WIDTH],
-            len: 0, truncated: false, closed, excluded: true,
+            len: 0, truncated: false, closed, excluded: Cover::Final,
         }
     }
 
@@ -128,25 +152,23 @@ impl Window {
             let answer = if node != goal {
                 let pair = if reverse { (goal, node) } else { (node, goal) };
                 facts.probe(pair, opened, meter)
-            } else { None };
-            if answer == Some(true) { return true }
-            self.excluded &= answer == Some(false);
+            } else { Fact::Absent };
+            if self.excluded.positive(answer) { return true }
         }
         false
     }
 
     fn bridge(&self, right: &Self, (old_l, old_r): (usize, usize), facts: &mut impl Facts,
-        meter: &mut Meter, covered: &mut bool) -> bool {
+        meter: &mut Meter, covered: &mut Cover) -> bool {
         for (i, &(u, forward)) in self.neighbors[..self.len].iter().enumerate() {
             let start = if i < old_l { old_r } else { 0 };
             for &(v, reverse) in &right.neighbors[start..right.len] {
                 if u == v {
-                    *covered = false;
+                    *covered = Cover::Missing;
                     continue
                 }
                 let answer = facts.probe((u, v), forward && reverse, meter);
-                if answer == Some(true) { return true }
-                *covered &= answer == Some(false);
+                if covered.positive(answer) { return true }
             }
         }
         false
@@ -157,10 +179,20 @@ struct Cut {
     contacts: Contacts,
     left: Window,
     right: Window,
-    crossed: bool,
+    crossed: Cover,
 }
 
 impl Cut {
+    /// All remaining shorter demands for this cut are present in
+    /// the live graph. The caller must still check closure of the
+    /// entire component, including every pending dependency.
+    fn conditional(&self) -> bool {
+        let (l, r) = (&self.left, &self.right);
+        (self.contacts != Contacts::Cross && ((l.complete() && l.excluded == Cover::Conditional)
+            || (r.complete() && r.excluded == Cover::Conditional)))
+            || (self.contacts != Contacts::Axis && l.complete() && r.complete() && self.crossed == Cover::Conditional)
+    }
+
     /// A one-edge path has already triggered a direct hit. A two-edge
     /// path would be a meeting, even when that middle vertex has no
     /// nonempty cycle. All remaining paths need a nonempty middle.
@@ -177,8 +209,8 @@ impl Cut {
             meter.rectangle(true);
             return Some(Proof::Relay)
         }
-        if axes && ((l.complete() && l.excluded) || (r.complete() && r.excluded)) { return Some(Proof::Seal) }
-        if cross && l.complete() && r.complete() && self.crossed {
+        if axes && ((l.complete() && l.excluded == Cover::Final) || (r.complete() && r.excluded == Cover::Final)) { return Some(Proof::Seal) }
+        if cross && l.complete() && r.complete() && self.crossed == Cover::Final {
             meter.rectangle(false);
             return Some(Proof::Seal)
         }
@@ -192,7 +224,7 @@ impl Searches<'_> {
             contacts,
             left: self.forward.window(f, width, space),
             right: self.reverse.window(r, width, space),
-            crossed: true,
+            crossed: Cover::Final,
         }
     }
 
@@ -204,7 +236,7 @@ impl Searches<'_> {
         let Plan { pair, predicate, roots: (f, r), width, contacts } = plan;
         let mut cut = self.cut((f, r), width, contacts, space);
         if let Some(proof) = cut.proof((0, 0), facts, meter) { return Some(Outcome::Proven(proof)) }
-        if !run || facts.linked() { return Some(Outcome::Pending) }
+        if !run || facts.linked() { return Some(Outcome::Pending { covered: cut.conditional() }) }
         loop {
             meter.round(space);
             facts.singleton(meter);

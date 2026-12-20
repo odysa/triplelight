@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 import rectangle
-from posting_cases import assistance, dependencies, posting_cases, residuals, spokes, tradeoff
+from posting_cases import assistance, cycles, dependencies, posting_cases, residuals, spokes, tradeoff
 from families import ABSENT, EDGE, SIZES, Graph, families, node
 
 sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
@@ -75,7 +75,9 @@ def generate(folder, split, sizes):
         tests = []
     else:
         controls, extra = [], []
-        if split == "dependencies":
+        if split == "cycles":
+            tests = [case for n in sizes for case in cycles(g, n)]
+        elif split == "dependencies":
             tests = [case for n in sizes for case in dependencies(g, n)]
         elif split == "spokes":
             tests = [case for n in sizes for case in spokes(g, n)]
