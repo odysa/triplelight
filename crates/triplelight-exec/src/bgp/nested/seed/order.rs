@@ -15,7 +15,7 @@ enum Policy {
     Pair,
 }
 
-pub(in crate::bgp) enum Start {
+pub(in crate::bgp::nested) enum Start {
     Empty,
     Declined,
     Joined {
@@ -40,7 +40,7 @@ fn binary([s, p, o]: [Slot; 3]) -> Option<(usize, TermId, usize)> {
 }
 
 impl<S: Snapshot + ?Sized> Bgp<'_, S> {
-    pub(in crate::bgp) fn bounded_start(
+    pub(in crate::bgp::nested) fn bounded_start(
         &self,
         mode: Mode,
         pats: &[[Slot; 3]],

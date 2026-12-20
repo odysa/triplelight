@@ -5,7 +5,7 @@
 mod order;
 pub(super) use order::Start;
 
-use super::{
+use crate::bgp::{
     Bgp, Consumer, HashSet, Selection, Slot, Snapshot, TermId, Trace, UNBOUND, UnaryKey,
     member_key, storage_failure, unary_key,
 };

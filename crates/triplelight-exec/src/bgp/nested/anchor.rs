@@ -1,7 +1,7 @@
 //! A three-pattern suffix can test a small endpoint constraint before
 //! expanding its middle edge. The probe order stays the same as the
 //! greedy plan. Keep every matching pair, including hidden path variables.
-use super::{
+use crate::bgp::{
     Bgp, CHECK_ROWS, DISCONNECTED_COST, PROBE_ROWS, Perm, Slot, Snapshot, TermId, UNBOUND,
     member_key, storage_failure,
 };
