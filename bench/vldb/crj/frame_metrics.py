@@ -13,7 +13,23 @@ LANES = ("lane_reads", "lane_seeks", "lane_advances", "lane_members")
 COMBINED = ("meeting", "packed", "carry")
 
 
-def check_work(batch, policy, *, ordered):
+def check_frontier(d, selected):
+    fields = ("frontier_sorted", "frontier_hashed", "frontier_slots", "bracket_hits", "bracket_misses")
+    if "frontier" not in d:
+        require(selected == "hash" and not any(k in d for k in fields), "missing frontier diagnostic")
+        return
+    require(selected == d["frontier"] and selected in ("hash", "ordered", "bracket", "both"),
+            "wrong frontier")
+    require(all(type(d.get(k)) is int and d[k] >= 0 for k in fields), "invalid frontier counters")
+    require(d["frontier_sorted"] + d["frontier_hashed"] <= d["edges"]
+            and 4 * d["frontier_hashed"] <= 3 * d["frontier_slots"], "invalid frontier occupancy")
+    if selected not in ("ordered", "both"):
+        require(d["frontier_sorted"] == 0, "unrequested ordered run")
+    if selected not in ("bracket", "both"):
+        require(d["bracket_hits"] + d["bracket_misses"] == 0, "unexpected bracketing")
+
+
+def check_work(batch, policy, *, ordered, frontier="hash"):
     """The supplied workers use eager paired rounds and IDs below u64::MAX."""
     d = batch
     require(policy in (*FRAME_POLICIES, "off"), "unknown physical access")
@@ -34,11 +50,13 @@ def check_work(batch, policy, *, ordered):
                 "missing traversal identity")
     else:
         require("demand_sha256" not in d, "unexpected traversal identity")
+    check_frontier(d, frontier)
     if policy == "off":
         return
     require(d["frame_ends"] <= d["frame_advances"] <= d["frame_resumes"] <= d["edges"]
             and d["frame_ends"] <= d["events"] - d["edges"], "continuation accounting")
-    require(d["root_bounds"] + d["root_members"] <= d["root_questions"] <= d["edges"],
+    require(d["root_bounds"] + d["root_members"] + d.get("bracket_hits", 0)
+            + d.get("bracket_misses", 0) <= d["root_questions"] <= d["edges"],
             "root membership accounting")
     require(d["direct_rounds"] == (d["rounds"] if policy in ("direct", *COMBINED) else 0),
             "direct hit ablation")
@@ -59,7 +77,19 @@ def compare(control, candidate, policy):
     if "demand_sha256" in control and "demand_sha256" in candidate:
         require(control["demand_sha256"] == candidate["demand_sha256"], "changed order or proof")
     extra = candidate["peak_bytes"] - control["peak_bytes"]
-    require(0 <= extra <= (8192 if policy in ("packed", "carry") else 0), "unexpected charge")
+    if "frontier" in control and policy != "off":
+        require(control["frontier_sorted"] + control["frontier_hashed"]
+                == candidate["frontier_sorted"] + candidate["frontier_hashed"], "changed discovery count")
+        require(candidate["frontier_slots"] <= control["frontier_slots"], "additional hash slots")
+    lane = 8192 if policy in ("packed", "carry") else 0
+    if candidate.get("frontier") in ("ordered", "both"):
+        # Each side grows by doubling and never recycles in paired meeting.
+        # At a rehash, at most the final slots plus an old half-size
+        # buffer can coexist. Only the hash directory and lanes differ.
+        slots = control["frontier_slots"]
+        require(-6 * slots <= extra <= lane + 2 * slots, "unexplained directory charge")
+    else:
+        require(0 <= extra <= lane, "unexpected charge")
 
 
 def check_fixture(run, rows):
@@ -77,13 +107,14 @@ def check_fixture(run, rows):
                 continue
             if arm in ("main", "disabled"):
                 continue
-            policy = arm.removeprefix("frame-") if arm.startswith("frame-") else "off"
+            config = arm.removeprefix("frame-") if arm.startswith("frame-") else "off"
+            policy, _, frontier = config.partition("+")
             require(len(batches) == 1, "expected exactly one traversal")
             batch = batches[0]
             if batch["fallback"]:
                 summary["fallback"] += 1
                 continue
-            check_work(batch, policy, ordered=policy != "off")
+            check_work(batch, policy, ordered=policy != "off", frontier=frontier or "hash")
             cases.setdefault(row["id"], {})[arm] = (batch, policy)
     for records in cases.values():
         if "frame-control" not in records:

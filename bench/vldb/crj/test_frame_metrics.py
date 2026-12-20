@@ -47,3 +47,22 @@ class FrameAudit(unittest.TestCase):
                          dict(memory_limit=1, timeout=1, unpaired=1, fallback=1))
         with self.assertRaises(ValueError):
             check_fixture(dict(diagnostics=False), rows)
+
+    def test_frontier_counters_preserve_cardinality_and_charge(self):
+        control = dict(record(), frontier="hash", frontier_sorted=0, frontier_hashed=8,
+                       frontier_slots=16, bracket_hits=0, bracket_misses=0)
+        candidate = dict(fast(), frontier="both", frontier_sorted=6, frontier_hashed=2,
+                         frontier_slots=8, bracket_hits=1, bracket_misses=0)
+        check_work(control, "control", ordered=True)
+        check_work(candidate, "carry", ordered=True, frontier="both")
+        compare(control, candidate, "carry")
+        for field, value in (("frontier", "ordered"), ("frontier_sorted", 8), ("frontier_slots", 0),
+                             ("bracket_misses", 1), ("bracket_hits", True)):
+            with self.assertRaises(ValueError, msg=field):
+                check_work(dict(candidate, **{field: value}), "carry", ordered=True, frontier="both")
+        for field, value in (("frontier_hashed", 1), ("frontier_slots", 32), ("peak_bytes", 100),
+                             ("peak_bytes", 9_000)):
+            with self.assertRaises(ValueError, msg=field):
+                compare(control, dict(candidate, **{field: value}), "carry")
+        with self.assertRaises(ValueError):
+            check_work(fast(), "carry", ordered=True, frontier="both")

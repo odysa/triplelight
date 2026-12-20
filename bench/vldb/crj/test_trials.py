@@ -33,12 +33,19 @@ class CheckTrials(unittest.TestCase):
             self.assertNotIn("TL_CRJ_FRAME_ORDER", env)
             with self.assertRaises(ValueError):
                 check_settings({name: controls(name)}, {name: base})
-        for name in ("frame-off", "frame-", "frame-unknown", "frame-frame-packed"):
+        for policy in ("meeting", "carry"):
+            for consumer in ("ordered", "bracket", "both"):
+                args = Namespace(**controls(f"frame-{policy}+{consumer}"))
+                self.assertEqual(worker_env(args)["TL_CRJ_FRAME"], policy)
+                self.assertEqual(worker_env(args)["TL_CRJ_FRONTIER"], consumer)
+        for name in ("frame-off", "frame-", "frame-unknown", "frame-frame-packed",
+                     "frame-advance+both", "frame-meeting+", "frame-carry+both+ordered"):
             with self.assertRaises(ValueError):
                 controls(name)
-        with patch.dict("os.environ", TL_CRJ_FRAME_ORDER="1", TL_CRJ_FRAME="carry"):
+        with patch.dict("os.environ", TL_CRJ_FRAME_ORDER="1", TL_CRJ_FRAME="carry", TL_CRJ_FRONTIER="both"):
             for name in ("meeting", "disabled", "main"):
-                self.assertFalse(any(k.startswith("TL_CRJ_FRAME") for k in worker_env(Namespace(**controls(name)))))
+                env = worker_env(Namespace(**controls(name)))
+                self.assertFalse(any(k.startswith(("TL_CRJ_FRAME", "TL_CRJ_FRONTIER")) for k in env))
 
     def test_mirrors_balance_time_and_rotate(self):
         order = list(schedule(["main", "paired", "meeting"], 3))
