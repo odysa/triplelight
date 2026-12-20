@@ -2535,3 +2535,47 @@ python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
     "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/ground.jsonl"
 cmp "$PRIVATE/ground.jsonl" "$r/sink/ground.jsonl"
 ```
+
+### Executing the optimal witnesses
+
+A [second replay](../bench/vldb/crj/postings/ground_replay.py) independently
+executes all 20 optimal allocations from fresh cursors. It first reproduces
+the private cut search and checks the published bound histories. In each
+winning plan ordinary and free rows come first in control verdict order.
+Other rows follow in queue order as their premises become available.
+
+For each new role, the verifier delivers exactly its specified prefix
+at first use. It proves the current row using ordinary cursor state or
+the [online seed-window checker](../bench/vldb/crj/postings/spokes.py).
+A fact is inserted only **after** the verifier proves it. The answer
+map must then equal that of the ordinary trace. A further run discards
+the prefix lengths, keeps only the advised order and executes mandatory
+paired progress with fresh cursors.
+
+| Width | Verified optimal events | Edges | Relays | Negative covers | Paired events on that order | Blind events |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 346,080 | 184,255 | 660 | 3,889 | 566,334 | 561,578 |
+| 4 | 331,394 | 175,813 | 943 | 4,643 | 542,252 | 541,232 |
+
+The blind policy saved 4,756 and 1,020 paired events relative to these
+particular permutations. An order attaining the best directional price
+need not minimize mandatory paired work. Neither column for replaying
+advice includes the cost of obtaining it. All three schedules here are
+checked by the reference model. The earlier worker ledger also measures
+the blind schedule.
+
+The [receipts](../bench/results/crj-posting-oracle/sink/witnesses.jsonl)
+commit to the plan with SHA-256 over triples of little-endian unsigned
+64-bit integers, one triple per pair in proof order. Its fields are the
+zero-based first-distinct input ordinal and the two assigned prefix
+lengths. No term IDs or physical paths are included. The public report
+checks arithmetic and coverage. Checking the commitment against actual
+deliveries requires private regeneration.
+
+```sh
+s=bench.vldb.crj.postings.ground_replay
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/witnesses.jsonl"
+cmp "$PRIVATE/witnesses.jsonl" "$r/sink/witnesses.jsonl"
+```

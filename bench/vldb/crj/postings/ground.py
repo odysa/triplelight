@@ -3,7 +3,7 @@ from collections import defaultdict, deque
 from heapq import heappop, heappush
 from itertools import product
 
-from ..oracle.cut import Certificate, FREE, minimum
+from ..oracle.cut import Allocation, Certificate, FREE, minimum
 from ..oracle.graph import LimitExceeded, meetings
 from .sink import _explore
 from .spoke_cut import SpokeCut, _initial
@@ -26,7 +26,7 @@ def _citations(s, t, value, left, right, facts, excluded):
                 yield i, j, needs
 
 
-def _obstruction(pending):
+def _obstruction(pending, proved=None):
     """Remove provable demands by forward chaining. Return one remaining sink."""
     active, waiting, queued = set(pending), defaultdict(list), deque()
     for v, clauses in pending.items():
@@ -43,6 +43,8 @@ def _obstruction(pending):
         v = queued.popleft()
         if v in active:
             active.remove(v)
+            if proved is not None:
+                proved.append(v)
             for counter in waiting[v]:
                 counter[1] -= 1
                 if not counter[1]:
@@ -62,7 +64,7 @@ def _obstruction(pending):
 class GroundCut(SpokeCut):
     """Use a valid ordinary paired trace as a starting feasible upper bound."""
 
-    def _relaxed(self, forbid):
+    def _relaxed(self, forbid, recover):
         windows = {k: _initial(p, self.width) for k, p in self.profiles.items()}
         demands, extras = {}, {}
         for pair, value in self.answers.items():
@@ -102,13 +104,26 @@ class GroundCut(SpokeCut):
                 if not supported:
                     raise ArithmeticError("a relaxed plan lacks a witness")
                 pending[s, t] = supported
-        return plan, _obstruction(pending)
+        proved = [] if recover is not None else None
+        block = _obstruction(pending, proved)
+        if not block and recover is not None:
+            order = [p for p in self.answers if p not in pending]
+            order.extend(proved)
+            recover(plan, order)
+        return plan, block
 
-    def solve(self, *, max_branches=64, max_frontier=4096):
+    def solve(self, *, max_branches=64, max_frontier=4096, recover=None):
+        """Optionally expose each fully witnessed allocation and one legal order."""
         if self.rule != "both":
             raise ValueError("order search requires both citation families")
         if any(type(n) is not int or n < 1 for n in (max_branches, max_frontier)):
             raise ValueError("expected positive search budgets")
+        if not self.work:
+            if self.answers.keys() != self.free:
+                raise ValueError("an empty trace must consist of free rows")
+            if recover is not None:
+                recover(Allocation({s: 0 for s, _ in self.answers}, {t: 0 for _, t in self.answers}),
+                        list(self.answers))
         upper, frontier, history = self.work, [(0, 0, {})], []
         branches = serial = 0
         reason = None
@@ -123,7 +138,7 @@ class GroundCut(SpokeCut):
                     reason = "passes"
                     break
                 try:
-                    plan, block = self._relaxed(forbidden)
+                    plan, block = self._relaxed(forbidden, recover)
                 except LimitExceeded as error:
                     reason = str(error)
                     break

@@ -20,7 +20,7 @@ BRANCHES = 4
 WIDTHS = (1, 4)
 
 
-def replay(graph, obj, solver, **_):
+def replay(graph, obj, solver, witness=None, **_):
     audit = Transcript(obj, graph)
     rows = pairs(obj["pairs"])
     if not audit.meeting or audit.advance or len(rows) != len(set(rows)):
@@ -29,9 +29,21 @@ def replay(graph, obj, solver, **_):
     memo = control(graph, rows, obj["plus"], obj["inverse"], meeting=True, advance=False, audit=audit)
     predictions = {}
     for width in WIDTHS:
+        candidate = None
+
+        def recover(plan, order):
+            nonlocal candidate
+            if candidate is None or plan.cost < candidate[0].cost:
+                candidate = (plan, order)
+
         cut = GroundCut(graph, memo.answers, obj["inverse"], width, free, memo.lengths, WIDE, solver)
-        predictions[f"w{width}"] = cut.solve(max_branches=BRANCHES)
+        bound = cut.solve(max_branches=BRANCHES, recover=recover if witness is not None else None)
         del cut
+        if witness is not None:
+            if candidate is None or not bound["exact"] or candidate[0].cost != bound["lower"]:
+                raise ArithmeticError("no optimal grounded witness")
+            witness(width, rows, memo.answers, *candidate)
+        predictions[f"w{width}"] = bound
     return dict(pairs=len(rows), memo=memo.stats(), positive=sum(memo.answers.values()),
                 predictions=predictions)
 
