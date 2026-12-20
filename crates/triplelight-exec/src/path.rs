@@ -742,6 +742,19 @@ impl<'a> Membership<'a> {
             let x = self.active[frame.index];
             let Some(y) = Self::next(&mut *self.forward, self.predicate, x, &mut frame.last) else {
                 let closed = self.path.pop().unwrap();
+                if closed.last == UNBOUND && let Some(parent) = self.path.last_mut()
+                    && let Some(next) = x.0.checked_add(1)
+                {
+                    // No outgoing edge here. A one-key seek proves the same
+                    // for every ID up to the next source of this predicate.
+                    // Skip those sinks in the parent's adjacency, except for
+                    // the target itself, which needs no further edge.
+                    let source = self.forward.seek(&[self.predicate], TermId(next))
+                        .unwrap_or_else(|e| storage_failure(e));
+                    let mut through = source.map_or(u64::MAX, |id| id.0 - 1);
+                    if x < self.target { through = through.min(self.target.0 - 1); }
+                    parent.last = TermId(through);
+                }
                 if closed.index == closed.low {
                     self.resolve(closed.index, Verdict::No, &check);
                 } else {
@@ -832,11 +845,10 @@ mod csr_tests {
         }
     }
 
-    #[test]
-    fn shared_suffix_and_dead_cycle_are_not_walked_per_source() {
+    use std::cell::Cell;
+
+    fn metered<'a>(graph: &'a Triples, reverse: bool, target: u64, calls: &'a Cell<usize>) -> Membership<'a> {
         use crate::storage::{Probe, StorageError};
-        use std::cell::Cell;
-        const TARGET: u64 = 5000;
         struct Meter<'a>(Box<dyn Probe + 'a>, &'a Cell<usize>);
         impl Probe for Meter<'_> {
             fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(prefix) }
@@ -845,6 +857,34 @@ mod csr_tests {
                 self.0.seek(prefix, from)
             }
         }
+        let mut search = Membership::new(graph, TermId(P1), reverse, TermId(target), false, None);
+        search.forward = Box::new(Meter(search.forward, calls));
+        search.backward = Box::new(Meter(search.backward, calls));
+        search
+    }
+
+    #[test]
+    fn a_sink_interval_can_contain_a_direct_witness_or_end_before_an_indirect_one() {
+        for direct in [false, true] {
+            for via in [false, true] {
+                let mut edges: Vec<_> = (100..1124).filter(|&id| direct || id != 900).map(|id| [5000,P1,id]).collect();
+                edges.extend((1..65).map(|id| [id,P1,900]));
+                if via { edges.push([1001,P1,900]); }
+                for reverse in [false, true] {
+                    if reverse { for edge in &mut edges { edge.swap(0, 2) } }
+                    let graph = Triples::new(&edges);
+                    let calls = Cell::new(0usize);
+                    let mut search = metered(&graph, reverse, 900, &calls);
+                    assert_eq!(search.reaches(TermId(5000), || {}), direct || via);
+                    assert!(calls.get() <= 16, "{}", calls.get());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn shared_suffix_and_dead_cycle_are_not_walked_per_source() {
+        const TARGET: u64 = 5000;
         for positive in [false, true] {
             let mut edges: Vec<_> = (100..148).map(|s| [s,P1,1]).collect();
             edges.extend((1..32).map(|s| [s,P1,s + 1]));
@@ -854,9 +894,7 @@ mod csr_tests {
             edges.extend((2000..2512).map(|s| [s,P1,TARGET]));
             let graph = Triples::new(&edges);
             let calls = Cell::new(0usize);
-            let mut search = Membership::new(&graph, TermId(P1), false, TermId(TARGET), false, None);
-            search.forward = Box::new(Meter(search.forward, &calls));
-            search.backward = Box::new(Meter(search.backward, &calls));
+            let mut search = metered(&graph, false, TARGET, &calls);
             for id in 100..148 { assert_eq!(search.reaches(TermId(id), || {}), positive) }
             // At most one edge and an end marker for each of the 80
             // forward vertices, plus at most as many reverse probes.
