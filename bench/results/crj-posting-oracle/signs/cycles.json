@@ -1,0 +1,81 @@
+{
+  "diagonal": {
+    "anchors": 0,
+    "cases": 128,
+    "descent_groups": 0,
+    "descent_no": 0,
+    "schedules": 768,
+    "transfer_no": 0,
+    "transfer_yes": 0,
+    "unions": 0,
+    "vectors": 57304
+  },
+  "linked": {
+    "anchors": 1584,
+    "cases": 1024,
+    "descent_groups": 208,
+    "descent_no": 272,
+    "schedules": 6144,
+    "transfer_no": 800,
+    "transfer_yes": 4320,
+    "unions": 5120,
+    "vectors": 1417328
+  },
+  "samples": {
+    "common": {
+      "events": {
+        "anchor": 26,
+        "both": 16,
+        "descent": 16,
+        "priced": 16,
+        "reserve": 20,
+        "transfer": 34
+      },
+      "vectors": 13600
+    },
+    "exit": {
+      "events": {
+        "anchor": 8,
+        "both": 7,
+        "descent": 7,
+        "priced": 7,
+        "reserve": 7,
+        "transfer": 7
+      },
+      "vectors": 2197
+    },
+    "joint": {
+      "events": {
+        "anchor": 16,
+        "both": 12,
+        "descent": 12,
+        "priced": 12,
+        "reserve": 12,
+        "transfer": 36
+      },
+      "vectors": 117649
+    },
+    "ring": {
+      "events": {
+        "anchor": 18,
+        "both": 25,
+        "descent": 25,
+        "priced": 21,
+        "reserve": 24,
+        "transfer": 25
+      },
+      "vectors": 2916
+    }
+  },
+  "shared": {
+    "anchors": 0,
+    "cases": 4096,
+    "descent_groups": 0,
+    "descent_no": 0,
+    "schedules": 24576,
+    "transfer_no": 0,
+    "transfer_yes": 0,
+    "unions": 0,
+    "vectors": 1714216
+  }
+}
