@@ -69,6 +69,35 @@ class LayoutReceipt(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "environment"):
             sequence(meta)
 
+    def test_profile_build_controls_and_equivalence(self):
+        names = ["main", "profile500", "cap1000", "cap500", "profile1000"]
+        meta = dict(policies={name: list(NAMES[name]) for name in names},
+                    releases={name: NAMES[name][0] for name in names},
+                    settings={name: settings(name) for name in names},
+                    builds=[list(item) for item in schedule(names, 1)],
+                    query_blocks=0, runs=1, triples=65537)
+        self.assertEqual(sequence(meta), names)
+        for limit in ("500", "1000"):
+            measured, control = "profile" + limit, "cap" + limit
+            self.assertEqual(NAMES[measured], ("profile", "cap", "all"))
+            expected = settings(control)
+            expected["build"]["TL_POS_PROFILE"] = "measure"
+            self.assertEqual(settings(measured), expected)
+            with patch.dict(os.environ, {"TL_POS_PROFILE": "full"}):
+                with controls("cap", "all", ".", settings(measured)["build"]):
+                    self.assertEqual(os.environ["TL_POS_PROFILE"], "measure")
+                with controls("cap", "all", ".", settings(control)["build"]):
+                    self.assertNotIn("TL_POS_PROFILE", os.environ)
+                with controls("off", "off", ".", settings(measured)["query"]):
+                    self.assertNotIn("TL_POS_PROFILE", os.environ)
+            for a, b in ((measured, control), (control, measured)):
+                parity({a: {"pos": "same"}}, b, {"pos": "same"})
+                with self.assertRaisesRegex(RuntimeError, "changed"):
+                    parity({a: {"pos": "different"}}, b, {"pos": "same"})
+        del meta["settings"]["profile500"]["build"]["TL_POS_PROFILE"]
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta)
+
     def test_cap_wires_and_realized_call_budget(self):
         meta = dict(policies={"main": None, "cap500": None, "cap1000": None}, triples=1099)
         records = [dict(order=key, rows=1099, checked_rows=331, checked_blocks=2,
@@ -89,6 +118,13 @@ class LayoutReceipt(unittest.TestCase):
             changed["cap1000"][-1]["formats"][1] = version
             with self.assertRaisesRegex(RuntimeError, "layout control"):
                 validate_frames(changed, meta, 1)
+
+        meta["policies"]["profile500"] = None
+        frames["profile500"] = deepcopy(frames["cap500"])
+        validate_frames(frames, meta, 1)
+        frames["profile500"][-1]["full_scan"]["osp_bytes"] += 1
+        with self.assertRaisesRegex(RuntimeError, "frame audit"):
+            validate_frames(frames, meta, 1)
 
     def test_frame_selection_and_wire_labels(self):
         meta = dict(policies={"main":None, "sliced":None, "coalesced":None}, triples=1099)

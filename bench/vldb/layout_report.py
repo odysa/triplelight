@@ -8,7 +8,8 @@ from math import ceil, isclose
 from pathlib import Path
 from statistics import median
 
-from layout_trials import CAPS, FILES, NAMES, load_queries, measure_pos_requests, parity, require, schedule, settings
+from layout_trials import (CAPS, FILES, NAMES, PROFILES, load_queries, measure_pos_requests, parity,
+                           require, schedule, settings)
 
 
 def verify_build(row, triples, ledger):
@@ -161,6 +162,10 @@ def validate_frames(frames, meta, sample_count):
             digest = result["checked_sha256"]
             require(len(bytes.fromhex(digest)) == 32 and seen.setdefault(result["order"], digest) == digest,
                     "decoded ID mismatch")
+
+    for measured, control in PROFILES.items():
+        if measured in frames and control in frames:
+            require(frames[measured] == frames[control], f"{measured} changed {control} frame audit")
 
 
 def report(root):

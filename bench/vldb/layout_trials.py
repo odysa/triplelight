@@ -28,7 +28,9 @@ from worker import session
 FILES = ("MANIFEST", "dictionary.unified", "spo", "pso", "osp", "pos")
 SWITCHES = ("TL_SHARED_POS", "TL_ADAPTIVE")
 EXECUTABLES = ("triplelight", "wdbench-ids")
-CAPS = {"cap500": 500, "cap1000": 1000}
+CAP_LIMITS = {"cap500": 500, "cap1000": 1000}
+PROFILES = {f"profile{limit}": name for name, limit in CAP_LIMITS.items()}
+CAPS = {**CAP_LIMITS, **{name: CAP_LIMITS[control] for name, control in PROFILES.items()}}
 NAMES = {
     "main": ("main", "off", "off"),
     "control": ("share", "off", "off"),
@@ -51,7 +53,8 @@ NAMES = {
     "coalesced": ("slice", "slice", "all"),
     "direct": ("direct", "slice", "all"),
     "direct_coalesced": ("direct", "slice", "all"),
-    **{name: ("cap", "cap", "all") for name in CAPS},
+    **{name: ("cap", "cap", "all") for name in CAP_LIMITS},
+    **{name: ("profile", "cap", "all") for name in PROFILES},
 }
 
 
@@ -62,6 +65,8 @@ def settings(arm):
         switches["TL_POS_READS_PER_K"] = "1000"
     if arm in CAPS:
         switches["TL_POS_CALLS_PER_K"] = str(CAPS[arm])
+    if arm in PROFILES:
+        switches["TL_POS_PROFILE"] = "measure"
     if arm in {"unbuffered", "buffered"}:
         switches["TL_POS_GROUP_KIB"] = "64" if arm == "buffered" else "0"
     read = {}
@@ -207,6 +212,9 @@ def parity(ledger, name, files):
     ]:
         if name in family and reference in ledger:
             require(files == ledger[reference], f"{name} altered a byte-equivalent store")
+    for measured, control in PROFILES.items():
+        if measured in ledger and control in ledger:
+            require(ledger[measured] == ledger[control], f"{measured} changed {control} output")
     if "adaptive" in ledger and NAMES[name][2] == "all":
         for perm in ("spo", "pso", "osp"):
             require(ledger["adaptive"][perm] == files[perm], f"unexpected adaptive {perm} drift")
@@ -351,7 +359,7 @@ def main():
     p.add_argument("expected_triples", type=int)
     p.add_argument("output", type=Path)
     p.add_argument("--frame-windows", type=int, default=0, help="sample paired two-frame windows after timing")
-    for name in ("main", "share", "fast", "adaptive", "codec", "chunks", "slice", "direct", "cap", "work"):
+    for name in ("main", "share", "fast", "adaptive", "codec", "chunks", "slice", "direct", "cap", "profile", "work"):
         p.add_argument("--" + name, type=Path)
     p.add_argument("--arms", nargs="+", choices=NAMES, required=True)
     for field, default in [("builders", 4), ("blocks", 1), ("query-blocks", 1), ("interval", 25),
