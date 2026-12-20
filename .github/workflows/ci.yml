@@ -128,6 +128,13 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.negative | cmp - bench/results/crj-posting-oracle/closure/report.json
           python3 -B bench/vldb/crj/posting_crossover.py report bench/results/crj-posting-crossover/ledger.json.gz --verify bench/results/crj-posting-crossover/report.json
           python3 -B -m bench.vldb.crj.postings.guard_checks | cmp - bench/results/crj-posting-oracle/guard-checks.json
+          python3 -B -m bench.vldb.crj.postings.assist_checks | cmp - bench/results/crj-posting-oracle/assist-checks.json
+          python3 -B -m bench.vldb.crj.postings.relay_checks | cmp - bench/results/crj-posting-oracle/relay-checks.json
+          python3 -B -m bench.vldb.crj.postings.spoke_checks | cmp - bench/results/crj-posting-oracle/spokes/checks.json
+          python3 -B -m bench.vldb.crj.postings.sink_checks | cmp - bench/results/crj-posting-oracle/sink/checks.json
+          python3 -B -m bench.vldb.crj.postings.relay_dispatch report > "$RUNNER_TEMP/crj-relay-ledger.json"
+          python3 -B -m bench.vldb.crj.postings.spoke_dispatch report > "$RUNNER_TEMP/crj-spokes-ledger.json"
+          python3 -B -m bench.vldb.crj.postings.spoke_dispatch --ablate report > "$RUNNER_TEMP/crj-axes-ledger.json"
           python3 -B bench/vldb/crj/posting_relay.py report bench/results/crj-posting-relay/ledger.json.gz --verify bench/results/crj-posting-relay/report.json
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_posting_*.py'
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-balance > "$RUNNER_TEMP/crj-posting-balance.json"
