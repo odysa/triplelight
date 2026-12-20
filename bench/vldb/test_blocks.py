@@ -193,6 +193,57 @@ class Blocks(unittest.TestCase):
 
         self.assertAlmostEqual(integral(angle) / integral(math.pi / 2), 0.90, places=10)
 
+    def test_combined_table_rechecks_answers_and_rejects_mixed_conditions(self):
+        import json
+        from pathlib import Path
+        import tempfile
+        from block_report import query_hashes
+        from block_table import table
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            queries = [(name, name[0]) for name in self.hashes]
+            for name, text in queries:
+                (root / (name + ".rq")).write_text(text)
+            hashes = query_hashes(queries)
+            identity = dict(dataset="tiny", input_sha256=HASH)
+            files = [root / name for name in ("load", "info", "answers")]
+            files[0].write_text(json.dumps(dict(identity, manifest_sha256=HASH)))
+            files[1].write_text(json.dumps(dict(identity, queries_sha256=hashes)))
+            answers = {q: dict(rows_sha256=ANSWER) for q in hashes}
+            files[2].write_text(json.dumps(answers))
+            ref = reference(dict(identity, manifest_sha256=HASH),
+                            dict(identity, queries_sha256=hashes), answers, hashes, HASH)
+            meta = dict(self.meta, reference=ref, query_sha256=hashes, kernel="test", verifier=None)
+            left, right = root / "first", root / "retry"
+            refs = [(root, *files)]
+            for path in (left, right):
+                path.mkdir()
+                rows = deepcopy(self.rows)
+                if path == left:
+                    rows[0]["samples"][0]["answer"] = [5, HASH]
+                output = reduce_starts(meta, rows, hashes, ref)
+                (path / "manifest.json").write_text(json.dumps(meta))
+                (path / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+                (path / "summary.json").write_text(json.dumps(output))
+            values = table([left, right], refs)
+            self.assertEqual(values["first"]["affected"], ["q"])
+            self.assertNotIn("median_ms", values["first"])
+            self.assertEqual(values["retry"]["lower_paired_median"], 3)
+            self.assertEqual(values["retry"]["texts"], 2)
+            self.assertEqual(values["retry"]["median_ms"]["triplelight"], 10.5)
+            for change in (dict(boot="other"), dict(peer_store_sha256="7" * 64),
+                           dict(binaries=dict(meta["binaries"], triplelight="c" * 64))):
+                (right / "manifest.json").write_text(json.dumps(dict(meta, **change)))
+                with self.assertRaisesRegex(ValueError, "different"):
+                    table([left, right], refs)
+            (right / "manifest.json").write_text(json.dumps(meta))
+            (right / "summary.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "summary changed"):
+                table([left, right], refs)
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                table([left, left], refs)
+
     def test_forbid_id_to_owned_comparison(self):
         self.meta["mode"] = "ids"
         with self.assertRaises(ValueError):

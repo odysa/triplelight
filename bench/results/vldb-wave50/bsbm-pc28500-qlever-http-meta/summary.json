@@ -1,0 +1,1101 @@
+{
+  "complete": false,
+  "failures": [
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 0
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 1
+    },
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 0
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 1
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 0
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 1
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 0
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 1
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 0
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 1
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 0
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q002",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q003",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q005",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q006",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q008",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q009",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q011",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q012",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q014",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q015",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q016",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q019",
+      "sample": 1
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "answer_mismatch",
+      "name": "q024",
+      "sample": 1
+    }
+  ],
+  "mode": "http",
+  "peer": "qlever",
+  "controlled": true,
+  "referenced": true
+}
