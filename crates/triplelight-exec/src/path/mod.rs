@@ -225,15 +225,20 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
         };
         let mut path = p;
         while let P::Rev(q) = path { reverse = !reverse; path = q; }
-        let (P::Star(q) | P::Plus(q)) = path else { return None };
+        let (P::Star(q) | P::Plus(q) | P::Opt(q)) = path else { return None };
         let links = Links::compile(q, reverse)?;
-        let zero = matches!(path, P::Star(_));
+        // A missing step admits only the zero-length arm of star or
+        // optional. A real optional step still needs one-hop evaluation.
+        let empty = links.arms().is_empty();
+        if !empty && matches!(path, P::Opt(_)) { return None }
+        let zero = !matches!(path, P::Plus(_));
         let mut state = None;
         let mut n = 0usize;
         Some((key, move |x| {
             if n.is_multiple_of(4096) { self.check() }
             n += 1;
             if zero && x == target { return true }
+            if empty { return false }
             let (search, _) = state.get_or_insert_with(|| {
                 let input = if input_bytes == 0 { None } else { self.reserve(input_bytes) };
                 let memory = self.reserve(4 * Membership::NODE_BYTES);

@@ -57,6 +57,55 @@ fn zero_or_more_includes_the_start_even_outside_the_graph() {
 }
 
 #[test]
+fn absent_links_keep_only_the_identity_of_a_fixed_term() {
+    for path in [":none*", "^(:none*)", "(^:none)*", "(:none|^:missing)*", ":none?"] {
+        let expected = v(&["<outside>", "<outside>", "<outside>"]);
+        for body in [format!("?s {path} :outside"), format!(":outside {path} ?s")] {
+            assert_eq!(rows(&format!("SELECT ?s WHERE {{ {body} }}")), v(&["<outside>"]));
+            // Two supplied copies and one unbound input each contribute the identity.
+            let q = format!("SELECT ?s WHERE {{ VALUES ?s {{ :a :outside UNDEF :outside }} {body} }}");
+            assert_eq!(rows(&q), expected, "{body}");
+        }
+        let q = format!("SELECT ?s WHERE {{ VALUES ?s {{ :outside }} ?s {path} ?t }}");
+        assert!(rows(&q).is_empty(), "two variable endpoints require a graph node");
+    }
+    assert!(rows("SELECT ?s WHERE { ?s (:none|^:missing)+ :outside }").is_empty());
+    assert_eq!(rows("SELECT ?s WHERE { ?s (:none*|:missing*) :outside }"), v(&["<outside>", "<outside>"]));
+    // An unsupported step may itself admit an empty walk.
+    assert_eq!(rows("SELECT ?s WHERE { ?s (:none?)+ :outside }"), v(&["<outside>"]));
+}
+
+#[test]
+fn absent_links_filter_a_wide_producer_before_its_first_allocation() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, plan_trace, query_with};
+    use triplelight::opt::Stats;
+    let mut nt = String::new();
+    for i in 0..4096 {
+        writeln!(nt, "<urn:k{i}> <urn:member> <urn:yes> .").unwrap();
+        for j in 0..2 { writeln!(nt, "<urn:k{i}> <urn:edge> <urn:v{j}> .").unwrap() }
+    }
+    let graph = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+    let stats = Stats::from_snapshot(&graph).unwrap();
+    for stats in [None, Some(&stats)] {
+        for (path, n) in [
+            ("?s :missing* :k0", 2), (":k0 ^(:missing*) ?s", 2), ("?s (:missing|^:absent)* :k0", 2),
+            ("?s :missing? :k0", 2), ("?s :missing+ :k0", 0), ("?s :missing* :outside", 0),
+        ] {
+            let q = format!("PREFIX : <urn:> SELECT ?o ?s WHERE {{ ?s :member :yes . ?s :edge ?o . {path} }}");
+            let budget = MemoryBudget::new(32 << 10);
+            let opts = Options { stats, memory_budget: Some(&budget), ..Default::default() };
+            let (result, trace) = plan_trace::capture(|| query_with(&graph, &q, &opts));
+            let QueryResult::Solutions { rows, .. } = result.unwrap() else { panic!("SELECT") };
+            assert_eq!(budget.used(), 0);
+            assert!(trace.join(" ").contains("access=path-membership"), "{path}: {trace:?}");
+            assert_eq!(rows.len(), n, "{path}");
+            assert!(rows.iter().all(|r| r[1].as_ref().unwrap().to_string() == "<urn:k0>"));
+        }
+    }
+}
+
+#[test]
 fn fixed_length_paths_keep_duplicates() {
     // Two different intermediates (x1, x2) give two solutions.
     assert_eq!(rows("SELECT ?o WHERE { :a :r/:s ?o }"), v(&["<y>", "<y>"]));
