@@ -14,6 +14,7 @@ enum Policy {
     Direct,
     Range,
     Meeting,
+    Packed,
 }
 
 fn selected() -> (Policy, bool) {
@@ -25,10 +26,15 @@ fn selected() -> (Policy, bool) {
             Ok("direct") => Policy::Direct,
             Ok("range") => Policy::Range,
             Ok("meeting") => Policy::Meeting,
+            Ok("packed") => Policy::Packed,
             _ => Policy::Off,
         };
         (policy, std::env::var_os("TL_CRJ_FRAME_ORDER").is_some())
     })
+}
+
+pub(super) fn packed() -> bool {
+    selected().0 == Policy::Packed
 }
 
 #[derive(Default)]
@@ -42,6 +48,7 @@ pub(super) struct Trial {
     bounds: u64,
     members: u64,
     order: Option<Sha256>,
+    lane: crate::storage::FrameWork,
 }
 
 impl Trial {
@@ -60,7 +67,12 @@ impl Trial {
         prefix: &[TermId; 2],
         last: TermId,
     ) -> Option<Option<TermId>> {
-        if last.0 == 0 || !matches!(self.policy, Policy::Advance | Policy::Meeting) {
+        if last.0 == 0
+            || !matches!(
+                self.policy,
+                Policy::Advance | Policy::Meeting | Policy::Packed
+            )
+        {
             return None;
         }
         self.resumes += 1;
@@ -73,7 +85,10 @@ impl Trial {
     /// A pivot checked all old arrivals before starting another round.
     /// Only the new neighbor in each direction can prove a direct hit.
     pub(super) fn delta(&mut self, arrived: [Option<TermId>; 2]) -> Option<[Option<TermId>; 2]> {
-        if !matches!(self.policy, Policy::Direct | Policy::Meeting) {
+        if !matches!(
+            self.policy,
+            Policy::Direct | Policy::Meeting | Policy::Packed
+        ) {
             return None;
         }
         self.direct += 1;
@@ -89,7 +104,10 @@ impl Trial {
         last: TermId,
         key: TermId,
     ) -> Option<bool> {
-        if !matches!(self.policy, Policy::Range | Policy::Meeting) {
+        if !matches!(
+            self.policy,
+            Policy::Range | Policy::Meeting | Policy::Packed
+        ) {
             return None;
         }
         self.questions += 1;
@@ -135,6 +153,13 @@ impl Trial {
         }
     }
 
+    pub(super) fn lane_work(&mut self, work: crate::storage::FrameWork) {
+        self.lane.reads += work.reads;
+        self.lane.seeks += work.seeks;
+        self.lane.advances += work.advances;
+        self.lane.members += work.members;
+    }
+
     pub(super) fn report(&self, out: &mut String) {
         use std::fmt::Write;
         if self.policy == Policy::Off {
@@ -142,6 +167,15 @@ impl Trial {
         }
         write!(out, ",\"frame_resumes\":{},\"frame_advances\":{},\"frame_ends\":{},\"direct_rounds\":{},\"root_questions\":{},\"root_bounds\":{},\"root_members\":{}",
                self.resumes, self.advances, self.ends, self.direct, self.questions, self.bounds, self.members).unwrap();
+        if self.policy == Policy::Packed {
+            let lane = self.lane;
+            write!(
+                out,
+                ",\"lane_reads\":{},\"lane_seeks\":{},\"lane_advances\":{},\"lane_members\":{}",
+                lane.reads, lane.seeks, lane.advances, lane.members
+            )
+            .unwrap();
+        }
         if let Some(h) = &self.order {
             out.push_str(",\"demand_sha256\":\"");
             for byte in h.clone().finalize() {

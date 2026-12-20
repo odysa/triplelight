@@ -112,8 +112,8 @@ impl<'g> Crj<'g> {
         g: &'g S, walk: Walk, cfg: &'g Config, budget: Option<&'g MemoryBudget>,
         input: u64, interrupt: Option<&'g Interrupt>,
     ) -> Option<Self> {
-        let space = Space::new(budget, input, interrupt)?;
-        let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero);
+        let mut space = Space::new(budget, input, interrupt)?;
+        let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero, &mut space);
         // The adaptive policy keeps full meeting state for row filters.
         // A global count can specialize this before its first event.
         let mode = if cfg.mode == Mode::Auto { Mode::Meeting } else { cfg.mode };
@@ -294,8 +294,9 @@ impl<'g> Crj<'g> {
         self.finish(rows)
     }
 
-    pub(crate) fn finish(self, rows: usize) {
+    pub(crate) fn finish(mut self, rows: usize) {
         self.space.check();
+        if frames::packed() { self.searches.report_lanes(&mut self.meter) }
         let (sources, targets) = self.searches.counts();
         let counts = self.meter.strip_counts().unwrap_or_else(|| Counts { sources, targets, pairs: self.verdicts.len() });
         let reason = self.failure.unwrap_or("eligible");

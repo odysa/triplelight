@@ -311,13 +311,26 @@ pub(super) struct Searches<'g> {
 }
 
 impl<'g> Searches<'g> {
-    pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool) -> Self {
+    pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool, space: &mut Space<'_>) -> Self {
         let (f, r) = if inverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
+        let mut side = |order| {
+            let probe = if super::frames::packed() {
+                g.frame_probe(order, &mut |bytes| space.input(bytes as u64).is_some())
+            } else {
+                g.probe(order)
+            };
+            Side::new(probe)
+        };
         Self {
             debts: deferred::Ledger::default(),
-            p, forward: Side::new(g.probe(f)), reverse: Side::new(g.probe(r)),
+            p, forward: side(f), reverse: side(r),
             domain: zero.then(|| (g.probe(Perm::Spo), g.probe(Perm::Osp))),
         }
+    }
+
+    pub(super) fn report_lanes(&self, meter: &mut Meter) {
+        meter.frames.lane_work(self.forward.probe.frame_work());
+        meter.frames.lane_work(self.reverse.probe.frame_work());
     }
 
     pub(super) fn counts(&self) -> (usize, usize) { (self.forward.count(), self.reverse.count()) }

@@ -80,11 +80,22 @@ pub fn scan_from_by_scan<'a>(snap: &'a (impl Snapshot + ?Sized), perm: Perm, pre
     }))
 }
 
+/// Physical work on a single retained compressed frame. Reads include
+/// attempted loads that fell back to the ordinary checked decoder.
+#[derive(Clone, Copy, Default)]
+pub struct FrameWork {
+    pub reads: u64,
+    pub seeks: u64,
+    pub advances: u64,
+    pub members: u64,
+}
+
 /// Repeated `count` and `seek` probes on one order (`Snapshot::probe`). Every answer equals what `Snapshot::count` /
 /// `Snapshot::seek` would return for the same arguments, whatever their order; a backend may remember where the
 /// previous probe landed and search forward from there, so a caller whose probe keys ascend (a star join walking
 /// sorted candidates) pays about a merge step per probe instead of a full index search.
 pub trait Probe {
+    fn frame_work(&self) -> FrameWork { FrameWork::default() }
     /// A strictly later value from an already checked resident frame.
     /// Return None if the frame cannot prove the answer. Some(None)
     /// certifies the end of the prefix. This operation must never read
@@ -208,6 +219,13 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// default answers each by `count` / `seek`; a backend whose search can resume from the previous position should
     /// override it, and a wrapper that forwards `count` and `seek` unchanged to an inner view should forward this too.
     fn probe(&self, perm: Perm) -> Box<dyn Probe + '_> { Box::new(Stateless(self, perm)) }
+    /// A probe specialized for ascending adjacency visits. Ask the caller
+    /// to reserve additional retained bytes before creating a larger cursor.
+    /// A refusal leaves ordinary snapshot semantics available.
+    fn frame_probe(&self, perm: Perm, _reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn Probe + '_> {
+        self.probe(perm)
+    }
+
     /// Zero-copy view of the rows `scan` would yield (key order of `perm`), for stores that keep the permutation as one
     /// in-memory sorted array. Lets an index nested-loop join probe without allocating a batch per input row.
     fn matching_rows(&self, _perm: Perm, _prefix: &[TermId]) -> Option<&[[TermId; 3]]> { None }

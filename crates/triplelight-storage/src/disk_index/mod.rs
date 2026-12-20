@@ -1,5 +1,6 @@
 //! Fallible immutable on-disk ordered index with block checksums.
 //! Checksums detect accidental corruption; the manifest is not authenticated.
+mod frame;
 mod tail;
 mod shared;
 mod transpose;

@@ -841,6 +841,12 @@ impl Snapshot for DiskSnapshot {
             None => Box::new(Derived(self, perm)),
         }
     }
+    fn frame_probe(&self, perm: Perm, reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn triplelight_core::storage::Probe + '_> {
+        match self.kept(perm) {
+            Some(index) => index.frame_probe(reserve),
+            None => self.probe(perm),
+        }
+    }
 }
 /// `DiskSnapshot::probe` on an order that is not kept.
 struct Derived<'a>(&'a DiskSnapshot, Perm);
