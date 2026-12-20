@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import cold_http
 import http_cost
 
 
@@ -118,6 +119,42 @@ class HttpCost(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "typed answer mismatch"):
             http_cost.main(self.args)
         self.assertEqual(self.starts(), "ABBA")
+        self.assertFalse(self.output.exists())
+
+    def cold_args(self, blocks=1):
+        return [*self.args[:2], str(self.output), "--lubm", str(self.root / "lubm"), "--blocks", str(blocks), "--warm", "3"]
+
+    def test_cold_and_warm_starts_have_separate_cpu_and_wall_scopes(self):
+        with patch.dict(cold_http.ANSWERS, {"q14": self.answer}):
+            cold_http.main(self.cold_args(blocks=2))
+        self.assertEqual(self.starts(), "A" + "ABBA" * 4)
+        row = json.loads(self.output.read_text())["queries"]["q14"]
+        self.assertEqual(row["answer"], self.answer)
+        self.assertEqual(row["wire_sha256"], hashlib.sha256(BODY).hexdigest())
+        for phase, count in [("cold", 1), ("warm", 4)]:
+            for tag in "AB":
+                self.assertEqual(len(row[phase][tag]), 4)
+                for sample in row[phase][tag]:
+                    cpu = sample["server_user_ms"] + sample["server_system_ms"]
+                    self.assertEqual(sample["server_cpu_ms_per_request"], cpu / count)
+                    self.assertEqual(sample["responses_checked"], count)
+                    self.assertGreater(sample["first_ms"], 0)
+                    self.assertEqual(len(sample.get("warm_ms", [])), count - 1)
+                    if phase == "warm":
+                        self.assertEqual(sorted(sample["warm_ms"])[1], sample["warm_median_ms"])
+
+    def test_cold_driver_rejects_incorrect_prime(self):
+        with self.assertRaisesRegex(RuntimeError, "typed answer mismatch"):
+            cold_http.main(self.cold_args())
+        self.assertEqual(self.starts(), "A")
+        self.assertFalse(self.output.exists())
+
+    def test_cold_driver_rejects_last_warm_response_change(self):
+        self.binary("B", change=4)
+        with patch.dict(cold_http.ANSWERS, {"q14": self.answer}):
+            with self.assertRaisesRegex(RuntimeError, "wire mismatch.*request 4"):
+                cold_http.main(self.cold_args())
+        self.assertEqual(self.starts(), "AABBAAB")
         self.assertFalse(self.output.exists())
 
     def test_peak_excludes_pre_exec_memory_on_linux(self):
