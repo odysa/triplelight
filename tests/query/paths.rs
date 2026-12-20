@@ -105,6 +105,124 @@ fn endpoints_bound_by_earlier_patterns_must_be_graph_nodes() {
     assert_eq!(rows("SELECT ?t WHERE { :a (:p|:q)/(:p|:q) ?t }"), v(&["<c>", "<c>"]));
 }
 
+#[test]
+fn anchored_membership_filters_stably_in_both_directions() {
+    use triplelight::exec::{query_with, MemoryBudget, Options, QueryErrorKind};
+    let snap = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let values = "VALUES (?tag ?x) { (:u :a) (:v :d) (:w :b) (:w :b) (:x :e) (:y :c) (:z :gone) }";
+    let run = |text: &str| {
+        let q = format!("PREFIX : <http://ex/> SELECT ?tag ?x WHERE {{ {values} {text} }}");
+        match query(&snap, &q).unwrap() {
+            QueryResult::Solutions { rows, .. } => rows,
+            _ => panic!("SELECT"),
+        }
+    };
+    for (test, target) in [
+        ("?x :p* :a", ":a"), ("?x :p+ :a", ":a"), (":a :p+ ?x", ":a"),
+        (":a ^(:p+) ?x", ":a"), ("?x (^:p)* :a", ":a"), (":e :p+ ?x", ":e"),
+        ("?x :p+ :f", ":f"), ("?x :p* :d", ":d"),
+    ] {
+        // Two variable endpoints exercise the previous per-pair traversal.
+        // Each target appears in the data, including the sink.
+        let pair = test.replace(target, "?target");
+        let reference = run(&format!("VALUES ?target {{ {target} }} {pair}"));
+        assert_eq!(run(test), reference, "{test}");
+    }
+    let matched = run("?x :p+ :a");
+    assert_eq!(matched.len(), 4);
+    assert_eq!(matched[1], matched[2]);
+    let sliced = format!("PREFIX : <http://ex/> SELECT ?tag ?x WHERE {{ {values} ?x :p+ :a }} OFFSET 1 LIMIT 2");
+    let QueryResult::Solutions { rows: page, .. } = query(&snap, &sliced).unwrap() else { panic!("SELECT") };
+    assert_eq!(page, matched[1..3]);
+    assert_eq!(run("?x :p* :gone").len(), 1);
+    assert!(run("?x :p+ :gone").is_empty());
+    // One unbound candidate must enumerate rather than test membership.
+    assert_eq!(rows("SELECT ?x WHERE { VALUES ?x { :b UNDEF } ?x :p* :a }"), v(&["<a>", "<b>", "<b>", "<c>"]));
+
+    let memory = MemoryBudget::new(640);
+    let opts = Options { memory_budget: Some(&memory), ..Default::default() };
+    assert_eq!(query_with(&snap, &sliced, &opts).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(memory.used(), 0);
+    let enough = MemoryBudget::new(8192);
+    let opts = Options { memory_budget: Some(&enough), ..Default::default() };
+    let QueryResult::Solutions { rows: page, .. } = query_with(&snap, &sliced, &opts).unwrap() else { panic!("SELECT") };
+    assert_eq!(page, matched[1..3]);
+    assert_eq!(enough.used(), 0);
+}
+
+#[test]
+fn anchored_membership_uses_only_the_active_snapshot() {
+    use triplelight::exec::query_dataset_with;
+    use triplelight::model::{Change, DatasetChange, GraphTarget};
+    use triplelight::store::Overlay;
+    use triplelight_rdf::{NamedNode, Triple};
+    let iri = |x: &str| NamedNode::new(format!("urn:{x}")).unwrap();
+    let edge = |s: &str, o: &str| Triple::new(iri(s), iri("p"), iri(o));
+    let base = MemorySnapshot::from_triples([edge("a","b"), edge("b","c"), edge("c","goal")]);
+    let old = Overlay::from_base(std::sync::Arc::new(base));
+    let edited = old.with_dataset_changes(&[
+        DatasetChange::Quad(GraphTarget::Default, Change::Delete, edge("b","c")),
+        DatasetChange::Quad(GraphTarget::Default, Change::Insert, edge("new","goal")),
+        DatasetChange::Quad(GraphTarget::Named(iri("left")), Change::Insert, edge("a","b")),
+        DatasetChange::Quad(GraphTarget::Named(iri("right")), Change::Insert, edge("b","goal")),
+    ]).unwrap().0;
+    let evaluate = |ds: &Overlay, from: &str, select: &str| {
+        let q = format!("PREFIX : <urn:> SELECT ?x {from} WHERE {{ {select} {{ VALUES ?x {{ :a :b :c :new :a }} ?x :p+ :goal }} }}");
+        let QueryResult::Solutions { rows, .. } = query_dataset_with(ds, ds, &q, &Default::default()).unwrap() else { panic!("SELECT") };
+        rows.into_iter().map(|r| r[0].as_ref().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(evaluate(&edited, "", ""), ["<urn:c>", "<urn:new>"]);
+    assert_eq!(evaluate(&edited, "", "GRAPH ?g"), ["<urn:b>"]);
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", ""), ["<urn:a>", "<urn:b>", "<urn:a>"]);
+    assert_eq!(evaluate(&old, "", ""), ["<urn:a>", "<urn:b>", "<urn:c>", "<urn:a>"]);
+}
+
+#[test]
+fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use triplelight::exec::{query_with, Interrupt, MemoryBudget, Options, QueryErrorKind};
+    use triplelight::model::{Perm, TermId, TripleBatch};
+    use triplelight::storage::{Dictionary, Snapshot, StorageError};
+    use triplelight_rdf::{Term, TermRef};
+
+    struct Meter {
+        graph: MemorySnapshot,
+        interrupt: Option<Interrupt>,
+        seeks: AtomicUsize,
+    }
+    impl Dictionary for Meter {
+        fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { self.graph.lookup(term) }
+        fn resolve(&self, id: TermId) -> Result<Term, StorageError> { self.graph.resolve(id) }
+        fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { self.graph.with_term(id, f) }
+    }
+    impl Snapshot for Meter {
+        fn scan<'a>(&'a self, p: Perm, k: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
+            self.graph.scan(p, k)
+        }
+        fn count(&self, p: Perm, k: &[TermId]) -> Result<u64, StorageError> { self.graph.count(p, k) }
+        fn seek(&self, p: Perm, k: &[TermId], from: TermId) -> Result<Option<TermId>, StorageError> {
+            if self.seeks.fetch_add(1, Ordering::Relaxed) == 1 {
+                if let Some(stop) = &self.interrupt { stop.cancel() }
+                else { return Err(StorageError::other("probe failed")) }
+            }
+            self.graph.seek(p, k, from)
+        }
+    }
+    let q = "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }";
+    for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
+        let snap = Meter {
+            graph: MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap(),
+            interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
+            seeks: 0.into(),
+        };
+        let memory = MemoryBudget::new(8192);
+        let opts = Options { interrupt: snap.interrupt.as_ref(), memory_budget: Some(&memory), ..Default::default() };
+        assert_eq!(query_with(&snap, q, &opts).unwrap_err().kind, expected);
+        assert!(snap.seeks.load(Ordering::Relaxed) >= 2);
+        assert_eq!(memory.used(), 0);
+    }
+}
+
 /// `Options::csr_paths` on and off give the same rows in the same order (the CSR keeps the seek BFS's discovery
 /// order and the all-pairs start order, see `path.rs`), on random graphs with cycles, self-loops, two predicates and
 /// nodes that occur only as objects.
