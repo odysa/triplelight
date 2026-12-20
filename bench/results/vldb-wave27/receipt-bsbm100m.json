@@ -1,0 +1,6 @@
+{
+  "dataset": "bsbm100m",
+  "boot": "0f8526e0-ba36-4f90-80e2-2f842399fff2",
+  "input_sha256": "9f72d493f1a8040558afdeb5b719dae9037625bb4911b36387a44746097707ba",
+  "manifest_sha256": "c78086d9a8d94101fac3b0f13c4206ebec9b189176cc54a8615572b3a88e25c4"
+}
