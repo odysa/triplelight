@@ -1,0 +1,66 @@
+{
+  "meeting": {
+    "costs": {
+      "0,1": {
+        "cases": 10,
+        "lower": 258449,
+        "optimum": 409593
+      },
+      "1,0": {
+        "cases": 10,
+        "lower": 37129,
+        "optimum": 38149
+      },
+      "1,1": {
+        "cases": 10,
+        "lower": 318900,
+        "optimum": 477158
+      },
+      "16,1": {
+        "cases": 10,
+        "lower": 1155546,
+        "optimum": 1188863
+      },
+      "4,1": {
+        "cases": 10,
+        "lower": 497692,
+        "optimum": 650838
+      }
+    },
+    "packing": 35026,
+    "seen": 140034,
+    "support": 25029
+  },
+  "paired": {
+    "costs": {
+      "0,1": {
+        "cases": 10,
+        "lower": 258749,
+        "optimum": 410929
+      },
+      "1,0": {
+        "cases": 10,
+        "lower": 37121,
+        "optimum": 38149
+      },
+      "1,1": {
+        "cases": 10,
+        "lower": 319254,
+        "optimum": 478316
+      },
+      "16,1": {
+        "cases": 10,
+        "lower": 1155242,
+        "optimum": 1188887
+      },
+      "4,1": {
+        "cases": 10,
+        "lower": 498174,
+        "optimum": 652060
+      }
+    },
+    "packing": 35018,
+    "seen": 140625,
+    "support": 25028
+  }
+}
