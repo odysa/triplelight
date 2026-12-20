@@ -71,9 +71,9 @@ def ready(proc, port):
     raise TimeoutError("server did not start")
 
 
-def drain(port, request):
+def drain(port, request, *, media=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=180)
-    headers = {"Accept": "application/sparql-results+json",
+    headers = {"Accept": media or "application/sparql-results+json",
                "Content-Type": "application/x-www-form-urlencoded", "Connection": "close"}
     try:
         start = time.perf_counter_ns()
@@ -82,7 +82,10 @@ def drain(port, request):
         if response.status != 200:
             raise RuntimeError(f"HTTP {response.status}")
         body = response.read()
-        return (time.perf_counter_ns() - start) / 1e6, body
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+        if media and response.getheader("Content-Type") != media + "; charset=utf-8":
+            raise RuntimeError(f"unexpected content type {response.getheader('Content-Type')!r} for {media}")
+        return elapsed, body
     finally:
         conn.close()
 
@@ -101,7 +104,7 @@ def stop(proc):
     raise TimeoutError("server did not stop")
 
 
-def measure(binary, store, name, query, runs, expected, validate):
+def measure(binary, store, name, query, runs, expected, validate, *, media=None):
     request = urllib.parse.urlencode({"query": query}).encode()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -114,7 +117,7 @@ def measure(binary, store, name, query, runs, expected, validate):
     try:
         ready(proc, port)
         for i in range(runs + 2):
-            elapsed, body = drain(port, request)
+            elapsed, body = drain(port, request, media=media)
             samples.append(elapsed)
             digest = hashlib.sha256(body).hexdigest()
             if wire is None:
