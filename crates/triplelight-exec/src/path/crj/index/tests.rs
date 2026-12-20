@@ -14,7 +14,11 @@ impl Record for Pair {
 #[test]
 fn sorted_prefix_and_unordered_tail_share_stable_ordinals() {
     for sorted in [true, false] {
-        let mut values = Discoveries::new(sorted);
+        let mut values = Discoveries::new(if sorted {
+            Layout::Ordered
+        } else {
+            Layout::Hash
+        });
         let mut space = Space::new(None, 0, None).unwrap();
         for length in [13120, 1, 63, 4096, 0, 257, 17] {
             let mut ids = BTreeMap::new();
@@ -50,7 +54,7 @@ fn sorted_prefix_and_unordered_tail_share_stable_ordinals() {
             assert!(!values.has((0, u64::MAX)));
         }
         values.recycle(&mut space);
-        assert_eq!(values.residency(), [0, 0, 0]);
+        assert_eq!(values.residency(), [0, 0, 0, 0]);
         assert_eq!(space.bytes, 0);
     }
 }
@@ -58,12 +62,12 @@ fn sorted_prefix_and_unordered_tail_share_stable_ordinals() {
 #[test]
 fn no_slots_for_a_strict_run_even_across_empty_and_duplicate_roots() {
     let mut space = Space::new(None, 0, None).unwrap();
-    let mut values = Discoveries::new(true);
+    let mut values = Discoveries::new(Layout::Ordered);
     for i in 0..16_384 {
         assert_eq!(values.intern(Pair(i, 1), &mut space), Some((i, true)));
         assert_eq!(values.intern(Pair(0, 1), &mut space), Some((0, false)));
     }
-    assert_eq!(values.residency(), [16_384, 0, 0]);
+    assert_eq!(values.residency(), [16_384, 0, 0, 16_384]);
     values.recycle(&mut space);
     assert_eq!(space.bytes, 0);
 }
@@ -73,7 +77,7 @@ fn refusing_first_hash_slots_leaves_the_ordered_records_unchanged() {
     let limit = 4 * size_of::<Pair>() as u64;
     let budget = MemoryBudget::new(limit);
     let mut space = Space::new(Some(&budget), 0, None).unwrap();
-    let mut values = Discoveries::new(true);
+    let mut values = Discoveries::new(Layout::Ordered);
     for i in 0..3 {
         assert_eq!(
             values.intern(Pair(2, u64::from(i)), &mut space),
@@ -81,9 +85,44 @@ fn refusing_first_hash_slots_leaves_the_ordered_records_unchanged() {
         );
     }
     assert_eq!(values.intern(Pair(1, 9), &mut space), None);
-    assert_eq!(values.residency(), [3, 0, 0]);
+    assert_eq!(values.residency(), [3, 0, 0, 4]);
     assert_eq!(values.intern(Pair(2, 2), &mut space), Some((2, false)));
     drop(values);
     drop(space);
     assert!(budget.try_charge(limit).is_ok());
+}
+
+#[test]
+fn reserve_the_old_and_new_vectors_even_when_doubling_would_fail() {
+    let size = size_of::<Pair>() as u64;
+    for (layout, limit, admitted) in [
+        (Layout::Ordered, 11, false),
+        (Layout::Limited, 9, false),
+        (Layout::Limited, 10, true),
+        (Layout::Limited, 12, true),
+    ] {
+        let budget = MemoryBudget::new(limit * size);
+        let mut space = Space::new(Some(&budget), 0, None).unwrap();
+        let mut values = Discoveries::new(layout);
+        for i in 0..4 {
+            assert_eq!(
+                values.intern(Pair(1, u64::from(i)), &mut space),
+                Some((i, true))
+            );
+        }
+        assert_eq!(
+            values.intern(Pair(1, 4), &mut space),
+            admitted.then_some((4, true))
+        );
+        if admitted {
+            assert_eq!(values.residency(), [5, 0, 0, limit - 4]);
+            assert_eq!(space.peak(), limit * size);
+        } else {
+            assert_eq!(values.residency(), [4, 0, 0, 4]);
+            assert_eq!(space.peak(), 4 * size);
+        }
+        drop(values);
+        drop(space);
+        assert_eq!(budget.used(), 0);
+    }
 }

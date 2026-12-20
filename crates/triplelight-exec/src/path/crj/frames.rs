@@ -1,5 +1,6 @@
 //! Physical access experiments. None may look ahead in a logical
 //! adjacency stream. A proof must be identical to one from ordinary seeks.
+use super::index::Layout;
 use super::protocol::{Pair, Proof};
 use crate::{
     model::TermId,
@@ -28,6 +29,7 @@ enum Frontier {
     Ordered,
     Bracket,
     Both,
+    Limited,
 }
 
 impl Frontier {
@@ -37,6 +39,7 @@ impl Frontier {
             Self::Ordered => "ordered",
             Self::Bracket => "bracket",
             Self::Both => "both",
+            Self::Limited => "limited",
         }
     }
 }
@@ -59,6 +62,7 @@ fn selected() -> (Policy, bool, Frontier) {
                 Ok("ordered") => Frontier::Ordered,
                 Ok("bracket") => Frontier::Bracket,
                 Ok("both") => Frontier::Both,
+                Ok("limited") => Frontier::Limited,
                 _ => Frontier::Hash,
             }
         } else {
@@ -72,8 +76,12 @@ fn selected() -> (Policy, bool, Frontier) {
     })
 }
 
-pub(super) fn ordered() -> bool {
-    matches!(selected().2, Frontier::Ordered | Frontier::Both)
+pub(super) fn layout() -> Layout {
+    match selected().2 {
+        Frontier::Ordered | Frontier::Both => Layout::Ordered,
+        Frontier::Limited => Layout::Limited,
+        _ => Layout::Hash,
+    }
 }
 
 pub(super) fn compressed() -> Option<FrameAccess> {
@@ -89,7 +97,7 @@ pub(super) struct Trial {
     policy: Policy,
     frontier: Frontier,
     bracket: [u64; 2],
-    residency: [u64; 3],
+    residency: [u64; 4],
     resumes: u64,
     advances: u64,
     ends: u64,
@@ -168,8 +176,10 @@ impl Trial {
             self.bounds += 1;
             return Some(key == last && last.0 != 0);
         }
-        if matches!(self.frontier, Frontier::Bracket | Frontier::Both)
-            && let Some(hit) = bracket()
+        if matches!(
+            self.frontier,
+            Frontier::Bracket | Frontier::Both | Frontier::Limited
+        ) && let Some(hit) = bracket()
         {
             self.bracket[usize::from(hit)] += 1;
             return Some(hit);
@@ -212,7 +222,7 @@ impl Trial {
         }
     }
 
-    pub(super) fn residency(&mut self, counters: [u64; 3]) {
+    pub(super) fn residency(&mut self, counters: [u64; 4]) {
         for (sum, value) in self.residency.iter_mut().zip(counters) {
             *sum += value
         }
@@ -232,9 +242,9 @@ impl Trial {
         }
         write!(out, ",\"frame_resumes\":{},\"frame_advances\":{},\"frame_ends\":{},\"direct_rounds\":{},\"root_questions\":{},\"root_bounds\":{},\"root_members\":{}",
                self.resumes, self.advances, self.ends, self.direct, self.questions, self.bounds, self.members).unwrap();
-        let [sorted, hashed, slots] = self.residency;
+        let [sorted, hashed, slots, capacity] = self.residency;
         let [misses, hits] = self.bracket;
-        write!(out, ",\"frontier\":\"{}\",\"frontier_sorted\":{sorted},\"frontier_hashed\":{hashed},\"frontier_slots\":{slots},\"bracket_misses\":{misses},\"bracket_hits\":{hits}",self.frontier.name()).unwrap();
+        write!(out, ",\"frontier\":\"{}\",\"frontier_sorted\":{sorted},\"frontier_hashed\":{hashed},\"frontier_slots\":{slots},\"frontier_capacity\":{capacity},\"bracket_misses\":{misses},\"bracket_hits\":{hits}",self.frontier.name()).unwrap();
         if matches!(self.policy, Policy::Packed | Policy::Carry) {
             let lane = self.lane;
             write!(

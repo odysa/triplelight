@@ -118,7 +118,7 @@ struct Side<'g> {
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Discoveries::new(super::frames::ordered()), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Discoveries::new(super::frames::layout()), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;

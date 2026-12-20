@@ -231,10 +231,10 @@ impl Meter {
         &mut self, probe: &dyn crate::storage::Probe, predicate: TermId, key: TermId,
         root_prefix: impl FnOnce() -> Option<(TermId, TermId)>, bracket: impl FnOnce() -> Option<bool>,
     ) -> Option<bool> {
-        self.frames.member(probe, predicate, key, root_prefix,bracket)
+        self.frames.member(probe, predicate, key, root_prefix, bracket)
     }
 
-    pub(super) fn close_probe(&mut self, probe: &dyn crate::storage::Probe, occupancy:[u64;3]) {
+    pub(super) fn close_probe(&mut self, probe: &dyn crate::storage::Probe, occupancy: [u64; 4]) {
         self.frames.residency(occupancy);
         if self.timed && super::frames::compressed().is_some() {
             self.frames.lane_work(probe.frame_work());
