@@ -1,6 +1,7 @@
 //! Basic-graph-pattern evaluation over flat row buffers (`w` IDs per row, no per-row allocation), parallelized
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 pub(super) mod scan;
+mod anchor;
 mod degree;
 mod expansion;
 mod flat;
@@ -186,7 +187,7 @@ const LF_SMALL_LIST_MAX: usize = 8;
 type FilterRows<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>) + 'a;
 
 struct Consumer<'a> {
-    filter: &'a mut FilterRows<'a>,
+    filter: Option<&'a mut FilterRows<'a>>,
     distinct: Option<witness::Witnesses>,
 }
 
@@ -207,6 +208,8 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
 
 /// Input rows between two interrupt checks inside a probe join (each row may extend into many).
 const CHECK_ROWS: usize = 64;
+/// Keep a disconnected interval behind connected work when costs are close.
+const DISCONNECTED_COST: u64 = 1_000_000;
 
 /// Appends `row` extended by one matching index row, where `value(k)` is that row's value at key position `k`.
 /// A variable bound by the row must equal the index value (repeated variable); otherwise the candidate is dropped.
@@ -244,29 +247,31 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
-    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, trace: Option<&mut Trace>) -> Vec<TermId> {
+    fn join_step(&self, pat: &[Slot; 3], pi: usize, mut rows: Vec<TermId>, bound: &mut HashSet<usize>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, trace: Option<&mut Trace>) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let union = post.distinct.as_mut().and_then(|d| d.union(self.snap, pat, bound, rows, || self.check()));
+        let input = rows.len();
+        let union = post.distinct.as_mut().and_then(|d| d.union(self.snap, pat, bound, &rows, || self.check()));
         let fused = union.is_some();
-        let (mut out, access) = match union {
-            Some(out) => (out, "witness-union"),
-            None => {
-                if selection.is_some() && let Some(out) = self.extend_selected(pat, rows, bound, selection) {
-                    (out, "path-membership")
-                } else { self.extend_via(pat, rows) }
-            }
+        let (mut out, access) = if !fused && self.retain_members(pat, &mut rows) {
+            (rows, "member-merge")
+        } else {
+            let result = if let Some(out) = union {
+                (out, "witness-union")
+            } else if selection.is_some() && let Some(out) = self.extend_selected(pat, &rows, bound, selection) {
+                (out, "path-membership")
+            } else {
+                self.extend_via(pat, &rows)
+            };
+            self.check_budget(input.saturating_add(result.0.len()));
+            result
         };
         let extended = out.len();
-        let step_bytes = (rows.len() + out.len()) as u64 * 8;
-        if let Some(b) = self.budget && step_bytes > b.available() {
-            super::limits::over_budget(super::OverBudget { requested: step_bytes, available: b.available() })
-        }
         for s in pat { if let Slot::Var(v) = s { bound.insert(*v); } }
-        (post.filter)(&mut out, bound);
+        if let Some(filter) = &mut post.filter { filter(&mut out, bound); }
         if let Some(d) = &mut post.distinct {
             d.after_join(pat, bound, &mut out, fused, || self.check());
         }
-        if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, rows.len() / w, extended / w, out.len() / w, t) }
+        if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, input / w, extended / w, out.len() / w, t) }
         out
     }
 
@@ -274,7 +279,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
     /// their variables are bound).
     pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_greedy_with(pats, leaves, false, rows, &mut Consumer { filter, distinct: None }, &mut None, trace)
+        self.eval_greedy_with(pats, leaves, false, rows, &mut Consumer { filter: Some(filter), distinct: None }, &mut None, trace)
     }
 
     fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
@@ -282,6 +287,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
         let mut bound = self.bound_in_every_row(&rows);
+        let fuse = self.budget.is_some() && self.ranges.is_none() && !sample
+            && selection.is_none() && post.filter.is_none() && post.distinct.is_none();
         let mut sampled_steps = 0usize;
         while !remaining.is_empty() && !rows.is_empty() {
             let is_bound_leaf = |pi: usize| {
@@ -303,10 +310,20 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                         .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
             };
             let pi = remaining.remove(k);
+            if fuse && let &[a, b] = remaining.as_slice() {
+                let start = trace.is_some().then(std::time::Instant::now);
+                if let Some(out) = self.anchored_tail(&pats[pi], &pats[a], &pats[b], &bound, &rows) {
+                    if let (Some(tr), Some(t)) = (trace.as_deref_mut(), start) {
+                        tr.note("tail", format_args!("{a},{b}"));
+                        tr.step(Some(pi), "anchored-tail", rows.len() / w, out.len() / w, out.len() / w, t);
+                    }
+                    return out;
+                }
+            }
             // Early removal could change the sample used to choose the
             // next pattern. Wait until there is at most one choice.
             let active = if remaining.len() <= 1 { &mut *selection } else { &mut None };
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, active, trace.as_deref_mut());
+            rows = self.join_step(&pats[pi], pi, rows, &mut bound, post, active, trace.as_deref_mut());
         }
         if sampled_steps > 0 && let Some(trace) = trace {
             trace.note("sampled_steps", sampled_steps);
@@ -315,14 +332,14 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 
     pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_order_with(pats, order, rows, &mut Consumer { filter, distinct: None }, &mut None, trace)
+        self.eval_order_with(pats, order, rows, &mut Consumer { filter: Some(filter), distinct: None }, &mut None, trace)
     }
 
     fn eval_order_with(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
         for &pi in order {
             if rows.is_empty() { break }
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, selection, trace.as_deref_mut());
+            rows = self.join_step(&pats[pi], pi, rows, &mut bound, post, selection, trace.as_deref_mut());
         }
         rows
     }
@@ -338,7 +355,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             None => { let (perm, prefix, n) = choose_perm(&fixed); self.count(perm, &prefix[..n]) as f64 }
         };
         let connected = pat.iter().any(|s| matches!(s, Slot::Var(v) if bound.contains(v)));
-        if bound.is_empty() || connected { c } else { c * 1e6 } // avoid cross products
+        if bound.is_empty() || connected { c } else { c * DISCONNECTED_COST as f64 }
     }
 
     /// The pushed-down object range of `pat` if it has one and neither its subject nor its object is bound
@@ -535,17 +552,67 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         self.extend_merge(pat, &sorted)
     }
 
+    /// A fully bound unary pattern can only filter. Under a query budget,
+    /// compact sorted rows in place instead of holding both input and output.
+    /// Consume a key once for all its duplicates and keep their input order.
+    fn retain_members(&self, pat: &[Slot; 3], rows: &mut Vec<TermId>) -> bool {
+        let w = self.w;
+        if self.budget.is_none() || w == 0 || rows.len() / w < MERGE_MIN_ROWS { return false }
+        let Some((v, (perm, prefix))) = member_key(pat) else { return false };
+        let mut distinct = 0u64;
+        let mut previous = UNBOUND;
+        for (i, row) in rows.chunks_exact(w).enumerate() {
+            if i.is_multiple_of(CHECK_ROWS) { self.check() }
+            let key = row[v];
+            if key == UNBOUND || key < previous { return false }
+            distinct += u64::from(key != previous);
+            previous = key;
+        }
+        self.check_budget(rows.len());
+        let mut from = rows[v];
+        let (mut read, mut write) = (0, 0);
+        // Every admissible key certifies that all smaller, unprocessed
+        // inputs are gaps. Return the next key still needing a decision.
+        let mut accept = |key| {
+            while rows[read + v] <= key {
+                if rows[read + v] == key {
+                    if write != read { rows.copy_within(read..read + w, write) }
+                    write += w;
+                }
+                read += w;
+                if read == rows.len() { return None }
+                if read.is_multiple_of(CHECK_ROWS) { self.check() }
+            }
+            Some(rows[read + v])
+        };
+        if self.count(perm, &prefix) > distinct.saturating_mul(PROBE_ROWS) {
+            let mut probe = self.snap.probe(perm);
+            while let Some(key) = probe.seek(&prefix, from).unwrap_or_else(|e| storage_failure(e)) {
+                let Some(next) = accept(key) else { break };
+                from = next;
+            }
+        } else {
+            'list: for batch in self.snap.scan_from(perm, &prefix, from) {
+                self.check();
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                for &key in &batch.cols[2] {
+                    if accept(key).is_none() { break 'list }
+                }
+            }
+        }
+        rows.truncate(write);
+        // Sparse survivors can become an owned result kept by the caller.
+        if write <= rows.capacity() / 4 { rows.shrink_to_fit() }
+        true
+    }
+
     /// Test fully bound rows against one ordered list. A seek certifies
     /// both its hit and the gap from the requested key up to that hit.
     /// Keep that interval even when inputs repeat or arrive out of order.
     fn extend_member_cursor(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 || rows.len() / w < 32 || self.budget.is_some() { return None }
-        let v = match *pat {
-            [Slot::Var(v), _, _] | [_, _, Slot::Var(v)] => v,
-            _ => return None,
-        };
-        let (perm, prefix) = unary_key(pat, v)?;
+        let (v, (perm, prefix)) = member_key(pat)?;
         if rows.chunks_exact(w).any(|r| r[v] == UNBOUND) { return None }
         // A memory index exposes the whole list directly. Locate that slice
         // once instead of finding the constant prefix again on every seek.
@@ -954,13 +1021,21 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         let (first, rest) = self.lf_first_candidates(&plans, order[0], row, &counts, true);
         if first.is_empty() { return Vec::new() }
+        // Only complete solutions contribute to the output. A root key
+        // or a partial binding can still fail a deeper intersection.
+        let size = Expansion::new(self.budget, 0);
         let run = |vals: &[TermId], r: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + '_>]| {
             let mut out = Vec::with_capacity(vals.len().min(64).saturating_mul(self.w));
+            let mut emit = |solution: &[TermId]| {
+                if out.len().is_multiple_of(LF_CHECK_ROWS) { self.check() }
+                size.claim(solution.len());
+                out.extend_from_slice(solution);
+            };
             let mut next_min = TermId(0);
             for (idx, &x) in vals.iter().enumerate() {
                 if idx.is_multiple_of(LF_CHECK_ROWS) { self.check() }
                 match lf_match_rest(&rest, x, &mut next_min, probes) {
-                    Some(true) => { r[order[0]] = x; self.lf_depth(&plans, &counts, &order, 1, r, probes, &mut out) }
+                    Some(true) => { r[order[0]] = x; self.lf_depth(&plans, &counts, &order, 1, r, probes, &mut emit) }
                     Some(false) => {}
                     None => break,
                 }
@@ -968,11 +1043,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             out
         };
         if first.len() >= LF_PAR_MIN {
-            let parts: Vec<Vec<TermId>> = first.par_chunks(LF_PAR_CHUNK).map(|vals| {
+            let parts: Vec<Vec<TermId>> = first.par_chunks(LF_PAR_CHUNK).panic_fuse().map(|vals| {
                 let (mut r, mut probes) = (row.to_vec(), self.make_probes(&plans));
                 run(vals, &mut r, &mut probes)
             }).collect();
-            self.check_budget(parts.iter().map(Vec::len).sum());
             parts.concat()
         } else {
             let (mut r, mut probes) = (row.to_vec(), self.make_probes(&plans));
@@ -1530,21 +1604,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
     }
 
-    fn lf_depth<'b>(&self, plans: &[(Perm, [Slot; 3])], counts: &[u64], order: &[usize], d: usize, row: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + 'b>], out: &mut Vec<TermId>) {
-        if d == order.len() { out.extend_from_slice(row); return }
+    fn lf_depth<'b>(
+        &self,
+        plans: &[(Perm, [Slot; 3])],
+        counts: &[u64],
+        order: &[usize],
+        d: usize,
+        row: &mut [TermId],
+        probes: &mut [Box<dyn Probe + 'b>],
+        emit: &mut impl FnMut(&[TermId]),
+    ) {
+        if d == order.len() { emit(row); return }
         let v = order[d];
         let mut its = build_leap_iters(plans, v, row, Some(counts));
-        if d + 1 == order.len() {
-            self.leap_iters(its.as_mut_slice(), probes, true, |x, _| {
-                let start = out.len();
-                out.extend_from_slice(row);
-                out[start + v] = x;
-            });
-            return;
-        }
         self.leap_iters(its.as_mut_slice(), probes, true, |x, probes| {
             row[v] = x;
-            self.lf_depth(plans, counts, order, d + 1, row, probes, out);
+            if d + 1 == order.len() {
+                emit(row);
+            } else {
+                self.lf_depth(plans, counts, order, d + 1, row, probes, emit);
+            }
         });
         row[v] = UNBOUND;
     }
@@ -1553,12 +1632,17 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 /// An ordered list of IDs, one per binding of the only variable.
 type UnaryKey = (Perm, [TermId; 2]);
 
-fn unary_key(pat: &[Slot; 3], center: usize) -> Option<UnaryKey> {
+fn member_key(pat: &[Slot; 3]) -> Option<(usize, UnaryKey)> {
     match *pat {
-        [Slot::Var(v), Slot::Const(Some(p)), Slot::Const(Some(o))] if v == center => Some((Perm::Pos, [p, o])),
-        [Slot::Const(Some(s)), Slot::Const(Some(p)), Slot::Var(v)] if v == center => Some((Perm::Spo, [s, p])),
+        [Slot::Var(v), Slot::Const(Some(p)), Slot::Const(Some(o))] => Some((v, (Perm::Pos, [p, o]))),
+        [Slot::Const(Some(s)), Slot::Const(Some(p)), Slot::Var(v)] => Some((v, (Perm::Spo, [s, p]))),
         _ => None,
     }
+}
+
+fn unary_key(pat: &[Slot; 3], center: usize) -> Option<UnaryKey> {
+    let (v, key) = member_key(pat)?;
+    (v == center).then_some(key)
 }
 
 enum StarPlan {

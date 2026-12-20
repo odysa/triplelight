@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify exact expansion-suite receipts and report mean process medians in ms."""
+"""Verify exact synthetic join receipts and report mean process medians in ms."""
 import argparse
 from collections import defaultdict
 import hashlib
@@ -8,7 +8,8 @@ from pathlib import Path
 import re
 import statistics
 
-from join_limits import triples, workload
+import anchor
+from join_limits import expected, member_triples, membership, triples, workload
 
 
 def require(ok, message):
@@ -16,21 +17,36 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def fixture():
+def fixture(suite="expansion", memory_mb=1):
+    allowed = {"expansion": (1,), "membership": (1, 8), "anchor": (1, 64)}
+    require(memory_mb in allowed[suite], f"{suite} accepts MiB budgets {allowed[suite]}")
+    refusals = set()
+    if suite == "anchor":
+        records = anchor.triples()
+        scenarios, refusals = anchor.workload(expected, memory_mb)
+    elif suite == "membership":
+        records = member_triples()
+        scenarios = sorted(membership(), key=lambda case: case[0].split("-")[0])
+        if memory_mb == 1:
+            refusals = {"pos-large", "spo-large"}
+    else:
+        records, scenarios = triples(), workload()
     h = hashlib.sha256()
-    for n, triple in enumerate(triples(), 1):
+    for n, triple in enumerate(records, 1):
         h.update((triple + "\n").encode("ascii"))
-    expected = {label: answer for label, _, _, answer in workload()}
-    return h.hexdigest(), n, expected
+    answers = {label: answer for label, _, _, answer in scenarios}
+    return (h.hexdigest(), n, answers), {tag: None for tag in refusals}
 
 
-def check(data, graph, wire):
+def check(data, graph, wire, *, memory_mb=1, overrides=None):
     sha, n, answers = graph
     require(data["input_sha256"] == sha and data["policy"]["expected_triples"] == n,
             "different fixture")
     require(data["answers"] == answers, "different oracle")
-    require(data["policy"]["memory_mb"] == 1 and data["policy"]["cache_mb"] == 32,
-            "wrong budget or cache for expansion")
+    overrides = overrides or {}
+    require(data.get("baseline_overrides", {}) == overrides, "different baseline refusals")
+    require(data["policy"]["memory_mb"] == memory_mb and data["policy"]["cache_mb"] == 32,
+            "wrong budget or cache")
     require(all(re.fullmatch("[0-9a-f]{64}", f) for f in
                 [data["builder"], data["manifest_sha256"], *data["binaries"].values()]),
             "missing file identity")
@@ -47,6 +63,8 @@ def check(data, graph, wire):
         for row in rows:
             name = row["case"]
             expected = answers[name]
+            if block["binary"] == "A":
+                expected = overrides.get(name, expected)
             require(row["start"] == 1 and all(type(row[k]) is int and row[k] > 0
                                               for k in ("wall_ns", "ids_ns")),
                     f"{name} worker restart or invalid time")
@@ -69,8 +87,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipts", nargs="+", type=Path,
                         help="compare runs on one graph, boot and policy with a common candidate")
+    parser.add_argument("--suite", choices=("expansion", "membership", "anchor"), default="expansion")
+    parser.add_argument("--memory-mb", type=int, default=1)
     args = parser.parse_args()
-    graph = fixture()
+    graph, overrides = fixture(args.suite, args.memory_mb)
     wire, identity = {}, {}
     for path in args.receipts:
         data = json.loads(path.read_text())
@@ -82,7 +102,8 @@ def main():
             require(identity.setdefault("boot", data["boot"]) == data["boot"], "boot changed")
         else:
             print(f"{path.name} has no boot ID, check adjacent run receipts before pooling")
-        times = check(data, graph, wire)
+        require(data.get("suite", "expansion") == args.suite, "different suite")
+        times = check(data, graph, wire, memory_mb=args.memory_mb, overrides=overrides)
         print(f"{path.name} threads={data['threads']} memory={data['policy']['memory_mb']} MiB")
         for arm in "AB":
             blocks = [b for b in data["blocks"] if b["binary"] == arm]
@@ -91,6 +112,8 @@ def main():
             print(f"{arm} process peaks MiB={peaks} and CPU seconds={cpu}")
         for name, (a, b) in times.items():
             status = "refusal" if data["answers"][name] is None else "answer"
+            if name in overrides:
+                status = "refusal to answer"
             print(f"{name:12} {status} {a:10.3f} {b:10.3f}")
 
 
