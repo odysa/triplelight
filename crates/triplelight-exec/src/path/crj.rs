@@ -483,14 +483,13 @@ mod tests {
                 }
                 let (events, rounds, seeks, _) = batch.meter.work();
                 let (items, _) = batch.meter.purchases();
-                let k = u64::from(n);
-                let forward = 4*k + 1;
+                let forward = 4*n + 1;
                 assert_eq!(items, seeks);
                 if advance {
                     assert_eq!(rounds, forward);
                     assert_eq!(items, 2*forward);
                 } else {
-                    assert_eq!(rounds, k*(2*k+3));
+                    assert_eq!(rounds, n*(2*n+3));
                     assert_eq!(events, 2*rounds);
                     assert_eq!(items, forward+rounds);
                 }
