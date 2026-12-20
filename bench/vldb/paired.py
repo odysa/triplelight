@@ -43,10 +43,25 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--stats", action="store_true")
     parser.add_argument("--small", action="store_true", help="aggregate stress cases and parameter variants only")
+    parser.add_argument("--only", nargs="+", metavar="NAME",
+                        help="restrict the run to these named stress cases or parameter variants")
     parser.add_argument("--runs", type=int, default=5)
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("need at least one timed run")
+    suites = {}
+    for suite, (_, queries) in SUITES.items():
+        if suite == "bsbm":
+            queries = queries + variants()
+        if args.small:
+            queries = [(n, q) for n, q in queries if "GROUP BY" in q]
+        if args.only:
+            queries = [(n, q) for n, q in queries if n in args.only]
+        if queries:
+            suites[suite] = queries
+    missing = set(args.only or ()) - {n for queries in suites.values() for n, _ in queries}
+    if missing:
+        parser.error("unknown or excluded cases: " + ", ".join(sorted(missing)))
     bins = {"A": args.baseline.resolve(), "B": args.candidate.resolve()}
     report = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -57,13 +72,7 @@ def main():
         "queries": {},
     }
     partial = args.output.with_suffix(".partial")
-    for suite, (_, queries) in SUITES.items():
-        if args.small:
-            queries = [(n, q) for n, q in queries if "GROUP BY" in q]
-            if not queries:
-                continue
-        if suite == "bsbm":
-            queries = queries + variants()
+    for suite, queries in suites.items():
         store = Path(args.stores.format(suite=suite))
         for label in "ABBA":
             print(suite, label, flush=True)
