@@ -80,3 +80,33 @@ test_real_plan_is_pinned_to_the_original_bytes (test_variant.Mapping.test_real_p
 Ran 41 tests in 86.238s
 
 OK (skipped=3)
+
+Delegated Linux checks using the wdoptional workers built from 622a0fed
+Harness caefe3ecff0a3d217eee8b275b73a2e4deb6196a
+9ae2bd25fb45a8f32c60d28292f67de705221fa2974e986aae0205523c740c2d  triplelight
+2c2bdb5df8a0256c034114157d0c5dd3c072e2f686582eada294ca5f67067311  wdbench-ids
+RAYON_NUM_THREADS 4
+System Linux 7.0.0-1021-gcp x86_64
+Python 3.12.3
+test_ambiguous_or_malformed_frames (test_framed.Framing.test_ambiguous_or_malformed_frames) ... ok
+test_every_body_cut_including_the_terminal_chunk (test_framed.Framing.test_every_body_cut_including_the_terminal_chunk) ... ok
+test_pipe_requires_every_announced_byte_even_for_valid_json (test_framed.Framing.test_pipe_requires_every_announced_byte_even_for_valid_json) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.167s
+
+OK
+test_limits_ancestor_and_missing_controller_fail_closed (test_cgroup.Accounting.test_limits_ancestor_and_missing_controller_fail_closed) ... ok
+test_requires_an_actual_delegation_and_both_flags (test_cgroup.Accounting.test_requires_an_actual_delegation_and_both_flags) ... ok
+test_snapshot_and_attachment (test_cgroup.Accounting.test_snapshot_and_attachment) ... ok
+test_oom_timeout_descendants_spills_and_restarts (test_cgroup.Delegated.test_oom_timeout_descendants_spills_and_restarts) ... ok
+test_real_http_and_embedded (test_cgroup.Delegated.test_real_http_and_embedded) ... ok
+test_startup_failure_timeout_and_oom_are_distinct (test_cgroup.Delegated.test_startup_failure_timeout_and_oom_are_distinct) ... ok
+test_exit_without_oom_and_late_kill_accounting (test_cgroup.Lifecycle.test_exit_without_oom_and_late_kill_accounting) ... ok
+test_timeout_in_http_startup_count_is_a_startup_timeout (test_cgroup.Lifecycle.test_timeout_in_http_startup_count_is_a_startup_timeout) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.268s
+
+OK
+Verified 3 framing tests and 8 cgroup tests without skips
