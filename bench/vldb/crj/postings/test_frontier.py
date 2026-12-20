@@ -4,7 +4,7 @@ import unittest
 
 from ..oracle.graph import Graph, offline
 from .relay import CITED, PACE, WINDOW, run
-from .relay_dispatch import WORKERS, compare, read_ledger, report, validate_predictions
+from .relay_dispatch import BUILDS, WORKERS, compare, read_ledger, report, validate_predictions
 from .report import RESULTS, lines
 
 
@@ -56,8 +56,13 @@ class Dispatch(unittest.TestCase):
 
     def test_complete_workers(self):
         totals = report(self.folder)
-        self.assertEqual(set(totals), {m for _, modes in WORKERS.values() for m in modes})
+        self.assertEqual(set(totals), {m for _, modes in WORKERS.values() for m in modes}
+                         | {f"skip-{m}" for m in CITED})
         self.assertEqual(totals["guarded"]["events"], 345052)
+        for m in CITED:
+            self.assertEqual(totals[m]["events"], totals[f"skip-{m}"]["events"])
+            self.assertEqual(totals[m]["citation_miss"] - totals[f"skip-{m}"]["citation_miss"],
+                             totals[m]["unopened_misses"])
 
     def test_forecasts_are_exact_and_public(self):
         rows = lines(self.folder / "predictions.jsonl")
@@ -69,7 +74,7 @@ class Dispatch(unittest.TestCase):
             p[key] += 10**9
             with self.assertRaises(ValueError):
                 validate_predictions(altered)
-        for arm in WORKERS:
+        for arm in BUILDS:
             ledger = read_ledger(self.folder / f"{arm}.jsonl")
             for field in ("sources", "relayed", "rounds", "typed", "local_path"):
                 altered = deepcopy(ledger)

@@ -1705,3 +1705,24 @@ python3 -B -m "$d" capture "$label" "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/$labe
 python3 -B -m "$d" project "$label" "$PRIVATE/predictions.jsonl" \
     "$WORKER" "$PRIVATE/$label/probe" --revision "$revision" > "$PRIVATE/$label.jsonl"
 ```
+
+### Checking the unopened-root filter separately
+
+The [follow-up ledger](../bench/results/crj-posting-oracle/relay/skip.jsonl)
+covers `2383586f45a203f0deed208f7dd47d0ed7b1cb4c`. Use `label=skip` and
+that revision with the same capture and projection commands. The public
+report also checks these runs. The checker subtracts only the previously
+predicted misses at unopened same-role roots. No measured counter from
+the filtered build enters that prediction.
+
+| Policy | Earlier verdict lookups | With filter | Lookups removed |
+|---|---:|---:|---:|
+| cited4 | 324,116 | 24,346 | 299,770 |
+| cited16 | 797,622 | 45,362 | 752,260 |
+| guarded-cited | 216,207 | 28,709 | 187,498 |
+
+All 30 runs match those per-query predictions. The total across these
+three strategies drops from 1,337,945 to 98,417 lookups. Each run keeps
+its earlier hits, certified exits, principal rounds, auxiliary steps,
+graph events and typed answer. This is a count of verdict-table probes.
+It predicts neither a proportional speedup nor an I/O saving.

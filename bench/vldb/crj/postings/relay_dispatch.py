@@ -20,6 +20,7 @@ WORKERS = {
     "frontier": ("deac314db805069e7c4cc3351cc6824a72f8e923", tuple(WINDOW)),
     "cited": ("24bb50bc5e3125eb87695814fb533561289bf473", tuple(CITED)),
 }
+BUILDS = WORKERS | {"skip": ("2383586f45a203f0deed208f7dd47d0ed7b1cb4c", tuple(CITED))}
 
 
 def metrics(mode):
@@ -109,7 +110,7 @@ def validate_predictions(forecasts):
 
 
 def compare(label, ledger, forecasts):
-    revision, policies = WORKERS[label]
+    revision, policies = BUILDS[label]
     check_runs(ledger, 4, policies, metrics)
     if ledger["revision"] != revision:
         raise ValueError("unexpected worker revision")
@@ -119,6 +120,8 @@ def compare(label, ledger, forecasts):
         mode = attempt["policy"]
         expected = index[attempt["id"], mode]
         fields = expected["predictions"][mode]
+        if label == "skip":
+            fields = fields | {"citation_miss": fields["citation_miss"] - fields["unopened_misses"]}
         if (any(attempt[k] != expected[k] for k in ("rows", "pairs"))
                 or any(attempt[k] != fields[k] for k in (*metrics(mode), "sources", "targets"))):
             raise ValueError("worker disagrees with independent relay replay")
@@ -136,9 +139,10 @@ def read_ledger(path):
 def report(directory):
     predictions = lines(directory / "predictions.jsonl")
     totals = {}
-    for label in WORKERS:
+    for label in BUILDS:
         ledger = read_ledger(directory / f"{label}.jsonl")
-        totals.update(compare(label, ledger, predictions))
+        for policy, counters in compare(label, ledger, predictions).items():
+            totals[f"skip-{policy}" if label == "skip" else policy] = counters
     return totals
 
 
@@ -149,11 +153,11 @@ def main():
     for name in ("source", "store", "reader", "original", "expanded"):
         private.add_argument(name, type=Path)
     record = commands.add_parser("capture")
-    record.add_argument("label", choices=WORKERS)
+    record.add_argument("label", choices=BUILDS)
     for name in ("source", "store", "binary", "private"):
         record.add_argument(name, type=Path)
     redact = commands.add_parser("project")
-    redact.add_argument("label", choices=WORKERS)
+    redact.add_argument("label", choices=BUILDS)
     for name in ("forecasts", "binary", "prefix"):
         redact.add_argument(name, type=Path)
     redact.add_argument("--revision", required=True)
@@ -165,9 +169,9 @@ def main():
     elif args.action == "capture":
         os.umask(0o077)
         os.environ["RAYON_NUM_THREADS"] = "2"
-        capture(args, WORKERS[args.label][1])
+        capture(args, BUILDS[args.label][1])
     elif args.action == "project":
-        ledger = project(args.binary, args.prefix, args.revision, 4, WORKERS[args.label][1], metrics)
+        ledger = project(args.binary, args.prefix, args.revision, 4, BUILDS[args.label][1], metrics)
         compare(args.label, ledger, lines(args.forecasts))
         runs = ledger.pop("runs")
         for row in [ledger, *runs]:
