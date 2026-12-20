@@ -77,7 +77,7 @@ def measure(release, store, mode, queries, runs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", help=".rq directory or synthetic:bsbm/lubm/watdiv")
+    parser.add_argument("suite", help=".rq directory or synthetic:bsbm/lubm/watdiv/rankings")
     parser.add_argument("store", type=Path, help="immutable build-disk output")
     parser.add_argument("output", type=Path)
     parser.add_argument("--release", type=Path, default=Path("target/release"))
