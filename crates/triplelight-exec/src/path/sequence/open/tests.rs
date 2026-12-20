@@ -1,5 +1,13 @@
 use super::*;
 use crate::{Interrupt, MemoryBudget, bgp::sorted_probe_tests::Triples};
+use orbit::Method;
+
+const METHODS: [Method; 4] = [
+    Method::Chain,
+    Method::Cover,
+    Method::Reciprocal,
+    Method::Orbit,
+];
 
 fn shape(reverse: bool) -> Suffix {
     Suffix {
@@ -78,6 +86,14 @@ fn all_three_vertex_steps_keep_identity_overlap_and_hidden_witnesses_in_order() 
                 assert_eq!(budget.used(), 0);
             }
             let n = expected.len() as u64;
+            for method in METHODS {
+                assert_eq!(
+                    query.orbit(&scope, 7, method, None),
+                    Some(n),
+                    "{mask} {reverse} {}",
+                    method.label()
+                );
+            }
             assert!(query.one_step(&scope, 7).unwrap() <= n);
             assert_eq!(query.backwards(&scope, 7, None), Some(n));
             for compact in [false, true] {
@@ -115,6 +131,9 @@ fn pivot_union_counts_repeated_leaves_cycles_and_maximum_ids_only_once() {
         interrupt: None,
     };
     let query = shape(false);
+    for method in METHODS {
+        assert_eq!(query.orbit(&scope, 3, method, None), Some(9));
+    }
     for plan in [Plan::Compact, Plan::Lazy, Plan::Count, Plan::Pivot] {
         assert_eq!(query.aggregate(&scope, plan), Some(9));
     }
@@ -134,6 +153,11 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
             budget: Some(&budget),
             interrupt: None,
         };
+        for method in METHODS {
+            if let Some(n) = query.orbit(&scope, 3, method, None) {
+                assert_eq!(n, 6);
+            }
+        }
         for plan in [Plan::Compact, Plan::Lazy, Plan::Pivot, Plan::Count] {
             if let Some(n) = query.aggregate(&scope, plan) {
                 assert_eq!(n, 6);
@@ -146,6 +170,10 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
         assert_eq!(budget.used(), 0);
     }
     for plan in [
+        Plan::Orbit(Method::Orbit),
+        Plan::Orbit(Method::Chain),
+        Plan::Orbit(Method::Cover),
+        Plan::Orbit(Method::Reciprocal),
         Plan::Compact,
         Plan::Lazy,
         Plan::Count,
@@ -161,7 +189,7 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
                 budget: Some(&budget),
                 interrupt: Some(&stop),
             };
-            if matches!(plan, Plan::Pivot | Plan::Count | Plan::Lazy | Plan::Compact) {
+            if !matches!(plan, Plan::Witness | Plan::Overlap) {
                 query.aggregate(&scope, plan);
             } else {
                 query.rows(&scope, plan);
@@ -224,6 +252,11 @@ fn every_four_vertex_step_matches_weighted_transitive_closure() {
             budget: None,
             interrupt: None,
         };
+        assert_eq!(
+            shape(false).orbit(&scope, 10, Method::Orbit, None),
+            Some(expected),
+            "mask {bits}"
+        );
         for compact in [false, true] {
             assert_eq!(
                 shape(false).lazy(&scope, 10, compact, None),
@@ -316,4 +349,80 @@ fn excessive_registry_shifts_cancel_compaction_without_losing_the_answer() {
     assert_eq!(query.lazy(&scope, 1, false, None), Some(200));
     assert_eq!(query.aggregate(&scope, Plan::Compact), Some(200));
     assert_eq!(budget.used(), 0);
+}
+
+#[test]
+fn a_long_private_chain_and_a_closed_cycle_fit_without_their_vertex_sets() {
+    for cycle in [false, true] {
+        let n = 32_768;
+        let mut data = (1..n).map(|i| [i, 8, i + 1]).collect::<Vec<_>>();
+        data.extend([[n, 9, 99], [n, 9, 100], [n + 1, 9, 101]]);
+        if cycle {
+            data.push([n, 8, 1]);
+        }
+        let graph = Triples::new(&data);
+        let budget = MemoryBudget::new(512);
+        let scope = Scope {
+            graph: &graph,
+            budget: Some(&budget),
+            interrupt: None,
+        };
+        for method in [Method::Chain, Method::Cover, Method::Orbit] {
+            assert_eq!(shape(false).orbit(&scope, 3, method, None), Some(2 * n + 1));
+            assert_eq!(budget.used(), 0);
+        }
+        assert!(shape(false).lazy(&scope, 3, true, None).is_none());
+        assert!(shape(false).backwards(&scope, 3, None).is_none());
+        assert_eq!(budget.used(), 0);
+    }
+}
+
+#[test]
+fn certify_weighted_roots_on_a_lasso_and_an_interior_chain_anchor() {
+    let budget = MemoryBudget::new(512);
+    // 1 <- 2 <- 3 <- 4 <- 3. The starts per key are 4, 3, 2 and 2.
+    // 1 -> 3 -> 2 -> 4. First overlap key 2 needs a forward extension.
+    for (edges, expected) in [
+        (
+            vec![[2, 8, 1], [3, 8, 2], [4, 8, 3], [3, 8, 4]],
+            4 + 6 + 6 + 8,
+        ),
+        (vec![[1, 8, 3], [3, 8, 2], [2, 8, 4]], 1 + 6 + 6 + 16),
+    ] {
+        let mut data = edges;
+        for id in 1..=4 {
+            for j in 1..=id {
+                data.push([id, 9, 20 + j]);
+            }
+        }
+        // Unrelated vertices, including a nonfunctional component.
+        data.extend([[101, 8, 104], [102, 8, 104], [104, 8, 101]]);
+        let graph = Triples::new(&data);
+        let scope = Scope {
+            graph: &graph,
+            budget: Some(&budget),
+            interrupt: None,
+        };
+        for method in METHODS {
+            assert_eq!(shape(false).orbit(&scope, 10, method, None), Some(expected));
+            assert_eq!(budget.used(), 0);
+        }
+    }
+}
+
+#[test]
+fn a_nonreciprocal_neighbor_and_partial_cover_cannot_inherit_a_count() {
+    let mut data = vec![[1, 8, 2], [2, 8, 1], [2, 8, 3], [4, 8, 3], [u64::MAX, 8, 1]];
+    data.extend([[1, 9, 21], [2, 9, 21], [3, 9, 21], [3, 9, 22]]);
+    let graph = Triples::new(&data);
+    let scope = Scope {
+        graph: &graph,
+        budget: None,
+        interrupt: None,
+    };
+    for method in METHODS {
+        // R(1) = R(2) = {1, 2, max}. R(3) additionally contains 3 and 4.
+        assert_eq!(shape(false).orbit(&scope, 4, method, None), Some(16));
+        assert!(shape(false).orbit(&scope, u64::MAX, method, None).is_none());
+    }
 }

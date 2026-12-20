@@ -1,6 +1,7 @@
 //! An unbound star before one open edge. Every suffix key belongs to the
 //! graph domain, so every suffix triple has an identity witness. Nonempty
 //! incoming postings are necessary for any extra witnesses.
+mod orbit;
 mod pivot;
 mod rows;
 
@@ -20,6 +21,7 @@ enum Plan {
     Pivot,
     Lazy,
     Compact,
+    Orbit(orbit::Method),
 }
 
 fn policy() -> Option<Plan> {
@@ -31,6 +33,7 @@ fn policy() -> Option<Plan> {
         Ok("pivot") => Some(Plan::Pivot),
         Ok("lazy") => Some(Plan::Lazy),
         Ok("compact") => Some(Plan::Compact),
+        Ok(mode) => orbit::Method::named(mode).map(Plan::Orbit),
         _ => None,
     })
 }
@@ -121,7 +124,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     // The aggregate caller checks the sole COUNT(*), grouping and input.
     pub(crate) fn try_count_open(&self, inner: &GraphPattern) -> Option<u64> {
         let plan = policy()?;
-        if !matches!(plan, Plan::Count | Plan::Pivot | Plan::Lazy | Plan::Compact) {
+        if matches!(plan, Plan::Witness | Plan::Overlap) {
             return None;
         }
         let GraphPattern::Join { left, right } = inner else {
@@ -250,7 +253,9 @@ impl Suffix {
             .count(Perm::Pso, &[self.edge])
             .unwrap_or_else(|e| storage_failure(e));
         let mut trace = Diagnostics::open();
-        let pivot = if matches!(plan, Plan::Lazy | Plan::Compact) {
+        let pivot = if let Plan::Orbit(method) = plan {
+            self.orbit(ctx, edges, method, trace.as_mut())
+        } else if matches!(plan, Plan::Lazy | Plan::Compact) {
             self.lazy(ctx, edges, plan == Plan::Compact, trace.as_mut())
         } else if plan == Plan::Pivot {
             self.walk.predicate.and_then(|p| {
@@ -264,11 +269,10 @@ impl Suffix {
             t.note("suffix_edges", edges);
             t.note("multiplicity", result.unwrap_or(0));
             t.note("fallback", result.is_none());
-            t.note(
-                "pivot_declined",
-                matches!(plan, Plan::Pivot | Plan::Lazy | Plan::Compact) && pivot.is_none(),
-            );
-            let label = if plan == Plan::Compact && pivot.is_some() {
+            t.note("pivot_declined", plan != Plan::Count && pivot.is_none());
+            let label = if let (Plan::Orbit(method), Some(_)) = (plan, pivot) {
+                method.label()
+            } else if plan == Plan::Compact && pivot.is_some() {
                 "open-compact"
             } else if plan == Plan::Lazy && pivot.is_some() {
                 "open-lazy"
