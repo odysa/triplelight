@@ -29,11 +29,16 @@ pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
 pub(super) enum Mode {
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
+    Arena { meeting: bool, seal: bool },
     Weighted { meeting: bool, price: Price },
     Shared { meeting: bool, advance: bool },
 }
 
 impl Mode {
+    pub(super) fn posts(self) -> bool {
+        matches!(self, Self::Shared { .. } | Self::Seal { .. } | Self::Arena { .. } | Self::Weighted { .. })
+    }
+
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "observe" => Self::Observe,
@@ -57,6 +62,10 @@ impl Mode {
             "weighted4-meeting" => Self::Weighted { meeting: true, price: Price::Four },
             "weighted16-paired" => Self::Weighted { meeting: false, price: Price::Sixteen },
             "weighted16-meeting" => Self::Weighted { meeting: true, price: Price::Sixteen },
+            "arena-paired" => Self::Arena { meeting: false, seal: false },
+            "arena-meeting" => Self::Arena { meeting: true, seal: false },
+            "arena-seal-paired" => Self::Arena { meeting: false, seal: true },
+            "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "seal-paired" => Self::Seal { meeting: false },
             "seal-meeting" => Self::Seal { meeting: true },
             "memo-paired" => Self::Shared { meeting: false, advance: false },
@@ -90,6 +99,10 @@ impl Mode {
             Self::Weighted { meeting: true, price: Price::Four } => "weighted4-meeting",
             Self::Weighted { meeting: false, price: Price::Sixteen } => "weighted16-paired",
             Self::Weighted { meeting: true, price: Price::Sixteen } => "weighted16-meeting",
+            Self::Arena { meeting: false, seal: false } => "arena-paired",
+            Self::Arena { meeting: true, seal: false } => "arena-meeting",
+            Self::Arena { meeting: false, seal: true } => "arena-seal-paired",
+            Self::Arena { meeting: true, seal: true } => "arena-seal-meeting",
             Self::Seal { meeting: false } => "seal-paired",
             Self::Seal { meeting: true } => "seal-meeting",
             Self::Shared { meeting: false, advance: false } => "memo-paired",

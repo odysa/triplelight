@@ -309,7 +309,7 @@ impl Meter {
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
             }
-            if let Mode::Seal { .. } = mode {
+            if matches!(mode, Mode::Seal { .. } | Mode::Arena { seal: true, .. }) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{}", self.sealed).unwrap();
             }
@@ -317,7 +317,7 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"alpha\":{},\"alpha_max\":{},\"dual\":{},\"funded\":{}", price as u8, self.alpha_max, self.dual, self.funded).unwrap();
             }
-            if matches!(mode, Mode::Shared { .. } | Mode::Seal { .. } | Mode::Weighted { .. }) {
+            if mode.posts() {
                 use std::fmt::Write;
                 write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
                        self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();

@@ -2,6 +2,7 @@
 //! The local key is (vertex, previous neighbor). Graph, predicate and
 //! orientation are constant in a Side. UNBOUND means list start in
 //! the key, or end of list in the value. Every real term remains valid.
+use super::arena::Front;
 use super::{Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
 
 pub(super) struct Item {
@@ -57,10 +58,13 @@ impl Side<'_> {
         (cursor.node, cursor.last)
     }
 
-    fn cached(&self, root: u32) -> Option<Option<TermId>> {
-        let slot = self.postings.find(self.cell(root))?;
+    fn front(&mut self, root: u32, arena: bool, space: &mut Space<'_>) -> Option<Front> {
+        if arena {
+            return self.arena.front(root, self.roots.get(root).node, space);
+        }
+        let Some(slot) = self.postings.find(self.cell(root)) else { return Some(Front::Missing) };
         let value = self.postings.get(slot).value;
-        Some((value != UNBOUND).then_some(value))
+        Some(Front::Stored((value != UNBOUND).then_some(value)))
     }
 
     fn purchase(
@@ -94,7 +98,9 @@ impl Searches<'_> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Proof> {
+        let arena = matches!(mode, Mode::Arena { .. });
         let (meeting, advance, seal, alpha) = match mode {
+            Mode::Arena { meeting, seal } => (meeting, true, seal, 0),
             Mode::Shared { meeting, advance } => (meeting, advance, false, 0),
             Mode::Seal { meeting } => (meeting, true, true, 0),
             Mode::Weighted { meeting, price } => (meeting, false, false, price.current(self.counts())),
@@ -109,21 +115,21 @@ impl Searches<'_> {
                 return Some(Proof::Seal);
             }
             changed = false;
-            let left = self.forward.cached(f);
-            let right = self.reverse.cached(r);
+            let left = self.forward.front(f, arena, space)?;
+            let right = self.reverse.front(r, arena, space)?;
             // The control keeps the original logical round boundaries.
             // The union policy first advances any prefix available for
             // free. A billed round begins only when both next items are
             // missing, then buys both, even after a decisive first step.
-            let billed = !advance || (left.is_none() && right.is_none());
+            let billed = !advance || (matches!(left, Front::Missing) && matches!(right, Front::Missing));
             if billed {
                 meter.round(space);
             }
             let mut costs = [0; 2];
             let mut delta = 0;
             if alpha != 0 {
-                costs = [self.forward.price(f, left.is_some(), alpha),
-                         self.reverse.price(r, right.is_some(), alpha)];
+                costs = [self.forward.price(f, matches!(left, Front::Stored(_)), alpha),
+                         self.reverse.price(r, matches!(right, Front::Stored(_)), alpha)];
                 delta = costs[0].min(costs[1]);
                 meter.raise(alpha, delta);
             }
@@ -145,16 +151,20 @@ impl Searches<'_> {
                     }
                 }
                 let value = match cached {
-                    Some(v) => v,
-                    None if billed => side.purchase(root, predicate, meter, space)?,
-                    None => continue,
+                    Front::Stored(v) => v,
+                    Front::Missing if !billed => continue,
+                    Front::Missing if arena => side.read(root, predicate, meter),
+                    Front::Missing => side.purchase(root, predicate, meter, space)?,
                 };
+                if arena {
+                    side.arena.advance(root, value, space)?;
+                }
                 arrival[i] = side.deliver(root, value, pair, i == 1, meter, space)?;
                 if seal && value.is_none() {
                     side.remember(root);
                     changed = true;
                 }
-                if cached.is_some() {
+                if matches!(cached, Front::Stored(_)) {
                     meter.reuse(value.is_some(), space);
                 }
             }
