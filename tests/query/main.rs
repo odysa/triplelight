@@ -3,6 +3,7 @@
 //! `plan_trace.rs` stays its own target: it needs a process in which `TRIPLELIGHT_TRACE_PLAN` is on before any query runs.
 #[cfg(unix)]
 mod adaptive_columns;
+mod closed;
 mod count_pushdown;
 #[cfg(unix)]
 mod functional_columns;

@@ -45,6 +45,7 @@
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
 mod choice;
+mod closed;
 mod crj;
 pub(crate) use crj::Crj;
 mod cycles;
@@ -634,18 +635,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     fn cycle_ids(&self, p: TermId, reverse: bool) -> Option<PathBuffer<'a, TermId>> {
         let mut ids = self.terms();
         let (mut forward, mut backward) = on_data!(self, |g| (g.probe(Perm::Pso), g.probe(Perm::Pos)));
-        let mut target = UNBOUND;
-        while let Some(x) = forward.seek(&[p], target).unwrap_or_else(|e| storage_failure(e)) {
-            self.check();
-            let Some(y) = backward.seek(&[p], x).unwrap_or_else(|e| storage_failure(e)) else { break };
-            if y == x {
-                ids.push(x);
-                let Some(next) = x.0.checked_add(1) else { break };
-                target = TermId(next);
-            } else { target = y }
-        }
-
-        cycles::retain(&mut ids.values, p, &mut *forward, self.budget, || self.check())?;
+        cycles::candidates(p, &mut *forward, &mut *backward, |x| {
+            ids.push(x);
+            Some(())
+        }, || self.check())?;
+        cycles::retain(&mut ids.values, p, &mut *forward, self.budget, |_| {}, || self.check())?;
         self.check();
         if reverse {
             // Inverse '+' starts appear by the first PSO edge containing
