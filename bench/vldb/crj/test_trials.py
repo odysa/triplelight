@@ -58,6 +58,8 @@ class CheckTrials(unittest.TestCase):
         self.assertEqual(controls("bridge-scalar")["bridge"],"scalar")
         self.assertEqual(controls("support-bits")["support"], "bits")
         self.assertEqual(controls("closed-vertices")["crj"], "meeting")
+        for arm in ("packed", "grouped", "interval", "regular", "compressed"):
+            self.assertEqual(controls("closed-" + arm), dict(controls("meeting"), closed=arm))
         for arm in ("support-unknown", "closed-invalid", "support-", "bridge-off"):
             with self.assertRaises(ValueError):
                 controls(arm)

@@ -1,0 +1,3604 @@
+{
+  "dense-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 216,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 47603712,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 47800320,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 49795072,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 45481984,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 41168896,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 41390080,
+        "events": {}
+      }
+    },
+    "common": [
+      "dense-64-1",
+      "dense-64-3",
+      "dense-64-6",
+      "bridge-64-1",
+      "bridge-64-3",
+      "bridge-64-6",
+      "dag-64-1",
+      "dag-64-3",
+      "dag-64-6",
+      "order-64-1",
+      "order-64-3",
+      "order-64-6",
+      "dense-192-1",
+      "dense-192-3",
+      "dense-192-6",
+      "bridge-192-1",
+      "bridge-192-3",
+      "bridge-192-6",
+      "dag-192-1",
+      "dag-192-3",
+      "dag-192-6",
+      "order-192-1",
+      "order-192-3",
+      "order-192-6",
+      "dense-384-1",
+      "dense-384-3",
+      "dense-384-6",
+      "bridge-384-1",
+      "bridge-384-3",
+      "bridge-384-6",
+      "dag-384-1",
+      "dag-384-3",
+      "dag-384-6",
+      "order-384-1",
+      "order-384-3",
+      "order-384-6"
+    ]
+  },
+  "dense-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 3456,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 47812608,
+        "p50_ms": 1.300107,
+        "p95_ms": 8.57216,
+        "p99_ms": 9.68309,
+        "serial_qps": 360.21850133854196,
+        "sum_query_medians_ms": 94.78610075
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 47783936,
+        "p50_ms": 1.337493,
+        "p95_ms": 8.839405,
+        "p99_ms": 9.779803,
+        "serial_qps": 357.98568376800296,
+        "sum_query_medians_ms": 95.36981325
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 49823744,
+        "p50_ms": 1.26368,
+        "p95_ms": 9.404068,
+        "p99_ms": 11.029532,
+        "serial_qps": 344.1781285618602,
+        "sum_query_medians_ms": 99.39543875
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 49811456,
+        "p50_ms": 1.140929,
+        "p95_ms": 4.892149,
+        "p99_ms": 5.293032,
+        "serial_qps": 505.354653093502,
+        "sum_query_medians_ms": 66.33670525
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 41488384,
+        "p50_ms": 1.270641,
+        "p95_ms": 7.540575,
+        "p99_ms": 7.835131,
+        "serial_qps": 390.5380746263549,
+        "sum_query_medians_ms": 87.209022
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 41394176,
+        "p50_ms": 1.122795,
+        "p95_ms": 4.469305,
+        "p99_ms": 4.521852,
+        "serial_qps": 540.2777324697647,
+        "sum_query_medians_ms": 61.959471
+      }
+    },
+    "common": [
+      "dense-64-1",
+      "dense-64-3",
+      "dense-64-6",
+      "bridge-64-1",
+      "bridge-64-3",
+      "bridge-64-6",
+      "dag-64-1",
+      "dag-64-3",
+      "dag-64-6",
+      "order-64-1",
+      "order-64-3",
+      "order-64-6",
+      "dense-192-1",
+      "dense-192-3",
+      "dense-192-6",
+      "bridge-192-1",
+      "bridge-192-3",
+      "bridge-192-6",
+      "dag-192-1",
+      "dag-192-3",
+      "dag-192-6",
+      "order-192-1",
+      "order-192-3",
+      "order-192-6",
+      "dense-384-1",
+      "dense-384-3",
+      "dense-384-6",
+      "bridge-384-1",
+      "bridge-384-3",
+      "bridge-384-6",
+      "dag-384-1",
+      "dag-384-3",
+      "dag-384-6",
+      "order-384-1",
+      "order-384-3",
+      "order-384-6"
+    ],
+    "query_ms_or_status": {
+      "closed-count": {
+        "dense-64-1": 0.294454,
+        "dense-64-3": 0.28840025,
+        "dense-64-6": 0.31710025,
+        "bridge-64-1": 0.24673375,
+        "bridge-64-3": 0.24350025,
+        "bridge-64-6": 0.25808375,
+        "dag-64-1": 0.1714255,
+        "dag-64-3": 0.16634325,
+        "dag-64-6": 0.16585675,
+        "order-64-1": 0.19637675,
+        "order-64-3": 0.18483725,
+        "order-64-6": 0.19063275,
+        "dense-192-1": 2.08690325,
+        "dense-192-3": 2.14668,
+        "dense-192-6": 2.36936,
+        "bridge-192-1": 1.73631925,
+        "bridge-192-3": 1.74791275,
+        "bridge-192-6": 1.827902,
+        "dag-192-1": 1.0667115,
+        "dag-192-3": 1.057732,
+        "dag-192-6": 1.03725625,
+        "order-192-1": 1.258793,
+        "order-192-3": 1.16735275,
+        "order-192-6": 1.179992,
+        "dense-384-1": 8.3190225,
+        "dense-384-3": 8.655489,
+        "dense-384-6": 9.67515225,
+        "bridge-384-1": 6.40315875,
+        "bridge-384-3": 6.743843,
+        "bridge-384-6": 7.105264,
+        "dag-384-1": 4.34453025,
+        "dag-384-3": 4.31898875,
+        "dag-384-6": 4.21793975,
+        "order-384-1": 4.62146625,
+        "order-384-3": 4.54672,
+        "order-384-6": 4.427867
+      },
+      "closed-packed": {
+        "dense-64-1": 0.2842925,
+        "dense-64-3": 0.30021,
+        "dense-64-6": 0.3289175,
+        "bridge-64-1": 0.24833125,
+        "bridge-64-3": 0.2436625,
+        "bridge-64-6": 0.25954575,
+        "dag-64-1": 0.156693,
+        "dag-64-3": 0.15135875,
+        "dag-64-6": 0.17091475,
+        "order-64-1": 0.19479575,
+        "order-64-3": 0.1857455,
+        "order-64-6": 0.184823,
+        "dense-192-1": 2.0907395,
+        "dense-192-3": 2.1726785,
+        "dense-192-6": 2.36293075,
+        "bridge-192-1": 1.7163515,
+        "bridge-192-3": 1.692961,
+        "bridge-192-6": 1.82067925,
+        "dag-192-1": 1.06702875,
+        "dag-192-3": 1.05043975,
+        "dag-192-6": 1.05779875,
+        "order-192-1": 1.221324,
+        "order-192-3": 1.188269,
+        "order-192-6": 1.18412875,
+        "dense-384-1": 8.557555,
+        "dense-384-3": 8.8612185,
+        "dense-384-6": 9.6857165,
+        "bridge-384-1": 6.583816,
+        "bridge-384-3": 6.636609,
+        "bridge-384-6": 7.15961375,
+        "dag-384-1": 4.42900475,
+        "dag-384-3": 4.25347525,
+        "dag-384-6": 4.232427,
+        "order-384-1": 4.590508,
+        "order-384-3": 4.48697075,
+        "order-384-6": 4.558279
+      },
+      "closed-grouped": {
+        "dense-64-1": 0.31868025,
+        "dense-64-3": 0.3135925,
+        "dense-64-6": 0.3579065,
+        "bridge-64-1": 0.2615885,
+        "bridge-64-3": 0.2600515,
+        "bridge-64-6": 0.282178,
+        "dag-64-1": 0.1565515,
+        "dag-64-3": 0.16526725,
+        "dag-64-6": 0.16921175,
+        "order-64-1": 0.18188175,
+        "order-64-3": 0.1845835,
+        "order-64-6": 0.193427,
+        "dense-192-1": 2.22847675,
+        "dense-192-3": 2.37513925,
+        "dense-192-6": 2.70177075,
+        "bridge-192-1": 1.76746175,
+        "bridge-192-3": 1.806285,
+        "bridge-192-6": 1.988168,
+        "dag-192-1": 1.05690475,
+        "dag-192-3": 1.0228715,
+        "dag-192-6": 1.01669725,
+        "order-192-1": 1.19557625,
+        "order-192-3": 1.18235975,
+        "order-192-6": 1.166674,
+        "dense-384-1": 8.7914645,
+        "dense-384-3": 9.72505775,
+        "dense-384-6": 11.06076075,
+        "bridge-384-1": 6.6608485,
+        "bridge-384-3": 6.957895,
+        "bridge-384-6": 7.70281125,
+        "dag-384-1": 4.32984,
+        "dag-384-3": 4.184311,
+        "dag-384-6": 4.1982745,
+        "order-384-1": 4.51325025,
+        "order-384-3": 4.4525475,
+        "order-384-6": 4.46507275
+      },
+      "closed-interval": {
+        "dense-64-1": 0.32924675,
+        "dense-64-3": 0.336045,
+        "dense-64-6": 0.39499175,
+        "bridge-64-1": 0.26901125,
+        "bridge-64-3": 0.27614575,
+        "bridge-64-6": 0.30581275,
+        "dag-64-1": 0.164557,
+        "dag-64-3": 0.1631995,
+        "dag-64-6": 0.1643355,
+        "order-64-1": 0.183059,
+        "order-64-3": 0.179599,
+        "order-64-6": 0.1868085,
+        "dense-192-1": 2.2971385,
+        "dense-192-3": 2.43763275,
+        "dense-192-6": 2.74279925,
+        "bridge-192-1": 1.79163625,
+        "bridge-192-3": 1.823502,
+        "bridge-192-6": 2.05905125,
+        "dag-192-1": 1.077469,
+        "dag-192-3": 1.022824,
+        "dag-192-6": 1.0153125,
+        "order-192-1": 1.2024195,
+        "order-192-3": 1.162024,
+        "order-192-6": 1.17424975,
+        "dense-384-1": 0.86041325,
+        "dense-384-3": 0.74061775,
+        "dense-384-6": 0.70741025,
+        "bridge-384-1": 4.788974,
+        "bridge-384-3": 4.97666125,
+        "bridge-384-6": 5.26159325,
+        "dag-384-1": 4.36385175,
+        "dag-384-3": 4.24248325,
+        "dag-384-6": 4.17679825,
+        "order-384-1": 4.53933425,
+        "order-384-3": 4.4548055,
+        "order-384-6": 4.464892
+      },
+      "closed-regular": {
+        "dense-64-1": 0.28170375,
+        "dense-64-3": 0.27604725,
+        "dense-64-6": 0.2906635,
+        "bridge-64-1": 0.23283275,
+        "bridge-64-3": 0.238025,
+        "bridge-64-6": 0.238606,
+        "dag-64-1": 0.15642925,
+        "dag-64-3": 0.150174,
+        "dag-64-6": 0.159791,
+        "order-64-1": 0.18098925,
+        "order-64-3": 0.17551875,
+        "order-64-6": 0.1898565,
+        "dense-192-1": 2.01433175,
+        "dense-192-3": 1.91783125,
+        "dense-192-6": 1.96060975,
+        "bridge-192-1": 1.6294555,
+        "bridge-192-3": 1.6138535,
+        "bridge-192-6": 1.5953875,
+        "dag-192-1": 1.05630725,
+        "dag-192-3": 1.04139525,
+        "dag-192-6": 1.0282085,
+        "order-192-1": 1.198287,
+        "order-192-3": 1.17730375,
+        "order-192-6": 1.1740205,
+        "dense-384-1": 7.666846,
+        "dense-384-3": 7.64167475,
+        "dense-384-6": 7.5573935,
+        "bridge-384-1": 6.05918625,
+        "bridge-384-3": 6.1341195,
+        "bridge-384-6": 6.1401565,
+        "dag-384-1": 4.17570425,
+        "dag-384-3": 4.21397375,
+        "dag-384-6": 4.2224565,
+        "order-384-1": 4.46210875,
+        "order-384-3": 4.427543,
+        "order-384-6": 4.53023075
+      },
+      "closed-compressed": {
+        "dense-64-1": 0.29892225,
+        "dense-64-3": 0.276496,
+        "dense-64-6": 0.283922,
+        "bridge-64-1": 0.2448695,
+        "bridge-64-3": 0.24261425,
+        "bridge-64-6": 0.24683025,
+        "dag-64-1": 0.15488225,
+        "dag-64-3": 0.160769,
+        "dag-64-6": 0.1598355,
+        "order-64-1": 0.184661,
+        "order-64-3": 0.17816175,
+        "order-64-6": 0.18182925,
+        "dense-192-1": 2.08866125,
+        "dense-192-3": 2.0383835,
+        "dense-192-6": 2.0207035,
+        "bridge-192-1": 1.73144875,
+        "bridge-192-3": 1.723036,
+        "bridge-192-6": 1.666963,
+        "dag-192-1": 1.0740755,
+        "dag-192-3": 1.0433425,
+        "dag-192-6": 1.0424975,
+        "order-192-1": 1.21347075,
+        "order-192-3": 1.16418075,
+        "order-192-6": 1.15552125,
+        "dense-384-1": 0.74845375,
+        "dense-384-3": 0.672357,
+        "dense-384-6": 0.71125325,
+        "bridge-384-1": 4.4464055,
+        "bridge-384-3": 4.43284125,
+        "bridge-384-6": 4.44069275,
+        "dag-384-1": 4.27529475,
+        "dag-384-3": 4.24118075,
+        "dag-384-6": 4.244805,
+        "order-384-1": 4.43894875,
+        "order-384-3": 4.380071,
+        "order-384-6": 4.35109
+      }
+    }
+  },
+  "dense-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 216,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 99643392,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 89264128,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 78688256,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 76419072,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 57507840,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 36
+        },
+        "completed": 36,
+        "hwm_bytes": 55394304,
+        "events": {}
+      }
+    },
+    "common": [
+      "dense-64-1",
+      "dense-64-3",
+      "dense-64-6",
+      "bridge-64-1",
+      "bridge-64-3",
+      "bridge-64-6",
+      "dag-64-1",
+      "dag-64-3",
+      "dag-64-6",
+      "order-64-1",
+      "order-64-3",
+      "order-64-6",
+      "dense-192-1",
+      "dense-192-3",
+      "dense-192-6",
+      "bridge-192-1",
+      "bridge-192-3",
+      "bridge-192-6",
+      "dag-192-1",
+      "dag-192-3",
+      "dag-192-6",
+      "order-192-1",
+      "order-192-3",
+      "order-192-6",
+      "dense-384-1",
+      "dense-384-3",
+      "dense-384-6",
+      "bridge-384-1",
+      "bridge-384-3",
+      "bridge-384-6",
+      "dag-384-1",
+      "dag-384-3",
+      "dag-384-6",
+      "order-384-1",
+      "order-384-3",
+      "order-384-6"
+    ]
+  },
+  "dense-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 3456,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 122638336,
+        "p50_ms": 1.73486,
+        "p95_ms": 9.733928,
+        "p99_ms": 10.530507,
+        "serial_qps": 296.9450103496128,
+        "sum_query_medians_ms": 117.0753015
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 120516608,
+        "p50_ms": 1.951593,
+        "p95_ms": 10.236383,
+        "p99_ms": 10.868913,
+        "serial_qps": 293.2775470559242,
+        "sum_query_medians_ms": 119.46757825
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 118501376,
+        "p50_ms": 1.794837,
+        "p95_ms": 10.576148,
+        "p99_ms": 11.854045,
+        "serial_qps": 285.4627201817408,
+        "sum_query_medians_ms": 122.902151
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 101797888,
+        "p50_ms": 1.582898,
+        "p95_ms": 5.713699,
+        "p99_ms": 6.15442,
+        "serial_qps": 392.69585277509594,
+        "sum_query_medians_ms": 88.3569105
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 57655296,
+        "p50_ms": 1.824639,
+        "p95_ms": 8.498235,
+        "p99_ms": 8.833008,
+        "serial_qps": 322.3350957153921,
+        "sum_query_medians_ms": 108.34202275
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 576
+        },
+        "completed": 36,
+        "hwm_bytes": 55635968,
+        "p50_ms": 1.563327,
+        "p95_ms": 5.240719,
+        "p99_ms": 5.397176,
+        "serial_qps": 428.63790529275445,
+        "sum_query_medians_ms": 80.88784975
+      }
+    },
+    "common": [
+      "dense-64-1",
+      "dense-64-3",
+      "dense-64-6",
+      "bridge-64-1",
+      "bridge-64-3",
+      "bridge-64-6",
+      "dag-64-1",
+      "dag-64-3",
+      "dag-64-6",
+      "order-64-1",
+      "order-64-3",
+      "order-64-6",
+      "dense-192-1",
+      "dense-192-3",
+      "dense-192-6",
+      "bridge-192-1",
+      "bridge-192-3",
+      "bridge-192-6",
+      "dag-192-1",
+      "dag-192-3",
+      "dag-192-6",
+      "order-192-1",
+      "order-192-3",
+      "order-192-6",
+      "dense-384-1",
+      "dense-384-3",
+      "dense-384-6",
+      "bridge-384-1",
+      "bridge-384-3",
+      "bridge-384-6",
+      "dag-384-1",
+      "dag-384-3",
+      "dag-384-6",
+      "order-384-1",
+      "order-384-3",
+      "order-384-6"
+    ],
+    "query_ms_or_status": {
+      "closed-count": {
+        "dense-64-1": 1.1648875,
+        "dense-64-3": 0.74738175,
+        "dense-64-6": 0.74190325,
+        "bridge-64-1": 0.61446325,
+        "bridge-64-3": 0.66116925,
+        "bridge-64-6": 0.69851625,
+        "dag-64-1": 0.5849925,
+        "dag-64-3": 0.570052,
+        "dag-64-6": 0.601164,
+        "order-64-1": 0.58138575,
+        "order-64-3": 0.5568295,
+        "order-64-6": 0.53827425,
+        "dense-192-1": 3.7961025,
+        "dense-192-3": 3.23941675,
+        "dense-192-6": 2.99157525,
+        "bridge-192-1": 2.289381,
+        "bridge-192-3": 2.51689575,
+        "bridge-192-6": 2.296476,
+        "dag-192-1": 1.52888,
+        "dag-192-3": 1.4805255,
+        "dag-192-6": 1.44606875,
+        "order-192-1": 1.646663,
+        "order-192-3": 1.604059,
+        "order-192-6": 1.61572925,
+        "dense-384-1": 9.72676225,
+        "dense-384-3": 9.764846,
+        "dense-384-6": 10.266668,
+        "bridge-384-1": 7.380528,
+        "bridge-384-3": 7.5377315,
+        "bridge-384-6": 7.83912125,
+        "dag-384-1": 4.98974575,
+        "dag-384-3": 4.84302325,
+        "dag-384-6": 4.8315025,
+        "order-384-1": 5.21503325,
+        "order-384-3": 5.05343575,
+        "order-384-6": 5.114112
+      },
+      "closed-packed": {
+        "dense-64-1": 1.16729075,
+        "dense-64-3": 0.729738,
+        "dense-64-6": 0.735948,
+        "bridge-64-1": 0.69841975,
+        "bridge-64-3": 0.65668925,
+        "bridge-64-6": 0.6744265,
+        "dag-64-1": 0.53303375,
+        "dag-64-3": 0.5662635,
+        "dag-64-6": 0.55718025,
+        "order-64-1": 0.57507725,
+        "order-64-3": 0.581144,
+        "order-64-6": 0.59608775,
+        "dense-192-1": 3.7342595,
+        "dense-192-3": 3.1934555,
+        "dense-192-6": 2.94718425,
+        "bridge-192-1": 2.30223675,
+        "bridge-192-3": 2.39979475,
+        "bridge-192-6": 2.28111425,
+        "dag-192-1": 1.50832025,
+        "dag-192-3": 1.477523,
+        "dag-192-6": 1.48538175,
+        "order-192-1": 1.731014,
+        "order-192-3": 1.63011475,
+        "order-192-6": 1.61722875,
+        "dense-384-1": 10.712396,
+        "dense-384-3": 10.2548185,
+        "dense-384-6": 10.36612025,
+        "bridge-384-1": 7.709466,
+        "bridge-384-3": 7.6087785,
+        "bridge-384-6": 7.81645875,
+        "dag-384-1": 5.08474625,
+        "dag-384-3": 4.990673,
+        "dag-384-6": 4.97197625,
+        "order-384-1": 5.25655175,
+        "order-384-3": 5.14405825,
+        "order-384-6": 5.1726085
+      },
+      "closed-grouped": {
+        "dense-64-1": 1.142257,
+        "dense-64-3": 0.7551275,
+        "dense-64-6": 0.783451,
+        "bridge-64-1": 0.65356575,
+        "bridge-64-3": 0.70750875,
+        "bridge-64-6": 0.69221325,
+        "dag-64-1": 0.55347825,
+        "dag-64-3": 0.55727825,
+        "dag-64-6": 0.55242675,
+        "order-64-1": 0.6053695,
+        "order-64-3": 0.61667925,
+        "order-64-6": 0.60616925,
+        "dense-192-1": 3.8203445,
+        "dense-192-3": 3.3557955,
+        "dense-192-6": 3.2691065,
+        "bridge-192-1": 2.48582775,
+        "bridge-192-3": 2.33887175,
+        "bridge-192-6": 2.44490225,
+        "dag-192-1": 1.5690735,
+        "dag-192-3": 1.48499225,
+        "dag-192-6": 1.49054125,
+        "order-192-1": 1.6726705,
+        "order-192-3": 1.64069225,
+        "order-192-6": 1.63148375,
+        "dense-384-1": 10.55374825,
+        "dense-384-3": 10.51164475,
+        "dense-384-6": 11.70473775,
+        "bridge-384-1": 7.58233975,
+        "bridge-384-3": 7.9236365,
+        "bridge-384-6": 8.62704775,
+        "dag-384-1": 5.06333775,
+        "dag-384-3": 5.1094615,
+        "dag-384-6": 4.937298,
+        "order-384-1": 5.25618025,
+        "order-384-3": 5.1227685,
+        "order-384-6": 5.080124
+      },
+      "closed-interval": {
+        "dense-64-1": 1.17734,
+        "dense-64-3": 0.8011425,
+        "dense-64-6": 0.828322,
+        "bridge-64-1": 0.70182225,
+        "bridge-64-3": 0.68319275,
+        "bridge-64-6": 0.7086175,
+        "dag-64-1": 0.610165,
+        "dag-64-3": 0.56690475,
+        "dag-64-6": 0.542684,
+        "order-64-1": 0.5931675,
+        "order-64-3": 0.5631425,
+        "order-64-6": 0.59556525,
+        "dense-192-1": 4.06279725,
+        "dense-192-3": 3.577865,
+        "dense-192-6": 3.51426025,
+        "bridge-192-1": 2.5774845,
+        "bridge-192-3": 2.41950475,
+        "bridge-192-6": 2.506542,
+        "dag-192-1": 1.53029225,
+        "dag-192-3": 1.5051915,
+        "dag-192-6": 1.4831615,
+        "order-192-1": 1.674802,
+        "order-192-3": 1.632432,
+        "order-192-6": 1.62043275,
+        "dense-384-1": 1.32159725,
+        "dense-384-3": 1.14858425,
+        "dense-384-6": 1.16950425,
+        "bridge-384-1": 5.67708125,
+        "bridge-384-3": 5.71397375,
+        "bridge-384-6": 6.06006325,
+        "dag-384-1": 5.0356425,
+        "dag-384-3": 5.0672445,
+        "dag-384-6": 4.908,
+        "order-384-1": 5.365748,
+        "order-384-3": 5.2142435,
+        "order-384-6": 5.19839625
+      },
+      "closed-regular": {
+        "dense-64-1": 1.08818425,
+        "dense-64-3": 0.67988225,
+        "dense-64-6": 0.70983025,
+        "bridge-64-1": 0.65193625,
+        "bridge-64-3": 0.63353775,
+        "bridge-64-6": 0.66505575,
+        "dag-64-1": 0.55301775,
+        "dag-64-3": 0.53995775,
+        "dag-64-6": 0.55868725,
+        "order-64-1": 0.5712275,
+        "order-64-3": 0.56576475,
+        "order-64-6": 0.5533605,
+        "dense-192-1": 2.43125575,
+        "dense-192-3": 2.372769,
+        "dense-192-6": 2.4241515,
+        "bridge-192-1": 2.07583775,
+        "bridge-192-3": 2.031959,
+        "bridge-192-6": 2.0814905,
+        "dag-192-1": 1.488854,
+        "dag-192-3": 1.453183,
+        "dag-192-6": 1.4481615,
+        "order-192-1": 1.66603525,
+        "order-192-3": 1.6218985,
+        "order-192-6": 1.60360825,
+        "dense-384-1": 8.65111825,
+        "dense-384-3": 8.5227985,
+        "dense-384-6": 8.58161675,
+        "bridge-384-1": 7.063813,
+        "bridge-384-3": 7.04058,
+        "bridge-384-6": 6.99806375,
+        "dag-384-1": 5.01247225,
+        "dag-384-3": 5.13792675,
+        "dag-384-6": 4.9670815,
+        "order-384-1": 5.29087025,
+        "order-384-3": 5.33793425,
+        "order-384-6": 5.2681015
+      },
+      "closed-compressed": {
+        "dense-64-1": 1.11553925,
+        "dense-64-3": 0.673369,
+        "dense-64-6": 0.72104125,
+        "bridge-64-1": 0.65109225,
+        "bridge-64-3": 0.66153825,
+        "bridge-64-6": 0.65601125,
+        "dag-64-1": 0.574689,
+        "dag-64-3": 0.55739975,
+        "dag-64-6": 0.5524285,
+        "order-64-1": 0.5817145,
+        "order-64-3": 0.58931125,
+        "order-64-6": 0.5953605,
+        "dense-192-1": 2.545155,
+        "dense-192-3": 2.500045,
+        "dense-192-6": 2.485037,
+        "bridge-192-1": 2.16378875,
+        "bridge-192-3": 2.14057175,
+        "bridge-192-6": 2.14342175,
+        "dag-192-1": 1.54596725,
+        "dag-192-3": 1.48446975,
+        "dag-192-6": 1.45333525,
+        "order-192-1": 1.6739945,
+        "order-192-3": 1.611065,
+        "order-192-6": 1.601283,
+        "dense-384-1": 1.25122925,
+        "dense-384-3": 1.1723765,
+        "dense-384-6": 1.1242445,
+        "bridge-384-1": 5.1658585,
+        "bridge-384-3": 5.02940475,
+        "bridge-384-6": 5.08230925,
+        "dag-384-1": 4.983335,
+        "dag-384-3": 5.27378925,
+        "dag-384-6": 5.06064825,
+        "order-384-1": 5.09908275,
+        "order-384-3": 5.179342,
+        "order-384-6": 5.188601
+      }
+    }
+  },
+  "pressure-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 144,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 126275584,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 124190720,
+        "events": {}
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 8
+        },
+        "completed": 8,
+        "hwm_bytes": 103505920,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 30892032,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 30887936,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 33046528,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 26685440,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 26648576,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 26607616,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 288,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 132542464
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 117911552
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 16
+        },
+        "completed": 8,
+        "hwm_bytes": 118050816
+      },
+      "closed-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 28794880
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 32972800
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 30679040
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 26783744
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 26697728
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 26705920
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "disabled": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "closed-components": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": 0.8676895,
+        "order-128-6": 0.6314175,
+        "dag-128-2": 0.691413,
+        "dag-128-6": 0.51429,
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": 3.002134,
+        "order-256-6": 2.131329,
+        "dag-256-2": 2.721603,
+        "dag-256-6": 1.9766475
+      },
+      "closed-count": {
+        "dense-128-2": 1.9114705,
+        "dense-128-6": 1.206229,
+        "bridge-128-2": 1.124646,
+        "bridge-128-6": 0.957652,
+        "order-128-2": 1.174925,
+        "order-128-6": 0.6123285,
+        "dag-128-2": 0.699572,
+        "dag-128-6": 0.493352,
+        "dense-256-2": 6.5028525,
+        "dense-256-6": 4.463838,
+        "bridge-256-2": 4.5969105,
+        "bridge-256-6": 3.3617475,
+        "order-256-2": 2.9429865,
+        "order-256-6": 2.14534,
+        "dag-256-2": 2.676362,
+        "dag-256-6": 1.9681775
+      },
+      "closed-packed": {
+        "dense-128-2": 2.2152795,
+        "dense-128-6": 1.136519,
+        "bridge-128-2": 1.1308405,
+        "bridge-128-6": 0.8831825,
+        "order-128-2": 1.1855965,
+        "order-128-6": 0.6448555,
+        "dag-128-2": 0.6945065,
+        "dag-128-6": 0.520174,
+        "dense-256-2": 6.584489,
+        "dense-256-6": 4.348017,
+        "bridge-256-2": 4.4911875,
+        "bridge-256-6": 3.583189,
+        "order-256-2": 3.004388,
+        "order-256-6": 2.1448355,
+        "dag-256-2": 2.7134075,
+        "dag-256-6": 1.9469615
+      },
+      "closed-grouped": {
+        "dense-128-2": 1.954955,
+        "dense-128-6": 1.3308955,
+        "bridge-128-2": 1.2116645,
+        "bridge-128-6": 1.187472,
+        "order-128-2": 0.9990755,
+        "order-128-6": 0.603584,
+        "dag-128-2": 0.6847325,
+        "dag-128-6": 0.5110815,
+        "dense-256-2": 6.686726,
+        "dense-256-6": 4.9082755,
+        "bridge-256-2": 4.5814895,
+        "bridge-256-6": 3.9557015,
+        "order-256-2": 2.9487835,
+        "order-256-6": 2.228623,
+        "dag-256-2": 2.773083,
+        "dag-256-6": 2.034185
+      },
+      "closed-interval": {
+        "dense-128-2": 2.056773,
+        "dense-128-6": 1.4623365,
+        "bridge-128-2": 1.290345,
+        "bridge-128-6": 1.0496925,
+        "order-128-2": 1.1613725,
+        "order-128-6": 0.632626,
+        "dag-128-2": 0.699664,
+        "dag-128-6": 0.529093,
+        "dense-256-2": 2.23226,
+        "dense-256-6": 0.6324825,
+        "bridge-256-2": 3.982868,
+        "bridge-256-6": 2.7798185,
+        "order-256-2": 2.95911,
+        "order-256-6": 2.134393,
+        "dag-256-2": 2.7604335,
+        "dag-256-6": 1.991681
+      },
+      "closed-regular": {
+        "dense-128-2": 1.455948,
+        "dense-128-6": 1.0330305,
+        "bridge-128-2": 1.089764,
+        "bridge-128-6": 0.800094,
+        "order-128-2": 0.8857325,
+        "order-128-6": 0.61858,
+        "dag-128-2": 0.673887,
+        "dag-128-6": 0.5166635,
+        "dense-256-2": 5.623991,
+        "dense-256-6": 3.465467,
+        "bridge-256-2": 4.282553,
+        "bridge-256-6": 3.1977905,
+        "order-256-2": 2.8799065,
+        "order-256-6": 2.1129465,
+        "dag-256-2": 2.973004,
+        "dag-256-6": 1.898316
+      },
+      "closed-compressed": {
+        "dense-128-2": 1.4558445,
+        "dense-128-6": 0.983703,
+        "bridge-128-2": 1.122749,
+        "bridge-128-6": 0.821708,
+        "order-128-2": 0.7883755,
+        "order-128-6": 0.671579,
+        "dag-128-2": 0.694751,
+        "dag-128-6": 0.5212375,
+        "dense-256-2": 2.752795,
+        "dense-256-6": 0.513878,
+        "bridge-256-2": 3.4864085,
+        "bridge-256-6": 2.4682705,
+        "order-256-2": 2.9261095,
+        "order-256-6": 2.15436,
+        "dag-256-2": 2.9556795,
+        "dag-256-6": 1.9493155
+      }
+    }
+  },
+  "pressure-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 144,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 177213440,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 158691328,
+        "events": {}
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 8
+        },
+        "completed": 8,
+        "hwm_bytes": 215375872,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 55713792,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 55590912,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 53510144,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 42844160,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 38735872,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 37871616,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 288,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 174878720
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 173268992
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 16
+        },
+        "completed": 8,
+        "hwm_bytes": 190214144
+      },
+      "closed-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 61849600
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 61956096
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 55570432
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 45109248
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 38715392
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 38858752
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "disabled": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "closed-components": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": 1.456907,
+        "order-128-6": 1.121765,
+        "dag-128-2": 1.125694,
+        "dag-128-6": 0.9896355,
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": 3.521916,
+        "order-256-6": 2.731213,
+        "dag-256-2": 3.23704,
+        "dag-256-6": 2.4183715
+      },
+      "closed-count": {
+        "dense-128-2": 3.1088605,
+        "dense-128-6": 2.3622645,
+        "bridge-128-2": 2.319621,
+        "bridge-128-6": 1.647465,
+        "order-128-2": 1.224546,
+        "order-128-6": 1.0501115,
+        "dag-128-2": 1.064173,
+        "dag-128-6": 0.9376615,
+        "dense-256-2": 6.864145,
+        "dense-256-6": 5.637043,
+        "bridge-256-2": 5.977237,
+        "bridge-256-6": 4.4972975,
+        "order-256-2": 3.5230155,
+        "order-256-6": 2.707088,
+        "dag-256-2": 3.2468025,
+        "dag-256-6": 2.509108
+      },
+      "closed-packed": {
+        "dense-128-2": 3.100397,
+        "dense-128-6": 2.001038,
+        "bridge-128-2": 2.3462115,
+        "bridge-128-6": 1.7061345,
+        "order-128-2": 1.2040175,
+        "order-128-6": 0.978156,
+        "dag-128-2": 1.1119525,
+        "dag-128-6": 0.8933015,
+        "dense-256-2": 6.795942,
+        "dense-256-6": 5.786127,
+        "bridge-256-2": 5.9369595,
+        "bridge-256-6": 4.3197545,
+        "order-256-2": 3.6289245,
+        "order-256-6": 2.5747465,
+        "dag-256-2": 3.1585115,
+        "dag-256-6": 2.389494
+      },
+      "closed-grouped": {
+        "dense-128-2": 2.7207995,
+        "dense-128-6": 2.995177,
+        "bridge-128-2": 2.3835695,
+        "bridge-128-6": 1.428373,
+        "order-128-2": 1.1934545,
+        "order-128-6": 1.457998,
+        "dag-128-2": 1.0698625,
+        "dag-128-6": 0.9272325,
+        "dense-256-2": 7.229447,
+        "dense-256-6": 6.49944,
+        "bridge-256-2": 5.470171,
+        "bridge-256-6": 4.514693,
+        "order-256-2": 3.4146715,
+        "order-256-6": 2.676195,
+        "dag-256-2": 3.152278,
+        "dag-256-6": 2.4099795
+      },
+      "closed-interval": {
+        "dense-128-2": 2.952452,
+        "dense-128-6": 2.8694215,
+        "bridge-128-2": 2.263605,
+        "bridge-128-6": 1.738964,
+        "order-128-2": 1.223236,
+        "order-128-6": 1.2663985,
+        "dag-128-2": 1.1155995,
+        "dag-128-6": 0.931616,
+        "dense-256-2": 2.640888,
+        "dense-256-6": 0.9635635,
+        "bridge-256-2": 4.5760975,
+        "bridge-256-6": 3.3731955,
+        "order-256-2": 3.672708,
+        "order-256-6": 2.5523335,
+        "dag-256-2": 3.2339935,
+        "dag-256-6": 2.3911565
+      },
+      "closed-regular": {
+        "dense-128-2": 2.6891945,
+        "dense-128-6": 1.786387,
+        "bridge-128-2": 1.928635,
+        "bridge-128-6": 1.22207,
+        "order-128-2": 1.219337,
+        "order-128-6": 0.9998115,
+        "dag-128-2": 1.542326,
+        "dag-128-6": 0.895947,
+        "dense-256-2": 5.8453785,
+        "dense-256-6": 4.1042325,
+        "bridge-256-2": 4.7904735,
+        "bridge-256-6": 3.585434,
+        "order-256-2": 3.4941075,
+        "order-256-6": 2.5416765,
+        "dag-256-2": 3.4085805,
+        "dag-256-6": 2.357282
+      },
+      "closed-compressed": {
+        "dense-128-2": 2.7307435,
+        "dense-128-6": 1.894411,
+        "bridge-128-2": 1.9642365,
+        "bridge-128-6": 1.282976,
+        "order-128-2": 1.1731405,
+        "order-128-6": 1.024894,
+        "dag-128-2": 1.437163,
+        "dag-128-6": 0.8667685,
+        "dense-256-2": 2.739577,
+        "dense-256-6": 0.900534,
+        "bridge-256-2": 3.900927,
+        "bridge-256-6": 2.964763,
+        "order-256-2": 3.2964325,
+        "order-256-6": 2.5305985,
+        "dag-256-2": 3.383355,
+        "dag-256-6": 2.376558
+      }
+    }
+  },
+  "small-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 378,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 15945728,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 16146432,
+        "events": {}
+      },
+      "closed-components": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13660160,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 14008320,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13877248,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13979648,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13910016,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13996032,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13991936,
+        "events": {}
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ]
+  },
+  "small-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 6048,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 16166912,
+        "p50_ms": 0.06052,
+        "p95_ms": 0.317685,
+        "p99_ms": 1.299345,
+        "serial_qps": 5360.851463186969,
+        "sum_query_medians_ms": 4.46061725,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 16154624,
+        "p50_ms": 0.065238,
+        "p95_ms": 0.305465,
+        "p99_ms": 1.312783,
+        "serial_qps": 5179.171857613262,
+        "sum_query_medians_ms": 4.63676325,
+        "paired_gm_by_block": [
+          0.86023421,
+          1.00062822
+        ]
+      },
+      "closed-components": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14012416,
+        "p50_ms": 0.043342,
+        "p95_ms": 0.072651,
+        "p99_ms": 0.09896,
+        "serial_qps": 8444.898003979659,
+        "sum_query_medians_ms": 1.8368855,
+        "paired_gm_by_block": [
+          1.63021858,
+          1.63130419
+        ]
+      },
+      "closed-count": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14028800,
+        "p50_ms": 0.03733,
+        "p95_ms": 0.055312,
+        "p99_ms": 0.088306,
+        "serial_qps": 8840.901814786299,
+        "sum_query_medians_ms": 1.58156825,
+        "paired_gm_by_block": [
+          1.93067346,
+          1.85014668
+        ]
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14024704,
+        "p50_ms": 0.042084,
+        "p95_ms": 0.059198,
+        "p99_ms": 0.074607,
+        "serial_qps": 8214.185138247589,
+        "sum_query_medians_ms": 1.819715,
+        "paired_gm_by_block": [
+          1.51949557,
+          1.78639884
+        ]
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14102528,
+        "p50_ms": 0.043001,
+        "p95_ms": 0.065508,
+        "p99_ms": 0.090642,
+        "serial_qps": 7738.103280341656,
+        "sum_query_medians_ms": 1.88975675,
+        "paired_gm_by_block": [
+          1.43251863,
+          1.76124791
+        ]
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 13991936,
+        "p50_ms": 0.051171,
+        "p95_ms": 0.061377,
+        "p99_ms": 0.073911,
+        "serial_qps": 7449.0896842907305,
+        "sum_query_medians_ms": 2.0675745,
+        "paired_gm_by_block": [
+          1.43098458,
+          1.44990903
+        ]
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14098432,
+        "p50_ms": 0.041975,
+        "p95_ms": 0.062095,
+        "p99_ms": 0.091424,
+        "serial_qps": 7943.619842941712,
+        "sum_query_medians_ms": 1.80582325,
+        "paired_gm_by_block": [
+          2.00003607,
+          1.39787891
+        ]
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 13979648,
+        "p50_ms": 0.041308,
+        "p95_ms": 0.061289,
+        "p99_ms": 0.078069,
+        "serial_qps": 7933.861691791166,
+        "sum_query_medians_ms": 1.8362285,
+        "paired_gm_by_block": [
+          1.9346571,
+          1.38862032
+        ]
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "ring-3-1": 0.06115975,
+        "ring-3-2": 0.05277275,
+        "ring-3-3": 0.053139,
+        "loops-3-1": 0.04105275,
+        "loops-3-2": 0.0455595,
+        "loops-3-3": 0.056616,
+        "hub-3-1": 0.0473605,
+        "hub-3-2": 0.05873975,
+        "hub-3-3": 0.06003825,
+        "dense-3-1": 0.05409675,
+        "dense-3-2": 0.084246,
+        "dense-3-3": 0.170933,
+        "bridge-3-1": 0.042525,
+        "bridge-3-2": 0.0567305,
+        "bridge-3-3": 0.076488,
+        "order-3-1": 0.045704,
+        "order-3-2": 0.0515935,
+        "order-3-3": 0.0584815,
+        "dag-3-1": 0.034221,
+        "dag-3-2": 0.038832,
+        "dag-3-3": 0.04429575,
+        "ring-5-1": 0.05797375,
+        "ring-5-2": 0.052383,
+        "ring-5-3": 0.07177425,
+        "loops-5-1": 0.0480725,
+        "loops-5-2": 0.05056825,
+        "loops-5-3": 0.05944575,
+        "hub-5-1": 0.0567935,
+        "hub-5-2": 0.0745385,
+        "hub-5-3": 0.10640525,
+        "dense-5-1": 0.090299,
+        "dense-5-2": 0.3058645,
+        "dense-5-3": 1.2992755,
+        "bridge-5-1": 0.06793425,
+        "bridge-5-2": 0.136914,
+        "bridge-5-3": 0.33124725,
+        "order-5-1": 0.06513025,
+        "order-5-2": 0.074842,
+        "order-5-3": 0.114018,
+        "dag-5-1": 0.0562205,
+        "dag-5-2": 0.04694125,
+        "dag-5-3": 0.05939075
+      },
+      "disabled": {
+        "ring-3-1": 0.057009,
+        "ring-3-2": 0.0622165,
+        "ring-3-3": 0.05625575,
+        "loops-3-1": 0.04776275,
+        "loops-3-2": 0.05601225,
+        "loops-3-3": 0.05695125,
+        "hub-3-1": 0.05800625,
+        "hub-3-2": 0.0624775,
+        "hub-3-3": 0.084509,
+        "dense-3-1": 0.0574715,
+        "dense-3-2": 0.08812475,
+        "dense-3-3": 0.15568425,
+        "bridge-3-1": 0.05295775,
+        "bridge-3-2": 0.06740075,
+        "bridge-3-3": 0.0886945,
+        "order-3-1": 0.0446305,
+        "order-3-2": 0.06203525,
+        "order-3-3": 0.07326525,
+        "dag-3-1": 0.042159,
+        "dag-3-2": 0.05159825,
+        "dag-3-3": 0.05074325,
+        "ring-5-1": 0.0565175,
+        "ring-5-2": 0.061363,
+        "ring-5-3": 0.0589905,
+        "loops-5-1": 0.05171625,
+        "loops-5-2": 0.05592475,
+        "loops-5-3": 0.0567465,
+        "hub-5-1": 0.059356,
+        "hub-5-2": 0.084926,
+        "hub-5-3": 0.09968875,
+        "dense-5-1": 0.09494175,
+        "dense-5-2": 0.296189,
+        "dense-5-3": 1.3099475,
+        "bridge-5-1": 0.069451,
+        "bridge-5-2": 0.13975525,
+        "bridge-5-3": 0.32044875,
+        "order-5-1": 0.06913475,
+        "order-5-2": 0.09219675,
+        "order-5-3": 0.110405,
+        "dag-5-1": 0.0530585,
+        "dag-5-2": 0.05955025,
+        "dag-5-3": 0.06049025
+      },
+      "closed-components": {
+        "ring-3-1": 0.05376,
+        "ring-3-2": 0.04032925,
+        "ring-3-3": 0.046841,
+        "loops-3-1": 0.0434235,
+        "loops-3-2": 0.04553725,
+        "loops-3-3": 0.0421115,
+        "hub-3-1": 0.04608125,
+        "hub-3-2": 0.04366,
+        "hub-3-3": 0.0453445,
+        "dense-3-1": 0.04457575,
+        "dense-3-2": 0.04623125,
+        "dense-3-3": 0.04864375,
+        "bridge-3-1": 0.0436335,
+        "bridge-3-2": 0.04129025,
+        "bridge-3-3": 0.040023,
+        "order-3-1": 0.04021125,
+        "order-3-2": 0.045462,
+        "order-3-3": 0.04813975,
+        "dag-3-1": 0.0420475,
+        "dag-3-2": 0.03728425,
+        "dag-3-3": 0.0447685,
+        "ring-5-1": 0.04045025,
+        "ring-5-2": 0.04281075,
+        "ring-5-3": 0.044024,
+        "loops-5-1": 0.034279,
+        "loops-5-2": 0.04295225,
+        "loops-5-3": 0.0400205,
+        "hub-5-1": 0.04136575,
+        "hub-5-2": 0.04334675,
+        "hub-5-3": 0.04302,
+        "dense-5-1": 0.043367,
+        "dense-5-2": 0.0516915,
+        "dense-5-3": 0.07117725,
+        "bridge-5-1": 0.03985525,
+        "bridge-5-2": 0.04822125,
+        "bridge-5-3": 0.04522675,
+        "order-5-1": 0.03413925,
+        "order-5-2": 0.041621,
+        "order-5-3": 0.04494,
+        "dag-5-1": 0.043736,
+        "dag-5-2": 0.03751525,
+        "dag-5-3": 0.03372675
+      },
+      "closed-count": {
+        "ring-3-1": 0.039497,
+        "ring-3-2": 0.03875425,
+        "ring-3-3": 0.04017075,
+        "loops-3-1": 0.0432655,
+        "loops-3-2": 0.0371585,
+        "loops-3-3": 0.03884775,
+        "hub-3-1": 0.0409275,
+        "hub-3-2": 0.04007475,
+        "hub-3-3": 0.038348,
+        "dense-3-1": 0.040784,
+        "dense-3-2": 0.04111775,
+        "dense-3-3": 0.03701875,
+        "bridge-3-1": 0.0335075,
+        "bridge-3-2": 0.029729,
+        "bridge-3-3": 0.0387405,
+        "order-3-1": 0.032221,
+        "order-3-2": 0.03807625,
+        "order-3-3": 0.039876,
+        "dag-3-1": 0.03082,
+        "dag-3-2": 0.0326495,
+        "dag-3-3": 0.0396375,
+        "ring-5-1": 0.03675675,
+        "ring-5-2": 0.03773075,
+        "ring-5-3": 0.037456,
+        "loops-5-1": 0.0338825,
+        "loops-5-2": 0.03441475,
+        "loops-5-3": 0.038375,
+        "hub-5-1": 0.0418165,
+        "hub-5-2": 0.03041775,
+        "hub-5-3": 0.0394165,
+        "dense-5-1": 0.032779,
+        "dense-5-2": 0.04669125,
+        "dense-5-3": 0.04174225,
+        "bridge-5-1": 0.03574,
+        "bridge-5-2": 0.0341195,
+        "bridge-5-3": 0.04178825,
+        "order-5-1": 0.04181625,
+        "order-5-2": 0.038973,
+        "order-5-3": 0.03662925,
+        "dag-5-1": 0.03252075,
+        "dag-5-2": 0.03885075,
+        "dag-5-3": 0.03842975
+      },
+      "closed-packed": {
+        "ring-3-1": 0.05007425,
+        "ring-3-2": 0.043655,
+        "ring-3-3": 0.04582025,
+        "loops-3-1": 0.0383365,
+        "loops-3-2": 0.04166575,
+        "loops-3-3": 0.04535275,
+        "hub-3-1": 0.040783,
+        "hub-3-2": 0.043393,
+        "hub-3-3": 0.04588675,
+        "dense-3-1": 0.0367075,
+        "dense-3-2": 0.04754125,
+        "dense-3-3": 0.04704925,
+        "bridge-3-1": 0.0366425,
+        "bridge-3-2": 0.043748,
+        "bridge-3-3": 0.045421,
+        "order-3-1": 0.0389605,
+        "order-3-2": 0.04709,
+        "order-3-3": 0.044786,
+        "dag-3-1": 0.03893825,
+        "dag-3-2": 0.037796,
+        "dag-3-3": 0.03972275,
+        "ring-5-1": 0.0387195,
+        "ring-5-2": 0.046623,
+        "ring-5-3": 0.049455,
+        "loops-5-1": 0.039748,
+        "loops-5-2": 0.04313575,
+        "loops-5-3": 0.051602,
+        "hub-5-1": 0.0418735,
+        "hub-5-2": 0.047512,
+        "hub-5-3": 0.04596625,
+        "dense-5-1": 0.0378915,
+        "dense-5-2": 0.0447785,
+        "dense-5-3": 0.04686775,
+        "bridge-5-1": 0.04455775,
+        "bridge-5-2": 0.04505825,
+        "bridge-5-3": 0.04526275,
+        "order-5-1": 0.04273675,
+        "order-5-2": 0.03883525,
+        "order-5-3": 0.0456015,
+        "dag-5-1": 0.0382425,
+        "dag-5-2": 0.041128,
+        "dag-5-3": 0.04474925
+      },
+      "closed-grouped": {
+        "ring-3-1": 0.0510705,
+        "ring-3-2": 0.04771725,
+        "ring-3-3": 0.05203775,
+        "loops-3-1": 0.04403175,
+        "loops-3-2": 0.04725275,
+        "loops-3-3": 0.04593625,
+        "hub-3-1": 0.043087,
+        "hub-3-2": 0.04676525,
+        "hub-3-3": 0.048411,
+        "dense-3-1": 0.04391325,
+        "dense-3-2": 0.04263775,
+        "dense-3-3": 0.04669275,
+        "bridge-3-1": 0.0376795,
+        "bridge-3-2": 0.03869725,
+        "bridge-3-3": 0.0454425,
+        "order-3-1": 0.0452605,
+        "order-3-2": 0.04666425,
+        "order-3-3": 0.0466915,
+        "dag-3-1": 0.042805,
+        "dag-3-2": 0.04486025,
+        "dag-3-3": 0.0435595,
+        "ring-5-1": 0.042475,
+        "ring-5-2": 0.048207,
+        "ring-5-3": 0.04892775,
+        "loops-5-1": 0.04079475,
+        "loops-5-2": 0.04099075,
+        "loops-5-3": 0.0455245,
+        "hub-5-1": 0.04580775,
+        "hub-5-2": 0.0485805,
+        "hub-5-3": 0.047504,
+        "dense-5-1": 0.044971,
+        "dense-5-2": 0.0468925,
+        "dense-5-3": 0.044919,
+        "bridge-5-1": 0.04185825,
+        "bridge-5-2": 0.0480615,
+        "bridge-5-3": 0.0490865,
+        "order-5-1": 0.0421915,
+        "order-5-2": 0.047131,
+        "order-5-3": 0.0455905,
+        "dag-5-1": 0.036379,
+        "dag-5-2": 0.04152825,
+        "dag-5-3": 0.04112225
+      },
+      "closed-interval": {
+        "ring-3-1": 0.05225125,
+        "ring-3-2": 0.053284,
+        "ring-3-3": 0.05582475,
+        "loops-3-1": 0.0441345,
+        "loops-3-2": 0.046943,
+        "loops-3-3": 0.04655125,
+        "hub-3-1": 0.0468235,
+        "hub-3-2": 0.0480465,
+        "hub-3-3": 0.0479135,
+        "dense-3-1": 0.04905825,
+        "dense-3-2": 0.04993625,
+        "dense-3-3": 0.05622525,
+        "bridge-3-1": 0.04478225,
+        "bridge-3-2": 0.049443,
+        "bridge-3-3": 0.052003,
+        "order-3-1": 0.046662,
+        "order-3-2": 0.05228475,
+        "order-3-3": 0.051114,
+        "dag-3-1": 0.04169875,
+        "dag-3-2": 0.04857725,
+        "dag-3-3": 0.05152525,
+        "ring-5-1": 0.048214,
+        "ring-5-2": 0.04674625,
+        "ring-5-3": 0.05523675,
+        "loops-5-1": 0.041253,
+        "loops-5-2": 0.046745,
+        "loops-5-3": 0.05594825,
+        "hub-5-1": 0.04770925,
+        "hub-5-2": 0.05004875,
+        "hub-5-3": 0.047611,
+        "dense-5-1": 0.04462725,
+        "dense-5-2": 0.049637,
+        "dense-5-3": 0.05191025,
+        "bridge-5-1": 0.05070125,
+        "bridge-5-2": 0.05416725,
+        "bridge-5-3": 0.0576005,
+        "order-5-1": 0.046393,
+        "order-5-2": 0.048691,
+        "order-5-3": 0.049982,
+        "dag-5-1": 0.044487,
+        "dag-5-2": 0.04600775,
+        "dag-5-3": 0.04877575
+      },
+      "closed-regular": {
+        "ring-3-1": 0.050071,
+        "ring-3-2": 0.042583,
+        "ring-3-3": 0.04215375,
+        "loops-3-1": 0.03782,
+        "loops-3-2": 0.0447115,
+        "loops-3-3": 0.04631925,
+        "hub-3-1": 0.03955,
+        "hub-3-2": 0.040987,
+        "hub-3-3": 0.047368,
+        "dense-3-1": 0.04371825,
+        "dense-3-2": 0.04623325,
+        "dense-3-3": 0.04612775,
+        "bridge-3-1": 0.0420875,
+        "bridge-3-2": 0.04605125,
+        "bridge-3-3": 0.0439845,
+        "order-3-1": 0.0395785,
+        "order-3-2": 0.042325,
+        "order-3-3": 0.04302225,
+        "dag-3-1": 0.03685025,
+        "dag-3-2": 0.03695125,
+        "dag-3-3": 0.0428355,
+        "ring-5-1": 0.04330175,
+        "ring-5-2": 0.0390715,
+        "ring-5-3": 0.0415735,
+        "loops-5-1": 0.042037,
+        "loops-5-2": 0.03701925,
+        "loops-5-3": 0.04651525,
+        "hub-5-1": 0.0403245,
+        "hub-5-2": 0.040909,
+        "hub-5-3": 0.04934425,
+        "dense-5-1": 0.0426145,
+        "dense-5-2": 0.04169875,
+        "dense-5-3": 0.0477035,
+        "bridge-5-1": 0.0413385,
+        "bridge-5-2": 0.045903,
+        "bridge-5-3": 0.0460845,
+        "order-5-1": 0.04213475,
+        "order-5-2": 0.03838575,
+        "order-5-3": 0.046899,
+        "dag-5-1": 0.039752,
+        "dag-5-2": 0.0445735,
+        "dag-5-3": 0.04731075
+      },
+      "closed-compressed": {
+        "ring-3-1": 0.0427475,
+        "ring-3-2": 0.0441005,
+        "ring-3-3": 0.04507425,
+        "loops-3-1": 0.0439265,
+        "loops-3-2": 0.04354175,
+        "loops-3-3": 0.04304575,
+        "hub-3-1": 0.04477875,
+        "hub-3-2": 0.04563275,
+        "hub-3-3": 0.04608225,
+        "dense-3-1": 0.04443175,
+        "dense-3-2": 0.0470945,
+        "dense-3-3": 0.0420065,
+        "bridge-3-1": 0.0448985,
+        "bridge-3-2": 0.04769025,
+        "bridge-3-3": 0.039551,
+        "order-3-1": 0.0397825,
+        "order-3-2": 0.044591,
+        "order-3-3": 0.0492765,
+        "dag-3-1": 0.04218125,
+        "dag-3-2": 0.04746775,
+        "dag-3-3": 0.04322,
+        "ring-5-1": 0.04706775,
+        "ring-5-2": 0.049312,
+        "ring-5-3": 0.04620425,
+        "loops-5-1": 0.04159375,
+        "loops-5-2": 0.04543575,
+        "loops-5-3": 0.04400625,
+        "hub-5-1": 0.0405245,
+        "hub-5-2": 0.039177,
+        "hub-5-3": 0.0468175,
+        "dense-5-1": 0.04109775,
+        "dense-5-2": 0.0423175,
+        "dense-5-3": 0.04088975,
+        "bridge-5-1": 0.0419655,
+        "bridge-5-2": 0.04409575,
+        "bridge-5-3": 0.048082,
+        "order-5-1": 0.03740575,
+        "order-5-2": 0.042995,
+        "order-5-3": 0.0400025,
+        "dag-5-1": 0.040821,
+        "dag-5-2": 0.04047675,
+        "dag-5-3": 0.044819
+      }
+    }
+  },
+  "small-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 378,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 30375936,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 30674944,
+        "events": {}
+      },
+      "closed-components": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 25550848,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 26087424,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 26157056,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 25944064,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 26021888,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 26091520,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 25800704,
+        "events": {}
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ]
+  },
+  "small-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 6048,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 36651008,
+        "p50_ms": 0.439527,
+        "p95_ms": 0.80176,
+        "p99_ms": 2.189278,
+        "serial_qps": 1701.2691535396086,
+        "sum_query_medians_ms": 21.04610325,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 37027840,
+        "p50_ms": 0.42809,
+        "p95_ms": 0.816183,
+        "p99_ms": 2.152695,
+        "serial_qps": 1755.8093084766986,
+        "sum_query_medians_ms": 20.575991,
+        "paired_gm_by_block": [
+          1.00859562,
+          1.03831402
+        ]
+      },
+      "closed-components": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 30474240,
+        "p50_ms": 0.407681,
+        "p95_ms": 0.511454,
+        "p99_ms": 0.891021,
+        "serial_qps": 2014.423512159384,
+        "sum_query_medians_ms": 17.56936425,
+        "paired_gm_by_block": [
+          1.1726305,
+          1.10077863
+        ]
+      },
+      "closed-count": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 26148864,
+        "p50_ms": 0.391488,
+        "p95_ms": 0.468016,
+        "p99_ms": 0.860597,
+        "serial_qps": 2109.494606696157,
+        "sum_query_medians_ms": 16.672196,
+        "paired_gm_by_block": [
+          1.19186151,
+          1.19568984
+        ]
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 26222592,
+        "p50_ms": 0.395495,
+        "p95_ms": 0.481701,
+        "p99_ms": 0.839149,
+        "serial_qps": 2063.872057229665,
+        "sum_query_medians_ms": 16.9719775,
+        "paired_gm_by_block": [
+          1.16531267,
+          1.17439192
+        ]
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 26042368,
+        "p50_ms": 0.399411,
+        "p95_ms": 0.483972,
+        "p99_ms": 0.818363,
+        "serial_qps": 2086.677701851921,
+        "sum_query_medians_ms": 16.8422735,
+        "paired_gm_by_block": [
+          1.20442567,
+          1.15905928
+        ]
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 25993216,
+        "p50_ms": 0.39996,
+        "p95_ms": 0.483428,
+        "p99_ms": 0.825357,
+        "serial_qps": 2070.4353478525486,
+        "sum_query_medians_ms": 17.1664075,
+        "paired_gm_by_block": [
+          1.17383119,
+          1.14232902
+        ]
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 26128384,
+        "p50_ms": 0.385048,
+        "p95_ms": 0.469698,
+        "p99_ms": 0.802272,
+        "serial_qps": 2153.442871053439,
+        "sum_query_medians_ms": 16.47039725,
+        "paired_gm_by_block": [
+          1.20314182,
+          1.21097052
+        ]
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 26005504,
+        "p50_ms": 0.394225,
+        "p95_ms": 0.489447,
+        "p99_ms": 0.835187,
+        "serial_qps": 2095.639045001986,
+        "sum_query_medians_ms": 16.83171725,
+        "paired_gm_by_block": [
+          1.15113668,
+          1.21372776
+        ]
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "ring-3-1": 0.7355905,
+        "ring-3-2": 0.45824425,
+        "ring-3-3": 0.43820525,
+        "loops-3-1": 0.42039375,
+        "loops-3-2": 0.40725425,
+        "loops-3-3": 0.4114505,
+        "hub-3-1": 0.42523575,
+        "hub-3-2": 0.43866025,
+        "hub-3-3": 0.4200205,
+        "dense-3-1": 0.45057025,
+        "dense-3-2": 0.46357,
+        "dense-3-3": 0.563566,
+        "bridge-3-1": 0.443157,
+        "bridge-3-2": 0.4275485,
+        "bridge-3-3": 0.52361325,
+        "order-3-1": 0.4256395,
+        "order-3-2": 0.4274815,
+        "order-3-3": 0.46321325,
+        "dag-3-1": 0.38679325,
+        "dag-3-2": 0.3827555,
+        "dag-3-3": 0.389268,
+        "ring-5-1": 0.41236425,
+        "ring-5-2": 0.4043715,
+        "ring-5-3": 0.432905,
+        "loops-5-1": 0.416356,
+        "loops-5-2": 0.3916605,
+        "loops-5-3": 0.43224,
+        "hub-5-1": 0.438599,
+        "hub-5-2": 0.429337,
+        "hub-5-3": 0.46160275,
+        "dense-5-1": 0.452476,
+        "dense-5-2": 0.74395125,
+        "dense-5-3": 2.1713915,
+        "bridge-5-1": 0.4401075,
+        "bridge-5-2": 0.51962625,
+        "bridge-5-3": 0.75815825,
+        "order-5-1": 0.4328585,
+        "order-5-2": 0.471476,
+        "order-5-3": 0.52372375,
+        "dag-5-1": 0.413393,
+        "dag-5-2": 0.394044,
+        "dag-5-3": 0.40323025
+      },
+      "disabled": {
+        "ring-3-1": 0.59969175,
+        "ring-3-2": 0.480273,
+        "ring-3-3": 0.41566325,
+        "loops-3-1": 0.41167775,
+        "loops-3-2": 0.41673975,
+        "loops-3-3": 0.39622625,
+        "hub-3-1": 0.38620875,
+        "hub-3-2": 0.401173,
+        "hub-3-3": 0.43266575,
+        "dense-3-1": 0.3991185,
+        "dense-3-2": 0.435682,
+        "dense-3-3": 0.54083575,
+        "bridge-3-1": 0.40557875,
+        "bridge-3-2": 0.41604675,
+        "bridge-3-3": 0.54233175,
+        "order-3-1": 0.408625,
+        "order-3-2": 0.421232,
+        "order-3-3": 0.43146625,
+        "dag-3-1": 0.37376725,
+        "dag-3-2": 0.36895225,
+        "dag-3-3": 0.389054,
+        "ring-5-1": 0.41040475,
+        "ring-5-2": 0.413984,
+        "ring-5-3": 0.41824875,
+        "loops-5-1": 0.37548825,
+        "loops-5-2": 0.40195025,
+        "loops-5-3": 0.42645,
+        "hub-5-1": 0.40977275,
+        "hub-5-2": 0.4375475,
+        "hub-5-3": 0.48982225,
+        "dense-5-1": 0.46082725,
+        "dense-5-2": 0.718682,
+        "dense-5-3": 2.16047925,
+        "bridge-5-1": 0.4735575,
+        "bridge-5-2": 0.54634625,
+        "bridge-5-3": 0.75804175,
+        "order-5-1": 0.419562,
+        "order-5-2": 0.454578,
+        "order-5-3": 0.496386,
+        "dag-5-1": 0.41671025,
+        "dag-5-2": 0.4177405,
+        "dag-5-3": 0.39640225
+      },
+      "closed-components": {
+        "ring-3-1": 0.516642,
+        "ring-3-2": 0.462647,
+        "ring-3-3": 0.40731475,
+        "loops-3-1": 0.39230425,
+        "loops-3-2": 0.41312775,
+        "loops-3-3": 0.39283075,
+        "hub-3-1": 0.3931605,
+        "hub-3-2": 0.389143,
+        "hub-3-3": 0.43841325,
+        "dense-3-1": 0.405268,
+        "dense-3-2": 0.4227595,
+        "dense-3-3": 0.4212535,
+        "bridge-3-1": 0.388757,
+        "bridge-3-2": 0.4007865,
+        "bridge-3-3": 0.393854,
+        "order-3-1": 0.385074,
+        "order-3-2": 0.398904,
+        "order-3-3": 0.42020475,
+        "dag-3-1": 0.419546,
+        "dag-3-2": 0.40163375,
+        "dag-3-3": 0.4022745,
+        "ring-5-1": 0.397298,
+        "ring-5-2": 0.394241,
+        "ring-5-3": 0.39491025,
+        "loops-5-1": 0.39879725,
+        "loops-5-2": 0.40045825,
+        "loops-5-3": 0.39814625,
+        "hub-5-1": 0.4102505,
+        "hub-5-2": 0.3780995,
+        "hub-5-3": 0.413694,
+        "dense-5-1": 0.40753925,
+        "dense-5-2": 0.410573,
+        "dense-5-3": 0.8311405,
+        "bridge-5-1": 0.390349,
+        "bridge-5-2": 0.4051825,
+        "bridge-5-3": 0.41514825,
+        "order-5-1": 0.41291825,
+        "order-5-2": 0.40436475,
+        "order-5-3": 0.42340625,
+        "dag-5-1": 0.41556625,
+        "dag-5-2": 0.41104875,
+        "dag-5-3": 0.39033375
+      },
+      "closed-count": {
+        "ring-3-1": 0.71128125,
+        "ring-3-2": 0.4403525,
+        "ring-3-3": 0.418596,
+        "loops-3-1": 0.390394,
+        "loops-3-2": 0.40701775,
+        "loops-3-3": 0.389025,
+        "hub-3-1": 0.39119425,
+        "hub-3-2": 0.38505975,
+        "hub-3-3": 0.39333325,
+        "dense-3-1": 0.3963525,
+        "dense-3-2": 0.39466825,
+        "dense-3-3": 0.3861065,
+        "bridge-3-1": 0.37941975,
+        "bridge-3-2": 0.398175,
+        "bridge-3-3": 0.40237725,
+        "order-3-1": 0.38554275,
+        "order-3-2": 0.4053175,
+        "order-3-3": 0.397056,
+        "dag-3-1": 0.41285425,
+        "dag-3-2": 0.403311,
+        "dag-3-3": 0.392855,
+        "ring-5-1": 0.3781245,
+        "ring-5-2": 0.39411925,
+        "ring-5-3": 0.39344375,
+        "loops-5-1": 0.39587525,
+        "loops-5-2": 0.399113,
+        "loops-5-3": 0.3981925,
+        "hub-5-1": 0.39469825,
+        "hub-5-2": 0.39753025,
+        "hub-5-3": 0.38451925,
+        "dense-5-1": 0.3691245,
+        "dense-5-2": 0.37701075,
+        "dense-5-3": 0.363573,
+        "bridge-5-1": 0.36836,
+        "bridge-5-2": 0.34913525,
+        "bridge-5-3": 0.38942325,
+        "order-5-1": 0.354354,
+        "order-5-2": 0.3788245,
+        "order-5-3": 0.36034975,
+        "dag-5-1": 0.371949,
+        "dag-5-2": 0.38833375,
+        "dag-5-3": 0.38585275
+      },
+      "closed-packed": {
+        "ring-3-1": 0.679321,
+        "ring-3-2": 0.4343345,
+        "ring-3-3": 0.427332,
+        "loops-3-1": 0.4086695,
+        "loops-3-2": 0.40956525,
+        "loops-3-3": 0.4139735,
+        "hub-3-1": 0.40513575,
+        "hub-3-2": 0.3873485,
+        "hub-3-3": 0.406912,
+        "dense-3-1": 0.38575225,
+        "dense-3-2": 0.39046775,
+        "dense-3-3": 0.39107475,
+        "bridge-3-1": 0.39309525,
+        "bridge-3-2": 0.401859,
+        "bridge-3-3": 0.40307025,
+        "order-3-1": 0.38959175,
+        "order-3-2": 0.3908835,
+        "order-3-3": 0.39356925,
+        "dag-3-1": 0.3882275,
+        "dag-3-2": 0.4037735,
+        "dag-3-3": 0.40829325,
+        "ring-5-1": 0.39118975,
+        "ring-5-2": 0.38675425,
+        "ring-5-3": 0.39222725,
+        "loops-5-1": 0.3887765,
+        "loops-5-2": 0.4050735,
+        "loops-5-3": 0.377423,
+        "hub-5-1": 0.392229,
+        "hub-5-2": 0.4207045,
+        "hub-5-3": 0.398737,
+        "dense-5-1": 0.400826,
+        "dense-5-2": 0.392593,
+        "dense-5-3": 0.40148725,
+        "bridge-5-1": 0.389912,
+        "bridge-5-2": 0.40313675,
+        "bridge-5-3": 0.38485,
+        "order-5-1": 0.39256225,
+        "order-5-2": 0.38532075,
+        "order-5-3": 0.3814965,
+        "dag-5-1": 0.38125025,
+        "dag-5-2": 0.396229,
+        "dag-5-3": 0.396949
+      },
+      "closed-grouped": {
+        "ring-3-1": 0.68776925,
+        "ring-3-2": 0.46787075,
+        "ring-3-3": 0.40246975,
+        "loops-3-1": 0.4116055,
+        "loops-3-2": 0.385932,
+        "loops-3-3": 0.407594,
+        "hub-3-1": 0.397333,
+        "hub-3-2": 0.39318225,
+        "hub-3-3": 0.3915085,
+        "dense-3-1": 0.40473725,
+        "dense-3-2": 0.39962775,
+        "dense-3-3": 0.38523275,
+        "bridge-3-1": 0.39087275,
+        "bridge-3-2": 0.39274225,
+        "bridge-3-3": 0.408137,
+        "order-3-1": 0.36575875,
+        "order-3-2": 0.38794075,
+        "order-3-3": 0.36654875,
+        "dag-3-1": 0.38435425,
+        "dag-3-2": 0.38462925,
+        "dag-3-3": 0.377149,
+        "ring-5-1": 0.3976135,
+        "ring-5-2": 0.37931275,
+        "ring-5-3": 0.35703375,
+        "loops-5-1": 0.39015225,
+        "loops-5-2": 0.38106575,
+        "loops-5-3": 0.391696,
+        "hub-5-1": 0.38821575,
+        "hub-5-2": 0.4080075,
+        "hub-5-3": 0.39280275,
+        "dense-5-1": 0.41454175,
+        "dense-5-2": 0.39826925,
+        "dense-5-3": 0.3907615,
+        "bridge-5-1": 0.39279475,
+        "bridge-5-2": 0.38836625,
+        "bridge-5-3": 0.4073835,
+        "order-5-1": 0.3998255,
+        "order-5-2": 0.38787575,
+        "order-5-3": 0.40159075,
+        "dag-5-1": 0.38923225,
+        "dag-5-2": 0.39088425,
+        "dag-5-3": 0.4018525
+      },
+      "closed-interval": {
+        "ring-3-1": 0.68742125,
+        "ring-3-2": 0.47466325,
+        "ring-3-3": 0.4242175,
+        "loops-3-1": 0.408529,
+        "loops-3-2": 0.4109155,
+        "loops-3-3": 0.42344325,
+        "hub-3-1": 0.440903,
+        "hub-3-2": 0.4180125,
+        "hub-3-3": 0.400404,
+        "dense-3-1": 0.38640825,
+        "dense-3-2": 0.3906915,
+        "dense-3-3": 0.3853015,
+        "bridge-3-1": 0.4044645,
+        "bridge-3-2": 0.4024195,
+        "bridge-3-3": 0.41011225,
+        "order-3-1": 0.39236225,
+        "order-3-2": 0.38835975,
+        "order-3-3": 0.3966525,
+        "dag-3-1": 0.398414,
+        "dag-3-2": 0.38436325,
+        "dag-3-3": 0.38756125,
+        "ring-5-1": 0.38150425,
+        "ring-5-2": 0.3955,
+        "ring-5-3": 0.39763425,
+        "loops-5-1": 0.40303625,
+        "loops-5-2": 0.42219025,
+        "loops-5-3": 0.39900425,
+        "hub-5-1": 0.390041,
+        "hub-5-2": 0.39305075,
+        "hub-5-3": 0.39488425,
+        "dense-5-1": 0.40463325,
+        "dense-5-2": 0.397479,
+        "dense-5-3": 0.4097615,
+        "bridge-5-1": 0.3940025,
+        "bridge-5-2": 0.4114935,
+        "bridge-5-3": 0.40778075,
+        "order-5-1": 0.38790075,
+        "order-5-2": 0.40999575,
+        "order-5-3": 0.39601925,
+        "dag-5-1": 0.37398475,
+        "dag-5-2": 0.389961,
+        "dag-5-3": 0.3909305
+      },
+      "closed-regular": {
+        "ring-3-1": 0.655434,
+        "ring-3-2": 0.444223,
+        "ring-3-3": 0.409301,
+        "loops-3-1": 0.39279825,
+        "loops-3-2": 0.387851,
+        "loops-3-3": 0.411887,
+        "hub-3-1": 0.404621,
+        "hub-3-2": 0.383891,
+        "hub-3-3": 0.383129,
+        "dense-3-1": 0.37806925,
+        "dense-3-2": 0.38140625,
+        "dense-3-3": 0.38670975,
+        "bridge-3-1": 0.40035875,
+        "bridge-3-2": 0.3711805,
+        "bridge-3-3": 0.378379,
+        "order-3-1": 0.36310175,
+        "order-3-2": 0.37407,
+        "order-3-3": 0.3710425,
+        "dag-3-1": 0.3823395,
+        "dag-3-2": 0.38393925,
+        "dag-3-3": 0.37204775,
+        "ring-5-1": 0.370392,
+        "ring-5-2": 0.367163,
+        "ring-5-3": 0.36903475,
+        "loops-5-1": 0.36711225,
+        "loops-5-2": 0.3599555,
+        "loops-5-3": 0.36461725,
+        "hub-5-1": 0.37046375,
+        "hub-5-2": 0.38318,
+        "hub-5-3": 0.38504875,
+        "dense-5-1": 0.3902995,
+        "dense-5-2": 0.39938125,
+        "dense-5-3": 0.40378925,
+        "bridge-5-1": 0.38257775,
+        "bridge-5-2": 0.394465,
+        "bridge-5-3": 0.39845675,
+        "order-5-1": 0.3976975,
+        "order-5-2": 0.404414,
+        "order-5-3": 0.38649025,
+        "dag-5-1": 0.390138,
+        "dag-5-2": 0.3819255,
+        "dag-5-3": 0.38801575
+      },
+      "closed-compressed": {
+        "ring-3-1": 0.71377325,
+        "ring-3-2": 0.463149,
+        "ring-3-3": 0.4146845,
+        "loops-3-1": 0.40010225,
+        "loops-3-2": 0.38929675,
+        "loops-3-3": 0.40103225,
+        "hub-3-1": 0.363391,
+        "hub-3-2": 0.4094035,
+        "hub-3-3": 0.38170675,
+        "dense-3-1": 0.3771235,
+        "dense-3-2": 0.3773755,
+        "dense-3-3": 0.39282125,
+        "bridge-3-1": 0.4038855,
+        "bridge-3-2": 0.38570175,
+        "bridge-3-3": 0.413716,
+        "order-3-1": 0.36965875,
+        "order-3-2": 0.40060275,
+        "order-3-3": 0.3834645,
+        "dag-3-1": 0.38928225,
+        "dag-3-2": 0.3850155,
+        "dag-3-3": 0.3910075,
+        "ring-5-1": 0.373235,
+        "ring-5-2": 0.38284125,
+        "ring-5-3": 0.3954565,
+        "loops-5-1": 0.406342,
+        "loops-5-2": 0.3813915,
+        "loops-5-3": 0.38456525,
+        "hub-5-1": 0.36152375,
+        "hub-5-2": 0.38285175,
+        "hub-5-3": 0.37258575,
+        "dense-5-1": 0.404051,
+        "dense-5-2": 0.39218725,
+        "dense-5-3": 0.39998625,
+        "bridge-5-1": 0.3950585,
+        "bridge-5-2": 0.39791425,
+        "bridge-5-3": 0.4012895,
+        "order-5-1": 0.407361,
+        "order-5-2": 0.384106,
+        "order-5-3": 0.40683425,
+        "dag-5-1": 0.397859,
+        "dag-5-2": 0.3991955,
+        "dag-5-3": 0.398888
+      }
+    }
+  },
+  "sparse-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 72,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 64167936,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 68362240,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 74731520,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 68452352,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 74539008,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 68333568,
+        "events": {}
+      }
+    },
+    "common": [
+      "ring-65535-2",
+      "ring-65535-4",
+      "loops-65535-2",
+      "loops-65535-4",
+      "hub-65535-2",
+      "hub-65535-4",
+      "ring-65536-2",
+      "ring-65536-4",
+      "loops-65536-2",
+      "loops-65536-4",
+      "hub-65536-2",
+      "hub-65536-4"
+    ]
+  },
+  "sparse-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 1152,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 63991808,
+        "p50_ms": 44.993228,
+        "p95_ms": 53.277843,
+        "p99_ms": 54.385906,
+        "serial_qps": 24.151130383695268,
+        "sum_query_medians_ms": 493.0114925
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 69611520,
+        "p50_ms": 42.047528,
+        "p95_ms": 52.254804,
+        "p99_ms": 53.885519,
+        "serial_qps": 24.714400414553587,
+        "sum_query_medians_ms": 481.84644725
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 74457088,
+        "p50_ms": 33.750266,
+        "p95_ms": 44.113308,
+        "p99_ms": 44.492869,
+        "serial_qps": 30.608150856070306,
+        "sum_query_medians_ms": 388.5221825
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 70422528,
+        "p50_ms": 33.049497,
+        "p95_ms": 49.726629,
+        "p99_ms": 50.116777,
+        "serial_qps": 29.626069996360574,
+        "sum_query_medians_ms": 401.3538885
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 72458240,
+        "p50_ms": 32.206264,
+        "p95_ms": 47.102568,
+        "p99_ms": 47.717885,
+        "serial_qps": 30.25961639456039,
+        "sum_query_medians_ms": 391.96643375
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 70438912,
+        "p50_ms": 32.507847,
+        "p95_ms": 52.573222,
+        "p99_ms": 53.112669,
+        "serial_qps": 29.394178557891763,
+        "sum_query_medians_ms": 404.36720825
+      }
+    },
+    "common": [
+      "ring-65535-2",
+      "ring-65535-4",
+      "loops-65535-2",
+      "loops-65535-4",
+      "hub-65535-2",
+      "hub-65535-4",
+      "ring-65536-2",
+      "ring-65536-4",
+      "loops-65536-2",
+      "loops-65536-4",
+      "hub-65536-2",
+      "hub-65536-4"
+    ],
+    "query_ms_or_status": {
+      "closed-count": {
+        "ring-65535-2": 42.8673705,
+        "ring-65535-4": 42.4670315,
+        "loops-65535-2": 25.807917,
+        "loops-65535-4": 26.2175065,
+        "hub-65535-2": 51.2134125,
+        "hub-65535-4": 52.010488,
+        "ring-65536-2": 46.26645425,
+        "ring-65536-4": 45.8698965,
+        "loops-65536-2": 27.45842125,
+        "loops-65536-4": 27.6644475,
+        "hub-65536-2": 52.2563585,
+        "hub-65536-4": 52.9121885
+      },
+      "closed-packed": {
+        "ring-65535-2": 41.22395925,
+        "ring-65535-4": 41.5226595,
+        "loops-65535-2": 25.7758845,
+        "loops-65535-4": 26.16366725,
+        "hub-65535-2": 51.6876075,
+        "hub-65535-4": 52.01606025,
+        "ring-65536-2": 42.57982225,
+        "ring-65536-4": 42.889784,
+        "loops-65536-2": 27.68749175,
+        "loops-65536-4": 27.95645025,
+        "hub-65536-2": 50.94284075,
+        "hub-65536-4": 51.40022
+      },
+      "closed-grouped": {
+        "ring-65535-2": 33.087638,
+        "ring-65535-4": 33.60613725,
+        "loops-65535-2": 19.8958465,
+        "loops-65535-4": 19.86160375,
+        "hub-65535-2": 43.00575175,
+        "hub-65535-4": 43.70843425,
+        "ring-65536-2": 33.88827225,
+        "ring-65536-4": 34.5910305,
+        "loops-65536-2": 20.42898,
+        "loops-65536-4": 19.9377195,
+        "hub-65536-2": 42.98943375,
+        "hub-65536-4": 43.521335
+      },
+      "closed-interval": {
+        "ring-65535-2": 32.68080375,
+        "ring-65535-4": 32.6924805,
+        "loops-65535-2": 19.88391175,
+        "loops-65535-4": 19.66403975,
+        "hub-65535-2": 49.22589075,
+        "hub-65535-4": 49.478322,
+        "ring-65536-2": 33.6206785,
+        "ring-65536-4": 34.2101925,
+        "loops-65536-2": 19.9175775,
+        "loops-65536-4": 19.67430675,
+        "hub-65536-2": 45.12411225,
+        "hub-65536-4": 45.1815725
+      },
+      "closed-regular": {
+        "ring-65535-2": 31.32215075,
+        "ring-65535-4": 31.113947,
+        "loops-65535-2": 19.7182485,
+        "loops-65535-4": 19.75392875,
+        "hub-65535-2": 46.18337575,
+        "hub-65535-4": 46.647966,
+        "ring-65536-2": 32.39821875,
+        "ring-65536-4": 32.9999545,
+        "loops-65536-2": 20.095225,
+        "loops-65536-4": 19.7001565,
+        "hub-65536-2": 45.69439775,
+        "hub-65536-4": 46.3388645
+      },
+      "closed-compressed": {
+        "ring-65535-2": 31.8366715,
+        "ring-65535-4": 31.69593125,
+        "loops-65535-2": 19.83888,
+        "loops-65535-4": 19.7258945,
+        "hub-65535-2": 52.2114325,
+        "hub-65535-4": 52.49402775,
+        "ring-65536-2": 32.7279935,
+        "ring-65536-4": 33.9209135,
+        "loops-65536-2": 19.7978205,
+        "loops-65536-4": 19.6243625,
+        "hub-65536-2": 45.1376335,
+        "hub-65536-4": 45.35564725
+      }
+    }
+  },
+  "sparse-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 72,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 91029504,
+        "events": {}
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 87035904,
+        "events": {}
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 93184000,
+        "events": {}
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 91148288,
+        "events": {}
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 95264768,
+        "events": {}
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 95358976,
+        "events": {}
+      }
+    },
+    "common": [
+      "ring-65535-2",
+      "ring-65535-4",
+      "loops-65535-2",
+      "loops-65535-4",
+      "hub-65535-2",
+      "hub-65535-4",
+      "ring-65536-2",
+      "ring-65536-4",
+      "loops-65536-2",
+      "loops-65536-4",
+      "hub-65536-2",
+      "hub-65536-4"
+    ]
+  },
+  "sparse-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 1152,
+    "arms": {
+      "closed-count": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 122662912,
+        "p50_ms": 45.319121,
+        "p95_ms": 54.002598,
+        "p99_ms": 56.880322,
+        "serial_qps": 23.59486411438305,
+        "sum_query_medians_ms": 504.7542615
+      },
+      "closed-packed": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 131211264,
+        "p50_ms": 45.410455,
+        "p95_ms": 54.913993,
+        "p99_ms": 55.843574,
+        "serial_qps": 23.617232393192644,
+        "sum_query_medians_ms": 506.277725
+      },
+      "closed-grouped": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 111112192,
+        "p50_ms": 35.658068,
+        "p95_ms": 44.797441,
+        "p99_ms": 45.110391,
+        "serial_qps": 29.580690604705783,
+        "sum_query_medians_ms": 403.32078225
+      },
+      "closed-interval": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 103759872,
+        "p50_ms": 34.95201,
+        "p95_ms": 50.571755,
+        "p99_ms": 50.968235,
+        "serial_qps": 28.500574012545208,
+        "sum_query_medians_ms": 418.50084975
+      },
+      "closed-regular": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 108085248,
+        "p50_ms": 33.914678,
+        "p95_ms": 48.232484,
+        "p99_ms": 49.107224,
+        "serial_qps": 28.982577555825763,
+        "sum_query_medians_ms": 411.28369125
+      },
+      "closed-compressed": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 103759872,
+        "p50_ms": 33.999486,
+        "p95_ms": 53.782781,
+        "p99_ms": 54.141523,
+        "serial_qps": 28.265722051046744,
+        "sum_query_medians_ms": 422.2116905
+      }
+    },
+    "common": [
+      "ring-65535-2",
+      "ring-65535-4",
+      "loops-65535-2",
+      "loops-65535-4",
+      "hub-65535-2",
+      "hub-65535-4",
+      "ring-65536-2",
+      "ring-65536-4",
+      "loops-65536-2",
+      "loops-65536-4",
+      "hub-65536-2",
+      "hub-65536-4"
+    ],
+    "query_ms_or_status": {
+      "closed-count": {
+        "ring-65535-2": 44.7710705,
+        "ring-65535-4": 44.70533225,
+        "loops-65535-2": 27.0432435,
+        "loops-65535-4": 27.52967275,
+        "hub-65535-2": 52.782993,
+        "hub-65535-4": 53.338212,
+        "ring-65536-2": 46.127506,
+        "ring-65536-4": 47.809166,
+        "loops-65536-2": 27.089882,
+        "loops-65536-4": 27.72611025,
+        "hub-65536-2": 52.1099715,
+        "hub-65536-4": 53.72110175
+      },
+      "closed-packed": {
+        "ring-65535-2": 44.455659,
+        "ring-65535-4": 44.27440175,
+        "loops-65535-2": 27.125666,
+        "loops-65535-4": 27.27978725,
+        "hub-65535-2": 52.661003,
+        "hub-65535-4": 53.9801595,
+        "ring-65536-2": 47.11251375,
+        "ring-65536-4": 46.9541895,
+        "loops-65536-2": 27.20132075,
+        "loops-65536-4": 28.19079425,
+        "hub-65536-2": 52.21550625,
+        "hub-65536-4": 54.826724
+      },
+      "closed-grouped": {
+        "ring-65535-2": 35.71722825,
+        "ring-65535-4": 34.549155,
+        "loops-65535-2": 21.1597615,
+        "loops-65535-4": 21.022631,
+        "hub-65535-2": 43.809195,
+        "hub-65535-4": 44.7774855,
+        "ring-65536-2": 36.0101555,
+        "ring-65536-4": 36.0550715,
+        "loops-65536-2": 21.118633,
+        "loops-65536-4": 21.10206275,
+        "hub-65536-2": 43.58964075,
+        "hub-65536-4": 44.4097625
+      },
+      "closed-interval": {
+        "ring-65535-2": 35.279798,
+        "ring-65535-4": 34.64232375,
+        "loops-65535-2": 21.14285775,
+        "loops-65535-4": 21.4017845,
+        "hub-65535-2": 50.237726,
+        "hub-65535-4": 50.59857275,
+        "ring-65536-2": 34.951358,
+        "ring-65536-4": 35.1788765,
+        "loops-65536-2": 20.98372625,
+        "loops-65536-4": 21.04696925,
+        "hub-65536-2": 46.45740175,
+        "hub-65536-4": 46.57945525
+      },
+      "closed-regular": {
+        "ring-65535-2": 33.99479575,
+        "ring-65535-4": 33.42297425,
+        "loops-65535-2": 21.0901865,
+        "loops-65535-4": 21.385799,
+        "hub-65535-2": 47.3138795,
+        "hub-65535-4": 48.05144125,
+        "ring-65536-2": 34.1316295,
+        "ring-65536-4": 34.07696475,
+        "loops-65536-2": 21.1578895,
+        "loops-65536-4": 21.20866825,
+        "hub-65536-2": 47.356618,
+        "hub-65536-4": 48.092845
+      },
+      "closed-compressed": {
+        "ring-65535-2": 34.55994925,
+        "ring-65535-4": 33.38521175,
+        "loops-65535-2": 21.0699395,
+        "loops-65535-4": 21.2917325,
+        "hub-65535-2": 53.53043225,
+        "hub-65535-4": 53.70359775,
+        "ring-65536-2": 34.85896275,
+        "ring-65536-4": 33.899777,
+        "loops-65536-2": 21.3015065,
+        "loops-65536-4": 21.22224625,
+        "hub-65536-2": 46.68511325,
+        "hub-65536-4": 46.70322175
+      }
+    }
+  }
+}
