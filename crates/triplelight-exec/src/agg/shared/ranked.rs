@@ -10,6 +10,13 @@ use crate::id_hash::FastMap;
 use std::collections::HashMap;
 use triplelight_rdf::Term;
 
+/// If HAVING reads the key, its decision cannot be shared by other
+/// groups with the same counts. The numeric score remains shareable.
+pub(super) enum Having<F> {
+    PerPair(F),
+    PerGroup(F),
+}
+
 enum Source {
     // The group term may break ties between equal scores.
     Score(Option<usize>),
@@ -102,15 +109,19 @@ impl<'a> Ranking<'a> {
         mut score: impl FnMut(&Expression, u64, u64) -> TermId,
         resolve: impl Fn(TermId) -> Term,
         mut check: impl FnMut(),
-        mut accepts: impl FnMut(u64, u64) -> bool,
+        having: Having<impl FnMut(TermId, u64, u64) -> bool>,
     ) -> Vec<(TermId, u64, u64, usize, TermId)> {
+        let (per_group, mut accepts) = match having {
+            Having::PerPair(f) => (false, f),
+            Having::PerGroup(f) => (true, f),
+        };
         if let Source::Group(_) = self.source {
             let mut groups = Vec::with_capacity(pairs.size_hint().1.unwrap_or(0).min(1 << 16));
             for (i, tuple) in pairs.enumerate() {
                 if i.is_multiple_of(4096) {
                     check();
                 }
-                if accepts(tuple.1, tuple.2) {
+                if accepts(tuple.0, tuple.1, tuple.2) {
                     groups.push(tuple);
                 }
             }
@@ -154,8 +165,11 @@ impl<'a> Ranking<'a> {
             if i.is_multiple_of(4096) {
                 check();
             }
+            if per_group && !accepts(key, l, r) {
+                continue;
+            }
             let mut evaluate = || {
-                accepts(l, r).then(|| {
+                (per_group || accepts(key, l, r)).then(|| {
                     let next = scores.len();
                     scores.push((l, r, score(self.expression, l, r)));
                     next
