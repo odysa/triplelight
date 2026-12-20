@@ -1,0 +1,44 @@
+"""Invented cases for the compressed join applicability diagnostic."""
+import io
+import json
+from types import SimpleNamespace
+import unittest
+
+from packed_dispatch import events, sample, shape
+from prepare import Case
+
+
+def case(pattern, category="multiple_bgps"):
+    return Case(category, 1, b"SELECT * WHERE { " + pattern + b" }")
+
+
+class Dispatch(unittest.TestCase):
+    def test_unary_restrictions_must_share_a_variable_and_fix_the_predicate(self):
+        self.assertEqual(shape(case(b'?x1 <p> "a . b"@en . <c> <q> ?x1')), "single")
+        self.assertEqual(shape(case(b'?x1 <p> <c> . ?x1 a <t> . ?x1 <q> ?x2')), "multi")
+        for pattern in (b'?x1 <p> <c> . ?x2 <q> <c>',
+                        b'<a> ?x1 <c> . ?x1 <q> <c>',
+                        b'?x1 <p> ?x1 . ?x1 <q> <c>'):
+            self.assertEqual(shape(case(pattern)), "no_pair")
+        self.assertEqual(shape(case(b'?x1 <p> .')), "unparsed")
+        self.assertEqual(shape(case(b'anything', "paths")), "other")
+
+    def test_only_recognized_counters_survive(self):
+        raw = (b'packed_seed access=attempt rows=0\n'
+               b'packed_tail action=build shape=sparse rows=700 bytes=256 direct_frames=2 osp_frames=1 gap_frames=0\n'
+               b'packed_seed access=packed-seed rows=10\n'
+               b'packed_seed access=private rows=0\n'
+               b'packed_seed access=plain-seed rows=10 secret\n'
+               b'packed_tail action=hit shape=dense rows=1\n')
+        self.assertEqual(events(raw), {"seed.attempt": 1, "seed.packed-seed": 1,
+                                      "tail.build": 1, "tail.sparse": 1,
+                                      "frames.direct": 2, "frames.osp": 1})
+
+    def test_timeout_never_recycles_previous_evidence_or_reveals_query(self):
+        log = io.BytesIO(b'packed_seed access=packed-seed rows=10\n')
+        worker = SimpleNamespace(ask=lambda q: (dict(status="timeout", wall_ns=3, debug=q), None))
+        row = sample(worker, case(b'?x1 a <secret>'), log, None)
+        self.assertEqual(row["status"], "timeout")
+        self.assertFalse(row["events"])
+        self.assertNotIn("secret", json.dumps(row))
+        self.assertNotIn("wall_ns", row)
