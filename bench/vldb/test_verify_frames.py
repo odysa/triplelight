@@ -98,6 +98,25 @@ class FrameReaderTests(unittest.TestCase):
                 result = frames.compare(baseline, projected, "pos", selection)
                 self.assertTrue(result["full"])
                 self.assertEqual(result["checked_rows"], 257)
+                # The same logical frame can keep the final subject inline
+                # or borrow only that subject from the short final donor.
+                prefix = struct.pack("<QQQBBB", 1, 2, 257, 254, 0, 0)
+                prefix += struct.pack("<QBBHIB", 24, 1, 255, len(head), frames.crc32c(head), 255)
+                suffix = struct.pack("<QQQBBB", 1, 2, 2, 255, 0, 8) + bytes(range(255))
+                suffix += struct.pack("<QBBHIB", 24 + len(head), 0, 0, len(end), frames.crc32c(end), 1)
+                for data in (prefix, suffix):
+                    write_index(projected / "pos", b"RDFPOS06" if adaptive else b"RDFPOS05", 257,
+                                [(0, (1, 2, 257), data), (1, (2, 2, 1), tail)])
+                    self.assertEqual(frames.compare(baseline, projected, "pos", selection)["checked_rows"], 257)
+                    with frames.ExitStack() as stack:
+                        index = frames.Index(projected / "pos", stack)
+                        for j in (-17, -9, -8, -7, -4, -1):
+                            damaged = bytearray(data)
+                            damaged[j] ^= 1
+                            with self.assertRaises(ValueError):
+                                index.combine(bytes(damaged), 256)
+                write_index(projected / "pos", b"RDFPOS02" if adaptive else b"RDFPOS01", 257,
+                            [(1, (2, 2, 1), tail), (0, (1, 2, 257), ref)])
                 with (projected / "osp").open("r+b") as source:
                     source.seek(24 + len(head) - 32)
                     source.write(b"\0")

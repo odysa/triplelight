@@ -410,7 +410,7 @@ impl Builder {
         let orders = self.orders;
         // Experimental opt-in for the default graph only. Order masks,
         // graph-first quad indexes and legacy formats retain their builder.
-        let projection = super::disk_index::PosLayout::selected()
+        let projection = super::disk_index::PosLayout::selected()?
             .filter(|_| !super::disk_index::index_format_of_this_thread());
         let pos = Perm::Pos as usize;
         let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0;
