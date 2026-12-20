@@ -39,6 +39,8 @@
 //!
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
+mod cycles;
+
 use crate::limits::{Reservation, over_budget};
 use super::{storage_failure, Ctx, Row, UNBOUND};
 use crate::model::{Perm, TermId};
@@ -485,6 +487,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // relation to nodes(G). Every nonempty walk witnesses membership.
         let nodes_only = matches!((s, o), (Endpoint::Column(_), Endpoint::Column(_))) && p.nullable();
         let _input = self.reserve(input.len() as u64 * self.row_bytes());
+        if let (Endpoint::Column(a), Endpoint::Column(b)) = (s, o)
+            && a == b && input.len() == 1 && input[0][a] == UNBOUND
+            && let Some(rows) = self.diagonal(p, &input[0], a)
+        {
+            return rows;
+        }
         let mut out = self.list(self.row_bytes());
         let mut memo = FastMap::default();
         for (n, row) in input.into_iter().enumerate() {
@@ -509,6 +517,76 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             }
         }
         out.values
+    }
+}
+
+impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    fn diagonal(&self, path: &P, input: &Row, slot: usize) -> Option<Vec<Row>> {
+        // An outer inverse swaps equal columns. Inside a closure an
+        // inverse changes the order of first occurrences, even for '+'.
+        let (path, _) = oriented(path, false);
+        let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let (ids, strategy) = match path {
+            P::Star(_) | P::Opt(_) => (self.graph_nodes(0), "path-identity"),
+            P::Plus(step) => {
+                let (P::Link(predicate), reverse) = oriented(step, false) else { return None };
+                let ids = match predicate {
+                    Some(p) => self.cycle_ids(*p, reverse)?,
+                    None => self.terms(),
+                };
+                (ids, "path-cycles")
+            }
+            _ => return None,
+        };
+        let mut out = self.list(self.row_bytes());
+        for (i, &x) in ids.values.iter().enumerate() {
+            if i.is_multiple_of(4096) { self.check() }
+            let mut row = input.clone();
+            row[slot] = x;
+            out.push(row);
+        }
+        if let Some(t) = trace { t.finish(strategy, out.values.len()) }
+        Some(out.values)
+    }
+
+    fn cycle_ids(&self, p: TermId, reverse: bool) -> Option<PathBuffer<'a, TermId>> {
+        let mut ids = self.terms();
+        let (mut forward, mut backward) = on_data!(self, |g| (g.probe(Perm::Pso), g.probe(Perm::Pos)));
+        let mut target = UNBOUND;
+        while let Some(x) = forward.seek(&[p], target).unwrap_or_else(|e| storage_failure(e)) {
+            self.check();
+            let Some(y) = backward.seek(&[p], x).unwrap_or_else(|e| storage_failure(e)) else { break };
+            if y == x {
+                ids.push(x);
+                let Some(next) = x.0.checked_add(1) else { break };
+                target = TermId(next);
+            } else { target = y }
+        }
+
+        cycles::retain(&mut ids.values, p, &mut *forward, self.budget, || self.check())?;
+        self.check();
+        if reverse {
+            // Inverse '+' starts appear by the first PSO edge containing
+            // that object, including predecessors outside the intersection.
+            let mut order = self.list(size_of::<(TermId, TermId)>() as u64);
+            for &x in &ids.values {
+                self.check();
+                let first = backward.seek(&[p, x], UNBOUND).unwrap_or_else(|e| storage_failure(e))
+                    .expect("object of this predicate");
+                order.push((first, x));
+            }
+            let mut compares = 0usize;
+            order.values.sort_unstable_by_key(|&k| {
+                compares += 1;
+                if compares.is_multiple_of(4096) { self.check() }
+                k
+            });
+            for (i, &(_, id)) in order.values.iter().enumerate() {
+                if i.is_multiple_of(4096) { self.check() }
+                ids.values[i] = id;
+            }
+        }
+        Some(ids)
     }
 }
 
