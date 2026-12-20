@@ -18,6 +18,7 @@ import time
 import tempfile
 
 import modes
+import packed_seed
 from run_queries import canonical, load_queries, measure, server
 
 ARMS = ("off", "decoded", "stream", "reuse", "full")
@@ -143,15 +144,19 @@ def prepare(root, n):
 
 
 @contextmanager
-def setting(arm, trace=False):
-    keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT")
+def setting(arm, seed=None, trace=False):
+    keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT", "TL_PACKED_BGP")
     saved = {k: os.environ.get(k) for k in keys}
     try:
         for key in keys:
             os.environ.pop(key, None)
         if trace:
             os.environ["TL_PACKED_TRACE"] = "1"
-        if arm not in ("off", "main"):
+        if arm == "plain":
+            os.environ["TL_PACKED_BGP"] = "plain"
+        elif arm not in ("off", "main"):
+            if seed:
+                os.environ["TL_PACKED_BGP"] = seed
             layout, mode = arm.split("-")
             os.environ["TL_PACKED_TAIL"] = mode
             os.environ["TL_PACKED_LAYOUT"] = layout
@@ -169,6 +174,8 @@ def bench(args):
     suite = load_queries(str(args.directory / "queries"))
     if dict(suite) != queries() or info["answers"] != answers(info["items"]):
         raise ValueError("suite or reference answers changed")
+    if args.seed:
+        suite, info["answers"] = packed_seed.suite(info["items"], NS, node)
     binary = {"candidate": args.release.resolve()}
     if args.only:
         chosen = set(args.only)
@@ -177,6 +184,8 @@ def bench(args):
             raise ValueError("unrecognized query")
         info["answers"] = {k: info["answers"][k] for k, _ in suite}
     arms = ["off"] if "off" in args.arms else []
+    if args.seed:
+        arms.append("plain")
     arms.extend(f"{layout}-{arm}" for layout in args.layouts for arm in args.arms if arm != "off")
     if args.baseline:
         binary["main"] = args.baseline.resolve()
@@ -195,7 +204,7 @@ def bench(args):
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
         cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
         os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "plain"),
-        reference=info, attempts=[],
+        bgp_seed=args.seed, reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)
 
@@ -215,7 +224,7 @@ def bench(args):
                     if stamp and boot.read_text().strip() != stamp:
                         raise RuntimeError("boot changed")
                     result = attempt["queries"] = {}
-                    with setting(arm):
+                    with setting(arm, args.seed):
                         groups = [[item] for item in suite] if args.isolated else [suite]
                         for group in groups:
                             result.update(modes.measure(release, args.store, mode, group, args.runs))
@@ -244,7 +253,7 @@ def bench(args):
             if arm in ("main", "off"):
                 continue
             checks = coverage[arm] = {}
-            with setting(arm, trace=True), tempfile.TemporaryFile() as log:
+            with setting(arm, args.seed, trace=True), tempfile.TemporaryFile() as log:
                 with server(binary["candidate"] / "triplelight", args.store, True, plan_log=log) as (url, _):
                     def events(prefix):
                         end = os.fstat(log.fileno()).st_size
@@ -258,7 +267,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events("packed_tail ")
+                        checks[name] = events(("packed_tail ", "packed_seed "))
                         save()
 
 
@@ -278,7 +287,9 @@ def main():
                      help="run a separate untimed HTTP trace after all timings")
     run.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
     run.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=["adaptive"])
-    run.add_argument("--only", nargs="+", choices=sorted(queries()))
+    run.add_argument("--seed", choices=("packed", "adaptive"),
+                     help="use multi-column seed suite and include a plain intersection control")
+    run.add_argument("--only", nargs="+")
     run.add_argument("--modes", nargs="+", choices=("http", "owned", "ids"), default=["http", "owned", "ids"])
     run.add_argument("--isolated", action="store_true", help="restart for each query without evicting OS pages")
     run.add_argument("--runs", type=int, default=7)
