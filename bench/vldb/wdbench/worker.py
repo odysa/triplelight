@@ -9,9 +9,7 @@ import subprocess
 import tempfile
 import time
 
-
-class Oversized(Exception):
-    pass
+from framed import Oversized, read
 
 
 class DeadlineExceeded(Exception):
@@ -49,22 +47,15 @@ def post(port, query, cap, timeout):
                    "Content-Type": "application/sparql-query", "Connection": "close"}
         started = time.perf_counter_ns()
         conn.request("POST", "/sparql", query, headers)
-        response = conn.getresponse()
-        if response.length is not None and response.length > cap:
-            raise Oversized
-        body = response.read(cap + 1)
-        elapsed = time.perf_counter_ns() - started
-        if len(body) > cap:
-            raise Oversized
-        # read(n) can return a short body without raising IncompleteRead.
-        if response.length:
-            raise EOFError
-        if response.status != 200:
-            return {"status": http_status(response.status, body), "http_status": response.status,
-                    "http_ns": elapsed}, None
-        if response.headers.get_content_type() != "application/sparql-results+json":
-            return {"status": "invalid_answer"}, None
-        return {"status": "ok", "http_ns": elapsed}, body
+        with conn.getresponse() as response:
+            body = read(response, cap)
+            elapsed = time.perf_counter_ns() - started
+            if response.status != 200:
+                return {"status": http_status(response.status, body), "http_status": response.status,
+                        "http_ns": elapsed}, None
+            if response.headers.get_content_type() != "application/sparql-results+json":
+                return {"status": "invalid_answer"}, None
+            return {"status": "ok", "http_ns": elapsed}, body
     finally:
         conn.close()
 
