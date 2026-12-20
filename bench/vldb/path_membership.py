@@ -119,28 +119,25 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def prepare(args):
-    out = args.directory
+def prepare_store(out, binary, edges, workload, **parameters):
     out.mkdir(parents=True)
     queries = out / "queries"
     queries.mkdir()
-    edges = graph(args.items, args.depth, args.fan_in)
     source = out / "data.nt"
     with source.open("w") as f:
         for triple in sorted(edges):
             f.write(" ".join(f"<{NS}{v}>" for v in triple) + " .\n")
     answers, checksums = {}, {}
-    for name, query, result in cases(edges):
+    for name, query, result in workload:
         path = queries / f"{name}.rq"
         path.write_text(query)
         answers[name] = canonical(json.dumps(result), False)
         checksums[name] = digest(path)
     store = out / "store"
-    subprocess.run([args.binary, "build-disk", source, store, "--orders=4",
+    subprocess.run([binary, "build-disk", source, store, "--orders=4",
                     "--build-external", "--parallel-load=1"], check=True)
     oracle = dict(triples=len(edges), sha256=digest(source), answers=answers,
-                  items=args.items, depth=args.depth, fan_in=args.fan_in,
-                  query_sha256=checksums, manifest_sha256=digest(store / "MANIFEST"))
+                  query_sha256=checksums, manifest_sha256=digest(store / "MANIFEST"), **parameters)
     (out / "oracle.json").write_text(json.dumps(oracle, indent=2) + "\n")
 
 
@@ -169,7 +166,9 @@ def main():
     if args.command == "prepare":
         if args.items < 8 or args.depth < 10 or args.fan_in < 0:
             parser.error("need at least 8 items, depth 10 and nonnegative fan-in")
-        prepare(args)
+        edges = graph(args.items, args.depth, args.fan_in)
+        prepare_store(args.directory, args.binary, edges, cases(edges),
+                      items=args.items, depth=args.depth, fan_in=args.fan_in)
     else:
         oracle = json.loads((args.directory / "oracle.json").read_text())
         verify(oracle, json.loads(args.report.read_text()))
