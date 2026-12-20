@@ -1,8 +1,20 @@
 //! Flat BGP execution and optional wide-table access.
-use super::{Bgp, table_plan};
+use super::{Bgp, Selection, table_plan};
 use crate::*;
 use std::time::Instant;
 use triplelight_core::wide::{TableCatalog, TableId};
+
+/// Keep first-seen order and every duplicate of a successful binding.
+fn retain_selected(rows: &mut Vec<TermId>, width: usize, (slot, mut test): Selection<'_>) {
+    let mut end = 0;
+    for at in (0..rows.len()).step_by(width) {
+        if test(rows[at + slot]) {
+            if end != at { rows.copy_within(at..at + width, end) }
+            end += width;
+        }
+    }
+    rows.truncate(end);
+}
 
 /// Compile a full-width projection into independent row swaps. Each
 /// swap puts one slot at its final destination, so a cycle of length n
@@ -181,7 +193,28 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
     ) -> Vec<TermId> {
-        self.eval_flat(patterns, rows, filters, false)
+        self.eval_flat(patterns, rows, filters, false, None)
+    }
+
+    /// A fixed-endpoint closure over a slot produced by the BGP is a
+    /// unary selection, with no extra columns or duplicate elimination.
+    pub(crate) fn try_path_selection(&self, left: &GraphPattern, right: &GraphPattern, input: &[Row]) -> Option<Vec<Row>> {
+        let (GraphPattern::Bgp { patterns }, GraphPattern::Path { subject, path, object }) = (left, right) else { return None };
+        if patterns.is_empty() || !triple_term_free(patterns)
+            || input.len() != 1 || input[0].iter().any(|&id| id != UNBOUND)
+        {
+            return None;
+        }
+        let (key, test) = self.membership_test(subject, path, object)?;
+        if !patterns.iter().any(|t| self.slots(t).contains(&Slot::Var(key))) { return None }
+        let flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some((key, Box::new(test)))));
+        let w = self.vars.len();
+        let _flat = self.reserve(flat.capacity() as u64 * 8);
+        self.fits(((flat.len() / w) as u64).saturating_mul(self.row_bytes()));
+        Some(flat.chunks_exact(w).enumerate().map(|(i, row)| {
+            if i.is_multiple_of(4096) { self.check() }
+            row.to_vec()
+        }).collect())
     }
 
     fn eval_flat(
@@ -190,6 +223,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
         sample: bool,
+        mut selection: Option<Selection<'_>>,
     ) -> Vec<TermId> {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
         let mut tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, rows.len()));
@@ -215,7 +249,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             tr.note("ranges", ranges.len());
             tr.note("filters", filters.len())
         }
-        let (out, strategy) = on_data!(self, |g| {
+        let (mut out, strategy) = on_data!(self, |g| {
             let bgp = bgp::Bgp {
                 snap: g,
                 w,
@@ -362,7 +396,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                             tr.planned(&order, est)
                         }
                         (
-                            bgp.eval_order(&pats, &order, flat, &mut post, tr.as_mut()),
+                            bgp.eval_order_with(&pats, &order, flat, &mut post, &mut selection, tr.as_mut()),
                             "planner",
                         )
                     }
@@ -370,7 +404,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
                             p.leaves(&pats, |name| self.vars.get(name).copied())
                         });
-                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, tr.as_mut()), "greedy")
+                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
                     }
                 };
                 if let (Some(state), Some(tr)) = (witnesses, tr.as_mut()) {
@@ -379,6 +413,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 result
             }
         });
+        // Wide tables, leapfrog and unsupported scans preserve their
+        // ordinary order. Filter before converting the flat IDs to rows.
+        if let Some(filter) = selection {
+            let _input = self.reserve(out.capacity() as u64 * 8);
+            retain_selected(&mut out, w, filter);
+            if let Some(tr) = tr.as_mut() { tr.note("path_selection", "late") }
+            self.check();
+        }
         if let Some(tr) = tr {
             tr.finish(strategy, out.len() / w)
         }
@@ -521,7 +563,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // Preserve order for slices, expressions and other consumers.
         let sample = filter_node.is_none() && slice_node.is_none() && distinct_node.is_none()
             && self.budget.is_none() && patterns.len() >= 3;
-        let mut flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample));
+        let mut flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample, None));
         let bgp_rows = flat.len() / w;
         bgp_op.finish(bgp_rows);
         if let Some(op) = filter_op { op.finish(bgp_rows); }
