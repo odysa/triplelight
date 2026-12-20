@@ -27,6 +27,9 @@ fn projected_top_counts_distinct_bindings_and_preserves_tie_order() {
         ("?s ?v", "DESC(?v) ?s", true),
         ("?s ?v", "?hidden", false),
         ("?s ?v", "STR(?s)", false),
+        ("?s (?v AS ?alias)", "?alias", true),
+        ("?s (?v AS ?alias)", "?v", false),
+        ("?s (1/0 AS ?alias)", "?alias", true),
     ] {
         let query = format!("SELECT DISTINCT {projection} {body} ORDER BY {order}");
         let wanted = rows(&query, &full);
