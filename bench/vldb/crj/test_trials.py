@@ -5,10 +5,17 @@ import tempfile
 import unittest
 
 from check_trials import check_settings, percentile, summarize
-from trials import checksum, schedule, controls
+from trials import DEFAULT_POLICIES, checksum, schedule, controls
 
 
 class CheckTrials(unittest.TestCase):
+    def test_experimental_arms_require_explicit_selection(self):
+        self.assertEqual(len(DEFAULT_POLICIES), 8)
+        self.assertNotIn("defer-degree", DEFAULT_POLICIES)
+        self.assertEqual(controls("defer-degree")["crj"], "defer-degree")
+        for name in DEFAULT_POLICIES:
+            controls(name)
+
     def test_mirrors_balance_time_and_rotate(self):
         order = list(schedule(["main", "paired", "meeting"], 3))
         for i in range(3):
