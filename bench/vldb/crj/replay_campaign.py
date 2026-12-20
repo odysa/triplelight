@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-from workloads import products, returns, supports
+from workloads import closed_walks, products, returns, supports
 
 
 def unpack(root, destination):
@@ -35,7 +35,9 @@ def unpack(root, destination):
 
 
 def fixture(folder, spec):
-    if spec["split"] == "supports":
+    if spec["split"] == "closed":
+        closed_walks.generate(folder, spec["sizes"])
+    elif spec["split"] == "supports":
         supports.generate(folder, spec["sizes"])
     elif spec["split"] == "returns":
         returns.generate(folder, spec["sizes"])
