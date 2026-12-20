@@ -171,9 +171,9 @@ def prepare(root, n, needles=False):
 
 
 @contextmanager
-def setting(arm, seed=None, filter_mode=None, trace=False, multi=None):
+def setting(arm, seed=None, filter_mode=None, trace=False, multi=None, borrow=False):
     keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT", "TL_PACKED_BGP", "TL_PACKED_FILTER",
-            "TL_PACKED_ORDER", "TL_PACKED_MULTI")
+            "TL_PACKED_ORDER", "TL_PACKED_MULTI", "TL_PACKED_BORROW")
     saved = {k: os.environ.get(k) for k in keys}
     try:
         for key in keys:
@@ -185,6 +185,8 @@ def setting(arm, seed=None, filter_mode=None, trace=False, multi=None):
         elif arm not in ("off", "main"):
             if seed:
                 os.environ["TL_PACKED_BGP"] = seed
+            if borrow:
+                os.environ["TL_PACKED_BORROW"] = "1"
             if multi:
                 os.environ["TL_PACKED_MULTI"] = multi
             if filter_mode:
@@ -241,7 +243,7 @@ def bench(args):
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
         cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
         os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "plain"),
-        bgp_seed=args.seed, filter_mode=args.filter, multi=args.multi, reference=info, attempts=[],
+        bgp_seed=args.seed, filter_mode=args.filter, multi=args.multi, borrow=args.borrow, reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)
 
@@ -261,7 +263,7 @@ def bench(args):
                     if stamp and boot.read_text().strip() != stamp:
                         raise RuntimeError("boot changed")
                     result = attempt["queries"] = {}
-                    with setting(arm, args.seed, args.filter, multi=args.multi):
+                    with setting(arm, args.seed, args.filter, multi=args.multi, borrow=args.borrow):
                         groups = [[item] for item in suite] if args.isolated else [suite]
                         for group in groups:
                             result.update(modes.measure(release, args.store, mode, group, args.runs))
@@ -290,7 +292,7 @@ def bench(args):
             if arm in ("main", "off"):
                 continue
             checks = coverage[arm] = {}
-            with setting(arm, args.seed, args.filter, trace=True, multi=args.multi), tempfile.TemporaryFile() as log:
+            with setting(arm, args.seed, args.filter, trace=True, multi=args.multi, borrow=args.borrow), tempfile.TemporaryFile() as log:
                 with server(binary["candidate"] / "triplelight", args.store, True, plan_log=log) as (url, _):
                     def events(prefix):
                         end = os.fstat(log.fileno()).st_size
@@ -304,7 +306,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi "))
+                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch "))
                         save()
 
 
@@ -329,6 +331,7 @@ def main():
                      help="apply a bounded streaming filter to small or skewed tail pairs")
     run.add_argument("--multi", choices=("off", "window", "feedback", "adaptive"),
                      help="multi-list shrinking mask suite using the --needles fixture")
+    run.add_argument("--borrow", action="store_true", help="allow one scratch loan from a sibling index")
     run.add_argument("--seed", choices=("packed", "adaptive"),
                      help="use multi-column seed suite and include a plain intersection control")
     run.add_argument("--only", nargs="+")

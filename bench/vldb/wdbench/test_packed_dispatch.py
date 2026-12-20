@@ -40,6 +40,12 @@ class Dispatch(unittest.TestCase):
                b"packed_seed access=pair rows=800\n")
         self.assertEqual(events(raw), {"seed.diagonal-empty": 1, "seed.chain": 1, "seed.pair": 1})
 
+    def test_scratch_admission_is_not_a_completed_projection(self):
+        raw = (b"packed_scratch source=declined requested=1048576\n"
+               b"packed_scratch source=borrowed requested=1048576\n"
+               b"packed_scratch source=local requested=1\n")
+        self.assertEqual(events(raw), {"scratch.declined": 1, "scratch.borrowed": 1})
+
     def test_multiway_reorders_are_not_fused_seeds(self):
         raw = (b"packed_multi policy=feedback input_rows=2000 rounds=3 changes=1 resident=0 "
                b"target_blocks=200 visits=120 direct_frames=83\n")

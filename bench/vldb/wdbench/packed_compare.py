@@ -12,7 +12,8 @@ from packed_dispatch import ARMS, shape
 from prepare import cases, digest, manifest
 from run import ISOLATED_BNODES, TRIPLES, graph
 
-EVENTS = {"multi.window", "multi.feedback", "multi.adaptive", "multi.rounds", "multi.changes", "multi.resident",
+EVENTS = {"scratch.local", "scratch.borrowed", "scratch.declined",
+          "multi.window", "multi.feedback", "multi.adaptive", "multi.rounds", "multi.changes", "multi.resident",
           "seed.diagonal-empty", "seed.pair", "seed.chain", "seed.attempt", "seed.packed-seed", "seed.plain-seed", "seed.declined",
           "tail.build", "tail.hit", "tail.dense", "tail.sparse", "frames.direct", "frames.osp",
           "frames.gap", "frames.target", "frames.visits", "filter.fence", "filter.sweep", "filter.target"}
@@ -79,7 +80,7 @@ def export(args):
     public = dict(**PROTOCOL, samples_sha256=digest(ledger), receipt_sha256=digest(meta),
                   binaries=receipt["binaries"], arms=list(receipt["flags"]), cohort=receipt["cohort"],
                   filter_mode=receipt.get("filter_mode", "off"), shapes=shapes, attempts={})
-    for flag in ("order", "multi"):
+    for flag in ("order", "multi", "borrow"):
         if flag in receipt:
             public[flag] = receipt[flag]
     for i, (mode, arm) in enumerate(arms):
@@ -91,12 +92,13 @@ def export(args):
 
 
 def validate(public):
-    require(public.keys() - {"order", "multi"} == {*PROTOCOL, "samples_sha256", "receipt_sha256", "binaries", "arms",
+    require(public.keys() - {"order", "multi", "borrow"} == {*PROTOCOL, "samples_sha256", "receipt_sha256", "binaries", "arms",
                               "cohort", "filter_mode", "shapes", "attempts"}
             and all(evidence.same(public[k], v) for k, v in PROTOCOL.items()), "unexpected protocol")
     require(public["filter_mode"] in ("off", "fence", "sweep", "target", "adaptive", "hybrid"), "filter choice")
     require(public.get("order", "off") in ("off", "guarded", "pair"), "order choice")
     require(public.get("multi", "off") in ("off", "window", "feedback", "adaptive"), "multi choice")
+    require(type(public.get("borrow", False)) is bool, "invalid loan control")
     binaries, arms = public["binaries"], public["arms"]
     require(list(binaries) in (["http"], ["ids"], ["http", "ids"])
             and all(evidence.sha(v) for v in [*binaries.values(), public["samples_sha256"],
@@ -150,7 +152,8 @@ def compare(args):
         for category in ("single", "multi"):
             subsets[category] = [k for k, s in shapes.items() if s == category]
         subsets["packed_seed"] = [r["case"] for r in samples if r["events"].get("seed.packed-seed")]
-        subsets["single_project"] = [r["case"] for r in samples if r["shape"] == "single" and r["events"]]
+        subsets["single_project"] = [r["case"] for r in samples if r["shape"] == "single"
+                                     and any(k.startswith(("tail.", "filter.", "multi.")) for k in r["events"])]
         joined = {name: audit.join(jena, trial, keys) for name, keys in subsets.items()}
         # Preserve which side was incomplete, including the two-sided failures.
         joined["unpaired"] = {k: [audit.status(jena[k]), audit.status(trial[k])] for k in trial
