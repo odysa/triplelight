@@ -375,22 +375,25 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     );
                 };
                 let mut post = super::Consumer { filter: (!filters.is_empty()).then_some(&mut filter), distinct };
-                let result = match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
-                    Some((order, est)) => {
-                        if let Some(tr) = tr.as_mut() {
-                            tr.planned(&order, est)
-                        }
-                        (
-                            bgp.eval_order_with(&pats, &order, flat, &mut post, &mut selection, tr.as_mut()),
-                            "planner",
-                        )
+                let result = if unbound_start && selection.is_none()
+                    && post.filter.is_none() && post.distinct.is_none()
+                    && (self.budget.is_none() || self.stats.is_none())
+                    && let Some(result) = bgp.filtered_edge(&pats, &flat, tr.as_mut())
+                {
+                    result
+                } else if let Some((order, est)) = self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
+                    if let Some(tr) = tr.as_mut() {
+                        tr.planned(&order, est)
                     }
-                    None => {
-                        let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
-                            p.leaves(&pats, |name| self.vars.get(name).copied())
-                        });
-                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
-                    }
+                    (
+                        bgp.eval_order_with(&pats, &order, flat, &mut post, &mut selection, tr.as_mut()),
+                        "planner",
+                    )
+                } else {
+                    let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
+                        p.leaves(&pats, |name| self.vars.get(name).copied())
+                    });
+                    (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
                 };
                 if let (Some(state), Some(tr)) = (post.distinct, tr.as_mut()) {
                     state.explain(tr);
@@ -690,6 +693,7 @@ mod flat_select_tests {
     use triplelight_rdf::{Literal, NamedNode, TermRef};
 
     struct MemSnap {
+        fail: Option<Perm>,
         terms: Vec<Term>,
         ids: HashMap<Term, TermId>,
         by_perm: Vec<(Perm, Vec<[TermId; 3]>)>,
@@ -722,7 +726,7 @@ mod flat_select_tests {
                 rows.dedup();
                 (perm, rows)
             }).collect();
-            Self { terms, ids, by_perm }
+            Self { terms, ids, by_perm, fail: None }
         }
 
         fn matching(&self, perm: Perm, prefix: &[TermId]) -> Vec<[TermId; 3]> {
@@ -751,6 +755,7 @@ mod flat_select_tests {
 
     impl Snapshot for MemSnap {
         fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
+            if self.fail == Some(perm) { return Box::new(std::iter::once(Err(StorageError::other("scan failed")))) }
             let mut b = TripleBatch::default();
             for r in self.matching(perm, prefix) {
                 for (i, id) in r.into_iter().enumerate() { b.cols[i].push(id); }
@@ -818,6 +823,69 @@ mod flat_select_tests {
             assert_eq!(flat_sol.vars, vars, "vars mismatch for: {sparql}");
             assert_eq!(flat_sol.rows, rows.len(), "row count mismatch for: {sparql}");
             assert_eq!(flat_sol.ids, ids, "ids mismatch for: {sparql}");
+        }
+    }
+
+    #[test]
+    fn filtered_edge_observes_slices_and_propagates_scan_failures() {
+        let mut triples = Vec::new();
+        for i in 0..8192 {
+            let key = iri(&format!("urn:k{i}"));
+            triples.push((key.clone(), iri("urn:edge"), int(i % 37)));
+            if i % 2 == 0 {
+                triples.push((key, iri("urn:member"), int(1)));
+            }
+        }
+        triples.push((iri("urn:k0"), iri("urn:rare"), int(1)));
+        let mut snap = MemSnap::new(&triples);
+        let stats = Stats::from_snapshot(&snap).unwrap();
+        let sql = "SELECT ?o ?s WHERE { ?s <urn:member> 1 . ?s <urn:edge> ?o } OFFSET 7 LIMIT 19";
+        let budget = crate::MemoryBudget::new(1 << 20);
+        let opts = Options { memory_budget: Some(&budget), ..Options::default() };
+        let expected: Vec<_> = (14..52).step_by(2).map(|i| {
+            vec![Some(int(i % 37)), Some(iri(&format!("urn:k{i}")))]
+        }).collect();
+        let planned = Options { stats: Some(&stats), ..Options::default() };
+        // A recent update can move the live prefix across the merge gate.
+        let member = snap.lookup(&iri("urn:member")).unwrap().unwrap();
+        let added = snap.lookup(&iri("urn:k0")).unwrap().unwrap();
+        let prior = Stats::from_spo(snap.matching(Perm::Spo, &[]).into_iter()
+            .filter(|r| (r[0], r[1]) != (added, member))).unwrap();
+        let stale = Options { stats: Some(&prior), ..Options::default() };
+        for options in [&opts, &planned, &stale, &Options::default()] {
+            let (answer, trace) = plan_trace::capture(|| query_with(&snap, sql, options).unwrap());
+            let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
+            assert!(trace.iter().any(|t| t.contains("strategy=filtered-edge")), "{trace:?}");
+            assert_eq!(rows, expected);
+        }
+        // Preserve existing witness pruning and skew-aware access. Neither
+        // fallback may start after emitting a partial fused result.
+        for (query, size) in [
+            ("SELECT DISTINCT ?o WHERE { ?s <urn:member> 1 . ?s <urn:edge> ?o }", 37),
+            ("SELECT ?s ?o WHERE { ?s <urn:rare> 1 . ?s <urn:edge> ?o }", 1),
+        ] {
+            let (answer, trace) = plan_trace::capture(|| query_with(&snap, query, &planned).unwrap());
+            let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
+            assert!(!trace.iter().any(|t| t.contains("strategy=filtered-edge")), "{trace:?}");
+            assert_eq!(rows.len(), size);
+        }
+
+        // Selecting the path source during the first scan keeps one row.
+        // Materializing the 4096-row join before that selection cannot fit.
+        let path_sql = "SELECT ?o ?s WHERE { ?s <urn:member> 1 . ?s <urn:edge> ?o . ?s <urn:edge>* <urn:k0> }";
+        let tight = crate::MemoryBudget::new(32768);
+        let limited = Options { memory_budget: Some(&tight), ..Options::default() };
+        let (answer, trace) = plan_trace::capture(|| query_with(&snap, path_sql, &limited).unwrap());
+        let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
+        assert!(trace.iter().any(|t| t.contains("path-membership")), "{trace:?}");
+        assert_eq!(rows, vec![vec![Some(int(0)), Some(iri("urn:k0"))]]);
+
+        for perm in [Perm::Pso, Perm::Pos] {
+            snap.fail = Some(perm);
+            for options in [&opts, &planned] {
+                let err = query_with(&snap, sql, options).err().unwrap();
+                assert_eq!(err.kind, crate::QueryErrorKind::Storage);
+            }
         }
     }
 
