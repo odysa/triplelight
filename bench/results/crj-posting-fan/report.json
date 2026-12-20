@@ -1,0 +1,450 @@
+{
+  "format": "crj-fan-v1",
+  "receipt_sha256": "a56711510ec2ec1b37c30fd1694a503d0c4d9fdac35195afd5bc356ad23813d1",
+  "revisions": {
+    "relay1": "b09ac5f90380ad13d1e87045fc55317ba410835f",
+    "fan1": "0aa977a4c623321f0528ec22d7ed580ec7415b09"
+  },
+  "memory": {
+    "relay1/meeting": {
+      "staged_total": 764115768,
+      "staged_input": 729971088,
+      "staged_scratch": 34144680,
+      "replay": 1900968,
+      "factor_crj": 32243712,
+      "unexplained": 0
+    },
+    "relay1/closure-meeting": {
+      "staged_total": 762936120,
+      "staged_input": 729971088,
+      "staged_scratch": 32965032,
+      "replay": 1900968,
+      "factor_crj": 31064064,
+      "unexplained": 0
+    },
+    "relay1/relay-meeting": {
+      "staged_total": 760970040,
+      "staged_input": 729971088,
+      "staged_scratch": 30998952,
+      "replay": 1900968,
+      "factor_crj": 29097984,
+      "unexplained": 0
+    },
+    "fan1/meeting-1": {
+      "staged_total": 764115768,
+      "staged_input": 729971088,
+      "staged_scratch": 34144680,
+      "replay": 1900968,
+      "factor_crj": 32243712,
+      "unexplained": 0
+    },
+    "fan1/meeting-fan-single": {
+      "staged_total": 764115768,
+      "staged_input": 729971088,
+      "staged_scratch": 34144680,
+      "replay": 1900968,
+      "factor_crj": 32243712,
+      "unexplained": 0
+    },
+    "fan1/meeting-fan-exact": {
+      "staged_total": 764115768,
+      "staged_input": 729971088,
+      "staged_scratch": 34144680,
+      "replay": 1900968,
+      "factor_crj": 32243712,
+      "unexplained": 0
+    },
+    "fan1/meeting-fan-restrict": {
+      "staged_total": 764115768,
+      "staged_input": 729971088,
+      "staged_scratch": 34144680,
+      "replay": 1900968,
+      "factor_crj": 32243712,
+      "unexplained": 0
+    },
+    "fan1/relay-meeting-1": {
+      "staged_total": 760970040,
+      "staged_input": 729971088,
+      "staged_scratch": 30998952,
+      "replay": 1900968,
+      "factor_crj": 29097984,
+      "unexplained": 0
+    },
+    "fan1/relay-meeting-fan-single": {
+      "staged_total": 760970040,
+      "staged_input": 729971088,
+      "staged_scratch": 30998952,
+      "replay": 1900968,
+      "factor_crj": 29097984,
+      "unexplained": 0
+    },
+    "fan1/relay-meeting-fan-exact": {
+      "staged_total": 760970040,
+      "staged_input": 729971088,
+      "staged_scratch": 30998952,
+      "replay": 1900968,
+      "factor_crj": 29097984,
+      "unexplained": 0
+    },
+    "fan1/relay-meeting-fan-restrict": {
+      "staged_total": 760970040,
+      "staged_input": 729971088,
+      "staged_scratch": 30998952,
+      "replay": 1900968,
+      "factor_crj": 29097984,
+      "unexplained": 0
+    }
+  },
+  "demand": {
+    "meeting": {
+      "1": {
+        "calls": 15207731,
+        "skipped": 0,
+        "lookup": 0,
+        "fill": 0,
+        "projected": 0,
+        "mask_bytes": 0
+      },
+      "fan-single": {
+        "calls": 10146246,
+        "skipped": 5061485,
+        "lookup": 5152334,
+        "fill": 90849,
+        "projected": 0,
+        "mask_bytes": 294912,
+        "max_nonsingleton_hits": 0,
+        "min_singleton_projections": 0
+      },
+      "fan-exact": {
+        "calls": 7105306,
+        "skipped": 8102425,
+        "lookup": 6464924,
+        "fill": 903873,
+        "projected": 0,
+        "mask_bytes": 294912,
+        "max_nonsingleton_hits": 847124,
+        "min_singleton_projections": 0
+      },
+      "fan-restrict": {
+        "calls": 8606763,
+        "skipped": 6600968,
+        "lookup": 6464924,
+        "fill": 1054135,
+        "projected": 4970157,
+        "mask_bytes": 294912,
+        "max_nonsingleton_hits": 396726,
+        "min_singleton_projections": 4573431
+      }
+    },
+    "relay-meeting": {
+      "1": {
+        "calls": 15207731,
+        "skipped": 0,
+        "lookup": 0,
+        "fill": 0,
+        "projected": 0,
+        "mask_bytes": 0
+      },
+      "fan-single": {
+        "calls": 10120807,
+        "skipped": 5086924,
+        "lookup": 5152334,
+        "fill": 65410,
+        "projected": 0,
+        "mask_bytes": 294912,
+        "max_nonsingleton_hits": 0,
+        "min_singleton_projections": 0
+      },
+      "fan-exact": {
+        "calls": 7058534,
+        "skipped": 8149197,
+        "lookup": 6464924,
+        "fill": 855012,
+        "projected": 0,
+        "mask_bytes": 294912,
+        "max_nonsingleton_hits": 846428,
+        "min_singleton_projections": 0
+      },
+      "fan-restrict": {
+        "calls": 8633816,
+        "skipped": 6573915,
+        "lookup": 6464924,
+        "fill": 1068608,
+        "projected": 4823802,
+        "mask_bytes": 294912,
+        "max_nonsingleton_hits": 392533,
+        "min_singleton_projections": 4431269
+      }
+    }
+  },
+  "prices": {
+    "meeting": {
+      "models": {
+        "common": {
+          "work": {
+            "1": [
+              15207731,
+              0
+            ],
+            "fan-single": [
+              10146246,
+              5243183
+            ],
+            "fan-exact": [
+              7105306,
+              7368797
+            ],
+            "fan-restrict": [
+              8606763,
+              12489216
+            ]
+          },
+          "best": {
+            "1": {
+              "lower": [
+                8102425,
+                7368797
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "fan-exact"
+              ],
+              "upper_witness": null
+            },
+            "fan-single": null,
+            "fan-exact": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                8102425,
+                7368797
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "c2rpqs/143",
+                "1"
+              ]
+            },
+            "fan-restrict": null
+          }
+        },
+        "fill_only": {
+          "work": {
+            "1": [
+              15207731,
+              0
+            ],
+            "fan-single": [
+              10146246,
+              90849
+            ],
+            "fan-exact": [
+              7105306,
+              903873
+            ],
+            "fan-restrict": [
+              8606763,
+              1054135
+            ]
+          },
+          "best": {
+            "1": {
+              "lower": [
+                460135,
+                8259
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "fan-single"
+              ],
+              "upper_witness": null
+            },
+            "fan-single": {
+              "lower": [
+                760235,
+                203256
+              ],
+              "upper": [
+                460135,
+                8259
+              ],
+              "lower_witness": [
+                "c2rpqs/143",
+                "fan-exact"
+              ],
+              "upper_witness": [
+                "c2rpqs/143",
+                "1"
+              ]
+            },
+            "fan-exact": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                760235,
+                203256
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "c2rpqs/143",
+                "fan-single"
+              ]
+            },
+            "fan-restrict": null
+          }
+        }
+      },
+      "restrict_minus_exact": {
+        "calls": 1501457,
+        "lookup": 0,
+        "fill": 150262,
+        "projected": 4970157
+      },
+      "exact_dominates": true,
+      "extra_calls_per_lookup": [
+        1501457,
+        6464924
+      ]
+    },
+    "relay-meeting": {
+      "models": {
+        "common": {
+          "work": {
+            "1": [
+              15207731,
+              0
+            ],
+            "fan-single": [
+              10120807,
+              5217744
+            ],
+            "fan-exact": [
+              7058534,
+              7319936
+            ],
+            "fan-restrict": [
+              8633816,
+              12357334
+            ]
+          },
+          "best": {
+            "1": {
+              "lower": [
+                8149197,
+                7319936
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "fan-exact"
+              ],
+              "upper_witness": null
+            },
+            "fan-single": null,
+            "fan-exact": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                8149197,
+                7319936
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "c2rpqs/143",
+                "1"
+              ]
+            },
+            "fan-restrict": null
+          }
+        },
+        "fill_only": {
+          "work": {
+            "1": [
+              15207731,
+              0
+            ],
+            "fan-single": [
+              10120807,
+              65410
+            ],
+            "fan-exact": [
+              7058534,
+              855012
+            ],
+            "fan-restrict": [
+              8633816,
+              1068608
+            ]
+          },
+          "best": {
+            "1": {
+              "lower": [
+                2543462,
+                32705
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "fan-single"
+              ],
+              "upper_witness": null
+            },
+            "fan-single": {
+              "lower": [
+                3062273,
+                789602
+              ],
+              "upper": [
+                2543462,
+                32705
+              ],
+              "lower_witness": [
+                "c2rpqs/143",
+                "fan-exact"
+              ],
+              "upper_witness": [
+                "c2rpqs/143",
+                "1"
+              ]
+            },
+            "fan-exact": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                3062273,
+                789602
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "c2rpqs/143",
+                "fan-single"
+              ]
+            },
+            "fan-restrict": null
+          }
+        }
+      },
+      "restrict_minus_exact": {
+        "calls": 1575282,
+        "lookup": 0,
+        "fill": 213596,
+        "projected": 4823802
+      },
+      "exact_dominates": true,
+      "extra_calls_per_lookup": [
+        787641,
+        3232462
+      ]
+    }
+  }
+}

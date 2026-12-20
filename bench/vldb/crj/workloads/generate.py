@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 
+import fans
 import rectangle
 from posting_cases import assistance, cycles, dependencies, posting_cases, residuals, spokes, tradeoff
 from families import ABSENT, EDGE, SIZES, Graph, families, node
@@ -70,7 +71,13 @@ def generate(folder, split, sizes):
     if not sizes or tuple(n for n in SIZES[split] if n in sizes) != tuple(sizes):
         raise ValueError("use a nonempty ordered subset of the registered sizes for the requested split")
     g = Graph()
-    if split == "rectangle":
+    folder.mkdir()
+    queries = folder / "queries"
+    queries.mkdir()
+    if split == "fans":
+        controls, extra = fans.write_cases(g, sizes, queries, canonical, digest)
+        tests = []
+    elif split == "rectangle":
         controls, extra = rectangle.fixtures(g, sizes)
         tests = []
     else:
@@ -92,18 +99,18 @@ def generate(folder, split, sizes):
         else:
             tests = [case for n in sizes for case in families(g, n)]
     oracle = Reachable(g.edges)
-    folder.mkdir()
-    queries = folder / "queries"
-    queries.mkdir()
     graph = folder / "graph.nt"
     with graph.open("xb") as out:
         for s, t in sorted(g.edges):
             out.write(f"<{node(s)}> <{EDGE}> <{node(t)}> .\n".encode())
         for s, p, t in extra:
             out.write(f"<{s}> <{p}> <{t}> .\n".encode())
-    markers = {t for _, _, t in extra}
+    markers = ({v for s, _, t in extra for v in (s, t)} - {node(v) for v in oracle.nodes}
+               if split == "fans" else {t for _, _, t in extra})
     result = dict(format="crj-workloads-v1", split=split, sizes=list(sizes), predicate=EDGE,
                   graph_sha256=digest(graph.read_bytes()), triples=len(g.edges) + len(extra), nodes=len(oracle.nodes) + len(markers), cases=[])
+    if split == "fans":
+        result["cases"] = controls
     batches = []
     for case in tests:
         name = f"{case.family}-{case.n}"

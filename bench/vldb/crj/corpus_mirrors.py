@@ -133,8 +133,11 @@ def large(standard, expanded, answers):
         for k in keys:
             row = current[k]
             checked = row.get("typed") == answers[k]
-            checks[k] = dict(status=row["status"], hdt_match=checked,
-                             events=sum(x["events"] for x in row["batches"] if x["eligible"]))
+            batches = [x for x in row["batches"] if x["eligible"]]
+            checks[k] = dict(status=row["status"], hdt_match=checked, response_bytes=row.get("bytes"),
+                             events=sum(x["events"] for x in batches),
+                             strategies=[x["strategy"] for x in batches],
+                             factor_records=len(row["factor_stats"]) if "factor_stats" in row else None)
             if arm in a["cells"]:
                 old = baseline[k]
                 changes[old["status"] + "/" + row["status"]] += 1

@@ -48,12 +48,26 @@ jobs:
           cmp bench/results/crj-strips/retention.json "$RUNNER_TEMP/crj-retention.json"
           python3 -B -m bench.vldb.crj.oracle.exhaustive > "$RUNNER_TEMP/crj-counts.json"
           cmp bench/results/crj-theory/exhaustive.json "$RUNNER_TEMP/crj-counts.json"
+      - name: Replay WDBench full coverage against both Jena graphs
+        run: |
+          w=bench/vldb/wdbench
+          s=bench/results/vldb-wave68
+          r=bench/results/vldb-wave75
+          (cd "$r" && sha256sum -c SHA256SUMS)
+          python3 -B "$w/test_latency.py"
+          for label in original derived sweep7-ids sweep7-http; do
+            python3 -B "$w/counts.py" check "$r/$label.json" "$r/$label-counts.json"
+          done
+          python3 -B "$w/latency.py" report --run "$r/sweep7-ids.json" "$r/sweep7-ids-time.json" --run "$r/sweep7-http.json" "$r/sweep7-http-time.json" | cmp - "$r/latencies.md"
+          python3 -B "$w/report.py" "$RUNNER_TEMP/wdbench-full.md" --scope "$s/scope.json" --original "$r/original.json" --derived "$r/derived.json" --candidate wdoptional "$s/full/wdoptional-ids.json" --candidate sweep7 "$r/sweep7-ids.json" --candidate sweep7 "$r/sweep7-http.json" --baseline wdoptional
+          cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
           TL_CRJ=paired TL_CRJ_FACTOR=two_matched cargo test --locked --features server,async --test query reachability::
           TL_CRJ=paired TL_CRJ_FACTOR=two TL_CRJ_STRIP=2 TL_CRJ_STRIP_RETIRE=1 cargo test --locked --features server,async --test query reachability::
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_cache_pairs.py
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-training > "$RUNNER_TEMP/crj-training.json"
           cmp bench/results/crj-training/summary.json "$RUNNER_TEMP/crj-training.json"
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-products-v1 > "$RUNNER_TEMP/crj-products.json"
@@ -72,7 +86,7 @@ jobs:
           cmp bench/results/crj-producers/effects.json "$RUNNER_TEMP/producer-effects.json"
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_corpus*.py'
           python3 -B bench/vldb/crj/corpus.py bench/results/crj-corpus --verify bench/results/crj-corpus/summary.json
-          python3 -B bench/vldb/crj/corpus_cohort.py bench/results/crj-corpus --verify bench/results/crj-corpus/cohorts/summary.json
+          python3 -B bench/vldb/crj/corpus_cohort.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/cohorts/summary.json
           python3 -B bench/vldb/crj/corpus_order.py bench/results/crj-corpus --verify bench/results/crj-corpus/order/controls.json
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --verify bench/results/crj-corpus/order/deadline-controls.json
           python3 -B bench/vldb/crj/corpus_order.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/meeting.json
@@ -83,7 +97,8 @@ jobs:
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/deadline-meeting.json
           python3 -B bench/vldb/crj/corpus_io.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/io/meeting.json
           python3 -B bench/vldb/crj/corpus_influence.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/influence/meeting.json
-          python3 -B bench/vldb/crj/corpus_mirrors.py bench/results/crj-corpus --verify bench/results/crj-corpus/cohorts/mirrors.json
+          python3 -B bench/vldb/crj/corpus_mirrors.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/cohorts/mirrors.json
+          python3 -B bench/vldb/crj/corpus_age.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/worker-age/summary.json
           python3 -B bench/vldb/crj/corpus_mirror_balance.py --verify bench/results/crj-corpus/cohorts/balance.json
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-bridges > "$RUNNER_TEMP/crj-bridges.json"
           cmp bench/results/crj-bridges/summary.json "$RUNNER_TEMP/crj-bridges.json"
@@ -155,6 +170,7 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch report > "$RUNNER_TEMP/crj-spokes-ledger.json"
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch --ablate report > "$RUNNER_TEMP/crj-axes-ledger.json"
           python3 -B bench/vldb/crj/posting_relay.py report bench/results/crj-posting-relay/ledger.json.gz --verify bench/results/crj-posting-relay/report.json
+          python3 -B bench/vldb/crj/posting_fan.py report bench/results/crj-posting-fan/ledger.json.gz --verify bench/results/crj-posting-fan/report.json
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_posting_*.py'
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-balance > "$RUNNER_TEMP/crj-posting-balance.json"
           cmp bench/results/crj-posting-balance/summary.json "$RUNNER_TEMP/crj-posting-balance.json"

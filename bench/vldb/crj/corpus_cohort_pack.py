@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,11 +20,23 @@ AUDIT_QUERIES = "3be9ad709ddeaf2c4a0edc6aa2dffb0d0341eb3dd9fa1cabf727228f966262f
 PRODUCTS = RESULTS / "crj-products-v1/campaign.json"
 TAGS = {f"{phase}-crjmain-{'crj2' if phase == 'answers' else 'crj1'}-{mode}": (phase, mode)
         for phase in ("audit", "timing", "answers") for mode in ("ids", "http")}
+AGE_DESIGNS = {"first124": ["c2rpqs/124"], "after234": ["c2rpqs/234", "c2rpqs/124"]}
+AGE_TAGS = {f"{phase}-crjmain-crj1-{mode}": (phase, mode)
+            for phase in AGE_DESIGNS for mode in ("http", "ids")}
+AGE_PREPARATION = "cc3d33d8c5f6fdfe78dba9917c78e730309b80813075df8830b89642bc7a9f1a"
 LEVELS = {"current_bytes", "peak_bytes", "anon_bytes", "file_bytes"}
 DELTAS = {"pgmajfault", "read_bytes", "max_events", "oom", "oom_kill"}
 
 
 def contract(tag, observer):
+    if tag in AGE_TAGS:
+        phase, mode = AGE_TAGS[tag]
+        keys = list(AGE_DESIGNS[phase])
+        _, options = contract("timing-crjmain-crj1-" + mode, observer)
+        # The age driver writes a compact JSON array followed by one newline.
+        options["dataset"]["cohort_sha256"] = digest((json.dumps(keys, separators=(",", ":")) + "\n").encode())
+        options["runs"] = 3
+        return keys, options
     phase, mode = TAGS[tag]
     if phase == "audit":
         keys = pinned(RESULTS / "crj-reference/static.json", cp.observe.STATIC_SHA256)["selection"]
@@ -66,7 +79,9 @@ def manifest(m, keys, options):
     if len(keys) == 28:
         require(digest(encoded(queries)) == AUDIT_QUERIES, "frozen query digests")
     links = pinned(cp.LINKS, cp.LINKS_HASH)
-    require(all(queries[k] == h for k, h in links["query_sha256"].items()), "active query hashes")
+    active = links["query_sha256"]
+    expected = keys if keys in AGE_DESIGNS.values() else active
+    require(all(queries[k] == active[k] for k in expected), "active query hashes")
     date = datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%SZ")
     require(date.strftime("%Y-%m-%dT%H:%M:%SZ") == m["timestamp"], "invalid subgroup timestamp")
     return int(date.replace(tzinfo=timezone.utc).timestamp())
@@ -142,7 +157,8 @@ def sample(row, m):
 def workers(m, groups, leaves):
     offset, output = 0, defaultdict(list)
     for i, (_, arm) in enumerate(m["schedule"]):
-        rows = [dict(r, case=r["id"]) for r in groups[i]]
+        # A worker can abort midway through multiple attempts on the same query.
+        rows = [dict(r, case=(r["id"], r["repeat"])) for r in groups[i]]
         start = 1
         for row in rows:
             require(uint(row["start"]) and row["start"] == start, "worker restart order")
@@ -155,7 +171,8 @@ def workers(m, groups, leaves):
             group_metrics(leaf["final"], False)
         parts = wd.segments(stops, rows, m["cgroup_v2"])
         require(len(parts) == rows[-1]["start"], "missing worker")
-        outcomes = {r["id"]: r.get("typed", r["status"]) for r in rows}
+        outcomes = {r["case"]: r.get("typed", r["status"]) for r in rows}
+        require(len(outcomes) == len(rows), "repeated slot")
         wd.resources(dict(segments=parts, starts=len(parts), outcomes=outcomes), list(outcomes))
         output[arm].extend(parts)
         offset += len(parts)
@@ -166,8 +183,11 @@ def workers(m, groups, leaves):
 def validate(run, tag, observer):
     keys, options = contract(tag, observer)
     files = run["files"]
-    require(run.keys() == {"format", "tag", "archive_sha256", "boot_sha256", "trial_boot_sha256",
-                           "utc_seconds", "files"} and run["format"] == "crj-cohort-v1" and run["tag"] == tag
+    expected = {"format", "tag", "archive_sha256", "boot_sha256", "trial_boot_sha256", "utc_seconds", "files"}
+    if tag in AGE_TAGS:
+        expected.add("prepared_sha256")
+        require(run["prepared_sha256"] == AGE_PREPARATION, "different trial preparation")
+    require(run.keys() == expected and run["format"] == "crj-cohort-v1" and run["tag"] == tag
             and files.keys() == members(options) and sha(run["archive_sha256"]) and sha(run["trial_boot_sha256"])
             and run["boot_sha256"] == observer["boot_sha256"], "invalid cohort identity")
     meta = parse(files["manifest.json"])
@@ -232,6 +252,8 @@ def pack(root, tag, observer):
     out = dict(format="crj-cohort-v1", tag=tag, archive_sha256=signature,
                boot_sha256=digest(meta["boot"].encode()), trial_boot_sha256=digest((meta["boot"] + "\n").encode()),
                utc_seconds=times, files={k: raw.decode() for k, raw in files.items()})
+    if tag in AGE_TAGS:
+        out["prepared_sha256"] = digest((root / "trials.ready").read_bytes())
     validate(out, tag, observer)
     return out
 
@@ -240,12 +262,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("campaign", type=Path)
     parser.add_argument("public", type=Path)
-    parser.add_argument("tags", nargs="+", choices=TAGS)
+    parser.add_argument("tags", nargs="+", choices=TAGS | AGE_TAGS)
     args = parser.parse_args()
     data, _ = corpus.load(args.public)
-    folder = args.public / "cohorts"
-    folder.mkdir(exist_ok=True)
     for tag in args.tags:
+        folder = args.public / ("worker-age" if tag in AGE_TAGS else "cohorts")
+        folder.mkdir(exist_ok=True)
         cp.publish(folder, tag, pack(args.campaign, tag, data[corpus.OBSERVER]))
 
 

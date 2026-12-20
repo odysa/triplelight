@@ -150,6 +150,9 @@ cumulative over the worker.
 
 ## Larger-cap controls
 
+The [completed controls](crj-corpus-expanded.md) compare all 160
+answers to HDT, including the previously capped rows.
+
 The separate diagnostic run allows 1,000,000 rows and 512 MiB with a
 180 s timeout. The standard arm keeps 100,000 rows, 32 MiB and 60 s.
 The comparison retains both dispositions and checks complete typed
@@ -166,8 +169,8 @@ enabled and supply correctness and work evidence only.
 ```sh
 c=bench/vldb/crj
 b=bench/results/crj-corpus
-python3 -B "$c/corpus_cohort.py" "$b" --verify "$b/cohorts/summary.json"
-python3 -B "$c/corpus_mirrors.py" "$b" --verify "$b/cohorts/mirrors.json"
+python3 -B "$c/corpus_cohort.py" "$b" --complete --verify "$b/cohorts/summary.json"
+python3 -B "$c/corpus_mirrors.py" "$b" --complete --verify "$b/cohorts/mirrors.json"
 python3 -B "$c/corpus_mirrors.py" "$b" --rows ids > mirror-ids.tsv
 python3 -B "$c/corpus_mirrors.py" "$b" --rows http > mirror-http.tsv
 python3 -B -m unittest discover -s "$c" -p 'test_corpus*.py'

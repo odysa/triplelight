@@ -46,8 +46,11 @@ def controls(arm):
     domain = arm.removeprefix("domain-") if arm.startswith("domain-") else None
     closed = arm.removeprefix("closed-") if arm.startswith("closed-") else None
     open_plan = arm.removeprefix("open-") if arm.startswith("open-") else None
+    fan = re.fullmatch(r"(relay-)?fan-(plain|single|exact|restrict)", arm)
     factor = FACTORS.get(arm)
     slots, retire = None, False
+    if arm in ("guard-star", "guard-shared"):
+        return dict(controls("disabled"), disjoint="1" if arm == "guard-star" else "shared")
     if arm in ("integrated", "extended"):
         return dict(crj="auto", factor=None, diagonal=None, strip=None, strip_retire=False, open=None,
                     support="bits", closed="components", domain=None, bridge="bits" if arm == "extended" else None)
@@ -70,12 +73,16 @@ def controls(arm):
                 "unknown open policy")
     elif diagonal is not None:
         require(diagonal in DIAGONALS, "unknown return certificate")
+    elif fan:
+        factor = "1" if fan[2] == "plain" else "fan-" + fan[2]
     elif arm == "meeting_filter":
         factor = "1"
     else:
         require(arm == "auto" or arm in POLICIES or arm in FACTORS, "unknown policy")
     if arm in ("main", "disabled"):
         crj = None
+    elif fan:
+        crj = "relay-meeting" if fan[1] else "meeting"
     elif open_plan or support or closed or bridge or domain or diagonal is not None or arm == "meeting_filter":
         crj = "meeting"
     else:
@@ -165,6 +172,10 @@ def run(args):
                     warmups=args.warmups, diagnostics=args.diagnostics, schedule=[])
     order = ([(0, arm) for arm in args.policies] if args.diagnostics else
              list(schedule(args.policies, args.blocks)))
+    if args.cache_pair:
+        require(not args.diagnostics and args.runs == args.warmups == len(queries) == 1,
+                "a cache pair needs exactly one query, one first request and one repeat")
+        manifest["cache_pair"] = "evict-before-start-v1"
     manifest["schedule"] = order
     settings = {arm: controls(arm) for arm in args.policies}
     manifest["policy_controls"] = settings
@@ -177,6 +188,7 @@ def run(args):
                 require(boot == BOOT.read_bytes(), "boot changed")
             print(start, block, arm, flush=True)
             exe = variants["main" if arm == "main" else "release"]
+            args.disjoint = None
             vars(args).update(settings[arm])
             modes = {"hub": ("hub",), "matching": ("hub",), "two": ("two",), "two_matched": ("two",)}
             with ExitStack() as stack:
@@ -192,9 +204,22 @@ def run(args):
                         logs[key] = stack.enter_context(target.open("x+b"))
                     setattr(args, key + "_path", target)
                 worker = stack.enter_context(session(args.mode, exe.resolve(), args))
+                if args.cache_pair:
+                    # Includes readiness and the HTTP cardinality check. No system-wide eviction.
+                    from layout_trials import evict
+                    residency = []
+                    for _ in range(3):
+                        residency.append(evict(args.store))
+                        if residency[-1] == 0:
+                            break
+                    started = time.perf_counter_ns()
+                    worker.start()
+                    startup_ns = time.perf_counter_ns() - started
                 for query in queries:
                     for repeat in range(-args.warmups, args.runs):
                         sample = attempt(worker, query, args.max_rows)
+                        if args.cache_pair and repeat == -1:
+                            sample.update(resident_bytes=residency, startup_ns=startup_ns)
                         for key, log in logs.items():
                             if key == "dispatch":
                                 sample["batches"] = list(batches(log, args.crj, extra_modes=modes.get(args.factor, ())))
@@ -220,12 +245,15 @@ def main(argv=None):
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
     p.add_argument("--policies", nargs="+", default=list(DEFAULT_POLICIES),
-                   help="Standard policies, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                   help="Standard policies, guard-star, guard-shared, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement. "
                         "Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,recover,reciprocal,orbit}.")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):
         p.add_argument("--" + field, type=int, default=default)
+    p.add_argument("--cache-pair", action="store_true",
+                   help="Linux. Evict and measure store residency before each fresh one-query worker. "
+                        "Pass --warmups 1 --runs 1 for a first request and its repeat.")
     p.add_argument("--diagnostics", action="store_true", help="one untimed pass per policy")
     p.add_argument("--cgroup-parent", type=Path)
     p.add_argument("--cgroup-memory-mb", type=int, default=12288)
