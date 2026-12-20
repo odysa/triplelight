@@ -26,12 +26,12 @@ POLICIES = ("main", "disabled", "open-witness", "open-overlap",
 
 
 def plan(profiles, modes, caps, passes):
-    """Separate diagnostic workers and timing. Skip only default at low memory."""
+    """Separate diagnostic workers and timing. Only pressure is timed at 1 MiB."""
     for profile in profiles:
         for mode in modes:
             for cap in caps:
                 for stage in passes:
-                    if profile == "default" and stage == "timed" and cap == 1:
+                    if profile != "pressure" and stage == "timed" and cap == 1:
                         continue
                     yield profile, mode, cap, stage
 

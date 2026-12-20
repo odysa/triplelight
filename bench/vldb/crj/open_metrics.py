@@ -1,7 +1,7 @@
 """Check executor diagnostics against independent HDT or synthetic work."""
 
 
-ORBIT_PLANS = ("chain", "cover", "reciprocal", "orbit")
+ORBIT_PLANS = ("chain", "cover", "recover", "reciprocal", "orbit")
 ORBIT_TAGS = tuple("open-" + plan for plan in ORBIT_PLANS)
 COUNT_PLANS = ("count", "pivot", "lazy", "compact", *ORBIT_PLANS)
 PLANS = ("witness", "overlap", *COUNT_PLANS)
@@ -17,15 +17,20 @@ def check_orbit(event, answer, memory_mib):
         raise ValueError("physical postings exceed logical volume")
     chain, cover, shared, compact = (event[k + "_roots"] for k in ("chain", "cover", "reciprocal", "compact"))
     plan = event["strategy"]
+    missing, partial = event["recovered_roots"], event["partial_roots"]
     if (chain + cover + shared + compact != answer["overlap"]
-            or cover not in (0, answer["overlap"]) or cover and event["partial_roots"]
-            or (cover or event["partial_roots"]) and plan not in ("open-cover", "open-orbit")
+            or missing not in (0, 1) or missing and (not cover or shared or plan not in ("open-recover", "open-orbit"))
+            or cover and (cover + missing != answer["overlap"] or partial)
+            or partial and (partial >= answer["overlap"] or plan != "open-cover" and partial + 1 == answer["overlap"])
+            or (cover or partial) and plan not in ("open-cover", "open-recover", "open-orbit")
             or shared and plan not in ("open-reciprocal", "open-orbit")
             or chain and plan == "open-reciprocal"):
         raise ValueError("overlap coverage or ablation drift")
     if (event["orbit_probes"] > 16 * answer["step"]
             or event["orbit_extensions"] > answer["step"]
-            or not 0 < event["orbit_bytes"] + event.get("pivot_bytes", 0) <= memory_mib << 20):
+            or event["orbit_attempts"] < chain + int(bool(cover or partial))
+            or not 0 < event["orbit_bytes"] <= 512
+            or event["orbit_bytes"] + event.get("pivot_bytes", 0) > memory_mib << 20):
         raise ValueError("orbit allowance or reservation exceeded")
     if compact:
         if (event["active_rows"] < compact or event["max_active"] * 16 > event["pivot_bytes"]
@@ -33,7 +38,7 @@ def check_orbit(event, answer, memory_mib):
                 or event["membership_seeks"] > event["residual_values"]
                 or event["induced_seeks"] < event["active_rows"]):
             raise ValueError("invalid compact fallback work")
-    elif any(name in event for name in names):
+    elif any(name in event for name in (*names, "pivot_bytes", "shifted", "induced_seeks", "membership_seeks")):
         raise ValueError("unexpected compact traversal")
     if not shared and event.get("pivot_values", 0) + chain + cover != work["pivot_values"]:
         raise ValueError("a functional root must have a singleton pivot")

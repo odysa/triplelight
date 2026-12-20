@@ -13,7 +13,9 @@ finally:
     sys.path.pop(0)
 
 FAMILIES = ("disjoint", "leaf", "domain", "overlap", "split", "chain", "cycle")
-ORBIT_FAMILIES = ("weighted-chain", "cycle-noise", "cycle-miss", "lasso", "late-fork", "oneway")
+EXTRA_EDGES = {"cycle-noise": (("a", "u"),), "cycle-miss": (("a", "u"),),
+               "cycle-gap": (("a", "u"), ("b", "v")), "cycle-fan": (("a", "u"), ("b", "u"))}
+ORBIT_FAMILIES = ("weighted-chain", *EXTRA_EDGES, "lasso", "late-fork", "oneway")
 DIRECTIONS = ("forward", "reverse")
 
 
@@ -46,13 +48,12 @@ def steps(family, n):
             yield f"k{n//2}", f"k{n-1}"
         else:
             yield "leaf", f"k{n-2}"
-    elif family in ("chain", "cycle", "weighted-chain", "cycle-noise", "cycle-miss"):
+    elif family in ("chain", "cycle", "weighted-chain", *EXTRA_EDGES):
         for i in range(n - 1):
             yield f"k{i}", f"k{i + 1}"
-        if family in ("cycle", "cycle-noise", "cycle-miss"):
+        if family in ("cycle", *EXTRA_EDGES):
             yield f"k{n - 1}", "k0"
-        if family in ("cycle-noise", "cycle-miss"):
-            yield "a", "u"
+        yield from EXTRA_EDGES.get(family, ())
     else:
         raise ValueError("unknown family")
 
@@ -61,12 +62,16 @@ def tails(family, n, fanout):
     # Distinct middle witnesses can share y0. The separate z has only
     # the reflexive witness, even when every step vertex lies on a cycle.
     yield "z", "y0"
-    if family in ("weighted-chain", "lasso", "cycle-noise", "cycle-miss"):
+    if family in ("weighted-chain", "lasso", *EXTRA_EDGES):
         for i in range(n):
             for y in range(1 + i % fanout):
                 yield f"k{i}", f"y{y}"
-        if family == "cycle-miss":
+        if family in ("cycle-miss", "cycle-gap", "cycle-fan"):
             yield "u", "y0"
+        if family == "cycle-gap":
+            yield "v", "y0"
+        if family == "cycle-fan":
+            yield "u", "y1"
         return
     if family in ("overlap", "split", "oneway"):
         yield "k1", "y0"
@@ -89,8 +94,8 @@ def orbit_expected(family, n, fanout):
         step, keys = n, n - 1
         rows.append((fanout, n + 1, n - 1, 2, 1 + int(n == 2)))
     else:
-        step = keys = {"weighted-chain": n - 1, "lasso": n, "cycle-noise": n + 1,
-                       "cycle-miss": n + 1}[family]
+        step = n - (family == "weighted-chain") + len(EXTRA_EDGES.get(family, ()))
+        keys = step - (family == "cycle-fan")
         for i in range(n):
             fan = 1 + i % fanout
             if family == "weighted-chain":
@@ -100,8 +105,10 @@ def orbit_expected(family, n, fanout):
                 rows.append((fan, size, size, 1, int(size != 1)))
             else:
                 rows.append((fan, n, n, 1, 1))
-        if family == "cycle-miss":
-            rows.append((1, 2, 1, 1, 1))
+        if family in ("cycle-miss", "cycle-gap"):
+            rows.extend([(1, 2, 1, 1, 1)] * (1 + (family == "cycle-gap")))
+        if family == "cycle-fan":
+            rows.append((2, 3, 1, 2, 2))
     overlap = [entry for entry in rows if entry[2]]
     active = sum(x[2] for x in overlap)
     pivot = sum(x[3] for x in overlap)
