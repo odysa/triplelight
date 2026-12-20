@@ -155,7 +155,7 @@ impl<'g> Side<'g> {
         meter.posting_member(&*self.probe, p, key, || {
             let c = self.roots.get(id);
             (c.node == c.root).then_some((c.root, c.last))
-        }, || self.bracket(id, key)).unwrap_or_else(|| self.has(id, key))
+        }, || self.bracket(id, key), || self.rank(id, key)).unwrap_or_else(|| self.has(id, key))
     }
 
     /// Only the root posting is sorted. Its minimum, cardinality and
@@ -169,6 +169,24 @@ impl<'g> Side<'g> {
         if c.last.0 - first.0 == u64::from(c.len - 1) { return Some(true) }
         let penultimate = self.seen.get(c.tail - 1);
         (penultimate.origin == id && key >= penultimate.value).then_some(key == penultimate.value)
+    }
+
+    /// Use endpoint interpolation only as a prediction on an uninterrupted
+    /// root run. Two adjacent records must prove a gap or a match. No
+    /// distribution assumption enters the verdict, even for sparse IDs.
+    fn rank(&self, id: u32, key: TermId) -> Option<bool> {
+        let c = self.roots.get(id);
+        if c.tail - c.first != c.len - 1 { return None }
+        let first = self.seen.get(c.first).value;
+        debug_assert!(c.node == c.root && first < key && key < c.last);
+        let num = (key.0 - first.0).checked_mul(u64::from(c.len - 1))?;
+        let index = c.first + (num / (c.last.0 - first.0)) as u32;
+        let guess = self.seen.get(index).value;
+        if key == guess { return Some(true) }
+        let adjacent = if key < guess { index - 1 } else { index + 1 };
+        let value = self.seen.get(adjacent).value;
+        if key == value { return Some(true) }
+        ((key < guess) != (key < value)).then_some(false)
     }
 
     /// One logical event is a returned edge or an end-of-list, including

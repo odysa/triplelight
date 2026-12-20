@@ -19,6 +19,7 @@ fn an_interruption_cannot_supply_a_penultimate_member() {
     assert_eq!(advance(&mut side, b), TermId(6));
     assert_eq!(advance(&mut side, a), TermId(9));
     assert_eq!(side.bracket(a, TermId(6)), None);
+    assert_eq!(side.rank(a, TermId(6)), None);
     assert!(!side.has(a, TermId(6)));
     assert!(side.has(b, TermId(6)));
     assert_eq!(advance(&mut side, a), TermId(12));
@@ -47,7 +48,9 @@ fn every_certificate_matches_every_small_gappy_prefix_at_both_id_extremes() {
                     Some(Some(TermId(last)))
                 );
                 for key in base..last {
-                    let answer = side.bracket(a, TermId(key));
+                    let answer = side
+                        .bracket(a, TermId(key))
+                        .or_else(|| side.rank(a, TermId(key)));
                     if let Some(hit) = answer {
                         assert_eq!(hit, (subset >> (key - base)) & 1 != 0);
                     }
@@ -55,4 +58,28 @@ fn every_certificate_matches_every_small_gappy_prefix_at_both_id_extremes() {
             }
         }
     }
+}
+
+#[test]
+fn overflow_or_a_bad_prediction_requires_a_real_lookup() {
+    let g = Triples::new(&[[1, 8, 1], [1, 8, 2], [1, 8, 3], [1, 8, 4], [1, 8, u64::MAX]]);
+    let mut side = Side::new(g.probe(Perm::Pso));
+    let mut meter = Meter::default();
+    let mut space = Space::new(None, 0, None).unwrap();
+    let a = side.open(TermId(1), false, &mut space).unwrap();
+    for _ in 0..5 {
+        side.step(
+            a,
+            TermId(8),
+            (TermId(1), TermId(4)),
+            false,
+            &mut meter,
+            &mut space,
+        )
+        .unwrap()
+        .unwrap();
+    }
+    assert_eq!(side.rank(a, TermId(3)), None);
+    assert!(side.has(a, TermId(3)));
+    assert_eq!(side.rank(a, TermId(u64::MAX - 1)), None);
 }

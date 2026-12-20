@@ -30,6 +30,8 @@ enum Frontier {
     Bracket,
     Both,
     Limited,
+    Rank,
+    Adaptive,
 }
 
 impl Frontier {
@@ -40,6 +42,8 @@ impl Frontier {
             Self::Bracket => "bracket",
             Self::Both => "both",
             Self::Limited => "limited",
+            Self::Rank => "rank",
+            Self::Adaptive => "adaptive",
         }
     }
 }
@@ -63,6 +67,8 @@ fn selected() -> (Policy, bool, Frontier) {
                 Ok("bracket") => Frontier::Bracket,
                 Ok("both") => Frontier::Both,
                 Ok("limited") => Frontier::Limited,
+                Ok("rank") => Frontier::Rank,
+                Ok("adaptive") => Frontier::Adaptive,
                 _ => Frontier::Hash,
             }
         } else {
@@ -78,8 +84,8 @@ fn selected() -> (Policy, bool, Frontier) {
 
 pub(super) fn layout() -> Layout {
     match selected().2 {
-        Frontier::Ordered | Frontier::Both => Layout::Ordered,
-        Frontier::Limited => Layout::Limited,
+        Frontier::Ordered | Frontier::Both | Frontier::Rank => Layout::Ordered,
+        Frontier::Limited | Frontier::Adaptive => Layout::Limited,
         _ => Layout::Hash,
     }
 }
@@ -97,6 +103,7 @@ pub(super) struct Trial {
     policy: Policy,
     frontier: Frontier,
     bracket: [u64; 2],
+    rank: [u64; 3],
     residency: [u64; 4],
     resumes: u64,
     advances: u64,
@@ -163,6 +170,7 @@ impl Trial {
         key: TermId,
         root_prefix: impl FnOnce() -> Option<(TermId, TermId)>,
         bracket: impl FnOnce() -> Option<bool>,
+        rank: impl FnOnce() -> Option<bool>,
     ) -> Option<bool> {
         if !matches!(
             self.policy,
@@ -178,11 +186,22 @@ impl Trial {
         }
         if matches!(
             self.frontier,
-            Frontier::Bracket | Frontier::Both | Frontier::Limited
+            Frontier::Bracket
+                | Frontier::Both
+                | Frontier::Limited
+                | Frontier::Rank
+                | Frontier::Adaptive
         ) && let Some(hit) = bracket()
         {
             self.bracket[usize::from(hit)] += 1;
             return Some(hit);
+        }
+        if matches!(self.frontier, Frontier::Rank | Frontier::Adaptive) {
+            self.rank[0] += 1;
+            if let Some(hit) = rank() {
+                self.rank[1 + usize::from(hit)] += 1;
+                return Some(hit);
+            }
         }
         let result = probe.in_frame(&[predicate, root], key)?;
         self.members += 1;
@@ -245,6 +264,14 @@ impl Trial {
         let [sorted, hashed, slots, capacity] = self.residency;
         let [misses, hits] = self.bracket;
         write!(out, ",\"frontier\":\"{}\",\"frontier_sorted\":{sorted},\"frontier_hashed\":{hashed},\"frontier_slots\":{slots},\"frontier_capacity\":{capacity},\"bracket_misses\":{misses},\"bracket_hits\":{hits}",self.frontier.name()).unwrap();
+        if matches!(self.frontier, Frontier::Rank | Frontier::Adaptive) {
+            let [checks, misses, hits] = self.rank;
+            write!(
+                out,
+                ",\"rank_checks\":{checks},\"rank_hits\":{hits},\"rank_misses\":{misses}"
+            )
+            .unwrap();
+        }
         if matches!(self.policy, Policy::Packed | Policy::Carry) {
             let lane = self.lane;
             write!(
