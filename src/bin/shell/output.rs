@@ -1,5 +1,6 @@
 use std::io::{self, Write};
 use std::str::FromStr;
+use triplelight::embedded::Database;
 use triplelight::exec::{QueryResult, results};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -25,8 +26,31 @@ impl FromStr for Mode {
     }
 }
 
+pub(super) enum Answer {
+    Owned(QueryResult),
+    Delimited(String),
+}
+
 impl Mode {
-    pub(super) fn write(self, result: &QueryResult, out: &mut impl Write) -> io::Result<()> {
+    pub(super) fn query(self, db: &Database, query: &str) -> super::Result<Answer> {
+        let format = match self {
+            Self::Csv => results::Delimited::Csv,
+            Self::Tsv => results::Delimited::Tsv,
+            _ => return Ok(Answer::Owned(db.query(query)?)),
+        };
+        // Decode against the same read view, then release it before writing.
+        let snapshot = db.read();
+        Ok(match snapshot.query_ids(query)? {
+            QueryResult::Ids(ids) => Answer::Delimited(snapshot.serialize_delimited(&ids, format)?),
+            result => Answer::Owned(result),
+        })
+    }
+
+    pub(super) fn write(self, answer: &Answer, out: &mut impl Write) -> io::Result<()> {
+        let result = match answer {
+            Answer::Delimited(body) => return out.write_all(body.as_bytes()),
+            Answer::Owned(result) => result,
+        };
         if matches!(self, Self::Box) {
             match result {
                 QueryResult::Solutions { vars, rows } => {

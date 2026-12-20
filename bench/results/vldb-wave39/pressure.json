@@ -1,0 +1,361 @@
+{
+  "dataset": {
+    "items": 20000,
+    "triples": 29982,
+    "sha256": "cde34ef5ebe1dc8c50098e459cd3a69a98566afd5025b37250c231ca6603443c",
+    "manifest_sha256": "e9b5ebb76b806ac171e4546c52c13eb8f1ad491d8469451adb9f9257579a9cee"
+  },
+  "stats": true,
+  "memory_mib": 1,
+  "runs": 3,
+  "platform": "linux",
+  "rayon_threads": "1",
+  "binaries": {
+    "base": "4d658b4b2cc9e9dbe5cd768bcc132db2df03fd8dc8c5a4e01972936f759ec7b0",
+    "candidate": "9afdacf70f833add42d304563be10be732bcd3d5c010009c418578d7665f8e4d"
+  },
+  "samples": [
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 3840000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 80000,
+      "server_peak_kib": 39784,
+      "query_sha256": "7c3579d4ab6f7b4593797a618eacd221881ae659cabbc15f4d65f3330dbf1144",
+      "refusal_ms": 32.607412,
+      "ready_peak_kib": 20708,
+      "refusal_peak_kib": 39648,
+      "child_peak_kib": 39560,
+      "label": "base",
+      "copies": 4,
+      "trial": 0
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 3840096 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 80000,
+      "server_peak_kib": 26072,
+      "query_sha256": "7c3579d4ab6f7b4593797a618eacd221881ae659cabbc15f4d65f3330dbf1144",
+      "refusal_ms": 25.937878,
+      "ready_peak_kib": 20784,
+      "refusal_peak_kib": 23564,
+      "child_peak_kib": 25828,
+      "label": "candidate",
+      "copies": 4,
+      "trial": 0
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 3840096 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 80000,
+      "server_peak_kib": 25936,
+      "query_sha256": "7c3579d4ab6f7b4593797a618eacd221881ae659cabbc15f4d65f3330dbf1144",
+      "refusal_ms": 26.158472,
+      "ready_peak_kib": 20660,
+      "refusal_peak_kib": 23492,
+      "child_peak_kib": 25704,
+      "label": "candidate",
+      "copies": 4,
+      "trial": 1
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 3840000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 80000,
+      "server_peak_kib": 39480,
+      "query_sha256": "7c3579d4ab6f7b4593797a618eacd221881ae659cabbc15f4d65f3330dbf1144",
+      "refusal_ms": 33.468298,
+      "ready_peak_kib": 20428,
+      "refusal_peak_kib": 39400,
+      "child_peak_kib": 39280,
+      "label": "base",
+      "copies": 4,
+      "trial": 1
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 3840000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 80000,
+      "server_peak_kib": 39832,
+      "query_sha256": "7c3579d4ab6f7b4593797a618eacd221881ae659cabbc15f4d65f3330dbf1144",
+      "refusal_ms": 33.295592,
+      "ready_peak_kib": 20848,
+      "refusal_peak_kib": 39752,
+      "child_peak_kib": 39656,
+      "label": "base",
+      "copies": 4,
+      "trial": 2
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 3840096 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 80000,
+      "server_peak_kib": 25728,
+      "query_sha256": "7c3579d4ab6f7b4593797a618eacd221881ae659cabbc15f4d65f3330dbf1144",
+      "refusal_ms": 25.535477,
+      "ready_peak_kib": 20932,
+      "refusal_peak_kib": 23156,
+      "child_peak_kib": 25468,
+      "label": "candidate",
+      "copies": 4,
+      "trial": 2
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 15360000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 320000,
+      "server_peak_kib": 60000,
+      "query_sha256": "0387f5094e754378359ff1ad10cb3dbbf4793a80ccf63b5ee9592d620378e5e4",
+      "refusal_ms": 45.970518,
+      "ready_peak_kib": 20484,
+      "refusal_peak_kib": 59920,
+      "child_peak_kib": 59792,
+      "label": "base",
+      "copies": 16,
+      "trial": 0
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 15360384 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 320000,
+      "server_peak_kib": 25804,
+      "query_sha256": "0387f5094e754378359ff1ad10cb3dbbf4793a80ccf63b5ee9592d620378e5e4",
+      "refusal_ms": 25.864085,
+      "ready_peak_kib": 20960,
+      "refusal_peak_kib": 23232,
+      "child_peak_kib": 25688,
+      "label": "candidate",
+      "copies": 16,
+      "trial": 0
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 15360384 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 320000,
+      "server_peak_kib": 25896,
+      "query_sha256": "0387f5094e754378359ff1ad10cb3dbbf4793a80ccf63b5ee9592d620378e5e4",
+      "refusal_ms": 25.643725,
+      "ready_peak_kib": 20688,
+      "refusal_peak_kib": 23492,
+      "child_peak_kib": 25612,
+      "label": "candidate",
+      "copies": 16,
+      "trial": 1
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 15360000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 320000,
+      "server_peak_kib": 59936,
+      "query_sha256": "0387f5094e754378359ff1ad10cb3dbbf4793a80ccf63b5ee9592d620378e5e4",
+      "refusal_ms": 47.416673,
+      "ready_peak_kib": 20540,
+      "refusal_peak_kib": 59856,
+      "child_peak_kib": 59772,
+      "label": "base",
+      "copies": 16,
+      "trial": 1
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 15360000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 320000,
+      "server_peak_kib": 60060,
+      "query_sha256": "0387f5094e754378359ff1ad10cb3dbbf4793a80ccf63b5ee9592d620378e5e4",
+      "refusal_ms": 45.795509,
+      "ready_peak_kib": 20648,
+      "refusal_peak_kib": 59980,
+      "child_peak_kib": 59760,
+      "label": "base",
+      "copies": 16,
+      "trial": 2
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 15360384 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 320000,
+      "server_peak_kib": 25856,
+      "query_sha256": "0387f5094e754378359ff1ad10cb3dbbf4793a80ccf63b5ee9592d620378e5e4",
+      "refusal_ms": 26.867445,
+      "ready_peak_kib": 20732,
+      "refusal_peak_kib": 23396,
+      "child_peak_kib": 25664,
+      "label": "candidate",
+      "copies": 16,
+      "trial": 2
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 61440000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 1280000,
+      "server_peak_kib": 125496,
+      "query_sha256": "aa0a9a6b5e828bbb396936b8091389bbdc946de546d12d6e98be0ec9881b9039",
+      "refusal_ms": 122.751242,
+      "ready_peak_kib": 20520,
+      "refusal_peak_kib": 125416,
+      "child_peak_kib": 125196,
+      "label": "base",
+      "copies": 64,
+      "trial": 0
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 61441536 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 1280000,
+      "server_peak_kib": 23504,
+      "query_sha256": "aa0a9a6b5e828bbb396936b8091389bbdc946de546d12d6e98be0ec9881b9039",
+      "refusal_ms": 31.144976,
+      "ready_peak_kib": 20956,
+      "refusal_peak_kib": 23044,
+      "child_peak_kib": 23380,
+      "label": "candidate",
+      "copies": 64,
+      "trial": 0
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 61441536 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 1280000,
+      "server_peak_kib": 23452,
+      "query_sha256": "aa0a9a6b5e828bbb396936b8091389bbdc946de546d12d6e98be0ec9881b9039",
+      "refusal_ms": 35.295015,
+      "ready_peak_kib": 20640,
+      "refusal_peak_kib": 22996,
+      "child_peak_kib": 23304,
+      "label": "candidate",
+      "copies": 64,
+      "trial": 1
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 61440000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 1280000,
+      "server_peak_kib": 125528,
+      "query_sha256": "aa0a9a6b5e828bbb396936b8091389bbdc946de546d12d6e98be0ec9881b9039",
+      "refusal_ms": 97.512719,
+      "ready_peak_kib": 20712,
+      "refusal_peak_kib": 125512,
+      "child_peak_kib": 125292,
+      "label": "base",
+      "copies": 64,
+      "trial": 1
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 61440000 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 1280000,
+      "server_peak_kib": 125620,
+      "query_sha256": "aa0a9a6b5e828bbb396936b8091389bbdc946de546d12d6e98be0ec9881b9039",
+      "refusal_ms": 98.308196,
+      "ready_peak_kib": 20592,
+      "refusal_peak_kib": 125476,
+      "child_peak_kib": 125356,
+      "label": "base",
+      "copies": 64,
+      "trial": 2
+    },
+    {
+      "memory_mib": 1,
+      "status": 503,
+      "message": "query needs more memory than its budget: 61441536 more bytes requested, 1048576 available",
+      "follow_up": [
+        1,
+        "c2111fa44366404962a1e72ce7a9a720f79baa79e5d1a0f8762cf1980ccd1b8b"
+      ],
+      "expected_rows": 1280000,
+      "server_peak_kib": 23912,
+      "query_sha256": "aa0a9a6b5e828bbb396936b8091389bbdc946de546d12d6e98be0ec9881b9039",
+      "refusal_ms": 25.914036,
+      "ready_peak_kib": 20676,
+      "refusal_peak_kib": 23480,
+      "child_peak_kib": 23500,
+      "label": "candidate",
+      "copies": 64,
+      "trial": 2
+    }
+  ]
+}
