@@ -96,12 +96,11 @@ struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
     seen: Table<Arrival>,
-    owed: deferred::Owed,
     postings: Table<postings::Item>,
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), owed: deferred::Owed::default(), postings: Table::new() } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), postings: Table::new() } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -219,6 +218,11 @@ impl<'g> Side<'g> {
         None
     }
 
+    /// Compare progress without exposing either cursor to the scheduler.
+    fn further(&self, id: u32, other: &Self, there: u32) -> bool {
+        self.roots.get(id).work > other.roots.get(there).work
+    }
+
     fn intersects(&self, id: u32, other: &Self, there: u32, space: &Space<'_>) -> bool {
         if self.roots.get(id).len > other.roots.get(there).len {
             return other.intersects(there, self, id, space)
@@ -229,6 +233,7 @@ impl<'g> Side<'g> {
 
 pub(super) struct Searches<'g> {
     p: Option<TermId>,
+    debts: deferred::Ledger,
     forward: Side<'g>,
     reverse: Side<'g>,
     domain: Option<(Box<dyn Probe + 'g>, Box<dyn Probe + 'g>)>,
@@ -238,6 +243,7 @@ impl<'g> Searches<'g> {
     pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool) -> Self {
         let (f, r) = if inverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
         Self {
+            debts: deferred::Ledger::default(),
             p, forward: Side::new(g.probe(f)), reverse: Side::new(g.probe(r)),
             domain: zero.then(|| (g.probe(Perm::Spo), g.probe(Perm::Osp))),
         }
@@ -307,7 +313,8 @@ impl<'g> Searches<'g> {
             return self.shared(pair, p, (f, r), (meeting, advance), meter, space);
         }
         if let Mode::Deferred(opening) = mode {
-            return self.deferred(pair, p, (f, r), opening, meter, space);
+            let pivot = deferred::Pivot::new(pair, p, (f, r), opening);
+            return self.debts.resolve(pivot, [&mut self.forward, &mut self.reverse], meter, space);
         }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.

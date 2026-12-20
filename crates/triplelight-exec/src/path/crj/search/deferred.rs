@@ -2,12 +2,12 @@
 //! Logical lengths agree with eager pairing at every demand boundary.
 //! Each physical prefix trails its logical length by at most one event.
 use super::super::protocol::Opening;
-use super::{Meter, Pair, Proof, Searches, Side, Space, TermId};
+use super::{Meter, Pair, Proof, Side, Space, TermId};
 
 /// Keep the ordinary cursor layout unchanged. The bitmap is allocated
 /// on the first deferral, with one bit per opened root of this role.
 #[derive(Default)]
-pub(super) struct Owed(Vec<u64>);
+struct Owed(Vec<u64>);
 
 impl Owed {
     fn postpone(&mut self, id: u32, space: &mut Space<'_>) -> Option<()> {
@@ -36,7 +36,12 @@ impl Owed {
     }
 }
 
-struct Pivot {
+/// The scheduler owns all virtual progress. A Side knows only paid events.
+#[derive(Default)]
+pub(super) struct Ledger([Owed; 2]);
+
+pub(super) struct Pivot {
+    opening: Opening,
     pair: Pair,
     predicate: TermId,
     ids: [u32; 2],
@@ -44,6 +49,10 @@ struct Pivot {
 }
 
 impl Pivot {
+    pub(super) fn new(pair: Pair, predicate: TermId, (f, r): (u32, u32), opening: Opening) -> Self {
+        Self { pair, predicate, ids: [f, r], meet: opening != Opening::Direct, opening }
+    }
+
     /// Previously delivered events have already been checked. Only
     /// this arrival, its direct endpoint or exhaustion can be new.
     fn pay(
@@ -73,52 +82,43 @@ impl Pivot {
     }
 }
 
-impl Searches<'_> {
-    pub(super) fn deferred(
+impl Ledger {
+    pub(super) fn resolve(
         &mut self,
-        pair: Pair,
-        predicate: TermId,
-        (f, r): (u32, u32),
-        opening: Opening,
+        pivot: Pivot,
+        mut sides: [&mut Side<'_>; 2],
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Proof> {
-        let meet = opening != Opening::Direct;
-        if meet && self.forward.intersects(f, &self.reverse, r, space) {
+        let [f, r] = pivot.ids;
+        if pivot.meet && sides[0].intersects(f, sides[1], r, space) {
             return Some(Proof::Meet);
         }
-        let pivot = Pivot {
-            pair,
-            predicate,
-            ids: [f, r],
-            meet,
-        };
-        let mut sides = [&mut self.forward, &mut self.reverse];
         // Never start a round with a pivot still behind its logical
         // prefixes. Each payment belongs to a previously charged round.
         for reverse in [false, true] {
             let i = usize::from(reverse);
-            if sides[i].owed.take(pivot.ids[i]) {
+            if self.0[i].take(pivot.ids[i]) {
                 meter.repay();
                 if let Some(proof) = pivot.pay(reverse, &mut sides, meter, space)? {
                     return Some(proof);
                 }
             }
         }
-        let first_reverse = match opening {
+        let first_reverse = match pivot.opening {
             Opening::Reverse => true,
             Opening::Forward | Opening::Direct => false,
-            Opening::Reuse => sides[1].roots.get(r).work > sides[0].roots.get(f).work,
+            Opening::Reuse => sides[1].further(r, sides[0], f),
             Opening::Degree => {
-                sides[1].degree(predicate, pair.1, meter)
-                    < sides[0].degree(predicate, pair.0, meter)
+                sides[1].degree(pivot.predicate, pivot.pair.1, meter)
+                    < sides[0].degree(pivot.predicate, pivot.pair.0, meter)
             }
         };
         loop {
             meter.round(space);
             if let Some(proof) = pivot.pay(first_reverse, &mut sides, meter, space)? {
                 let i = usize::from(!first_reverse);
-                sides[i].owed.postpone(pivot.ids[i], space)?;
+                self.0[i].postpone(pivot.ids[i], space)?;
                 meter.defer();
                 return Some(proof);
             }
