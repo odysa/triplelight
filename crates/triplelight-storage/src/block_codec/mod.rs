@@ -1,4 +1,6 @@
 //! Internal codec for one block of sorted triple IDs.
+mod adaptive;
+pub(super) use adaptive::Policy;
 use crate::model::TermId;
 use std::io::{self, ErrorKind};
 
@@ -308,95 +310,114 @@ unsafe fn crc32c_x86_64(mut bytes: &[u8]) -> u32 {
     !crc32
 }
 
-/// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.
-pub(super) fn decode_into<const N: usize>(
+/// Only a versioned adaptive index can interpret reserved width codes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Format {
+    Plain,
+    Rotated,
+    Adaptive,
+}
+
+impl Format {
+    pub(super) fn decode_into<const N: usize>(
+        self,
+        data: &[u8],
+        count: usize,
+        out: &mut Vec<[TermId; N]>,
+    ) -> io::Result<()> {
+        out.clear();
+        if count == 0 || count > 256 || data.len() < header_len(N) {
+            return Err(invalid("invalid compressed block"));
+        }
+        out.resize(count, [TermId(0); N]);
+        self.decode_columns(data, out).inspect_err(|_| out.clear())
+    }
+
+    fn decode_columns<const N: usize>(
+        self,
+        data: &[u8],
+        out: &mut [[TermId; N]],
+    ) -> io::Result<()> {
+        let mut body = &data[header_len(N)..];
+        for col in 0..N {
+            let base = u64::from_le_bytes(data[col * 8..col * 8 + 8].try_into().unwrap());
+            let flag = data[N * 8 + col];
+            let width = flag & !ROTATED;
+            if width > 64 && self == Self::Adaptive {
+                adaptive::decode_lane(&mut body, out, col, base, flag)?;
+                continue;
+            }
+            let rotated = flag & ROTATED != 0;
+            if width > 64 || (rotated && (self == Self::Plain || col == 0)) {
+                return Err(invalid("invalid column bit width"));
+            }
+            unpack(&mut body, out, col, base, width, col == 0)?;
+            if rotated {
+                for row in &mut *out {
+                    row[col] = TermId(row[col].0.rotate_right(TAG_BITS));
+                }
+            }
+        }
+        if !body.is_empty() {
+            return Err(invalid("compressed block trailing bytes"));
+        }
+        Ok(())
+    }
+}
+
+fn take<'a>(body: &mut &'a [u8], len: usize) -> io::Result<&'a [u8]> {
+    let (slice, rest) = body.split_at_checked(len)
+        .ok_or_else(|| invalid("truncated compressed column"))?;
+    *body = rest;
+    Ok(slice)
+}
+
+/// Consume exactly one bit stream. Width and row count are bounded by the format.
+fn unpack<const N: usize>(
+    body: &mut &[u8],
+    out: &mut [[TermId; N]],
+    col: usize,
+    base: u64,
+    width: u8,
+    delta: bool,
+) -> io::Result<()> {
+    if width == 0 {
+        for row in out {
+            row[col] = TermId(base);
+        }
+        return Ok(());
+    }
+    let width = usize::from(width);
+    let slice = take(body, (out.len() * width).div_ceil(8))?;
+    if delta {
+        let no_overflow = width < 64 && {
+            let max_delta = (1u64 << width) - 1;
+            (out.len() as u64)
+                .checked_mul(max_delta)
+                .and_then(|total| base.checked_add(total))
+                .is_some()
+        };
+        if no_overflow {
+            unpack_column::<N, true, false>(slice, out, col, base, width)
+        } else {
+            unpack_column::<N, true, true>(slice, out, col, base, width)
+        }
+    } else if width < 64 && base.checked_add((1u64 << width) - 1).is_some() {
+        unpack_column::<N, false, false>(slice, out, col, base, width)
+    } else {
+        unpack_column::<N, false, true>(slice, out, col, base, width)
+    }
+}
+
+#[cfg(test)]
+fn decode_into<const N: usize>(
     data: &[u8],
     count: usize,
     rotate: bool,
     out: &mut Vec<[TermId; N]>,
 ) -> io::Result<()> {
-    if count == 0 || count > 256 || data.len() < header_len(N) {
-        return Err(invalid("invalid compressed block"));
-    }
-    let base: [u64; N] =
-        std::array::from_fn(|i| u64::from_le_bytes(data[i * 8..i * 8 + 8].try_into().unwrap()));
-    let flags: [u8; N] = std::array::from_fn(|i| data[N * 8 + i]);
-    let rotated: [bool; N] = std::array::from_fn(|i| flags[i] & ROTATED != 0);
-    let widths: [u8; N] = std::array::from_fn(|i| flags[i] & !ROTATED);
-    if widths.iter().any(|w| *w > 64) || (rotated.iter().any(|r| *r) && !rotate) || rotated[0] {
-        return Err(invalid("invalid column bit width"));
-    }
-    out.clear();
-    out.resize(count, [TermId(0); N]);
-    let res = decode_columns(&data[header_len(N)..], count, &base, &widths, &rotated, out);
-    if res.is_err() {
-        out.clear();
-    }
-    res
-}
-
-fn decode_columns<const N: usize>(
-    body: &[u8],
-    count: usize,
-    base: &[u64; N],
-    widths: &[u8; N],
-    rotated: &[bool; N],
-    out: &mut [[TermId; N]],
-) -> io::Result<()> {
-    let mut cursor = 0usize;
-    for col in 0..N {
-        let width = widths[col] as usize;
-        if width == 0 {
-            let val = if rotated[col] {
-                TermId(base[col].rotate_right(TAG_BITS))
-            } else {
-                TermId(base[col])
-            };
-            for row in &mut *out {
-                row[col] = val;
-            }
-            continue;
-        }
-        let len = (count * width).div_ceil(8);
-        let end = cursor
-            .checked_add(len)
-            .filter(|&v| v <= body.len())
-            .ok_or_else(|| invalid("truncated compressed column"))?;
-        let slice = &body[cursor..end];
-        if col == 0 {
-            let no_overflow = width < 64 && {
-                let max_delta = (1u64 << width) - 1;
-                (count as u64)
-                    .checked_mul(max_delta)
-                    .and_then(|total| base[0].checked_add(total))
-                    .is_some()
-            };
-            if no_overflow {
-                unpack_column::<N, true, false>(slice, out, 0, base[0], width)?;
-            } else {
-                unpack_column::<N, true, true>(slice, out, 0, base[0], width)?;
-            }
-        } else {
-            let col_base = base[col];
-            let no_overflow = width < 64 && col_base.checked_add((1u64 << width) - 1).is_some();
-            if no_overflow {
-                unpack_column::<N, false, false>(slice, out, col, col_base, width)?;
-            } else {
-                unpack_column::<N, false, true>(slice, out, col, col_base, width)?;
-            }
-        }
-        // Undo the tag rotation in a separate pass, so the unpacking loop stays branch-free for every column.
-        if rotated[col] {
-            for row in &mut *out {
-                row[col] = TermId(row[col].0.rotate_right(TAG_BITS));
-            }
-        }
-        cursor = end;
-    }
-    if cursor != body.len() {
-        return Err(invalid("compressed block trailing bytes"));
-    }
-    Ok(())
+    let format = if rotate { Format::Rotated } else { Format::Plain };
+    format.decode_into(data, count, out)
 }
 
 /// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.
