@@ -163,3 +163,13 @@ had removed the named-graph GPOS job too. The correction applies the
 projection exclusion only to the default graph's triple jobs. It shipped in
 [PR #458](https://github.com/odysa/triplelight/pull/458). The local
 pilot stores above have no named graphs.
+
+
+## Independent SPARQL replay
+
+The [reader matrix](crossread/README.md) checks all 44 stores under both
+V5 codec settings on both interfaces. Each fixture's 66 queries run
+twice per worker. The 23,232 typed answer comparisons agree with a
+separate input-derived evaluator, including duplicate-preserving joins
+and aggregates. OS cache state and other workloads were uncontrolled.
+The timings in this correctness panel are descriptive only.

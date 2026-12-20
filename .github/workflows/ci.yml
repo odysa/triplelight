@@ -204,6 +204,8 @@ jobs:
           data=docs/adaptive-frames-v1
           python3 -B bench/vldb/adaptive_report.py "$data" > "$RUNNER_TEMP/adaptive-frames.json"
           cmp "$data/summary.json" "$RUNNER_TEMP/adaptive-frames.json"
+          python3 -B "$data/crossread/verify.py" > "$RUNNER_TEMP/adaptive-crossread.json"
+          cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
           TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
           TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
       - name: Structure-gate wrapper fixture

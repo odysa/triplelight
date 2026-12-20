@@ -1,0 +1,16 @@
+{
+  "stores": 44,
+  "cases": 264,
+  "checks": {
+    "http": 11616,
+    "ids": 11616
+  },
+  "bindings": {
+    "http": 6144996,
+    "ids": 6144996
+  },
+  "binaries": {
+    "http": "500d61b867bf861533f81104164250f29e0a1f20b6c67c5fb0d8c502ffdad60b",
+    "ids": "b22b809c3f4df2586b0e09843e2c0a7df8442c0591a69842236c1e9bf7fe768e"
+  }
+}
