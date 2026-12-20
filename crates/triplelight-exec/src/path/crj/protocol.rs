@@ -6,7 +6,21 @@ use crate::model::TermId;
 pub(super) type Pair = (TermId, TermId);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Price { One = 1, Four = 4, Sixteen = 16 }
+pub(super) enum Price { Balanced = 0, One = 1, Four = 4, Sixteen = 16 }
+
+impl Price {
+    /// No statistics scan. Each role has an append-only u32 root directory.
+    pub(super) fn current(self, (sources, targets): (usize, usize)) -> u32 {
+        match self {
+            Self::Balanced => {
+                let n = sources.max(targets);
+                debug_assert!(n > 0 && n <= u32::MAX as usize);
+                ((n - 1) as u32).isqrt() + 1
+            }
+            p => p as u32,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
@@ -35,7 +49,9 @@ impl Mode {
             "defer-reuse" => Self::Deferred(Opening::Reuse),
             "defer-degree" => Self::Deferred(Opening::Degree),
             "defer-direct" => Self::Deferred(Opening::Direct),
+            "balanced-paired" => Self::Weighted { meeting: false, price: Price::Balanced },
             "weighted1-paired" => Self::Weighted { meeting: false, price: Price::One },
+            "balanced-meeting" => Self::Weighted { meeting: true, price: Price::Balanced },
             "weighted1-meeting" => Self::Weighted { meeting: true, price: Price::One },
             "weighted4-paired" => Self::Weighted { meeting: false, price: Price::Four },
             "weighted4-meeting" => Self::Weighted { meeting: true, price: Price::Four },
@@ -66,7 +82,9 @@ impl Mode {
             Self::Deferred(Opening::Reuse) => "defer-reuse",
             Self::Deferred(Opening::Degree) => "defer-degree",
             Self::Deferred(Opening::Direct) => "defer-direct",
+            Self::Weighted { meeting: false, price: Price::Balanced } => "balanced-paired",
             Self::Weighted { meeting: false, price: Price::One } => "weighted1-paired",
+            Self::Weighted { meeting: true, price: Price::Balanced } => "balanced-meeting",
             Self::Weighted { meeting: true, price: Price::One } => "weighted1-meeting",
             Self::Weighted { meeting: false, price: Price::Four } => "weighted4-paired",
             Self::Weighted { meeting: true, price: Price::Four } => "weighted4-meeting",

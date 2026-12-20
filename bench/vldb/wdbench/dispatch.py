@@ -7,6 +7,7 @@ import tempfile
 
 STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting",
               "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct",
+              "balanced-paired", "balanced-meeting",
               "weighted1-paired", "weighted1-meeting",
               "weighted4-paired", "weighted4-meeting",
               "weighted16-paired", "weighted16-meeting",
