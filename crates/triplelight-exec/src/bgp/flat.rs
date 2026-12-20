@@ -113,7 +113,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         };
         let mut applied = vec![false; filters.len()];
         let mut pruned = false;
-        let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>| {
+        let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>, _| {
             if !pruned && available.contains(&star.subject_slot) {
                 let mut kept = Vec::with_capacity(rows.len());
                 for row in rows.chunks_exact(width) {
@@ -265,7 +265,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     let mut applied: Vec<bool> = filters.iter()
                         .map(|(_, vs)| vs.iter().all(|slot| bound.contains(slot)))
                         .collect();
-                    let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>| {
+                    let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>, _| {
                         self.apply_filters(rows, w, filters, available, &mut applied, &mut numeric_filter_memo)
                     };
                     // The remaining patterns extend the table-produced rows
@@ -308,8 +308,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 }
                 (out, "leapfrog")
             } else {
+                let projection = self.projected_bgp.as_ref()
+                    .filter(|p| unbound_start && p.matches(patterns));
+                let mut witnesses = projection.filter(|_| self.budget.is_none())
+                    .and_then(|p| p.witnesses(&pats, w, |name| self.vars.get(name).copied()));
                 let mut applied = vec![false; filters.len()];
-                let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>| {
+                let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>, pi: usize| {
                     self.apply_filters(
                         rows,
                         w,
@@ -317,9 +321,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         bound,
                         &mut applied,
                         &mut numeric_filter_memo,
-                    )
+                    );
+                    if let Some(state) = &mut witnesses {
+                        state.after_join(&pats[pi], bound, rows, || self.check());
+                    }
                 };
-                match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
+                let result = match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
                     Some((order, est)) => {
                         if let Some(tr) = tr.as_mut() {
                             tr.planned(&order, est)
@@ -330,14 +337,16 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         )
                     }
                     None => {
-                        let leaves = self.projected_bgp.as_ref()
-                            .filter(|p| unbound_start && !filters.is_empty() && p.matches(patterns))
-                            .map_or_else(Vec::new, |p| {
-                                p.leaves(&pats, |name| self.vars.get(name).copied())
-                            });
+                        let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
+                            p.leaves(&pats, |name| self.vars.get(name).copied())
+                        });
                         (bgp.eval_greedy(&pats, &leaves, flat, &mut post, tr.as_mut()), "greedy")
                     }
+                };
+                if let (Some(state), Some(tr)) = (witnesses, tr.as_mut()) {
+                    state.explain(tr);
                 }
+                result
             }
         });
         if let Some(tr) = tr {

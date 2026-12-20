@@ -3,6 +3,7 @@
 mod degree;
 mod flat;
 mod triangle;
+mod witness;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
 use super::{storage_failure, UNBOUND};
 use super::plan_trace::Trace;
@@ -14,16 +15,18 @@ use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use triplelight_sparql::algebra::{GraphPattern, OrderExpression, TriplePattern};
 
-/// Identify output-only leaves of a SELECT over one filtered BGP.
+/// Identify output-only leaves and variables observable after one BGP.
 pub(super) struct ProjectedBgp {
     patterns: usize,
     outputs: Vec<String>,
+    distinct_keys: Option<Vec<String>>,
 }
 
 impl ProjectedBgp {
     pub(super) fn from_select(mut pattern: &GraphPattern) -> Option<Self> {
         let mut outputs = Vec::new();
-        loop {
+        let mut distinct = false;
+        let (patterns, filter_vars) = loop {
             pattern = match pattern {
                 GraphPattern::Project { inner, variables } => {
                     outputs.extend(variables.iter().map(|v| v.as_str().to_owned()));
@@ -39,28 +42,33 @@ impl ProjectedBgp {
                     }
                     inner
                 }
-                GraphPattern::Distinct { inner } => inner,
+                GraphPattern::Distinct { inner } => { distinct = true; inner }
                 // SPARQL leaves the order of tied solutions unspecified. This rule may
                 // change which tied rows survive a slice with ORDER BY.
                 GraphPattern::Slice { inner, .. }
-                    if matches!(super::range::slice_input(inner), GraphPattern::OrderBy { .. }) => inner,
+                    if matches!(super::range::slice_input(inner), GraphPattern::OrderBy { .. }) => {
+                        // An outer DISTINCT cannot consume duplicates on the other side of a slice.
+                        distinct = false;
+                        inner
+                    }
                 GraphPattern::Filter { inner, expr } => {
                     let GraphPattern::Bgp { patterns } = inner.as_ref() else { return None };
-                    if patterns.len() < 2 || super::impure(expr) {
-                        return None;
-                    }
-                    #[cfg(feature = "rdf-12")]
-                    if patterns.iter().any(super::triple_term::has_triple_term) {
-                        return None;
-                    }
-                    let filter_vars = super::expr_vars(expr);
-                    outputs.retain(|v| !filter_vars.contains(v));
-                    return (!outputs.is_empty()).then_some(Self { patterns: patterns.as_ptr() as usize, outputs });
+                    if super::impure(expr) { return None }
+                    break (patterns, super::expr_vars(expr));
                 }
+                GraphPattern::Bgp { patterns } if distinct => break (patterns, Vec::new()),
                 // Other consumers, including aggregates and unordered slices, keep their order.
                 _ => return None,
             };
-        }
+        };
+        if patterns.len() < 2 { return None }
+        #[cfg(feature = "rdf-12")]
+        if patterns.iter().any(super::triple_term::has_triple_term) { return None }
+        let distinct_keys = distinct.then(|| outputs.iter().chain(&filter_vars).cloned().collect());
+        outputs.retain(|v| !filter_vars.contains(v));
+        (distinct || !outputs.is_empty()).then_some(Self {
+            patterns: patterns.as_ptr() as usize, outputs, distinct_keys,
+        })
     }
 
     pub(super) fn matches(&self, patterns: &[TriplePattern]) -> bool {
@@ -164,6 +172,9 @@ const LF_CHECK_ROWS: usize = 4096;
 /// read its distinct values directly and probe the remaining iterators instead of running a round-robin seek loop.
 const LF_SMALL_LIST_MAX: usize = 8;
 
+/// Post-join work receives the pattern just consumed and all currently bound slots.
+type PostJoin<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, usize) + 'a;
+
 pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     pub snap: &'a S,
     /// Row width (number of query variables).
@@ -218,7 +229,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
-    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), trace: Option<&mut Trace>) -> Vec<TermId> {
+    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
         let (mut out, access) = self.extend_via(pat, rows);
         let extended = out.len();
@@ -227,7 +238,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             super::limits::over_budget(super::OverBudget { requested: step_bytes, available: b.available() })
         }
         for s in pat { if let Slot::Var(v) = s { bound.insert(*v); } }
-        post(&mut out, bound);
+        post(&mut out, bound, pi);
         if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, rows.len() / w, extended / w, out.len() / w, t) }
         out
     }
@@ -235,7 +246,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// Greedy order with exact index counts, evaluated by index nested-loop joins.
     /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
     /// their variables are bound).
-    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], mut rows: Vec<TermId>, post: &mut PostJoin<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let w = self.w;
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
@@ -257,7 +268,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         rows
     }
 
-    pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut PostJoin<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
         for &pi in order {
             if rows.is_empty() { break }
