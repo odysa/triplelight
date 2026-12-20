@@ -255,3 +255,101 @@ zero-price adaptive policy buys just 2,406 bytes of POS savings while
 raising requests from 147,267 to 290,653 bytes. At rate 250 and above it
 chooses entirely inline frames. These examples justify exposing the rate
 as an explicit experimental control. They do not justify a default change.
+
+## CPU work for the same wire representation
+
+Three follow-up changes leave the byte format unchanged. Commit `0da991b3`
+groups the gap histogram into four independent counters. No sum exceeds
+the 255 differences in a frame. It folds the first-column order check
+into the width reduction, checks constant lanes before copying and stores
+only symbol ordinals in the hash table, saving a 4 KiB array per dictionary
+attempt. Commit `57b000cd` decodes dictionary ordinals directly from
+two-byte windows. Every seven-bit ordinal fits even with seven preceding
+bits. A zero sentinel bounds the final read. Commit `34002a85` unpacks
+one-, two- and four-bit lanes in whole bytes and rejects nonzero tail bits.
+
+The [paired release results](paired-codecs.csv) use the existing ignored
+`adaptive_frame_ablation` test. Build the storage test executable with
+`cargo test --locked --release -p triplelight-storage --lib --no-run`
+at the previous codec and the new one. The before executable used the
+storage implementation at `00898dcb` with the ignored price replay test
+added during development of `43d3b602`. The after executable used
+`34002a85`. The release test executable digests were
+`d3c4d5e3a7ad7a7ba0525971c6884706bfcbbebf6b00f2b92429d88c7cef564e`
+and `633128513be08df89b31ca52c34daaf25c92bd869d32f0e92168f10041c4fee3`.
+For A = before and B = after, the process order was ABBA BAAB, with
+LUBM-100, BSBM and WDBench in that order per position. Each invocation
+uses `TL_FRAME_DIR=STORE` and arguments
+`--exact disk_index::adaptive_bench::adaptive_frame_ablation --ignored --nocapture`.
+Pair adjacent process positions at the same inner round. This gives 32
+paired observations per arm, with repeated inputs on a shared host.
+
+The table reports median nanoseconds per frame, **encode / decode**.
+Each observation sums the four order timings and divides by 4,096. All
+index bytes and selected lane counts were unchanged. The separate
+`projected_pos_prices` replay also matched all 79,872 records exactly.
+
+| Store | Codec | Before | After |
+| --- | --- | ---: | ---: |
+| LUBM-100 | V5 | 1,012 / 588 | 1,019 / 542 |
+| LUBM-100 | Gap | 1,196 / 703 | 866 / 626 |
+| LUBM-100 | Dictionary | 1,283 / 743 | 1,084 / 586 |
+| LUBM-100 | Both | 1,731 / 802 | 1,297 / 620 |
+| BSBM | V5 | 1,019 / 563 | 1,015 / 524 |
+| BSBM | Gap | 1,234 / 657 | 863 / 592 |
+| BSBM | Dictionary | 1,065 / 671 | 903 / 559 |
+| BSBM | Both | 1,551 / 710 | 1,113 / 571 |
+| WDBench | V5 | 1,084 / 616 | 1,085 / 577 |
+| WDBench | Gap | 1,267 / 723 | 971 / 666 |
+| WDBench | Dictionary | 1,252 / 765 | 1,088 / 625 |
+| WDBench | Both | 1,709 / 818 | 1,331 / 677 |
+
+All adaptive encoding and decoding arms and V5 decoding improved across
+all 32 pairs per dataset. The V5 encoder was unchanged and its median
+moved by −0.36% to +0.70%. The combined adaptive codec still costs more
+CPU than the new V5 control. Gap-only encoding now has a lower median
+than the new V5 encoder on all three samples, with a decoding penalty.
+
+The [repeat builds](fast-builds.jsonl) and [repeat POS scans](fast-reads.csv)
+used the same 91 small build configurations and 182 scans as the preceding
+pilot. All output files matched by SHA-256, all native and independent
+verifications passed and all probe digests matched. These repeats were
+in separate batches and include considerable host variation. Wall time
+rose on 36 of 91 builds, CPU time on 71 of 91 builds, and scan time on
+40 of 91 first passes and 53 of 91 warm passes. The codec speedups alone
+do not establish a build or query speedup.
+
+The [exploratory screen](codec-screen.csv.gz) retains individual results
+from provisional in-memory variants, including rejected directions. Rows
+are repeat totals in ns over 1,024 frames drawn from each original index
+using Python `random.Random(44).sample(range(block_count - 1), 1024)`.
+Each Rust harness alternated baseline and candidate order over eight
+rounds. These exploratory samples differ from the confirmation test above.
+The following names describe the distinct operations in compound labels.
+
+| Name | Change |
+| --- | --- |
+| control, v5control | Repeated baseline to measure harness variation |
+| first, const, constfold | Accumulate sortedness, scan constant columns, reduce equality by XOR |
+| split, branch | Copy three lanes in one pass or specialize the source column |
+| hist4, hist8, histstep | Four or eight interleaved histograms or four unrolled increments |
+| gen4, gen8 | Four or eight increments grouped through a fixed-size iterator |
+| palette, card, maxdict, runs | Ordinal table, sampled cardinality bound, exact dictionary cap, repeated-ID branch |
+| prefix | Accumulate prefix-sum overflow before rejecting |
+| direct, direct8, direct16 | Lookup from 64-bit windows, groups of eight or 16-bit windows |
+| small, small1, group | Whole-byte specialization, one-bit-only specialization, groups of eight fields |
+| narrow, narrowgen, narrowslice | Runtime width, constant width, or separate padding validation |
+
+Splitting all columns and branching on repeated IDs slowed encoding in
+the standalone screen. The extra dictionary cost bounds gave little
+improvement. These variants were dropped. Screening and confirmation
+data both retain individual negative observations.
+
+As a further sensitivity check, restrict the priced replay to choices
+whose requested bytes never exceed the corresponding local frame. For
+each frame take the smallest stored size among the local control and
+the six `balance` prices that pass this test. On V5, this saves 7.11%,
+5.75% and 4.34% of local POS bytes on LUBM-100, BSBM and WDBench. On
+adaptive frames the savings drop to 0.12%, 0% and 0.04%. These are
+achievable savings within a sampled menu. An unobserved candidate could
+do better. No additional runtime switch was introduced for this policy.
