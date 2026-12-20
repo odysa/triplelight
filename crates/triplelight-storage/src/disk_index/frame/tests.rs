@@ -111,3 +111,34 @@ fn rotated_columns_are_compared_in_logical_id_order() {
         assert_eq!(lane.locate(&bytes, row), i);
     }
 }
+
+#[test]
+fn corrupted_fresh_frame_cannot_republish_the_previous_lane() {
+    use std::io::{Seek, SeekFrom, Write};
+    let path = std::env::temp_dir().join(format!("rdf-path-frame-bad-{}", std::process::id()));
+    let rows = rows();
+    let mut bytes = Vec::new();
+    write_index(&mut bytes, rows.iter().copied()).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    let index = DiskIndex::<3>::open(&path).unwrap();
+    let mut probe = frame_probe(&index, FrameAccess::Predicate, &mut |_| true);
+    let [p, root, y] = rows[ROWS + 3];
+    assert_eq!(probe.seek(&[p, root], y).unwrap(), Some(y));
+    assert_eq!(probe.in_frame(&[p, root], y), Some(true));
+    // Inject a single-byte error after opening. The descriptor remains
+    // readable, but the payload and the checked directory no longer agree.
+    let at = index.blocks[2].offset;
+    let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+    file.seek(SeekFrom::Start(at)).unwrap();
+    file.write_all(&[bytes[at as usize] ^ 1]).unwrap();
+    let [p, other, z] = rows[ROWS * 2 + 3];
+    assert_eq!(
+        probe.seek(&[p, other], z).unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+    assert_eq!(probe.in_frame(&[p, root], y), None);
+    assert_eq!(probe.next_in_frame(&[p, root], y), None);
+    assert_eq!(probe.frame_work().reads, 2);
+    assert_eq!(probe.frame_work().seeks, 1);
+    std::fs::remove_file(path).unwrap();
+}

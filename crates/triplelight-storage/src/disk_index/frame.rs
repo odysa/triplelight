@@ -115,6 +115,11 @@ impl Lane {
     /// All comparisons are on logical IDs, including rotated columns.
     fn locate(self, bytes: &[u8], key: Row) -> usize {
         debug_assert!(self.covers(key));
+        // There is no term between two successive integer IDs. This
+        // also handles the common uninterrupted posting continuation.
+        if self.previous[..2] == key[..2] && self.previous[2].0.checked_add(1) == Some(key[2].0) {
+            return 0;
+        }
         let mut lo = 0;
         let mut hi = ROWS - 1;
         while lo < hi {
@@ -148,11 +153,7 @@ pub(crate) fn frame_probe<'g>(
     access: FrameAccess,
     reserve: &mut dyn FnMut(usize) -> bool,
 ) -> Box<dyn Probe + 'g> {
-    if !index.compressed
-        || index.legacy_sha256.is_some()
-        || index.osp.is_some()
-        || !reserve(size_of::<Packed>() - size_of::<Cursor<3>>())
-    {
+    if !index.supports_lanes() || !reserve(size_of::<Packed>() - size_of::<Cursor<3>>()) {
         return Box::new(index.cursor());
     }
     Box::new(Packed {
@@ -167,67 +168,98 @@ pub(crate) fn frame_probe<'g>(
     })
 }
 
-impl Packed<'_> {
-    /// A live cursor at the final row of a frame can identify its
-    /// successor block without another directory search. A displaced
-    /// root, short list or new prefix stays on the ordinary cached path.
-    fn candidate(&self, key: Row) -> Option<usize> {
-        let fences = &self.ordinary.index.last_keys;
-        if self.access == FrameAccess::Predicate {
-            return Some(fences.partition_point(|row| row < &key));
-        }
-        if key[2].0 < 2 {
-            return None;
-        }
-        let i = match self.lane {
-            Some(_) if self.at + 1 == ROWS => self.block,
-            Some(_) => return None,
-            None => {
-                let (id, rows) = self.ordinary.hint.rows.as_ref()?;
-                if self.ordinary.hint.offset + 1 != rows.len() {
-                    return None;
-                }
-                *id
-            }
-        };
-        let previous = fences[i];
-        (previous[..2] == key[..2]
-            && previous[2].0 == key[2].0 - 1
-            && fences.get(i + 1)?[..2] == key[..2])
-            .then_some(i + 1)
+impl DiskIndex<3> {
+    /// Derived permutations and legacy integrity formats stay on
+    /// the ordinary cursor and its own decoding path.
+    fn supports_lanes(&self) -> bool {
+        self.compressed && self.legacy_sha256.is_none() && self.osp.is_none()
     }
 
-    fn load(&mut self, key: Row, i: usize) -> io::Result<Option<Lane>> {
-        let index = self.ordinary.index;
-        let Some(&last) = index.last_keys.get(i) else {
+    fn frame_for(&self, key: Row) -> usize {
+        self.last_keys.partition_point(|row| row < &key)
+    }
+
+    /// The directory alone can certify that both boundary keys
+    /// belong to this posting, before any additional I/O.
+    fn continuation(&self, block: usize, key: Row) -> Option<usize> {
+        let previous = self.last_keys[block];
+        (previous[..2] == key[..2]
+            && previous[2].0.checked_add(1) == Some(key[2].0)
+            && self.last_keys.get(block + 1)?[..2] == key[..2])
+            .then_some(block + 1)
+    }
+
+    fn read_lane(
+        &self,
+        key: Row,
+        i: usize,
+        bytes: &mut [u8; CAP + 8],
+        work: &mut FrameWork,
+    ) -> io::Result<Option<Lane>> {
+        let Some(&last) = self.last_keys.get(i) else {
             return Ok(None);
         };
-        if i == 0 || (i as u64 + 1) * BLOCK_ROWS > index.rows {
+        if i == 0 || (i as u64 + 1) * BLOCK_ROWS > self.rows {
             return Ok(None);
         }
-        let previous = index.last_keys[i - 1];
+        let previous = self.last_keys[i - 1];
         if previous[0] != key[0] || last[0] != key[0] {
             return Ok(None);
         }
-        let meta = &index.blocks[i];
+        let meta = &self.blocks[i];
         let n = meta.length as usize;
         if !(HEADER..=CAP).contains(&n) {
             return Ok(None);
         }
-        self.block = i;
-        self.work.reads += 1;
+        work.reads += 1;
         timed_read(READ_INDEX, || {
-            read_exact_at_traced(
-                &index.file,
-                &mut self.bytes[..n],
-                meta.offset,
-                index.trace_slot,
-            )?;
-            if block_codec::crc32c(&self.bytes[..n]) != meta.checksum {
+            read_exact_at_traced(&self.file, &mut bytes[..n], meta.offset, self.trace_slot)?;
+            if block_codec::crc32c(&bytes[..n]) != meta.checksum {
                 return Err(invalid("index block checksum mismatch"));
             }
-            Lane::checked(&self.bytes, n, previous, last)
+            Lane::checked(bytes, n, previous, last)
         })
+    }
+}
+
+impl Cursor<'_, 3> {
+    /// A full-predicate seek accepts mixed postings. Continuations
+    /// instead require an uninterrupted transition to the next block.
+    /// Never modify hint state during speculation.
+    fn fetch_lane(
+        &self,
+        key: Row,
+        access: FrameAccess,
+        after: Option<usize>,
+        bytes: &mut [u8; CAP + 8],
+        work: &mut FrameWork,
+    ) -> io::Result<Option<(usize, Lane)>> {
+        let block = match access {
+            FrameAccess::Predicate => self.index.frame_for(key),
+            FrameAccess::Continuation => {
+                let Some(i) = after.and_then(|i| self.index.continuation(i, key)) else {
+                    return Ok(None);
+                };
+                i
+            }
+        };
+        Ok(self
+            .index
+            .read_lane(key, block, bytes, work)?
+            .map(|lane| (block, lane)))
+    }
+}
+
+impl Packed<'_> {
+    /// A displaced root, short list or new prefix keeps the cached path.
+    fn after(&self, key: Row) -> Option<usize> {
+        if self.access != FrameAccess::Continuation || key[2].0 < 2 {
+            return None;
+        }
+        match self.lane {
+            Some(_) => (self.at + 1 == ROWS).then_some(self.block),
+            None => self.ordinary.at_fence(),
+        }
     }
 }
 
@@ -242,25 +274,24 @@ impl Probe for Packed<'_> {
         };
         let key = [*p, *x, target];
         if !self.lane.is_some_and(|lane| lane.covers(key)) {
-            let candidate = self.candidate(key);
+            let after = self.after(key);
             // Invalidate the old view before the first possible overwrite.
             self.lane = None;
-            if let Some(i) = candidate {
-                self.lane = self.load(key, i)?;
+            if let Some((i, lane)) = self.ordinary.fetch_lane(
+                key,
+                self.access,
+                after,
+                &mut self.bytes,
+                &mut self.work,
+            )? {
+                self.block = i;
+                self.lane = Some(lane);
             }
         }
         let Some(lane) = self.lane else {
             return self.ordinary.seek_value(prefix, target);
         };
-        self.at = if self.access == FrameAccess::Continuation
-            && lane.previous[2].0.checked_add(1) == Some(key[2].0)
-        {
-            // The previous fence has this posting and no term can
-            // intervene before its immediate integer successor.
-            0
-        } else {
-            lane.locate(&self.bytes, key)
-        };
+        self.at = lane.locate(&self.bytes, key);
         self.work.seeks += 1;
         let row = lane.row(&self.bytes, self.at);
         Ok((row[..2] == *prefix).then_some(row[2]))

@@ -114,6 +114,11 @@ impl Probe for Cursor<'_, 3> {
 }
 
 impl Cursor<'_, 3> {
+    pub(super) fn at_fence(&self) -> Option<usize> {
+        let (block, rows) = self.hint.rows.as_ref()?;
+        (self.hint.offset + 1 == rows.len()).then_some(*block)
+    }
+
     fn walk_tail(
         &mut self,
         prefix: &[TermId; 2],
