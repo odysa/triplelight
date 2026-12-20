@@ -42,7 +42,7 @@ use pattern::Slot;
 pub mod results;
 
 use crate::model::{Perm, TermId};
-use crate::storage::{DatasetView, Snapshot};
+use crate::storage::{DatasetView, Dictionary, Snapshot, StorageError};
 use crate::opt::stats::Stats;
 use triplelight_rdf::{BlankNode, Term, Variable};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, Function, GraphPattern, OrderExpression};
@@ -81,16 +81,82 @@ impl IdSolutions {
     pub fn width(&self) -> usize { self.vars.len() }
     pub fn len(&self) -> usize { self.rows }
     pub fn is_empty(&self) -> bool { self.len() == 0 }
-    /// Decodes to owned terms (in parallel; decoding dominates large results).
-    pub fn decode<D: crate::storage::Dictionary + Sync + ?Sized>(self, dict: &D) -> QueryResult {
+
+    /// Decode IDs in parallel batches. The resulting rows own every term, so
+    /// they remain valid after the query snapshot is dropped.
+    pub fn decode<D: Dictionary + Sync + ?Sized>(self, dict: &D) -> QueryResult {
+        self.decode_with_interrupt(dict, None)
+    }
+
+    fn decode_with_interrupt<D: Dictionary + Sync + ?Sized>(self, dict: &D, interrupt: Option<&Interrupt>) -> QueryResult {
         use rayon::prelude::*;
-        let w = self.width();
-        let rows = if w == 0 { vec![Vec::new(); self.rows] } else {
-            self.ids.par_chunks(w).with_min_len(4096).map(|r| r.iter().map(|&id| {
-                if id == UNBOUND { None } else if let Some(t) = self.scratch.get(&id) { Some(t.clone()) } else { Some(dict.resolve(id).unwrap_or_else(|e| storage_failure(e))) }
+        const BATCH_ROWS: usize = 4096;
+        if let Some(stop) = interrupt { stop.check(); }
+        let width = self.width();
+        let rows = if width == 0 {
+            vec![Vec::new(); self.rows]
+        } else if self.rows < 32 {
+            // For small answers avoid building batches or scheduling workers.
+            self.ids.chunks_exact(width).map(|row| row.iter().map(|&id| {
+                if id == UNBOUND { None }
+                else if let Some(term) = self.scratch.get(&id) { Some(term.clone()) }
+                else { Some(dict.resolve(id).unwrap_or_else(|e| storage_failure(e))) }
             }).collect()).collect()
+        } else {
+            let mut rows = vec![Vec::new(); self.rows];
+            // Each worker owns disjoint final rows. On any error discard the
+            // entire partial batch before returning through the query boundary.
+            rows.par_chunks_mut(BATCH_ROWS).zip(self.ids.par_chunks(BATCH_ROWS * width))
+                .try_for_each(|(rows, ids)| self.decode_batch(dict, ids, rows, interrupt))
+                .unwrap_or_else(|e| storage_failure(e));
+            rows
         };
+        // The final dictionary read can outlast a deadline too.
+        if let Some(stop) = interrupt { stop.check(); }
         QueryResult::Solutions { vars: self.vars, rows }
+    }
+
+    fn decode_batch<D: Dictionary + Sync + ?Sized>(
+        &self, dict: &D, ids: &[TermId], rows: &mut [Vec<Option<Term>>], interrupt: Option<&Interrupt>,
+    ) -> Result<(), StorageError> {
+        if let Some(stop) = interrupt { stop.check(); }
+        let width = self.width();
+        if width == 1 && self.scratch.is_empty() && !ids.contains(&UNBOUND) {
+            return dict.with_terms(ids, &mut |i, term| rows[i] = vec![Some(term.into_owned())]);
+        }
+
+        // Fill one column at a time. Each row gets exactly one push per column
+        // even when the dictionary calls back in arbitrary storage order.
+        for row in rows.iter_mut() { *row = Vec::with_capacity(width); }
+        let mut runs = Vec::with_capacity(rows.len());
+        let mut keys = Vec::with_capacity(rows.len());
+        for col in 0..width {
+            if let Some(stop) = interrupt { stop.check(); }
+            runs.clear();
+            keys.clear();
+            let mut start = 0;
+            for i in 0..rows.len() {
+                let id = ids[i * width + col];
+                if i + 1 < rows.len() && ids[(i + 1) * width + col] == id { continue; }
+                if id == UNBOUND {
+                    for row in &mut rows[start..=i] { row.push(None); }
+                } else if let Some(term) = self.scratch.get(&id) {
+                    for row in &mut rows[start..=i] { row.push(Some(term.clone())); }
+                } else {
+                    runs.push((id, start..i + 1));
+                }
+                start = i + 1;
+            }
+            // Join fanout often repeats one binding across dozens of rows.
+            // Read each run once, in dictionary order, then scatter to its rows.
+            if runs.is_empty() { continue; }
+            runs.sort_unstable_by_key(|(id, _)| *id);
+            keys.extend(runs.iter().map(|(id, _)| *id));
+            dict.with_terms(&keys, &mut |i, term| {
+                for row in &mut rows[runs[i].1.clone()] { row.push(Some(term.into_owned())); }
+            })?;
+        }
+        Ok(())
     }
 }
 
@@ -328,7 +394,7 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         }
     };
     if opts.raw_ids { return Ok(QueryResult::Ids(sol)) }
-    Ok(sol.decode(snap))
+    Ok(sol.decode_with_interrupt(snap, opts.interrupt))
 }
 
 fn run_ask<S: Snapshot>(ctx: &mut Ctx<'_, S>, pattern: &GraphPattern) -> Result<QueryResult, QueryError> {
