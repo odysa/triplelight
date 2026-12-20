@@ -23,6 +23,18 @@ def variants():
     ]
 
 
+def rankings():
+    """Stress ties, offsets and the high-cardinality fallback on the same groups."""
+    name, q = SUITES["bsbm"][1][1]
+    return [
+        (name, q),
+        variants()[1],
+        ("reversed", q.replace("DESC(", "ASC(").replace("LIMIT 10", "OFFSET 50 LIMIT 20")),
+        ("single", q.replace(" ?product LIMIT 10", " LIMIT 11")),
+        ("product_first", q.split("ORDER BY")[0] + "ORDER BY ?product LIMIT 10"),
+    ]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)

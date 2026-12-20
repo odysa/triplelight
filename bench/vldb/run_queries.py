@@ -115,6 +115,9 @@ def run(url, pid, queries, out, runs, clear=False):
 
 
 def load_queries(suite):
+    if suite == "synthetic:rankings":
+        from paired import rankings
+        return rankings()
     if suite.startswith("synthetic:"):
         from workload import SUITES
         return SUITES[suite.split(":", 1)[1]][1]
