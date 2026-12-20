@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 import rectangle
+from frame_cases import frame_cases
 from posting_cases import posting_cases, tradeoff
 from families import ABSENT, EDGE, SIZES, Graph, families, node
 
@@ -75,7 +76,9 @@ def generate(folder, split, sizes):
         tests = []
     else:
         controls, extra = [], []
-        if split == "tradeoff":
+        if split == "frames":
+            tests = [case for n in sizes for case in frame_cases(g, n)]
+        elif split == "tradeoff":
             tests = [case for n in sizes for case in tradeoff(g, n)]
         elif split in ("postings", "tails"):
             tests = [case for n in sizes for case in posting_cases(g, n, tails=split == "tails")]

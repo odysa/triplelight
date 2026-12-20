@@ -38,6 +38,8 @@ def unpack(root, destination):
 def fixture(folder, spec):
     if spec["split"] == "open-counts":
         open_counts.generate(folder, spec["sizes"], spec["fanout"], spec["families"], spec["directions"])
+    elif spec["split"] == "frames":
+        generate.generate(folder, spec["split"], spec["sizes"])
     elif spec["split"] == "domains":
         domains.generate(folder, spec["sizes"], spec["families"])
     elif spec["split"] == "closed-counts":
