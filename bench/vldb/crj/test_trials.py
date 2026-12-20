@@ -44,13 +44,13 @@ class CheckTrials(unittest.TestCase):
     def test_independent_variants(self):
         for arm in ("retire", "hub", "two"):
             self.assertEqual(controls(arm + "+@13"), dict(crj="paired", factor=arm, strip=13,
-                                                         strip_retire=True, diagonal=None, support=None, closed=None, bridge=None))
+                                                         strip_retire=True, diagonal=None, support=None, closed=None, bridge=None, domain=None))
             self.assertFalse(controls(arm + "@2")["strip_retire"])
         for arm in ("matching@8", "retire@1", "two@02", "hub+@0", "diagonal-all", "paired@2"):
             with self.assertRaises(ValueError):
                 controls(arm)
         self.assertEqual(controls("auto"), dict(crj="auto", factor=None, strip=None,
-                                               strip_retire=False, diagonal=None, support=None, closed=None, bridge=None))
+                                               strip_retire=False, diagonal=None, support=None, closed=None, bridge=None, domain=None))
         self.assertEqual(controls("integrated"), dict(controls("auto"), support="bits", closed="components"))
         self.assertIsNone(controls("meeting")["support"])
         self.assertIsNone(controls("disabled")["closed"])
@@ -60,7 +60,9 @@ class CheckTrials(unittest.TestCase):
         self.assertEqual(controls("closed-vertices")["crj"], "meeting")
         for arm in ("packed", "grouped", "interval", "regular", "compressed"):
             self.assertEqual(controls("closed-" + arm), dict(controls("meeting"), closed=arm))
-        for arm in ("support-unknown", "closed-invalid", "support-", "bridge-off"):
+        self.assertEqual(controls("domain-bits"), dict(controls("meeting_filter"), domain="bits"))
+        self.assertEqual(controls("domain-scalar"), dict(controls("meeting_filter"), domain="scalar"))
+        for arm in ("domain-all", "support-unknown", "closed-invalid", "support-", "bridge-off"):
             with self.assertRaises(ValueError):
                 controls(arm)
         self.assertEqual(controls("diagonal-walk")["crj"], "meeting")
@@ -70,7 +72,7 @@ class CheckTrials(unittest.TestCase):
 
     def test_legacy_controls_only_as_a_complete_inactive_extension(self):
         settings = {"main": controls("main")}
-        legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support", "bridge")}}
+        legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support", "bridge", "domain")}}
         check_settings(settings, legacy)
         with self.assertRaises(ValueError):
             check_settings({"integrated": controls("integrated")}, legacy)

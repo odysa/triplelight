@@ -211,7 +211,7 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
 /// Input rows between two interrupt checks inside a probe join (each row may extend into many).
 const CHECK_ROWS: usize = 64;
 /// Keep a disconnected interval behind connected work when costs are close.
-const DISCONNECTED_COST: u64 = 1_000_000;
+pub(crate) const DISCONNECTED_COST: u64 = 1_000_000;
 
 /// Appends `row` extended by one matching index row, where `value(k)` is that row's value at key position `k`.
 /// A variable bound by the row must equal the index value (repeated variable); otherwise the candidate is dropped.

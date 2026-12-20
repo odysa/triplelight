@@ -1,0 +1,760 @@
+{
+  "small": {
+    "diagnostic": {
+      "skew-16": {
+        "fallback": false,
+        "scalar": 48,
+        "bits": 4,
+        "rows": 0,
+        "events": 4,
+        "reserved": 2320
+      },
+      "guard-16": {
+        "fallback": false,
+        "scalar": 36,
+        "bits": 4,
+        "rows": 0,
+        "events": 4,
+        "reserved": 2320
+      },
+      "both-16": {
+        "fallback": false,
+        "scalar": 28,
+        "bits": 4,
+        "rows": 0,
+        "events": 4,
+        "reserved": 2320
+      },
+      "multi-16": {
+        "fallback": false,
+        "scalar": 1280,
+        "bits": 169,
+        "rows": 20,
+        "events": 38,
+        "reserved": 5872
+      },
+      "inverse-16": {
+        "fallback": false,
+        "scalar": 1280,
+        "bits": 169,
+        "rows": 20,
+        "events": 38,
+        "reserved": 5872
+      },
+      "star-16": {
+        "fallback": false,
+        "scalar": 48,
+        "bits": 42,
+        "rows": 16,
+        "events": 28,
+        "reserved": 2320
+      },
+      "empty-16": {
+        "fallback": false,
+        "scalar": 1280,
+        "bits": 169,
+        "rows": 0,
+        "events": 26,
+        "reserved": 5872
+      },
+      "cycle-16": {
+        "fallback": false,
+        "scalar": 48,
+        "bits": 42,
+        "rows": 9,
+        "events": 58,
+        "reserved": 2320
+      },
+      "boundary-16": {
+        "fallback": false,
+        "scalar": 48,
+        "bits": 48,
+        "rows": 0,
+        "events": 48,
+        "reserved": 2320
+      },
+      "overflow-16": {
+        "fallback": false,
+        "scalar": 48,
+        "bits": 48,
+        "rows": 0,
+        "events": 48,
+        "reserved": 2320
+      },
+      "skew-129": {
+        "fallback": false,
+        "scalar": 387,
+        "bits": 37,
+        "rows": 2,
+        "events": 26,
+        "reserved": 13770
+      },
+      "guard-129": {
+        "fallback": false,
+        "scalar": 291,
+        "bits": 31,
+        "rows": 1,
+        "events": 20,
+        "reserved": 13770
+      },
+      "both-129": {
+        "fallback": false,
+        "scalar": 227,
+        "bits": 28,
+        "rows": 1,
+        "events": 20,
+        "reserved": 13770
+      },
+      "multi-129": {
+        "fallback": false,
+        "scalar": 10320,
+        "bits": 169,
+        "rows": 148,
+        "events": 38,
+        "reserved": 35072
+      },
+      "inverse-129": {
+        "fallback": false,
+        "scalar": 10320,
+        "bits": 169,
+        "rows": 176,
+        "events": 38,
+        "reserved": 35072
+      },
+      "star-129": {
+        "fallback": false,
+        "scalar": 387,
+        "bits": 41,
+        "rows": 129,
+        "events": 28,
+        "reserved": 13770
+      },
+      "empty-129": {
+        "fallback": false,
+        "scalar": 10320,
+        "bits": 169,
+        "rows": 0,
+        "events": 26,
+        "reserved": 35072
+      },
+      "cycle-129": {
+        "fallback": false,
+        "scalar": 387,
+        "bits": 41,
+        "rows": 61,
+        "events": 58,
+        "reserved": 13770
+      },
+      "boundary-129": {
+        "fallback": false,
+        "scalar": 387,
+        "bits": 383,
+        "rows": 0,
+        "events": 384,
+        "reserved": 13770
+      },
+      "overflow-129": {
+        "fallback": true
+      }
+    },
+    "ids": {
+      "diagnostic": {
+        "main": {
+          "ok": 20
+        },
+        "disabled": {
+          "ok": 20
+        },
+        "meeting": {
+          "ok": 20
+        },
+        "meeting_filter": {
+          "ok": 20
+        },
+        "domain-scalar": {
+          "ok": 20
+        },
+        "domain-bits": {
+          "ok": 20
+        }
+      },
+      "timed": {
+        "domain-scalar/domain-bits": {
+          "geomean": 1.11592,
+          "wins": 12,
+          "ties": 0,
+          "losses": {
+            "skew-16": 0.979692,
+            "both-16": 0.978183,
+            "star-16": 0.964231,
+            "boundary-16": 0.910623,
+            "overflow-16": 0.85369,
+            "skew-129": 0.950576,
+            "boundary-129": 0.93877,
+            "overflow-129": 0.941045
+          },
+          "largest_gain": "empty-129"
+        },
+        "main/domain-bits": {
+          "geomean": 2.53046,
+          "wins": 20,
+          "ties": 0,
+          "losses": {},
+          "largest_gain": "empty-129"
+        },
+        "meeting/meeting_filter": {
+          "geomean": 1.033706,
+          "wins": 11,
+          "ties": 0,
+          "losses": {
+            "inverse-16": 0.945362,
+            "star-16": 0.880467,
+            "cycle-16": 0.954205,
+            "boundary-16": 0.974471,
+            "overflow-16": 0.84669,
+            "skew-129": 0.984904,
+            "guard-129": 0.867222,
+            "both-129": 0.899113,
+            "cycle-129": 0.917487
+          },
+          "largest_gain": "empty-129"
+        },
+        "meeting_filter/domain-scalar": {
+          "geomean": 1.247557,
+          "wins": 19,
+          "ties": 0,
+          "losses": {
+            "overflow-129": 0.929946
+          },
+          "largest_gain": "both-129"
+        },
+        "meeting_filter/domain-bits": {
+          "geomean": 1.392175,
+          "wins": 19,
+          "ties": 0,
+          "losses": {
+            "overflow-129": 0.875122
+          },
+          "largest_gain": "empty-129"
+        }
+      }
+    },
+    "http": {
+      "diagnostic": {
+        "main": {
+          "ok": 20
+        },
+        "disabled": {
+          "ok": 20
+        },
+        "meeting": {
+          "ok": 20
+        },
+        "meeting_filter": {
+          "ok": 20
+        },
+        "domain-scalar": {
+          "ok": 20
+        },
+        "domain-bits": {
+          "ok": 20
+        }
+      },
+      "timed": {
+        "domain-scalar/domain-bits": {
+          "geomean": 1.044254,
+          "wins": 13,
+          "ties": 0,
+          "losses": {
+            "skew-16": 0.956168,
+            "both-16": 0.983741,
+            "boundary-16": 0.986001,
+            "both-129": 0.990237,
+            "star-129": 0.893445,
+            "cycle-129": 0.894821,
+            "boundary-129": 0.950091
+          },
+          "largest_gain": "inverse-129"
+        },
+        "main/domain-bits": {
+          "geomean": 1.589912,
+          "wins": 19,
+          "ties": 0,
+          "losses": {
+            "skew-16": 0.98465
+          },
+          "largest_gain": "empty-129"
+        },
+        "meeting/meeting_filter": {
+          "geomean": 1.058611,
+          "wins": 15,
+          "ties": 0,
+          "losses": {
+            "skew-16": 0.975253,
+            "both-16": 0.926081,
+            "multi-16": 0.662284,
+            "star-16": 0.970669,
+            "boundary-16": 0.997929
+          },
+          "largest_gain": "multi-129"
+        },
+        "meeting_filter/domain-scalar": {
+          "geomean": 1.091123,
+          "wins": 18,
+          "ties": 0,
+          "losses": {
+            "multi-129": 0.828825,
+            "overflow-129": 0.912584
+          },
+          "largest_gain": "multi-16"
+        },
+        "meeting_filter/domain-bits": {
+          "geomean": 1.139409,
+          "wins": 16,
+          "ties": 0,
+          "losses": {
+            "multi-129": 0.94127,
+            "star-129": 0.991855,
+            "cycle-129": 0.978504,
+            "overflow-129": 0.930691
+          },
+          "largest_gain": "empty-129"
+        }
+      }
+    },
+    "totals": {
+      "scalar": 37170,
+      "bits": 1767,
+      "rows": 583,
+      "events": 934
+    }
+  },
+  "large": {
+    "diagnostic": {
+      "skew-512": {
+        "fallback": false,
+        "scalar": 1536,
+        "bits": 37,
+        "rows": 10,
+        "events": 26,
+        "reserved": 42128
+      },
+      "guard-512": {
+        "fallback": false,
+        "scalar": 1152,
+        "bits": 37,
+        "rows": 7,
+        "events": 26,
+        "reserved": 42128
+      },
+      "both-512": {
+        "fallback": false,
+        "scalar": 896,
+        "bits": 37,
+        "rows": 5,
+        "events": 26,
+        "reserved": 42128
+      },
+      "multi-512": {
+        "fallback": false,
+        "scalar": 40960,
+        "bits": 169,
+        "rows": 593,
+        "events": 38,
+        "reserved": 94352
+      },
+      "inverse-512": {
+        "fallback": false,
+        "scalar": 40960,
+        "bits": 169,
+        "rows": 710,
+        "events": 38,
+        "reserved": 94352
+      },
+      "star-512": {
+        "fallback": false,
+        "scalar": 1536,
+        "bits": 42,
+        "rows": 512,
+        "events": 28,
+        "reserved": 42128
+      },
+      "empty-512": {
+        "fallback": false,
+        "scalar": 40960,
+        "bits": 169,
+        "rows": 0,
+        "events": 26,
+        "reserved": 94352
+      },
+      "cycle-512": {
+        "fallback": false,
+        "scalar": 1536,
+        "bits": 42,
+        "rows": 237,
+        "events": 58,
+        "reserved": 42128
+      },
+      "boundary-512": {
+        "fallback": false,
+        "scalar": 1536,
+        "bits": 384,
+        "rows": 0,
+        "events": 384,
+        "reserved": 42128
+      },
+      "overflow-512": {
+        "fallback": true
+      },
+      "skew-2048": {
+        "fallback": false,
+        "scalar": 6144,
+        "bits": 37,
+        "rows": 36,
+        "events": 26,
+        "reserved": 123024
+      },
+      "guard-2048": {
+        "fallback": false,
+        "scalar": 4608,
+        "bits": 37,
+        "rows": 26,
+        "events": 26,
+        "reserved": 123024
+      },
+      "both-2048": {
+        "fallback": false,
+        "scalar": 3584,
+        "bits": 37,
+        "rows": 18,
+        "events": 26,
+        "reserved": 123024
+      },
+      "multi-2048": {
+        "fallback": false,
+        "scalar": 163840,
+        "bits": 169,
+        "rows": 2365,
+        "events": 38,
+        "reserved": 323728
+      },
+      "inverse-2048": {
+        "fallback": false,
+        "scalar": 163840,
+        "bits": 169,
+        "rows": 2832,
+        "events": 38,
+        "reserved": 323728
+      },
+      "star-2048": {
+        "fallback": false,
+        "scalar": 6144,
+        "bits": 42,
+        "rows": 2048,
+        "events": 28,
+        "reserved": 123024
+      },
+      "empty-2048": {
+        "fallback": false,
+        "scalar": 163840,
+        "bits": 169,
+        "rows": 0,
+        "events": 26,
+        "reserved": 323728
+      },
+      "cycle-2048": {
+        "fallback": false,
+        "scalar": 6144,
+        "bits": 42,
+        "rows": 945,
+        "events": 58,
+        "reserved": 123024
+      },
+      "boundary-2048": {
+        "fallback": false,
+        "scalar": 6144,
+        "bits": 384,
+        "rows": 0,
+        "events": 384,
+        "reserved": 123024
+      },
+      "overflow-2048": {
+        "fallback": true
+      }
+    },
+    "ids": {
+      "diagnostic": {
+        "main": {
+          "ok": 20
+        },
+        "disabled": {
+          "ok": 20
+        },
+        "meeting": {
+          "ok": 20
+        },
+        "meeting_filter": {
+          "ok": 20
+        },
+        "domain-scalar": {
+          "ok": 20
+        },
+        "domain-bits": {
+          "ok": 20
+        }
+      },
+      "timed": {
+        "domain-scalar/domain-bits": {
+          "geomean": 1.354733,
+          "wins": 18,
+          "ties": 0,
+          "losses": {
+            "overflow-512": 0.991379,
+            "overflow-2048": 0.992561
+          },
+          "largest_gain": "empty-2048"
+        },
+        "main/domain-bits": {
+          "geomean": 5.480376,
+          "wins": 20,
+          "ties": 0,
+          "losses": {},
+          "largest_gain": "empty-2048"
+        },
+        "meeting/meeting_filter": {
+          "geomean": 1.222471,
+          "wins": 20,
+          "ties": 0,
+          "losses": {},
+          "largest_gain": "empty-2048"
+        },
+        "meeting_filter/domain-scalar": {
+          "geomean": 1.103669,
+          "wins": 16,
+          "ties": 0,
+          "losses": {
+            "cycle-512": 0.864069,
+            "boundary-512": 0.937856,
+            "overflow-512": 0.797245,
+            "overflow-2048": 0.804275
+          },
+          "largest_gain": "skew-2048"
+        },
+        "meeting_filter/domain-bits": {
+          "geomean": 1.495176,
+          "wins": 18,
+          "ties": 0,
+          "losses": {
+            "overflow-512": 0.790372,
+            "overflow-2048": 0.798292
+          },
+          "largest_gain": "empty-2048"
+        }
+      }
+    },
+    "http": {
+      "diagnostic": {
+        "main": {
+          "ok": 20
+        },
+        "disabled": {
+          "ok": 20
+        },
+        "meeting": {
+          "ok": 20
+        },
+        "meeting_filter": {
+          "ok": 20
+        },
+        "domain-scalar": {
+          "ok": 20
+        },
+        "domain-bits": {
+          "ok": 20
+        }
+      },
+      "timed": {
+        "domain-scalar/domain-bits": {
+          "geomean": 1.211673,
+          "wins": 19,
+          "ties": 0,
+          "losses": {
+            "overflow-512": 0.953591
+          },
+          "largest_gain": "empty-2048"
+        },
+        "main/domain-bits": {
+          "geomean": 3.264267,
+          "wins": 19,
+          "ties": 0,
+          "losses": {
+            "guard-512": 0.825866
+          },
+          "largest_gain": "empty-2048"
+        },
+        "meeting/meeting_filter": {
+          "geomean": 1.160069,
+          "wins": 19,
+          "ties": 0,
+          "losses": {
+            "star-512": 0.994546
+          },
+          "largest_gain": "empty-2048"
+        },
+        "meeting_filter/domain-scalar": {
+          "geomean": 1.06088,
+          "wins": 14,
+          "ties": 0,
+          "losses": {
+            "star-512": 0.997448,
+            "cycle-512": 0.976296,
+            "boundary-512": 0.968634,
+            "overflow-512": 0.91912,
+            "cycle-2048": 0.970448,
+            "overflow-2048": 0.843723
+          },
+          "largest_gain": "empty-2048"
+        },
+        "meeting_filter/domain-bits": {
+          "geomean": 1.28544,
+          "wins": 17,
+          "ties": 0,
+          "losses": {
+            "cycle-512": 0.979994,
+            "overflow-512": 0.876465,
+            "overflow-2048": 0.867568
+          },
+          "largest_gain": "empty-2048"
+        }
+      }
+    },
+    "totals": {
+      "scalar": 655360,
+      "bits": 2172,
+      "rows": 10344,
+      "events": 1300
+    }
+  },
+  "pressure": {
+    "diagnostic": {
+      "multi-8192": {
+        "fallback": false,
+        "scalar": 655360,
+        "bits": 169,
+        "rows": 9454,
+        "events": 38,
+        "reserved": 1255568
+      },
+      "inverse-8192": {
+        "fallback": false,
+        "scalar": 655360,
+        "bits": 169,
+        "rows": 11339,
+        "events": 38,
+        "reserved": 1255568
+      },
+      "empty-8192": {
+        "fallback": false,
+        "scalar": 655360,
+        "bits": 169,
+        "rows": 0,
+        "events": 26,
+        "reserved": 1255568
+      },
+      "skew-8192": {
+        "fallback": false,
+        "scalar": 24576,
+        "bits": 37,
+        "rows": 140,
+        "events": 26,
+        "reserved": 438416
+      },
+      "both-8192": {
+        "fallback": false,
+        "scalar": 14336,
+        "bits": 37,
+        "rows": 70,
+        "events": 26,
+        "reserved": 438416
+      }
+    },
+    "ids": {
+      "diagnostic": {
+        "main": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "disabled": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "meeting": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "meeting_filter": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "domain-scalar": {
+          "ok": 5
+        },
+        "domain-bits": {
+          "ok": 5
+        }
+      },
+      "timed": {
+        "domain-scalar/domain-bits": {
+          "geomean": 1.550149,
+          "wins": 4,
+          "ties": 0,
+          "losses": {
+            "both-8192": 0.947575
+          },
+          "largest_gain": "empty-8192"
+        }
+      }
+    },
+    "http": {
+      "diagnostic": {
+        "main": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "disabled": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "meeting": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "meeting_filter": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "domain-scalar": {
+          "ok": 5
+        },
+        "domain-bits": {
+          "ok": 5
+        }
+      },
+      "timed": {
+        "domain-scalar/domain-bits": {
+          "geomean": 1.46226,
+          "wins": 5,
+          "ties": 0,
+          "losses": {},
+          "largest_gain": "empty-8192"
+        }
+      }
+    },
+    "totals": {
+      "scalar": 2004992,
+      "bits": 581,
+      "rows": 21003,
+      "events": 154
+    }
+  }
+}
