@@ -424,17 +424,18 @@ impl DiskSnapshot {
     ///    N terms are distinct and map injectively into the ID index; with equal counts the two are one bijection,
     ///    and no reverse lookup is needed.
     /// 2. Indexes (in parallel): every block re-read and validated (strictly sorted, so no duplicate rows), and all
-    ///    six indexes have the same row count.
+    ///    retained indexes have the same row count.
     /// 3. Permutations (in parallel): every row of every order is in SPO. With phase 2 (no duplicates, equal counts)
-    ///    this makes all six orders the same triple set.
+    ///    this makes all retained orders the same triple set.
     /// 4. References: every ID in SPO resolves in the dictionary. Because of phases 2 and 3 this covers every ID in
     ///    every order. Do not reorder these phases.
     pub fn verify(&self) -> io::Result<()> {
         self.verify_inner(None)
     }
     /// Exhaustively verify using a temporary file in an existing directory outside
-    /// the snapshot. This trades up to 12 bytes per triple (24 for wide IDs) of
-    /// scratch for sequential reads when the SPO order exceeds its cache share.
+    /// the snapshot. This always selects external comparisons, trading up to
+    /// 12 bytes per default graph triple (24 for wide IDs) of scratch for
+    /// fewer random probes when the SPO order exceeds its cache share.
     /// Named graph and dictionary checks are the same as in [Self::verify].
     pub fn verify_with_scratch(&self, scratch: impl AsRef<Path>) -> io::Result<()> {
         let file = partitioned::private_file(scratch.as_ref(), &self.dir)?;
@@ -1311,6 +1312,38 @@ mod tests {
         }
         fs::remove_dir_all(&parent).unwrap();
     }
+    #[test]
+    fn scratch_size_depends_only_on_default_triples_across_many_named_graphs() {
+        use crate::model::{Change, DatasetChange, GraphTarget};
+        use crate::store::Overlay;
+        let parent = std::env::temp_dir().join(format!("rdf-verify-graphs-{}", std::process::id()));
+        fs::create_dir(&parent).unwrap();
+        let iri = |s: &str| NamedNode::new(format!("urn:{s}")).unwrap();
+        let triple = Triple::new(iri("s"), iri("p"), iri("o"));
+        let changes: Vec<_> = (0..1025).map(|i| {
+            let graph = iri(&format!("g{i}"));
+            if i % 8 == 0 {
+                DatasetChange::Create { graph, silent: false }
+            } else {
+                DatasetChange::Quad(GraphTarget::Named(graph), Change::Insert, triple.clone())
+            }
+        }).collect();
+        for (n, rows) in [vec![], vec![triple]].into_iter().enumerate() {
+            let base = std::sync::Arc::new(MemorySnapshot::from_triples(rows));
+            let source = Overlay::from_base(base).with_dataset_changes(&changes).unwrap().0;
+            for orders in [REQUIRED_ORDERS, ALL_ORDERS] {
+                let dir = parent.join(format!("{n}-{orders}"));
+                crate::external_build::from_dataset_keeping(&dir, &source, orders).unwrap();
+                let disk = DiskSnapshot::open(&dir).unwrap();
+                assert_eq!(disk.graph_names().len(), changes.len());
+                let file = partitioned::private_file(&parent, &dir).unwrap();
+                disk.verify_inner(Some(&file)).unwrap();
+                assert_eq!(file.metadata().unwrap().len(), n as u64 * 12);
+            }
+        }
+        fs::remove_dir_all(parent).unwrap();
+    }
+
     /// A dataset base (`RDFSNAP5`): every named graph view answers like the overlay it was written from (by term)
     /// and like a row model of its quad rows (by ID) for every order, prefix and seek; the catalog keeps empty graphs.
     #[test]
