@@ -118,6 +118,13 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_dispatch.py
           cargo test --locked --manifest-path bench/vldb/crj/classification/Cargo.toml
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
+      - name: Verify open sequences and independent HDT receipts
+        run: |
+          for policy in witness overlap count pivot lazy compact; do
+            TL_CRJ=meeting TL_CRJ_OPEN="$policy" cargo test --locked --features server,async --test query paths::open::
+          done
+          python3 -B -m unittest discover -s bench/vldb/crj/reference/open
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_open_ablation.py
       - name: Verify paired layout receipts and projected graph storage
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py

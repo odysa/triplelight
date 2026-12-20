@@ -1,0 +1,6 @@
+{"status": "ok", "ids_ns": 2541125, "id_rows": 1, "wall_ns": 3751083, "start": 1, "id": "first-143", "n": "0"}
+{"status": "ok", "ids_ns": 925053417, "id_rows": 1, "wall_ns": 927144625, "start": 1, "id": "backwards-143", "n": "39251"}
+{"status": "unsupported_bnode", "ids_ns": 166059791, "id_rows": 39251, "wall_ns": 437129250, "start": 1, "id": "paths/143"}
+{"status": "ok", "ids_ns": 9829208, "id_rows": 1, "wall_ns": 10264250, "start": 1, "id": "first-155", "n": "12556"}
+{"status": "ok", "ids_ns": 771496500, "id_rows": 1, "wall_ns": 771929542, "start": 1, "id": "backwards-155", "n": "654777"}
+{"status": "oversized_rows", "ids_ns": 297786792, "id_rows": 654777, "wall_ns": 298014417, "start": 1, "id": "paths/155"}
