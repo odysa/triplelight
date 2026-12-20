@@ -168,7 +168,9 @@ If the decoded SPO index exceeds its cache share, repeated probes can be
 expensive. Try `triplelight verify <base> --scratch=<temporary-directory>`
 or `DiskSnapshot::verify_with_scratch`. This always selects the external
 algorithm. Plain `verify` needs no scratch and can finish faster, especially
-when the cache holds SPO. See the [measured tradeoffs](perf-vldb-wave41.md).
+when the cache holds SPO. [Wave 41](perf-vldb-wave41.md) compares the two
+modes. [Wave 46](perf-vldb-wave46.md) measures how sorting one predicate at
+a time changes verification time and scratch space.
 
 Use an existing writable directory you control outside the immutable
 base. For the worst case allow 12 bytes per **default graph** triple, or
