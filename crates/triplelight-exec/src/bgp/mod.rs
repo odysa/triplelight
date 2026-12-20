@@ -1241,7 +1241,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let lead_is_probe = !lists.contains(&0);
         let lists = if lead_is_probe { std::iter::once(0).chain(lists).collect() } else { lists };
         Some(StarPlan::General(StarJoin {
-            list_prefixes: lists.iter().map(|&i| (prefixes[i].0, prefixes[i].1)).collect(),
+            list_prefixes: lists.iter().map(|&i| (prefixes[i].0, [prefixes[i].1[0], prefixes[i].1[1]])).collect(),
             lists: lists.into_iter().map(|i| plans[i]).collect(),
             probes: probes.into_iter().map(|i| prefixes[i]).collect(),
             lead_is_probe,
@@ -1306,6 +1306,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             return (candidates, counts, plan.lead_is_probe);
         }
         let mut candidates = Vec::new();
+        if !plan.lead_is_probe && plan.lists.len() > 1 {
+            let mut emit = |x| {
+                if candidates.len() == candidates.capacity() { self.check_budget(candidates.len() + 1) }
+                candidates.push(x);
+            };
+            if self.snap.intersect_tails(&plan.list_prefixes, &|| self.check(), Some(&mut emit))
+                .unwrap_or_else(|e| storage_failure(e)).is_some()
+            {
+                self.check_budget(candidates.len());
+                return (candidates, None, false);
+            }
+        }
         let mut seekers = self.make_probes(&plan.lists);
         self.leap_with_probes(&plan.lists, center, &vec![UNBOUND; self.w], &mut seekers, allow_scan, |x, _| candidates.push(x));
         (candidates, None, false)
@@ -1440,7 +1452,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// The first list is read by a scan, so it costs no searches, and each value is sought in the other lists through
     /// a cursor (its targets ascend). From `PAR_LIST` values on, a window is split across rayon workers, each with its
     /// own cursors; below that one thread does it, since the fork would cost more than a sub-millisecond count.
-    fn intersect_count(&self, lists: &[(Perm, [TermId; 3])]) -> u64 {
+    fn intersect_count(&self, lists: &[UnaryKey]) -> u64 {
+        if let Some(n) = self.snap.intersect_tails(lists, &|| self.check(), None)
+            .unwrap_or_else(|e| storage_failure(e)) { return n }
         let ((perm, first), rest) = (lists[0], &lists[1..]);
         let count = |values: &[TermId]| -> u64 {
             let mut seekers: Vec<_> = rest.iter().map(|&(perm, _)| self.snap.probe(perm)).collect();
@@ -1699,7 +1713,7 @@ enum StarPlan {
 
 struct StarJoin {
     lists: Vec<(Perm, [Slot; 3])>,
-    list_prefixes: Vec<(Perm, [TermId; 3])>,
+    list_prefixes: Vec<UnaryKey>,
     probes: Vec<(Perm, [TermId; 3], usize)>,
     lead_is_probe: bool,
 }
