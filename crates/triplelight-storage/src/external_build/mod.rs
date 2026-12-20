@@ -416,8 +416,14 @@ impl Builder {
             _ => None,
         }.filter(|_| !super::disk_index::index_format_of_this_thread());
         let pos = Perm::Pos as usize;
-        let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0 && (slot != pos || projection.is_none());
-        let jobs: Vec<_> = FILES[1..].iter().copied().zip(Perm::ALL).enumerate().filter(kept).map(|(_, j)| j).collect();
+        let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0;
+        // POS scatter replaces only a triple sort. Named graph GPOS still
+        // needs its own quad job, even when the default graph is empty.
+        let jobs: Vec<_> = FILES[1..].iter().copied().zip(Perm::ALL).enumerate()
+            .filter(kept)
+            .filter(|(slot, _)| *slot != pos || projection.is_none())
+            .map(|(_, j)| j)
+            .collect();
         // The number of retained permutations bounds useful parallelism.
         // Split the global budget only among workers that can actually run.
         let workers = workers.clamp(1, jobs.len());
