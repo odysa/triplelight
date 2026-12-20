@@ -324,6 +324,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     out = bgp.eval_greedy(&remaining, &[], out, &mut post, None);
                 }
                 (out, if self.force_wide_tables { "wide-forced" } else { "wide-auto" })
+            } else if unbound_start && filters.is_empty() && selection.is_none()
+                && self.data.get().is_none() && bgp.disconnected_empty(&pats)
+            {
+                (Vec::new(), "disjoint-star")
             } else if self.wcoj
                 && unbound_start
                 && pats.len() >= 3
