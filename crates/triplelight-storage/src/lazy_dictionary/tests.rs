@@ -98,10 +98,11 @@
     }
 
     #[test]
-    fn staging_detects_changed_kinds_and_shifted_boundaries_at_equal_file_size() {
+    fn staging_detects_changed_ids_and_shifted_boundaries_at_equal_file_size() {
         let literal = 3 << 60;
         let iri = (1 << 60) | 1;
         for (name, entries, error) in [
+            ("ordinal", [(iri + 1, "<urn:a>"), (literal, r#""abcde""#)], "record outside its staged kind range"),
             ("kind", [(literal, r#""abcde""#), (literal + 1, r#""abcdf""#)], "record outside its staged kind range"),
             ("long", [(iri, "<urn:aa>"), (literal, r#""abcd""#)], "record outside its staged kind range"),
             ("short", [(iri, "<urn:>"), (literal, r#""abcdef""#)], "staged dictionary range length mismatch"),
