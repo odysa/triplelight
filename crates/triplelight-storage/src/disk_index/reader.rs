@@ -84,7 +84,7 @@ where
                 && self.pos_kind == Some(super::shared::Projection::Sliced)
                 && block_codec::slice::encoded(bytes)
             {
-                block_codec::slice::project(codec, bytes, n, self.last_keys[idx], out, |offset, buf| {
+                block_codec::slice::project(codec, bytes, n, self.last_keys[idx], out, self.slice_gap, |offset, buf| {
                     if offset < super::HEADER || offset.checked_add(buf.len() as u64).is_none() {
                         return Err(invalid("bad OSP slice offset"));
                     }

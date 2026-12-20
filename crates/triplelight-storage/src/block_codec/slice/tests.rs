@@ -46,6 +46,7 @@ fn borrowed_bits_cross_boundaries_preserve_resets_and_check_selection() {
                         expected.len(),
                         *expected.last().unwrap(),
                         &mut out,
+                        0,
                         |offset, bytes| {
                             let start = offset as usize;
                             let piece = source
@@ -66,6 +67,39 @@ fn borrowed_bits_cross_boundaries_preserve_resets_and_check_selection() {
                     let offset = u64::from_le_bytes(data[..8].try_into().unwrap()) as usize;
                     stale[offset] ^= 1;
                     assert!(read(&data, &stale).is_err());
+                    let gap = combined(&data, &data[HEADER..], u16::MAX).unwrap();
+                    let extra = (gap.end - gap.start) as usize - charge;
+                    assert!(extra > 0);
+                    for limit in [extra - 1, extra, extra + 1] {
+                        let mut calls = Vec::new();
+                        let mut decoded = Vec::new();
+                        let mut run = |source: &[u8]| {
+                            calls.clear();
+                            project(
+                                codec,
+                                &data,
+                                expected.len(),
+                                *expected.last().unwrap(),
+                                &mut decoded,
+                                limit as u16,
+                                |offset, dst| {
+                                    calls.push(dst.len());
+                                    let offset = offset as usize;
+                                    dst.copy_from_slice(&source[offset..offset + dst.len()]);
+                                    Ok(())
+                                },
+                            )?;
+                            assert_eq!(decoded, expected);
+                            assert_eq!(calls.len(), if limit >= extra { 1 } else { 2 });
+                            assert_eq!(
+                                calls.iter().sum::<usize>(),
+                                charge + if limit >= extra { extra } else { 0 }
+                            );
+                            Ok::<_, io::Error>(())
+                        };
+                        run(&file).unwrap();
+                        assert!(run(&stale).is_err());
+                    }
                     for end in 0..data.len() {
                         assert!(read(&data[..end], &file).is_err());
                     }
@@ -118,6 +152,7 @@ fn rotated_and_constant_subject_lanes_round_trip() {
             rows.len(),
             *rows.last().unwrap(),
             &mut out,
+            0,
             |offset, buf| {
                 let start = (offset - 24) as usize;
                 buf.copy_from_slice(&bytes[start..start + buf.len()]);

@@ -163,6 +163,7 @@ fn projected_pos_prices() {
                             n,
                             rows[n - 1],
                             &mut decoded,
+                            0,
                             |offset, buf| {
                                 bytes += buf.len();
                                 file.read_exact_at(buf, offset)

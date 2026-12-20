@@ -455,3 +455,34 @@ codec and sampled POS frame. Two sliced source reads can cost more in
 system calls and page faults than a single combined read of two adjacent
 full frames. Masks, alignment and filtering add CPU work. The byte model
 does not price these effects.
+
+## Coalescing sliced reads
+
+A sliced POS frame may refer to two nonempty subject byte ranges. Their
+gap includes the end of the first donor and the beginning of the next.
+Set `TL_POS_COALESCE_BYTES` at query time to read across gaps up to this
+many bytes in a single positional read. The default zero disables the
+experiment. This setting is an unsigned 16-bit integer, used only on
+`RDFPOS07` and `RDFPOS08` indexes. It never changes stored bytes. The
+reader accepts a combined interval only when it fits the maximum length
+of two ordinary frames. A zero-width lane needs no source read.
+
+For a pair of original ranges separated by a gap of `g` bytes, the new
+read saves one syscall and requests exactly `g` additional bytes. The
+two original CRCs are still checked separately. The intervening bytes
+are discarded. The pricing proof above holds for disabled coalescing.
+With limit `k`, a request can cost at most `k` further bytes than the
+original prediction. The writer does not anticipate this query setting.
+
+```sh
+cargo build --release --locked --example pos_projection_probe
+python3 bench/vldb/pos_coalescing.py target/release/examples/pos_projection_probe \
+  "$WORK/slice" --label example > example.csv
+```
+
+The harness rotates the limit order and then reverses it within every
+block. It reopens the same immutable index four times per process, each
+time scanning with a fresh decoded cache and then immediately repeating.
+It checks the full ordered digest, scans the actual slice descriptors
+independently and verifies both the saved reads and additional bytes
+against the counters. It leaves the OS page cache unchanged.

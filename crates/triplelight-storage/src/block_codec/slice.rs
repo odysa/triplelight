@@ -251,12 +251,33 @@ fn decode_piece(
     decode_lane(codec, &mut body, flag, base, rows, 0)
 }
 
+// Reading a small intervening gap may cost less than a second
+// positional read. Only the two individual ranges are consumed.
+fn combined(first: &[u8], second: &[u8], limit: u16) -> Option<Range<u64>> {
+    let range = |piece: &[u8]| {
+        let skip = usize::from(piece[22]);
+        let count = usize::from(piece[20]) + 1;
+        let bits = width(piece[21])?;
+        let size = ((skip * bits) % 8 + count * bits).div_ceil(8);
+        let offset = u64::from_le_bytes(piece[..8].try_into().unwrap());
+        let end = offset.checked_add(size as u64)?;
+        (size > 0).then_some(offset..end)
+    };
+    let left = range(first)?;
+    let right = range(second)?;
+    let gap = right.start.checked_sub(left.end)?;
+    let max_bytes = (2 * (HEADER + 24 * ROWS)) as u64;
+    (gap <= u64::from(limit) && right.end - left.start <= max_bytes)
+        .then_some(left.start..right.end)
+}
+
 pub(crate) fn project<const N: usize>(
     codec: Format,
     data: &[u8],
     n: usize,
     last: [TermId; N],
     out: &mut Vec<[TermId; N]>,
+    max_gap: u16,
     mut read: impl FnMut(u64, &mut [u8]) -> io::Result<()>,
 ) -> io::Result<()> {
     if N != 3
@@ -283,12 +304,34 @@ pub(crate) fn project<const N: usize>(
     if total < n {
         return Err(invalid("short subject selection"));
     }
+    let joined = if max_gap != 0
+        && let Some(range) = second.and_then(|next| combined(data, next, max_gap))
+    {
+        let mut bytes = vec![0; (range.end - range.start) as usize];
+        read(range.start, &mut bytes)?;
+        Some((range.start, bytes))
+    } else {
+        None
+    };
+    let mut fetch = |offset: u64, output: &mut [u8]| {
+        if let Some((start, bytes)) = &joined {
+            let source = offset
+                .checked_sub(*start)
+                .and_then(|at| bytes.get(at as usize..))
+                .and_then(|part| part.get(..output.len()))
+                .ok_or_else(|| invalid("slice outside combined read"))?;
+            output.copy_from_slice(source);
+            Ok(())
+        } else {
+            read(offset, output)
+        }
+    };
     decode_piece(
         codec,
         &data[..PIECE],
         &mut body,
         &mut subjects[..count],
-        &mut read,
+        &mut fetch,
     )?;
     if let Some(next) = second {
         decode_piece(
@@ -296,7 +339,7 @@ pub(crate) fn project<const N: usize>(
             next,
             &mut body,
             &mut subjects[count..total],
-            &mut read,
+            &mut fetch,
         )?;
     }
     let mask = if total > n {

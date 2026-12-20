@@ -618,6 +618,7 @@ pub struct DiskIndex<const N: usize = 3> {
     file: File,
     osp: Option<File>,
     pos_kind: Option<shared::Projection>,
+    slice_gap: u16,
     rows: u64,
     identity: [u8; 32],
     /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
@@ -726,6 +727,15 @@ where
         // A partial reference has the same range of sizes as an inline
         // frame, so its format binds the sibling at open time.
         let pos_kind = pos.map(|(_, kind)| kind);
+        let slice_gap = if pos_kind == Some(shared::Projection::Sliced)
+            && let Some(value) = std::env::var_os("TL_POS_COALESCE_BYTES")
+        {
+            value.to_string_lossy().parse::<u16>().map_err(|_| {
+                io::Error::new(ErrorKind::InvalidInput, "TL_POS_COALESCE_BYTES must be an unsigned 16-bit integer")
+            })?
+        } else {
+            0
+        };
         let partial_pos = matches!(pos_kind, Some(shared::Projection::Partial | shared::Projection::Sliced));
         let mut osp = partial_pos.then(|| File::open(path.as_ref().with_file_name("osp"))).transpose()?;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
@@ -800,6 +810,7 @@ where
             file,
             osp,
             pos_kind,
+            slice_gap,
             rows,
             trace_slot,
             identity: footer,

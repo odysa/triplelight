@@ -439,3 +439,39 @@ prefix stores 10 extra bytes while saving 43 requested bytes. The sparse
 grid, interleaved, offset and wide inputs showed no additional savings
 at this rate. The byte results motivate testing syscall cost and workload
 skew before recommending any physical layout.
+
+## Coalescing adjacent source reads
+
+The [read-limit replay](slice-coalescing.csv.gz) holds the physical files
+fixed and varies only the maximum tolerated gap between two borrowed
+subject byte ranges. Run [the threshold harness](../../bench/vldb/pos_coalescing.py)
+once per input and variant in the table with its default settings.
+Each label concatenates the input and variant with a hyphen. Each limit
+appears twice per rotation, for six rotations, with four index opens per
+process and two passes per open. This yields 4,032 scans in total.
+Every digest matched the earlier scan for the same store. First-pass
+requests matched the predicted calls and bytes. All second passes
+requested zero payload bytes.
+
+The table shows first-pass values with coalescing disabled and with
+a 128-byte limit. Times are medians of the six rotation medians, each
+summarizing eight timed scans. The two BSBM adaptive variants use rates
+1,000 and 500 respectively. V5 variants use 1,000.
+
+| Store and variant | OSP reads | POS + OSP bytes | Median scan µs |
+| --- | ---: | ---: | ---: |
+| BSBM slice | 501 → 252 | 68,381 → 79,238 | 744 → 663 |
+| BSBM slice500 | 483 → 252 | 70,797 → 80,672 | 758 → 677 |
+| BSBM sliceV5 | 498 → 254 | 126,726 → 136,418 | 752 → 670 |
+| Interleaved sliceV5 | 384 → 224 | 97,563 → 107,003 | 758 → 708 |
+| LUBM sliceV5 | 376 → 285 | 152,660 → 155,373 | 775 → 780 |
+| Offset slice | 256 → 256 | 117,635 → 117,635 | 817 → 817 |
+| Wide slice6000 | 255 → 255 | 118,910 → 118,910 | 807 → 817 |
+
+On all three BSBM stores the 128-byte threshold reduced the median of
+each of six rotations. The aggregate LUBM V5 median rose slightly. The
+two controls in the final rows had no eligible pairs. Noise remains
+visible even without a change to the physical requests. The traces
+measure repeated scans with an uncontrolled OS cache. A setting that
+helps here can hurt random reads or force additional page faults.
+Coalescing remains off by default.
