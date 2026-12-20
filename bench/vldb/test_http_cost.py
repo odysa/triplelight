@@ -120,6 +120,18 @@ class HttpCost(unittest.TestCase):
         self.assertEqual(self.starts(), "ABBA")
         self.assertFalse(self.output.exists())
 
+    def test_peak_excludes_pre_exec_memory_on_linux(self):
+        usage = SimpleNamespace(ru_utime=1, ru_stime=1, ru_maxrss=123456)
+        with patch.object(sys, "platform", "linux"):
+            with patch.object(Path, "read_text", return_value="VmPeak: 99999 kB\nVmHWM:    4096 kB\n"):
+                sample = http_cost.server_usage(usage, 2, http_cost.linux_peak(111))
+            self.assertEqual(sample["peak_source"], "VmHWM")
+            self.assertEqual(sample["server_peak_kib"], 4096)
+            self.assertEqual(sample["wait4_peak_kib"], 123456)
+            with patch.object(Path, "read_text", return_value=""):
+                with self.assertRaises(RuntimeError):
+                    http_cost.linux_peak(111)
+
     def test_units(self):
         usage = SimpleNamespace(ru_utime=1.5, ru_stime=0.5, ru_maxrss=4096)
         for system, peak in [("linux", 4096), ("darwin", 4)]:
