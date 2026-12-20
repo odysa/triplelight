@@ -2,6 +2,8 @@
 //! Buffer only 1,024 nonempty candidate words. Existing frame fences
 //! locate every target block that could contain any bit in those words.
 //! No extra per-frame directory or retained posting is required.
+mod directory;
+
 use super::{
     Charge, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting, Tail,
     TermId, tracing,
@@ -297,10 +299,15 @@ impl Prefix<'_> {
     /// fence >= [prefix,x]. This map is monotone. Thus the images of a
     /// word's lowest and highest set bits enclose every possible hit,
     /// even when one 64-ID word straddles two physical frames.
-    fn windows(&self, candidates: &[(u64, u64)], mode: Mode, out: &mut Vec<Range<usize>>) {
+    fn windows(
+        &self,
+        cursor: &mut directory::Cursor,
+        candidates: &[(u64, u64)],
+        mode: Mode,
+        out: &mut Vec<Range<usize>>,
+    ) {
         let [a, b] = self.key;
-        let fence = self.fences;
-        let mut blocks = 0..fence.len();
+        cursor.start_batch();
         let origin = self.first();
         out.clear();
         for &(word, mask) in candidates {
@@ -310,20 +317,11 @@ impl Prefix<'_> {
                 b,
                 TermId((word << 6) | u64::from(63 - mask.leading_zeros())),
             ];
-            if blocks.start == blocks.end {
+            let Some(blocks) = cursor.window(self.fences, low, high) else {
                 break;
-            }
-            if fence[blocks.start] < low {
-                blocks.start += fence[blocks.clone()].partition_point(|&k| k < low);
-            }
-            if blocks.start == blocks.end {
-                break;
-            }
+            };
             let first = origin + blocks.start;
-            while blocks.start + 1 < blocks.end && fence[blocks.start] < high {
-                blocks.start += 1;
-            }
-            let end = origin + blocks.start + 1;
+            let end = origin + blocks.end;
             if let Some(last) = out.last_mut()
                 && (matches!(mode, Mode::Sweep) || first <= last.end)
             {
@@ -385,6 +383,7 @@ struct Interval<'a> {
     prefix: Prefix<'a>,
     cached: Option<Arc<Posting>>,
     boundary: Option<Boundary>,
+    cursor: directory::Cursor,
     eliminated: u64,
     visits: u64,
     direct: usize,
@@ -402,6 +401,7 @@ impl<'a> Interval<'a> {
             rank,
             cached: None,
             boundary: None,
+            cursor: directory::Cursor::new(tracing()),
             eliminated: 0,
             visits: 0,
             direct: 0,
@@ -463,7 +463,8 @@ impl<'a> Interval<'a> {
         check: &dyn Fn(),
         mut accept: impl FnMut(usize, u64, u64),
     ) -> io::Result<()> {
-        self.prefix.windows(&batch.candidates, mode, windows);
+        self.prefix
+            .windows(&mut self.cursor, &batch.candidates, mode, windows);
         let more = batch.more;
         let mut push = |word, bits| {
             if let Some(mask) = batch.overlap(word, bits) {
@@ -591,6 +592,7 @@ pub(super) fn many(
         Ok(())
     })?;
     if tracing() {
+        directory::report(rest.iter().map(|side| &side.cursor));
         let policy = match mode {
             Multi::Window => "window",
             Multi::Feedback => "feedback",
@@ -736,6 +738,7 @@ pub(super) fn pair(
         })
     })?;
     if tracing() {
+        directory::report(std::iter::once(&probe.cursor));
         let kind = match route {
             Mode::Sweep => "sweep",
             Mode::Carry => {
@@ -831,6 +834,8 @@ mod tests {
                     };
                     let mut batch = Batch::new();
                     let mut runs = vec![];
+                    let mut fence = directory::Cursor::new(false);
+                    let mut sweep_cursor = directory::Cursor::new(false);
                     let mut visits = 0;
                     let mut sweep = 0;
                     let mut words = 0;
@@ -847,7 +852,7 @@ mod tests {
                             batch.push(x >> 6, 1 << (x & 63)).unwrap();
                         }
                         words += batch.candidates.len();
-                        prefix.windows(&batch.candidates, Mode::Fence, &mut runs);
+                        prefix.windows(&mut fence, &batch.candidates, Mode::Fence, &mut runs);
                         assert!(runs.windows(2).all(|rs| rs[0].end < rs[1].start));
                         visits += runs.iter().map(Range::len).sum::<usize>();
                         for &x in ids {
@@ -856,7 +861,12 @@ mod tests {
                                 assert!(runs.iter().any(|run| run.contains(&block)));
                             }
                         }
-                        prefix.windows(&batch.candidates, Mode::Sweep, &mut runs);
+                        prefix.windows(
+                            &mut sweep_cursor,
+                            &batch.candidates,
+                            Mode::Sweep,
+                            &mut runs,
+                        );
                         sweep += runs.iter().map(Range::len).sum::<usize>();
                     }
                     let cap = fences.len() + rounds - 1;
