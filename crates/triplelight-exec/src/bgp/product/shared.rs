@@ -3,6 +3,9 @@
 //! rule one out, even when the projected variable is part of a cycle.
 use super::{Bgp, MAX_PATTERNS, Perm, Slot, Snapshot, TermId, Trace, UNBOUND, storage_failure};
 
+#[cfg(test)]
+mod capture;
+
 const SEEK_LIMIT: usize = 32;
 const ROW_LIMIT: usize = 32;
 type Pattern = [Slot; 3];
