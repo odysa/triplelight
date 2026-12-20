@@ -41,9 +41,10 @@ def verify_lab(report, binaries):
                             and row["answer"] is None and row["recovered"] is True, f"lab recovery {name}")
         print(size, len(passed["A"]), len(passed["B"]), sorted(passed["B"] - passed["A"]),
               sorted(passed["A"] - passed["B"]))
+    return passed
 
 
-def check_pressure(report, modes, path, recovery):
+def check_pressure(report, modes, path, recovery, prior_refusals, coverage):
     require(report["memory_mib"] == 1 and set(report["versions"]) == {"A", "B"}, "pressure config")
     require(report["oracle_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest(), "oracle bytes")
     expected = {k: v["answer"] for k, v in modes["queries"].items()}
@@ -53,13 +54,13 @@ def check_pressure(report, modes, path, recovery):
         rows = arm["results"]
         require(rows.keys() == expected.keys() | {"unfiltered"}, "pressure membership")
         refused = {"unfiltered"}
-        if tag == "A" and recovery == "single":
-            refused.update(["product", "hidden"])
+        if tag == "A":
+            refused.update(prior_refusals)
         for name, row in rows.items():
             want = (503, None) if name in refused else (200, expected[name])
             require((row["status"], row["answer"]) == want, f"pressure {name}")
         if tag == "B":
-            fixtures.coverage(rows)
+            coverage(rows)
 
 
 def check(root):
@@ -84,7 +85,8 @@ def check(root):
             require(oracle["triples"] == len(edges) and oracle["sha256"] == digest(triples), "graph")
             modes = read(f"{suite}-{workers}")
             require(modes["binaries"] == identity["binaries"], "cumulative binaries")
-            check_pressure(read(f"pressure-{suite}-{workers}"), modes, root / (name + ".json"), recovery)
+            check_pressure(read(f"pressure-{suite}-{workers}"), modes, root / (name + ".json"), recovery,
+                           {"product", "hidden"} if suite == "union" else set(), fixtures.coverage)
             labels = [str(workers)] + (steps if workers == 1 else [])
             reports = [read(f"{suite}-{label}") for label in labels]
             for label, data in zip(labels, reports):

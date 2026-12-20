@@ -1,0 +1,200 @@
+{
+  "memory_mib": 1,
+  "oracle_sha256": "42d4edf6a5aa29718cd9cacd92e4bea49781c30fa312a739ab7cd779adf789c4",
+  "versions": {
+    "A": {
+      "binary_sha256": "73bc8d52c58f1693dfb8268b26b44d43ceae7eae7ad323f74d3727f395750c68",
+      "results": {
+        "object": {
+          "answer": [
+            160,
+            "f456fbd6fbe6c9bed92b893b2e5341b8e2d44e03caef65b8631e0b6e16af47cd"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=planner",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "subject": {
+          "answer": [
+            128,
+            "58e99e01940cc87d04b2646e205131caa4f1b1697e77717c30efcd8fd1f8713f"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=planner",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "hidden": {
+          "answer": [
+            160,
+            "4fa111f692c731121f08e7b791cba157023425d97e6a75ea878e621fd5c091d9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=planner",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "three": {
+          "answer": [
+            480,
+            "f5c0cf512bebce4483ae8a76d0e4bae1845dff1f0229402d63df1123af176b5a"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=planner",
+            "access=probe",
+            "access=product",
+            "access=path-membership"
+          ]
+        },
+        "miss": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "broad": {
+          "answer": [
+            512,
+            "42f688b3cf272733e9b056bbe67a679f3e88c5d79fa0aaf146420d8dbef5b05c"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "skew": {
+          "answer": [
+            512,
+            "8c942dbbb07d406d738ef99c4f870236e2603605fccfa0cb9d7ce6bba8dcd3b8"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            160,
+            "f456fbd6fbe6c9bed92b893b2e5341b8e2d44e03caef65b8631e0b6e16af47cd"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=planner",
+            "access=probe",
+            "access=path-membership"
+          ]
+        }
+      }
+    },
+    "B": {
+      "binary_sha256": "77c263162dcd1e294588186e1f9f8b2fce3a5edef720393ca50e70a3d8a4142c",
+      "results": {
+        "object": {
+          "answer": [
+            160,
+            "f456fbd6fbe6c9bed92b893b2e5341b8e2d44e03caef65b8631e0b6e16af47cd"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-product"
+          ]
+        },
+        "subject": {
+          "answer": [
+            128,
+            "58e99e01940cc87d04b2646e205131caa4f1b1697e77717c30efcd8fd1f8713f"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-product"
+          ]
+        },
+        "hidden": {
+          "answer": [
+            160,
+            "4fa111f692c731121f08e7b791cba157023425d97e6a75ea878e621fd5c091d9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-product"
+          ]
+        },
+        "three": {
+          "answer": [
+            480,
+            "f5c0cf512bebce4483ae8a76d0e4bae1845dff1f0229402d63df1123af176b5a"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-product"
+          ]
+        },
+        "miss": {
+          "answer": [
+            0,
+            "841b38decf35bf35bbcd3aed8ce93f448704d88eb901ac9ab0812413281f28ec"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-product"
+          ]
+        },
+        "broad": {
+          "answer": [
+            512,
+            "42f688b3cf272733e9b056bbe67a679f3e88c5d79fa0aaf146420d8dbef5b05c"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "skew": {
+          "answer": [
+            512,
+            "8c942dbbb07d406d738ef99c4f870236e2603605fccfa0cb9d7ce6bba8dcd3b8"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            160,
+            "f456fbd6fbe6c9bed92b893b2e5341b8e2d44e03caef65b8631e0b6e16af47cd"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-product"
+          ]
+        }
+      }
+    }
+  }
+}

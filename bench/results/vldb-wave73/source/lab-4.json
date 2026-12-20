@@ -1,0 +1,1018 @@
+{
+  "memory_mib": 1,
+  "small": 12,
+  "items": 320,
+  "versions": {
+    "A": {
+      "binary_sha256": "e70b44cb8192adbcb125f636cccc22323524b17ff07e889297b0ec57b03aa83c",
+      "suites": {
+        "small": {
+          "oracle_sha256": "f5d51529df80705c3c59c0087f71e6a1011b7d8950c4e18b4bcaf5aef9bc1283",
+          "results": {
+            "point": {
+              "answer": [
+                1,
+                "9323f0eb1ab5072917222bbed4b60e30351d379e1b9d8a3d7c6c9b2d7c4be79f"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "identity": {
+              "answer": [
+                59,
+                "4aada81e5873e65256b25f23fd33d1216dbf676c2a732f4cc28f7131ca2b3a88"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-identity"
+              ],
+              "class": "checked"
+            },
+            "domain": {
+              "answer": [
+                59,
+                "38a311def520dc29c639dc881bab42408b6b95955b2fc83b4f39bf91ef2dffe1"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "cycle": {
+              "answer": [
+                15,
+                "e208b87f8a20ca459941c141c9c615f061f87e7de9b847fef872c9cf097855a1"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-cycles"
+              ],
+              "class": "checked"
+            },
+            "bound_pair": {
+              "answer": [
+                15,
+                "085c87dd168c163bc888ce196a2c8743928a0559dcd1e728071732256749badc"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "simple_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-witnesses"
+              ],
+              "class": "checked"
+            },
+            "simple_plus": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "choice_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "choice_plus": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "sequence_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "sequence_plus": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "alternatives": {
+              "answer": [
+                318,
+                "2df3f1c07dde946ea3475e0a9c7ee63b49fd63e24e5e5d7adba2e88f5f843e81"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "alternatives_exit": {
+              "answer": [
+                4,
+                "ade7cddd81086879b0b1a60aa441bbb10f6ce235a6cead6fbc62a8486c485a2e"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "alternating_closures": {
+              "answer": [
+                12,
+                "65b1907721ef398caed6f3561bab18d0c8b33360913b58d2f3acff8d5d8b8b6f"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "nested": {
+              "answer": [
+                18,
+                "e3849a61e9d90eb4f9b2248612618405f8a15346c8c4405be979573e422a9bb5"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "hidden": {
+              "answer": [
+                18,
+                "cf4c9cf98c98b69a668803f5465799da8410f556873055bdd858e2ed737e7de9"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "source": {
+              "answer": [
+                6,
+                "f3e9af0105633b66c989ece3f9578d038640517907961c2fbddd78a5a0c58c2c"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "source_join": {
+              "answer": [
+                6,
+                "f3e9af0105633b66c989ece3f9578d038640517907961c2fbddd78a5a0c58c2c"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "source_product": {
+              "answer": [
+                90,
+                "d538c95861a4f1e5b37c751b52269a2014dd0f2ddd1d8604ebaa3b7d537e6cc8"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=product"
+              ],
+              "class": "checked"
+            },
+            "simple_product": {
+              "answer": [
+                45,
+                "bf229100f48f8ef8594debec7f1b569d0e2b5791dbf5eaea9e59e1f387e92dbd"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=path-membership"
+              ],
+              "class": "checked"
+            },
+            "choice_product": {
+              "answer": [
+                45,
+                "bf229100f48f8ef8594debec7f1b569d0e2b5791dbf5eaea9e59e1f387e92dbd"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=path-membership"
+              ],
+              "class": "checked"
+            },
+            "simple_pairs": {
+              "answer": [
+                153,
+                "ca20a5cdc413d2da2a9efb454953fd1ad5ce6fb1652ed3a6d4863f640ce50057"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "choice_pairs": {
+              "answer": [
+                153,
+                "ca20a5cdc413d2da2a9efb454953fd1ad5ce6fb1652ed3a6d4863f640ce50057"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "sequence_pairs": {
+              "answer": [
+                153,
+                "ca20a5cdc413d2da2a9efb454953fd1ad5ce6fb1652ed3a6d4863f640ce50057"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "source_full": {
+              "answer": [
+                153,
+                "f39ca47df27a9debf589355fab9f99df279159aa1fe0c8b486f27db614f394de"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            }
+          },
+          "ready_peak_kib": 13972,
+          "server_peak_kib": 33908
+        },
+        "pressure": {
+          "oracle_sha256": "66b945e5f5bf2df5d40e2017fd372151a7c1f16c1a319f5362abd53e153f7287",
+          "results": {
+            "point": {
+              "answer": [
+                1,
+                "9323f0eb1ab5072917222bbed4b60e30351d379e1b9d8a3d7c6c9b2d7c4be79f"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "identity": {
+              "answer": [
+                1003,
+                "25bbf63caaa5f92bb5ddcebee9cb532a54cbeb6df0fa4dac25443462321877c0"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-identity"
+              ],
+              "class": "checked"
+            },
+            "domain": {
+              "answer": [
+                1003,
+                "f45b3daad1d84403ce2e9664603ee960d0a9eab4c36ed9476d496f7e027b067f"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "cycle": {
+              "answer": [
+                323,
+                "ee2dd0ed873b5bc6d09bf6f9e1bd1a9e4fc099161a2f5ac96b94fd3a5c926bea"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-cycles"
+              ],
+              "class": "checked"
+            },
+            "bound_pair": {
+              "answer": [
+                323,
+                "bc5ea10c7ebd179685ec5330abde1c99b781cda0b209764c86fba4d651b21604"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "simple_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-witnesses"
+              ],
+              "class": "checked"
+            },
+            "simple_plus": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "choice_star": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "choice_plus": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "sequence_star": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "sequence_plus": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "alternatives": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "alternatives_exit": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "alternating_closures": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "nested": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "hidden": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "source": {
+              "answer": null,
+              "status": 503,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "recovered": true,
+              "class": "checked"
+            },
+            "source_join": {
+              "answer": null,
+              "status": 503,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=cursor"
+              ],
+              "recovered": true,
+              "class": "checked"
+            },
+            "source_product": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "simple_product": {
+              "answer": [
+                969,
+                "afd971b9313bb6dc3e31be83aca8c8f4916c169e8e8e6eb0aa95e47a41caa9e2"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=planner",
+                "access=path-membership",
+                "access=product"
+              ],
+              "class": "checked"
+            },
+            "choice_product": {
+              "answer": [
+                969,
+                "afd971b9313bb6dc3e31be83aca8c8f4916c169e8e8e6eb0aa95e47a41caa9e2"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=planner",
+                "access=path-membership",
+                "access=product"
+              ],
+              "class": "checked"
+            },
+            "simple_pairs": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "output"
+            },
+            "choice_pairs": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "output"
+            },
+            "sequence_pairs": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "output"
+            },
+            "source_full": {
+              "answer": null,
+              "status": 503,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "recovered": true,
+              "class": "output"
+            }
+          },
+          "ready_peak_kib": 16128,
+          "server_peak_kib": 65932
+        }
+      }
+    },
+    "B": {
+      "binary_sha256": "cd1aa0c9b3c022bd71714a2eb898e70e6f5343cc3ea71ec450fda9375c6397d4",
+      "suites": {
+        "small": {
+          "oracle_sha256": "f5d51529df80705c3c59c0087f71e6a1011b7d8950c4e18b4bcaf5aef9bc1283",
+          "results": {
+            "point": {
+              "answer": [
+                1,
+                "9323f0eb1ab5072917222bbed4b60e30351d379e1b9d8a3d7c6c9b2d7c4be79f"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "identity": {
+              "answer": [
+                59,
+                "4aada81e5873e65256b25f23fd33d1216dbf676c2a732f4cc28f7131ca2b3a88"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-identity"
+              ],
+              "class": "checked"
+            },
+            "domain": {
+              "answer": [
+                59,
+                "38a311def520dc29c639dc881bab42408b6b95955b2fc83b4f39bf91ef2dffe1"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "cycle": {
+              "answer": [
+                15,
+                "e208b87f8a20ca459941c141c9c615f061f87e7de9b847fef872c9cf097855a1"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-cycles"
+              ],
+              "class": "checked"
+            },
+            "bound_pair": {
+              "answer": [
+                15,
+                "085c87dd168c163bc888ce196a2c8743928a0559dcd1e728071732256749badc"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "simple_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-witnesses"
+              ],
+              "class": "checked"
+            },
+            "simple_plus": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "choice_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "choice_plus": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "sequence_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "sequence_plus": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "alternatives": {
+              "answer": [
+                318,
+                "2df3f1c07dde946ea3475e0a9c7ee63b49fd63e24e5e5d7adba2e88f5f843e81"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "alternatives_exit": {
+              "answer": [
+                4,
+                "ade7cddd81086879b0b1a60aa441bbb10f6ce235a6cead6fbc62a8486c485a2e"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "alternating_closures": {
+              "answer": [
+                12,
+                "65b1907721ef398caed6f3561bab18d0c8b33360913b58d2f3acff8d5d8b8b6f"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "nested": {
+              "answer": [
+                18,
+                "e3849a61e9d90eb4f9b2248612618405f8a15346c8c4405be979573e422a9bb5"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "hidden": {
+              "answer": [
+                18,
+                "cf4c9cf98c98b69a668803f5465799da8410f556873055bdd858e2ed737e7de9"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "source": {
+              "answer": [
+                6,
+                "f3e9af0105633b66c989ece3f9578d038640517907961c2fbddd78a5a0c58c2c"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "source_join": {
+              "answer": [
+                6,
+                "f3e9af0105633b66c989ece3f9578d038640517907961c2fbddd78a5a0c58c2c"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "source_product": {
+              "answer": [
+                90,
+                "d538c95861a4f1e5b37c751b52269a2014dd0f2ddd1d8604ebaa3b7d537e6cc8"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=product"
+              ],
+              "class": "checked"
+            },
+            "simple_product": {
+              "answer": [
+                45,
+                "bf229100f48f8ef8594debec7f1b569d0e2b5791dbf5eaea9e59e1f387e92dbd"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=path-membership"
+              ],
+              "class": "checked"
+            },
+            "choice_product": {
+              "answer": [
+                45,
+                "bf229100f48f8ef8594debec7f1b569d0e2b5791dbf5eaea9e59e1f387e92dbd"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=path-membership"
+              ],
+              "class": "checked"
+            },
+            "simple_pairs": {
+              "answer": [
+                153,
+                "ca20a5cdc413d2da2a9efb454953fd1ad5ce6fb1652ed3a6d4863f640ce50057"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "choice_pairs": {
+              "answer": [
+                153,
+                "ca20a5cdc413d2da2a9efb454953fd1ad5ce6fb1652ed3a6d4863f640ce50057"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "sequence_pairs": {
+              "answer": [
+                153,
+                "ca20a5cdc413d2da2a9efb454953fd1ad5ce6fb1652ed3a6d4863f640ce50057"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "source_full": {
+              "answer": [
+                153,
+                "f39ca47df27a9debf589355fab9f99df279159aa1fe0c8b486f27db614f394de"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            }
+          },
+          "ready_peak_kib": 14564,
+          "server_peak_kib": 34564
+        },
+        "pressure": {
+          "oracle_sha256": "66b945e5f5bf2df5d40e2017fd372151a7c1f16c1a319f5362abd53e153f7287",
+          "results": {
+            "point": {
+              "answer": [
+                1,
+                "9323f0eb1ab5072917222bbed4b60e30351d379e1b9d8a3d7c6c9b2d7c4be79f"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "identity": {
+              "answer": [
+                1003,
+                "25bbf63caaa5f92bb5ddcebee9cb532a54cbeb6df0fa4dac25443462321877c0"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-identity"
+              ],
+              "class": "checked"
+            },
+            "domain": {
+              "answer": [
+                1003,
+                "f45b3daad1d84403ce2e9664603ee960d0a9eab4c36ed9476d496f7e027b067f"
+              ],
+              "status": 200,
+              "plan": [],
+              "class": "checked"
+            },
+            "cycle": {
+              "answer": [
+                323,
+                "ee2dd0ed873b5bc6d09bf6f9e1bd1a9e4fc099161a2f5ac96b94fd3a5c926bea"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-cycles"
+              ],
+              "class": "checked"
+            },
+            "bound_pair": {
+              "answer": [
+                323,
+                "bc5ea10c7ebd179685ec5330abde1c99b781cda0b209764c86fba4d651b21604"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "class": "checked"
+            },
+            "simple_star": {
+              "answer": [
+                6,
+                "2f8cbb4940198879ab244542c3984f0924392a4aec8d88b978833696d8d13c18"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=path-witnesses"
+              ],
+              "class": "checked"
+            },
+            "simple_plus": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "choice_star": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "choice_plus": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "sequence_star": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "sequence_plus": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "alternatives": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "alternatives_exit": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "alternating_closures": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "nested": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "hidden": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "checked"
+            },
+            "source": {
+              "answer": [
+                6,
+                "f3e9af0105633b66c989ece3f9578d038640517907961c2fbddd78a5a0c58c2c"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=path-membership",
+                "strategy=path-sources"
+              ],
+              "class": "checked"
+            },
+            "source_join": {
+              "answer": [
+                6,
+                "f3e9af0105633b66c989ece3f9578d038640517907961c2fbddd78a5a0c58c2c"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=greedy",
+                "access=probe",
+                "access=path-membership",
+                "strategy=path-sources"
+              ],
+              "class": "checked"
+            },
+            "source_product": {
+              "answer": [
+                1938,
+                "f9cd8b97a38e79ec5c95716eb360f228fc2887f39e16eb2dd55371654f8449ca"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=planner",
+                "access=path-membership",
+                "access=product",
+                "strategy=path-sources"
+              ],
+              "class": "checked"
+            },
+            "simple_product": {
+              "answer": [
+                969,
+                "afd971b9313bb6dc3e31be83aca8c8f4916c169e8e8e6eb0aa95e47a41caa9e2"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=planner",
+                "access=path-membership",
+                "access=product"
+              ],
+              "class": "checked"
+            },
+            "choice_product": {
+              "answer": [
+                969,
+                "afd971b9313bb6dc3e31be83aca8c8f4916c169e8e8e6eb0aa95e47a41caa9e2"
+              ],
+              "status": 200,
+              "plan": [
+                "strategy=planner",
+                "access=path-membership",
+                "access=product"
+              ],
+              "class": "checked"
+            },
+            "simple_pairs": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "output"
+            },
+            "choice_pairs": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "output"
+            },
+            "sequence_pairs": {
+              "answer": null,
+              "status": 503,
+              "plan": [],
+              "recovered": true,
+              "class": "output"
+            },
+            "source_full": {
+              "answer": null,
+              "status": 503,
+              "plan": [
+                "strategy=greedy",
+                "access=probe"
+              ],
+              "recovered": true,
+              "class": "output"
+            }
+          },
+          "ready_peak_kib": 16572,
+          "server_peak_kib": 72028
+        }
+      }
+    }
+  }
+}

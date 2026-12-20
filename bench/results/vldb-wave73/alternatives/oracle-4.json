@@ -1,0 +1,25 @@
+{
+  "triples": 12180,
+  "sha256": "c72bae8dd203a0ea132ea60dedac26b2066b22b4b36e98c40cc9f8d73d916c1c",
+  "answers": {
+    "alternatives": [
+      21126,
+      "feee28edaf0d8444f7f7229b73d1e2ecf0333ee231c27f5085a5bb3707acf69f"
+    ],
+    "alternatives_exit": [
+      4,
+      "ade7cddd81086879b0b1a60aa441bbb10f6ce235a6cead6fbc62a8486c485a2e"
+    ],
+    "point": [
+      1,
+      "9323f0eb1ab5072917222bbed4b60e30351d379e1b9d8a3d7c6c9b2d7c4be79f"
+    ]
+  },
+  "query_sha256": {
+    "alternatives": "605b149afa283650f0d06d4c11c4e8dfc2738f32767d963753a3d8ef4d169df3",
+    "alternatives_exit": "91ab9cb40d65de4d1ed1a0d9108550daf39de1b79f9ae259d576c2ded715dac3",
+    "point": "77c9ab62637b9a97c2b1fb54f96296cafeb2e464e2e9d9c69c0bb55eb220738f"
+  },
+  "manifest_sha256": "08614b8f1c9b85eb76465aa70c2d7691226b32fe4d3ed70c847cda051d637cac",
+  "size": 320
+}
