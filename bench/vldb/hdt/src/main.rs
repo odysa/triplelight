@@ -162,11 +162,21 @@ fn import(
         .map_err(bad)?;
     let domains = Domains::from_sections(&d)?;
     eprintln!("{domains:?}");
-    let terms = [d.shared, d.subjects, d.predicates, d.objects]
-        .into_iter()
-        .flat_map(|section| {
-            (1..=section.num_strings).map(move |id| term(section.extract(id).map_err(bad)?))
-        });
+    let terms = [
+        ("shared", d.shared),
+        ("subjects", d.subjects),
+        ("predicates", d.predicates),
+        ("objects", d.objects),
+    ]
+    .into_iter()
+    .flat_map(|(name, section)| {
+        (1..=section.num_strings).map(move |id| {
+            let text = section
+                .extract(id)
+                .map_err(|_| bad(format!("cannot read {name} term {id}")))?;
+            term(text).map_err(|e| bad(format!("invalid {name} term {id}: {e}")))
+        })
+    });
     // Delay reading the edge section until the last dictionary section
     // has been consumed and dropped. Propagate a read failure as a row error.
     let triples = std::iter::once_with(move || edges(reader, domains, expected)).flat_map(
