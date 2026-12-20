@@ -5,6 +5,17 @@ use triplelight::{
 };
 use triplelight_rdf::{NamedNode, Term, Triple};
 
+pub(super) fn strategy() -> Option<&'static str> {
+    if std::env::var_os("TL_CRJ_STRIP").is_some() {
+        return None;
+    }
+    match std::env::var("TL_CRJ_CLOSED").as_deref() {
+        Ok("count") => Some("strategy=closed-count"),
+        Ok("packed") => Some("strategy=closed-packed-count"),
+        _ => None,
+    }
+}
+
 fn complete(n: usize) -> MemorySnapshot {
     let node = |i| NamedNode::new(format!("urn:v{i}")).unwrap();
     MemorySnapshot::from_triples((0..n).flat_map(|i| {
@@ -70,7 +81,11 @@ fn a_group_or_distinct_argument_cannot_consume_the_global_count() {
     ] {
         let (actual, trace) = counts(3, q, true);
         assert_eq!(actual, expected, "{q}");
-        assert!(!trace.contains("strategy=closed-count"), "{trace}");
+        assert!(
+            !trace.contains("strategy=closed-count")
+                && !trace.contains("strategy=closed-packed-count"),
+            "{trace}"
+        );
     }
     let (actual, trace) = counts(
         3,
@@ -78,19 +93,20 @@ fn a_group_or_distinct_argument_cannot_consume_the_global_count() {
         false,
     );
     assert_eq!(actual, [27]);
-    assert!(!trace.contains("strategy=closed-count"), "{trace}");
+    assert!(
+        !trace.contains("strategy=closed-count") && !trace.contains("strategy=closed-packed-count"),
+        "{trace}"
+    );
 }
 
 #[test]
 fn aggregate_consumes_the_full_number_of_hidden_prefixes() {
     let q = "SELECT (COUNT(*) AS ?n) WHERE { ?x :p/:p/:p/:p/:p/:p/:p+ ?x }";
-    let armed = std::env::var("TL_CRJ_CLOSED").as_deref() == Ok("count")
-        && std::env::var_os("TL_CRJ_STRIP").is_none();
-    let n = if armed { 64 } else { 2 };
+    let n = if strategy().is_some() { 64 } else { 2 };
     let (actual, trace) = counts(n, q, true);
     assert_eq!(actual, [(n as u64).pow(7)]);
-    if armed {
-        assert!(trace.contains("strategy=closed-count"), "{trace}");
+    if let Some(expected) = strategy() {
+        assert!(trace.contains(expected), "{trace}");
         assert!(trace.contains("prefixes=0"), "{trace}");
     }
 }

@@ -22,6 +22,7 @@ enum Policy {
     Vertices,
     Components,
     Count,
+    Packed,
 }
 
 fn policy() -> Option<Policy> {
@@ -31,6 +32,7 @@ fn policy() -> Option<Policy> {
         Ok("vertices") => Some(Policy::Vertices),
         Ok("components") => Some(Policy::Components),
         Ok("count") => Some(Policy::Count),
+        Ok("packed") => Some(Policy::Packed),
         _ => None,
     })
 }
@@ -215,7 +217,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Global COUNT(*) only. The caller checks grouping, multiplicity
     /// modifiers and the single unbound input before requesting a count.
     pub(crate) fn try_count_closed(&self, inner: &GraphPattern) -> Option<u64> {
-        if policy()? != Policy::Count {
+        let policy = policy()?;
+        if !matches!(policy, Policy::Count | Policy::Packed) {
             return None;
         }
         let GraphPattern::Join { left, right } = inner else {
@@ -234,7 +237,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 budget: self.budget,
                 interrupt: self.interrupt,
             };
-            chain.aggregate(&scope, self.row_bytes())
+            chain.aggregate(&scope, self.row_bytes(), policy)
         })
     }
 
@@ -248,7 +251,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let chain = self.closed_chain(patterns, right)?;
         let batch = match policy {
             Policy::Domain | Policy::Vertices => Some(self.crj_pairs(chain.path)?),
-            Policy::Components | Policy::Count => None,
+            Policy::Components | Policy::Count | Policy::Packed => None,
         };
         on_data!(self, |graph| {
             let scope = Scope {
@@ -349,7 +352,12 @@ impl<'a, S: Snapshot + ?Sized> Scope<'a, S> {
 }
 
 impl Chain<'_> {
-    fn aggregate<S: Snapshot + ?Sized>(&self, ctx: &Scope<'_, S>, row_bytes: u64) -> Option<u64> {
+    fn aggregate<S: Snapshot + ?Sized>(
+        &self,
+        ctx: &Scope<'_, S>,
+        row_bytes: u64,
+        policy: Policy,
+    ) -> Option<u64> {
         let mut trace = Diagnostics::begin();
         let result = (|| {
             let _input = ctx
@@ -357,7 +365,7 @@ impl Chain<'_> {
                 .map(|b| b.try_charge(row_bytes))
                 .transpose()
                 .ok()?;
-            let graph = Support::build(ctx, self.predicate, Policy::Components, trace.as_mut())?;
+            let graph = Support::build(ctx, self.predicate, policy, trace.as_mut())?;
             graph.walk_count(ctx, self.links)
         })();
         if let Some(mut t) = trace {
@@ -365,7 +373,12 @@ impl Chain<'_> {
             t.note("prefixes", 0);
             t.note("fallback", result.is_none());
             t.note("multiplicity", result.unwrap_or(0));
-            t.finish("closed-count", usize::from(result.is_some()));
+            let strategy = if policy == Policy::Packed {
+                "closed-packed-count"
+            } else {
+                "closed-count"
+            };
+            t.finish(strategy, usize::from(result.is_some()));
         }
         ctx.check();
         result
@@ -428,6 +441,7 @@ impl Chain<'_> {
                 Policy::Domain => "closed-domain",
                 Policy::Vertices => "closed-vertices",
                 Policy::Components | Policy::Count => "closed-components",
+                Policy::Packed => "closed-packed",
             };
             t.finish(strategy, result.as_ref().map_or(0, Vec::len));
         }
@@ -467,16 +481,27 @@ impl<'a> Support<'a> {
         forward.seeks = 0;
         let mut labels = ctx.list(size_of::<usize>() as u64);
         if policy != Policy::Domain {
-            if matches!(policy, Policy::Components | Policy::Count) {
+            let components = policy != Policy::Vertices;
+            let layout = if policy == Policy::Packed {
+                cycles::Layout::packed(ids.len())
+            } else {
+                cycles::Layout::Native
+            };
+            if let Some(t) = trace.as_deref_mut() {
+                let (rank_bytes, scratch) = layout.costs(ids.len());
+                t.note("rank_bytes", rank_bytes);
+                t.note("scc_bytes", scratch);
+            }
+            if components {
                 labels.stage_capacity(ids.len())?
             }
-            cycles::retain(
+            layout.retain(
                 &mut ids.values,
                 p,
                 &mut forward,
                 ctx.budget,
                 |label| {
-                    if matches!(policy, Policy::Components | Policy::Count) {
+                    if components {
                         labels.values.push(label)
                     }
                 },

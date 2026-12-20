@@ -160,3 +160,16 @@ fn count_can_cover_a_product_that_would_not_fit_and_declines_overflow() {
         assert!(graph.walk_count(ctx, 21).is_none());
     });
 }
+
+#[test]
+fn a_long_negative_chain_fits_in_a_small_packed_workspace() {
+    let triples: Vec<_> = (1..=2049).map(|i| [i, 8, i + 1]).collect();
+    let budget = MemoryBudget::new(65536);
+    fixture(&triples, &budget, |ctx| {
+        assert!(Support::build(ctx, TermId(8), Policy::Components, None).is_none());
+        assert_eq!(budget.used(), 0);
+        let graph = Support::build(ctx, TermId(8), Policy::Packed, None).unwrap();
+        assert!(graph.ids.is_empty());
+        assert_eq!(graph.walk_count(ctx, 6), Some(0));
+    });
+}

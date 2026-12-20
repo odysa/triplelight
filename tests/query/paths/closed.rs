@@ -54,7 +54,9 @@ fn expected_dispatch(trace: &str) {
             return;
         }
         let capable = matches!(std::env::var("TL_CRJ").as_deref(), Ok("meeting" | "paired"));
-        if name == "components" || (capable && matches!(name.as_str(), "domain" | "vertices")) {
+        if matches!(name.as_str(), "components" | "packed")
+            || (capable && matches!(name.as_str(), "domain" | "vertices"))
+        {
             assert!(
                 trace.contains(&format!("strategy=closed-{name}")),
                 "{trace}"
@@ -161,13 +163,8 @@ fn a_return_can_only_use_the_active_snapshot() {
         };
         assert_eq!(value.value(), n.to_string());
         assert_eq!(value.datatype(), triplelight_rdf::vocab::xsd::INTEGER);
-        if std::env::var("TL_CRJ_CLOSED").as_deref() == Ok("count")
-            && std::env::var_os("TL_CRJ_STRIP").is_none()
-        {
-            assert!(
-                trace.join(" ").contains("strategy=closed-count"),
-                "{trace:?}"
-            );
+        if let Some(strategy) = super::closed_count::strategy() {
+            assert!(trace.join(" ").contains(strategy), "{trace:?}");
         }
     }
 }
