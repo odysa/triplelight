@@ -2,7 +2,7 @@
 """Fresh-worker, paired CRJ trials. Private traces never enter the sample stream."""
 import argparse
 from collections import Counter
-from contextlib import nullcontext
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -37,9 +37,15 @@ def controls(arm):
     """Derive a full fresh worker configuration. No policy inherits another's flags."""
     strip = re.fullmatch(r"(retire|hub|two)(\+)?@([1-9][0-9]{0,8})", arm)
     diagonal = arm.removeprefix("diagonal-") if arm.startswith("diagonal-") else None
+    support = arm.removeprefix("support-") if arm.startswith("support-") else None
+    closed = arm.removeprefix("closed-") if arm.startswith("closed-") else None
     factor = FACTORS.get(arm)
     slots, retire = None, False
-    if strip:
+    if support is not None:
+        require(support in ("bits", "scalar"), "unknown support policy")
+    elif closed is not None:
+        require(closed in ("domain", "vertices", "components", "count"), "unknown closed policy")
+    elif strip:
         slots = int(strip[3])
         require(slots >= 2, "a capped search needs at least two slots")
         factor, retire = strip[1], bool(strip[2])
@@ -51,11 +57,12 @@ def controls(arm):
         require(arm == "auto" or arm in POLICIES or arm in FACTORS, "unknown policy")
     if arm in ("main", "disabled"):
         crj = None
-    elif diagonal is not None or arm == "meeting_filter":
+    elif support or closed or diagonal is not None or arm == "meeting_filter":
         crj = "meeting"
     else:
         crj = "paired" if factor else arm
-    return dict(crj=crj, factor=factor, diagonal=diagonal, strip=slots, strip_retire=retire)
+    return dict(crj=crj, factor=factor, diagonal=diagonal, strip=slots, strip_retire=retire,
+                support=support, closed=closed)
 
 
 def inputs(args):
@@ -153,22 +160,28 @@ def run(args):
             exe = variants["main" if arm == "main" else "release"]
             vars(args).update(settings[arm])
             modes = {"hub": ("hub",), "matching": ("hub",), "two": ("two",), "two_matched": ("two",)}
-            args.factor_path = (args.output.resolve() / f"factor-{start}.jsonl"
-                                if args.diagnostics and (args.factor or args.crj == "auto") else None)
-            args.dispatch_path = args.output.resolve() / f"events-{start}.jsonl" if args.diagnostics else None
-            with (args.dispatch_path.open("x+b") if args.dispatch_path else nullcontext()) as log:
-                private = args.factor_path.open("x+b") if args.factor_path else nullcontext()
-                with private as factors, session(args.mode, exe.resolve(), args) as worker:
-                    for query in queries:
-                        for repeat in range(-args.warmups, args.runs):
-                            sample = attempt(worker, query, args.max_rows)
-                            if log:
+            with ExitStack() as stack:
+                logs = {}
+                channels = {"dispatch": ("events", True), "factor": ("factor", args.factor or args.crj == "auto"),
+                            "support": ("support", args.support), "closed": ("closed", args.closed)}
+                for key, (file, enabled) in channels.items():
+                    target = None
+                    if args.diagnostics and enabled:
+                        target = args.output.resolve() / f"{file}-{start}.jsonl"
+                        logs[key] = stack.enter_context(target.open("x+b"))
+                    setattr(args, key + "_path", target)
+                worker = stack.enter_context(session(args.mode, exe.resolve(), args))
+                for query in queries:
+                    for repeat in range(-args.warmups, args.runs):
+                        sample = attempt(worker, query, args.max_rows)
+                        for key, log in logs.items():
+                            if key == "dispatch":
                                 sample["batches"] = list(batches(log, args.crj, extra_modes=modes.get(args.factor, ())))
-                            if factors:
-                                sample["factor_stats"] = [json.loads(line) for line in factors]
-                            counts[sample["status"]] += 1
-                            row = dict(block=block, worker=start, arm=arm, repeat=repeat, **sample)
-                            print(json.dumps(row, separators=(",", ":")), file=out, flush=True)
+                            else:
+                                sample[key + "_stats"] = [json.loads(line) for line in log]
+                        counts[sample["status"]] += 1
+                        row = dict(block=block, worker=start, arm=arm, repeat=repeat, **sample)
+                        print(json.dumps(row, separators=(",", ":")), file=out, flush=True)
     require(all(checksum(p) == manifest["binaries"][k] for k, p in variants.items()), "worker drift")
     require(checksum(args.store / "MANIFEST") == manifest["store"], "base changed")
     receipt = dict(counts=counts, digests={p.name: checksum(p) for p in sorted(args.output.iterdir())})
