@@ -5,6 +5,7 @@ mod index;
 mod labels;
 mod protocol;
 pub(super) mod rectangle;
+mod returns;
 mod search;
 mod telemetry;
 
@@ -15,15 +16,19 @@ use protocol::{Config, Counts, Mode, Pair, config};
 use search::{Hub, Mark, Searches};
 use telemetry::Meter;
 
+pub(super) fn adaptive() -> bool {
+    config().is_some_and(|cfg| cfg.mode == Mode::Auto)
+}
+
 pub(super) fn skipped(rows: usize, reason: &str) {
     if let Some(cfg) = config() { Meter::default().report((cfg, cfg.mode), None, rows, Counts::default(), reason, 0) }
 }
 
 fn columns(
-    s: Endpoint, o: Endpoint, walk: Option<&Walk>, rows: &[Row], check: impl Fn(),
+    s: Endpoint, o: Endpoint, walk: Option<&Walk>, rows: &[Row], allow_same: bool, check: impl Fn(),
 ) -> Result<(usize, usize), &'static str> {
     let (Endpoint::Column(a), Endpoint::Column(b)) = (s, o) else { return Err("fixed") };
-    if a == b { return Err("same") }
+    if a == b && !allow_same { return Err("same") }
     if walk.is_none_or(|w| w.once) { return Err("unsupported") }
     for (i, row) in rows.iter().enumerate() {
         if i.is_multiple_of(4096) { check() }
@@ -108,13 +113,18 @@ impl<'g> Crj<'g> {
     ) -> Option<Self> {
         let space = Space::new(budget, input, interrupt)?;
         let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero);
-        Some(Self { cfg, mode: cfg.mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
+        // The adaptive policy keeps full meeting state for row filters.
+        // A global count can specialize this before its first event.
+        let mode = if cfg.mode == Mode::Auto { Mode::Meeting } else { cfg.mode };
+        Some(Self { cfg, mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
     }
 
     /// Retirement requires exact positive-length arrivals on each side.
     /// An ordinary row plan handles zero-length identities separately.
-    fn can_retire(&self) -> bool {
-        self.mode == Mode::Paired && !self.walk.zero && self.walk.predicate.is_some() && self.calls == 0
+    fn start_product(&mut self) -> bool {
+        if self.calls != 0 || self.walk.zero || self.walk.predicate.is_none() { return false }
+        if self.cfg.mode == Mode::Auto { self.mode = Mode::Paired }
+        self.mode == Mode::Paired
     }
 
     fn check(&self) { self.space.check() }
@@ -221,6 +231,7 @@ impl<'g> Crj<'g> {
         let policy = match &hub {
             Some(Hub::Two { .. }) => Mode::Two,
             Some(Hub::First { .. }) => Mode::Hub,
+            None if self.cfg.mode == Mode::Auto => self.mode,
             None => self.cfg.mode,
         };
         if self.calls == 0 && self.mode == Mode::Paired { self.mode = policy }
@@ -290,7 +301,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// producer must discard any partial output if a test returns None.
     pub(crate) fn crj_pairs(&self, path: &Ppe) -> Option<super::Crj<'_>> {
         let cfg = config()?;
-        if matches!(cfg.mode, Mode::Observe | Mode::Auto) { return None }
+        if cfg.mode == Mode::Observe { return None }
         let walk = Walk::from_path(&self.resolve_path(path), false)?;
         if walk.once { return None }
         on_data!(self, |g| Crj::new(g, walk, cfg, self.budget, 0, self.interrupt))
@@ -301,7 +312,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let n = rows.len();
         let walk = Walk::from_path(p, false);
         let report = |reason, counts| Meter::default().report((cfg, cfg.mode), walk.as_ref(), n, counts, reason, 0);
-        let slots = match columns(s, o, walk.as_ref(), rows, || self.check()) {
+        let diagonal = if rectangle::strip_slots().is_none()
+            && matches!((s, o), (Endpoint::Column(a), Endpoint::Column(b)) if a == b) {
+            match cfg.mode {
+                Mode::Meeting => returns::policy(),
+                Mode::Auto => Some(returns::Sharing::Prune),
+                _ => None,
+            }
+        } else { None };
+        let slots = match columns(s, o, walk.as_ref(), rows, diagonal.is_some(), || self.check()) {
             Ok(slots) => slots,
             Err(reason) => { report(reason, Counts::default()); return false }
         };
@@ -310,14 +329,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if i.is_multiple_of(4096) { self.check() }
             input = input.saturating_add((row.capacity() * size_of::<TermId>()) as u64);
         }
+        if let Some(sharing) = diagonal && let Some(w) = walk.as_ref()
+            && !w.zero && let Some(predicate) = w.predicate
+        {
+            let Some(mut space) = Space::new(self.budget, input, self.interrupt) else {
+                report("capacity", Counts::default());
+                return false
+            };
+            let mut meter = Meter::new(cfg);
+            let started = meter.begin();
+            let result = on_data!(self, |g| returns::retain(g, predicate, (rows, slots.0), sharing, &mut meter, &mut space));
+            meter.end(started);
+            let ok = result.is_some();
+            let why = if ok { "eligible" } else { "capacity" };
+            meter.report((cfg, cfg.mode), Some(w), n, result.unwrap_or_default(), why, space.peak());
+            return ok
+        }
         if cfg.mode == Mode::Observe {
             let counts = count(rows, slots, input, self.budget, || self.check());
             let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
             report(reason, counts.unwrap_or_default());
-            return false
-        }
-        if cfg.mode == Mode::Auto {
-            report("auto_hold", Counts::default());
             return false
         }
         // A declined strip plan must not retry with unlimited root retention.
@@ -577,7 +608,7 @@ mod tests {
         let mut rows: Vec<Row> = [[3, 1], [4, 2], [3, 1], [2, 1], [4, 1]].map(|v| v.map(TermId).to_vec()).into();
         let path = P::Rev(Box::new(P::Plus(Box::new(P::Link(None)))));
         let walk = Walk::from_path(&path, false);
-        let classify = |input: &[Row]| columns(Endpoint::Column(0), Endpoint::Column(1), walk.as_ref(), input, || {});
+        let classify = |input: &[Row]| columns(Endpoint::Column(0), Endpoint::Column(1), walk.as_ref(), input, false, || {});
         let slots = classify(&rows).unwrap();
         let budget = MemoryBudget::new(220);
         let c = count(&rows, slots, 200, Some(&budget), || {}).unwrap();
@@ -587,8 +618,8 @@ mod tests {
         assert_eq!(budget.used(), 0);
         rows.last_mut().unwrap()[1] = UNBOUND;
         assert_eq!(classify(&rows), Err("unbound"));
-        assert_eq!(columns(Endpoint::Column(0), Endpoint::Column(0), walk.as_ref(), &rows, || {}), Err("same"));
-        assert_eq!(columns(Endpoint::Column(0), Endpoint::Term(TermId(9)), walk.as_ref(), &rows, || {}), Err("fixed"));
-        assert_eq!(columns(Endpoint::Column(0), Endpoint::Column(1), None, &rows, || {}), Err("unsupported"));
+        assert_eq!(columns(Endpoint::Column(0), Endpoint::Column(0), walk.as_ref(), &rows, false, || {}), Err("same"));
+        assert_eq!(columns(Endpoint::Column(0), Endpoint::Term(TermId(9)), walk.as_ref(), &rows, false, || {}), Err("fixed"));
+        assert_eq!(columns(Endpoint::Column(0), Endpoint::Column(1), None, &rows, false, || {}), Err("unsupported"));
     }
 }

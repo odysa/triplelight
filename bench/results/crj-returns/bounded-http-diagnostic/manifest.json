@@ -1,0 +1,208 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "products",
+    "workload_sha256": "8391ec82e74e7f39e3e5182dd7b116e0de24cc69e706be46a9d3c70c02b24e5e",
+    "graph_sha256": "86690a79e0853e3dc1776cd340dec273dc0a777358d3e9b8ccd2b04b4c9bf5ba"
+  },
+  "expected_triples": 6457,
+  "query_sha256": {
+    "common-13": "9d757813f22c2f6b661a012fec99b8d6172acb255605cc05cb1926064921d3a8",
+    "decoy-13": "f7b7cc8463a651c51a65fa64fd7ab8bac9b1a3126801c324d7f5a4ec1c3ca709",
+    "split-13": "f5636cffba59df219dd28e2381fec68d4dae0d9cb6c5b50a821e549c3e2735e8",
+    "diagonal-13": "bf47f73fefa834e931dbc91cb196e1f3c848769c4d59cef2c312258630323ef4",
+    "negative-13": "164289ab0dfbb107baa6c8a307668108a6cb681b5e94ca4a4f159a7ba60ddbdb",
+    "skew-13": "8aacbbddf09704247c8b65026c8d7e239622f77c456122e56a418481b0fc6289",
+    "inverse-13": "3a6e768f249735f2a8a91b7c67f771590650a2c816aa0edcfc99c6ffe476aa96",
+    "common-32": "f05e957a53711b957843ef082e53880ff34777b41fb286f04ac7b328666c8fbd",
+    "decoy-32": "f76d26fb9b15fe098043f218d816a8cc41d425f094cd4bcffa713e78fdd84354",
+    "split-32": "f4fec508d699961807a4cb08ee7e77b01dd5c6ba433bf483939639e9b23d1073",
+    "diagonal-32": "0270e423928ff22e44db883a4cd912aadcd9383f43331e2c47a611d83c76065a",
+    "negative-32": "cf1835d19172d2d26c28d987448312b6e529a2792b628e78d53356c6022f1183",
+    "skew-32": "5569fe552920343369723f5f9c0a63edd2de13095e59f00602d8b85a245c0e98",
+    "inverse-32": "288d8fa83d4f76d8462d22bd21caa510d7e171cd45d8087543eac00d4e148cb5",
+    "common-64": "5084af6e0f1263954f9289d6098e139793471fcc7769865836c335ff48dae657",
+    "decoy-64": "3a51f925578af79f4773f2724b745604883c82f2509aded3635166197a21b0b6",
+    "split-64": "3756bb1b64f0ef1c3db7296b84434168c0881041c01805bb61ebb1f62bdf47fe",
+    "diagonal-64": "4fdf73e7c645876d64f16e66b19b49e287766e0ddbf261c1e1b13dc44b3e9e6e",
+    "negative-64": "23b90b0db60fac14a253d7a9110c1cc74afa4177906a8d44babb954793d04b51",
+    "skew-64": "726ae42a9d3e51c6c960d57023f1ccb62ea7d5d6699b207c3908ca9965bc8d8c",
+    "inverse-64": "93db99772a1fc0e51262eeae377fd233126204f783314b5068d3fb5dcfcdb4a8",
+    "common-128": "080fd6b456951f7d3b26966b0f483af3f1e8b49aa2d4f950f0107081de59cd16",
+    "decoy-128": "004306184b34e8117d8d499038e12458d411c6f9bcdc1d30e63e329a6a3bfb23",
+    "split-128": "6af133fafaea80f862886fde10ee8516c1df06945334647cc4539a56edd38de1",
+    "diagonal-128": "12aa0372cabe612b2ddf6af7891c45e3af9cc239cb29c9eae42b41c0ee63ec39",
+    "negative-128": "5152db71680d88f5630f3e764e6467f8774ad62e0071ed2b61ad275b56726197",
+    "skew-128": "592f5fbef87846c007badf77695f6fb7524adc52263fe4c7831558d16e64e73b",
+    "inverse-128": "af061c73c5cc74ef42e3121dccc253fd392b9828cc85b48e1062be9815701748"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "http",
+  "binaries": {
+    "main": "d8f7570beb2c057fcf3396d8ec63958c3012cab47db943759aa173f7911c8a61",
+    "release": "7f59c2d62de9745357b095b5f1affe5eda805a6611d009d868d2318d73bb3e2c"
+  },
+  "store": "9f6481a6dd114b71992766c0389bbea40ad7bdae66ce8baa48d92dab044be0c8",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T16:01:33Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "retire"
+    ],
+    [
+      0,
+      "retire@2"
+    ],
+    [
+      0,
+      "retire@5"
+    ],
+    [
+      0,
+      "retire+@5"
+    ],
+    [
+      0,
+      "hub@5"
+    ],
+    [
+      0,
+      "hub+@5"
+    ],
+    [
+      0,
+      "two@5"
+    ],
+    [
+      0,
+      "two+@5"
+    ],
+    [
+      0,
+      "two_matched"
+    ],
+    [
+      0,
+      "auto"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    },
+    "retire": {
+      "crj": "paired",
+      "factor": "retire",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    },
+    "retire@2": {
+      "crj": "paired",
+      "factor": "retire",
+      "diagonal": null,
+      "strip": 2,
+      "strip_retire": false
+    },
+    "retire@5": {
+      "crj": "paired",
+      "factor": "retire",
+      "diagonal": null,
+      "strip": 5,
+      "strip_retire": false
+    },
+    "retire+@5": {
+      "crj": "paired",
+      "factor": "retire",
+      "diagonal": null,
+      "strip": 5,
+      "strip_retire": true
+    },
+    "hub@5": {
+      "crj": "paired",
+      "factor": "hub",
+      "diagonal": null,
+      "strip": 5,
+      "strip_retire": false
+    },
+    "hub+@5": {
+      "crj": "paired",
+      "factor": "hub",
+      "diagonal": null,
+      "strip": 5,
+      "strip_retire": true
+    },
+    "two@5": {
+      "crj": "paired",
+      "factor": "two",
+      "diagonal": null,
+      "strip": 5,
+      "strip_retire": false
+    },
+    "two+@5": {
+      "crj": "paired",
+      "factor": "two",
+      "diagonal": null,
+      "strip": 5,
+      "strip_retire": true
+    },
+    "two_matched": {
+      "crj": "paired",
+      "factor": "two_matched",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    },
+    "auto": {
+      "crj": "auto",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    }
+  },
+  "factor_policy": {
+    "retire": "retire",
+    "retire@2": "retire",
+    "retire@5": "retire",
+    "retire+@5": "retire",
+    "hub@5": "hub",
+    "hub+@5": "hub",
+    "two@5": "two",
+    "two+@5": "two",
+    "two_matched": "two_matched"
+  }
+}

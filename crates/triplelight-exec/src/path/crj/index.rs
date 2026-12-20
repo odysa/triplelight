@@ -120,6 +120,19 @@ impl<T: Record> Table<T> {
     }
 
     pub(super) fn clear(&mut self, space: &Space<'_>) {
+        // A long first sweep can leave a large table for tiny later ones.
+        // Remove in reverse insertion order. Even after rehash, no earlier
+        // record probed through a slot installed later, so no tombstones.
+        if self.len() < self.slots.len() / 16 {
+            for i in (0..self.len()).rev() {
+                if i.is_multiple_of(4096) { space.check() }
+                let slot = self.slot(self.records[i].key());
+                debug_assert_eq!(self.slots[slot] as usize, i);
+                self.slots[slot] = END;
+            }
+            self.records.clear();
+            return
+        }
         self.records.clear();
         for chunk in self.slots.chunks_mut(4096) {
             space.check();

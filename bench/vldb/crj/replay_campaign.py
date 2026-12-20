@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-from workloads import products
+from workloads import products, returns
 
 
 def unpack(root, destination):
@@ -35,7 +35,9 @@ def unpack(root, destination):
 
 
 def fixture(folder, spec):
-    if "families" in spec:
+    if spec["split"] == "returns":
+        returns.generate(folder, spec["sizes"])
+    elif "families" in spec:
         products.generate(folder, spec["sizes"], spec["families"])
     elif spec["split"] == "rectangle":
         generate.generate(folder, "rectangle", generate.SIZES["rectangle"])

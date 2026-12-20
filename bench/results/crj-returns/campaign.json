@@ -1,0 +1,94 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "d8f7570beb2c057fcf3396d8ec63958c3012cab47db943759aa173f7911c8a61",
+      "release": "7f59c2d62de9745357b095b5f1affe5eda805a6611d009d868d2318d73bb3e2c"
+    },
+    "ids": {
+      "main": "437be450b9057fd16bb972bada9231b3490fc0cb96d456d8c0aef7bbbcc52b82",
+      "release": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a"
+    }
+  },
+  "fixtures": {
+    "bounded": {
+      "split": "products",
+      "arms": [
+        "main",
+        "disabled",
+        "retire",
+        "retire@2",
+        "retire@5",
+        "retire+@5",
+        "hub@5",
+        "hub+@5",
+        "two@5",
+        "two+@5",
+        "two_matched",
+        "auto"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        13,
+        32,
+        64,
+        128
+      ],
+      "families": [
+        "common",
+        "decoy",
+        "split",
+        "diagonal",
+        "negative",
+        "skew",
+        "inverse"
+      ]
+    },
+    "held": {
+      "split": "held",
+      "arms": [
+        "main",
+        "disabled",
+        "forward",
+        "reverse",
+        "heuristic",
+        "independent",
+        "paired",
+        "meeting",
+        "meeting_filter",
+        "diagonal-prune",
+        "auto"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "returns": {
+      "split": "returns",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "diagonal-base",
+        "diagonal-walk",
+        "diagonal-cut",
+        "diagonal-both",
+        "diagonal-prune",
+        "auto"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        31,
+        127,
+        511
+      ]
+    }
+  }
+}

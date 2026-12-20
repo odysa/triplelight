@@ -17,6 +17,7 @@ use std::sync::OnceLock;
 
 #[derive(Copy, Clone)]
 enum Policy {
+    Adaptive,
     Filter,
     Count(rectangle::Strategy),
 }
@@ -30,6 +31,7 @@ fn policy() -> Option<Policy> {
         Ok("matching") => Some(Policy::Count(rectangle::Strategy::Matching)),
         Ok("two") => Some(Policy::Count(rectangle::Strategy::Two)),
         Ok("two_matched") => Some(Policy::Count(rectangle::Strategy::TwoMatched)),
+        Err(std::env::VarError::NotPresent) if crate::path::crj::adaptive() => Some(Policy::Adaptive),
         _ => None,
     })
 }
@@ -269,9 +271,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let GraphPattern::Join { left, right } = inner else {
             return None;
         };
-        let Policy::Count(strategy) = policy()? else {
-            return None;
-        };
+        let policy = policy()?;
+        if matches!(policy, Policy::Filter) { return None; }
         let GraphPattern::Bgp { patterns } = &**left else {
             return None;
         };
@@ -304,7 +305,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let batch = self.crj_pairs(path)?;
         let (n, m) = (self.count(p, &k), self.count(q, &h));
-        rectangle::count_product(batch, [n, m], strategy, rectangle::strip_slots(), || {
+        let slots = rectangle::strip_slots();
+        let (strategy, slots) = match policy {
+            Policy::Filter => return None,
+            Policy::Count(strategy) => (strategy, slots),
+            Policy::Adaptive => rectangle::select([n, m], self.budget.map_or(u64::MAX, |b| b.available()), slots),
+        };
+        rectangle::count_product(batch, [n, m], strategy, slots, || {
             let sources = self.read_axis(p, k, n.try_into().ok()?)?;
             let targets = self.read_axis(q, h, m.try_into().ok()?)?;
             Some([sources, targets])

@@ -9,7 +9,7 @@ import sys
 import rectangle
 from families import ABSENT, EDGE, SIZES, Graph, families, node
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
 from run_queries import canonical
 from wdbench.prepare import digest
 
