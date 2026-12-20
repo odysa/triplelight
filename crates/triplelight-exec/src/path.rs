@@ -691,6 +691,44 @@ impl Walk {
 }
 
 impl Witnesses {
+    /// Reserve the source list and replay workspace before ordering the
+    /// sources. If replay exhausts its edge allowance, discard all rows.
+    fn rows<S: Snapshot + ?Sized, G: Snapshot + ?Sized>(
+        mut self, ctx: &Ctx<'_, S>, graph: &G, walk: &Walk, [s, k]: [usize; 2],
+        mut trace: Option<plan_trace::Trace>,
+    ) -> Option<Vec<Row>> {
+        let _work = ctx.reserve(self.labels.len() as u64 * 256);
+        let check = || ctx.check();
+        let mut out: PathBuffer<'_, Row> = ctx.list(ctx.row_bytes());
+        let mut spans: FastMap<TermId, std::ops::Range<usize>> = FastMap::default();
+        for x in self.starts(graph, walk.reverse, check, trace.as_mut()) {
+            check();
+            let root = self.representative(x, check);
+            let bind = |key| {
+                let mut row = ctx.empty_row();
+                row[s] = x;
+                row[k] = key;
+                row
+            };
+            // Reference the first complete output group. Neither a
+            // second key list nor a per-source traversal is needed.
+            if let Some(span) = spans.get(&root) {
+                for i in span.clone() {
+                    if i.is_multiple_of(4096) { check() }
+                    out.push(bind(out.values[i][k]));
+                }
+            } else {
+                let start = out.values.len();
+                self.emit(graph, walk, root, check, |key| out.push(bind(key)))?;
+                if out.values.len() - start > 1 {
+                    spans.insert(root, start..out.values.len());
+                }
+            }
+        }
+        if let Some(tr) = trace { tr.finish("path-witnesses", out.values.len()); }
+        Some(out.values)
+    }
+
     /// Recover the original graph-domain order without building either
     /// global key list. Every propagated vertex already has a graph edge.
     fn starts<S: Snapshot + ?Sized>(
@@ -805,7 +843,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if s == k || !matches!(path, Ppe::ZeroOrMore(_) | Ppe::ZeroOrOne(_)) { return None }
         let walk = Walk::from_path(&self.resolve_path(path), false)?;
         let (anchor, tail) = self.suffix(right, k)?;
-        let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
         let cap = self.budget.map_or(1 << 20, |b| (b.available() / 384).min(1 << 20) as usize);
         if cap == 0 { return None }
         // A constant anchors a nullable suffix even outside the graph,
@@ -814,37 +852,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let check = || self.check();
         on_data!(self, |g| {
             let (_, keys) = tail.reachable(g, anchor, Demand::Complete(cap), check)?;
-            let mut info = walk.witnesses(g, keys, cap, check)?;
-            let starts = info.starts(g, walk.reverse, check, trace.as_mut());
-            let _work = self.reserve(starts.len() as u64 * 256);
-            let mut out: PathBuffer<'_, Row> = self.list(self.row_bytes());
-            let mut spans: FastMap<TermId, std::ops::Range<usize>> = FastMap::default();
-            for &x in &starts {
-                check();
-                let root = info.representative(x, check);
-                let bind = |key| {
-                    let mut row = self.empty_row();
-                    row[s] = x;
-                    row[k] = key;
-                    row
-                };
-                // Reference the first complete output group. Neither a
-                // second key list nor a per-source traversal is needed.
-                if let Some(span) = spans.get(&root) {
-                    for i in span.clone() {
-                        if i.is_multiple_of(4096) { check() }
-                        out.push(bind(out.values[i][k]));
-                    }
-                } else {
-                    let start = out.values.len();
-                    info.emit(g, &walk, root, check, |key| out.push(bind(key)))?;
-                    if out.values.len() - start > 1 {
-                        spans.insert(root, start..out.values.len());
-                    }
-                }
-            }
-            if let Some(tr) = trace { tr.finish("path-witnesses", out.values.len()); }
-            Some(out.values)
+            walk.witnesses(g, keys, cap, check)?.rows(self, g, &walk, [s, k], trace)
         })
     }
 }
