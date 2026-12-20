@@ -1,6 +1,9 @@
 use super::*;
 use crate::{Interrupt, MemoryBudget, bgp::sorted_probe_tests::Triples};
 use orbit::Method;
+use transpose::Mode;
+
+const PROJECTIONS: [Mode; 3] = [Mode::Transpose, Mode::Selective, Mode::Hybrid];
 
 const METHODS: [Method; 5] = [
     Method::Chain,
@@ -95,6 +98,14 @@ fn all_three_vertex_steps_keep_identity_overlap_and_hidden_witnesses_in_order() 
                     method.label()
                 );
             }
+            for projection in PROJECTIONS {
+                assert_eq!(
+                    query.aggregate(&scope, Plan::Transpose(projection)),
+                    Some(n),
+                    "{mask} {reverse}"
+                );
+                assert_eq!(budget.used(), 0);
+            }
             assert!(query.one_step(&scope, 7).unwrap() <= n);
             assert_eq!(query.backwards(&scope, 7, None), Some(n));
             for compact in [false, true] {
@@ -135,7 +146,13 @@ fn pivot_union_counts_repeated_leaves_cycles_and_maximum_ids_only_once() {
     for method in METHODS {
         assert_eq!(query.orbit(&scope, 3, method, None), Some(9));
     }
-    for plan in [Plan::Compact, Plan::Lazy, Plan::Count, Plan::Pivot] {
+    for plan in [
+        Plan::Compact,
+        Plan::Lazy,
+        Plan::Count,
+        Plan::Pivot,
+        Plan::Transpose(Mode::Transpose),
+    ] {
         assert_eq!(query.aggregate(&scope, plan), Some(9));
     }
     assert_eq!(budget.used(), 0);
@@ -159,7 +176,13 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
                 assert_eq!(n, 6);
             }
         }
-        for plan in [Plan::Compact, Plan::Lazy, Plan::Pivot, Plan::Count] {
+        for plan in [
+            Plan::Compact,
+            Plan::Lazy,
+            Plan::Pivot,
+            Plan::Count,
+            Plan::Transpose(Mode::Transpose),
+        ] {
             if let Some(n) = query.aggregate(&scope, plan) {
                 assert_eq!(n, 6);
             }
@@ -171,6 +194,9 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
         assert_eq!(budget.used(), 0);
     }
     for plan in [
+        Plan::Transpose(Mode::Transpose),
+        Plan::Transpose(Mode::Selective),
+        Plan::Transpose(Mode::Hybrid),
         Plan::Orbit(Method::Orbit),
         Plan::Orbit(Method::Chain),
         Plan::Orbit(Method::Cover),
@@ -510,6 +536,86 @@ fn two_tails_sharing_a_cycle_straddle_brent_checkpoint_boundaries() {
             );
             assert!(trace.contains("recovered_roots=1 "), "{trace}");
             assert_eq!(budget.used(), 0);
+        }
+    }
+}
+
+#[test]
+fn sparse_predecessors_preserve_full_leaf_postings_and_aliased_suffix_weights() {
+    let n = 64;
+    let mut data = Vec::new();
+    for i in 1..=n {
+        let x = 100 + i;
+        let hub = 200 + i;
+        data.extend([
+            [i, 8, x],
+            [x, 8, hub],
+            [hub, 8, 300 + i],
+            [hub, 9, 401],
+            [hub, 9, 402],
+        ]);
+        for j in 1..=n {
+            data.push([1000 + n * i + j, 8, hub]);
+        }
+    }
+    let graph = Triples::new(&data);
+    let budget = MemoryBudget::new(16_384);
+    let scope = Scope {
+        graph: &graph,
+        budget: Some(&budget),
+        interrupt: None,
+    };
+    for projection in PROJECTIONS {
+        for (q, expected) in [(9, 2 * n * (n + 3)), (8, n * (2 * n + 6))] {
+            let mut query = shape(false);
+            query.edge = TermId(q);
+            let (actual, lines) =
+                crate::plan_trace::capture(|| query.aggregate(&scope, Plan::Transpose(projection)));
+            assert_eq!(actual, Some(expected));
+            assert_eq!(budget.used(), 0);
+            let trace = lines.join(" ");
+            for key in [
+                "strategy=open-transpose",
+                "transpose_passes=2",
+                "transpose_keys=128",
+                "transpose_edges=128",
+                "transpose_bytes=2048",
+                "induced_seeks=0",
+                "transpose_declined=false",
+            ] {
+                assert!(trace.contains(key), "missing {key} in {trace}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_wide_active_source_declines_during_sizing_and_the_retry_fits() {
+    let mut data = vec![[2, 8, 1], [100, 9, 7]];
+    for i in 100..600 {
+        data.push([1, 8, i]);
+    }
+    let graph = Triples::new(&data);
+    let budget = MemoryBudget::new(2048);
+    let scope = Scope {
+        graph: &graph,
+        budget: Some(&budget),
+        interrupt: None,
+    };
+    for projection in PROJECTIONS {
+        let (answer, lines) = crate::plan_trace::capture(|| {
+            shape(false).aggregate(&scope, Plan::Transpose(projection))
+        });
+        let trace = lines.join(" ");
+        assert_eq!(answer, Some(3));
+        assert_eq!(budget.used(), 0);
+        assert!(trace.contains("transpose_declined=true"), "{trace}");
+        assert!(trace.contains("transpose_bytes=0"), "{trace}");
+        if projection == Mode::Transpose {
+            assert!(trace.contains("transpose_passes=1"), "{trace}");
+            assert!(trace.contains("transpose_edges=500"), "{trace}");
+        } else {
+            assert!(trace.contains("transpose_passes=0"), "{trace}");
         }
     }
 }

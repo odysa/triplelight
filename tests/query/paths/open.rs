@@ -68,6 +68,9 @@ fn arm() -> Option<String> {
                 | "recover"
                 | "reciprocal"
                 | "orbit"
+                | "transpose"
+                | "selective"
+                | "hybrid"
         )
     })
 }
@@ -92,6 +95,10 @@ fn open_star_preserves_private_keys_and_the_full_order_in_both_directions() {
                 {
                     if step == ":missing" {
                         "open-count".to_string()
+                    } else if plan == "selective" {
+                        "open-compact".to_string()
+                    } else if plan == "hybrid" {
+                        "open-orbit".to_string()
                     } else {
                         format!("open-{plan}")
                     }
@@ -150,7 +157,8 @@ fn optional_scope_bound_sources_and_projection_do_not_lose_duplicates() {
                 && !trace.contains("strategy=open-cover")
                 && !trace.contains("strategy=open-recover")
                 && !trace.contains("strategy=open-reciprocal")
-                && !trace.contains("strategy=open-orbit"),
+                && !trace.contains("strategy=open-orbit")
+                && !trace.contains("strategy=open-transpose"),
             "{q} {trace}"
         );
     }
@@ -264,6 +272,7 @@ fn disabling_count_pushdown_keeps_ordinary_grouping_over_the_row_plan() {
         "recover",
         "reciprocal",
         "orbit",
+        "transpose",
     ] {
         assert!(
             !trace.contains(&format!("strategy=open-{policy}")),
