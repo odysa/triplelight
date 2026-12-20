@@ -52,3 +52,67 @@ For a **dedicated disposable** QLever server on loopback, substitute
 `--qlever http://127.0.0.1:7001/` for the binary and store. The driver clears the
 complete QLever result cache and checks that every cache counter is zero before
 each request, outside the measured interval. Filesystem caches remain warm.
+
+## Compare HTTP and embedded Rust
+
+Build both executables together on Unix. Run one workload against a bare
+`build-disk` base, for example the one prepared above.
+
+```sh
+cargo build --release --locked --features server --bin triplelight --example embedded_bench
+python3 bench/vldb/modes.py synthetic:bsbm "$work/base" "$work/all.json"
+```
+
+Use `--modes http`, `--modes owned`, or `--modes ids` for one mode. By default
+the driver runs all three sequentially and requires matching typed answers.
+To measure your own requests, replace `synthetic:bsbm` with a directory of
+deterministic SELECT `.rq` files and supply the corresponding disk base.
+Use a local filesystem with space in `TMPDIR` for a full copy of the base and
+one JSON file per distinct answer. The original base stays read-only.
+
+| Mode | Timed work |
+|---|---|
+| `http` | Loopback SPARQL POST through the final JSON byte, including connection, query evaluation and server-side formatting |
+| `owned` | `Database::query` including parsing, planning, execution, materialization of owned RDF terms and a pass over the rows |
+| `ids` | `Database::read().query_ids` including parsing, planning, execution and a pass over the returned rows, normally represented as term IDs |
+
+Each application opens once for the suite. Statistics are ready before the
+first request. The block cache target is 6144 MiB for each mode. The embedded
+driver copies the same base into a disposable database as its first generation.
+Both programs use mimalloc on Linux. There is no prepared-query or answer cache.
+The driver runs two warm-ups and `--runs 5` timed repetitions per query.
+The first two measurements include any column admission work. These are
+first requests on a running process with a warm filesystem, not cold disk reads.
+
+The embedded timer stops before hashing, verification, JSON conversion, file
+I/O or freeing the result. Each row slice is passed through `black_box`.
+`drop_ms` records destruction separately after verification. A process-local
+fingerprint avoids repeatedly writing identical results. Each distinct
+fingerprint is exported as SPARQL JSON. The Python driver compares row counts
+and the same typed SHA-256 digests as the HTTP runner. A mismatch stops the run.
+
+### Compare two revisions
+
+Add `--baseline PATH_TO_A_RELEASE --release PATH_TO_B_RELEASE` to run A, B,
+B, A for **each** mode, one process at a time. Both directories need
+`triplelight` and `examples/embedded_bench` for a full comparison. If the older
+revision predates this benchmark, copy only the Rust example source into its
+checkout before building it. Use the same toolchain, hardware and flags.
+Each reported number is the mean of the two process medians for a revision.
+The output includes the individual timings, executable hashes, per-query
+digests, base manifest hash and Linux boot identifier. Compare like modes.
+
+### Column reuse across parameters
+
+The HTTP-only stress run includes alternative query constants in the same
+process after the first three queries. Use the three bases from `workload.py`
+and a literal `{suite}` in the store path. The default is statistics off.
+
+```sh
+python3 bench/vldb/paired.py "$release_a/triplelight" "$release_b/triplelight" \
+    "$work/base-{suite}" "$work/reuse.json"
+```
+
+Pass `--small` for just the aggregates and variants or `--stats` for the
+statistics-enabled server. See [the report](../../docs/perf-vldb-wave12.md)
+for admission latency, peak resident memory and per-mode measurements.
