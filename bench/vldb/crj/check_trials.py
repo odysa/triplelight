@@ -73,11 +73,16 @@ def inspect(root):
         require(not records.read(), "unexpected extra attempts")
     require(totals == receipt["counts"], "status count drift")
     require(not ({"mismatch", "invalid_answer"} & totals.keys()), "failed correctness")
+    paired = any("resident_bytes" in row or "startup_ns" in row for rows in all_rows.values() for row in rows)
+    require(paired == ("cache_pair" in m), "cache marker drift")
     return m, all_rows
 
 
 def summarize(root):
     m, data = inspect(root)
+    if "cache_pair" in m:
+        import cache_pairs
+        return cache_pairs.summarize(m, data)
     clock = m["mode"] + "_ns"
     names = list(m["query_sha256"])
     result = dict(mode=m["mode"], diagnostics=m["diagnostics"], attempts=sum(map(len, data.values())), arms={})
