@@ -18,6 +18,9 @@ from run import check_body, session
 
 
 ARMS = ("meeting", "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "paired", "defer-direct")
+FENCES = ("meeting", "defer-forward", "defer-reverse", "fence-free-forward",
+          "fence-free-reverse", "fence-degree-forward", "fence-degree-reverse")
+EXTRA = ("fence_free", "fence_degree", "fence_counts", "max_lag")
 ORDER = tuple(f"c2rpqs/{k}" for k in (234, 129, 133, 125, 126, 143, 124, 132, 127, 123))
 PINNED = {
     "crj-reference/independent-v1.json": "8137214ea35e989659e3e8205b624ed244a4c79a59ebe356b948a3cf1a8b81da",
@@ -29,6 +32,7 @@ LIMITS = dict(timeout=60, grace=2, startup_timeout=200, cache_mb=1024, memory_mb
               max_bytes=536870912, max_rows=1000000, expected_triples=1253567798)
 SETTINGS = dict(protocol="crj-deferred-ids-v1", manifest_sha256=prefix.MANIFEST, rayon_num_threads=2,
                 limits=LIMITS, references=PINNED)
+FENCE_SETTINGS = dict(SETTINGS, protocol="crj-fence-ids-v1")
 DEMAND = ("rows", "sources", "targets", "pairs")
 WORK = ("events", "edges", "seeks", "rounds", "counts", "deferred", "repaid")
 BATCH = set("v strategy eligible reason plus inverse predicate_known scheduler_ns fallback probe_ns "
@@ -61,7 +65,8 @@ def fields(value, expected):
 
 def project(batch, arm, key, active):
     deferred = arm != eager(arm)
-    fields(batch, BATCH if deferred else BATCH - {"deferred", "repaid"})
+    extras = EXTRA if arm.startswith("fence-") else ()
+    fields(batch, BATCH.union(extras) if deferred else BATCH - {"deferred", "repaid"})
     expected = dict(v=1, strategy=arm, eligible=active, reason="eligible" if active else "fixed",
                     plus=key != ORDER[0], inverse=False, predicate_known=True, fallback=False,
                     pruned_edges=0, gap_hits=0, walk_hits=0, trace_omitted=False)
@@ -71,7 +76,7 @@ def project(batch, arm, key, active):
         require(batch["rows"] == 257 and all(batch[k] == 0 for k in batch.keys() - expected.keys() - {"rows"}),
                 "fixed endpoint did work")
         return batch["rows"]
-    return {k: batch.get(k, 0) for k in DEMAND + WORK}
+    return {k: batch.get(k, 0) for k in DEMAND + WORK + extras}
 
 
 def samples(arm, attempts, dispatch):
@@ -90,14 +95,33 @@ def samples(arm, attempts, dispatch):
                    fixed_rows=[project(batch, arm, key, False) for batch in other])
 
 
+def check_fence(arm, work, baseline_counts=0):
+    free, degree, counted, lag = (work[k] for k in EXTRA)
+    require(work["counts"] == baseline_counts + counted and free + degree <= work["rounds"], "fence cost")
+    require(bool(lag) == bool(work["deferred"]) and lag <= work["deferred"], "fence lag")
+    require(not degree or counted, "no degree probe")
+    if arm.startswith("fence-free-"):
+        require(lag <= 2 and not degree and not counted, "free fence budget")
+    roots = work["targets"] if arm.endswith("forward") else work["sources"]
+    require(work["deferred"] - work["repaid"] <= roots * lag, "terminal fence debt")
+
+
+def nested(records):
+    for direction in ("forward", "reverse"):
+        bit, free, degree = [records[a + direction] for a in ("defer-", "fence-free-", "fence-degree-")]
+        for k in ("events", "edges", "seeks"):
+            require(bit[k] >= free[k] >= degree[k], "non-nested physical work")
+
+
 def check_work(arm, work, prior):
-    fields(work, DEMAND + WORK)
+    fence = arm.startswith("fence-")
+    fields(work, DEMAND + WORK + (EXTRA if fence else ()))
     require(all(map(uint, work.values())), "invalid work counter")
     require(all(work[k] == prior[k] for k in DEMAND + ("rounds",)), "demand shape or logical work drift")
     n, edges, seeks, rounds, counts, deferred, repaid = (work[k] for k in WORK)
     unpaid = deferred - repaid
     require(seeks == n and edges <= n and 0 <= prior["edges"] - edges <= unpaid, "physical prefix drift")
-    require(0 <= unpaid and deferred <= min(work["pairs"], rounds) and n + unpaid == rounds * 2,
+    require(0 <= unpaid and deferred <= (rounds if fence else min(work["pairs"], rounds)) and n + unpaid == rounds * 2,
             "invalid closing event balance")
     require(arm != eager(arm) or not deferred, "eager arm cannot defer")
     cap = work["sources"] + work["targets"] - 1
@@ -105,10 +129,13 @@ def check_work(arm, work, prior):
         cap = work["sources"]
     if arm in ("defer-forward", "defer-direct"):
         cap = work["targets"]
-    require(unpaid <= cap, "impossible terminal debt")
+    if fence:
+        check_fence(arm, work)
+    else:
+        require(unpaid <= cap, "impossible terminal debt")
     if arm == "defer-degree":
         require(counts % 2 == 0 and deferred <= counts // 2 <= min(work["pairs"], rounds), "degree probes")
-    else:
+    elif not fence:
         require(counts == 0, "unreported degree policy")
     opt = prior["bound"]["lower"]
     require(opt <= n <= 2 * opt - unpaid, "inconsistent with prior prefix optimum")
@@ -129,6 +156,9 @@ def summarize(arm, receipts, answers, cuts):
         require(same(row["fixed_rows"], [257] if key == "c2rpqs/125" else []), "ineligible dispatch")
         by_query[key] = check_work(arm, row["work"], cuts[eager(arm), key])
     totals = {k: sum(r["work"][k] for r in rows) for k in ("rows", "pairs") + WORK}
+    if arm.startswith("fence-"):
+        totals.update({k: sum(r["work"][k] for r in rows) for k in EXTRA[:-1]})
+        totals["max_lag"] = max(r["work"]["max_lag"] for r in rows)
     opt = sum(r["prior_opt"] for r in by_query.values())
     saved = totals["deferred"] - totals["repaid"]
     return dict(eager=eager(arm), matches=len(rows), typed_rows=sum(r["typed"][0] for r in rows),
@@ -136,14 +166,17 @@ def summarize(arm, receipts, answers, cuts):
                 prior_opt=opt, ratio=str(Fraction(totals["events"], opt)), by_query=by_query)
 
 
-def report(ledger):
+def report(ledger, fences=False):
     fields(ledger, ("settings", "worker_sha256", "arms"))
-    require(same(ledger["settings"], SETTINGS) and sha(ledger["worker_sha256"]), "protocol drift")
-    fields(ledger["arms"], ARMS)
+    arms, expected = (FENCES, FENCE_SETTINGS) if fences else (ARMS, SETTINGS)
+    require(same(ledger["settings"], expected) and sha(ledger["worker_sha256"]), "protocol drift")
+    fields(ledger["arms"], arms)
     answers, cuts = references()
-    return dict(ledger_sha256=digest(encoded(ledger)), policies={
-        arm: summarize(arm, ledger["arms"][arm], answers, cuts) for arm in ARMS
-    })
+    policies = {arm: summarize(arm, ledger["arms"][arm], answers, cuts) for arm in arms}
+    if fences:
+        for i in range(len(ORDER)):
+            nested({arm: ledger["arms"][arm]["rows"][i]["work"] for arm in arms})
+    return dict(ledger_sha256=digest(encoded(ledger)), policies=policies)
 
 
 def collect(args, cases, arm, attempts, dispatch):
@@ -163,23 +196,25 @@ def collect(args, cases, arm, attempts, dispatch):
 def pack(args):
     # cohort() pins the store manifest and all ten query file hashes.
     cases = {c.key: c for c in prefix.cohort(args.source, args.store, "original")}
-    ledger = dict(settings=SETTINGS, worker_sha256=digest(args.binary.read_bytes()), arms={})
+    arms, settings, tag = (FENCES, FENCE_SETTINGS, "fence1") if args.fences else (ARMS, SETTINGS, "debt1")
+    ledger = dict(settings=settings, worker_sha256=digest(args.binary.read_bytes()), arms={})
     if args.command == "capture":
         args.private.mkdir(mode=0o700)
         os.environ["RAYON_NUM_THREADS"] = str(SETTINGS["rayon_num_threads"])
-    for arm in ARMS:
-        attempts, dispatch = (args.private / f"{name}-debt1-{arm}.jsonl" for name in ("probe", "debug"))
+    for arm in arms:
+        attempts, dispatch = (args.private / f"{name}-{tag}-{arm}.jsonl" for name in ("probe", "debug"))
         if args.command == "capture":
             collect(args, cases, arm, attempts, dispatch)
         a, d = attempts.read_bytes(), dispatch.read_bytes()
         ledger["arms"][arm] = dict(attempts_sha256=digest(a), dispatch_sha256=digest(d),
                                    rows=list(samples(arm, a, d)))
-    report(ledger)
+    report(ledger, args.fences)
     return ledger
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fences", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
     for cmd in ("pack", "capture"):
         p = sub.add_parser(cmd)
@@ -195,7 +230,7 @@ def main():
     raw = args.ledger.read_bytes()
     ledger = parse(raw)
     require(raw == encoded(ledger), "noncanonical ledger")
-    output = encoded(report(ledger))
+    output = encoded(report(ledger, args.fences))
     if args.verify:
         require(output == args.verify.read_bytes(), "report mismatch")
     else:

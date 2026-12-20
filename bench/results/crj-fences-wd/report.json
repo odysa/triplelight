@@ -1,0 +1,721 @@
+{
+  "ledger_sha256": "dd7fc117cc2c555073469c3923c2abfa056414f93ebf4443b6577576d2c3d439",
+  "policies": {
+    "meeting": {
+      "eager": "meeting",
+      "matches": 10,
+      "typed_rows": 732075,
+      "rows": 27227058,
+      "pairs": 416443,
+      "events": 666578,
+      "edges": 413589,
+      "seeks": 666578,
+      "rounds": 333289,
+      "counts": 0,
+      "deferred": 0,
+      "repaid": 0,
+      "saved": 0,
+      "saved_excluding_large": 0,
+      "prior_opt": 409593,
+      "ratio": "666578/409593",
+      "by_query": {
+        "c2rpqs/234": {
+          "events": 358,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 179,
+          "ratio": "2"
+        },
+        "c2rpqs/129": {
+          "events": 3396,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 2129,
+          "ratio": "3396/2129"
+        },
+        "c2rpqs/133": {
+          "events": 3438,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 2155,
+          "ratio": "3438/2155"
+        },
+        "c2rpqs/125": {
+          "events": 3400,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3400/2133"
+        },
+        "c2rpqs/126": {
+          "events": 904,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 488,
+          "ratio": "113/61"
+        },
+        "c2rpqs/143": {
+          "events": 647158,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 397758,
+          "ratio": "323579/198879"
+        },
+        "c2rpqs/124": {
+          "events": 1092,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 602,
+          "ratio": "78/43"
+        },
+        "c2rpqs/132": {
+          "events": 3400,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3400/2133"
+        },
+        "c2rpqs/127": {
+          "events": 1748,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 1007,
+          "ratio": "92/53"
+        },
+        "c2rpqs/123": {
+          "events": 1684,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 1009,
+          "ratio": "1684/1009"
+        }
+      }
+    },
+    "defer-forward": {
+      "eager": "meeting",
+      "matches": 10,
+      "typed_rows": 732075,
+      "rows": 27227058,
+      "pairs": 416443,
+      "events": 660948,
+      "edges": 412880,
+      "seeks": 660948,
+      "rounds": 333289,
+      "counts": 0,
+      "deferred": 11028,
+      "repaid": 5398,
+      "saved": 5630,
+      "saved_excluding_large": 96,
+      "prior_opt": 409593,
+      "ratio": "220316/136531",
+      "by_query": {
+        "c2rpqs/234": {
+          "events": 357,
+          "saved": 1,
+          "edges_saved": 1,
+          "counts": 0,
+          "prior_opt": 179,
+          "ratio": "357/179"
+        },
+        "c2rpqs/129": {
+          "events": 3378,
+          "saved": 18,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2129,
+          "ratio": "3378/2129"
+        },
+        "c2rpqs/133": {
+          "events": 3419,
+          "saved": 19,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2155,
+          "ratio": "3419/2155"
+        },
+        "c2rpqs/125": {
+          "events": 3382,
+          "saved": 18,
+          "edges_saved": 10,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3382/2133"
+        },
+        "c2rpqs/126": {
+          "events": 895,
+          "saved": 9,
+          "edges_saved": 6,
+          "counts": 0,
+          "prior_opt": 488,
+          "ratio": "895/488"
+        },
+        "c2rpqs/143": {
+          "events": 641624,
+          "saved": 5534,
+          "edges_saved": 656,
+          "counts": 0,
+          "prior_opt": 397758,
+          "ratio": "320812/198879"
+        },
+        "c2rpqs/124": {
+          "events": 1090,
+          "saved": 2,
+          "edges_saved": 1,
+          "counts": 0,
+          "prior_opt": 602,
+          "ratio": "545/301"
+        },
+        "c2rpqs/132": {
+          "events": 3382,
+          "saved": 18,
+          "edges_saved": 10,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3382/2133"
+        },
+        "c2rpqs/127": {
+          "events": 1743,
+          "saved": 5,
+          "edges_saved": 3,
+          "counts": 0,
+          "prior_opt": 1007,
+          "ratio": "1743/1007"
+        },
+        "c2rpqs/123": {
+          "events": 1678,
+          "saved": 6,
+          "edges_saved": 4,
+          "counts": 0,
+          "prior_opt": 1009,
+          "ratio": "1678/1009"
+        }
+      }
+    },
+    "defer-reverse": {
+      "eager": "meeting",
+      "matches": 10,
+      "typed_rows": 732075,
+      "rows": 27227058,
+      "pairs": 416443,
+      "events": 657641,
+      "edges": 409394,
+      "seeks": 657641,
+      "rounds": 333289,
+      "counts": 0,
+      "deferred": 14711,
+      "repaid": 5774,
+      "saved": 8937,
+      "saved_excluding_large": 80,
+      "prior_opt": 409593,
+      "ratio": "657641/409593",
+      "by_query": {
+        "c2rpqs/234": {
+          "events": 358,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 179,
+          "ratio": "2"
+        },
+        "c2rpqs/129": {
+          "events": 3383,
+          "saved": 13,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2129,
+          "ratio": "3383/2129"
+        },
+        "c2rpqs/133": {
+          "events": 3420,
+          "saved": 18,
+          "edges_saved": 10,
+          "counts": 0,
+          "prior_opt": 2155,
+          "ratio": "684/431"
+        },
+        "c2rpqs/125": {
+          "events": 3386,
+          "saved": 14,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3386/2133"
+        },
+        "c2rpqs/126": {
+          "events": 899,
+          "saved": 5,
+          "edges_saved": 2,
+          "counts": 0,
+          "prior_opt": 488,
+          "ratio": "899/488"
+        },
+        "c2rpqs/143": {
+          "events": 638301,
+          "saved": 8857,
+          "edges_saved": 4145,
+          "counts": 0,
+          "prior_opt": 397758,
+          "ratio": "212767/132586"
+        },
+        "c2rpqs/124": {
+          "events": 1086,
+          "saved": 6,
+          "edges_saved": 5,
+          "counts": 0,
+          "prior_opt": 602,
+          "ratio": "543/301"
+        },
+        "c2rpqs/132": {
+          "events": 3386,
+          "saved": 14,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3386/2133"
+        },
+        "c2rpqs/127": {
+          "events": 1743,
+          "saved": 5,
+          "edges_saved": 4,
+          "counts": 0,
+          "prior_opt": 1007,
+          "ratio": "1743/1007"
+        },
+        "c2rpqs/123": {
+          "events": 1679,
+          "saved": 5,
+          "edges_saved": 2,
+          "counts": 0,
+          "prior_opt": 1009,
+          "ratio": "1679/1009"
+        }
+      }
+    },
+    "fence-free-forward": {
+      "eager": "meeting",
+      "matches": 10,
+      "typed_rows": 732075,
+      "rows": 27227058,
+      "pairs": 416443,
+      "events": 660934,
+      "edges": 412870,
+      "seeks": 660934,
+      "rounds": 333289,
+      "counts": 0,
+      "deferred": 18301,
+      "repaid": 12657,
+      "fence_free": 5174,
+      "fence_degree": 0,
+      "fence_counts": 0,
+      "max_lag": 2,
+      "saved": 5644,
+      "saved_excluding_large": 100,
+      "prior_opt": 409593,
+      "ratio": "660934/409593",
+      "by_query": {
+        "c2rpqs/234": {
+          "events": 357,
+          "saved": 1,
+          "edges_saved": 1,
+          "counts": 0,
+          "prior_opt": 179,
+          "ratio": "357/179"
+        },
+        "c2rpqs/129": {
+          "events": 3377,
+          "saved": 19,
+          "edges_saved": 10,
+          "counts": 0,
+          "prior_opt": 2129,
+          "ratio": "3377/2129"
+        },
+        "c2rpqs/133": {
+          "events": 3418,
+          "saved": 20,
+          "edges_saved": 10,
+          "counts": 0,
+          "prior_opt": 2155,
+          "ratio": "3418/2155"
+        },
+        "c2rpqs/125": {
+          "events": 3381,
+          "saved": 19,
+          "edges_saved": 11,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "1127/711"
+        },
+        "c2rpqs/126": {
+          "events": 895,
+          "saved": 9,
+          "edges_saved": 6,
+          "counts": 0,
+          "prior_opt": 488,
+          "ratio": "895/488"
+        },
+        "c2rpqs/143": {
+          "events": 641614,
+          "saved": 5544,
+          "edges_saved": 662,
+          "counts": 0,
+          "prior_opt": 397758,
+          "ratio": "320807/198879"
+        },
+        "c2rpqs/124": {
+          "events": 1090,
+          "saved": 2,
+          "edges_saved": 1,
+          "counts": 0,
+          "prior_opt": 602,
+          "ratio": "545/301"
+        },
+        "c2rpqs/132": {
+          "events": 3381,
+          "saved": 19,
+          "edges_saved": 11,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "1127/711"
+        },
+        "c2rpqs/127": {
+          "events": 1743,
+          "saved": 5,
+          "edges_saved": 3,
+          "counts": 0,
+          "prior_opt": 1007,
+          "ratio": "1743/1007"
+        },
+        "c2rpqs/123": {
+          "events": 1678,
+          "saved": 6,
+          "edges_saved": 4,
+          "counts": 0,
+          "prior_opt": 1009,
+          "ratio": "1678/1009"
+        }
+      }
+    },
+    "fence-free-reverse": {
+      "eager": "meeting",
+      "matches": 10,
+      "typed_rows": 732075,
+      "rows": 27227058,
+      "pairs": 416443,
+      "events": 657532,
+      "edges": 409375,
+      "seeks": 657532,
+      "rounds": 333289,
+      "counts": 0,
+      "deferred": 18556,
+      "repaid": 9510,
+      "fence_free": 2337,
+      "fence_degree": 0,
+      "fence_counts": 0,
+      "max_lag": 2,
+      "saved": 9046,
+      "saved_excluding_large": 80,
+      "prior_opt": 409593,
+      "ratio": "657532/409593",
+      "by_query": {
+        "c2rpqs/234": {
+          "events": 358,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 179,
+          "ratio": "2"
+        },
+        "c2rpqs/129": {
+          "events": 3383,
+          "saved": 13,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2129,
+          "ratio": "3383/2129"
+        },
+        "c2rpqs/133": {
+          "events": 3420,
+          "saved": 18,
+          "edges_saved": 10,
+          "counts": 0,
+          "prior_opt": 2155,
+          "ratio": "684/431"
+        },
+        "c2rpqs/125": {
+          "events": 3386,
+          "saved": 14,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3386/2133"
+        },
+        "c2rpqs/126": {
+          "events": 899,
+          "saved": 5,
+          "edges_saved": 2,
+          "counts": 0,
+          "prior_opt": 488,
+          "ratio": "899/488"
+        },
+        "c2rpqs/143": {
+          "events": 638192,
+          "saved": 8966,
+          "edges_saved": 4164,
+          "counts": 0,
+          "prior_opt": 397758,
+          "ratio": "319096/198879"
+        },
+        "c2rpqs/124": {
+          "events": 1086,
+          "saved": 6,
+          "edges_saved": 5,
+          "counts": 0,
+          "prior_opt": 602,
+          "ratio": "543/301"
+        },
+        "c2rpqs/132": {
+          "events": 3386,
+          "saved": 14,
+          "edges_saved": 9,
+          "counts": 0,
+          "prior_opt": 2133,
+          "ratio": "3386/2133"
+        },
+        "c2rpqs/127": {
+          "events": 1743,
+          "saved": 5,
+          "edges_saved": 4,
+          "counts": 0,
+          "prior_opt": 1007,
+          "ratio": "1743/1007"
+        },
+        "c2rpqs/123": {
+          "events": 1679,
+          "saved": 5,
+          "edges_saved": 2,
+          "counts": 0,
+          "prior_opt": 1009,
+          "ratio": "1679/1009"
+        }
+      }
+    },
+    "fence-degree-forward": {
+      "eager": "meeting",
+      "matches": 10,
+      "typed_rows": 732075,
+      "rows": 27227058,
+      "pairs": 416443,
+      "events": 660928,
+      "edges": 412864,
+      "seeks": 660928,
+      "rounds": 333289,
+      "counts": 1949,
+      "deferred": 18301,
+      "repaid": 12651,
+      "fence_free": 2339,
+      "fence_degree": 2835,
+      "fence_counts": 1949,
+      "max_lag": 39,
+      "saved": 5650,
+      "saved_excluding_large": 100,
+      "prior_opt": 409593,
+      "ratio": "660928/409593",
+      "by_query": {
+        "c2rpqs/234": {
+          "events": 357,
+          "saved": 1,
+          "edges_saved": 1,
+          "counts": 1,
+          "prior_opt": 179,
+          "ratio": "357/179"
+        },
+        "c2rpqs/129": {
+          "events": 3377,
+          "saved": 19,
+          "edges_saved": 10,
+          "counts": 11,
+          "prior_opt": 2129,
+          "ratio": "3377/2129"
+        },
+        "c2rpqs/133": {
+          "events": 3418,
+          "saved": 20,
+          "edges_saved": 10,
+          "counts": 11,
+          "prior_opt": 2155,
+          "ratio": "3418/2155"
+        },
+        "c2rpqs/125": {
+          "events": 3381,
+          "saved": 19,
+          "edges_saved": 11,
+          "counts": 11,
+          "prior_opt": 2133,
+          "ratio": "1127/711"
+        },
+        "c2rpqs/126": {
+          "events": 895,
+          "saved": 9,
+          "edges_saved": 6,
+          "counts": 5,
+          "prior_opt": 488,
+          "ratio": "895/488"
+        },
+        "c2rpqs/143": {
+          "events": 641608,
+          "saved": 5550,
+          "edges_saved": 668,
+          "counts": 1888,
+          "prior_opt": 397758,
+          "ratio": "320804/198879"
+        },
+        "c2rpqs/124": {
+          "events": 1090,
+          "saved": 2,
+          "edges_saved": 1,
+          "counts": 2,
+          "prior_opt": 602,
+          "ratio": "545/301"
+        },
+        "c2rpqs/132": {
+          "events": 3381,
+          "saved": 19,
+          "edges_saved": 11,
+          "counts": 11,
+          "prior_opt": 2133,
+          "ratio": "1127/711"
+        },
+        "c2rpqs/127": {
+          "events": 1743,
+          "saved": 5,
+          "edges_saved": 3,
+          "counts": 5,
+          "prior_opt": 1007,
+          "ratio": "1743/1007"
+        },
+        "c2rpqs/123": {
+          "events": 1678,
+          "saved": 6,
+          "edges_saved": 4,
+          "counts": 4,
+          "prior_opt": 1009,
+          "ratio": "1678/1009"
+        }
+      }
+    },
+    "fence-degree-reverse": {
+      "eager": "meeting",
+      "matches": 10,
+      "typed_rows": 732075,
+      "rows": 27227058,
+      "pairs": 416443,
+      "events": 657528,
+      "edges": 409371,
+      "seeks": 657528,
+      "rounds": 333289,
+      "counts": 1426,
+      "deferred": 18556,
+      "repaid": 9506,
+      "fence_free": 1860,
+      "fence_degree": 477,
+      "fence_counts": 1426,
+      "max_lag": 6,
+      "saved": 9050,
+      "saved_excluding_large": 80,
+      "prior_opt": 409593,
+      "ratio": "219176/136531",
+      "by_query": {
+        "c2rpqs/234": {
+          "events": 358,
+          "saved": 0,
+          "edges_saved": 0,
+          "counts": 0,
+          "prior_opt": 179,
+          "ratio": "2"
+        },
+        "c2rpqs/129": {
+          "events": 3383,
+          "saved": 13,
+          "edges_saved": 9,
+          "counts": 8,
+          "prior_opt": 2129,
+          "ratio": "3383/2129"
+        },
+        "c2rpqs/133": {
+          "events": 3420,
+          "saved": 18,
+          "edges_saved": 10,
+          "counts": 8,
+          "prior_opt": 2155,
+          "ratio": "684/431"
+        },
+        "c2rpqs/125": {
+          "events": 3386,
+          "saved": 14,
+          "edges_saved": 9,
+          "counts": 8,
+          "prior_opt": 2133,
+          "ratio": "3386/2133"
+        },
+        "c2rpqs/126": {
+          "events": 899,
+          "saved": 5,
+          "edges_saved": 2,
+          "counts": 4,
+          "prior_opt": 488,
+          "ratio": "899/488"
+        },
+        "c2rpqs/143": {
+          "events": 638188,
+          "saved": 8970,
+          "edges_saved": 4168,
+          "counts": 1377,
+          "prior_opt": 397758,
+          "ratio": "319094/198879"
+        },
+        "c2rpqs/124": {
+          "events": 1086,
+          "saved": 6,
+          "edges_saved": 5,
+          "counts": 5,
+          "prior_opt": 602,
+          "ratio": "543/301"
+        },
+        "c2rpqs/132": {
+          "events": 3386,
+          "saved": 14,
+          "edges_saved": 9,
+          "counts": 8,
+          "prior_opt": 2133,
+          "ratio": "3386/2133"
+        },
+        "c2rpqs/127": {
+          "events": 1743,
+          "saved": 5,
+          "edges_saved": 4,
+          "counts": 5,
+          "prior_opt": 1007,
+          "ratio": "1743/1007"
+        },
+        "c2rpqs/123": {
+          "events": 1679,
+          "saved": 5,
+          "edges_saved": 2,
+          "counts": 3,
+          "prior_opt": 1009,
+          "ratio": "1679/1009"
+        }
+      }
+    }
+  }
+}

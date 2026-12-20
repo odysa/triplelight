@@ -214,3 +214,110 @@ executor. The in-memory test fixture copies a posting on seek, so elapsed
 times on it would confound the result with fixture behavior. End-to-end
 claims require real stores, explicit probe costs, matched plans and timed
 HTTP and embedded trials. The optimization remains disabled by default.
+
+## Disk experiments
+
+The [same-boot GCP campaign](../bench/results/crj-sorted-fences) ran
+[the frozen main build](https://github.com/odysa/triplelight/commit/adf1826bb29dd4ffcf7e0fd0198b901e267dfd56)
+and [the fence experiment](https://github.com/odysa/triplelight/commit/564bdea57a4753131ec01925b151dfa652f1af6c).
+A four-vCPU N2 high-memory machine used four Rayon threads, 128 MiB of
+engine cache, a 256 MiB query limit and a ten-second timeout.
+All 17,820 attempts completed, including diagnostics and warmups.
+An independent graph evaluator checks typed answers and multiplicities.
+The 54 held cases used two mirrored blocks with one warmup and three
+timed calls per visit. OS page residency was uncontrolled.
+
+| Direction | Policy | Events | Edges | Extra counts | Largest lag | Rust GM | HTTP GM |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Both | Meeting | 149,682 | 75,678 | 0 | 0 | | |
+| Forward | One bit | 148,959 | 75,318 | 0 | 1 | 1 | 1 |
+| Forward | Free | 148,614 | 75,318 | 0 | 2 | 1.003 | 1.005 |
+| Forward | Degree | 148,614 | 75,318 | 24 | 257 | 1.013 | 1.016 |
+| Reverse | One bit | 148,977 | 75,330 | 0 | 1 | 1 | 1 |
+| Reverse | Free | 148,974 | 75,327 | 0 | 2 | 1.036 | 0.990 |
+| Reverse | Degree | 148,974 | 75,327 | 336 | 2 | 1.044 | 0.971 |
+
+GM takes the geometric mean of one-bit time divided by treatment time
+per query in the same direction. The forward saving consists entirely
+of posting ends. The additional degree information saves no further
+events here, even with a lag of 257. All arms also make 30 domain
+counts. Reverse degree loses 43 of 54 HTTP cases against reverse
+one-bit. [Per-case losses](../bench/results/crj-sorted-fences/effects.json)
+and diagnostic counters remain part of the record. Small differences in
+these two blocks have substantial uncertainty.
+
+The table gives pooled timed-call milliseconds, serial calls per
+summed service second and peak worker RSS in MiB. The Rust interface
+returns IDs. Diagnostic emissions are excluded from the timed blocks.
+
+| Suite | Interface | Policy | p50 | p95 | p99 | QPS | RSS |
+|---|---|---|---:|---:|---:|---:|---:|
+| held | Rust | main | 0.359 | 29.962 | 326.419 | 83.9 | 24.9 |
+| held | Rust | paired | 0.215 | 23.426 | 170.765 | 209.5 | 33.5 |
+| held | Rust | meeting | 0.213 | 3.878 | 171.521 | 243.4 | 31.5 |
+| held | Rust | defer-forward | 0.205 | 3.861 | 171.812 | 244.4 | 31.5 |
+| held | Rust | fence-free-forward | 0.207 | 3.869 | 170.615 | 245.0 | 31.5 |
+| held | Rust | fence-degree-forward | 0.210 | 3.843 | 171.061 | 224.3 | 31.5 |
+| held | Rust | defer-reverse | 0.206 | 3.887 | 170.945 | 242.6 | 31.4 |
+| held | Rust | fence-free-reverse | 0.211 | 3.824 | 170.917 | 244.9 | 31.6 |
+| held | Rust | fence-degree-reverse | 0.210 | 3.848 | 170.980 | 244.9 | 31.4 |
+| held | HTTP | main | 0.905 | 30.751 | 348.784 | 77.3 | 81.5 |
+| held | HTTP | paired | 0.685 | 23.759 | 174.552 | 189.4 | 83.5 |
+| held | HTTP | meeting | 0.682 | 5.247 | 174.476 | 215.1 | 81.0 |
+| held | HTTP | defer-forward | 0.682 | 5.574 | 175.164 | 215.5 | 91.7 |
+| held | HTTP | fence-free-forward | 0.687 | 5.303 | 174.391 | 215.7 | 83.7 |
+| held | HTTP | fence-degree-forward | 0.682 | 5.600 | 174.640 | 216.2 | 89.7 |
+| held | HTTP | defer-reverse | 0.673 | 5.593 | 173.850 | 218.5 | 91.7 |
+| held | HTTP | fence-free-reverse | 0.679 | 5.244 | 174.863 | 217.1 | 83.3 |
+| held | HTTP | fence-degree-reverse | 0.697 | 5.692 | 175.655 | 215.4 | 93.4 |
+
+## Real demand
+
+The [local embedded replay](../bench/results/crj-fences-wd) covers the
+ten eligible queries on 1,253,567,798 triples. It uses the expanded
+[HDT protocol](../bench/results/crj-deferred-wd/README.md). The 70
+results agree with independent typed answers, 732,075 rows per arm.
+Every policy charges 333,289 virtual rounds against the previously
+checked meeting optimum of 409,593 prefix events.
+
+| Policy | Paid events | Edges | Degree counts | Largest lag | Events saved vs meeting excluding 143 |
+|---|---:|---:|---:|---:|---:|
+| Meeting | 666,578 | 413,589 | 0 | 0 | 0 |
+| One bit forward | 660,948 | 412,880 | 0 | 1 | 96 |
+| Free forward | 660,934 | 412,870 | 0 | 2 | 100 |
+| Degree forward | 660,928 | 412,864 | 1,949 | 39 | 100 |
+| One bit reverse | 657,641 | 409,394 | 0 | 1 | 80 |
+| Free reverse | 657,532 | 409,375 | 0 | 2 | 80 |
+| Degree reverse | 657,528 | 409,371 | 1,426 | 6 | 80 |
+
+The paid reverse variant adds 1,426 counts for four further events
+saved. Removing the large case removes that entire advantage. The
+prefix guarantee treats those counts separately. The experiment does
+not support enabling either policy by default.
+
+## Reproduction
+
+From the repository root, replay the synthetic and real observations.
+
+```bash
+set -eo pipefail
+d=bench/vldb/crj
+r=bench/results/crj-sorted-fences
+w=bench/results/crj-fences-wd
+python3 -B "$d/replay_campaign.py" "$r" | cmp "$r/summary.json" -
+python3 -B "$d/fence_effects.py" "$r" | cmp "$r/effects.json" -
+python3 -B "$d/corpus_deferred.py" --fences report "$w/ledger.json" --verify "$w/report.json"
+python3 -B -m unittest discover -s "$d" -p test_corpus_deferred.py
+```
+
+For fresh trials use [separate executable directories](crj-producers.md#reproduction-and-independent-validation)
+at the commits above. The real capture requires the pinned upstream
+source and derived disk store, an absolute path to the candidate
+`wdbench-ids` binary and a fresh private directory.
+
+```bash
+bash "$d/sorted_fences.sh" "$base" "$candidate" "$scratch"
+python3 -B "$d/corpus_deferred.py" --fences capture --source "$source" --store "$store" \
+   --binary "$worker" --private "$private" > new-ledger.json
+python3 -B "$d/corpus_deferred.py" --fences report new-ledger.json > new-report.json
+```
