@@ -43,7 +43,9 @@ use super::{storage_failure, Ctx, Row, UNBOUND};
 use crate::model::{Perm, TermId};
 use crate::storage::Snapshot;
 use crate::sparql::PropertyPathExpression as Ppe;
-use crate::sparql::TermPattern;
+use crate::sparql::{GraphPattern, TermPattern};
+use crate::pattern::Slot;
+use crate::{phase, plan_trace};
 use crate::id_hash::{FastMap, FastSet};
 use std::sync::Arc;
 
@@ -346,6 +348,160 @@ fn simple_link(q: &P, rev: bool) -> Option<(TermId, bool)> {
         P::Link(Some(id)) => Some((*id, rev)),
         P::Rev(inner) => simple_link(inner, !rev),
         _ => None,
+    }
+}
+
+/// A simple closure, oriented from the anchor.
+struct Walk {
+    predicate: TermId,
+    reverse: bool,
+    zero: bool,
+    once: bool,
+}
+
+impl Walk {
+    fn from_path(p: &P, reverse: bool) -> Option<Self> {
+        let q = match p {
+            P::Rev(inner) => return Self::from_path(inner, !reverse),
+            P::Star(q) | P::Plus(q) | P::Opt(q) => q,
+            _ => return None,
+        };
+        let (predicate, reverse) = simple_link(q, reverse)?;
+        Some(Self { predicate, reverse, zero: !matches!(p, P::Plus(_)), once: matches!(p, P::Opt(_)) })
+    }
+
+    /// The queue is also the discovered nodes in BFS order. For `+` the
+    /// anchor enters it only via a cycle. Each edge, including duplicates
+    /// of already discovered targets, counts against the work bound.
+    fn reachable<S: Snapshot + ?Sized>(
+        &self, graph: &S, start: TermId, limit: usize, check: impl Fn(),
+    ) -> Option<(Vec<TermId>, FastSet<TermId>)> {
+        let mut queue = Vec::new();
+        let mut seen = FastSet::default();
+        if self.zero {
+            queue.push(start);
+            seen.insert(start);
+        }
+        let mut next = queue.len();
+        let mut source = start;
+        let mut edges = 8 * limit;
+        let perm = if self.reverse { Perm::Pos } else { Perm::Pso };
+        loop {
+            if next.is_multiple_of(256) { check() }
+            for batch in graph.scan(perm, &[self.predicate, source]) {
+                check();
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                edges = edges.checked_sub(batch.len())?;
+                for &y in &batch.cols[2] {
+                    if seen.insert(y) {
+                        if queue.len() == limit { return None }
+                        queue.push(y);
+                    }
+                }
+            }
+            if self.once || next == queue.len() { break }
+            source = queue[next];
+            next += 1;
+        }
+        Some((queue, seen))
+    }
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Share an anchored closure across a join. For example, `?x :a/:b* :c`
+    /// is a join on a fresh blank node. Each :a edge has exactly one witness
+    /// or none, even if the walk has cycles or several routes to :c. Two :a
+    /// objects for the same ?x are still two edges and produce two rows.
+    ///
+    /// Speculation is bounded. A small first relation may have few distinct
+    /// keys and a very large reverse neighbourhood. If the walk exceeds its
+    /// allowance, discard it and leave the forward evaluation untouched.
+    pub(super) fn try_path_semijoin(
+        &self, left: &GraphPattern, right: &GraphPattern, input: &[Row],
+    ) -> Option<Vec<Row>> {
+        let GraphPattern::Path { subject, path, object } = right else { return None };
+        let GraphPattern::Bgp { patterns } = left else { return None };
+        let [edge] = patterns.as_slice() else { return None };
+        if input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND) { return None }
+        #[cfg(feature = "rdf-12")]
+        if crate::triple_term::has_triple_term(edge)
+            || matches!(subject, TermPattern::Triple(_))
+            || matches!(object, TermPattern::Triple(_)) { return None }
+        let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = self.slots(edge) else { return None };
+        let (key, anchor, backwards) = match (self.endpoint(subject)?, self.endpoint(object)?) {
+            (Endpoint::Column(k), Endpoint::Term(x)) => (k, x, true),
+            (Endpoint::Term(x), Endpoint::Column(k)) => (k, x, false),
+            _ => return None,
+        };
+        if s == o || (key != s && key != o) { return None }
+        let walk = Walk::from_path(&self.resolve_path(path), backwards)?;
+        let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
+        let rows = self.count(Perm::Pso, &[p]);
+        // Bound speculative seeks, and leave space for the output. At
+        // most 64 bytes per reached ID for the queue and hash set.
+        let mut limit = (rows / 16).min(1 << 18);
+        if let Some(b) = self.budget { limit = limit.min(b.available() / 128) }
+        if limit < 4 { return None }
+        let (mut keys, seen) = on_data!(self, |g| walk.reachable(g, anchor, limit as usize, || self.check()))?;
+        let _charge = self.reserve(64 * keys.len() as u64);
+        let probe = if keys.len() as u64 * 64 <= rows {
+            if key == s {
+                true
+            } else {
+                // Object probes require a sort back into PSO order.
+                // Count the matches first so a single high-degree key
+                // cannot force a sort of most of the first relation.
+                let mut budget = (rows / 8).min(1 << 18);
+                let mut index = on_data!(self, |g| g.probe(Perm::Pos));
+                keys.iter().all(|&x| {
+                    self.check();
+                    let n = index.count(&[p, x]).unwrap_or_else(|e| storage_failure(e));
+                    if n > budget { return false }
+                    budget -= n;
+                    true
+                })
+            }
+        } else { false };
+        let out = phase::bgp(|| {
+            let mut out = Vec::new();
+            let mut push = |a, b| {
+                if out.len().is_multiple_of(4096) {
+                    self.check();
+                    self.fits((out.len() as u64 + 1) * self.row_bytes());
+                }
+                let mut row = self.empty_row();
+                row[s] = a;
+                row[o] = b;
+                out.push(row);
+            };
+            if probe {
+                keys.sort_unstable();
+                let perm = if key == s { Perm::Pso } else { Perm::Pos };
+                let mut index = on_data!(self, |g| g.probe(perm));
+                for &x in &keys {
+                    self.check();
+                    index.visit(&[p, x], &mut |y| if key == s { push(x, y) } else { push(y, x) })
+                        .unwrap_or_else(|e| storage_failure(e));
+                }
+                if key == o { out.sort_unstable_by_key(|row| (row[s], row[o])) }
+            } else {
+                on_data!(self, |g| for batch in g.scan(Perm::Pso, &[p]) {
+                    self.check();
+                    let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                    for (&a, &b) in batch.cols[1].iter().zip(&batch.cols[2]) {
+                        if seen.contains(if key == s { &a } else { &b }) { push(a, b) }
+                    }
+                });
+            }
+            out
+        });
+        self.fits(out.len() as u64 * self.row_bytes());
+        if let Some(mut tr) = tr {
+            tr.note("edges", rows);
+            tr.note("keys", keys.len());
+            tr.finish(if probe { "path-probe" } else { "path-scan" }, out.len());
+        }
+        Some(out)
     }
 }
 

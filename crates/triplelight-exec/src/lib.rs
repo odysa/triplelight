@@ -750,6 +750,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 if let Some(rows) = self.try_shared_count_join(left, right, &input) {
                     return rows;
                 }
+                if let Some(rows) = self.try_path_semijoin(left, right, &input) {
+                    return rows;
+                }
                 let l = self.eval(left, input);
                 // Passing the left solutions into the right group (sideways) is only equivalent to SPARQL's
                 // bottom-up join when no FILTER/BIND in the right group reads a variable that group does not bind
