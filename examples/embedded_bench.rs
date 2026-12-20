@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(mode.as_str(), "owned" | "ids") {
         return Err("need owned or ids mode".into());
     }
-    let mut schedule = passes::Passes::new(files, runs)?;
+    let schedule = passes::Passes::new(files, runs)?;
     if !Path::new(store).join("CURRENT").is_file() {
         return Err("expected a prepared store with CURRENT".into());
     }
@@ -72,46 +72,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     eprintln!("open and statistics in {:?}", started.elapsed());
 
-    for (index, sample) in schedule.turns() {
-        let text = &schedule.requests[index];
-        let start = Instant::now();
-        let result = if mode == "owned" {
-            db.query(text)?
-        } else {
-            db.read().query_ids(text)?
-        };
-        let count = match &result {
-            QueryResult::Solutions { rows, .. } => {
-                for row in rows {
-                    black_box(row.as_slice());
-                }
-                rows.len()
-            }
-            QueryResult::Ids(ids) => {
-                for row in ids.ids.chunks(ids.width().max(1)) {
-                    black_box(row);
-                }
-                ids.len()
-            }
-            _ => return Err("SELECT required".into()),
-        };
-        let ns = start.elapsed().as_nanos();
-        // Stop the clock before hashing, decoding IDs, serializing or doing
-        // file I/O. Export each distinct result for independent checking.
-        if schedule.export(index, || fingerprint(&result)) {
-            let body = match &result {
-                QueryResult::Ids(ids) => db.read().serialize_ids(ids)?,
-                _ => results::serialize(&result).1,
+    schedule.run(
+        Path::new(output),
+        |text| {
+            let result = if mode == "owned" {
+                db.query(text)?
+            } else {
+                db.read().query_ids(text)?
             };
-            fs::write(
-                Path::new(output).join(format!("{index}-{sample}.json")),
-                body,
-            )?;
-        }
-        let before_drop = Instant::now();
-        drop(result);
-        let drop_ns = before_drop.elapsed().as_nanos();
-        println!("{index} {sample} {count} {ns} {drop_ns}");
-    }
-    Ok(())
+            let count = match &result {
+                QueryResult::Solutions { rows, .. } => {
+                    for row in rows {
+                        black_box(row.as_slice());
+                    }
+                    rows.len()
+                }
+                QueryResult::Ids(ids) => {
+                    for row in ids.ids.chunks(ids.width().max(1)) {
+                        black_box(row);
+                    }
+                    ids.len()
+                }
+                _ => return Err("SELECT required".into()),
+            };
+            Ok((result, count))
+        },
+        fingerprint,
+        |result, path| {
+            let body = match result {
+                QueryResult::Ids(ids) => db.read().serialize_ids(ids)?,
+                _ => results::serialize(result).1,
+            };
+            fs::write(path, body)?;
+            Ok(())
+        },
+    )
 }
