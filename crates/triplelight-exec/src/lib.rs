@@ -972,7 +972,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
         let limit = self.order_limit.take();
-        let alias = self.order_alias(inner, expression, &input);
+        let alias = self.order_alias(inner, expression, &input, limit);
         if let (Some(top), Some(bound)) = (limit, alias)
             && self.budget.is_none()
             && let Some(result) = self.try_ranked_groups(inner, expression, bound, top, &input)
@@ -989,11 +989,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         inner: &'p GraphPattern,
         keys: &[OrderExpression],
         input: &[Row],
+        limit: Option<usize>,
     ) -> Option<(&'p Expression, usize)> {
         let GraphPattern::Extend { inner, variable, expression } = inner else { return None };
-        if !keys.iter().any(|key| match key {
+        let uses_expression = keys.iter().any(|key| match key {
             OrderExpression::Asc(e) | OrderExpression::Desc(e) => e == expression,
-        }) || impure(expression) {
+        });
+        // A grouped join can also rank by the alias name, or rank by
+        // the group key alone and compute the alias only for winners.
+        let grouped = matches!(limit, Some(1..=512)) && self.budget.is_none()
+            && matches!(inner.as_ref(), GraphPattern::Join { .. })
+            && matches!(keys.first(), Some(OrderExpression::Asc(Expression::Variable(_))
+                | OrderExpression::Desc(Expression::Variable(_))));
+        if (!uses_expression && !grouped) || impure(expression) {
             return None;
         }
         let col = self.var(variable);
