@@ -1,0 +1,75 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "rectangle",
+    "workload_sha256": "cc10c221b470a6cd1b3b947336eba84bab1642814ac3eda9f24f5b0f72fc940b",
+    "graph_sha256": "e60fadc08464e8e8ac8505d8ef30b9b050f2bc9ac4c1d58c9a68ba87198abfbd"
+  },
+  "expected_triples": 122,
+  "query_sha256": {
+    "rectangle-join-4": "6f6b2825288f3112c4f99151747934189d85234c0438ec3d65d96917f14d4f77",
+    "rectangle-values-4": "e129c476f0dde449e1cbe63c84d2201779da5f6386d9f5dfd8f93f1468464b51",
+    "rectangle-join-count-4": "15567567a0df4432645469bc24d9c9f0b1e4bd274d617e970fcd2e1bca53a3ce",
+    "rectangle-values-count-4": "43150928e159480f12ef6748b3f25c183f9ce51934206abeef1da70cfc541f01",
+    "rectangle-join-16": "59f7131dfa4ddc01e1eed768d9d3e7362b6b71e251f12a4785c58829f49d744a",
+    "rectangle-values-16": "5b754368fd89813e421bf1c442b15a3c4f8a14475a90b277b3c5ea59cfc62b96",
+    "rectangle-join-count-16": "c6c2ba5e812c296d8ddd0de09f104b71a203a233fc854b9250fd7dcd4b6fa599",
+    "rectangle-values-count-16": "83a054206bb0a1b0ad3fe185615546c34874f73d5ca8fb0766c0c615b803db84"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd",
+    "release": "42d3eaacccef091b2caa83b7103df4caf90347cbe2d40e6e74adef1c8481fadc"
+  },
+  "store": "4eb096acceb34ebb316a0b124ef60df26de814404ddfb9a3bcf830b60d42cdd9",
+  "cache_mib": 6144,
+  "memory_mib": 1024,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 60,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T13:22:11Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "forward"
+    ],
+    [
+      0,
+      "reverse"
+    ],
+    [
+      0,
+      "heuristic"
+    ],
+    [
+      0,
+      "independent"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "meeting"
+    ]
+  ]
+}

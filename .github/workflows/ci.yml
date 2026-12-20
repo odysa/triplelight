@@ -43,6 +43,8 @@ jobs:
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-training > "$RUNNER_TEMP/crj-training.json"
+          cmp bench/results/crj-training/summary.json "$RUNNER_TEMP/crj-training.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done
