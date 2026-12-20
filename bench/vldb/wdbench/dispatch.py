@@ -11,7 +11,7 @@ STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "pair
               "closure-paired", "closure-meeting", "relay-paired", "relay-meeting",
               "assist-paired", "assist-meeting", "assist-half", "assist-quarter",
               "frontier4", "frontier16", "guarded", "guarded4", "guarded16",
-              "cited4", "cited16", "guarded-cited",
+              "cited4", "cited16", "guarded-cited", "spokes1", "spokes4",
               "balanced-paired", "balanced-meeting",
               "weighted1-paired", "weighted1-meeting",
               "weighted4-paired", "weighted4-meeting",

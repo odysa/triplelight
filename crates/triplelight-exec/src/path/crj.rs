@@ -430,6 +430,7 @@ mod tests {
                     for mode in [
                         Mode::Assist(Assistance::Paired), Mode::Assist(Assistance::Meeting),
                         Mode::Assist(Assistance::Half), Mode::Assist(Assistance::Quarter),
+                        Mode::Spokes { wide: false }, Mode::Spokes { wide: true },
                         Mode::Cited, Mode::WideCited, Mode::Assist(Assistance::Cited),
                         Mode::Frontier, Mode::WideFrontier, Mode::Assist(Assistance::Guarded),
                         Mode::Assist(Assistance::GuardedQuarter), Mode::Assist(Assistance::GuardedSparse),
@@ -506,7 +507,7 @@ mod tests {
                                     assert!(2*rounds <= events);
                                     assert!((events-2*rounds)*u64::from(policy.interval()) <= 2*rounds);
                                 }
-                                Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier | Mode::Cited | Mode::WideCited => {
+                                Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier | Mode::Cited | Mode::WideCited | Mode::Spokes { .. } => {
                                     assert_eq!(work.0, 2 * work.1);
                                 }
                                 Mode::Deferred(policy) => {
@@ -606,6 +607,54 @@ mod tests {
         assert_eq!(batch.meter.residuals(), (0, 1));
         assert_eq!(batch.test(TermId(2), TermId(9)), Some(false));
         assert_eq!(batch.test(TermId(1), TermId(5)), Some(true));
+    }
+
+    #[test]
+    fn spoke_cuts_do_not_confuse_a_meeting_with_a_nonempty_cycle() {
+        let g = Triples::new(&[[1,8,2], [2,8,3]]);
+        for wide in [false, true] {
+            let cfg = options(Mode::Spokes { wide });
+            let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            assert_eq!(b.test(TermId(2), TermId(2)), Some(false));
+            assert_eq!(b.test(TermId(1), TermId(3)), Some(true));
+            assert_eq!(b.meter.rectangles(), [0, 0]);
+        }
+    }
+
+    #[test]
+    fn a_prior_verdict_can_certify_both_seed_postings() {
+        for yes in [false, true] {
+            let mut edges = vec![[1,8,2], [50,8,100], [3,8,2], [50,8,99]];
+            edges.extend((5..=20).map(|v| [2,8,v]));
+            edges.extend((25..=40).map(|v| [v,8,50]));
+            if yes { edges.push([2,8,50]); }
+            let g = Triples::new(&edges);
+            for wide in [false, true] {
+                let cfg = options(Mode::Spokes { wide });
+                let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+                assert_eq!(b.test(TermId(2), TermId(50)), Some(yes));
+                let paid = b.meter.work().0;
+                for (s,t) in [(1,100), (3,99)] {
+                    assert_eq!(b.test(TermId(s), TermId(t)), Some(yes));
+                }
+                assert_eq!(b.meter.work().0 - paid, if yes { 4 } else { 8 });
+                assert_eq!(b.meter.rectangles(), if yes { [0, 2] } else { [2, 0] });
+            }
+        }
+    }
+
+    #[test]
+    fn a_late_direct_neighbor_invalidates_the_negative_rectangle() {
+        let mut edges = vec![[1,8,1], [1,8,42], [42,8,50], [50,8,100]];
+        edges.extend((2..=5).map(|v| [1,8,v]));
+        let g = Triples::new(&edges);
+        for wide in [false, true] {
+            let cfg = options(Mode::Spokes { wide });
+            let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            for u in 2..=5 { assert_eq!(b.test(TermId(u), TermId(50)), Some(false)); }
+            assert_eq!(b.test(TermId(1), TermId(100)), Some(true));
+            assert_eq!(b.meter.rectangles(), [0, 0]);
+        }
     }
 
     #[test]

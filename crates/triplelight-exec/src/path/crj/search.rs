@@ -5,6 +5,7 @@ mod arena;
 mod assist;
 mod deferred;
 mod postings;
+mod spokes;
 
 use super::Earlier;
 use super::labels::Labels;
@@ -101,11 +102,31 @@ enum Front {
     Stored(Option<TermId>),
 }
 
+/// A batch has one scheduling policy. Its optional byte per role
+/// records either an exposure count or the frozen seed prefix length.
+/// Keeping this separate avoids padding every cursor or arrival.
+#[derive(Default)]
+struct RootBytes(Vec<u8>);
+
+impl RootBytes {
+    fn slot(&mut self, id: u32, space: &mut Space<'_>) -> Option<&mut u8> {
+        let n = id as usize + 1;
+        if n > self.0.capacity() {
+            space.grow(&mut self.0, n.checked_next_power_of_two()?.max(4))?;
+        }
+        while n > self.0.len() {
+            space.check();
+            self.0.resize(n.min(self.0.len() + 4096), 0);
+        }
+        Some(&mut self.0[n - 1])
+    }
+}
+
 struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
     seen: Table<Arrival>,
-    pace: assist::Pace,
+    metadata: RootBytes,
     arena: arena::Directory,
     postings: Table<postings::Item>,
     credits: Table<postings::Credit>,
@@ -113,7 +134,7 @@ struct Side<'g> {
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, pace: assist::Pace::default(), roots: Table::new(), seen: Table::new(), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, metadata: RootBytes::default(), roots: Table::new(), seen: Table::new(), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -409,6 +430,10 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
+        if let Mode::Spokes { wide } = mode {
+            let plan = spokes::Plan::new(pair, p, (f, r), wide, earlier?);
+            return self.spokes(plan, meter, space);
+        }
         if let Mode::Assist(policy) = mode {
             return self.assisted(pair, p, (f, r), (policy, earlier), meter, space);
         }

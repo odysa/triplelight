@@ -6,21 +6,10 @@ use super::{END, Meter, Pair, Proof, Searches, Side, Space, TermId};
 
 /// Exposures belong to the helper, not to a pivot. Restarting the wait
 /// at each pair could starve a shared helper on many short demands.
-#[derive(Default)]
-pub(super) struct Pace(Vec<u8>);
-
-impl Pace {
+impl super::RootBytes {
     fn due(&mut self, id: u32, interval: u8, space: &mut Space<'_>) -> Option<bool> {
         if interval == 1 { return Some(true) }
-        let n = id as usize + 1;
-        if n > self.0.capacity() {
-            space.grow(&mut self.0, n.checked_next_power_of_two()?.max(4))?;
-        }
-        while n > self.0.len() {
-            space.check();
-            self.0.resize(n.min(self.0.len() + 4096), 0);
-        }
-        let tick = &mut self.0[n - 1];
+        let tick = self.slot(id, space)?;
         *tick += 1;
         if *tick == interval {
             *tick = 0;
@@ -54,7 +43,7 @@ impl Side<'_> {
         let helper = self.open(neighbor, false, space)?;
         debug_assert_ne!(id, helper);
         if !self.exhausted(helper) {
-            let advance = self.pace.due(helper, interval, space)?;
+            let advance = self.metadata.due(helper, interval, space)?;
             meter.assistance(advance);
             if advance {
                 self.step(helper, p, pair, reverse, meter, space)?;
