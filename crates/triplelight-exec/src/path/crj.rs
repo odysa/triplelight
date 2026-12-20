@@ -609,6 +609,40 @@ mod tests {
     }
 
     #[test]
+    fn a_shortcut_can_cite_an_earlier_meeting_in_either_orientation() {
+        let mut edges = vec![[1,8,2], [2,8,4], [3,8,1], [4,8,99]];
+        edges.extend((10..=30).map(|v| [v,8,99]));
+        let g = Triples::new(&edges);
+        for inverse in [false, true] {
+            let cfg = options(Mode::Cited);
+            let mut batch = Crj::new(&g, link(inverse, false), &cfg, None, 0, None).unwrap();
+            // First meet inside the graph, then cite that verdict,
+            // then cite the citation. No helper reached the far end.
+            for start in [2,1,3] {
+                let (s,t) = if inverse { (99,start) } else { (start,99) };
+                assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+                assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+            }
+            assert_eq!(batch.meter.residuals(), (0, 2));
+            assert_eq!(batch.meter.work().0, 10);
+        }
+    }
+
+    #[test]
+    fn unfinished_verdict_is_invisible_even_after_the_table_rehashes() {
+        let graph = Triples::new(&[[1,8,2], [2,8,3]]);
+        let cfg = options(Mode::Cited);
+        let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+        for target in 3..256 {
+            assert_eq!(batch.test(TermId(1), TermId(target)), Some(target == 3));
+        }
+        let book = Earlier { table: &batch.verdicts, before: 2 };
+        assert_eq!(book.lookup(TermId(1), TermId(3), false), Some(true));
+        assert_eq!(book.lookup(TermId(4), TermId(1), true), Some(false));
+        assert_eq!(book.lookup(TermId(1), TermId(5), false), None);
+    }
+
+    #[test]
     fn four_empty_exits_seal_but_a_hidden_fifth_can_reach_the_goal() {
         let mut edges = vec![[1,8,500], [500,8,999]];
         for root in [1, 101] {
