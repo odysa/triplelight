@@ -3,6 +3,7 @@
 mod dictionary;
 mod frame;
 mod objects;
+mod wdbench;
 
 use hdt::Hdt;
 use hdt::containers::{Bitmap, ControlInfo, ControlType, Sequence};
@@ -149,13 +150,17 @@ fn import(
     directory: &Path,
     workers: usize,
     expected: Option<usize>,
+    derived: bool,
 ) -> io::Result<()> {
     let mut reader = BufReader::with_capacity(1 << 20, File::open(file)?);
+    let variant = derived
+        .then(|| wdbench::Variant::identify(&mut reader))
+        .transpose()?;
     Hdt::read_header(&mut reader).map_err(bad)?;
     // Hand the buffered reader across exactly once after all four
     // dictionary payloads have passed their checksum checks.
     let tail = Cell::new(None);
-    let terms = dictionary::terms(reader, &tail)?;
+    let terms = dictionary::terms(reader, &tail, variant)?;
     let open = || {
         let (reader, counts) = tail
             .take()
@@ -175,9 +180,10 @@ fn import(
 
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().collect();
-    let [_, input, output, workers, expected] = args.as_slice() else {
+    let derived = args.last().is_some_and(|x| x == "--wdbench-13741626");
+    let [_, input, output, workers, expected] = &args[..args.len() - usize::from(derived)] else {
         return Err(bad(
-            "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES",
+            "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES [--wdbench-13741626]",
         ));
     };
     let parse = |x: &std::ffi::OsStr| x.to_string_lossy().parse::<usize>().map_err(bad);
@@ -186,6 +192,7 @@ fn main() -> io::Result<()> {
         output.as_ref(),
         parse(workers)?,
         Some(parse(expected)?),
+        derived,
     )
 }
 
@@ -228,7 +235,7 @@ mod tests {
         let data = tiny([1, 3, 2, 1, 3]);
         fs::write(&hdt, &data).unwrap();
         let db = dir.join("db");
-        import(&hdt, &db, 2, Some(5)).unwrap();
+        import(&hdt, &db, 2, Some(5), false).unwrap();
         let nt = dir.join("example.nt");
         fs::write(
             &nt,
@@ -253,8 +260,11 @@ mod tests {
                 .collect::<std::collections::BTreeMap<_, _>>()
         };
         assert_eq!(files(&db), files(&control));
+        let other = dir.join("other-source");
+        assert!(import(&hdt, &other, 1, Some(5), true).is_err());
+        assert!(!other.exists());
         let wrong = dir.join("wrong-count");
-        assert!(import(&hdt, &wrong, 1, Some(4)).is_err());
+        assert!(import(&hdt, &wrong, 1, Some(4), false).is_err());
         assert!(!wrong.join("MANIFEST").exists());
         let mut extra = data.clone();
         extra.push(0);
@@ -278,7 +288,7 @@ mod tests {
         ] {
             fs::write(&hdt, bytes).unwrap();
             let target = dir.join(name);
-            assert!(import(&hdt, &target, 1, None).is_err());
+            assert!(import(&hdt, &target, 1, None, false).is_err());
             assert!(!target.join("MANIFEST").exists());
         }
         fs::remove_dir_all(dir).unwrap();
@@ -323,14 +333,14 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         let input = dir.join("long.hdt");
         fs::write(&input, &valid).unwrap();
-        import(&input, &dir.join("control"), 1, Some(count)).unwrap();
+        import(&input, &dir.join("control"), 1, Some(count), false).unwrap();
         *valid.last_mut().unwrap() ^= 1;
         ids[count - 1] += 1;
         Sequence::new(&ids).write(&mut bytes).unwrap();
         for (case, data) in [("crc", valid), ("final-id", bytes)] {
             fs::write(&input, data).unwrap();
             let target = dir.join(case);
-            assert!(import(&input, &target, 1, Some(count)).is_err());
+            assert!(import(&input, &target, 1, Some(count), false).is_err());
             assert!(!target.join("MANIFEST").exists());
         }
         fs::remove_dir_all(dir).unwrap();

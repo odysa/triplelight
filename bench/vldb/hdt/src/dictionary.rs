@@ -1,6 +1,6 @@
 //! Read each front-coded dictionary entry once in ascending HDT ID order.
 //! Retain the active section's block offsets, one block and its last value.
-use super::{bad, frame, term};
+use super::{bad, frame, term, wdbench::Variant};
 use hdt::containers::{ControlInfo, ControlType, Sequence, vbyte::read_vbyte};
 use std::cell::Cell;
 use std::io::{self, BufRead};
@@ -49,7 +49,7 @@ impl Section {
         })
     }
 
-    fn take(&mut self, reader: &mut impl BufRead) -> io::Result<Term> {
+    fn take(&mut self, reader: &mut impl BufRead) -> io::Result<&str> {
         let first = self.emitted.is_multiple_of(self.block_size);
         if first {
             if self.cursor != self.block.len() {
@@ -90,7 +90,7 @@ impl Section {
         self.value.extend_from_slice(&rest[..n]);
         self.cursor = self.block.len() - rest.len() + n + 1;
         self.emitted += 1;
-        term(std::str::from_utf8(&self.value).map_err(bad)?)
+        std::str::from_utf8(&self.value).map_err(bad)
     }
 
     fn finish(&self, reader: &mut impl BufRead) -> io::Result<()> {
@@ -104,6 +104,7 @@ impl Section {
 pub(super) fn terms<R: BufRead>(
     mut reader: R,
     tail: &Cell<Option<(R, [usize; 4])>>,
+    mut variant: Option<Variant>,
 ) -> io::Result<impl Iterator<Item = io::Result<Term>>> {
     let control = ControlInfo::read(&mut reader).map_err(bad)?;
     if control.control_type != ControlType::Dictionary
@@ -124,6 +125,10 @@ pub(super) fn terms<R: BufRead>(
                 let id = section.emitted + 1;
                 let value = section
                     .take(input)
+                    .and_then(|s| match &mut variant {
+                        Some(v) => v.parse(s, (role == 3).then_some(id)),
+                        None => term(s),
+                    })
                     .map_err(|e| bad(format!("{} ID {id}: {e}", ROLES[role])))?;
                 return Ok(Some(value));
             }
@@ -133,6 +138,9 @@ pub(super) fn terms<R: BufRead>(
             counts[role] = section.count;
             role += 1;
             if role == counts.len() {
+                if let Some(v) = &variant {
+                    v.finish(counts)?;
+                }
                 tail.set(source.take().map(|r| (r, counts)));
                 return Ok(None);
             }
@@ -185,7 +193,7 @@ mod tests {
             .validate()
             .unwrap();
         let tail = Cell::new(None);
-        let mut values = terms(bytes.as_slice(), &tail).unwrap();
+        let mut values = terms(bytes.as_slice(), &tail, None).unwrap();
         assert_eq!(values.next().unwrap().unwrap(), term("urn:s").unwrap());
         assert_eq!(values.next().unwrap().unwrap(), term("urn:p").unwrap());
         for id in 1..=raw.len() {
@@ -216,14 +224,14 @@ mod tests {
         let mut part = Section::read(&mut bytes.as_slice()).unwrap();
         part.emitted = 2;
         let value = part.take(&mut b"urn:z\0".as_slice()).unwrap();
-        assert_eq!(value, term("urn:z").unwrap());
+        assert_eq!(value, "urn:z");
     }
 
     #[test]
     fn invalid_language_reports_role_and_id_without_lexical_value() {
         let bytes = dictionary(section(&["\"private\"@!"]));
         let tail = Cell::new(None);
-        let value = terms(bytes.as_slice(), &tail)
+        let value = terms(bytes.as_slice(), &tail, None)
             .unwrap()
             .collect::<io::Result<Vec<_>>>();
         let error = value.unwrap_err().to_string();
@@ -237,7 +245,7 @@ mod tests {
         let invalid = |part| {
             let data = dictionary(part);
             let tail = Cell::new(None);
-            let mut values = terms(data.as_slice(), &tail).unwrap();
+            let mut values = terms(data.as_slice(), &tail, None).unwrap();
             assert!(values.by_ref().collect::<io::Result<Vec<_>>>().is_err());
             assert!(values.next().is_none());
             assert!(tail.take().is_none());

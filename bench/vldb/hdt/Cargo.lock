@@ -810,6 +810,7 @@ dependencies = [
  "crc",
  "hdt",
  "mimalloc",
+ "sha2",
  "triplelight-rdf",
  "triplelight-storage",
 ]
