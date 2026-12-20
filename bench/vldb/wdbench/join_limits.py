@@ -79,6 +79,38 @@ def workload():
             yield f"{label}{n}", query.encode(), set("xkv"), answer
 
 
+MEMBERS = (("large", 49152), ("dense", 16384), ("duplicates", 16384), ("sparse", 4096))
+
+
+def subject(name, index):
+    if name == "sparse":
+        return 64 * index + index % 2
+    return index // 2 if name == "duplicates" else index
+
+
+def member_triples():
+    for name, n in MEMBERS:
+        for i in range(n):
+            yield f"<urn:s{subject(name, i):06}> <urn:attr{name}> <urn:x{i:06}> ."
+        # The attribute side is always smaller. Both unary orientations
+        # admit even-numbered subjects and share no triple with each other.
+        size = 32 * n if name == "sparse" else 3 * n // 2
+        for key in range(0, 2 * size, 2):
+            yield f"<urn:s{key:06}> <urn:filter{name}> <urn:key> ."
+            yield f"<urn:key> <urn:other{name}> <urn:s{key:06}> ."
+
+
+def membership():
+    for name, n in MEMBERS:
+        values = ((f"s{key:06}", f"x{i:06}") for i in range(n)
+                  if (key := subject(name, i)) % 2 == 0)
+        answer = expected("sx", values)
+        for order, tail in (("pos", f"?s <urn:filter{name}> <urn:key>"),
+                            ("spo", f"<urn:key> <urn:other{name}> ?s")):
+            query = f"SELECT ?s ?x WHERE {{ ?s <urn:attr{name}> ?x . {tail} }}"
+            yield f"{order}-{name}", query.encode(), set("sx"), answer
+
+
 def peak(proc):
     status = Path(f"/proc/{proc.pid}/status")
     match = re.search(r"^VmHWM:\s+(\d+) kB$", status.read_text(), re.M) if status.exists() else None
@@ -117,29 +149,43 @@ def main():
     parser.add_argument("--baseline", type=Path, required=True, help="wdbench-ids baseline")
     parser.add_argument("--candidate", type=Path, required=True, help="wdbench-ids candidate")
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--suite", choices=("expansion", "membership"), default="expansion")
+    parser.add_argument("--memory-mb", type=int, choices=(1, 8), default=1)
     args = parser.parse_args()
+    if args.suite == "expansion" and args.memory_mb != 1:
+        parser.error("expansion requires a 1 MiB budget")
     if args.runs < 1:
         parser.error("provide at least one measured iteration")
     out = args.output
     out.mkdir()
     source, store = out / "data.nt", out / "store"
+    members = args.suite == "membership"
+    records = member_triples() if members else triples()
     with source.open("x", encoding="ascii") as target:
-        for count, triple in enumerate(triples(), 1):
+        for count, triple in enumerate(records, 1):
             print(triple, file=target)
     subprocess.run([args.builder, "build-disk", source, store, "--build-external"], check=True)
     controls = SimpleNamespace(
         store=store, cache_mb=32, timeout=20, grace=2, startup_timeout=120,
-        memory_mb=1, max_rows=100000, max_bytes=32 << 20, expected_triples=count,
+        memory_mb=args.memory_mb, max_rows=100000, max_bytes=32 << 20, expected_triples=count,
     )
     binaries = {"A": args.baseline.resolve(), "B": args.candidate.resolve()}
-    scenarios = list(workload())
+    scenarios = list(membership() if members else workload())
+    if members:
+        # Follow every tight-budget baseline refusal with a positive control.
+        scenarios.sort(key=lambda case: case[0].split("-")[0])
+    baseline = scenarios
+    if members and args.memory_mb == 1:
+        baseline = [(tag, query, variables, None if tag.endswith("-large") else answer)
+                    for tag, query, variables, answer in scenarios]
     signatures = {}
     receipt = dict(
         dataset="synthetic", builder=digest(args.builder.read_bytes()), input_sha256=digest(source.read_bytes()),
         manifest_sha256=digest((store / "MANIFEST").read_bytes()),
         binaries={key: digest(path.read_bytes()) for key, path in binaries.items()},
         policy={k: v for k, v in vars(controls).items() if k != "store"},
-        answers={name: answer for name, _, _, answer in scenarios},
+        suite=args.suite, answers={name: answer for name, _, _, answer in scenarios},
+        baseline_overrides={a[0]: a[3] for a, b in zip(baseline, scenarios, strict=True) if a[3] != b[3]},
         system=platform.system(), kernel=platform.release(), machine=platform.machine(),
         threads=os.environ.get("RAYON_NUM_THREADS"), runs=args.runs, blocks=[],
     )
@@ -147,7 +193,7 @@ def main():
         if digest(binaries[key].read_bytes()) != receipt["binaries"][key]:
             raise RuntimeError("worker changed")
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
-        block = exercise(binaries[key], controls, scenarios, args.runs, signatures)
+        block = exercise(binaries[key], controls, baseline if key == "A" else scenarios, args.runs, signatures)
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
         seconds = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
         receipt["blocks"].append(dict(binary=key, worker_cpu_s=seconds, **block))
