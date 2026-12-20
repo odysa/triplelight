@@ -11,7 +11,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         match agg {
             AggregateExpression::CountSolutions { distinct } => {
                 let n = if *distinct {
-                    rows.iter().collect::<FastSet<_>>().len()
+                    let hidden = self.hidden_solution_slots();
+                    rows.iter().map(|r| super::solution_key(r, &hidden)).collect::<FastSet<_>>().len()
                 } else {
                     rows.len()
                 };

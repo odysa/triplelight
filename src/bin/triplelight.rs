@@ -1,47 +1,24 @@
 //! `triplelight query <data> <query>` — run one query and print JSON results.
 //! With the `server` feature: `triplelight serve` / `serve-store` speak the SPARQL 1.1 protocol (see `server.rs`).
 use triplelight::exec::{Entailment, Options, query_with, results::serialize};
-use triplelight::storage::{MemorySnapshot, DiskSnapshot, Dictionary, Snapshot, StorageError};
-use triplelight::model::{Perm, TermId, TripleBatch};
-use triplelight_rdf::{Term, TermRef};
+use triplelight::storage::{DiskSnapshot, MemorySnapshot};
+use std::time::Instant;
 
 #[cfg(target_os = "linux")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 pub(crate) enum Backend { Memory(MemorySnapshot), Disk(DiskSnapshot) }
-/// Forwards a call to whichever snapshot the CLI opened.
-macro_rules! each { ($self:ident, $s:ident => $e:expr) => { match $self { Backend::Memory($s) => $e, Backend::Disk($s) => $e } } }
-impl Dictionary for Backend {
-    fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { each!(self, s => s.lookup(term)) }
-    fn iri_ids_in_text_order(&self) -> bool { each!(self, s => s.iri_ids_in_text_order()) }
-    fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> { each!(self, s => s.literal_text_bound(text, strict)) }
-    fn resolve(&self, id: TermId) -> Result<Term, StorageError> { each!(self, s => s.resolve(id)) }
-    fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { each!(self, s => s.with_term(id, f)) }
-    fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> { each!(self, s => s.with_terms(ids, f)) }
+/// Dispatch once at the command boundary. Every query, dictionary lookup and
+/// index probe then sees the concrete snapshot and all its optional methods.
+macro_rules! with_snapshot {
+    ($backend:expr, $snap:ident => $body:expr) => {
+        match &$backend {
+            crate::Backend::Memory($snap) => $body,
+            crate::Backend::Disk($snap) => $body,
+        }
+    };
 }
-impl Snapshot for Backend {
-    fn scan<'a>(&'a self, p: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + 'a> { each!(self, s => s.scan(p, prefix)) }
-    fn scan_for_stats(&self) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + '_> { each!(self, s => s.scan_for_stats()) }
-    fn scan_for_stats_shards(&self) -> Vec<triplelight::storage::StatsShard<'_>> { each!(self, s => s.scan_for_stats_shards()) }
-    fn scan_from<'a>(&'a self, p: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item=Result<TripleBatch, StorageError>> + 'a> { each!(self, s => s.scan_from(p, prefix, from)) }
-    fn first_keys(&self, p: Perm) -> Result<Vec<TermId>, StorageError> { each!(self, s => s.first_keys(p)) }
-    fn count(&self, p: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { each!(self, s => s.count(p, prefix)) }
-    fn seek(&self, p: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { each!(self, s => s.seek(p, prefix, target)) }
-    fn probe(&self, p: Perm) -> Box<dyn triplelight::storage::Probe + '_> { each!(self, s => s.probe(p)) }
-    fn matching_rows(&self, p: Perm, prefix: &[TermId]) -> Option<&[[TermId; 3]]> { each!(self, s => s.matching_rows(p, prefix)) }
-    fn matching_tail(&self, p: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> { each!(self, s => s.matching_tail(p, prefix)) }
-    fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
-        -> Result<Option<std::sync::Arc<triplelight::storage::FunctionalColumn>>, std::io::Error> {
-        each!(self, s => s.functional_column(p, max_rows, check))
-    }
-    fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
-        -> Result<Option<std::sync::Arc<triplelight::storage::PredicateColumn>>, std::io::Error> {
-        each!(self, s => s.predicate_column(p, max_rows, check))
-    }
-    fn object_memo(&self) -> Option<&triplelight::storage::ObjectMemo> { each!(self, s => s.object_memo()) }
-}
-use std::time::Instant;
 
 #[cfg(feature = "server")]
 mod server;
@@ -194,7 +171,7 @@ fn main() {
                 return;
             }
             let snap = load(path, &args);
-            print_query(|| query_with(&snap, &args[3], &opts));
+            print_query(|| with_snapshot!(snap, s => query_with(s, &args[3], &opts)));
         }
         Some("text-index") => {
             let usage = || -> ! {
@@ -229,7 +206,7 @@ fn main() {
             };
             let snap = load(data, &args);
             let opts = Options { entailment: entailment_arg(&args), ..Default::default() };
-            match triplelight::exec::plan_trace::explain(&snap, query, &opts) {
+            match with_snapshot!(snap, s => triplelight::exec::plan_trace::explain(s, query, &opts)) {
                 Ok(report) => print!("{report}"),
                 Err(e) => { eprintln!("error: {e}"); std::process::exit(1) }
             }
