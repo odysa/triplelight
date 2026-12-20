@@ -8,6 +8,8 @@ The graph can have arbitrary branching outside the certified walk.
 This test stores a fixed number of machine words even when the answer
 contains a quadratic number of witnesses.
 
+[Same-boot synthetic trial results, including regressions](crj-orbits-gcp.md)
+
 ## Scope and attribution
 
 [SPARQL 1.1 path semantics](https://www.w3.org/TR/sparql11-query/#PropertyPathPatterns)
