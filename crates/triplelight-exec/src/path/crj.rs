@@ -1,6 +1,7 @@
 //! Experimental Competitive Reachability Joins. Each distinct demand
 //! receives one boolean verdict. Retention is committed only after the
 //! whole batch is decided. Failure drops the complete speculation.
+mod frames;
 mod index;
 mod labels;
 mod protocol;
@@ -247,6 +248,7 @@ impl<'g> Crj<'g> {
     }
 
     fn decide(&mut self, pair: Pair, hub: Option<Hub<'_>>) -> Option<bool> {
+        self.meter.frames.demand(pair);
         let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: false }, &mut self.space)?;
         if fresh {
             let started = self.meter.begin();

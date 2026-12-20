@@ -102,6 +102,7 @@ struct Cap {
 
 #[derive(Default)]
 pub(super) struct Meter {
+    pub(super) frames: super::frames::Trial,
     timed: bool,
     return_reuses: [u64; 2],
     pruned_edges: u64,
@@ -131,7 +132,7 @@ pub(super) struct Meter {
 
 impl Meter {
     pub(super) fn new(cfg: &Config) -> Self {
-        Self { timed: cfg.log.is_some(), trace: cfg.trace.as_ref().map(|_| Tiny::default()), ..Self::default() }
+        Self { timed: cfg.log.is_some(), frames: super::frames::Trial::new(cfg.log.is_some()), trace: cfg.trace.as_ref().map(|_| Tiny::default()), ..Self::default() }
     }
 
     #[cfg(test)]
@@ -218,6 +219,16 @@ impl Meter {
         result
     }
 
+    pub(super) fn neighbor(&mut self, probe: &mut dyn crate::storage::Probe, prefix: &[TermId; 2], last: TermId, from: TermId) -> Option<TermId> {
+        let started = self.begin();
+        let result = self.frames.next(probe, prefix, last).unwrap_or_else(|| {
+            self.seeks += 1;
+            probe.seek(prefix, from).unwrap_or_else(|e| crate::storage_failure(e))
+        });
+        if let Some(t) = started { self.probe_ns += t.elapsed().as_nanos() }
+        result
+    }
+
     pub(super) fn return_event(&mut self, edge: bool) {
         self.events += 1;
         self.edges += u64::from(edge);
@@ -284,6 +295,7 @@ impl Meter {
     ) -> Option<()> {
         self.events += 1;
         self.edges += u64::from(neighbor.is_some());
+        self.frames.event(self.rounds, reverse, k, neighbor, exhausted);
         if self.events > 65536 { self.trace = None }
         if let Some(t) = &mut self.trace {
             let n = t.events.len();
@@ -295,6 +307,7 @@ impl Meter {
 
     pub(super) fn decide(&mut self, pair: Pair, proof: Proof, space: &mut Space<'_>) -> Option<()> {
         self.sealed += u64::from(matches!(proof, Proof::Seal));
+        self.frames.verdict(proof);
         if let Some(t) = &mut self.trace {
             let n = t.decisions.len();
             if n == 4096 { self.trace = None; return Some(()) }
@@ -348,6 +361,7 @@ impl Meter {
                         self.fence_counts, self.max_lag).unwrap();
                 }
             }
+            self.frames.report(&mut product);
             let [gap_hits, walk_hits] = self.return_reuses;
             let pruned_edges = self.pruned_edges;
             let line = format!(

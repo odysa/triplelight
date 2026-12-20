@@ -146,6 +146,14 @@ impl<'g> Side<'g> {
         self.seen.find((root, endpoint)).is_some()
     }
 
+    fn reached(&self, id: u32, p: TermId, key: TermId, meter: &mut Meter) -> bool {
+        let c = self.roots.get(id);
+        if c.node == c.root && let Some(found) = meter.frames.member(&*self.probe, &[p, c.root], c.last, key) {
+            return found;
+        }
+        self.has(id, key)
+    }
+
     /// One logical event is a returned edge or an end-of-list, including
     /// the end of an empty posting. Maximal TermId implies an end without
     /// a further physical seek. The root itself is never expanded twice.
@@ -161,7 +169,7 @@ impl<'g> Side<'g> {
         let c = self.roots.get(id);
         debug_assert!(!c.done());
         c.last.0.checked_add(1).and_then(|from| {
-            meter.probe(true, || self.probe.seek(&[p, c.node], TermId(from))).unwrap_or_else(|e| storage_failure(e))
+            meter.neighbor(&mut *self.probe, &[p, c.node], c.last, TermId(from))
         })
     }
 
@@ -348,9 +356,14 @@ impl<'g> Searches<'g> {
         side.first_outside(side.lookup(root)?, mark, outside, space)
     }
 
-    fn known(&self, pair: Pair, f: u32, r: u32, hub: &mut Option<Hub<'_>>, space: &Space<'_>) -> Option<Proof> {
-        if self.forward.has(f, pair.1) { return Some(Proof::Forward) }
-        if self.reverse.has(r, pair.0) { return Some(Proof::Reverse) }
+    fn known(&self, pair: Pair, (f, r): (u32, u32), changed: Option<[Option<TermId>; 2]>, hub: &mut Option<Hub<'_>>, space: &Space<'_>) -> Option<Proof> {
+        if let Some([x, y]) = changed {
+            if x == Some(pair.1) { return Some(Proof::Forward) }
+            if y == Some(pair.0) { return Some(Proof::Reverse) }
+        } else {
+            if self.forward.has(f, pair.1) { return Some(Proof::Forward) }
+            if self.reverse.has(r, pair.0) { return Some(Proof::Reverse) }
+        }
         // Equal immutable exterior labels are more restrictive
         // than arbitrary meetings. Test them even on a warm pivot.
         if hub.as_mut().is_some_and(|h| h.proves(self, f, r, space)) { return Some(Proof::Hub) }
@@ -371,7 +384,7 @@ impl<'g> Searches<'g> {
             return Some(Proof::Zero(incident(&mut **out) || incident(&mut **incoming)))
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
-        if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
+        if let Some(proof) = self.known(pair, (f, r), None, &mut hub, space) { return Some(proof) }
         if mode.posts() {
             return self.shared(pair, p, (f, r), mode, meter, space);
         }
@@ -402,9 +415,9 @@ impl<'g> Searches<'g> {
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
             if let Some(h) = &mut hub { h.advance(x,y) }
-            if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
-            if mode == Mode::Meeting && (x.is_some_and(|v| self.reverse.has(r, v))
-                || y.is_some_and(|v| self.forward.has(f, v)))
+            if let Some(proof) = self.known(pair, (f, r), meter.frames.delta([x, y]), &mut hub, space) { return Some(proof) }
+            if mode == Mode::Meeting && (x.is_some_and(|v| self.reverse.reached(r, p, v, meter))
+                || y.is_some_and(|v| self.forward.reached(f, p, v, meter)))
             {
                 return Some(Proof::Meet)
             }
