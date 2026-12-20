@@ -149,6 +149,25 @@ fn verify_rejects_a_non_spo_order_with_one_triple_swapped_for_another_valid_trip
 }
 
 #[test]
+fn verify_connects_two_internally_consistent_families_of_orders() {
+    let dir = std::env::temp_dir().join(format!("rdf-verify-families-{}", std::process::id()));
+    let source = three_triple_snapshot(&dir);
+    let mut rows: Vec<_> = source.index_rows(0).collect();
+    // Preserve the predicate, endpoint multisets, counts and ordering. Every
+    // cursor still matches its reference. Only the PSO–POS comparison links
+    // the two different triple sets during verification with scratch.
+    let [a, b, _] = rows.as_mut_slice() else {
+        unreachable!()
+    };
+    std::mem::swap(&mut a[2], &mut b[2]);
+    for perm in [Perm::Pos, Perm::Osp, Perm::Ops] {
+        let keys = rows.iter().map(|r| perm.order().map(|i| r[i])).collect();
+        rewrite_order(&dir, perm, keys);
+    }
+    assert!(verify_error(&dir).contains("permutation contents disagree"));
+}
+
+#[test]
 fn verify_rejects_an_id_missing_from_the_dictionary_that_only_a_non_spo_order_contains() {
     let dir = std::env::temp_dir().join(format!("rdf-verify-unknown-{}", std::process::id()));
     let source = three_triple_snapshot(&dir);
