@@ -5,6 +5,10 @@ Use a dedicated Linux host and fresh directories. The deterministic workloads in
 For generator datasets, use [the evaluation scripts](../eval/) and pass a
 directory of SELECT queries such as `bench/lubm` or `bench/watdiv` instead.
 
+Use the [WDBench protocol](wdbench/README.md) for independent coverage
+checks of 2,658 query patterns on the HDT-derived Wikidata graph. Those
+one-shot observations have separate budgets and graph provenance.
+
 ## Build, verify and measure over HTTP
 
 Run from the root of a checkout. Save each revision's binary separately. The
