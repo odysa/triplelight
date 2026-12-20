@@ -23,6 +23,30 @@ pub(crate) type IdMap<V> = FastMap<TermId, V>;
 /// An empty [`FastSet`] with room for `n` entries.
 pub(crate) fn fast_set<K>(n: usize) -> FastSet<K> { FastSet::with_capacity_and_hasher(n, Default::default()) }
 
+/// Stable deduplication of materialized solutions. Keys point into the
+/// input, so finish all comparisons before moving or dropping any row.
+/// A unique input needs neither the bitmap nor the compaction pass.
+pub(crate) fn retain_first_rows(rows: &mut Vec<crate::Row>, check: impl Fn()) {
+    let mut seen = FastSet::default();
+    let mut duplicate = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        if i.is_multiple_of(4096) { check() }
+        if !seen.insert(row) {
+            if duplicate.is_empty() { duplicate.resize(rows.len().div_ceil(64), 0u64) }
+            duplicate[i / 64] |= 1 << (i % 64);
+        }
+    }
+    drop(seen);
+    if duplicate.is_empty() { return }
+    let mut i = 0usize;
+    rows.retain(|_| {
+        if i.is_multiple_of(4096) { check() }
+        let keep = duplicate[i / 64] & (1 << (i % 64)) == 0;
+        i += 1;
+        keep
+    });
+}
+
 /// foldhash's fast variant, with a process-wide shared seed that has passed [`spreads`]. foldhash hashes one integer
 /// with a single folded multiply whose multiplier comes from the shared seed, and for about 1% of random shared seeds
 /// the top bits of neighbouring integers collapse: hashbrown's 7-bit control byte then takes a few dozen values
