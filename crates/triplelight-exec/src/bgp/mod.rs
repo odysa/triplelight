@@ -1141,7 +1141,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     pub fn count_star(&self, pats: &[[Slot; 3]], center: usize) -> (u64, u64) {
         let plan = match self.star_plan(pats, center) {
             Some(StarPlan::General(plan)) => plan,
-            Some(StarPlan::Degrees(star)) => return star.count(&|| self.check()),
+            Some(StarPlan::Degrees(star)) => return star.count(self.snap, &|| self.check()),
             Some(StarPlan::Short(pair)) => {
                 let mut n = 0u64;
                 self.intersect_short(pair, |_| n += 1);
@@ -1192,7 +1192,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let plan = match self.star_plan(pats, center) {
             Some(StarPlan::General(plan)) => plan,
             Some(StarPlan::Degrees(star)) => {
-                return star.project(distinct, &|| self.check(), |out, c, n| self.append_center(out, c, n));
+                return star.project(self.snap, distinct, &|| self.check(), |out, c, n| self.append_center(out, c, n));
             }
             Some(StarPlan::Short(pair)) => {
                 let mut ids = Vec::new();
