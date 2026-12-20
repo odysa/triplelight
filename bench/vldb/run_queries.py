@@ -12,7 +12,7 @@ import time
 import tempfile
 import urllib.parse
 import urllib.request
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 
 def canonical(body, ordered):
@@ -65,16 +65,18 @@ def measure(url, query, runs, clear=False, ordered=False):
 
 
 @contextmanager
-def server(binary, store, stats):
+def server(binary, store, stats, *, plan_log=None, cache_mib=6144):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    cmd = [str(binary), "serve", str(store), str(port), "--disk", "--cache-mb=6144"]
+    cmd = [str(binary), "serve", str(store), str(port), "--disk", f"--cache-mb={cache_mib}"]
     if not stats:
         cmd.append("--no-stats")
     # Keep diagnostics off the server's critical path, including after readiness.
-    with tempfile.TemporaryFile() as log:
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=log)
+    # An untimed diagnostic replay can supply a fresh, seekable log.
+    env = None if plan_log is None else dict(os.environ, TRIPLELIGHT_TRACE_PLAN="1")
+    with (tempfile.TemporaryFile() if plan_log is None else nullcontext(plan_log)) as log:
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=log, env=env)
         try:
             deadline = time.monotonic() + (300 if stats else 15)
             while time.monotonic() < deadline:
