@@ -13,6 +13,7 @@ finally:
     sys.path.pop(0)
 
 FAMILIES = ("disjoint", "leaf", "domain", "overlap", "split", "chain", "cycle")
+ORBIT_FAMILIES = ("weighted-chain", "cycle-noise", "cycle-miss", "lasso", "late-fork", "oneway")
 DIRECTIONS = ("forward", "reverse")
 
 
@@ -33,11 +34,25 @@ def steps(family, n):
         for i in range(n):
             yield f"s{i}", "k0"
             yield f"s{i}" if family == "overlap" else f"a{i}", "k1"
-    elif family in ("chain", "cycle"):
+    elif family == "oneway":
+        yield "k0", "k1"
+        for i in range(n):
+            yield f"s{i}", "k0"
+            yield f"a{i}", "k1"
+    elif family in ("lasso", "late-fork"):
+        for i in range(n - 1):
+            yield f"k{i+1}", f"k{i}"
+        if family == "lasso":
+            yield f"k{n//2}", f"k{n-1}"
+        else:
+            yield "leaf", f"k{n-2}"
+    elif family in ("chain", "cycle", "weighted-chain", "cycle-noise", "cycle-miss"):
         for i in range(n - 1):
             yield f"k{i}", f"k{i + 1}"
-        if family == "cycle":
+        if family in ("cycle", "cycle-noise", "cycle-miss"):
             yield f"k{n - 1}", "k0"
+        if family in ("cycle-noise", "cycle-miss"):
+            yield "a", "u"
     else:
         raise ValueError("unknown family")
 
@@ -46,7 +61,14 @@ def tails(family, n, fanout):
     # Distinct middle witnesses can share y0. The separate z has only
     # the reflexive witness, even when every step vertex lies on a cycle.
     yield "z", "y0"
-    if family in ("overlap", "split"):
+    if family in ("weighted-chain", "lasso", "cycle-noise", "cycle-miss"):
+        for i in range(n):
+            for y in range(1 + i % fanout):
+                yield f"k{i}", f"y{y}"
+        if family == "cycle-miss":
+            yield "u", "y0"
+        return
+    if family in ("overlap", "split", "oneway"):
         yield "k1", "y0"
     start = n - 1 if family == "chain" else 0
     end = n if family in ("cycle", "disjoint") else start + 1
@@ -55,7 +77,48 @@ def tails(family, n, fanout):
             yield f"k{i}", f"y{y}"
 
 
+def orbit_expected(family, n, fanout):
+    """The family formulas give independent per-key reach and posting sizes."""
+    # Each tuple is (suffix fanout, distinct starts, active postings, largest
+    # posting, immediate non-loop predecessors). Include the isolated z.
+    rows = [(1, 1, 0, 0, 0)]
+    if family == "oneway":
+        step, keys = 2 * n + 1, 2
+        rows.extend([(fanout, n + 1, 1, n, n), (1, 2 * n + 2, 2, n + 1, n + 1)])
+    elif family == "late-fork":
+        step, keys = n, n - 1
+        rows.append((fanout, n + 1, n - 1, 2, 1 + int(n == 2)))
+    else:
+        step = keys = {"weighted-chain": n - 1, "lasso": n, "cycle-noise": n + 1,
+                       "cycle-miss": n + 1}[family]
+        for i in range(n):
+            fan = 1 + i % fanout
+            if family == "weighted-chain":
+                rows.append((fan, i + 1, i, int(i != 0), int(i != 0)))
+            elif family == "lasso":
+                size = n - min(i, n // 2)
+                rows.append((fan, size, size, 1, int(size != 1)))
+            else:
+                rows.append((fan, n, n, 1, 1))
+        if family == "cycle-miss":
+            rows.append((1, 2, 1, 1, 1))
+    overlap = [entry for entry in rows if entry[2]]
+    active = sum(x[2] for x in overlap)
+    pivot = sum(x[3] for x in overlap)
+    # Oneway's second root scans postings of size n and n+1. In every
+    # other family only the pivot can have multiple predecessors.
+    residual = n if family == "oneway" else active - len(overlap)
+    work = dict(visited=sum(x[1] for x in overlap), max_visited=max(x[1] for x in overlap),
+                active_rows=active, max_active=max(x[2] for x in overlap), pivot_values=pivot,
+                residual_values=residual, lower_rows=sum(x[0] * (1 + x[4]) for x in rows),
+                witnesses=sum(x[1] for x in rows))
+    return dict(step=step, step_keys=keys, suffix=sum(x[0] for x in rows), overlap=len(overlap),
+                rows=sum(x[0] * x[1] for x in rows), work=work)
+
+
 def expected(family, n, fanout):
+    if family in ORBIT_FAMILIES:
+        return orbit_expected(family, n, fanout)
     # Each family has uniform reach size across all overlapping roots.
     # links is total suffix fanout on those roots. The one-step bound
     # excludes direct loops. Include the lone isolated suffix at z.
@@ -110,7 +173,7 @@ def query(family, n, fanout, direction):
 def generate(folder, sizes, fanout=3, families=FAMILIES, directions=DIRECTIONS):
     if any(not values or len(set(values)) != len(values) for values in (sizes, families, directions)):
         raise ValueError("nonempty lists of unique values required")
-    if min(sizes) < 2 or fanout < 1 or not set(families) <= set(FAMILIES) or not set(directions) <= set(DIRECTIONS):
+    if min(sizes) < 2 or fanout < 1 or not set(families) <= set(FAMILIES + ORBIT_FAMILIES) or not set(directions) <= set(DIRECTIONS):
         raise ValueError("sizes >= 2, fanout >= 1 and known variants required")
     plans = [query(family, n, fanout, direction)
              for n in sizes for family in families for direction in directions]
@@ -143,7 +206,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--sizes", type=int, nargs="+", default=[16, 192])
     parser.add_argument("--fanout", type=int, default=3)
-    parser.add_argument("--families", choices=FAMILIES, nargs="+", default=list(FAMILIES))
+    parser.add_argument("--families", choices=FAMILIES + ORBIT_FAMILIES, nargs="+", default=list(FAMILIES))
     parser.add_argument("--directions", choices=DIRECTIONS, nargs="+", default=list(DIRECTIONS))
     args = parser.parse_args()
     suite = generate(args.output, args.sizes, args.fanout, args.families, args.directions)

@@ -11,6 +11,8 @@ import re
 import sys
 import time
 
+from open_metrics import PLANS as OPEN_PLANS
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "wdbench"))
 from dispatch import STRATEGIES, batches, checksum
@@ -62,7 +64,7 @@ def controls(arm):
         require(slots >= 2, "a capped search needs at least two slots")
         factor, retire = strip[1], bool(strip[2])
     elif open_plan is not None:
-        require(open_plan in ("witness", "overlap", "count", "pivot", "lazy", "compact"),
+        require(open_plan in OPEN_PLANS,
                 "unknown open policy")
     elif diagonal is not None:
         require(diagonal in DIAGONALS, "unknown return certificate")
@@ -218,7 +220,7 @@ def main(argv=None):
     p.add_argument("--policies", nargs="+", default=list(POLICIES),
                    help="Standard policies, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement. "
-                        "Open-star ablations open-{witness,overlap,count,pivot,lazy,compact}.")
+                        "Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,reciprocal,orbit}.")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):
         p.add_argument("--" + field, type=int, default=default)

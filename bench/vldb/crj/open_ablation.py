@@ -10,9 +10,9 @@ import sys
 
 from check_trials import inspect, summarize
 import trials
-from workloads.open_counts import generate
+from workloads.open_counts import ORBIT_FAMILIES, generate
 
-from open_metrics import check_sample
+from open_metrics import ORBIT_TAGS, check_sample
 
 PROFILES = {
     "default": dict(sizes=[16, 192], fanout=3),
@@ -20,6 +20,7 @@ PROFILES = {
                      families=("leaf", "domain", "overlap", "split", "chain"),
                      directions=("forward",)),
 }
+EXPERIMENTS = PROFILES | {"orbit": dict(sizes=[16, 192], fanout=3, families=ORBIT_FAMILIES)}
 POLICIES = ("main", "disabled", "open-witness", "open-overlap",
             "open-count", "open-pivot", "open-lazy", "open-compact")
 
@@ -62,7 +63,7 @@ def validate(suite, trial):
 
 
 def build(exe, suite, profile):
-    generate(suite, **PROFILES[profile])
+    generate(suite, **EXPERIMENTS[profile])
     store = suite / "store"
     with (suite / "build.log").open("xb") as log:
         subprocess.run([exe, "build-disk", suite / "graph.nt", store, "--build-external",
@@ -117,7 +118,8 @@ def main():
         parser.add_argument("--" + field, required=True, type=Path)
     for field, choices in (("profiles", tuple(PROFILES)), ("modes", ("ids", "http")),
                            ("passes", ("diagnostics", "timed")), ("policies", POLICIES)):
-        parser.add_argument("--" + field, choices=choices, nargs="+", default=list(choices))
+        options = {"profiles": tuple(EXPERIMENTS), "policies": POLICIES + ORBIT_TAGS}.get(field, choices)
+        parser.add_argument("--" + field, choices=options, nargs="+", default=list(choices))
     parser.add_argument("--memory-mb", type=int, nargs="+", default=[1, 8])
     parser.add_argument("--cgroup-parent", type=Path)
     for field, default in (("threads", 2), ("cache-mb", 512), ("blocks", 2), ("warmups", 1),

@@ -97,7 +97,7 @@ jobs:
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
       - name: Verify open sequences and independent HDT receipts
         run: |
-          for policy in witness overlap count pivot lazy compact; do
+          for policy in witness overlap count pivot lazy compact chain cover reciprocal orbit; do
             TL_CRJ=meeting TL_CRJ_OPEN="$policy" cargo test --locked --features server,async --test query paths::open::
           done
           python3 -B -m unittest discover -s bench/vldb/crj/reference/open
