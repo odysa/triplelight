@@ -25,6 +25,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if input.len() != 1 || input[0].iter().any(|&id| id != UNBOUND) || aggs.is_empty() {
             return None;
         }
+        if keys.is_empty()
+            && let [(out, AggregateExpression::CountSolutions { distinct: false })] = aggs
+            && let Some(n) = self.try_count_rectangle(inner)
+        {
+            let mut row = self.empty_row();
+            row[self.var(out)] = self.count_literal(n);
+            return Some(vec![row]);
+        }
         let mut requests = Vec::new();
         for (out, agg) in aggs {
             let count = match agg {

@@ -2,6 +2,7 @@
 //! with one witness per pair can consume a product before its bindings
 //! become rows. Keep the left-to-right order of the chosen index scans.
 //! All state here is speculative until the last pair has been decided.
+
 use crate::{
     Ctx, Row, UNBOUND,
     bgp::choose_perm,
@@ -14,9 +15,21 @@ use crate::{
 };
 use std::sync::OnceLock;
 
-fn enabled() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("TL_CRJ_FACTOR").as_deref() == Ok("1"))
+#[derive(Copy, Clone)]
+enum Policy {
+    Filter,
+    Retire,
+    Hub,
+}
+
+fn policy() -> Option<Policy> {
+    static POLICY: OnceLock<Option<Policy>> = OnceLock::new();
+    *POLICY.get_or_init(|| match std::env::var("TL_CRJ_FACTOR").as_deref() {
+        Ok("1") => Some(Policy::Filter),
+        Ok("retire") => Some(Policy::Retire),
+        Ok("hub") => Some(Policy::Hub),
+        _ => None,
+    })
 }
 
 struct Demands<'a> {
@@ -24,15 +37,12 @@ struct Demands<'a> {
     source: usize,
     target: usize,
     count: usize,
-    failed: bool,
 }
 
 impl Demands<'_> {
     fn test(&mut self, s: TermId, t: TermId) -> Option<bool> {
         self.count = self.count.checked_add(1)?;
-        let result = self.crj.test(s, t);
-        self.failed |= result.is_none();
-        result
+        self.crj.test(s, t)
     }
 
     fn product(
@@ -111,13 +121,32 @@ fn axis(pattern: &[Slot; 3]) -> Option<(usize, Perm, [TermId; 2])> {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    fn read_axis(&self, perm: Perm, key: [TermId; 2], n: usize) -> Option<Vec<TermId>> {
+        let mut ids = Vec::new();
+        ids.try_reserve_exact(n).ok()?;
+        let mut valid = true;
+        on_data!(self, |g| g.probe(perm))
+            .visit(&key, &mut |v| {
+                if ids.len().is_multiple_of(4096) {
+                    self.check()
+                }
+                if ids.len() == n {
+                    valid = false
+                } else {
+                    ids.push(v)
+                }
+            })
+            .unwrap_or_else(|e| storage_failure(e));
+        (valid && ids.len() == n).then_some(ids)
+    }
+
     pub(super) fn demand_bgp(
         &self,
         patterns: &[TriplePattern],
         path: &GraphPattern,
         input: &[Row],
     ) -> Option<Vec<Row>> {
-        if !enabled() || patterns.len() < 2 {
+        if policy().is_none() || patterns.len() < 2 {
             return None;
         }
         let GraphPattern::Path {
@@ -145,7 +174,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             source,
             target,
             count: 0,
-            failed: false,
         };
         let result = self.produce_demands(patterns, input, &mut batch);
         batch.crj.finish(batch.count);
@@ -202,20 +230,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     return None;
                 }
                 let _held = self.reserve(total * 8);
-                let read = |perm, key, n| {
-                    let mut ids = Vec::with_capacity(n);
-                    on_data!(self, |g| g.probe(perm))
-                        .visit(&key, &mut |v| {
-                            if ids.len().is_multiple_of(4096) {
-                                self.check()
-                            }
-                            ids.push(v)
-                        })
-                        .unwrap_or_else(|e| storage_failure(e));
-                    ids
-                };
-                let left = read(px, kx, sizes[0] as usize);
-                let right = read(py, ky, sizes[1] as usize);
+                let left = self.read_axis(px, kx, sizes[0] as usize)?;
+                let right = self.read_axis(py, ky, sizes[1] as usize)?;
                 if sizes[0] <= sizes[1] {
                     batch.product(&mut row, x, &left, &right, &mut emit)?
                 } else {
@@ -224,19 +240,77 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 return Some(out.values);
             }
         }
-        let flat =
-            self.select_bgp_pairs(patterns, [s, t], |a, b| batch.test(a, b).unwrap_or(false));
-        if batch.failed {
-            return None;
-        }
-        let _input = self.reserve(flat.capacity() as u64 * 8);
+        // Keep the regular parallel BGP producer intact. The predicate only
+        // sees final candidates. Rejected rows never become owned bindings.
+        let flat = self.eval_bgp_flat(patterns, vec![self.empty_row()], &[]);
+        let _input = match self.budget {
+            Some(b) => Some(b.try_charge(flat.capacity() as u64 * 8).ok()?),
+            None => None,
+        };
         let mut out = self.list(self.row_bytes());
         for (i, row) in flat.chunks_exact(self.vars.len()).enumerate() {
             if i.is_multiple_of(4096) {
                 self.check()
             }
-            out.push_with(|| row.to_vec());
+            if batch.test(row[s], row[t])? {
+                out.push_with(|| row.to_vec());
+            }
         }
         Some(out.values)
+    }
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Only a global, non-distinct COUNT(*) over an independent product
+    /// can consume a cardinality certificate instead of individual rows.
+    pub(crate) fn try_count_rectangle(&self, inner: &GraphPattern) -> Option<u64> {
+        let GraphPattern::Join { left, right } = inner else {
+            return None;
+        };
+        let hub = match policy()? {
+            Policy::Filter => return None,
+            Policy::Retire => false,
+            Policy::Hub => true,
+        };
+        let GraphPattern::Bgp { patterns } = &**left else {
+            return None;
+        };
+        let [a, b] = patterns.as_slice() else {
+            return None;
+        };
+        if !crate::triple_term_free(patterns) {
+            return None;
+        }
+        let GraphPattern::Path {
+            subject: TermPattern::Variable(s),
+            path,
+            object: TermPattern::Variable(t),
+        } = &**right
+        else {
+            return None;
+        };
+        let (s, t) = (self.var(s), self.var(t));
+        if s == t {
+            return None;
+        }
+        let x = axis(&self.slots(a))?;
+        let y = axis(&self.slots(b))?;
+        let [(_, p, k), (_, q, h)] = if (x.0, y.0) == (s, t) {
+            [x, y]
+        } else if (x.0, y.0) == (t, s) {
+            [y, x]
+        } else {
+            return None;
+        };
+        let batch = self.crj_pairs(path)?;
+        let (n, m) = (self.count(p, &k), self.count(q, &h));
+        let bytes = Crj::factor_reservation(n, m)?;
+        let _held = match self.budget {
+            Some(b) => Some(b.try_charge(bytes).ok()?),
+            None => None,
+        };
+        let sources = self.read_axis(p, k, n.try_into().ok()?)?;
+        let targets = self.read_axis(q, h, m.try_into().ok()?)?;
+        batch.count_product(&sources, &targets, hub)
     }
 }

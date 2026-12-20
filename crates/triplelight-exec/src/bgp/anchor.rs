@@ -357,7 +357,7 @@ mod tests {
         assert!(after_first > input.len());
 
         let mut selected: Option<crate::bgp::Selection<'_>> =
-            Some(crate::bgp::Selection::Unary(3, Box::new(|v| v == TermId(301))));
+            Some((3, Box::new(|v| v == TermId(301))));
         let mut plain = Consumer {
             filter: None,
             distinct: None,

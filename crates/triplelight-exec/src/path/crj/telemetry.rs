@@ -165,3 +165,30 @@ impl Meter {
         }
     }
 }
+
+impl Meter {
+    /// The aggregate stream is safe to publish. Only explicit tracing
+    /// of a small complete run also writes private keys and weights.
+    pub(super) fn factor(&self, cfg: &Config, keys: [&[TermId]; 2], mass: [&[u64]; 2], [count,bulk,scanned]: [u64;3]) {
+        if cfg.log.is_some() && let Some(file) = std::env::var_os("TL_CRJ_FACTOR_LOG")
+            && let Err(e) = append(Path::new(&file)).and_then(|mut f|
+                writeln!(f, "{{\"v\":1,\"count\":{count},\"bulk\":{bulk},\"scanned\":{scanned},\"sources\":{},\"targets\":{}}}", keys[0].len(), keys[1].len())) {
+            eprintln!("TL_CRJ_FACTOR_LOG write failed: {e}");
+        }
+        if cfg.trace.is_none() || self.trace.is_none() { return }
+        let Some(file) = std::env::var_os("TL_CRJ_TRACE_FACTORS") else { return };
+        let write = || -> io::Result<()> {
+            let mut w = io::BufWriter::new(append(Path::new(&file))?);
+            write!(w,"{{\"count\":{count}")?;
+            for (i,side) in ["source","target"].iter().enumerate() {
+                write!(w,",\"{side}_ids\":[")?;
+                let mut sep = "";
+                for TermId(k) in keys[i] { write!(w,"{sep}{k}")?; sep = ","; }
+                write!(w,"],\"{side}_weights\":{:?}",mass[i])?;
+            }
+            writeln!(w,"}}")?;
+            w.flush()
+        };
+        if let Err(e) = write() { eprintln!("TL_CRJ_TRACE_FACTORS write failed: {e}"); }
+    }
+}

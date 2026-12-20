@@ -3,31 +3,7 @@
 use super::{Bgp, CHECK_ROWS, Perm, Slot, Snapshot, TermId, storage_failure};
 use std::collections::HashSet;
 
-pub(super) enum Selection<'a> {
-    Unary(usize, Box<dyn FnMut(TermId) -> bool + 'a>),
-    Pair([usize; 2], Box<dyn FnMut(TermId, TermId) -> bool + 'a>),
-}
-
-impl Selection<'_> {
-    fn next(&self, bound: &HashSet<usize>) -> Option<usize> {
-        match self {
-            Self::Unary(x, _) => Some(*x),
-            Self::Pair([x,y], _) => match (bound.contains(x),bound.contains(y)) {
-                (true,false) => Some(*y),
-                (false,true) => Some(*x),
-                _ => None,
-            },
-        }
-    }
-
-    pub(super) fn keep(&mut self, row: &[TermId], added: Option<(usize,TermId)>) -> bool {
-        let read = |slot: usize| match added { Some((x,v)) if slot==x => v, _ => row[slot] };
-        match self {
-            Self::Unary(x,test) => test(read(*x)),
-            Self::Pair([x,y],test) => test(read(*x),read(*y)),
-        }
-    }
-}
+pub(super) type Selection<'a> = (usize, Box<dyn FnMut(TermId) -> bool + 'a>);
 
 impl<S: Snapshot + ?Sized> Bgp<'_, S> {
     /// Stream a fixed-predicate producer through a unary selection. A
@@ -38,7 +14,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         &self, pat: &[Slot; 3], rows: &[TermId], bound: &HashSet<usize>,
         selection: &mut Option<Selection<'_>>,
     ) -> Option<Vec<TermId>> {
-        let key = selection.as_ref()?.next(bound)?;
+        let key = selection.as_ref()?.0;
         let [s, Slot::Const(Some(p)), o] = *pat else { return None };
         if bound.contains(&key) || s == o { return None }
         let (other, order, col) = if s == Slot::Var(key) {
@@ -46,11 +22,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         } else if o == Slot::Var(key) {
             (s, Perm::Pso, 2)
         } else { return None };
-        // A template shared by every input row cannot encode a
-        // row-dependent pair filter. Keep that selection for the final pass.
-        if matches!(selection, Some(Selection::Pair(..))) &&
-            !matches!(other,Slot::Var(x) if bound.contains(&x)) { return None }
-        let mut keep = selection.take().unwrap();
+        let (_, mut keep) = selection.take().unwrap();
         let w = self.w;
         let mut out = Vec::new();
         let mut slots = [key; 2];
@@ -58,7 +30,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         let input_bytes = rows.len() as u64 * 8;
         let mut live = self.budget.map(|b| b.try_charge(input_bytes).unwrap_or_else(|e| crate::limits::over_budget(e)));
         let mut emit = |row: &[TermId], value, extra: Option<(usize, TermId)>| {
-            if !keep.keep(row,Some((key,value))) { return }
+            if !keep(value) { return }
             let dest = out.len();
             if let (Some(live), Some(b)) = (&mut live, self.budget)
                 && dest + w > out.capacity()
@@ -144,7 +116,7 @@ mod tests {
                 }
                 let full = bgp.extend_seq(&pat, &rows);
                 let reference: Vec<_> = full.as_chunks::<3>().0.iter().filter(|r| keep(r[key])).flatten().copied().collect();
-                let mut selection: Option<Selection<'_>> = Some(Selection::Unary(key, Box::new(keep)));
+                let mut selection: Option<Selection<'_>> = Some((key, Box::new(keep)));
                 let bound = bgp.bound_in_every_row(&rows);
                 let got = bgp.extend_selected(&pat, &rows, &bound, &mut selection).unwrap();
                 assert!(selection.is_none());

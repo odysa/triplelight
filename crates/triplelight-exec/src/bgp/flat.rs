@@ -5,10 +5,10 @@ use std::time::Instant;
 use triplelight_core::wide::{TableCatalog, TableId};
 
 /// Keep first-seen order and every duplicate of a successful binding.
-fn retain_selected(rows: &mut Vec<TermId>, width: usize, mut test: Selection<'_>) {
+fn retain_selected(rows: &mut Vec<TermId>, width: usize, (slot, mut test): Selection<'_>) {
     let mut end = 0;
     for at in (0..rows.len()).step_by(width) {
-        if test.keep(&rows[at..at+width],None) {
+        if test(rows[at + slot]) {
             if end != at { rows.copy_within(at..at + width, end) }
             end += width;
         }
@@ -201,14 +201,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     pub(crate) fn select_bgp_keys(
         &self, patterns: &[TriplePattern], key: usize, test: impl FnMut(TermId) -> bool,
     ) -> Vec<TermId> {
-        phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some(Selection::Unary(key, Box::new(test)))))
-    }
-
-    /// Test a pair as the second bound slot is supplied by its producer.
-    pub(crate) fn select_bgp_pairs(
-        &self, patterns: &[TriplePattern], keys: [usize; 2], test: impl FnMut(TermId,TermId) -> bool,
-    ) -> Vec<TermId> {
-        phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some(Selection::Pair(keys, Box::new(test)))))
+        phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some((key, Box::new(test)))))
     }
 
     fn eval_flat(

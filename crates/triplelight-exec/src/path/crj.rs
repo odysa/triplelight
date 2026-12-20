@@ -3,6 +3,7 @@
 //! whole batch is decided. Failure drops the complete speculation.
 mod index;
 mod protocol;
+mod rectangle;
 mod search;
 mod telemetry;
 
