@@ -57,6 +57,18 @@ def read(stream, case, limit):
         raise ValueError("incorrect variables")
     names = ["step", "step_shared_objects", "suffix", "suffix_subjects", "overlap", "one_step", "rows"]
     report = dict(zip(names, map(int, fields), strict=True), variables=[src, end])
+    op, *fields = stream.readline().decode().split()
+    if op != "W":
+        raise ValueError("missing traversal work")
+    counters = ["visited", "max_visited", "active_rows", "max_active", "pivot_values",
+                "residual_values", "lower_rows", "witnesses"]
+    work = dict(zip(counters, map(int, fields), strict=True))
+    if (any(v < 0 for v in work.values())
+            or work["active_rows"] > work["visited"]
+            or work["max_active"] > work["max_visited"]
+            or work["lower_rows"] > report["rows"] or work["witnesses"] > report["rows"]):
+        raise ValueError("inconsistent traversal work")
+    report["work"] = work
     rows, terms = [], {}
     for line in stream:
         op, *data = line.decode().split()

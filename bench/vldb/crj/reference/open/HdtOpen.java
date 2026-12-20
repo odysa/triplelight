@@ -88,6 +88,8 @@ public final class HdtOpen {
         final long[] seen;
         int roots, used;
         long edges;
+        int active, largest, loop;
+        long postingValues;
 
         Reverse(HDT graph, Arcs step) {
             int shared = Math.toIntExact(graph.getDictionary().getNshared());
@@ -127,11 +129,20 @@ public final class HdtOpen {
             queue[0] = key;
             seen[key >>> 6] = 1L << (key & 63);
             used = 1;
+            active = largest = loop = 0;
+            postingValues = 0;
             for (int j = 0; j < used; j++) {
                 int x = Arrays.binarySearch(objects, queue[j]);
                 if (x < 0) continue;
+                // Observe the fully decoded BFS. Nothing is skipped by
+                // cardinality, the target intersection or a selected pivot.
+                active++;
+                int size = begin[x + 1] - begin[x];
+                largest = Math.max(largest, size);
+                postingValues = Math.addExact(postingValues, size);
                 for (int i = begin[x]; i < begin[x + 1]; i++) {
                     int s = incoming[i];
+                    if (j == 0 && s == key) loop++;
                     long mask = 1L << (s & 63);
                     if ((seen[s >>> 6] & mask) == 0) {
                         seen[s >>> 6] |= mask;
@@ -163,7 +174,8 @@ public final class HdtOpen {
         var subjects = new BitSet();
         int[] starts = new int[limit], ends = new int[limit];
         long suffixEdges = 0, links = 0, rows = 0;
-        int last = 0, shared = 0;
+        int last = 0, shared = 0, maxVisited = 0, maxActive = 0;
+        long visited = 0, active = 0, pivot = 0, residual = 0, loops = 0;
         for (int index = 0; index < suffix.size; index++) {
             int k = suffix.subject(index);
             int y = suffix.object(index);
@@ -173,7 +185,19 @@ public final class HdtOpen {
                 if (reverse.degree(k) > 0) shared++;
             }
             links += reverse.degree(k);
-            if (last != k) reverse.reach(k);
+            if (k < last) throw new IllegalArgumentException("unordered suffix");
+            if (last != k) {
+                reverse.reach(k);
+                if (reverse.active > 0) {
+                    visited = Math.addExact(visited, reverse.used);
+                    maxVisited = Math.max(maxVisited, reverse.used);
+                    active = Math.addExact(active, reverse.active);
+                    maxActive = Math.max(maxActive, reverse.active);
+                    pivot = Math.addExact(pivot, reverse.largest);
+                    residual = Math.addExact(residual, reverse.postingValues - reverse.largest);
+                }
+            }
+            loops = Math.addExact(loops, reverse.loop);
             last = k;
             rows = Math.addExact(rows, reverse.used);
             if (rows <= starts.length) {
@@ -184,6 +208,9 @@ public final class HdtOpen {
         }
         out.printf(Locale.ROOT, "C %s %s %d %d %d %d %d %d %d%n", shape.source, shape.target,
                 reverse.edges, reverse.roots, suffixEdges, subjects.cardinality(), shared, links, rows);
+        out.printf(Locale.ROOT, "W %d %d %d %d %d %d %d %d%n", visited, maxVisited,
+                active, maxActive, pivot, residual, suffixEdges + links - loops,
+                visited + subjects.cardinality() - shared);
         if (rows <= starts.length) {
             var sources = new TreeSet<Integer>();
             var targets = new TreeSet<Integer>();

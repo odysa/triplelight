@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from open_check import signature, observed
-from probe import compact_bag
+from probe import compact_bag, check_event
 
 
 class BlankBag(unittest.TestCase):
@@ -42,6 +42,30 @@ class BlankBag(unittest.TestCase):
             body = '{"head":{"vars":["s","o"]},"results":{"bindings":[' + row + ']}}'
             with self.assertRaises(ValueError):
                 compact_bag(body, ["s", "o"], 1)
+
+
+class TraversalWork(unittest.TestCase):
+    def test_reject_corrupt_work_even_when_the_answer_is_correct(self):
+        work = dict(visited=6, active_rows=3, max_active=2, pivot_values=5,
+                    residual_values=3, lower_rows=7, witnesses=9)
+        answer = dict(rows=10, suffix=6, overlap=2, step_shared_objects=4, work=work)
+        aggregate = dict(suffix_edges=6, rows=1, multiplicity=10, overlap_keys=2)
+        lazy = dict(aggregate, strategy="open-lazy", membership_seeks=2, pivot_bytes=1024,
+                    active_rows=3, max_active=2, induced_seeks=7, pivot_values=5, residual_values=3)
+        scalar = dict(aggregate, strategy="open-count", visited=6)
+        witness = dict(strategy="open-witness", suffix_edges=6, rows=10, witnesses=9)
+        lower = dict(strategy="open-lower", suffix_edges=6, rows=0, lower_rows=7)
+        for event in (lazy, scalar, witness, lower):
+            check_event(event, answer, 1)
+            for name in event.keys() & work.keys():
+                with self.assertRaises(ValueError):
+                    check_event(dict(event, **{name: event[name] - 1}), answer, 1)
+        for field, value in [("induced_seeks", 2), ("membership_seeks", 4),
+                             ("pivot_bytes", (1 << 20) + 1), ("overlap_keys", 1)]:
+            with self.assertRaises(ValueError):
+                check_event(dict(lazy, **{field: value}), answer, 1)
+        with self.assertRaises(ValueError):
+            check_event(dict(witness, strategy="open-empty"), answer, 1)
 
 
 if __name__ == "__main__":

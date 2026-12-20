@@ -96,3 +96,49 @@ while allocating a byte per subject alongside dense offsets. The retained
 version uses a bit per visited subject and offsets only for shared
 objects of the step predicate. It stores the selected relations in small
 chunks and succeeded at the same heap limit.
+
+## Independent traversal work
+
+The [instrumented HDT replay](../bench/results/crj-open/work-700k.json)
+retains the same graph, 700,000-row cutoff and exact answers as the
+earlier expanded run. Use `--wide` and a fresh output file with the
+current checker to reproduce it. The JVM heaps were again capped at
+768 MiB. The maximum resident set including mapped files was
+7,542,095,872 bytes. The original answer receipts remain unchanged.
+
+For each distinct suffix key with at least one direct predecessor,
+the checker runs a fully decoded reverse BFS. Every visited vertex
+of positive incoming degree contributes one active posting. Its
+entire posting length contributes to the decoded work. Record the
+largest length for each root and subtract it from the total for that
+root. These lengths independently predict the [pivot and residual
+counters](crj-open.md). No vertex is pruned by a degree or a pivot in
+this measurement. Ties between equal-size postings leave both
+cardinalities unchanged.
+
+| WDBench | Visited | Max visited per root | Active postings | Max active per root | Pivot values | Residual values |
+|---|---:|---:|---:|---:|---:|---:|
+| `paths/143` | 0 | 0 | 0 | 0 | 0 | 0 |
+| `paths/144` | 14,183,967 | 1,428,036 | 3,620 | 125 | 14,132,044 | 53,648 |
+| `paths/155` | 486,401 | 124,952 | 17,244 | 2,393 | 223,227 | 282,208 |
+
+Restoring isolated suffix keys adds one start and middle pair each,
+giving the witness count. The checker also tracks the root's direct
+loop so that each suffix edge contributes its exact one-step lower
+bound. Rechecking the 96 original trials against this additional
+reference verified all recorded active, pivot, residual, scalar
+visit, witness and lower-bound counts. The successor and membership
+seek counts depend on physical ID order and are checked for plausible
+ranges only.
+
+```bash
+PYTHONPATH=bench/vldb/crj/reference/open python3 -B - <<'PY'
+from pathlib import Path
+import json
+from probe import audit
+base = Path('bench/results/crj-open')
+ref = json.loads((base / 'work-700k.json').read_bytes())
+for mode in ('ids', 'http'):
+    assert sum(len(audit(f, ref)) for f in (base / mode).glob('*.jsonl')) == 48
+PY
+```

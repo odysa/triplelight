@@ -100,6 +100,49 @@ def trial(args, arm, selected, oracle, stream):
                               sample.get("id_rows"), [e["strategy"] for e in sample["events"]], flush=True)
 
 
+def check_event(event, answer, memory_mib):
+    n = answer["rows"]
+    strategy = event["strategy"]
+    if event["suffix_edges"] != answer["suffix"] or event.get("lower_rows", 0) > n:
+        raise ValueError("invalid certificate")
+    # Accept the earlier reference format and replay against the
+    # independently instrumented BFS whenever its work record is supplied.
+    work = answer.get("work", {})
+    if "lower_rows" in event and "lower_rows" in work and event["lower_rows"] != work["lower_rows"]:
+        raise ValueError("incorrect direct lower bound")
+    if event.get("fallback"):
+        return
+    if strategy == "open-lower":
+        if "lower_rows" not in event:
+            raise ValueError("missing lower bound")
+        return
+    if strategy in ("open-witness", "open-empty"):
+        if event["rows"] != n or (strategy == "open-empty" and answer["overlap"]):
+            raise ValueError("incorrect replay size or false disjointness")
+        fields = ("witnesses",) if strategy == "open-witness" else ()
+    else:
+        if (event["rows"] != 1 or event["multiplicity"] != n
+                or event["overlap_keys"] != answer["overlap"]):
+            raise ValueError("incorrect aggregate or overlap")
+        if strategy == "open-count":
+            fields = ("visited",)
+        elif strategy in ("open-pivot", "open-lazy"):
+            fields = ("active_rows", "pivot_values", "residual_values")
+            if (event["membership_seeks"] > event["residual_values"]
+                    or not 0 < event["pivot_bytes"] <= memory_mib << 20):
+                raise ValueError("invalid pivot work or reservation")
+            if strategy == "open-lazy":
+                fields += ("max_active",)
+                if event["induced_seeks"] < event["active_rows"]:
+                    raise ValueError("insufficient induced searches")
+            elif event["step_keys"] < answer["step_shared_objects"]:
+                raise ValueError("incomplete step target domain")
+        else:
+            raise ValueError("unknown sequence diagnostic")
+    if work and any(event[field] != work[field] for field in fields):
+        raise ValueError("disagreement with independent HDT traversal")
+
+
 def audit(path, reference):
     with path.open() as stream:
         info = json.loads(next(stream))
@@ -121,11 +164,12 @@ def audit(path, reference):
             raise ValueError("wrong typed count")
         if row.get("agrees") and row["form"] == "select" and row["bag"] != expected["bag"]:
             raise ValueError("wrong canonical bag")
+        if row["arm"] == "off" and row["events"]:
+            raise ValueError("operator fired in disabled control")
+        if row["arm"] != "off" and row.get("agrees") and not row["events"]:
+            raise ValueError("missing operator log")
         for event in row["events"]:
-            if event["suffix_edges"] != expected["suffix"] or event.get("lower_rows", 0) > n:
-                raise ValueError("invalid certificate")
-            if not event.get("fallback") and event.get("multiplicity", n) != n:
-                raise ValueError("invalid counted multiplicity")
+            check_event(event, expected, info["memory_mib"])
     return samples
 
 
