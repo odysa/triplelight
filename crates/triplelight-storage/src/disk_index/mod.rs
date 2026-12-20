@@ -4,6 +4,7 @@ mod tail;
 mod shared;
 mod transpose;
 pub(crate) use transpose::transpose_pos;
+mod packed;
 
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
@@ -605,6 +606,7 @@ pub struct DiskIndex<const N: usize = 3> {
     rotated: bool,
     cache: Vec<RwLock<CacheShard<N>>>,
     shard_capacity: usize,
+    packed: Option<Box<packed::Pool>>,
     verification: Mutex<()>,
     trace_slot: Option<usize>,
 }
@@ -761,6 +763,9 @@ where
             return Err(invalid("index data length mismatch"));
         }
         let share_bytes = cache_budget_mb().saturating_mul(1024 * 1024) / shares.max(1);
+        let group = 16 * BLOCK_ROWS as usize * row_bytes(N) as usize;
+        let mut shard_capacity = (share_bytes / group).max(1);
+        let packed = (N == 3).then(|| packed::Pool::open(&mut shard_capacity, group)).flatten();
         Ok(Self {
             instance: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
             epoch: AtomicU64::new(0),
@@ -784,7 +789,8 @@ where
                     })
                 })
                 .collect(),
-            shard_capacity: (share_bytes / (16 * BLOCK_ROWS as usize * row_bytes(N) as usize)).max(1),
+            shard_capacity,
+            packed,
         })
     }
     pub fn identity(&self) -> [u8; 32] {
@@ -806,6 +812,7 @@ where
         // can only memoize under the old epoch (invalid after this bump), whatever it fetched. A reader that sees
         // the new epoch started after every shard was emptied, so its block comes from disk (checksummed): shards
         // are only ever filled from disk reads, never from memo entries.
+        if let Some(pool) = &self.packed { pool.clear()? }
         self.epoch.fetch_add(1, Ordering::AcqRel);
         Ok(())
     }
