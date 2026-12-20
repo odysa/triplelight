@@ -1,0 +1,142 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "1f3fcff476898610a9c6eea5882964a3066d2ba719130ace806dd5502cff902f",
+      "release": "356c1b9a9465e01e50a2dd1124a8fbe02d1cc8a2ea0f464056725fd7cb973460"
+    },
+    "ids": {
+      "main": "eaa348ecaa7f2799bfe0d0d20b08c44ed11552aeb0c38a158891b09c2d6c3f73",
+      "release": "5838c181cb078f6633a2c8b7302f9be1791f9682eca8957a7432e9fa6bc8f615"
+    }
+  },
+  "fixtures": {
+    "dense": {
+      "split": "closed-counts",
+      "arms": [
+        "closed-count",
+        "closed-packed",
+        "closed-grouped",
+        "closed-interval",
+        "closed-regular",
+        "closed-compressed"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        64,
+        192,
+        384
+      ],
+      "links": [
+        1,
+        3,
+        6
+      ],
+      "families": [
+        "dense",
+        "bridge",
+        "dag",
+        "order"
+      ]
+    },
+    "pressure": {
+      "split": "closed-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "closed-components",
+        "closed-count",
+        "closed-packed",
+        "closed-grouped",
+        "closed-interval",
+        "closed-regular",
+        "closed-compressed"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        128,
+        256
+      ],
+      "links": [
+        2,
+        6
+      ],
+      "families": [
+        "dense",
+        "bridge",
+        "order",
+        "dag"
+      ]
+    },
+    "small": {
+      "split": "closed-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "closed-components",
+        "closed-count",
+        "closed-packed",
+        "closed-grouped",
+        "closed-interval",
+        "closed-regular",
+        "closed-compressed"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        3,
+        5
+      ],
+      "links": [
+        1,
+        2,
+        3
+      ],
+      "families": [
+        "ring",
+        "loops",
+        "hub",
+        "dense",
+        "bridge",
+        "order",
+        "dag"
+      ]
+    },
+    "sparse": {
+      "split": "closed-counts",
+      "arms": [
+        "closed-count",
+        "closed-packed",
+        "closed-grouped",
+        "closed-interval",
+        "closed-regular",
+        "closed-compressed"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        65535,
+        65536
+      ],
+      "links": [
+        2,
+        4
+      ],
+      "families": [
+        "ring",
+        "loops",
+        "hub"
+      ]
+    }
+  }
+}

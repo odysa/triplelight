@@ -8,56 +8,94 @@ use crate::{MemoryBudget, UNBOUND, storage_failure};
 use crate::model::TermId;
 use crate::storage::Probe;
 
-struct Frame {
-    index: usize,
-    low: usize,
-    next: usize,
+/// Every stored number is a candidate rank or a stack position. The
+/// only one-past-the-end value is a seek cursor. It fits even when
+/// the candidate count equals the maximum representable rank code.
+/// A missing stack or component uses that same code, in a different field.
+trait Rank: Copy + Ord + TryFrom<usize> + TryInto<usize> {
+    const NONE: Self;
+    fn encode(value: usize) -> Self {
+        Self::try_from(value).ok().expect("rank exceeds selected layout")
+    }
+    fn index(self) -> usize {
+        self.try_into().ok().expect("rank exceeds native index")
+    }
 }
 
-struct Mark {
-    stack: usize,
-    successor: usize,
+impl Rank for usize { const NONE: Self = usize::MAX; }
+impl Rank for u32 { const NONE: Self = u32::MAX; }
+impl Rank for u16 { const NONE: Self = u16::MAX; }
+
+struct Frame<R> {
+    entry: R,
+    low: R,
+    next: R,
+}
+
+struct Mark<R> {
+    stack: R,
+    successor: R,
     // The representative rank of a cyclic component, if any.
-    component: usize,
+    component: R,
 }
 
 /// A mark belongs to a candidate ID. The active stack keeps unresolved
 /// components, while the path only keeps frames requiring another seek.
-struct Search {
-    marks: Vec<Mark>,
-    active: Vec<usize>,
-    path: Vec<Frame>,
+struct Search<R> {
+    marks: Vec<Mark<R>>,
+    active: Vec<R>,
+    path: Vec<Frame<R>>,
 }
 
-impl Search {
+impl<R: Rank> Search<R> {
+    fn bytes(size: usize) -> u64 {
+        let unit = size_of::<Mark<R>>() + size_of::<R>() + size_of::<Frame<R>>();
+        (size as u64).saturating_mul(unit as u64)
+    }
+
+    fn retain(
+        ids: &mut Vec<TermId>, p: TermId, edges: &mut dyn Probe, budget: Option<&MemoryBudget>,
+        label: impl FnMut(usize), check: impl Fn(),
+    ) -> Option<()> {
+        // Preflight both stacks and all marks before allocating.
+        let bytes = Self::bytes(ids.len());
+        let _scratch = match budget { Some(b) => Some(b.try_charge(bytes).ok()?), None => None };
+        let mut search = Self::new(ids.len(), &check);
+        search.run(ids, p, edges, &check);
+        search.compact(ids, label, &check);
+        Some(())
+    }
+
     fn new(size: usize, check: &impl Fn()) -> Self {
+        assert!(size <= R::NONE.index());
         let marks = (0..size).map(|i| {
             if i.is_multiple_of(4096) { check() }
-            Mark { stack: usize::MAX, successor: i, component: usize::MAX }
+            Mark { stack: R::NONE, successor: R::encode(i), component: R::NONE }
         }).collect();
         Self { marks, active: Vec::with_capacity(size), path: Vec::with_capacity(size) }
     }
 
     fn open(&mut self, rank: usize, root: usize) {
-        let index = self.active.len();
+        let index = R::encode(self.active.len());
         self.marks[rank].stack = index;
-        self.marks[rank].successor = rank + 1;
-        self.active.push(rank);
+        self.marks[rank].successor = R::encode(rank + 1);
+        self.active.push(R::encode(rank));
         // All candidates before this root are already finalized.
-        self.path.push(Frame { index, low: index, next: root });
+        self.path.push(Frame { entry: index, low: index, next: R::encode(root) });
     }
 
     /// A component contains a cycle iff it is nontrivial or its single
     /// member has a self-edge. Unresolved children lower their parent.
     fn close(&mut self, check: &impl Fn()) {
         let frame = self.path.pop().unwrap();
-        if frame.index == frame.low {
-            let representative = self.active[frame.index];
-            let multi = self.active.len() > frame.index + 1;
-            for (n, rank) in self.active.drain(frame.index..).enumerate() {
+        if frame.entry == frame.low {
+            let first = frame.entry.index();
+            let representative = self.active[first];
+            let multi = self.active.len() > first + 1;
+            for (n, rank) in self.active.drain(first..).enumerate() {
                 if n != 0 && n.is_multiple_of(4096) { check() }
-                self.marks[rank].stack = usize::MAX;
-                if multi { self.marks[rank].component = representative }
+                self.marks[rank.index()].stack = R::NONE;
+                if multi { self.marks[rank.index()].component = representative }
             }
         } else {
             let parent = self.path.last_mut().unwrap();
@@ -73,10 +111,10 @@ impl Search {
         while rank < self.marks.len() {
             steps += 1;
             if steps.is_multiple_of(4096) { check() }
-            let next = self.marks[rank].successor;
+            let next = self.marks[rank].successor.index();
             if next == rank { break }
             if next < self.marks.len() { self.marks[rank].successor = self.marks[next].successor }
-            rank = self.marks[rank].successor;
+            rank = self.marks[rank].successor.index();
         }
         rank
     }
@@ -87,34 +125,34 @@ impl Search {
     /// Still test the root's own rank once to catch a self-loop.
     fn neighbor(&mut self, ids: &[TermId], p: TermId, edges: &mut dyn Probe, check: &impl Fn()) -> Option<usize> {
         let frame = self.path.last().unwrap();
-        let x = ids[self.active[frame.index]];
-        let skip = frame.low == 0;
-        let mut next = frame.next;
+        let x = ids[self.active[frame.entry.index()].index()];
+        let skip = frame.low.index() == 0;
+        let mut next = frame.next.index();
         loop {
             check();
-            if skip && next > self.active[0] { next = self.undiscovered(next, check) }
+            if skip && next > self.active[0].index() { next = self.undiscovered(next, check) }
             let from = *ids.get(next)?;
             let y = edges.seek(&[p, x], from).unwrap_or_else(|e| storage_failure(e))?;
             if y != from {
                 next += ids[next..].partition_point(|&id| id < y);
                 if ids.get(next) != Some(&y) { continue }
             }
-            self.path.last_mut().unwrap().next = next + 1;
+            self.path.last_mut().unwrap().next = R::encode(next + 1);
             return Some(next);
         }
     }
 
     fn follow(&mut self, rank: usize) {
         let frame = self.path.last_mut().unwrap();
-        if self.active[frame.index] == rank { self.marks[rank].component = rank }
-        if self.marks[rank].successor == rank { self.open(rank, self.active[0]) }
+        if self.active[frame.entry.index()].index() == rank { self.marks[rank].component = R::encode(rank) }
+        if self.marks[rank].successor.index() == rank { self.open(rank, self.active[0].index()) }
         else { frame.low = frame.low.min(self.marks[rank].stack) }
     }
 
     fn run(&mut self, ids: &[TermId], p: TermId, edges: &mut dyn Probe, check: &impl Fn()) {
         for root in 0..ids.len() {
             if root.is_multiple_of(4096) { check() }
-            if self.marks[root].successor != root { continue }
+            if self.marks[root].successor.index() != root { continue }
             self.open(root, root);
             while !self.path.is_empty() {
                 match self.neighbor(ids, p, edges, check) {
@@ -130,8 +168,8 @@ impl Search {
         ids.retain(|_| {
             let (i, mark) = verdicts.next().unwrap();
             if i.is_multiple_of(4096) { check() }
-            if mark.component == usize::MAX { return false }
-            label(mark.component);
+            if mark.component == R::NONE { return false }
+            label(mark.component.index());
             true
         });
     }
@@ -161,16 +199,39 @@ pub(super) fn retain(
     ids: &mut Vec<TermId>, p: TermId, edges: &mut dyn Probe, budget: Option<&MemoryBudget>,
     label: impl FnMut(usize), check: impl Fn(),
 ) -> Option<()> {
-    // The candidate count bounds both stacks. Preflight the full
-    // workspace before allocating it. Tiny budgets may still admit the
-    // ordinary traversal on a relation of many isolated self-loops.
-    let unit = size_of::<Mark>() + size_of::<usize>() + size_of::<Frame>();
-    let bytes = (ids.len() as u64).saturating_mul(unit as u64);
-    let _scratch = match budget { Some(b) => Some(b.try_charge(bytes).ok()?), None => None };
-    let mut search = Search::new(ids.len(), &check);
-    search.run(ids, p, edges, &check);
-    search.compact(ids, label, &check);
-    Some(())
+    Search::<usize>::retain(ids, p, edges, budget, label, check)
+}
+
+/// Select once per support build. Term IDs and downstream row order never
+/// use the packed representation. Native ranks remain the ordinary path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Layout { Native, Narrow, Medium }
+
+impl Layout {
+    fn packed(size: usize) -> Self {
+        if u16::try_from(size).is_ok() { Self::Narrow }
+        else if u32::try_from(size).is_ok() { Self::Medium }
+        else { Self::Native }
+    }
+
+    fn costs(self, size: usize) -> (usize, u64) {
+        match self {
+            Self::Narrow => (size_of::<u16>(), Search::<u16>::bytes(size)),
+            Self::Medium => (size_of::<u32>(), Search::<u32>::bytes(size)),
+            Self::Native => (size_of::<usize>(), Search::<usize>::bytes(size)),
+        }
+    }
+
+    fn retain(
+        self, ids: &mut Vec<TermId>, p: TermId, edges: &mut dyn Probe, budget: Option<&MemoryBudget>,
+        label: impl FnMut(usize), check: impl Fn(),
+    ) -> Option<()> {
+        match self {
+            Self::Narrow => Search::<u16>::retain(ids, p, edges, budget, label, check),
+            Self::Medium => Search::<u32>::retain(ids, p, edges, budget, label, check),
+            Self::Native => retain(ids, p, edges, budget, label, check),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -225,6 +286,16 @@ mod tests {
             let mut ids: Vec<_> = (0..4).map(id).collect();
             let mut labels = Vec::new();
             retain(&mut ids, TermId(1), &mut graph, None, |label| labels.push(label), || {}).unwrap();
+            let visits = graph.seeks;
+            for layout in [Layout::Narrow, Layout::Medium] {
+                graph.seeks = 0;
+                let mut compact: Vec<_> = (0..4).map(id).collect();
+                let mut partition = Vec::new();
+                layout.retain(&mut compact, TermId(1), &mut graph, None, |x| partition.push(x), || {}).unwrap();
+                assert_eq!(compact, ids, "{layout:?} {bits:x}");
+                assert_eq!(partition, labels, "{layout:?} {bits:x}");
+                assert_eq!(graph.seeks, visits, "{layout:?} {bits:x}");
+            }
             assert_eq!(ids, expected, "{bits:x}");
             assert_eq!(ids.len(), labels.len());
             for (&x, &a) in ids.iter().zip(&labels) {
@@ -236,6 +307,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn packed_boundary_keeps_the_one_past_cursor_and_rejects_an_undersized_reservation() {
+        for (size, width) in [(65535, 2), (65536, 4)] {
+            let layout = Layout::packed(size);
+            let bytes = (7 * size * width) as u64;
+            assert_eq!(layout.costs(size), (width, bytes));
+            let mut graph = Graph {
+                edges: (0..size).map(|i| vec![id((i + 1) % size)]).collect(),
+                seeks: 0,
+            };
+            let mut ids: Vec<_> = (0..size).map(id).collect();
+            let budget = MemoryBudget::new(bytes);
+            let one = budget.try_charge(1).unwrap();
+            let run = |graph: &mut Graph, ids: &mut Vec<_>| {
+                layout.retain(ids, TermId(1), graph, Some(&budget), |x| assert_eq!(x, 0), || {})
+            };
+            assert!(run(&mut graph, &mut ids).is_none());
+            assert_eq!(graph.seeks, 0);
+            drop(one);
+            run(&mut graph, &mut ids).unwrap();
+            assert_eq!(ids.len(), size);
+            assert_eq!(budget.used(), 0);
+        }
+        #[cfg(target_pointer_width = "64")]
+        assert_eq!(Layout::packed(u32::MAX as usize + 1), Layout::Native);
     }
 
     #[test]
