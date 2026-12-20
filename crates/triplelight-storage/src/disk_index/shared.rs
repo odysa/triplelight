@@ -1,0 +1,84 @@
+//! Physical format of a POS block projected from one or two OSP frames.
+//! The encoder and decoder depend only on the immutable directory and
+//! the block codec. They never re-enter the index's cached read path.
+use super::{BLOCK_ROWS, DiskIndex, HEADER, invalid, read_exact_at_traced};
+use crate::{block_codec, model::TermId};
+use std::{fs::File, io, path::Path};
+
+pub(super) const MAGIC: &[u8; 8] = b"RDFPOS01";
+pub(super) const REFERENCE: usize = 22;
+const ROWS: usize = BLOCK_ROWS as usize;
+const MAX_BYTES: usize = 27 + ROWS * 24;
+impl DiskIndex<3> {
+    pub(super) fn projection_source(path: &Path) -> io::Result<Option<Self>> {
+        let idx = Self::open(path)?;
+        Ok((idx.legacy_sha256.is_none() && idx.rotated && idx.osp.is_none()).then_some(idx))
+    }
+
+    /// The first physical frame starts at a byte offset. Store each frame's
+    /// encoded length and CRC, plus the index in the first and the row count
+    /// in the last (both fit in one byte when counting the last from one).
+    pub(super) fn reference(&self, start: u64, n: usize) -> [u8; REFERENCE] {
+        let block = (start / BLOCK_ROWS) as usize;
+        let skip = (start % BLOCK_ROWS) as usize;
+        let mut data = [0; REFERENCE];
+        data[..8].copy_from_slice(&self.blocks[block].offset.to_le_bytes());
+        data[8] = skip as u8;
+        let more = usize::from(skip + n > ROWS);
+        data[9] = ((self.rows - (block + more) as u64 * BLOCK_ROWS).min(BLOCK_ROWS) - 1) as u8;
+        for i in 0..=more {
+            let meta = self.blocks[block + i];
+            let at = 10 + i * 6;
+            data[at..at + 2].copy_from_slice(&(meta.length as u16).to_le_bytes());
+            data[at + 2..at + 6].copy_from_slice(&meta.checksum.to_le_bytes());
+        }
+        data
+    }
+}
+
+pub(super) fn project<const N: usize>(
+    source: &File,
+    bytes: &[u8],
+    n: usize,
+    out: &mut Vec<[TermId; N]>,
+) -> io::Result<()> {
+    let offset = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+    let skip = bytes[8] as usize;
+    let last = bytes[9] as usize + 1;
+    let total = n + skip;
+    let more = usize::from(total > ROWS);
+    let len = |at| u16::from_le_bytes(bytes[at..at + 2].try_into().unwrap()) as usize;
+    let sizes = [len(10), len(16)];
+    if N != 3
+        || offset < HEADER
+        || total > ROWS * more + last
+        || (more == 0 && bytes[16..].iter().any(|&b| b != 0))
+        || sizes[..=more]
+            .iter()
+            .any(|size| !(27..=MAX_BYTES).contains(size))
+    {
+        return Err(invalid("invalid OSP reference"));
+    }
+    let mut buf = [0; 2 * MAX_BYTES];
+    read_exact_at_traced(source, &mut buf[..sizes[0] + sizes[1]], offset, Some(4))?;
+    let mut temp = Vec::with_capacity(ROWS);
+    out.clear();
+    out.reserve(n);
+    for i in 0..=more {
+        let at = 12 + 6 * i;
+        let crc = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+        let begin = i * sizes[0];
+        let frame = &buf[begin..begin + sizes[i]];
+        if block_codec::crc32c(frame) != crc {
+            return Err(invalid("shared OSP checksum mismatch"));
+        }
+        block_codec::decode_into::<3>(frame, if i == more { last } else { ROWS }, true, &mut temp)?;
+        let from = if i == 0 { skip } else { 0 };
+        for &[o, s, p] in temp[from..].iter().take(n - out.len()) {
+            let mut row = [TermId(0); N];
+            row[..3].copy_from_slice(&[p, o, s]);
+            out.push(row);
+        }
+    }
+    Ok(())
+}

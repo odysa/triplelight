@@ -1,0 +1,115 @@
+{
+  "format": "layout-ablation-v1",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "timestamp": "2026-12-20T13:33:45Z",
+  "source_sha256": "187cb2a6f89ff54fcc97b4ab50f66459c8f86ec54f23e9b7806cea1b5ac1749b",
+  "triples": 4291667,
+  "releases": {
+    "main": {
+      "triplelight": "79163271da6a76e7c165f2669adf04b81588389c9dc330c50e9db0f791a10359",
+      "wdbench-ids": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd"
+    },
+    "control": {
+      "triplelight": "f1628109357831aeea148176f4c15b55eb03e7832244e4168b00c25bb539a41d",
+      "wdbench-ids": "2c2e9126f487fddf63c51fed1b80ff3c4a52f7b647eb9e70a5faf78299ca6949"
+    },
+    "transpose": {
+      "triplelight": "f1628109357831aeea148176f4c15b55eb03e7832244e4168b00c25bb539a41d",
+      "wdbench-ids": "2c2e9126f487fddf63c51fed1b80ff3c4a52f7b647eb9e70a5faf78299ca6949"
+    },
+    "shared": {
+      "triplelight": "f1628109357831aeea148176f4c15b55eb03e7832244e4168b00c25bb539a41d",
+      "wdbench-ids": "2c2e9126f487fddf63c51fed1b80ff3c4a52f7b647eb9e70a5faf78299ca6949"
+    },
+    "packing": {
+      "triplelight": "da9a101d46a1c40cfc332752926a90465bc622f800387cb284c9c2ab22cd4e85",
+      "wdbench-ids": "1b5e4ce03ec72b3264b598f968f6e30230db292c58b571c28921827b22d92eea"
+    }
+  },
+  "policies": {
+    "main": [
+      "main",
+      "off",
+      "off"
+    ],
+    "control": [
+      "share",
+      "off",
+      "off"
+    ],
+    "transpose": [
+      "share",
+      "transpose",
+      "off"
+    ],
+    "shared": [
+      "share",
+      "share",
+      "off"
+    ],
+    "packing": [
+      "fast",
+      "off",
+      "off"
+    ]
+  },
+  "builds": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "control"
+    ],
+    [
+      0,
+      "transpose"
+    ],
+    [
+      0,
+      "shared"
+    ],
+    [
+      0,
+      "packing"
+    ],
+    [
+      0,
+      "packing"
+    ],
+    [
+      0,
+      "shared"
+    ],
+    [
+      0,
+      "transpose"
+    ],
+    [
+      0,
+      "control"
+    ],
+    [
+      0,
+      "main"
+    ]
+  ],
+  "query_blocks": 1,
+  "runs": 5,
+  "threads": 4,
+  "builders": 4,
+  "cache_mib": 6144,
+  "memory_mib": 2048,
+  "build_mib": 256,
+  "stats": false,
+  "max_bytes": 536870912,
+  "max_rows": 2000000,
+  "timeout_s": 120,
+  "grace_s": 2,
+  "suite": "synthetic:watdiv",
+  "query_sha256": {
+    "watdiv_c3_star_center": "30c6c742f9ebcc8de2095cc81e97da58c6053cc6aa39a5003be590decd0fd85a"
+  }
+}

@@ -276,6 +276,11 @@ fn unified_verify_rejects_a_non_spo_order_with_one_triple_swapped() {
     let dir = std::env::temp_dir().join(format!("rdf-verify4-swap-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let spo = unified_snapshot(&dir);
+    // Keep POS logically unchanged but independent of the donor before
+    // rewriting OSP. Otherwise a shared frame detects donor corruption
+    // first, bypassing the permutation consistency check under test.
+    let pos = spo.iter().map(|r| Perm::Pos.order().map(|i| r[i])).collect();
+    rewrite_order(&dir, Perm::Pos, pos);
     let order = Perm::Osp.order();
     let mut osp: Vec<_> = spo
         .iter()

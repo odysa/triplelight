@@ -1,0 +1,82 @@
+"""Reject plausible but incomplete or unpaired physical-layout evidence."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import unittest
+from tempfile import TemporaryDirectory
+
+from layout_report import read_samples, report
+from layout_trials import FILES, NAMES, schedule
+
+
+class LayoutReceipt(unittest.TestCase):
+    def setUp(self):
+        names = ["main", "control", "shared"]
+        order = [list(item) for item in schedule(names, 1)]
+        self.meta = dict(policies={name: list(NAMES[name]) for name in names},
+                         releases={name: name == "main" for name in names}, builds=order,
+                         query_blocks=1, runs=1, triples=12, max_rows=5, query_sha256={"sample": "0" * 64})
+        self.ledger = []
+        for n, arm in order:
+            files = {name: dict(bytes=2, sha256="a" * 64) for name in FILES}
+            self.ledger.append(dict(kind="build", arm=arm, block=n, label=arm, files=files, samples=3,
+                                    sample_period_ms=25, peak_allocated_bytes=64, peak_temporary_bytes=32,
+                                    peak_rss_bytes=128, store_bytes=12, bytes_per_triple=1, cpu_s=4, wall_s=2,
+                                    triples_per_s=6, verify=dict(label=arm, wall_s=1)))
+        for mode in ("ids", "http"):
+            for n, arm in order:
+                for i in range(2):
+                    self.ledger.append(dict(kind="query", mode=mode, block=n, query="sample", repeat=i,
+                                            arm=arm, start=1, startup_ns=50, resident_bytes=0,
+                                            hwm_bytes=80, read_bytes=10 + 2 * i, status="ok",
+                                            typed=[2, "a"*64], wall_ns=100, ids_ns=30, http_ns=40))
+
+    def run_check(self):
+        return read_samples(deepcopy(self.meta), iter(deepcopy(self.ledger)))
+
+    def test_separates_worker_reads_and_startup(self):
+        results = self.run_check()
+        self.assertEqual(results["ids_cold"]["main"]["read_bytes"], 20)
+        self.assertEqual(results["http_warm"]["control"]["read_bytes"], 4)
+        self.assertAlmostEqual(results["ids_cold"]["shared"]["serial_qps_with_startup"], 1e9/150)
+        self.assertEqual(results["builds"]["control"]["triples_per_s"], 6)
+        self.ledger[-1]["status"] = "timeout"
+        result = self.run_check()
+        self.assertEqual(result["excluded"], ["sample"])
+        self.assertEqual(result["http_warm"]["main"]["outcomes"]["timeout"], 1)
+        self.assertNotIn("serial_qps", result["ids_cold"]["shared"])
+
+    def test_inconsistent_answer_and_timing(self):
+        for field, value, reason in (("typed", [0, "b" * 64], "bag drift"), ("resident_bytes", 4096, "resident"),
+                                     ("read_bytes", 9, "physical reads"), ("start", 2, "worker"),
+                                     ("repeat", 0, "reordered"), ("id_rows", 3, "bad answer")):
+            with self.subTest(field=field):
+                original = self.ledger[-1]
+                self.ledger[-1] = dict(original, **{field: value})
+                with self.assertRaisesRegex(RuntimeError, reason):
+                    self.run_check()
+                self.ledger[-1] = original
+        self.ledger.pop()
+        with self.assertRaisesRegex(RuntimeError, "missing"):
+            self.run_check()
+
+    def test_substituted_tool_or_layout(self):
+        self.meta["releases"]["control"] = "different"
+        with self.assertRaisesRegex(RuntimeError, "substitution"):
+            self.run_check()
+        self.meta["releases"]["control"] = False
+        self.ledger[1]["files"]["pos"]["sha256"] = "c" * 64
+        with self.assertRaisesRegex(RuntimeError, "lossless"):
+            self.run_check()
+
+    def test_changed_seal(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "complete.json").write_text(json.dumps({"samples.jsonl": "x", "setup.json": "y"}))
+            (root / "samples.jsonl").write_text("changed")
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                report(root)
+
+
+if __name__ == "__main__":
+    unittest.main()

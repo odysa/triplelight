@@ -1,0 +1,117 @@
+{
+  "format": "layout-ablation-v1",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "timestamp": "2026-12-20T13:46:16Z",
+  "source_sha256": "f3459878d3f887ceb86927ad48e75ab3cdffd3525f9196cc1c9ff91872a822f9",
+  "triples": 9207080,
+  "releases": {
+    "main": {
+      "triplelight": "79163271da6a76e7c165f2669adf04b81588389c9dc330c50e9db0f791a10359",
+      "wdbench-ids": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd"
+    },
+    "control": {
+      "triplelight": "f1628109357831aeea148176f4c15b55eb03e7832244e4168b00c25bb539a41d",
+      "wdbench-ids": "2c2e9126f487fddf63c51fed1b80ff3c4a52f7b647eb9e70a5faf78299ca6949"
+    },
+    "transpose": {
+      "triplelight": "f1628109357831aeea148176f4c15b55eb03e7832244e4168b00c25bb539a41d",
+      "wdbench-ids": "2c2e9126f487fddf63c51fed1b80ff3c4a52f7b647eb9e70a5faf78299ca6949"
+    },
+    "shared": {
+      "triplelight": "f1628109357831aeea148176f4c15b55eb03e7832244e4168b00c25bb539a41d",
+      "wdbench-ids": "2c2e9126f487fddf63c51fed1b80ff3c4a52f7b647eb9e70a5faf78299ca6949"
+    },
+    "packing": {
+      "triplelight": "da9a101d46a1c40cfc332752926a90465bc622f800387cb284c9c2ab22cd4e85",
+      "wdbench-ids": "1b5e4ce03ec72b3264b598f968f6e30230db292c58b571c28921827b22d92eea"
+    }
+  },
+  "policies": {
+    "main": [
+      "main",
+      "off",
+      "off"
+    ],
+    "control": [
+      "share",
+      "off",
+      "off"
+    ],
+    "transpose": [
+      "share",
+      "transpose",
+      "off"
+    ],
+    "shared": [
+      "share",
+      "share",
+      "off"
+    ],
+    "packing": [
+      "fast",
+      "off",
+      "off"
+    ]
+  },
+  "builds": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "control"
+    ],
+    [
+      0,
+      "transpose"
+    ],
+    [
+      0,
+      "shared"
+    ],
+    [
+      0,
+      "packing"
+    ],
+    [
+      0,
+      "packing"
+    ],
+    [
+      0,
+      "shared"
+    ],
+    [
+      0,
+      "transpose"
+    ],
+    [
+      0,
+      "control"
+    ],
+    [
+      0,
+      "main"
+    ]
+  ],
+  "query_blocks": 1,
+  "runs": 5,
+  "threads": 4,
+  "builders": 4,
+  "cache_mib": 6144,
+  "memory_mib": 2048,
+  "build_mib": 256,
+  "stats": false,
+  "max_bytes": 536870912,
+  "max_rows": 2000000,
+  "timeout_s": 120,
+  "grace_s": 2,
+  "suite": "synthetic:bsbm",
+  "query_sha256": {
+    "bi_q1_factorized_tree": "4e35ddc2f9cd49bd04bd02a75de44d489f924945bbd200e6d45a9c4f1f8ea6b3",
+    "bi_q3_shared_ranges": "51c162d781688affc4d778ab18d3fb2efa0906f368f9bed150d4fd4df2464c45",
+    "bi_q4_expr_not_exists": "acc1178ca74002ba5f0eba8e28eea94238a70339589d2ea4d384be3feabc8c43"
+  }
+}
