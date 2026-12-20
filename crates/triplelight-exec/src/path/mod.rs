@@ -269,7 +269,7 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
             return Vec::new();
         };
         let p = self.resolve_path(path);
-        crj::observe(self, s, &p, o, &input);
+        crj::observe(s, &p, o, &input, self.budget, || self.check());
         let mut input = input;
         let out = if self.filter_reachable(s, &p, o, &mut input) {
             input

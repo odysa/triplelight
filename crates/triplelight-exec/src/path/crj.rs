@@ -1,6 +1,6 @@
 //! Opt-in observation of the actual pair batches reaching eval_path.
 //! Earlier anchored and producer shortcuts remain outside this census.
-use super::{Ctx, Endpoint, P, Row, Snapshot, TermId, UNBOUND, Walk};
+use super::{Endpoint, P, Row, TermId, UNBOUND, Walk};
 use crate::MemoryBudget;
 use std::{fs::OpenOptions, io::Write, path::PathBuf, sync::OnceLock};
 
@@ -99,21 +99,21 @@ fn count(
     Some(counts)
 }
 
-pub(super) fn observe<S: Snapshot + ?Sized>(
-    ctx: &Ctx<'_, S>, s: Endpoint, p: &P, o: Endpoint, rows: &Vec<Row>,
+pub(super) fn observe(
+    s: Endpoint, p: &P, o: Endpoint, rows: &Vec<Row>, budget: Option<&MemoryBudget>, check: impl Fn(),
 ) {
     if log().is_none() { return }
     let walk = Walk::from_path(p, false);
-    let slots = match columns(s, o, walk.as_ref(), rows, || ctx.check()) {
+    let slots = match columns(s, o, walk.as_ref(), rows, &check) {
         Ok(slots) => slots,
         Err(reason) => return record(rows.len(), reason, walk.as_ref(), Counts::default()),
     };
     let mut input = (rows.capacity() as u64).saturating_mul(size_of::<Row>() as u64);
     for (i, row) in rows.iter().enumerate() {
-        if i.is_multiple_of(4096) { ctx.check() }
+        if i.is_multiple_of(4096) { check() }
         input = input.saturating_add((row.capacity() * size_of::<TermId>()) as u64);
     }
-    let counts = count(rows, slots, input, ctx.budget, || ctx.check());
+    let counts = count(rows, slots, input, budget, check);
     let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
     record(rows.len(), reason, walk.as_ref(), counts.unwrap_or_default());
 }
