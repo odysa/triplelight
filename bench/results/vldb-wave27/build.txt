@@ -1,0 +1,13 @@
+disk build strategy: external sort (budget is advisory, not an RSS limit)
+
+real	5m47.649s
+user	11m27.352s
+sys	0m56.312s
+snapshot verified
+MANIFEST 170 bytes
+dictionary.unified 2104014111 bytes
+osp 290883295 bytes
+pos 244255620 bytes
+pso 279722486 bytes
+spo 702597355 bytes
+du -sb 3621473037

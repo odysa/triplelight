@@ -105,6 +105,7 @@ fn term_ref_json(t: TermRef<'_>, out: &mut String) {
 /// Each chunk keeps its leading comma; the combined body drops only the first.
 struct SolutionsWriter {
     names: Vec<String>,
+    version12: bool,
 }
 
 impl SolutionsWriter {
@@ -113,7 +114,11 @@ impl SolutionsWriter {
         for (i, v) in vars.iter().enumerate() { if i > 0 { out.push(',') } esc(v.as_str(), out); }
         out.push_str(if version12 { "],\"version\":\"1.2\"},\"results\":{\"bindings\":[" } else { "]},\"results\":{\"bindings\":[" });
         let names: Vec<String> = vars.iter().map(|v| { let mut s = String::new(); esc(v.as_str(), &mut s); s.push(':'); s }).collect();
-        Self { names }
+        Self { names, version12 }
+    }
+
+    fn content_type(&self) -> &'static str {
+        json_content_type(self.version12)
     }
 
     fn row<T>(&self, row: impl IntoIterator<Item = Option<T>>, out: &mut String, mut term: impl FnMut(T, &mut String)) {
@@ -197,7 +202,7 @@ pub fn serialize(r: &QueryResult) -> (&'static str, String) {
                 Ok(out)
             });
             out.push_str("]}}");
-            (if version12 { JSON_TYPE_12 } else { JSON_TYPE }, out)
+            (writer.content_type(), out)
         }
         QueryResult::Ids(_) => panic!("IdSolutions are serialized with serialize_ids"),
         QueryResult::Graph(ts) => {
@@ -216,13 +221,7 @@ pub fn serialize_ids<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: &D)
 /// Like `serialize_ids`; `store_has_rdf12` is the snapshot's `has_rdf12_terms()`. When it is true, or a computed term is a
 /// 1.2 term, the head announces `"version":"1.2"`. A store without 1.2 terms keeps byte-identical 1.1 output.
 pub fn serialize_ids_v<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: &D, store_has_rdf12: bool) -> Result<String, crate::storage::StorageError> {
-    let mut stream = IdsJsonStream::new(sol, store_has_rdf12);
-    let mut out = String::new();
-    while let Some(chunks) = stream.next_chunks(dict)? {
-        out.reserve(chunks.iter().map(String::len).sum());
-        for chunk in chunks { out.push_str(&chunk); }
-    }
-    Ok(out)
+    IdsJsonStream::new(sol, store_has_rdf12).into_json(dict).map(|(_, body)| body)
 }
 
 /// Why `serialize_ids_to` stopped. After the first bytes are written the output is incomplete: callers must not treat it as an answer.
@@ -243,6 +242,75 @@ pub fn serialize_ids_to<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: 
         for chunk in chunks { w.write_all(chunk.as_bytes()).map_err(WriteIdsError::Io)?; }
     }
     Ok(())
+}
+
+#[doc(hidden)]
+pub enum JsonQuery {
+    Buffered(QueryResult),
+    Scan(JsonScan),
+}
+
+impl From<QueryResult> for JsonQuery {
+    fn from(r: QueryResult) -> Self { Self::Buffered(r) }
+}
+
+/// The HTTP JSON adapter can defer one large index scan. Everything else
+/// follows the same query path, including errors before the status line.
+#[doc(hidden)]
+pub fn query_for_json<S: crate::Snapshot>(snap: &S, text: &str, opts: &crate::Options<'_>) -> Result<JsonQuery, crate::QueryError> {
+    crate::catching_query_failure(|| {
+        let q = crate::parse_query(text, Default::default())?;
+        crate::run_with_select(snap, None, &q, opts, Default::default(), |ctx, snap, pattern, opts| {
+            // A deadline or budget failure must still produce a status
+            // before any body is sent. Preserve explicit plan requests.
+            if opts.raw_ids && opts.memory_budget.is_none() && opts.interrupt.is_none()
+                && !opts.force_wide_tables && !opts.auto_wide_tables && opts.entailment == crate::Entailment::Simple
+                && matches!(q, crate::Query::Select { dataset: None, .. })
+                && let Some(scan) = crate::bgp::scan::Projection::plan(ctx, pattern, window_rows())
+            {
+                return Ok(JsonQuery::Scan(JsonScan(scan, snap.has_rdf12_terms())));
+            }
+            crate::run_select(ctx, snap, pattern, opts).map(JsonQuery::Buffered)
+        })
+    })
+}
+
+#[doc(hidden)]
+pub struct JsonScan(crate::bgp::scan::Projection, bool);
+
+fn json_content_type(version12: bool) -> &'static str {
+    if version12 { JSON_TYPE_12 } else { JSON_TYPE }
+}
+
+impl JsonScan {
+    pub fn content_type(&self) -> &'static str { json_content_type(self.1) }
+
+
+    /// Open on the same pinned snapshot used to plan this request. The
+    /// header goes out with the first successfully decoded 4K rows. The
+    /// trailer is emitted only after successful exhaustion of the scan.
+    pub fn windows(self, snap: &impl crate::Snapshot) -> impl Iterator<Item = std::io::Result<Vec<String>>> {
+        let mut input = self.0.open(snap);
+        let mut writer = None;
+        let mut done = false;
+        std::iter::from_fn(move || {
+            if done { return None }
+            done = true;
+            let limit = if writer.is_none() { 4096 } else { window_rows() };
+            let rows = match input.next_rows(limit) {
+                Ok(Some(rows)) => rows,
+                Ok(None) => return Some(Ok(vec!["]}}".to_string()])),
+                Err(e) => return Some(Err(e)),
+            };
+            let mut head = String::new();
+            let writer = writer.get_or_insert_with(|| SolutionsWriter::start(&rows.vars, self.1, &mut head));
+            Some(writer.chunks(rows, snap, 0..rows.len(), !head.is_empty()).map(|mut chunks| {
+                if !head.is_empty() { chunks.insert(0, head) }
+                done = false;
+                chunks
+            }))
+        })
+    }
 }
 
 /// SPARQL JSON for id solutions, pulled one window of row chunks at a time: the head, then one parallel window of chunk
@@ -269,13 +337,25 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
         Self { sol, writer, head: Some(head), next_row: 0, finished: false }
     }
 
+    /// Media type corresponding to the version written in this result's head.
+    pub fn content_type(&self) -> &'static str { self.writer.content_type() }
+
+    /// Collect all remaining fragments with their SPARQL JSON media type.
+    pub fn into_json<D: Dictionary + Sync + ?Sized>(mut self, dict: &D) -> Result<(&'static str, String), crate::storage::StorageError> {
+        let mut out = String::new();
+        while let Some(chunks) = self.next_chunks(dict)? {
+            out.reserve(chunks.iter().map(String::len).sum());
+            for chunk in chunks { out.push_str(&chunk); }
+        }
+        Ok((self.content_type(), out))
+    }
+
     /// Whether any rows remain to format, excluding the closing delimiters.
     pub fn has_pending_rows(&self) -> bool { self.next_row < self.sol.borrow().len() }
 
     /// The next window of body chunks, or `None` once the closing braces have been returned. The leading `,` is stripped
     /// from the first chunk of the first row window only.
     pub fn next_chunks<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<Vec<String>>, crate::storage::StorageError> {
-        use rayon::prelude::*;
         if let Some(head) = self.head.take() { return Ok(Some(vec![head])) }
         if self.finished { return Ok(None) }
         if !self.has_pending_rows() {
@@ -283,24 +363,8 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
             return Ok(Some(vec!["]}}".to_string()]));
         }
         let sol: &IdSolutions = self.sol.borrow();
-        let w = sol.width();
-        // Two chunks per worker let the reader overlap two windows within
-        // the old four-chunk bound. Cap each window at 128K rows so a large
-        // pool cannot turn a streamed response into one giant allocation.
-        let window = 4096 * (rayon::current_num_threads() * 2).min(32);
-        let end = self.next_row.saturating_add(window).min(sol.len());
-        let mut strings: Vec<String> = if w == 0 {
-            // An empty projection still has one empty object per match.
-            vec![",{}".repeat(end - self.next_row)]
-        } else {
-            let writer = &self.writer;
-            sol.ids[self.next_row * w..end * w].par_chunks(w * 4096)
-                .map(|c| rows_json(sol, writer, dict, c, w))
-                .collect::<Result<_, _>>()?
-        };
-        if self.next_row == 0 && let Some(first) = strings.first_mut() && first.starts_with(',') {
-            first.remove(0);
-        }
+        let end = self.next_row.saturating_add(window_rows()).min(sol.len());
+        let strings = self.writer.chunks(sol, dict, self.next_row..end, self.next_row == 0)?;
         self.next_row = end;
         Ok(Some(strings))
     }
@@ -312,6 +376,29 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
             return Ok(Some(chunks.pop().unwrap()));
         }
         Ok(Some(concat_pieces(&chunks)))
+    }
+}
+
+// Two chunks per worker let the reader overlap two windows within the
+// old four-chunk bound. Cap each window at 128K rows on large pools.
+fn window_rows() -> usize { 4096 * (rayon::current_num_threads() * 2).min(32) }
+
+impl SolutionsWriter {
+    fn chunks<D: Dictionary + Sync + ?Sized>(&self, sol: &IdSolutions, dict: &D, rows: std::ops::Range<usize>, first: bool) -> Result<Vec<String>, crate::storage::StorageError> {
+        use rayon::prelude::*;
+        let w = sol.width();
+        let mut strings: Vec<String> = if w == 0 {
+            // An empty projection still has one empty object per match.
+            vec![",{}".repeat(rows.len())]
+        } else {
+            sol.ids[rows.start * w..rows.end * w].par_chunks(w * 4096)
+                .map(|c| self.rows_json(sol, dict, c))
+                .collect::<Result<_, _>>()?
+        };
+        if first && let Some(first) = strings.first_mut() && first.starts_with(',') {
+            first.remove(0);
+        }
+        Ok(strings)
     }
 }
 
@@ -396,175 +483,260 @@ fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, ch
     Ok(out)
 }
 
-/// For nearby IDs, use an offset table to sort and deduplicate in linear time.
-/// Before lookup each lane holds an occurrence count. The callback replaces it
-/// with the index of the formatted term and contributes its exact output size.
-fn dense_rows<D: Dictionary + Sync + ?Sized>(
-    writer: &SolutionsWriter,
-    dict: &D,
-    chunk: &[TermId],
-) -> Result<Option<String>, crate::storage::StorageError> {
-    // A cell count and a dictionary position must each fit in u16.
-    // At most three lanes per cell keeps the table plus bitmap below
-    // the size of the unsorted TermId buffer used by the general path.
-    let width = writer.names.len();
-    if width < 2 || !(512..=u16::MAX as usize).contains(&chunk.len()) { return Ok(None) }
-    let (first, last) = chunk.iter().fold((u64::MAX, 0), |(lo, hi), &TermId(x)| (lo.min(x), hi.max(x)));
-    if first == UNBOUND.0 || last - first >= chunk.len() as u64 * 3 { return Ok(None) }
-    let lane = |id: TermId| (id.0 - first) as usize;
-    let mut index = vec![0u16; (last - first) as usize + 1];
-    let mut words = vec![0u64; index.len().div_ceil(64)];
-    for &id in chunk {
-        let pos = lane(id);
-        index[pos] += 1;
-        words[pos / 64] |= 1 << (pos % 64);
-    }
-    // Visit set bits in order for the dictionary's sorted batch reader.
-    let mut ids = Vec::with_capacity(words.iter().map(|bits| bits.count_ones() as usize).sum());
-    for (word, mut bits) in words.into_iter().enumerate() {
-        while bits != 0 {
-            ids.push(TermId(first + (64 * word + bits.trailing_zeros() as usize) as u64));
-            bits &= bits - 1;
+impl SolutionsWriter {
+    /// Sparse, fully bound rows. Sort positions of changes within each column,
+    /// then merge those short lists into one dictionary request. A scan's
+    /// leading column is already sorted. Columns sharing a value also share
+    /// its formatted fragment, even for a large literal.
+    fn sparse_rows<const W: usize, D: Dictionary + Sync + ?Sized>(
+        &self,
+        dict: &D,
+        chunk: &[TermId],
+    ) -> Result<String, crate::storage::StorageError> {
+        debug_assert!(chunk.len() <= u16::MAX as usize && chunk.len().is_multiple_of(W));
+        let positions: [Vec<u16>; W] = std::array::from_fn(|col| {
+            let mut starts = Vec::with_capacity(chunk.len() / W);
+            starts.push(col as u16);
+            for p in (col + W..chunk.len()).step_by(W) {
+                if chunk[p] != chunk[p - W] { starts.push(p as u16); }
+            }
+            starts.sort_unstable_by_key(|&p| chunk[usize::from(p)]);
+            starts
+        });
+        let mut pending = positions.each_ref().map(Vec::as_slice);
+        let mut codes = vec![0u16; chunk.len()];
+        let mut ids = Vec::with_capacity(chunk.len());
+        loop {
+            let mut least = None;
+            for (col, starts) in pending.iter().enumerate() {
+                if let Some(&p) = starts.first() {
+                    let id = chunk[usize::from(p)];
+                    if least.is_none_or(|(_, other)| id < other) { least = Some((col, id)); }
+                }
+            }
+            let Some((col, id)) = least else { break };
+            if ids.last() != Some(&id) { ids.push(id); }
+            while let Some((&p, rest)) = pending[col].split_first() {
+                if chunk[usize::from(p)] != id { break }
+                codes[usize::from(p)] = ids.len() as u16;
+                pending[col] = rest;
+            }
         }
-    }
-    let mut arena = String::with_capacity(ids.len() * 64);
-    let mut spans = vec![0..0; ids.len()];
-    // Each row adds ",{", a closing brace and width - 1 field separators.
-    let framing = 2 + width + writer.names.iter().map(String::len).sum::<usize>();
-    let mut bytes = framing.saturating_mul(chunk.len() / width);
-    dict.with_terms(&ids, &mut |i, t| {
-        let start = arena.len();
-        term_ref_json(t, &mut arena);
-        spans[i] = start..arena.len();
-        let slot = &mut index[lane(ids[i])];
-        bytes = bytes.saturating_add(usize::from(*slot).saturating_mul(arena.len() - start));
-        *slot = i as u16;
-    })?;
-    drop(ids);
-    let mut out = String::new();
-    out.try_reserve_exact(bytes).map_err(std::io::Error::other)?;
-    let fragment = |id| &arena[spans[usize::from(index[lane(id)])].clone()];
-    // A join often varies only the leading binding. Reuse the bytes of
-    // an unchanged suffix directly from the output, even for large literals.
-    let mut suffix = 0..0;
-    let mut previous: &[TermId] = &[];
-    let head = format!(",{{{}", writer.names[0]);
-    for row in chunk.chunks_exact(width) {
-        out.push_str(&head);
-        out.push_str(fragment(row[0]));
-        if &row[1..] == previous {
-            out.extend_from_within(suffix.clone());
-        } else {
-            let start = out.len();
-            for (name, &id) in writer.names[1..].iter().zip(&row[1..]) {
-                out.push(',');
-                out.push_str(name);
-                out.push_str(fragment(id));
+        drop(positions);
+        // Code zero repeats the preceding row's value in this column. Until
+        // the dictionary fills a span, its end counts occurrences for sizing.
+        let mut spans = vec![0..0; ids.len() + 1];
+        for i in 0..codes.len() {
+            if codes[i] == 0 { codes[i] = codes[i - W]; }
+            spans[usize::from(codes[i])].end += 1;
+        }
+        let fields: [String; W] = std::array::from_fn(|i| {
+            let prefix = if i == 0 { ",{" } else { "," };
+            format!("{prefix}{}", self.names[i])
+        });
+        let framing = 1 + fields.iter().map(String::len).sum::<usize>();
+        let mut bytes = framing.saturating_mul(chunk.len() / W);
+        let mut arena = String::with_capacity(ids.len() * 64);
+        dict.with_terms(&ids, &mut |i, term| {
+            let start = arena.len();
+            term_ref_json(term, &mut arena);
+            bytes = bytes.saturating_add((arena.len() - start).saturating_mul(spans[i + 1].end));
+            spans[i + 1] = start..arena.len();
+        })?;
+        drop(ids);
+        let mut out = String::new();
+        out.try_reserve_exact(bytes).map_err(std::io::Error::other)?;
+        for row in codes.as_chunks::<W>().0 {
+            for (field, &code) in fields.iter().zip(row) {
+                out.push_str(field);
+                out.push_str(&arena[spans[usize::from(code)].clone()]);
             }
             out.push('}');
-            previous = &row[1..];
-            suffix = start..out.len();
         }
+        debug_assert_eq!(out.len(), bytes);
+        Ok(out)
     }
-    debug_assert_eq!(out.len(), bytes);
-    Ok(Some(out))
-}
 
-/// The JSON rows of one chunk of ids (each row starts with a comma).
-fn rows_json<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, writer: &SolutionsWriter, dict: &D, chunk: &[TermId], w: usize) -> Result<String, crate::storage::StorageError> {
-    let has_scratch = !sol.scratch.is_empty();
-    // Single-column non-decreasing chunks (e.g. a single-variable index scan like LUBM q14, or a star-center
-    // projection like WatDiv C3) need neither sorting nor hash-map lookups.
-    if w == 1 && !has_scratch && chunk.first().is_none_or(|&id| id != UNBOUND) {
-        let mut non_decreasing = true;
-        let mut has_dups = false;
-        for p in chunk.windows(2) {
-            if p[0] > p[1] { non_decreasing = false; break }
-            if p[0] == p[1] { has_dups = true }
+    /// For nearby IDs, use an offset table to sort and deduplicate in linear time.
+    /// Before lookup each lane holds an occurrence count. The callback replaces it
+    /// with the index of the formatted term and contributes its exact output size.
+    fn dense_rows<D: Dictionary + Sync + ?Sized>(
+        &self,
+        dict: &D,
+        chunk: &[TermId],
+    ) -> Result<Option<String>, crate::storage::StorageError> {
+        // A cell count and a dictionary position must each fit in u16.
+        // At most three lanes per cell keeps the table plus bitmap below
+        // the size of the unsorted TermId buffer used by the general path.
+        let width = self.names.len();
+        if width < 2 || !(512..=u16::MAX as usize).contains(&chunk.len()) { return Ok(None) }
+        let (first, last) = chunk.iter().fold((u64::MAX, 0), |(lo, hi), &TermId(x)| (lo.min(x), hi.max(x)));
+        if first == UNBOUND.0 || last - first >= chunk.len() as u64 * 3 { return Ok(None) }
+        let lane = |id: TermId| (id.0 - first) as usize;
+        let mut index = vec![0u16; (last - first) as usize + 1];
+        let mut words = vec![0u64; index.len().div_ceil(64)];
+        for &id in chunk {
+            let pos = lane(id);
+            index[pos] += 1;
+            words[pos / 64] |= 1 << (pos % 64);
         }
-        if non_decreasing {
-            return rows_json_sorted_1col(&writer.names[0], dict, chunk, has_dups);
-        }
-    }
-    // Decode every distinct stored ID of this chunk with one batched dictionary call (one cache access per
-    // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
-    // order; an error discards the whole chunk.
-    if !has_scratch && let Some(out) = dense_rows(writer, dict, chunk)? {
-        return Ok(out);
-    }
-    let all_stored = !has_scratch && !chunk.contains(&UNBOUND);
-    let mut distinct: Vec<TermId> = if all_stored && w > 1 && chunk.len() >= 256 {
-        // Join results frequently repeat all but one binding. Drop consecutive
-        // repeats in each column before sorting, while retaining original rows.
-        let mut ids = Vec::with_capacity(chunk.len());
-        ids.extend_from_slice(&chunk[..w]);
-        ids.extend(chunk[w..].iter().zip(chunk).filter_map(|(&id, &prev)| (id != prev).then_some(id)));
-        ids
-    } else if all_stored {
-        chunk.to_vec()
-    } else {
-        chunk.iter().copied().filter(|id| *id != UNBOUND && !(has_scratch && sol.scratch.contains_key(id))).collect()
-    };
-    distinct.sort_unstable();
-    distinct.dedup();
-    // Fragments go into one arena string (no allocation per term); `spans` maps each ID to its slice in O(1).
-    let mut arena = String::with_capacity(distinct.len() * 64);
-    let mut spans: crate::id_hash::IdMap<(u32, u32)> =
-        crate::id_hash::IdMap::with_capacity_and_hasher(distinct.len(), Default::default());
-    dict.with_terms(&distinct, &mut |i, t| {
-        let start = arena.len();
-        term_ref_json(t, &mut arena);
-        spans.insert(distinct[i], (start as u32, arena.len() as u32));
-    })?;
-    let avg_term = arena.len().checked_div(distinct.len()).unwrap_or(64);
-    let var_bytes: usize = writer.names.iter().map(String::len).sum();
-    let row_est = 3 + var_bytes + w.saturating_mul(avg_term + 1);
-    let write_rows = |sub_chunk: &[TermId], out: &mut String| {
-        if !has_scratch {
-            let fragment = |id| {
-                let (a, b) = spans[&id];
-                &arena[a as usize..b as usize]
-            };
-            if all_stored && w > 1 && distinct.len() <= sub_chunk.len() / 2 {
-                // Cache the previous fragment per column to skip repeated hash probes.
-                let mut fields = vec![(UNBOUND, ""); w];
-                for row in sub_chunk.chunks_exact(w) {
-                    writer.row_ids(row, out, true, |i, id| {
-                        if fields[i].0 != id { fields[i] = (id, fragment(id)); }
-                        fields[i].1
-                    });
-                }
-            } else {
-                for row in sub_chunk.chunks_exact(w) {
-                    writer.row_ids(row, out, all_stored, |_, id| fragment(id));
-                }
+        // Visit set bits in order for the dictionary's sorted batch reader.
+        let mut ids = Vec::with_capacity(words.iter().map(|bits| bits.count_ones() as usize).sum());
+        for (word, mut bits) in words.into_iter().enumerate() {
+            while bits != 0 {
+                ids.push(TermId(first + (64 * word + bits.trailing_zeros() as usize) as u64));
+                bits &= bits - 1;
             }
-            return;
         }
-        for row in sub_chunk.chunks_exact(w) {
-            writer.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), out, |id, out| {
-                if let Some(t) = sol.scratch.get(&id) {
-                    term_json(t, out);
-                } else {
-                    let &(a, b) = &spans[&id];
-                    out.push_str(&arena[a as usize..b as usize]);
+        let mut arena = String::with_capacity(ids.len() * 64);
+        let mut spans = vec![0..0; ids.len()];
+        // Each row adds ",{", a closing brace and width - 1 field separators.
+        let framing = 2 + width + self.names.iter().map(String::len).sum::<usize>();
+        let mut bytes = framing.saturating_mul(chunk.len() / width);
+        dict.with_terms(&ids, &mut |i, t| {
+            let start = arena.len();
+            term_ref_json(t, &mut arena);
+            spans[i] = start..arena.len();
+            let slot = &mut index[lane(ids[i])];
+            bytes = bytes.saturating_add(usize::from(*slot).saturating_mul(arena.len() - start));
+            *slot = i as u16;
+        })?;
+        drop(ids);
+        let mut out = String::new();
+        out.try_reserve_exact(bytes).map_err(std::io::Error::other)?;
+        let fragment = |id| &arena[spans[usize::from(index[lane(id)])].clone()];
+        // A join often varies only the leading binding. Reuse the bytes of
+        // an unchanged suffix directly from the output, even for large literals.
+        let mut suffix = 0..0;
+        let mut previous: &[TermId] = &[];
+        let head = format!(",{{{}", self.names[0]);
+        for row in chunk.chunks_exact(width) {
+            out.push_str(&head);
+            out.push_str(fragment(row[0]));
+            if &row[1..] == previous {
+                out.extend_from_within(suffix.clone());
+            } else {
+                let start = out.len();
+                for (name, &id) in self.names[1..].iter().zip(&row[1..]) {
+                    out.push(',');
+                    out.push_str(name);
+                    out.push_str(fragment(id));
                 }
-            });
+                out.push('}');
+                previous = &row[1..];
+                suffix = start..out.len();
+            }
         }
-    };
-    let chunk_rows = chunk.len() / w;
-    if let Some(sub_rows) = parallel_subchunk(chunk_rows).filter(|&s| s < chunk_rows) {
-        use rayon::prelude::*;
-        let pieces: Vec<String> = chunk.par_chunks(sub_rows * w).map(|sub_chunk| {
-            let mut piece = String::with_capacity((sub_chunk.len() / w).saturating_mul(row_est));
-            write_rows(sub_chunk, &mut piece);
-            piece
-        }).collect();
-        return Ok(concat_pieces(&pieces));
+        debug_assert_eq!(out.len(), bytes);
+        Ok(Some(out))
     }
-    let mut out = String::with_capacity(chunk_rows.saturating_mul(row_est));
-    write_rows(chunk, &mut out);
-    Ok(out)
+
+    /// The JSON rows of one chunk of ids (each row starts with a comma).
+    fn rows_json<D: Dictionary + Sync + ?Sized>(&self, sol: &IdSolutions, dict: &D, chunk: &[TermId]) -> Result<String, crate::storage::StorageError> {
+        let w = self.names.len();
+        let has_scratch = !sol.scratch.is_empty();
+        // Single-column non-decreasing chunks (e.g. a single-variable index scan like LUBM q14, or a star-center
+        // projection like WatDiv C3) need neither sorting nor hash-map lookups.
+        if w == 1 && !has_scratch && chunk.first().is_none_or(|&id| id != UNBOUND) {
+            let mut non_decreasing = true;
+            let mut has_dups = false;
+            for p in chunk.windows(2) {
+                if p[0] > p[1] { non_decreasing = false; break }
+                if p[0] == p[1] { has_dups = true }
+            }
+            if non_decreasing {
+                return rows_json_sorted_1col(&self.names[0], dict, chunk, has_dups);
+            }
+        }
+        // Decode every distinct stored ID of this chunk with one batched dictionary call (one cache access per
+        // dictionary block on disk), then assemble rows in their original order. Callbacks may arrive in any
+        // order; an error discards the whole chunk.
+        if !has_scratch && let Some(out) = self.dense_rows(dict, chunk)? {
+            return Ok(out);
+        }
+        let all_stored = !has_scratch && !chunk.contains(&UNBOUND);
+        // Keep the merge and position codes bounded. Wider or incomplete
+        // results continue through the general distinct-ID path below.
+        if all_stored && (512..=u16::MAX as usize).contains(&chunk.len()) {
+            match w {
+                2 => return self.sparse_rows::<2, _>(dict, chunk),
+                3 => return self.sparse_rows::<3, _>(dict, chunk),
+                _ => {}
+            }
+        }
+        let mut distinct: Vec<TermId> = if all_stored && w > 1 && chunk.len() >= 256 {
+            // Join results frequently repeat all but one binding. Drop consecutive
+            // repeats in each column before sorting, while retaining original rows.
+            let mut ids = Vec::with_capacity(chunk.len());
+            ids.extend_from_slice(&chunk[..w]);
+            ids.extend(chunk[w..].iter().zip(chunk).filter_map(|(&id, &prev)| (id != prev).then_some(id)));
+            ids
+        } else if all_stored {
+            chunk.to_vec()
+        } else {
+            chunk.iter().copied().filter(|id| *id != UNBOUND && !(has_scratch && sol.scratch.contains_key(id))).collect()
+        };
+        distinct.sort_unstable();
+        distinct.dedup();
+        // Fragments go into one arena string (no allocation per term); `spans` maps each ID to its slice in O(1).
+        let mut arena = String::with_capacity(distinct.len() * 64);
+        let mut spans: crate::id_hash::IdMap<(u32, u32)> =
+            crate::id_hash::IdMap::with_capacity_and_hasher(distinct.len(), Default::default());
+        dict.with_terms(&distinct, &mut |i, t| {
+            let start = arena.len();
+            term_ref_json(t, &mut arena);
+            spans.insert(distinct[i], (start as u32, arena.len() as u32));
+        })?;
+        let avg_term = arena.len().checked_div(distinct.len()).unwrap_or(64);
+        let var_bytes: usize = self.names.iter().map(String::len).sum();
+        let row_est = 3 + var_bytes + w.saturating_mul(avg_term + 1);
+        let write_rows = |sub_chunk: &[TermId], out: &mut String| {
+            if !has_scratch {
+                let fragment = |id| {
+                    let (a, b) = spans[&id];
+                    &arena[a as usize..b as usize]
+                };
+                if all_stored && w > 1 && distinct.len() <= sub_chunk.len() / 2 {
+                    // Cache the previous fragment per column to skip repeated hash probes.
+                    let mut fields = vec![(UNBOUND, ""); w];
+                    for row in sub_chunk.chunks_exact(w) {
+                        self.row_ids(row, out, true, |i, id| {
+                            if fields[i].0 != id { fields[i] = (id, fragment(id)); }
+                            fields[i].1
+                        });
+                    }
+                } else {
+                    for row in sub_chunk.chunks_exact(w) {
+                        self.row_ids(row, out, all_stored, |_, id| fragment(id));
+                    }
+                }
+                return;
+            }
+            for row in sub_chunk.chunks_exact(w) {
+                self.row(row.iter().map(|&id| (id != UNBOUND).then_some(id)), out, |id, out| {
+                    if let Some(t) = sol.scratch.get(&id) {
+                        term_json(t, out);
+                    } else {
+                        let &(a, b) = &spans[&id];
+                        out.push_str(&arena[a as usize..b as usize]);
+                    }
+                });
+            }
+        };
+        let chunk_rows = chunk.len() / w;
+        if let Some(sub_rows) = parallel_subchunk(chunk_rows).filter(|&s| s < chunk_rows) {
+            use rayon::prelude::*;
+            let pieces: Vec<String> = chunk.par_chunks(sub_rows * w).map(|sub_chunk| {
+                let mut piece = String::with_capacity((sub_chunk.len() / w).saturating_mul(row_est));
+                write_rows(sub_chunk, &mut piece);
+                piece
+            }).collect();
+            return Ok(concat_pieces(&pieces));
+        }
+        let mut out = String::with_capacity(chunk_rows.saturating_mul(row_est));
+        write_rows(chunk, &mut out);
+        Ok(out)
+    }
 }
 
 // ---- SPARQL 1.2 Query Results CSV and TSV (task #104; draft of 2026-11-16, fixtures in tests/fixtures/rdf12-results) ----
@@ -1062,6 +1234,37 @@ mod tests {
         assert!(Delimited::Csv.serialize_ids(&sol, &sample_dictionary()).is_err());
     }
 
+    // One full preflight batch, then a failed block. Only the subject
+    // column can be decoded completely in the first batch.
+    impl crate::Snapshot for MapDict {
+        fn count(&self, _: crate::Perm, _: &[TermId]) -> std::io::Result<u64> { Ok(1_000_000) }
+        fn seek(&self, _: crate::Perm, _: &[TermId], _: TermId) -> std::io::Result<Option<TermId>> { unreachable!() }
+        fn scan<'a>(&'a self, _: crate::Perm, _: &[TermId]) -> Box<dyn Iterator<Item = std::io::Result<crate::model::TripleBatch>> + 'a> {
+            let b = crate::model::TripleBatch { cols: [
+                vec![TermId(1); 4096], vec![TermId(2); 4096], (3..4099).map(TermId).collect(),
+            ] };
+            Box::new([Ok(b), Err(std::io::Error::other("bad block"))].into_iter())
+        }
+    }
+
+    #[test]
+    fn direct_scan_stops_on_dict_or_scan_failure_without_a_trailer() {
+        let snap = sample_dictionary();
+        let opts = crate::Options { raw_ids: true, ..Default::default() };
+        for (col, error) in [("o", "missing"), ("s", "bad block")] {
+            let q = format!("SELECT ?{col} {{ ?s ?p ?o }}");
+            let JsonQuery::Scan(scan) = query_for_json(&snap, &q, &opts).unwrap() else { panic!("{q}") };
+            let mut windows = scan.windows(&snap);
+            if col == "s" {
+                let first = windows.next().unwrap().unwrap().concat();
+                assert!(first.starts_with(r#"{"head""#));
+                assert!(!first.ends_with("]}}"));
+            }
+            assert_eq!(windows.next().unwrap().unwrap_err().to_string(), error);
+            assert!(windows.next().is_none());
+        }
+    }
+
     #[test]
     fn reverse_batches_preserve_runs_scratch_and_unbound_cells() {
         let dict = sample_dictionary();
@@ -1181,6 +1384,52 @@ mod tests {
     }
 
     #[test]
+    fn sparse_json_merges_runs_across_columns_and_sizes_large_literals_exactly() {
+        for width in [2, 3] {
+            let mut dict = sample_dictionary();
+            let long = TermId(u64::MAX);
+            let delta = TermId(0xd000_0000_0000_0100);
+            dict.terms.insert(long, lit(&"東京\n\"".repeat(32_768)));
+            dict.terms.insert(delta, BlankNode::new_unchecked("delta").into());
+            let vals = [TermId(1), delta, TermId(3), TermId(2)];
+            let vars = ["a\"b", "y", "z"].map(Variable::new_unchecked)[..width].to_vec();
+            let mut ids = Vec::new();
+            for i in 0..1024 {
+                let row = [vals[i % 4], vals[(i / 53) % 4], vals[(i % 71) % 4]];
+                ids.extend_from_slice(&row[..width]);
+            }
+            ids[433 * width] = long;
+            ids[711 * width + 1] = long;
+            let sol = IdSolutions { vars, ids, rows: 1024, scratch: HashMap::new() };
+            let mut head = String::new();
+            let writer = SolutionsWriter::start(&sol.vars, false, &mut head);
+            let body = writer.rows_json(&sol, &dict, &sol.ids).unwrap();
+            assert_eq!(dict.decoded.load(Ordering::Relaxed), 5);
+            assert!(body.capacity() < 2 * body.len());
+            head.push_str(body.strip_prefix(',').unwrap());
+            head.push_str("]}}");
+            // The mock dictionary delivers the highest ID first. A later
+            // failed callback must still discard all of its fragments.
+            let missing = dict.terms.remove(&TermId(1)).unwrap();
+            assert!(serialize_ids(&sol, &dict).is_err());
+            dict.terms.insert(TermId(1), missing);
+            assert_eq!(head, serialize(&sol.decode(&dict)).1);
+        }
+    }
+
+    #[test]
+    fn sparse_json_uses_the_last_u16_code() {
+        let mut dict = sample_dictionary();
+        let ids: Vec<_> = (1..=u64::from(u16::MAX)).map(|i| TermId(i * 100)).collect();
+        for &id in &ids { dict.terms.insert(id, iri(&format!("urn:{}", id.0))); }
+        let vars = ["a", "b", "c"].map(Variable::new_unchecked);
+        let writer = SolutionsWriter::start(&vars, false, &mut String::new());
+        let body = writer.sparse_rows::<3, _>(&dict, &ids).unwrap();
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), ids.len());
+        assert!(body.ends_with(r#""c":{"type":"uri","value":"urn:6553500"}}"#));
+    }
+
+    #[test]
     fn dense_json_sizes_skewed_terms_and_reuses_only_matching_suffixes() {
         let mut dict = sample_dictionary();
         // The present IDs straddle bitmap words, near the largest possible ID.
@@ -1199,7 +1448,7 @@ mod tests {
         let sol = IdSolutions { vars, ids, rows, scratch: HashMap::new() };
         let mut head = String::new();
         let writer = SolutionsWriter::start(&sol.vars, false, &mut head);
-        let body = dense_rows(&writer, &dict, &sol.ids).unwrap().unwrap();
+        let body = writer.dense_rows(&dict, &sol.ids).unwrap().unwrap();
         assert_eq!(dict.decoded.load(Ordering::Relaxed), 4);
         // One large literal occurs just once. Reserving the mean distinct
         // term size for every occurrence would allocate hundreds of MiB.
@@ -1216,15 +1465,15 @@ mod tests {
         let vars = ["a", "b", "c"].map(Variable::new_unchecked);
         let writer = SolutionsWriter::start(&vars, false, &mut String::new());
         let mut ids = vec![TermId(1); u16::MAX as usize];
-        let body = dense_rows(&writer, &dict, &ids).unwrap().unwrap();
+        let body = writer.dense_rows(&dict, &ids).unwrap().unwrap();
         assert_eq!(body.matches("http://example/s1").count(), ids.len());
         assert_eq!(dict.decoded.load(Ordering::Relaxed), 1);
         ids.extend([TermId(1); 3]);
-        assert!(dense_rows(&writer, &dict, &ids).unwrap().is_none());
+        assert!(writer.dense_rows(&dict, &ids).unwrap().is_none());
         ids.truncate(3000);
         for value in [TermId(u64::MAX), UNBOUND] {
             ids[1] = value;
-            assert!(dense_rows(&writer, &dict, &ids).unwrap().is_none());
+            assert!(writer.dense_rows(&dict, &ids).unwrap().is_none());
         }
     }
 
@@ -1280,7 +1529,7 @@ mod tests {
         let sol_sorted = IdSolutions { vars: vars_1.clone(), ids: sorted_ids, scratch: HashMap::new(), rows: N };
         let mut head = String::new();
         let w1 = SolutionsWriter::start(&vars_1, false, &mut head);
-        let body = rows_json(&sol_sorted, &w1, &dict, &sol_sorted.ids, 1).unwrap();
+        let body = w1.rows_json(&sol_sorted, &dict, &sol_sorted.ids).unwrap();
         assert_eq!(wrap_chunk(&vars_1, &body), serialize(&sol_sorted.decode(&dict)).1);
 
         // 2. 1-column non-decreasing RLE (WatDiv C3 pattern: >= 2048 unique IDs across >= 10_000 rows).
@@ -1293,7 +1542,7 @@ mod tests {
         assert!(rle_rows >= N);
         let sol_rle = IdSolutions { vars: vars_1.clone(), ids: rle_ids, scratch: HashMap::new(), rows: rle_rows };
         dict.decoded.store(0, Ordering::Relaxed);
-        let body = rows_json(&sol_rle, &w1, &dict, &sol_rle.ids, 1).unwrap();
+        let body = w1.rows_json(&sol_rle, &dict, &sol_rle.ids).unwrap();
         assert_eq!(dict.decoded.load(Ordering::Relaxed), 3_500);
         assert_eq!(wrap_chunk(&vars_1, &body), serialize(&sol_rle.decode(&dict)).1);
 
@@ -1311,7 +1560,7 @@ mod tests {
         let sol_multi = IdSolutions { vars: vars_3.clone(), ids: multi_ids, scratch, rows: N };
         let mut head3 = String::new();
         let w3 = SolutionsWriter::start(&vars_3, false, &mut head3);
-        let body = rows_json(&sol_multi, &w3, &dict, &sol_multi.ids, 3).unwrap();
+        let body = w3.rows_json(&sol_multi, &dict, &sol_multi.ids).unwrap();
         assert_eq!(wrap_chunk(&vars_3, &body), serialize(&sol_multi.decode(&dict)).1);
     }
 
@@ -1505,15 +1754,17 @@ mod tests {
         }
 
         #[test]
-        fn dense_json_preserves_recursive_and_directional_terms() {
+        fn dense_and_sparse_json_preserve_recursive_and_directional_terms() {
             let dir: Term = Literal::new_directional_language_tagged_literal("שלום", "he", BaseDirection::Rtl).unwrap().into();
-            let mut dict = sample_dictionary();
-            dict.terms.insert(TermId(1), triple("urn:a", "urn:p", triple("urn:b", "urn:q", dir.clone())));
-            dict.terms.insert(TermId(2), dir);
-            let vars = ["t", "lang"].map(Variable::new_unchecked).to_vec();
-            let ids = (0..512).flat_map(|i| [TermId(1 + i % 2), TermId(2)]).collect();
-            let sol = IdSolutions { vars, ids, rows: 512, scratch: HashMap::new() };
-            assert_eq!(serialize_ids_v(&sol, &dict, true).unwrap(), serialize(&sol.decode(&dict)).1);
+            for other in [TermId(2), TermId(u64::MAX)] {
+                let mut dict = sample_dictionary();
+                dict.terms.insert(TermId(1), triple("urn:a", "urn:p", triple("urn:b", "urn:q", dir.clone())));
+                dict.terms.insert(other, dir.clone());
+                let vars = ["t", "lang"].map(Variable::new_unchecked).to_vec();
+                let ids = (0..512).flat_map(|i| [if i % 2 == 0 { TermId(1) } else { other }, other]).collect();
+                let sol = IdSolutions { vars, ids, rows: 512, scratch: HashMap::new() };
+                assert_eq!(serialize_ids_v(&sol, &dict, true).unwrap(), serialize(&sol.decode(&dict)).1);
+            }
         }
 
         #[test]

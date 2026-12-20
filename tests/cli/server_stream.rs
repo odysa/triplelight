@@ -181,3 +181,116 @@ fn source_error_keeps_the_written_prefix_framed() {
     assert_eq!(body_of(&output).1, b"{");
     assert!(output.ends_with(b"0\r\n\r\n"));
 }
+
+#[test]
+fn direct_windows_match_eager_projection_and_pin_the_snapshot_during_updates() {
+    use triplelight::exec::{Interrupt, MemoryBudget, Options, QueryResult, query_with, results::{JsonQuery, query_for_json, serialize_ids_v}};
+    use triplelight::storage::{DiskBase, MemorySnapshot, Snapshot};
+    use triplelight::store::{Store, StoreUpdate};
+
+    fn check(s: &impl Snapshot, text: &str, between: impl FnOnce()) {
+        let opts = Options { raw_ids: true, ..Default::default() };
+        let QueryResult::Ids(rows) = query_with(s, text, &opts).unwrap() else { panic!("{text}") };
+        let expected = serialize_ids_v(&rows, s, s.has_rdf12_terms()).unwrap();
+        let JsonQuery::Scan(scan) = query_for_json(s, text, &opts).unwrap() else { panic!("eager: {text}") };
+        assert_eq!(scan.content_type().contains("version=1.2"), s.has_rdf12_terms());
+        let mut windows = scan.windows(s);
+        let mut actual = windows.next().unwrap().unwrap().concat();
+        assert!(!actual.ends_with("]}}"));
+        between();
+        for chunks in windows { actual.extend(chunks.unwrap()); }
+        assert!(actual == expected, "mismatched projection for {text}");
+    }
+
+    // One formatting worker means an 8K window. Exercise an exact window
+    // boundary, a partial final window, reordered columns and duplicate bags.
+    rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| {
+        let mut nt = String::new();
+        for i in 0..12_288 {
+            nt.push_str(&format!("<urn:s{i}> <urn:p> <urn:o> .\n<urn:s> <urn:p{i}> <urn:o> .\n<urn:s> <urn:p> \"v{i} \\\"東京\\n\" .\n"));
+        }
+        #[cfg(feature = "rdf-12")]
+        nt.push_str("<urn:s> <urn:p> \"test\"@en--ltr .\n");
+        let queries = [
+            "SELECT ?p ?s ?o { ?s ?p ?o }",
+            "SELECT ?o ?s { ?s <urn:p> ?o }",
+            "SELECT ?p { ?s ?p <urn:o> }",
+            "SELECT ?p ?o { <urn:s> ?p ?o }",
+            "SELECT ?p { <urn:s> ?p <urn:o> }",
+            "SELECT ?s { ?s <urn:p> <urn:o> }",
+            "SELECT ?o { <urn:s> <urn:p> ?o }",
+        ];
+        let mem = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+        for q in queries { check(&mem, q, || {}); }
+        let opts = Options { raw_ids: true, ..Default::default() };
+        for q in [
+            "SELECT ?s { ?s <urn:p> ?s }",
+            "SELECT ?missing { ?s <urn:p> ?o }",
+            "SELECT ?s { ?s <urn:absent> ?o }",
+            "SELECT DISTINCT ?s { ?s <urn:p> ?o }",
+            "SELECT ?s { ?s ?p ?o } LIMIT 1",
+            "SELECT ?s { ?s ?p ?o FILTER (isIRI(?o)) }",
+            "SELECT ?o { <urn:s0> <urn:p> ?o }",
+        ] {
+            assert!(matches!(query_for_json(&mem, q, &opts), Ok(JsonQuery::Buffered(_))), "{q}");
+        }
+        let budget = MemoryBudget::new(32 << 20);
+        let stop = Interrupt::new();
+        for opts in [Options { memory_budget: Some(&budget), ..opts }, Options { interrupt: Some(&stop), ..opts }] {
+            assert!(matches!(query_for_json(&mem, queries[5], &opts), Ok(JsonQuery::Buffered(_))));
+        }
+        stop.cancel();
+        assert!(matches!(query_for_json(&mem, queries[5], &Options { interrupt: Some(&stop), ..opts }),
+            Err(e) if e.kind == triplelight::exec::QueryErrorKind::Cancelled));
+
+        // The disk base keeps four indexes. The subject/object prefix
+        // reads OSP instead of SOP. Both old and new views must work.
+        let dir = std::env::temp_dir().join(format!("tl-scan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("input.nt");
+        std::fs::write(&input, nt).unwrap();
+        let store = Store::open_with(dir.join("db"), Some(&input), Box::new(DiskBase { workers: 1 })).unwrap();
+        check(&*store.snapshot(), queries[4], || {
+            store.update("DELETE DATA { <urn:s> <urn:p9999> <urn:o> }; INSERT DATA { <urn:s> <urn:new> <urn:o> }").unwrap();
+        });
+        check(&*store.snapshot(), queries[4], || {});
+        drop(store);
+        std::fs::remove_dir_all(dir).unwrap();
+    });
+}
+
+#[cfg(feature = "rdf-12")]
+#[test]
+fn file_servers_advertise_the_rdf_version_of_their_snapshot() {
+    use std::process::Command;
+    for (disk, trace) in [(false, false), (true, false), (true, true)] {
+        for directional in [false, true] {
+            let dir = std::env::temp_dir().join(format!(
+                "tl-stream-version-{disk}-{directional}-{trace}-{}", std::process::id()
+            ));
+            std::fs::create_dir(&dir).unwrap();
+            let data = dir.join("data.nt");
+            let suffix = if directional { "--ltr" } else { "" };
+            std::fs::write(&data, format!("<urn:s> <urn:p> \"hello\"@en{suffix} .\n")).unwrap();
+            let source = if disk {
+                let base = dir.join("base");
+                assert!(Command::new(env!("CARGO_BIN_EXE_triplelight"))
+                    .arg("build-disk").arg(&data).arg(&base).status().unwrap().success());
+                base
+            } else { data };
+            let flags: &[&str] = if disk { &["--disk", "--no-stats"] } else { &["--no-stats"] };
+            // Traced queries collect JSON eagerly. They must agree with the streamed path.
+            let env: &[(&str, &str)] = if trace { &[("TRIPLELIGHT_TRACE_PHASES", "1")] } else { &[] };
+            let (port, child) = super::server_spawn::spawn("serve", &source, flags, env, Duration::from_secs(60));
+            let server = Server(child, port, dir);
+            let (head, body) = body_of(&query(server.1, "1.1", "SELECT ?v WHERE { ?s <urn:p> ?v }"));
+            assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+            let json = String::from_utf8(body).unwrap();
+            assert!(json.contains(r#""value":"hello""#), "{json}");
+            assert_eq!(json.contains(r#""its:dir":"ltr""#), directional, "{json}");
+            assert_eq!(json.contains(r#""version":"1.2""#), directional, "{json}");
+            assert_eq!(head.to_lowercase().contains("version=1.2"), directional, "{head}");
+        }
+    }
+}
