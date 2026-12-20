@@ -1,0 +1,126 @@
+{
+  "sampled_index_bytes_per_triple": {
+    "lubm": {
+      "v5": 13.340454,
+      "gap": 10.708042,
+      "dict": 10.290779,
+      "all": 7.82338
+    },
+    "bsbm": {
+      "v5": 15.154175,
+      "gap": 12.46196,
+      "dict": 11.84827,
+      "all": 9.522228
+    },
+    "wd": {
+      "v5": 18.713867,
+      "gap": 16.627068,
+      "dict": 16.755203,
+      "all": 15.10725
+    }
+  },
+  "store_bytes_per_triple": {
+    "bsbm": {
+      "v5": 9.928514,
+      "gap": 7.429803,
+      "dict": 9.553306,
+      "all": 7.065871,
+      "transpose": 9.928514,
+      "share": 8.247616,
+      "scatter": 7.065871,
+      "combined": 6.235302
+    },
+    "grid": {
+      "v5": 21.082106,
+      "gap": 19.101546,
+      "dict": 18.613394,
+      "all": 16.632833,
+      "transpose": 21.082106,
+      "share": 21.08203,
+      "scatter": 16.632833,
+      "combined": 16.632757
+    },
+    "lubm": {
+      "v5": 18.007248,
+      "gap": 13.13249,
+      "dict": 16.026916,
+      "all": 11.159864,
+      "transpose": 18.007248,
+      "share": 16.103468,
+      "scatter": 11.159864,
+      "combined": 10.82091
+    },
+    "single": {
+      "v5": 5.785297,
+      "gap": 2.191754,
+      "dict": 5.785297,
+      "all": 2.191754,
+      "transpose": 5.785297,
+      "share": 4.641683,
+      "scatter": 2.191754,
+      "combined": 1.88434
+    }
+  },
+  "v5": {
+    "lubm": {
+      "encode": {
+        "before_ns": 1857.71,
+        "after_ns": 1498.62,
+        "wins": 28,
+        "pairs": 32,
+        "median_change_percent": -15.15
+      },
+      "decode": {
+        "before_ns": 1159.25,
+        "after_ns": 778.05,
+        "wins": 30,
+        "pairs": 32,
+        "median_change_percent": -32.52
+      },
+      "peak_rss_bytes": {
+        "before": 9224192.0,
+        "after": 9281536.0
+      }
+    },
+    "bsbm": {
+      "encode": {
+        "before_ns": 1497.0,
+        "after_ns": 1209.73,
+        "wins": 32,
+        "pairs": 32,
+        "median_change_percent": -19.0
+      },
+      "decode": {
+        "before_ns": 933.61,
+        "after_ns": 608.11,
+        "wins": 32,
+        "pairs": 32,
+        "median_change_percent": -36.55
+      },
+      "peak_rss_bytes": {
+        "before": 9306112.0,
+        "after": 9453568.0
+      }
+    },
+    "wd": {
+      "encode": {
+        "before_ns": 2276.78,
+        "after_ns": 1570.97,
+        "wins": 30,
+        "pairs": 32,
+        "median_change_percent": -23.31
+      },
+      "decode": {
+        "before_ns": 1556.22,
+        "after_ns": 840.03,
+        "wins": 31,
+        "pairs": 32,
+        "median_change_percent": -39.48
+      },
+      "peak_rss_bytes": {
+        "before": 9822208.0,
+        "after": 9936896.0
+      }
+    }
+  }
+}

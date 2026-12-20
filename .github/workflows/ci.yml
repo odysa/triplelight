@@ -76,5 +76,13 @@ jobs:
             cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
           done
           TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Check adaptive frames, unchanged V5 bytes and projected OSP coverage
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p test_verify_frames.py
+          python3 -B -m unittest discover -s bench/vldb -p test_v5_replay.py
+          data=docs/adaptive-frames-v1
+          python3 -B bench/vldb/adaptive_report.py "$data" > "$RUNNER_TEMP/adaptive-frames.json"
+          cmp "$data/summary.json" "$RUNNER_TEMP/adaptive-frames.json"
+          TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
       - name: Structure-gate wrapper fixture
         run: bash ci/test_deslop.sh

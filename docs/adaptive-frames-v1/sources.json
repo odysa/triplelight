@@ -1,0 +1,80 @@
+{
+  "lubm": {
+    "indexes": {
+      "spo": {
+        "rows": 13409395,
+        "header_directory_sha256": "bd4e8ade7fdff11c8007db4b78fc974840a3b8aea0036f036cb8e213b5caa9d3",
+        "bytes": 84610591
+      },
+      "osp": {
+        "rows": 13409395,
+        "header_directory_sha256": "c5baad0f1606cc9622b9cb305701aa13b6a0d1074a772d6be9c6ed7be6ca2ef3",
+        "bytes": 29382304
+      },
+      "pso": {
+        "rows": 13409395,
+        "header_directory_sha256": "6d74423da3cb71eb15c1d3fc80c8a48efac60dd8b9a56cb7fbf44398bb0446cd",
+        "bytes": 33831840
+      },
+      "pos": {
+        "rows": 13409395,
+        "header_directory_sha256": "67d30b6d3d97f7672cb712125c4377e474deac2b3d902cdabc471b32e7626feb",
+        "bytes": 31163008
+      }
+    },
+    "dictionary_bytes": 15539768,
+    "manifest_sha256": "b3963dc164b7b3d35f492c98cb53ba3e11485962c1542283c63fe2221f0123ba"
+  },
+  "bsbm": {
+    "indexes": {
+      "spo": {
+        "rows": 100000748,
+        "header_directory_sha256": "2a71545a854b67d6dce1c0a7ce69cd8df89edfaf99a5f90a4272ef945d3b2955",
+        "bytes": 702597355
+      },
+      "osp": {
+        "rows": 100000748,
+        "header_directory_sha256": "d39b054f439207e4a10d422018af01bd9fd41606e23948343122a2fe7ed40181",
+        "bytes": 290883295
+      },
+      "pso": {
+        "rows": 100000748,
+        "header_directory_sha256": "35bffebc892f6fbfcbc069a87a723c79433f1795d64d9f226eef573a49bade84",
+        "bytes": 279722486
+      },
+      "pos": {
+        "rows": 100000748,
+        "header_directory_sha256": "9bcf1ade3afdf76e21a6d9dc985dba222c68113220e6d8c825e70de97c2ce617",
+        "bytes": 244255620
+      }
+    },
+    "dictionary_bytes": 2104014111,
+    "manifest_sha256": "c78086d9a8d94101fac3b0f13c4206ebec9b189176cc54a8615572b3a88e25c4"
+  },
+  "wd": {
+    "indexes": {
+      "spo": {
+        "rows": 1253567798,
+        "header_directory_sha256": "ecb224f2ae8494825b7e10fb70a4942362f9bfde20a0d507f6fa2a7019947016",
+        "bytes": 7716328826
+      },
+      "osp": {
+        "rows": 1253567798,
+        "header_directory_sha256": "7dcd4a64688ed4336179df707787c1f47824db99f19e1e10be43ef50af51de25",
+        "bytes": 5230626183
+      },
+      "pso": {
+        "rows": 1253567798,
+        "header_directory_sha256": "fd67381d023ca1271e8c5bf54fa14ba6ed6a102c296a683c3c757244ab9c4d1b",
+        "bytes": 5695211725
+      },
+      "pos": {
+        "rows": 1253567798,
+        "header_directory_sha256": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+        "bytes": 4723253938
+      }
+    },
+    "dictionary_bytes": 3086177252,
+    "manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202"
+  }
+}
