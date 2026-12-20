@@ -92,6 +92,12 @@ def worker_env(args):
     if not getattr(args, "crj", None):
         return env
     env["TL_CRJ"] = args.crj
+    for control in ("support", "closed"):
+        if getattr(args, control, None):
+            key = "TL_CRJ_" + control.upper()
+            env[key] = getattr(args, control)
+            if getattr(args, control + "_path", None):
+                env[key + "_LOG"] = str(getattr(args, control + "_path"))
     if getattr(args, "diagonal", None):
         env["TL_CRJ_DIAGONAL"] = args.diagonal
     if getattr(args, "dispatch_path", None):

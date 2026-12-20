@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-from workloads import products, returns
+from workloads import closed_walks, products, returns, supports
 
 
 def unpack(root, destination):
@@ -35,7 +35,11 @@ def unpack(root, destination):
 
 
 def fixture(folder, spec):
-    if spec["split"] == "returns":
+    if spec["split"] == "closed":
+        closed_walks.generate(folder, spec["sizes"])
+    elif spec["split"] == "supports":
+        supports.generate(folder, spec["sizes"])
+    elif spec["split"] == "returns":
         returns.generate(folder, spec["sizes"])
     elif "families" in spec:
         products.generate(folder, spec["sizes"], spec["families"])
@@ -82,18 +86,15 @@ def by_query(mode, rows):
 def check_logs(root, rows):
     # Joining telemetry by worker verifies the append cursor including empty batches.
     seen = defaultdict(list)
-    factors = defaultdict(list)
     for samples in rows.values():
         for r in samples:
-            seen[r["worker"]].extend(r["batches"])
-            if "factor_stats" in r:
-                factors[r["worker"]].extend(r["factor_stats"])
-    for i, records in factors.items():
-        with (root / f"factor-{i}.jsonl").open("rb") as stream:
-            require(records == [json.loads(line) for line in stream], "factor attribution drift")
-    for i, records in seen.items():
-        with (root / f"events-{i}.jsonl").open("rb") as stream:
-            require(records == [json.loads(line) for line in stream], "event attribution drift")
+            seen["events", r["worker"]].extend(r["batches"])
+            for name in ("factor", "support", "closed"):
+                if name + "_stats" in r:
+                    seen[name, r["worker"]].extend(r[name + "_stats"])
+    for (name, i), records in seen.items():
+        with (root / f"{name}-{i}.jsonl").open("rb") as stream:
+            require(records == [json.loads(line) for line in stream], f"{name} attribution drift")
 
 
 def check_controls(common, name, phase, run):
