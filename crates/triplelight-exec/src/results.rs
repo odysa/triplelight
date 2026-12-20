@@ -798,33 +798,35 @@ mod tests {
         assert!(serialize_csv(&QueryResult::Boolean(true)).is_none());
     }
 
-    #[test]
-    fn serialize_ids_matches_decoded_serialize() {
-        use std::collections::HashMap;
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        struct MapDict {
-            terms: HashMap<TermId, Term>,
-            decoded: AtomicUsize,
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct MapDict {
+        terms: HashMap<TermId, Term>,
+        decoded: AtomicUsize,
+        cancel: Option<crate::Interrupt>,
+    }
+    impl Dictionary for MapDict {
+        fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
+        fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
+            self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
         }
-        impl Dictionary for MapDict {
-            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
-            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
-                self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
-            }
-            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
-                f(self.resolve(id)?.as_ref());
-                Ok(())
-            }
-            // Deliver callbacks in reverse order to ensure `rows_json` does not rely on callback order.
-            fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
-                self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
-                for (i, &id) in ids.iter().enumerate().rev() {
-                    f(i, self.resolve(id)?.as_ref());
-                }
-                Ok(())
-            }
+        fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+            f(self.resolve(id)?.as_ref());
+            Ok(())
         }
-        let dict = MapDict {
+        // Deliver callbacks in reverse order to check that both result formats restore input order.
+        fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
+            self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
+            for (i, &id) in ids.iter().enumerate().rev() {
+                f(i, self.resolve(id)?.as_ref());
+                if let Some(stop) = &self.cancel { stop.cancel(); }
+            }
+            Ok(())
+        }
+    }
+
+    fn sample_dictionary() -> MapDict {
+        MapDict {
             terms: HashMap::from([
                 (TermId(1), iri("http://example/s1")),
                 (TermId(2), iri("http://example/s2")),
@@ -832,7 +834,66 @@ mod tests {
                 (TermId(4), Literal::new_typed_literal("42", NamedNode::new_unchecked("http://www.w3.org/2001/XMLSchema#integer")).into()),
             ]),
             decoded: AtomicUsize::new(0),
+            cancel: None,
+        }
+    }
+
+    #[test]
+    fn reverse_batches_preserve_runs_scratch_and_unbound_cells() {
+        let dict = sample_dictionary();
+        let scratch = TermId(crate::SCRATCH | 1);
+        let computed: Term = Literal::new_simple_literal("computed").into();
+        let n = 8195;
+        let ids = (0..n as u64).flat_map(|i| [
+            TermId(i % 3 + 1), TermId((i / 101) % 3 + 1),
+            if i % 13 == 0 { UNBOUND } else { scratch },
+            if i % 3 == 0 { TermId(2) } else { UNBOUND },
+        ]).collect::<Vec<_>>();
+        let expected = ids.as_chunks::<4>().0.iter().map(|row| row.iter().map(|&id| {
+            if id == UNBOUND { None }
+            else if id == scratch { Some(computed.clone()) }
+            else { Some(dict.terms[&id].clone()) }
+        }).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let sol = IdSolutions {
+            vars: ["a", "b", "c", "d"].map(Variable::new_unchecked).to_vec(),
+            ids, scratch: HashMap::from([(scratch, computed)]), rows: n,
         };
+        let QueryResult::Solutions { rows, .. } = sol.decode(&dict) else { unreachable!() };
+        assert_eq!(rows, expected);
+        assert!((n..2 * n).contains(&dict.decoded.load(Ordering::Relaxed)), "a repeated column should read one term per run");
+    }
+
+    #[test]
+    fn an_error_after_partial_callbacks_discards_all_rows() {
+        for vars in [vec![Variable::new_unchecked("x")], ["x", "y"].map(Variable::new_unchecked).to_vec()] {
+            let mut ids = vec![TermId(1); 5000 * vars.len()];
+            ids[4151 * vars.len() - 1] = TermId(99);
+            let sol = IdSolutions { vars, rows: 5000, ids, scratch: HashMap::new() };
+            let err = crate::catching_query_failure(|| Ok(sol.decode(&sample_dictionary()))).unwrap_err();
+            assert_eq!(err.kind, crate::QueryErrorKind::Storage);
+            assert!(err.message.contains("missing"));
+        }
+    }
+
+    #[test]
+    fn interruption_during_a_dictionary_callback_discards_the_answer() {
+        // One batch. Cancellation must stop before a second column or
+        // before returning the answer when the first column was the last.
+        for vars in [vec![Variable::new_unchecked("x")], ["x", "y"].map(Variable::new_unchecked).to_vec()] {
+            let mut dict = sample_dictionary();
+            dict.cancel = Some(crate::Interrupt::new());
+            let ids = vec![TermId(1); 128 * vars.len()];
+            let multi = vars.len() > 1;
+            let sol = IdSolutions { vars, rows: 128, ids, scratch: HashMap::new() };
+            let err = crate::catching_query_failure(|| Ok(sol.decode_with_interrupt(&dict, dict.cancel.as_ref()))).unwrap_err();
+            assert_eq!(err.kind, crate::QueryErrorKind::Cancelled);
+            if multi { assert_eq!(dict.decoded.load(Ordering::Relaxed), 1); }
+        }
+    }
+
+    #[test]
+    fn serialize_ids_matches_decoded_serialize() {
+        let dict = sample_dictionary();
         let scratch_id = TermId(0xe << 60 | 1);
         let scratch = HashMap::from([(scratch_id, lit("computed"))]);
         // 1. Single-column strictly sorted (takes the sorted fast path without RLE).
@@ -851,8 +912,9 @@ mod tests {
             rows: 10,
         };
         dict.decoded.store(0, Ordering::Relaxed);
-        assert_eq!(serialize_ids(&rle_1col, &dict).unwrap(), serialize(&rle_1col.decode(&dict)).1);
+        let body = serialize_ids(&rle_1col, &dict).unwrap();
         assert_eq!(dict.decoded.load(Ordering::Relaxed), 4, "RLE fast path decodes each unique ID once");
+        assert_eq!(body, serialize(&rle_1col.decode(&dict)).1);
         // 1c. Single-column all-identical run (RLE edge case: 1 unique ID).
         let all_same_1col = IdSolutions {
             vars: vec![Variable::new_unchecked("x")],
@@ -861,8 +923,9 @@ mod tests {
             rows: 7,
         };
         dict.decoded.store(0, Ordering::Relaxed);
-        assert_eq!(serialize_ids(&all_same_1col, &dict).unwrap(), serialize(&all_same_1col.decode(&dict)).1);
+        let body = serialize_ids(&all_same_1col, &dict).unwrap();
         assert_eq!(dict.decoded.load(Ordering::Relaxed), 1, "all-identical RLE decodes 1 unique ID");
+        assert_eq!(body, serialize(&all_same_1col.decode(&dict)).1);
         // 1d. Single-column non-decreasing starting with UNBOUND (must fall back to general path).
         let unbound_sorted_1col = IdSolutions {
             vars: vec![Variable::new_unchecked("x")],
@@ -895,29 +958,6 @@ mod tests {
 
     #[test]
     fn rows_json_parallel_matches_serial_serialize() {
-        use std::collections::HashMap;
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        struct MapDict {
-            terms: HashMap<TermId, Term>,
-            decoded: AtomicUsize,
-        }
-        impl Dictionary for MapDict {
-            fn lookup(&self, _: &Term) -> Result<Option<TermId>, crate::storage::StorageError> { Ok(None) }
-            fn resolve(&self, id: TermId) -> Result<Term, crate::storage::StorageError> {
-                self.terms.get(&id).cloned().ok_or_else(|| crate::storage::StorageError::other("missing"))
-            }
-            fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
-                f(self.resolve(id)?.as_ref());
-                Ok(())
-            }
-            fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), crate::storage::StorageError> {
-                self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
-                for (i, &id) in ids.iter().enumerate().rev() {
-                    f(i, self.resolve(id)?.as_ref());
-                }
-                Ok(())
-            }
-        }
         fn wrap_chunk(vars: &[Variable], rows_body: &str) -> String {
             let mut out = String::new();
             let _ = SolutionsWriter::start(vars, false, &mut out);
@@ -940,7 +980,7 @@ mod tests {
             };
             terms.insert(id, t);
         }
-        let dict = MapDict { terms, decoded: AtomicUsize::new(0) };
+        let dict = MapDict { terms, decoded: AtomicUsize::new(0), cancel: None };
 
         // 1. 1-column strictly ascending (LUBM Q14 pattern).
         let vars_1 = vec![Variable::new_unchecked("x")];
@@ -962,8 +1002,8 @@ mod tests {
         let sol_rle = IdSolutions { vars: vars_1.clone(), ids: rle_ids, scratch: HashMap::new(), rows: rle_rows };
         dict.decoded.store(0, Ordering::Relaxed);
         let body = rows_json(&sol_rle, &w1, &dict, &sol_rle.ids, 1).unwrap();
-        assert_eq!(wrap_chunk(&vars_1, &body), serialize(&sol_rle.decode(&dict)).1);
         assert_eq!(dict.decoded.load(Ordering::Relaxed), 3_500);
+        assert_eq!(wrap_chunk(&vars_1, &body), serialize(&sol_rle.decode(&dict)).1);
 
         // 3. 3-column mixed with repeated IDs, UNBOUND, and scratch (LUBM Q9 pattern).
         let scratch_id = TermId(0xe << 60 | 7);
@@ -1139,6 +1179,30 @@ mod tests {
                 vec![Some(lit("Alice")), Some(triple("http://example/alice", "http://example/knows", iri("http://example/bob")))],
                 vec![Some(lit("Carol")), Some(triple("http://example/carol", "http://example/says", lit("Hello world, my name is \"Alice\".")))],
             ])
+        }
+
+        #[test]
+        fn owned_runs_preserve_nested_triples_and_direction() {
+            let dir: Term = Literal::new_directional_language_tagged_literal("שלום", "he", BaseDirection::Rtl).unwrap().into();
+            let nested = triple("urn:a", "urn:p", triple("urn:b", "urn:q", dir.clone()));
+            let mut dict = sample_dictionary();
+            dict.terms.insert(TermId(1), nested.clone());
+            dict.terms.insert(TermId(2), dir.clone());
+            let scratch = TermId(crate::SCRATCH | 1);
+            let ids = (0..4100).flat_map(|i| [
+                if i % 73 == 0 { TermId(2) } else { TermId(1) },
+                if i % 5 == 0 { UNBOUND } else { scratch },
+            ]).collect();
+            let sol = IdSolutions {
+                vars: ["stored", "computed"].map(Variable::new_unchecked).to_vec(),
+                rows: 4100, ids, scratch: HashMap::from([(scratch, dir.clone())]),
+            };
+            let QueryResult::Solutions { rows, .. } = sol.decode(&dict) else { unreachable!() };
+            assert_eq!(rows.len(), 4100);
+            for (i, row) in rows.iter().enumerate() {
+                assert_eq!(row[0].as_ref(), Some(if i % 73 == 0 { &dir } else { &nested }));
+                assert_eq!(row[1].as_ref(), (i % 5 != 0).then_some(&dir));
+            }
         }
 
         #[test]
