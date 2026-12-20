@@ -248,25 +248,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     if key_is_object && total_rows >= PAR_MIN_ROWS
         && let Some((keys, values)) = self.column_pair(p_key, p_val)
+        // Each key occurs at most once per subject, so even overlapping
+        // filters contribute at most one increment per value edge per half.
+        && u32::try_from(values.edge_bound()).is_ok()
         && keys.aligned(&values).map_or_else(|| keys.edge_bound().saturating_add(values.edge_bound()), |(k, _)| k.len()) as u64 <= total_rows.saturating_mul(32)
     {
         let out = phase::group(|| {
-            let masks = values.translate(|id| {
-                Some(work.binary_search_by_key(&id, |w| w.val).map_or(0, |i| work[i].mask))
+            // Add the two counts in one word. The edge bound rules out
+            // carry across the halves during both local folds and merges.
+            let weights = values.translate(|id| {
+                let mask = work.binary_search_by_key(&id, |w| w.val).map_or(0, |i| work[i].mask);
+                Some(u64::from(mask & 1) | (u64::from(mask >> 1) << 32))
             }).unwrap();
-            let counts = self.fold_aligned::<[u64; 2]>(
-                &keys, &values,
-                |a, code| {
-                    let mask = masks[code];
-                    a[0] += u64::from(mask & 1);
-                    a[1] += u64::from(mask >> 1);
-                },
-                |a, b| { a[0] += b[0]; a[1] += b[1]; },
+            let counts = self.fold_aligned::<u64>(
+                &keys, &values, |a, code| *a += weights[code], |a, b| *a += b,
             );
             self.finalize_pairs(
-                keys.groups(counts)
-                    .filter(|(_, [l, r])| *l != 0 && *r != 0)
-                    .map(|(key, [l, r])| (key, l, r)),
+                keys.groups(counts).filter_map(|(key, packed)| {
+                    let (l, r) = (packed & u64::from(u32::MAX), packed >> 32);
+                    (l > 0 && r > 0).then_some((key, l, r))
+                }),
                 &left_spec, &right_spec, rank,
             )
         });
