@@ -412,6 +412,8 @@ mod tests {
                     for mode in [
                         Mode::Assist(Assistance::Paired), Mode::Assist(Assistance::Meeting),
                         Mode::Assist(Assistance::Half), Mode::Assist(Assistance::Quarter),
+                        Mode::Frontier, Mode::WideFrontier, Mode::Assist(Assistance::Guarded),
+                        Mode::Assist(Assistance::GuardedQuarter), Mode::Assist(Assistance::GuardedSparse),
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
                         Mode::Residual { meeting: false, relay: false }, Mode::Residual { meeting: true, relay: false },
                         Mode::Residual { meeting: false, relay: true }, Mode::Residual { meeting: true, relay: true },
@@ -485,7 +487,7 @@ mod tests {
                                     assert!(2*rounds <= events);
                                     assert!((events-2*rounds)*u64::from(policy.interval()) <= 2*rounds);
                                 }
-                                Mode::Residual { .. } => {
+                                Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier => {
                                     assert_eq!(work.0, 2 * work.1);
                                 }
                                 Mode::Deferred(policy) => {

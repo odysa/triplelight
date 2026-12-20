@@ -58,6 +58,7 @@ impl Side<'_> {
             meter.assistance(advance);
             if advance {
                 self.step(helper, p, pair, reverse, meter, space)?;
+                self.remember(helper);
             }
         }
         Some(())
@@ -77,7 +78,16 @@ impl Searches<'_> {
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
             return Some(Proof::Meet)
         }
+        let mut boundary = [true, true];
         loop {
+            if policy.guarded() {
+                if boundary[0] && let Some(proof) = self.forward.frontier(f, pair.1, 4) {
+                    return Some(proof);
+                }
+                if boundary[1] && let Some(proof) = self.reverse.frontier(r, pair.0, 4) {
+                    return Some(proof);
+                }
+            }
             if self.forward.indirect_hit(f, pair.1) || self.reverse.indirect_hit(r, pair.0) {
                 return Some(Proof::Relay)
             }
@@ -87,6 +97,11 @@ impl Searches<'_> {
             self.reverse.assist((r, true), p, pair, interval, meter, space)?;
             let x = self.forward.step(f, p, pair, false, meter, space)?;
             let y = self.reverse.step(r, p, pair, true, meter, space)?;
+            if policy.guarded() {
+                boundary = [x.is_none(), y.is_none()];
+                if boundary[0] { self.forward.remember(f) }
+                if boundary[1] { self.reverse.remember(r) }
+            }
             if let Some(proof) = self.known(pair, f, r, &mut None, space) {
                 return Some(proof)
             }

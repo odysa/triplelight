@@ -245,11 +245,14 @@ impl<'g> Side<'g> {
     /// vertex belongs to a closed set that excludes the goal, no future
     /// expansion can reach it. Leave this cursor intact for other goals.
     fn excludes(&self, root: u32, goal: TermId) -> bool {
-        let Some(old) = self.seal else { return false };
         let pending = self.roots.get(root);
-        if pending.next != END || pending.done() { return false }
+        pending.next == END && !pending.done() && self.closed_against(pending.node, goal)
+    }
+
+    fn closed_against(&self, node: TermId, goal: TermId) -> bool {
+        let Some(old) = self.seal else { return false };
         let contains = |v| self.roots.get(old).root == v || self.has(old, v);
-        contains(pending.node) && !contains(goal)
+        contains(node) && !contains(goal)
     }
 
     /// Compose two *nonempty* paths at a previously opened root.
@@ -265,6 +268,37 @@ impl<'g> Side<'g> {
             if pending.next == END && self.exhausted(v) { return Some(Proof::Seal) }
         }
         self.excludes(id, goal).then_some(Proof::Seal)
+    }
+
+    /// At a prefix boundary, every still-possible walk must leave
+    /// through a queued vertex or the unfinished list. A positive
+    /// witness needs only one of these vertices. A negative needs
+    /// every exit covered, possibly by different complete searches.
+    /// A truncated scan can never certify a miss.
+    fn frontier(&self, id: u32, goal: TermId, limit: usize) -> Option<Proof> {
+        let cursor = self.roots.get(id);
+        debug_assert!(!cursor.done() && !self.has(id, goal));
+        let mut node = cursor.node;
+        let mut next = cursor.next;
+        let mut covered = true;
+        for _ in 0..limit {
+            let mut closed = false;
+            if node != cursor.root && let Some(v) = self.lookup(node) {
+                if self.has(v, goal) { return Some(Proof::Relay) }
+                closed = self.exhausted(v);
+            }
+            covered &= closed || self.closed_against(node, goal);
+            // A nonempty return to the principal is a discovery but
+            // will never be expanded again.
+            if next != END && self.seen.get(next).value == cursor.root {
+                next = self.seen.get(next).next;
+            }
+            if next == END { return covered.then_some(Proof::Seal) }
+            let entry = self.seen.get(next);
+            node = entry.value;
+            next = entry.next;
+        }
+        None
     }
 
     /// Compare progress without exposing either cursor to the scheduler.
@@ -370,7 +404,7 @@ impl<'g> Searches<'g> {
         }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
-        let meeting = matches!(mode, Mode::Meeting | Mode::Residual { meeting: true, .. });
+        let meeting = matches!(mode, Mode::Meeting | Mode::Frontier | Mode::WideFrontier | Mode::Residual { meeting: true, .. });
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
             return Some(Proof::Meet)
         }
@@ -387,7 +421,15 @@ impl<'g> Searches<'g> {
         loop {
             // A new pending vertex appears only at a list boundary.
             // A new pivot can instead change the goal of a paused list.
-            if let Mode::Residual { relay, .. } = mode {
+            if matches!(mode, Mode::Frontier | Mode::WideFrontier) {
+                let limit = if mode == Mode::Frontier { 4 } else { 16 };
+                if boundary[0] && let Some(proof) = self.forward.frontier(f, t, limit) {
+                    return Some(proof);
+                }
+                if boundary[1] && let Some(proof) = self.reverse.frontier(r, s, limit) {
+                    return Some(proof);
+                }
+            } else if let Mode::Residual { relay, .. } = mode {
                 if boundary[0] && let Some(answer) = self.forward.residual(f, t, relay) {
                     return Some(answer);
                 }
@@ -402,7 +444,7 @@ impl<'g> Searches<'g> {
             // first one settles this pair by discovery or exhaustion.
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
-            if let Mode::Residual { .. } = mode {
+            if matches!(mode, Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier) {
                 boundary = [x.is_none(), y.is_none()];
                 if boundary[0] { self.forward.remember(f) }
                 if boundary[1] { self.reverse.remember(r) }

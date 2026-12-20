@@ -26,21 +26,29 @@ impl Price {
 pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Assistance { Paired, Meeting, Half, Quarter }
+pub(super) enum Assistance {
+    Paired, Meeting, Half, Quarter,
+    Guarded, GuardedQuarter, GuardedSparse,
+}
 
 impl Assistance {
+    pub(super) fn guarded(self) -> bool {
+        matches!(self, Self::Guarded | Self::GuardedQuarter | Self::GuardedSparse)
+    }
+
     pub(super) fn interval(self) -> u8 {
         match self {
-            Self::Paired | Self::Meeting => 1,
+            Self::Paired | Self::Meeting | Self::Guarded => 1,
             Self::Half => 2,
-            Self::Quarter => 4,
+            Self::Quarter | Self::GuardedQuarter => 4,
+            Self::GuardedSparse => 16,
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
-    Assist(Assistance),
+    Assist(Assistance), Frontier, WideFrontier,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -83,6 +91,11 @@ impl Mode {
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "closure-paired" => Self::Residual { meeting: false, relay: false },
             "closure-meeting" => Self::Residual { meeting: true, relay: false },
+            "frontier4" => Self::Frontier,
+            "frontier16" => Self::WideFrontier,
+            "guarded" => Self::Assist(Assistance::Guarded),
+            "guarded4" => Self::Assist(Assistance::GuardedQuarter),
+            "guarded16" => Self::Assist(Assistance::GuardedSparse),
             "assist-paired" => Self::Assist(Assistance::Paired),
             "assist-meeting" => Self::Assist(Assistance::Meeting),
             "assist-half" => Self::Assist(Assistance::Half),
@@ -102,6 +115,11 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::Frontier => "frontier4",
+            Self::WideFrontier => "frontier16",
+            Self::Assist(Assistance::Guarded) => "guarded",
+            Self::Assist(Assistance::GuardedQuarter) => "guarded4",
+            Self::Assist(Assistance::GuardedSparse) => "guarded16",
             Self::Assist(Assistance::Paired) => "assist-paired",
             Self::Assist(Assistance::Meeting) => "assist-meeting",
             Self::Assist(Assistance::Half) => "assist-half",

@@ -340,9 +340,9 @@ impl Meter {
             }
             if let Mode::Assist(_) = mode {
                 use std::fmt::Write;
-                write!(&mut product, ",\"exposures\":{},\"assisted\":{},\"relayed\":{}", self.exposed, self.assisted, self.relayed).unwrap();
+                write!(&mut product, ",\"exposures\":{},\"assisted\":{}", self.exposed, self.assisted).unwrap();
             }
-            if let Mode::Residual { .. } = mode {
+            if matches!(mode, Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier | Mode::Assist(_)) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }
