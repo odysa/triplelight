@@ -5,7 +5,57 @@ use crate::model::TermId;
 use crate::sparql::{Expression, GraphPattern};
 use crate::storage::Snapshot;
 use std::collections::HashSet;
+use std::hash::BuildHasher;
 use triplelight_rdf::Term;
+
+/// A short bounded probe per key, scoped to a single pure conjunct. A full-key
+/// comparison covers collisions and unbound terms. The seed disperses
+/// inline strings as well as sequential IDs. Eviction only costs work.
+struct Verdicts<const N: usize> {
+    seed: id_hash::IdState,
+    slots: Vec<([TermId; N], Option<bool>)>,
+}
+
+impl<const N: usize> Verdicts<N> {
+    fn new(rows: usize) -> Self {
+        // A two-column verdict occupies 24 bytes on a 64-bit host.
+        let size = rows.div_ceil(2).clamp(1, 8192).next_power_of_two();
+        Self { seed: Default::default(), slots: vec![([UNBOUND; N], None); size] }
+    }
+
+    #[inline]
+    fn test(&mut self, ids: [TermId; N], evaluate: impl FnOnce() -> bool) -> bool {
+        let mask = self.slots.len() - 1;
+        let start = self.seed.hash_one(ids) as usize & mask;
+        let mut target = start;
+        // Cycling through a small vocabulary can make even a few direct
+        // collisions expensive. Try adjacent entries, stopping at an empty
+        // slot (we never remove entries). On saturation replace the first.
+        for offset in 0..4 {
+            let index = (start + offset) & mask;
+            let (key, verdict) = &self.slots[index];
+            let Some(result) = *verdict else { target = index; break };
+            if *key == ids { return result }
+        }
+        let result = evaluate();
+        self.slots[target] = (ids, Some(result));
+        result
+    }
+}
+
+/// Keep the original order and multiplicity, compacting in place.
+fn retain_rows(rows: &mut Vec<TermId>, w: usize, mut keep: impl FnMut(&[TermId]) -> bool, mut check: impl FnMut()) {
+    let mut write = 0;
+    for n in 0..rows.len() / w {
+        if n.is_multiple_of(4096) { check() }
+        let read = n * w;
+        if keep(&rows[read..read + w]) {
+            if write != read { rows.copy_within(read..read + w, write); }
+            write += w;
+        }
+    }
+    rows.truncate(write);
+}
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Applies each not-yet-applied filter whose variables are all bound, keeping rows whose filter is true.
@@ -18,7 +68,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 *rows = kept;
                 continue;
             }
-            let len = rows.len() - rows.len() % w;
             let mut row: Row = Vec::new();
             let mut eval_ebv = |r: &[TermId]| {
                 row.clear();
@@ -29,45 +78,41 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 // `?x = <iri>` / `?x != <iri>` (also sameTerm) on stored terms is ID (in)equality: the dictionary maps
                 // each IRI/blank node to one ID, and an IRI never equals a literal or another IRI. Scratch IDs
                 // (computed terms) take the general path.
-                let mut write = 0;
-                for read in (0..len).step_by(w) {
-                    let x = rows[read + col];
-                    let keep = if x == UNBOUND { false } else if x.0 >> 60 == 0xe {
-                        eval_ebv(&rows[read..read + w])
-                    } else { (Some(x) == c) == eq };
-                    if keep {
-                        if write != read { rows.copy_within(read..read + w, write); }
-                        write += w;
-                    }
-                }
-                rows.truncate(write);
+                retain_rows(rows, w, |r| {
+                    let x = r[col];
+                    if x == UNBOUND { false } else if x.0 >> 60 == 0xe { eval_ebv(r) } else { (Some(x) == c) == eq }
+                }, || self.check());
                 continue;
             }
             let fast = expr::NumFilter::compile(e, &self.vars);
-            let mut val = |id: TermId| *numeric_memo.entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
-            // A filter over one variable (and no EXISTS) depends only on that column's term: memoize its result per
-            // term ID, so e.g. a date range over many reviews decodes each distinct date once.
-            let single = match vs.as_slice() { [c] if !impure(e) => Some(*c), _ => None };
-            let mut by_id: id_hash::IdMap<bool> = id_hash::IdMap::default();
-            let mut write = 0;
-            for (n, read) in (0..len).step_by(w).enumerate() {
-                if n.is_multiple_of(4096) { self.check() }
-                let keep = {
-                    let r = &rows[read..read + w];
-                    match fast.as_ref().map(|f| f.eval(r, &mut val)) {
-                        Some(Ok(b)) => b == Some(true),
-                        _ => match single {
-                            Some(c) => *by_id.entry(r[c]).or_insert_with(|| eval_ebv(r)),
-                            None => eval_ebv(r),
-                        },
-                    }
-                };
-                if keep {
-                    if write != read { rows.copy_within(read..read + w, write); }
-                    write += w;
+            let mut val = |id: TermId| {
+                if let Some(&n) = numeric_memo.get(&id) { return n }
+                let n = expr::term_num(&self.resolve(id));
+                if self.budget.is_none() && numeric_memo.len() < 8192 { numeric_memo.insert(id, n); }
+                n
+            };
+            let mut evaluate = |r: &[TermId]| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+                Some(Ok(b)) => b == Some(true),
+                _ => eval_ebv(r),
+            };
+            // A full filter decision avoids decoding, arithmetic and any
+            // general fallback on hits. Numeric pair keys cover repeated
+            // comparisons against a reference value without assuming that
+            // either column stays constant across the batch.
+            let count = rows.len() / w;
+            let memoize = self.budget.is_none() && count >= 16;
+            let check = || self.check();
+            match *vs.as_slice() {
+                [c] if memoize && !impure(e) => {
+                    let mut memo = Verdicts::new(count);
+                    retain_rows(rows, w, |r| memo.test([r[c]], || evaluate(r)), check);
                 }
+                [a, b] if memoize && fast.is_some() => {
+                    let mut memo = Verdicts::new(count);
+                    retain_rows(rows, w, |r| memo.test([r[a], r[b]], || evaluate(r)), check);
+                }
+                _ => retain_rows(rows, w, evaluate, check),
             }
-            rows.truncate(write);
         })
     }
 
@@ -200,5 +245,46 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colliding_verdicts_reuse_their_full_keys() {
+        let mut memo = Verdicts::new(16);
+        let mut buckets = vec![Vec::new(); 8];
+        for i in 0..33 {
+            let ids = [TermId(i)];
+            let index = memo.seed.hash_one(ids) as usize & 7;
+            buckets[index].push(ids);
+        }
+        let same = buckets.iter().find(|b| b.len() >= 5).unwrap();
+        for (i, &key) in same[..4].iter().enumerate() {
+            assert_eq!(memo.test(key, || i % 2 == 0), i % 2 == 0);
+        }
+        for (i, &key) in same[..4].iter().enumerate() {
+            assert_eq!(memo.test(key, || panic!("lost colliding entry")), i % 2 == 0);
+        }
+        assert!(!memo.test(same[4], || false));
+        assert!(memo.test(same[0], || true));
+    }
+
+    #[test]
+    fn verdict_misses_and_eviction_never_alias() {
+        let mut memo = Verdicts::new(1);
+        let a = [UNBOUND, UNBOUND];
+        let b = [TermId(1), UNBOUND];
+        let c = [TermId(1), TermId(2)];
+        assert_eq!(memo.slots.len(), 1);
+        assert!(!memo.test(a, || false));
+        assert!(!memo.test(a, || panic!("false must be cached")));
+        assert!(memo.test(b, || true));
+        assert!(memo.test(b, || panic!("true must be cached")));
+        assert!(!memo.test(c, || false));
+        assert!(memo.test(b, || true));
+        assert_eq!(Verdicts::<1>::new(usize::MAX).slots.len(), 8192);
     }
 }
