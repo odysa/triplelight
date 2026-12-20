@@ -111,5 +111,41 @@ class Deferred(unittest.TestCase):
             project()
 
 
+class SortedFences(unittest.TestCase):
+    def setUp(self):
+        self.root = debt.RESULTS / "crj-fences-wd"
+        self.ledger = debt.parse((self.root / "ledger.json").read_bytes())
+
+    def test_paid_prefixes(self):
+        report = debt.report(self.ledger, True)
+        self.assertEqual(debt.encoded(report), (self.root / "report.json").read_bytes())
+        policies = report["policies"]
+        self.assertEqual(sum(r["matches"] for r in policies.values()), 70)
+        self.assertTrue(all(r["typed_rows"] == 732075 for r in policies.values()))
+        self.assertEqual(policies["fence-degree-reverse"]["counts"], 1426)
+        self.assertEqual(policies["fence-free-reverse"]["events"], 657532)
+        self.assertEqual(policies["fence-degree-reverse"]["events"], 657528)
+
+    def test_controls_cannot_be_swapped(self):
+        with self.assertRaisesRegex(ValueError, "protocol"):
+            debt.report(self.ledger)
+
+    def test_count_is_charged(self):
+        self.ledger["arms"]["fence-degree-forward"]["rows"][0]["work"]["counts"] = 0
+        with self.assertRaisesRegex(ValueError, "fence cost"):
+            debt.report(self.ledger, True)
+
+    def test_bitmap_bound(self):
+        self.ledger["arms"]["fence-free-reverse"]["rows"][5]["work"]["max_lag"] = 3
+        with self.assertRaisesRegex(ValueError, "free fence budget"):
+            debt.report(self.ledger, True)
+
+    def test_cross_arm_monotonicity(self):
+        records = {a: b["rows"][0]["work"] for a, b in self.ledger["arms"].items()}
+        records["fence-degree-reverse"]["edges"] = records["fence-free-reverse"]["edges"] + 1
+        with self.assertRaisesRegex(ValueError, "non-nested"):
+            debt.nested(records)
+
+
 if __name__ == "__main__":
     unittest.main()

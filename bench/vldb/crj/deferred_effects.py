@@ -15,13 +15,13 @@ SHAPE = ("eligible", "reason", "rows", "sources", "targets", "pairs", "plus", "i
 WORK = ("events", "edges", "seeks", "rounds", "counts", "deferred", "repaid")
 
 
-def dispatch(samples):
+def dispatch(samples, extra=()):
     result = {}
     for row in samples:
         require(row["status"] == "ok" and len(row["batches"]) == 1, "incomplete batch")
         batch = row["batches"][0]
         require(batch["strategy"] == row["arm"] and not batch["fallback"], "wrong arm or fallback")
-        result[row["id"]] = {k: batch[k] for k in set(SHAPE + WORK) if k in batch}
+        result[row["id"]] = {k: batch[k] for k in set(SHAPE + WORK + extra) if k in batch}
     return result
 
 

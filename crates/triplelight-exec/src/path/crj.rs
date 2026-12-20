@@ -371,6 +371,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
 #[cfg(test)]
 mod tests {
+    mod fences;
+
     use crate::bgp::sorted_probe_tests::Triples;
     use crate::model::Perm;
     use crate::storage::{Dictionary, StorageError};
@@ -408,6 +410,7 @@ mod tests {
                     let mut schedules = [[[(0,0,0,0); 12]; 2]; 2];
                     let mut purchased = [[(0,0,0); 12]; 2];
                     let mut reference = [[(0,0,0,0); 12]; 2];
+                    let mut fixed = reference;
                     for mode in [
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
                         Mode::Deferred(Forward), Mode::Deferred(Reverse), Mode::Deferred(Degree),
@@ -427,6 +430,10 @@ mod tests {
                         Mode::Seal { meeting: false }, Mode::Seal { meeting: true },
                         Mode::Arena { meeting: false, seal: false }, Mode::Arena { meeting: true, seal: false },
                         Mode::Arena { meeting: false, seal: true }, Mode::Arena { meeting: true, seal: true },
+                        Mode::Deferred(Fence { reverse: false, degree: false }),
+                        Mode::Deferred(Fence { reverse: true, degree: false }),
+                        Mode::Deferred(Fence { reverse: false, degree: true }),
+                        Mode::Deferred(Fence { reverse: true, degree: true }),
                     ] {
                         let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
@@ -483,6 +490,17 @@ mod tests {
                                     assert_eq!(events + (deferred - repaid), 2 * rounds);
                                     assert_eq!(rounds, control.1);
                                     assert!(seeks <= control.2 && edges <= control.3);
+                                    match policy {
+                                        Forward | Reverse => fixed[usize::from(policy == Reverse)][step] = work,
+                                        Fence { reverse, degree } => {
+                                            let prior = &mut fixed[usize::from(reverse)][step];
+                                            assert!(events <= prior.0 && seeks <= prior.2 && edges <= prior.3);
+                                            *prior = work;
+                                            let ([_, counted], probes, lag) = batch.meter.fences();
+                                            if !degree { assert!(counted == 0 && probes == 0 && lag <= 2) }
+                                        }
+                                        _ => {}
+                                    }
                                 }
                                 _ => {}
                             }

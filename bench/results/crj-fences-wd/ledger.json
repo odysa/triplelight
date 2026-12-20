@@ -1,0 +1,1712 @@
+{
+  "settings": {
+    "protocol": "crj-fence-ids-v1",
+    "manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "rayon_num_threads": 2,
+    "limits": {
+      "timeout": 60,
+      "grace": 2,
+      "startup_timeout": 200,
+      "cache_mb": 1024,
+      "memory_mb": 1024,
+      "max_bytes": 536870912,
+      "max_rows": 1000000,
+      "expected_triples": 1253567798
+    },
+    "references": {
+      "crj-reference/independent-v1.json": "8137214ea35e989659e3e8205b624ed244a4c79a59ebe356b948a3cf1a8b81da",
+      "crj-prefixes/original.jsonl": "8db28cf070ca550984cce5d6cbd4d4a1b0d7616eff8bc7478697cb8017936ba5",
+      "crj-prefixes/expanded.jsonl": "700fb6ff0ca7775b7d5f890a86934faba9bcbf1c66756df519a71345d907822c",
+      "crj-prefixes/report.json": "e2a890354bd1ec404516e60f67ea3908decc75dcf91c8ac59a4d070c4012b161"
+    }
+  },
+  "worker_sha256": "7ebbd44c8345e6609599b435dc853732e32fe0ec6dafb89a1d778fe1c895cb60",
+  "arms": {
+    "meeting": {
+      "attempts_sha256": "3cb8d02a8500a5bdee909cca279f903ea8d4beb81490214d6bd587582536ddb3",
+      "dispatch_sha256": "08a561d29bd5bea481344de8bd15c693caf1f4688943974f16d89e16ab316874",
+      "rows": [
+        {
+          "id": "c2rpqs/234",
+          "typed": [
+            9,
+            "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+          ],
+          "work": {
+            "rows": 1230,
+            "sources": 1,
+            "targets": 1176,
+            "pairs": 1176,
+            "events": 358,
+            "edges": 281,
+            "seeks": 358,
+            "rounds": 179,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/129",
+          "typed": [
+            189,
+            "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+          ],
+          "work": {
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "events": 3396,
+            "edges": 1907,
+            "seeks": 3396,
+            "rounds": 1698,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/133",
+          "typed": [
+            234,
+            "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+          ],
+          "work": {
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "events": 3438,
+            "edges": 1925,
+            "seeks": 3438,
+            "rounds": 1719,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/125",
+          "typed": [
+            209,
+            "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+          ],
+          "work": {
+            "rows": 2986562,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3400,
+            "edges": 1908,
+            "seeks": 3400,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": [
+            257
+          ]
+        },
+        {
+          "id": "c2rpqs/126",
+          "typed": [
+            21220,
+            "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 20,
+            "targets": 21,
+            "pairs": 72,
+            "events": 904,
+            "edges": 538,
+            "seeks": 904,
+            "rounds": 452,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/143",
+          "typed": [
+            709993,
+            "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+          ],
+          "work": {
+            "rows": 15207731,
+            "sources": 16096,
+            "targets": 16096,
+            "pairs": 413014,
+            "events": 647158,
+            "edges": 402522,
+            "seeks": 647158,
+            "rounds": 323579,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/124",
+          "typed": [
+            0,
+            "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+          ],
+          "work": {
+            "rows": 2717,
+            "sources": 11,
+            "targets": 12,
+            "pairs": 28,
+            "events": 1092,
+            "edges": 625,
+            "seeks": 1092,
+            "rounds": 546,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/132",
+          "typed": [
+            198,
+            "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+          ],
+          "work": {
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3400,
+            "edges": 1908,
+            "seeks": 3400,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/127",
+          "typed": [
+            10,
+            "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 21,
+            "targets": 20,
+            "pairs": 72,
+            "events": 1748,
+            "edges": 1004,
+            "seeks": 1748,
+            "rounds": 874,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/123",
+          "typed": [
+            13,
+            "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+          ],
+          "work": {
+            "rows": 22966,
+            "sources": 21,
+            "targets": 23,
+            "pairs": 78,
+            "events": 1684,
+            "edges": 971,
+            "seeks": 1684,
+            "rounds": 842,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        }
+      ]
+    },
+    "defer-forward": {
+      "attempts_sha256": "e51768abdeb6c9cccd69cb17057277634b158d12ca0458642a2dba54e42d402f",
+      "dispatch_sha256": "43f182d257bc70777f62baa7583133859554e6aebf225796a211db997e352090",
+      "rows": [
+        {
+          "id": "c2rpqs/234",
+          "typed": [
+            9,
+            "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+          ],
+          "work": {
+            "rows": 1230,
+            "sources": 1,
+            "targets": 1176,
+            "pairs": 1176,
+            "events": 357,
+            "edges": 280,
+            "seeks": 357,
+            "rounds": 179,
+            "counts": 0,
+            "deferred": 1,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/129",
+          "typed": [
+            189,
+            "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+          ],
+          "work": {
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "events": 3378,
+            "edges": 1898,
+            "seeks": 3378,
+            "rounds": 1698,
+            "counts": 0,
+            "deferred": 40,
+            "repaid": 22
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/133",
+          "typed": [
+            234,
+            "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+          ],
+          "work": {
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "events": 3419,
+            "edges": 1916,
+            "seeks": 3419,
+            "rounds": 1719,
+            "counts": 0,
+            "deferred": 42,
+            "repaid": 23
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/125",
+          "typed": [
+            209,
+            "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+          ],
+          "work": {
+            "rows": 2986562,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3382,
+            "edges": 1898,
+            "seeks": 3382,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 41,
+            "repaid": 23
+          },
+          "fixed_rows": [
+            257
+          ]
+        },
+        {
+          "id": "c2rpqs/126",
+          "typed": [
+            21220,
+            "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 20,
+            "targets": 21,
+            "pairs": 72,
+            "events": 895,
+            "edges": 532,
+            "seeks": 895,
+            "rounds": 452,
+            "counts": 0,
+            "deferred": 20,
+            "repaid": 11
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/143",
+          "typed": [
+            709993,
+            "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+          ],
+          "work": {
+            "rows": 15207731,
+            "sources": 16096,
+            "targets": 16096,
+            "pairs": 413014,
+            "events": 641624,
+            "edges": 401866,
+            "seeks": 641624,
+            "rounds": 323579,
+            "counts": 0,
+            "deferred": 10815,
+            "repaid": 5281
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/124",
+          "typed": [
+            0,
+            "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+          ],
+          "work": {
+            "rows": 2717,
+            "sources": 11,
+            "targets": 12,
+            "pairs": 28,
+            "events": 1090,
+            "edges": 624,
+            "seeks": 1090,
+            "rounds": 546,
+            "counts": 0,
+            "deferred": 4,
+            "repaid": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/132",
+          "typed": [
+            198,
+            "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+          ],
+          "work": {
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3382,
+            "edges": 1898,
+            "seeks": 3382,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 41,
+            "repaid": 23
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/127",
+          "typed": [
+            10,
+            "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 21,
+            "targets": 20,
+            "pairs": 72,
+            "events": 1743,
+            "edges": 1001,
+            "seeks": 1743,
+            "rounds": 874,
+            "counts": 0,
+            "deferred": 12,
+            "repaid": 7
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/123",
+          "typed": [
+            13,
+            "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+          ],
+          "work": {
+            "rows": 22966,
+            "sources": 21,
+            "targets": 23,
+            "pairs": 78,
+            "events": 1678,
+            "edges": 967,
+            "seeks": 1678,
+            "rounds": 842,
+            "counts": 0,
+            "deferred": 12,
+            "repaid": 6
+          },
+          "fixed_rows": []
+        }
+      ]
+    },
+    "defer-reverse": {
+      "attempts_sha256": "0075674a6080b2c1b39c0f759c711ecf15ef4d8868d2f7435919a588ae91ae27",
+      "dispatch_sha256": "c4d4b2c8b7a143c1f215c5f42fc6c34127105322b85ea843e4ff5c09420a4d27",
+      "rows": [
+        {
+          "id": "c2rpqs/234",
+          "typed": [
+            9,
+            "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+          ],
+          "work": {
+            "rows": 1230,
+            "sources": 1,
+            "targets": 1176,
+            "pairs": 1176,
+            "events": 358,
+            "edges": 281,
+            "seeks": 358,
+            "rounds": 179,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/129",
+          "typed": [
+            189,
+            "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+          ],
+          "work": {
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "events": 3383,
+            "edges": 1898,
+            "seeks": 3383,
+            "rounds": 1698,
+            "counts": 0,
+            "deferred": 45,
+            "repaid": 32
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/133",
+          "typed": [
+            234,
+            "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+          ],
+          "work": {
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "events": 3420,
+            "edges": 1915,
+            "seeks": 3420,
+            "rounds": 1719,
+            "counts": 0,
+            "deferred": 51,
+            "repaid": 33
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/125",
+          "typed": [
+            209,
+            "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+          ],
+          "work": {
+            "rows": 2986562,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3386,
+            "edges": 1899,
+            "seeks": 3386,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 46,
+            "repaid": 32
+          },
+          "fixed_rows": [
+            257
+          ]
+        },
+        {
+          "id": "c2rpqs/126",
+          "typed": [
+            21220,
+            "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 20,
+            "targets": 21,
+            "pairs": 72,
+            "events": 899,
+            "edges": 536,
+            "seeks": 899,
+            "rounds": 452,
+            "counts": 0,
+            "deferred": 17,
+            "repaid": 12
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/143",
+          "typed": [
+            709993,
+            "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+          ],
+          "work": {
+            "rows": 15207731,
+            "sources": 16096,
+            "targets": 16096,
+            "pairs": 413014,
+            "events": 638301,
+            "edges": 398377,
+            "seeks": 638301,
+            "rounds": 323579,
+            "counts": 0,
+            "deferred": 14470,
+            "repaid": 5613
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/124",
+          "typed": [
+            0,
+            "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+          ],
+          "work": {
+            "rows": 2717,
+            "sources": 11,
+            "targets": 12,
+            "pairs": 28,
+            "events": 1086,
+            "edges": 620,
+            "seeks": 1086,
+            "rounds": 546,
+            "counts": 0,
+            "deferred": 9,
+            "repaid": 3
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/132",
+          "typed": [
+            198,
+            "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+          ],
+          "work": {
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3386,
+            "edges": 1899,
+            "seeks": 3386,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 46,
+            "repaid": 32
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/127",
+          "typed": [
+            10,
+            "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 21,
+            "targets": 20,
+            "pairs": 72,
+            "events": 1743,
+            "edges": 1000,
+            "seeks": 1743,
+            "rounds": 874,
+            "counts": 0,
+            "deferred": 13,
+            "repaid": 8
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/123",
+          "typed": [
+            13,
+            "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+          ],
+          "work": {
+            "rows": 22966,
+            "sources": 21,
+            "targets": 23,
+            "pairs": 78,
+            "events": 1679,
+            "edges": 969,
+            "seeks": 1679,
+            "rounds": 842,
+            "counts": 0,
+            "deferred": 14,
+            "repaid": 9
+          },
+          "fixed_rows": []
+        }
+      ]
+    },
+    "fence-free-forward": {
+      "attempts_sha256": "a9e150cbce2952738e0a9b42d6eca8b6e20575f810d3d54ebf3d78ce98b50322",
+      "dispatch_sha256": "257b60438b9ed3cf31cf89867210a93373d13d5c1027eda74ff2d36f57558e8c",
+      "rows": [
+        {
+          "id": "c2rpqs/234",
+          "typed": [
+            9,
+            "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+          ],
+          "work": {
+            "rows": 1230,
+            "sources": 1,
+            "targets": 1176,
+            "pairs": 1176,
+            "events": 357,
+            "edges": 280,
+            "seeks": 357,
+            "rounds": 179,
+            "counts": 0,
+            "deferred": 3,
+            "repaid": 2,
+            "fence_free": 1,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/129",
+          "typed": [
+            189,
+            "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+          ],
+          "work": {
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "events": 3377,
+            "edges": 1897,
+            "seeks": 3377,
+            "rounds": 1698,
+            "counts": 0,
+            "deferred": 68,
+            "repaid": 49,
+            "fence_free": 16,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/133",
+          "typed": [
+            234,
+            "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+          ],
+          "work": {
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "events": 3418,
+            "edges": 1915,
+            "seeks": 3418,
+            "rounds": 1719,
+            "counts": 0,
+            "deferred": 70,
+            "repaid": 50,
+            "fence_free": 16,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/125",
+          "typed": [
+            209,
+            "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+          ],
+          "work": {
+            "rows": 2986562,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3381,
+            "edges": 1897,
+            "seeks": 3381,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 69,
+            "repaid": 50,
+            "fence_free": 16,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": [
+            257
+          ]
+        },
+        {
+          "id": "c2rpqs/126",
+          "typed": [
+            21220,
+            "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 20,
+            "targets": 21,
+            "pairs": 72,
+            "events": 895,
+            "edges": 532,
+            "seeks": 895,
+            "rounds": 452,
+            "counts": 0,
+            "deferred": 33,
+            "repaid": 24,
+            "fence_free": 8,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/143",
+          "typed": [
+            709993,
+            "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+          ],
+          "work": {
+            "rows": 15207731,
+            "sources": 16096,
+            "targets": 16096,
+            "pairs": 413014,
+            "events": 641614,
+            "edges": 401860,
+            "seeks": 641614,
+            "rounds": 323579,
+            "counts": 0,
+            "deferred": 17929,
+            "repaid": 12385,
+            "fence_free": 5082,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/124",
+          "typed": [
+            0,
+            "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+          ],
+          "work": {
+            "rows": 2717,
+            "sources": 11,
+            "targets": 12,
+            "pairs": 28,
+            "events": 1090,
+            "edges": 624,
+            "seeks": 1090,
+            "rounds": 546,
+            "counts": 0,
+            "deferred": 12,
+            "repaid": 10,
+            "fence_free": 5,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/132",
+          "typed": [
+            198,
+            "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+          ],
+          "work": {
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3381,
+            "edges": 1897,
+            "seeks": 3381,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 69,
+            "repaid": 50,
+            "fence_free": 16,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/127",
+          "typed": [
+            10,
+            "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 21,
+            "targets": 20,
+            "pairs": 72,
+            "events": 1743,
+            "edges": 1001,
+            "seeks": 1743,
+            "rounds": 874,
+            "counts": 0,
+            "deferred": 24,
+            "repaid": 19,
+            "fence_free": 7,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/123",
+          "typed": [
+            13,
+            "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+          ],
+          "work": {
+            "rows": 22966,
+            "sources": 21,
+            "targets": 23,
+            "pairs": 78,
+            "events": 1678,
+            "edges": 967,
+            "seeks": 1678,
+            "rounds": 842,
+            "counts": 0,
+            "deferred": 24,
+            "repaid": 18,
+            "fence_free": 7,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        }
+      ]
+    },
+    "fence-free-reverse": {
+      "attempts_sha256": "8619918d94b2ba6568f2ae849e419aae17bd429128b7707972fbf839479e32d9",
+      "dispatch_sha256": "d85f3378c05775577537887d96213466c6c8441ed5c2b59507409d28d24dea56",
+      "rows": [
+        {
+          "id": "c2rpqs/234",
+          "typed": [
+            9,
+            "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+          ],
+          "work": {
+            "rows": 1230,
+            "sources": 1,
+            "targets": 1176,
+            "pairs": 1176,
+            "events": 358,
+            "edges": 281,
+            "seeks": 358,
+            "rounds": 179,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0,
+            "fence_free": 0,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/129",
+          "typed": [
+            189,
+            "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+          ],
+          "work": {
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "events": 3383,
+            "edges": 1898,
+            "seeks": 3383,
+            "rounds": 1698,
+            "counts": 0,
+            "deferred": 73,
+            "repaid": 60,
+            "fence_free": 17,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/133",
+          "typed": [
+            234,
+            "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+          ],
+          "work": {
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "events": 3420,
+            "edges": 1915,
+            "seeks": 3420,
+            "rounds": 1719,
+            "counts": 0,
+            "deferred": 79,
+            "repaid": 61,
+            "fence_free": 17,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/125",
+          "typed": [
+            209,
+            "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+          ],
+          "work": {
+            "rows": 2986562,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3386,
+            "edges": 1899,
+            "seeks": 3386,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 74,
+            "repaid": 60,
+            "fence_free": 17,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": [
+            257
+          ]
+        },
+        {
+          "id": "c2rpqs/126",
+          "typed": [
+            21220,
+            "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 20,
+            "targets": 21,
+            "pairs": 72,
+            "events": 899,
+            "edges": 536,
+            "seeks": 899,
+            "rounds": 452,
+            "counts": 0,
+            "deferred": 26,
+            "repaid": 21,
+            "fence_free": 8,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/143",
+          "typed": [
+            709993,
+            "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+          ],
+          "work": {
+            "rows": 15207731,
+            "sources": 16096,
+            "targets": 16096,
+            "pairs": 413014,
+            "events": 638192,
+            "edges": 398358,
+            "seeks": 638192,
+            "rounds": 323579,
+            "counts": 0,
+            "deferred": 18148,
+            "repaid": 9182,
+            "fence_free": 2233,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/124",
+          "typed": [
+            0,
+            "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+          ],
+          "work": {
+            "rows": 2717,
+            "sources": 11,
+            "targets": 12,
+            "pairs": 28,
+            "events": 1086,
+            "edges": 620,
+            "seeks": 1086,
+            "rounds": 546,
+            "counts": 0,
+            "deferred": 22,
+            "repaid": 16,
+            "fence_free": 8,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/132",
+          "typed": [
+            198,
+            "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+          ],
+          "work": {
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3386,
+            "edges": 1899,
+            "seeks": 3386,
+            "rounds": 1700,
+            "counts": 0,
+            "deferred": 74,
+            "repaid": 60,
+            "fence_free": 17,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/127",
+          "typed": [
+            10,
+            "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 21,
+            "targets": 20,
+            "pairs": 72,
+            "events": 1743,
+            "edges": 1000,
+            "seeks": 1743,
+            "rounds": 874,
+            "counts": 0,
+            "deferred": 32,
+            "repaid": 27,
+            "fence_free": 11,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/123",
+          "typed": [
+            13,
+            "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+          ],
+          "work": {
+            "rows": 22966,
+            "sources": 21,
+            "targets": 23,
+            "pairs": 78,
+            "events": 1679,
+            "edges": 969,
+            "seeks": 1679,
+            "rounds": 842,
+            "counts": 0,
+            "deferred": 28,
+            "repaid": 23,
+            "fence_free": 9,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        }
+      ]
+    },
+    "fence-degree-forward": {
+      "attempts_sha256": "869c338eb1b47be03f2a1593844e5342b9e80785e6beb09f0c085df83d257a1e",
+      "dispatch_sha256": "d55d87490456607602af555d656b6710d1a0064eac1e398d70c90c8f414f026b",
+      "rows": [
+        {
+          "id": "c2rpqs/234",
+          "typed": [
+            9,
+            "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+          ],
+          "work": {
+            "rows": 1230,
+            "sources": 1,
+            "targets": 1176,
+            "pairs": 1176,
+            "events": 357,
+            "edges": 280,
+            "seeks": 357,
+            "rounds": 179,
+            "counts": 1,
+            "deferred": 3,
+            "repaid": 2,
+            "fence_free": 1,
+            "fence_degree": 0,
+            "fence_counts": 1,
+            "max_lag": 2
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/129",
+          "typed": [
+            189,
+            "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+          ],
+          "work": {
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "events": 3377,
+            "edges": 1897,
+            "seeks": 3377,
+            "rounds": 1698,
+            "counts": 11,
+            "deferred": 68,
+            "repaid": 49,
+            "fence_free": 14,
+            "fence_degree": 2,
+            "fence_counts": 11,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/133",
+          "typed": [
+            234,
+            "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+          ],
+          "work": {
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "events": 3418,
+            "edges": 1915,
+            "seeks": 3418,
+            "rounds": 1719,
+            "counts": 11,
+            "deferred": 70,
+            "repaid": 50,
+            "fence_free": 14,
+            "fence_degree": 2,
+            "fence_counts": 11,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/125",
+          "typed": [
+            209,
+            "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+          ],
+          "work": {
+            "rows": 2986562,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3381,
+            "edges": 1897,
+            "seeks": 3381,
+            "rounds": 1700,
+            "counts": 11,
+            "deferred": 69,
+            "repaid": 50,
+            "fence_free": 14,
+            "fence_degree": 2,
+            "fence_counts": 11,
+            "max_lag": 4
+          },
+          "fixed_rows": [
+            257
+          ]
+        },
+        {
+          "id": "c2rpqs/126",
+          "typed": [
+            21220,
+            "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 20,
+            "targets": 21,
+            "pairs": 72,
+            "events": 895,
+            "edges": 532,
+            "seeks": 895,
+            "rounds": 452,
+            "counts": 5,
+            "deferred": 33,
+            "repaid": 24,
+            "fence_free": 7,
+            "fence_degree": 1,
+            "fence_counts": 5,
+            "max_lag": 3
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/143",
+          "typed": [
+            709993,
+            "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+          ],
+          "work": {
+            "rows": 15207731,
+            "sources": 16096,
+            "targets": 16096,
+            "pairs": 413014,
+            "events": 641608,
+            "edges": 401854,
+            "seeks": 641608,
+            "rounds": 323579,
+            "counts": 1888,
+            "deferred": 17929,
+            "repaid": 12379,
+            "fence_free": 2262,
+            "fence_degree": 2820,
+            "fence_counts": 1888,
+            "max_lag": 39
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/124",
+          "typed": [
+            0,
+            "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+          ],
+          "work": {
+            "rows": 2717,
+            "sources": 11,
+            "targets": 12,
+            "pairs": 28,
+            "events": 1090,
+            "edges": 624,
+            "seeks": 1090,
+            "rounds": 546,
+            "counts": 2,
+            "deferred": 12,
+            "repaid": 10,
+            "fence_free": 3,
+            "fence_degree": 2,
+            "fence_counts": 2,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/132",
+          "typed": [
+            198,
+            "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+          ],
+          "work": {
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3381,
+            "edges": 1897,
+            "seeks": 3381,
+            "rounds": 1700,
+            "counts": 11,
+            "deferred": 69,
+            "repaid": 50,
+            "fence_free": 14,
+            "fence_degree": 2,
+            "fence_counts": 11,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/127",
+          "typed": [
+            10,
+            "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 21,
+            "targets": 20,
+            "pairs": 72,
+            "events": 1743,
+            "edges": 1001,
+            "seeks": 1743,
+            "rounds": 874,
+            "counts": 5,
+            "deferred": 24,
+            "repaid": 19,
+            "fence_free": 5,
+            "fence_degree": 2,
+            "fence_counts": 5,
+            "max_lag": 3
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/123",
+          "typed": [
+            13,
+            "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+          ],
+          "work": {
+            "rows": 22966,
+            "sources": 21,
+            "targets": 23,
+            "pairs": 78,
+            "events": 1678,
+            "edges": 967,
+            "seeks": 1678,
+            "rounds": 842,
+            "counts": 4,
+            "deferred": 24,
+            "repaid": 18,
+            "fence_free": 5,
+            "fence_degree": 2,
+            "fence_counts": 4,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        }
+      ]
+    },
+    "fence-degree-reverse": {
+      "attempts_sha256": "f34fcda4cd12fff7827891700cf6088e7f7539095fc9637c671011305c5fa769",
+      "dispatch_sha256": "3402689f0552b80297694f73b342f93ce6bb8d4bea07cb951fc45c59fde4b295",
+      "rows": [
+        {
+          "id": "c2rpqs/234",
+          "typed": [
+            9,
+            "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+          ],
+          "work": {
+            "rows": 1230,
+            "sources": 1,
+            "targets": 1176,
+            "pairs": 1176,
+            "events": 358,
+            "edges": 281,
+            "seeks": 358,
+            "rounds": 179,
+            "counts": 0,
+            "deferred": 0,
+            "repaid": 0,
+            "fence_free": 0,
+            "fence_degree": 0,
+            "fence_counts": 0,
+            "max_lag": 0
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/129",
+          "typed": [
+            189,
+            "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+          ],
+          "work": {
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "events": 3383,
+            "edges": 1898,
+            "seeks": 3383,
+            "rounds": 1698,
+            "counts": 8,
+            "deferred": 73,
+            "repaid": 60,
+            "fence_free": 13,
+            "fence_degree": 4,
+            "fence_counts": 8,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/133",
+          "typed": [
+            234,
+            "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+          ],
+          "work": {
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "events": 3420,
+            "edges": 1915,
+            "seeks": 3420,
+            "rounds": 1719,
+            "counts": 8,
+            "deferred": 79,
+            "repaid": 61,
+            "fence_free": 13,
+            "fence_degree": 4,
+            "fence_counts": 8,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/125",
+          "typed": [
+            209,
+            "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+          ],
+          "work": {
+            "rows": 2986562,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3386,
+            "edges": 1899,
+            "seeks": 3386,
+            "rounds": 1700,
+            "counts": 8,
+            "deferred": 74,
+            "repaid": 60,
+            "fence_free": 13,
+            "fence_degree": 4,
+            "fence_counts": 8,
+            "max_lag": 4
+          },
+          "fixed_rows": [
+            257
+          ]
+        },
+        {
+          "id": "c2rpqs/126",
+          "typed": [
+            21220,
+            "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 20,
+            "targets": 21,
+            "pairs": 72,
+            "events": 899,
+            "edges": 536,
+            "seeks": 899,
+            "rounds": 452,
+            "counts": 4,
+            "deferred": 26,
+            "repaid": 21,
+            "fence_free": 5,
+            "fence_degree": 3,
+            "fence_counts": 4,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/143",
+          "typed": [
+            709993,
+            "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+          ],
+          "work": {
+            "rows": 15207731,
+            "sources": 16096,
+            "targets": 16096,
+            "pairs": 413014,
+            "events": 638188,
+            "edges": 398354,
+            "seeks": 638188,
+            "rounds": 323579,
+            "counts": 1377,
+            "deferred": 18148,
+            "repaid": 9178,
+            "fence_free": 1782,
+            "fence_degree": 451,
+            "fence_counts": 1377,
+            "max_lag": 6
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/124",
+          "typed": [
+            0,
+            "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+          ],
+          "work": {
+            "rows": 2717,
+            "sources": 11,
+            "targets": 12,
+            "pairs": 28,
+            "events": 1086,
+            "edges": 620,
+            "seeks": 1086,
+            "rounds": 546,
+            "counts": 5,
+            "deferred": 22,
+            "repaid": 16,
+            "fence_free": 6,
+            "fence_degree": 2,
+            "fence_counts": 5,
+            "max_lag": 3
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/132",
+          "typed": [
+            198,
+            "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+          ],
+          "work": {
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "events": 3386,
+            "edges": 1899,
+            "seeks": 3386,
+            "rounds": 1700,
+            "counts": 8,
+            "deferred": 74,
+            "repaid": 60,
+            "fence_free": 13,
+            "fence_degree": 4,
+            "fence_counts": 8,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/127",
+          "typed": [
+            10,
+            "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+          ],
+          "work": {
+            "rows": 21252,
+            "sources": 21,
+            "targets": 20,
+            "pairs": 72,
+            "events": 1743,
+            "edges": 1000,
+            "seeks": 1743,
+            "rounds": 874,
+            "counts": 5,
+            "deferred": 32,
+            "repaid": 27,
+            "fence_free": 9,
+            "fence_degree": 2,
+            "fence_counts": 5,
+            "max_lag": 3
+          },
+          "fixed_rows": []
+        },
+        {
+          "id": "c2rpqs/123",
+          "typed": [
+            13,
+            "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+          ],
+          "work": {
+            "rows": 22966,
+            "sources": 21,
+            "targets": 23,
+            "pairs": 78,
+            "events": 1679,
+            "edges": 969,
+            "seeks": 1679,
+            "rounds": 842,
+            "counts": 3,
+            "deferred": 28,
+            "repaid": 23,
+            "fence_free": 6,
+            "fence_degree": 3,
+            "fence_counts": 3,
+            "max_lag": 4
+          },
+          "fixed_rows": []
+        }
+      ]
+    }
+  }
+}
