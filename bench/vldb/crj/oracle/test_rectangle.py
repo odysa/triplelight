@@ -53,6 +53,14 @@ class RectangleTests(unittest.TestCase):
             self.assertLessEqual(result.work, 2 * answer.cost)
             self.assertLessEqual(result.inspected, result.work + min(len(set(left)), len(set(right))))
             self.assertLessEqual(result.scanned, result.work)
+            if labels:
+                matched = rectangle(graph, left, right, plus=plus, inverse=inverse,
+                                    count_only=True, labels=True, matching=True)
+                self.assertEqual(matched.count, len(expected))
+                self.assertLessEqual(answer.cost, matched.work)
+                self.assertLessEqual(matched.work, 2 * answer.cost)
+                self.assertLessEqual(matched.inspected, matched.work + min(len(set(left)), len(set(right))))
+                self.assertLessEqual(matched.scanned, matched.work)
 
     def test_every_directed_three_node_graph(self):
         arcs = list(product(range(3), repeat=2))
@@ -91,6 +99,18 @@ class RectangleTests(unittest.TestCase):
         self.assertEqual(result.count, n * n * 10**18)
         self.assertEqual(result.bulk, (n - 1) ** 2 * 10**18)
         self.assertEqual(result.inspected, 2 * n - 1)
+        matched = rectangle(graph, left, right, count_only=True, labels=True, matching=True)
+        self.assertEqual((matched.work, matched.probes, matched.inspected), (2 * n, n, 0))
+        self.assertEqual(matched.bulk, result.count)
+        self.assertEqual(matched.count, result.count)
+
+    def test_first_arrivals_can_choose_distinct_labels(self):
+        graph = Graph(range(10), [(s, s % 2) for s in range(2, 6)] + [(t % 2, t) for t in range(6, 10)])
+        result = rectangle(graph, range(2, 6), range(6, 10), count_only=True, labels=True, matching=True)
+        self.assertEqual(result.count, 8)
+        self.assertGreater(result.bulk, 0)
+        self.check(range(10), [(s, s % 2) for s in range(2, 6)] + [(t % 2, t) for t in range(6, 10)],
+                   range(2, 6), range(6, 10), True, False)
 
     def test_negative_rectangle_has_no_dense_complement(self):
         n = 1024

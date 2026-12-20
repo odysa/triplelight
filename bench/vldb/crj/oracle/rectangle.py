@@ -23,6 +23,7 @@ class Result:
     inspected: int = 0
     scanned: int = 0
     bulk: int = 0
+    probes: int = 0
     ordered: list | None = None
 
 
@@ -70,7 +71,8 @@ def _reached(cursor, graph, plus):
         yield cursor.root
 
 
-def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False, labels=False):
+def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False, labels=False,
+              matching=False):
     """Pair distinct keys online and retain multiplicities separately.
 
     With labels, each root remembers its first arrival outside the factors.
@@ -79,6 +81,8 @@ def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False,
     """
     if labels and not count_only:
         raise ValueError("labelled bulk discharge requires a count")
+    if matching and not labels:
+        raise ValueError("matching probes require labels")
     output = _Output(left, right, count_only)
     result = output.result
     if not graph.known or not output.left or not output.right:
@@ -96,14 +100,31 @@ def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False,
     pending = _Bucket()
     groups = OrderedDict()
     live, visited = {}, {}
+    warm, initial = {}, {}
+    if matching:
+        # Every probed pair has two previously untouched roots. Keep
+        # their exact states even on a mismatch or an empty list.
+        for s, t in zip(output.left, output.right):
+            if graph.free(s, t, plus) is not None:
+                continue
+            f = Cursor(s, forward)
+            a, b = f.step(), columns[t].step()
+            warm[s] = f, a if exterior(a) else None
+            if exterior(b):
+                initial[t] = b
+            result.work += 2
+            result.probes += 1
     for t, weight in output.right.items():
-        pending.add(t, weight)
-        live[t] = pending
+        destination = pending
+        if t in initial:
+            destination = groups.setdefault(initial[t], _Bucket())
+        destination.add(t, weight)
+        live[t] = destination
 
     for s, row in ranks.items():
         if not live:
             break
-        f, label = Cursor(s, forward), None
+        f, label = warm.pop(s) if s in warm else (Cursor(s, forward), None)
         empty = []
         # No classified column migrates. Only pending columns can move,
         # after all the classified groups have already been processed.
