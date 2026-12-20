@@ -101,7 +101,7 @@ def verify(stats, roots, posting, delivery):
             or not stats["items"] + stats["events"] <= stats["paid"] <= last*stats["items"] + stats["events"]
             or stats["reserved"] < stats["events"] + stats["funded"]
             or not posting <= stats["items"] <= stats["funded"] <= 2*cell <= 4*last*posting
-            or stats["items"] > 2*together
+            or stats["funded"] > min(stats["events"], 2*together)
             or not delivery <= stats["events"] <= 2*dual <= 2*(last+1)*delivery):
         raise ValueError("inconsistent adaptive bidding or bicriteria certificate")
     return constraints

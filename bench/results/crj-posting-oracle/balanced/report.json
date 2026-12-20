@@ -1,0 +1,200 @@
+{
+  "tails": {
+    "meeting": {
+      "0,1": {
+        "cases": 15,
+        "cost": 193300,
+        "lower": 34318,
+        "optimum": 142632
+      },
+      "1,0": {
+        "cases": 15,
+        "cost": 87633,
+        "lower": 3721,
+        "optimum": 38148
+      },
+      "1,1": {
+        "cases": 15,
+        "cost": 280933,
+        "lower": 68634,
+        "optimum": 180945
+      },
+      "16,1": {
+        "cases": 15,
+        "cost": 1595428,
+        "lower": 453567,
+        "optimum": 755640
+      },
+      "4,1": {
+        "cases": 15,
+        "cost": 543832,
+        "lower": 171421,
+        "optimum": 295884
+      }
+    },
+    "paired": {
+      "0,1": {
+        "cases": 15,
+        "cost": 201344,
+        "lower": 34221,
+        "optimum": 142632
+      },
+      "1,0": {
+        "cases": 15,
+        "cost": 87025,
+        "lower": 3714,
+        "optimum": 38148
+      },
+      "1,1": {
+        "cases": 15,
+        "cost": 288369,
+        "lower": 68439,
+        "optimum": 180945
+      },
+      "16,1": {
+        "cases": 15,
+        "cost": 1593744,
+        "lower": 452079,
+        "optimum": 755640
+      },
+      "4,1": {
+        "cases": 15,
+        "cost": 549444,
+        "lower": 170934,
+        "optimum": 295884
+      }
+    }
+  },
+  "tradeoff": {
+    "meeting": {
+      "0,1": {
+        "cases": 6,
+        "cost": 125116,
+        "lower": 7856,
+        "optimum": 19360
+      },
+      "1,0": {
+        "cases": 6,
+        "cost": 12128,
+        "lower": 584,
+        "optimum": 2694
+      },
+      "1,1": {
+        "cases": 6,
+        "cost": 137244,
+        "lower": 15712,
+        "optimum": 29432
+      },
+      "16,1": {
+        "cases": 6,
+        "cost": 319164,
+        "lower": 125188,
+        "optimum": 180512
+      },
+      "4,1": {
+        "cases": 6,
+        "cost": 173628,
+        "lower": 39276,
+        "optimum": 59648
+      }
+    },
+    "paired": {
+      "0,1": {
+        "cases": 6,
+        "cost": 125116,
+        "lower": 7856,
+        "optimum": 19360
+      },
+      "1,0": {
+        "cases": 6,
+        "cost": 12128,
+        "lower": 584,
+        "optimum": 2694
+      },
+      "1,1": {
+        "cases": 6,
+        "cost": 137244,
+        "lower": 15712,
+        "optimum": 29432
+      },
+      "16,1": {
+        "cases": 6,
+        "cost": 319164,
+        "lower": 125188,
+        "optimum": 180512
+      },
+      "4,1": {
+        "cases": 6,
+        "cost": 173628,
+        "lower": 39276,
+        "optimum": 59648
+      }
+    }
+  },
+  "wdbench": {
+    "meeting": {
+      "0,1": {
+        "cases": 10,
+        "cost": 595955,
+        "lower": 25883,
+        "optimum": 409593
+      },
+      "1,0": {
+        "cases": 10,
+        "cost": 74769,
+        "lower": 846,
+        "optimum": 38149
+      },
+      "1,1": {
+        "cases": 10,
+        "cost": 670724,
+        "lower": 51763,
+        "optimum": 477158
+      },
+      "16,1": {
+        "cases": 10,
+        "cost": 1792259,
+        "lower": 431037,
+        "optimum": 1188863
+      },
+      "4,1": {
+        "cases": 10,
+        "cost": 895031,
+        "lower": 129400,
+        "optimum": 650838
+      }
+    },
+    "paired": {
+      "0,1": {
+        "cases": 10,
+        "cost": 598853,
+        "lower": 25926,
+        "optimum": 410929
+      },
+      "1,0": {
+        "cases": 10,
+        "cost": 74822,
+        "lower": 849,
+        "optimum": 38149
+      },
+      "1,1": {
+        "cases": 10,
+        "cost": 673675,
+        "lower": 51851,
+        "optimum": 478316
+      },
+      "16,1": {
+        "cases": 10,
+        "cost": 1796005,
+        "lower": 431636,
+        "optimum": 1188887
+      },
+      "4,1": {
+        "cases": 10,
+        "cost": 898141,
+        "lower": 129613,
+        "optimum": 652060
+      }
+    }
+  }
+}

@@ -658,3 +658,140 @@ python3 -B -m bench.vldb.crj.postings.dispatch "$PRIVATE/mixed.jsonl" "$WORKER" 
     "$PRIVATE/price/probe" --weighted --revision 24c8d51d634c999d47ec6ba97911ae18f77c0809 \
     > "$PRIVATE/price-ledger.json"
 ```
+
+## Increasing the price without knowing the batch size
+
+The fixed-price result takes an overlap bound in advance. The
+[balanced policy](../bench/vldb/crj/postings/balanced.py) sees the requests
+one by one. Open both endpoint roles of each distinct request, including
+identities decided during preflight. Let $m$ be the larger count of distinct
+roots opened in either role so far. On a bid use phase $j=\lceil\sqrt m\rceil$
+as the cell price and one as the delivery price. A partly covered cell keeps
+its credit and owes the difference to the new price. A fully funded cell
+stays funded, even if its first delivery happens in a later phase.
+The diagnostic `alpha=0` denotes this policy. `alpha_max` is the largest
+price **used by a bid**, zero when there are no bids.
+
+**Theorem 7.** With $K$ the last active bid phase, the balanced policy
+satisfies
+
+$$
+E\le 2(K+1)E^*,\qquad
+U\le F\le4K U^*.
+$$
+
+Thus it simultaneously approximates every fixed nonnegative linear price
+within $4\lceil\sqrt M\rceil$, where $M$ is the final larger role count.
+The empty case costs zero. This uses no future cardinality information.
+The dependence on $M$ is necessary in the worst case by Theorem 6.
+
+**Proof.** Let $Y_j$ be the cumulative dual through phase $j$, with empty
+phases carried forward and $Y_0=0$. Let $m_j$ be the largest role count
+at any bid so far. Theorem 4's dual construction is feasible at cell price
+$j$ for all bids through this phase. A frozen cell has received at most
+$j$ credit and no private token has received more than one. For an
+arbitrary final proof plan with costs $(u,e)$ restrict it to roots opened
+so far. It still covers all these bid conflicts. Its restricted distinct
+cost is at most $u$ and its delivered work at most $\min(e,m_j u)$.
+Consequently
+
+$$
+Y_j\le j u + \min(e,m_j u).
+$$
+
+Since $u\le e$, evaluating the last phase on an event-optimal plan gives
+$E\le 2Y_K\le 2(K+1)E^*$. Evaluating each phase on a posting-optimal
+plan gives $Y_j\le (j+j^2)U^*$. A fully funded cell received one unit
+of normalized credit or more when each increment is divided by its
+contemporaneous price. It received its saturation price in total, entirely
+at prices no larger than that price. Summation by parts gives
+
+$$
+F\le2\sum_{j=1}^{K}\frac{Y_j-Y_{j-1}}j
+\le2U^*\sum_{j=1}^{K}
+  \frac{j(j+1)-(j-1)j}{j}
+=4K U^*.
+$$
+
+The middle inequality holds for cumulative bounds because $1/j$ is
+decreasing. It does not require the same bounds on individual increments.
+There is a tighter check. Assign each cell a **different delivery in
+the bid that first exposed it**. If both cells are new, equal initial
+prices force both deliveries. If just one is new, at least one delivery
+occurs, possibly on the other side. A cell funded in phase $j$ thus has
+$j$ shared credits plus a distinct private credit, all spent by that
+phase. This avoids assuming that the cell's own first delivery occurred
+immediately. The assignment works even for a cell never read. Normalizing
+by the contemporaneous phase plus one gives
+
+$$
+F\le2\sum_{j=1}^{K}\frac{Y_j-Y_{j-1}}{j+1}
+\le4 U^*\sum_{j=1}^{K}\frac{j}{j+1}.
+$$
+
+### How much can phase totals certify?
+
+Each bid phase reports the largest role count and total dual increment.
+For arbitrary evaluation prices $(a,b)$ minimize $a u+b e$ over integers
+with $u\le e$ and all inequalities $j u+\min(e,m_j u)\ge Y_j$.
+This is a lower bound on $J^*_{a,b}$, even when the policy never bid
+at these evaluation prices. The smallest allowed $u$ is the maximum of
+$\lceil Y_j/(j+m_j)\rceil$. For each candidate $u$ the smallest $e$ is
+$\max(u,\max_j(Y_j-ju))$. The resulting discrete objective is convex.
+Beyond the largest $\lceil Y_j/(j+1)\rceil$ it cannot decrease. The checker
+uses binary search on first differences. It also checks the phase prices,
+dual mass, reserved credit and both normalizations. The public ledger
+alone cannot establish that bids correspond to real conflicts.
+
+[All 20 worker checks](../bench/results/crj-posting-oracle/balanced/dispatch.json) ·
+[Phase histograms](../bench/results/crj-posting-oracle/balanced/wdbench.jsonl) ·
+[Aggregates](../bench/results/crj-posting-oracle/balanced/report.json) ·
+[Tradeoff predictions](../bench/results/crj-posting-oracle/balanced/tradeoff.jsonl) ·
+[Tail predictions](../bench/results/crj-posting-oracle/balanced/tails.jsonl)
+
+The Python replay at `2b4770bcd2a56e2bc79423caf07c9bac21f856a6` and
+the independent Rust worker at `8410c57193ff663b1d01ca26b9eb13a406cb7b08`
+agree for both models on the frozen ten batches, including the typed
+answer check, phase maximum, funded count, dual sum and all earlier
+counters. Peak bid price was 127 on query 143. The phase histogram is
+computed by the Python replay. The Rust worker exposes aggregates. The
+additional normalized funded-count check uses the same observations.
+
+| Model | Reads | Deliveries | Funded | Dual sum | Phase lower for reads | Phase lower for deliveries |
+|---|---:|---:|---:|---:|---:|---:|
+| Paired | 74,822 | 598,853 | 74,847 | 3,112,962 | 849 | 25,926 |
+| Meeting | 74,769 | 595,955 | 74,794 | 3,112,118 | 846 | 25,883 |
+
+The aggregate phase bounds are weak compared with the exact optima.
+Adaptive paired uses 3,806 more reads and 6,468 fewer deliveries than
+pure union. At evaluation prices $(1,1)$ its cost is 673,675 versus
+676,337. At $(4,1)$ the ordering reverses, 898,141 versus 889,385.
+On synthetic `cheap-misses-128` it uses 2,309 deliveries, while on
+`tradeoff-forward-256` it uses 57,648 and reads 5,148 cells.
+These are untimed work comparisons. The online policy does not run the
+offline cut or use the validation traces.
+
+Regenerate with the existing `tails` and `tradeoff` input folders above.
+Use a fresh `WORKER` build of the balanced revision for the last two commands.
+The [exhaustive check](../bench/results/crj-posting-oracle/balanced/exhaustive.json)
+recomputes both endpoints over 3,726,556 prefix vectors per endpoint.
+There were no bound violations across 4,096 small cases.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.balance_report | cmp - "$r/balanced/report.json"
+python3 -B -m bench.vldb.crj.postings.balance_report --exhaustive | cmp - "$r/balanced/exhaustive.json"
+for split in tails tradeoff
+do
+    python3 -B -m bench.vldb.crj.postings.balance_report --predict "$PRIVATE/$split" \
+        > "$PRIVATE/balanced-$split.jsonl"
+    cmp "$PRIVATE/balanced-$split.jsonl" "$r/balanced/$split.jsonl"
+done
+python3 -B -m bench.vldb.crj.postings wdbench "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" --balanced > "$PRIVATE/balanced.jsonl"
+cmp "$PRIVATE/balanced.jsonl" "$r/balanced/wdbench.jsonl"
+python3 -B -m bench.vldb.crj.postings.capture "$SOURCE" "$STORE" "$WORKER" \
+    "$PRIVATE/balanced" --balanced
+python3 -B -m bench.vldb.crj.postings.dispatch "$PRIVATE/balanced.jsonl" "$WORKER" \
+    "$PRIVATE/balanced/probe" --balanced --revision 8410c57193ff663b1d01ca26b9eb13a406cb7b08 \
+    > "$PRIVATE/balanced-ledger.json"
+```
