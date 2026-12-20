@@ -408,9 +408,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if early.is_empty() && idx.len() == 1 && patterns.len() >= 2 && !self.force_wide_tables {
             let proj_slot = idx[0];
             let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
-            if pats.iter().all(pattern::no_repeated_var)
+            let unary = w == 1 && pats.iter().all(|p| super::unary_key(p, proj_slot).is_some());
+            if unary || (pats.iter().all(pattern::no_repeated_var)
                 && pats.iter().all(|p| matches!(p[1], Slot::Const(_)))
-                && pattern::star_center(&pats) == Some(proj_slot)
+                && pattern::star_center(&pats) == Some(proj_slot))
             {
                 let missing = pats.iter().flatten().any(|s| matches!(s, Slot::Const(None)));
                 let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
@@ -700,6 +701,10 @@ mod flat_select_tests {
     fn flat_select_matches_general_path_across_shapes() {
         let snap = fixture_snap();
         let flat_queries = [
+            "SELECT ?p WHERE { ?p <urn:cat> <urn:c0> . ?p <urn:tag> <urn:hot> }",
+            "SELECT DISTINCT ?p WHERE { ?p <urn:tag> <urn:hot> . ?p <urn:cat> <urn:c0> } LIMIT 1 OFFSET 1",
+            "SELECT ?p WHERE { <urn:o0_0> <urn:product> ?p . ?p <urn:cat> <urn:c0> }",
+            "SELECT ?p WHERE { ?p <urn:cat> <urn:absent> . ?p <urn:tag> <urn:hot> }",
             "SELECT ?p WHERE { ?p <urn:cat> ?c }",
             "SELECT ?p ?c WHERE { ?p <urn:cat> ?c . ?p <urn:score> ?s }",
             "SELECT ?p ?c ?s WHERE { ?p <urn:cat> ?c . ?p <urn:score> ?s }",

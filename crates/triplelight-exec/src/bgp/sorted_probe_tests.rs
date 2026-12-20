@@ -476,6 +476,61 @@ fn parallel_extend_paths_match_serial_output() {
 }
 
 #[test]
+fn short_unary_intersections_preserve_order_multiplicity_and_limits() {
+    let mut triples = Vec::new();
+    // Two long lists, and prefixes just below and above the short cutoff.
+    let cap = CHECK_ROWS as u64;
+    for x in 1..=4 * cap {
+        if x % 3 != 0 { triples.push([x, 500, 600]); }
+        if x <= cap { triples.push([700, 501, 3 * x - 1]); }
+        if x <= cap + 1 { triples.push([x, 502, 600]); }
+    }
+    // The first probe misses. Its successor 5 is the very next candidate,
+    // and the final candidate is beyond the other list.
+    for x in [3, 5, 6, 9, 2000] { triples.push([700, 503, x]); }
+    for x in [5, 7, 8, 9, 10, 12] { triples.push([x, 504, 600]); }
+    let snap = CountingSnap::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+    let p = |id| Slot::Const(Some(TermId(id)));
+    let v = Slot::Var(3);
+    let left = [v, p(500), p(600)];
+    let right = [p(700), p(501), v];
+    let gap = [[p(700), p(503), v], [v, p(504), p(600)]];
+    for (pair, values) in [
+        ([left, right], (1..=cap).map(|x| 3 * x - 1).collect::<Vec<_>>()),
+        (gap, vec![5, 9]),
+        ([gap[0], gap[0]], vec![3, 5, 6, 9, 2000]),
+    ] {
+        let expected: Vec<_> = values.into_iter().map(TermId).collect();
+        for pats in [pair, [pair[1], pair[0]]] {
+            assert!(matches!(bgp.star_plan(&pats, 3), Some(StarPlan::Short(_))));
+            assert_eq!(bgp.project_star_center(&pats, 3, false), expected);
+            assert_eq!(bgp.project_star_center(&pats, 3, true), expected);
+            assert_eq!(bgp.count_star(&pats, 3), (expected.len() as u64, expected.len() as u64));
+        }
+    }
+    let large = [left, [v, p(502), p(600)]];
+    assert!(matches!(bgp.star_plan(&large, 3), Some(StarPlan::General(_))));
+    let expected: Vec<_> = (1..=cap + 1).filter(|x| x % 3 != 0).map(TermId).collect();
+    assert_eq!(bgp.project_star_center(&large, 3, false), expected);
+    assert_eq!(bgp.count_star(&[left, [v, p(999), p(600)]], 3), (0, 0));
+
+    let budget = crate::MemoryBudget::new(8);
+    let tiny = Bgp { budget: Some(&budget), ..bgp };
+    assert_eq!(tiny.count_star(&gap, 3), (2, 2));
+    assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        tiny.project_star_center(&gap, 3, false)
+    })).unwrap_err().is::<crate::OverBudgetStop>());
+
+    let interrupt = crate::Interrupt::new();
+    interrupt.cancel();
+    let cancelled = Bgp { interrupt: Some(&interrupt), ..bgp };
+    assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        cancelled.count_star(&gap, 3)
+    })).unwrap_err().is::<crate::Interrupted>());
+}
+
+#[test]
 fn project_star_center_matches_standard_bgp_bag_multiplicity() {
     let mut t = Vec::new();
     // 120 centers (exercises parallel path >= 64) with varying leaf fanouts and some missing leaves.

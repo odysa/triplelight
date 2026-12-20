@@ -942,11 +942,33 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
     }
 
+    /// In a short ordered intersection, a seek miss gives a lower bound
+    /// for the next match. Reuse its result when a later candidate hits it.
+    fn intersect_short(&self, [(lead, key), (rest, guard)]: [UnaryKey; 2], mut emit: impl FnMut(TermId)) {
+        self.check();
+        let mut other = self.snap.probe(rest);
+        let mut next = Some(UNBOUND);
+        self.snap.probe(lead).visit(&key, &mut |x| {
+            if next.is_some_and(|min| min < x) {
+                next = other.seek(&guard, x).unwrap_or_else(|e| storage_failure(e));
+            }
+            if next == Some(x) { emit(x) }
+        }).unwrap_or_else(|e| storage_failure(e));
+    }
+
     fn star_plan(&self, pats: &[[Slot; 3]], center: usize) -> Option<StarPlan> {
         let mut counted: Vec<(u64, [Slot; 3])> = self.const_counts(pats).zip(pats.iter().copied()).collect();
         if counted.is_empty() || counted.iter().any(|&(n, _)| n == 0) { return None }
         // Candidates from the most selective pattern; the next most selective probes first, so misses stop early.
         counted.sort_by_key(|&(n, _)| n);
+        // At most one interrupt interval. Keep the exact cardinality order
+        // and bypass general variable ordering and redundant range counts.
+        if let [(n, a), (_, b)] = counted.as_slice()
+            && *n <= CHECK_ROWS as u64
+            && let (Some(a), Some(b)) = (unary_key(a, center), unary_key(b, center))
+        {
+            return Some(StarPlan::Short([a, b]));
+        }
         let (counts, pats): (Vec<u64>, Vec<[Slot; 3]>) = counted.into_iter().unzip();
         let mut order = vec![center];
         for p in &pats { order.extend(vars_of(p).into_iter().filter(|&v| v != center)) }
@@ -965,18 +987,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // unless a single-list sequential scan already counted it).
         let lead_is_probe = !lists.contains(&0);
         let lists = if lead_is_probe { std::iter::once(0).chain(lists).collect() } else { lists };
-        Some(StarPlan {
+        Some(StarPlan::General(StarJoin {
             list_prefixes: lists.iter().map(|&i| (prefixes[i].0, prefixes[i].1)).collect(),
             lists: lists.into_iter().map(|i| plans[i]).collect(),
             probes: probes.into_iter().map(|i| prefixes[i]).collect(),
             lead_is_probe,
-        })
+        }))
     }
 
     /// Distinct ascending centers from `plan.lists`. When there is only one list, scans it sequentially instead of
     /// issuing one `seek` per candidate; if that list is also `plan.probes[0]` (`plan.lead_is_probe`), returns
     /// `skip_first = true` (and per-candidate counts when `need_counts` is true) so `plan.probes[0]` is not re-probed.
-    fn star_candidates(&self, plan: &StarPlan, center: usize, need_counts: bool, allow_scan: bool) -> (Vec<TermId>, Option<Vec<u64>>, bool) {
+    fn star_candidates(&self, plan: &StarJoin, center: usize, need_counts: bool, allow_scan: bool) -> (Vec<TermId>, Option<Vec<u64>>, bool) {
         if allow_scan && plan.lists.len() == 1 {
             let (perm, key) = plan.lists[0];
             let k = key.iter().position(|s| matches!(s, Slot::Var(v) if *v == center)).unwrap();
@@ -1022,7 +1044,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// a candidate contributes the product of those counts. Split across rayon workers
     /// like `count_leapfrog`.
     pub fn count_star(&self, pats: &[[Slot; 3]], center: usize) -> (u64, u64) {
-        let Some(plan) = self.star_plan(pats, center) else { return (0, 0) };
+        let plan = match self.star_plan(pats, center) {
+            Some(StarPlan::General(plan)) => plan,
+            Some(StarPlan::Short(pair)) => {
+                let mut n = 0u64;
+                self.intersect_short(pair, |_| n += 1);
+                return (n, n);
+            }
+            None => return (0, 0),
+        };
         // Only lists (`?c p o` patterns): the answer is the intersection's size, and `lists[0]` is the smallest by its
         // exact count (the plans are in count order).
         if plan.probes.is_empty() {
@@ -1063,7 +1093,16 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// columns. When `distinct` is false, each surviving center is emitted once per matching leaf combination
     /// (exact SPARQL bag multiplicity); when `distinct` is true, each surviving center is emitted once.
     pub(crate) fn project_star_center(&self, pats: &[[Slot; 3]], center: usize, distinct: bool) -> Vec<TermId> {
-        let Some(plan) = self.star_plan(pats, center) else { return Vec::new() };
+        let plan = match self.star_plan(pats, center) {
+            Some(StarPlan::General(plan)) => plan,
+            Some(StarPlan::Short(pair)) => {
+                let mut ids = Vec::new();
+                self.intersect_short(pair, |id| ids.push(id));
+                self.check_budget(ids.len());
+                return ids;
+            }
+            None => return Vec::new(),
+        };
         let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, !distinct, true);
         let probes = if skip_first { &plan.probes[1..] } else { &plan.probes[..] };
         if probes.is_empty() && init_counts.is_none() {
@@ -1312,7 +1351,23 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 }
 
-struct StarPlan {
+/// An ordered list of IDs, one per binding of the only variable.
+type UnaryKey = (Perm, [TermId; 2]);
+
+fn unary_key(pat: &[Slot; 3], center: usize) -> Option<UnaryKey> {
+    match *pat {
+        [Slot::Var(v), Slot::Const(Some(p)), Slot::Const(Some(o))] if v == center => Some((Perm::Pos, [p, o])),
+        [Slot::Const(Some(s)), Slot::Const(Some(p)), Slot::Var(v)] if v == center => Some((Perm::Spo, [s, p])),
+        _ => None,
+    }
+}
+
+enum StarPlan {
+    Short([UnaryKey; 2]),
+    General(StarJoin),
+}
+
+struct StarJoin {
     lists: Vec<(Perm, [Slot; 3])>,
     list_prefixes: Vec<(Perm, [TermId; 3])>,
     probes: Vec<(Perm, [TermId; 3], usize)>,
