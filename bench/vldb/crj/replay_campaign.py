@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from check_trials import inspect, summarize
+import frame_metrics
 from open_metrics import check_sample
 from trials import checksum, require
 
@@ -38,8 +39,6 @@ def unpack(root, destination):
 def fixture(folder, spec):
     if spec["split"] == "open-counts":
         open_counts.generate(folder, spec["sizes"], spec["fanout"], spec["families"], spec["directions"])
-    elif spec["split"] == "frames":
-        generate.generate(folder, spec["split"], spec["sizes"])
     elif spec["split"] == "domains":
         domains.generate(folder, spec["sizes"], spec["families"])
     elif spec["split"] == "closed-counts":
@@ -54,7 +53,7 @@ def fixture(folder, spec):
         returns.generate(folder, spec["sizes"])
     elif "families" in spec:
         products.generate(folder, spec["sizes"], spec["families"])
-    elif spec["split"] in ("rectangle", "postings", "tails", "tradeoff"):
+    elif spec["split"] in ("rectangle", "postings", "tails", "tradeoff", "frames"):
         generate.generate(folder, spec["split"], generate.SIZES[spec["split"]])
     else:
         registered = json.loads((WORKLOADS / "registration.json").read_bytes())["splits"][spec["split"]]
@@ -70,6 +69,8 @@ def check_fixture(run, rows, reference, digest):
     cases = {c["id"]: c for c in reference["cases"]}
     require(list(run["query_sha256"].items()) == [(k, v["query_sha256"]) for k, v in cases.items()],
             "wrong request or case order")
+    if reference["split"] == "frames" and run["diagnostics"]:
+        frame_metrics.check_fixture(run, rows)
     for samples in rows.values():
         for sample in samples:
             if reference["split"] == "open-counts":
