@@ -264,19 +264,24 @@ impl Builder {
         // FixedSort allocates its first run only when the direct table does not fit.
         let mut mapping = FixedSort::<17>::new(&scratch, mapping_budget)?;
         mapping.sort_parallel();
+        // Only the unified dictionary is public. Stage its input in the
+        // sorter's private directory so errors clean it up without touching
+        // files that a caller may have placed in the destination.
+        let dictionary = scratch.join(FILES[0]);
         let mut dict = BufWriter::with_capacity(
             256 * 1024,
             OpenOptions::new()
                 .read(true)
                 .write(true)
                 .create_new(true)
-                .open(dir.join(FILES[0]))?,
+                .open(&dictionary)?,
         );
         dict.write_all(b"RDFDIC01")?;
         dict.write_all(&0u64.to_le_bytes())?;
         let mut previous = Vec::new();
         let mut current = TermId(0);
         let mut unique = 0u64;
+        let mut runs = super::lazy_dictionary::StagedRuns::new();
         let mut r = Vec::new();
         while stream.next_record_into(&mut r)? {
             if r.len() < 10 || r[r.len() - 10] != 0 {
@@ -292,9 +297,7 @@ impl Builder {
                 }
                 current = TermId((kind << 60) | unique);
                 unique += 1;
-                dict.write_all(&current.0.to_le_bytes())?;
-                dict.write_all(&(text.len() as u64).to_le_bytes())?;
-                dict.write_all(text)?;
+                runs.write(&mut dict, current, text)?;
                 previous.clear();
                 previous.extend_from_slice(text);
             }
@@ -385,7 +388,7 @@ impl Builder {
         drop(triples);
         drop(assignments);
         checkpoint(2)?;
-        let (dictionary_identity, rdf12) = super::lazy_dictionary::convert_unified(dir)?;
+        let (dictionary_identity, rdf12) = runs.publish(&dictionary, dir)?;
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
@@ -862,6 +865,37 @@ pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn builder_preserves_unowned_files_on_success_and_failure() {
+        let root = std::env::temp_dir().join(format!("rdf-build-owner-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let marker = b"unrelated data";
+        for name in ["success", "dictionary.unified", "spo", "MANIFEST"] {
+            let dir = root.join(name);
+            fs::create_dir(&dir).unwrap();
+            let mut builder = Builder::new(&dir).unwrap();
+            builder.add(["<urn:s>".into(), "<urn:p>".into(), "<urn:o>".into()]).unwrap();
+            // Simulate another writer creating files once the builder has
+            // acquired its private scratch directory.
+            fs::write(dir.join(FILES[0]), marker).unwrap();
+            if name != "success" { fs::write(dir.join(name), marker).unwrap() }
+            let result = builder.finish(&dir);
+            if name == "success" {
+                result.unwrap();
+                assert!(dir.join("MANIFEST").exists());
+            } else {
+                assert_eq!(result.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+                assert_eq!(fs::read(dir.join(name)).unwrap(), marker);
+                if name != "MANIFEST" { assert!(!dir.join("MANIFEST").exists()) }
+            }
+            assert_eq!(fs::read(dir.join(FILES[0])).unwrap(), marker);
+            assert!(fs::read_dir(&dir).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with('.')));
+            assert_eq!(from_nt(&dir, None).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+            assert_eq!(fs::read(dir.join(FILES[0])).unwrap(), marker);
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn one_mib_shard_spills_assignments_and_oversized_runs_without_changing_the_store() {
         let root = std::env::temp_dir().join(format!("rdf-one-shard-{}", std::process::id()));
