@@ -7,6 +7,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import org.apache.jena.query.QueryCancelledException;
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.QueryParseException;
@@ -86,6 +87,10 @@ public final class HdtReference {
     }
 
     public static void main(String[] args) throws Exception {
+        run(args, UnaryOperator.identity());
+    }
+
+    static void run(String[] args, UnaryOperator<HDT> view) throws Exception {
         PrintStream wire = System.out;
         System.setOut(new PrintStream(OutputStream.nullOutputStream()));
         long timeout = Long.parseLong(args[1]);
@@ -97,7 +102,7 @@ public final class HdtReference {
             if (subjects > 0 && hdt.getDictionary().getNsubjects() != subjects) {
                 throw new IOException("wrong subject count");
             }
-            Model graph = ModelFactory.createModelForGraph(new HDTGraph(hdt, false));
+            Model graph = ModelFactory.createModelForGraph(new HDTGraph(view.apply(hdt), false));
             wire.println("ready " + hdt.getTriples().getNumberOfElements());
             wire.flush();
             var input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
