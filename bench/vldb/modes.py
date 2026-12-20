@@ -11,7 +11,10 @@ import subprocess
 import tempfile
 import time
 
-from run_queries import canonical, load_queries, run, server
+if __package__:
+    from .run_queries import canonical, load_queries, run, server
+else:
+    from run_queries import canonical, load_queries, run, server
 
 
 def sha256(file):
@@ -65,17 +68,17 @@ def run_embedded(binary, root, mode, queries, runs, work, *, timeout=1800):
     return results
 
 
-def measure(release, store, mode, queries, runs):
+def measure(release, store, mode, queries, runs, *, stats=True):
     with tempfile.TemporaryDirectory() as tmp:
         if mode == "http":
             path = Path(tmp) / "http.json"
-            with server(release / "triplelight", store, True) as (url, pid):
+            with server(release / "triplelight", store, stats) as (url, pid):
                 run(url, pid, queries, path, runs)
             return json.loads(path.read_text())
         return embedded(release / "examples/embedded_bench", store, mode, queries, runs, Path(tmp))
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suite", help=".rq directory or synthetic:bsbm/lubm/watdiv/rankings")
     parser.add_argument("store", type=Path, help="immutable build-disk output")
@@ -84,7 +87,11 @@ def main():
     parser.add_argument("--baseline", type=Path, help="second release directory for an ABBA comparison")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--modes", nargs="+", choices=["http", "owned", "ids"], default=["http", "owned", "ids"])
-    args = parser.parse_args()
+    parser.add_argument("--no-stats", dest="stats", action="store_false",
+                        help="disable statistics on both sides of an HTTP-only comparison")
+    args = parser.parse_args(argv)
+    if not args.stats and args.modes != ["http"]:
+        parser.error("--no-stats requires --modes http because embedded_bench waits for statistics")
     queries = load_queries(args.suite)
     if not queries or args.runs < 1 or len(set(args.modes)) != len(args.modes):
         parser.error("need SELECT queries, a positive run count and distinct modes")
@@ -101,12 +108,12 @@ def main():
         manifest_sha256=sha256(args.store / "MANIFEST"),
         binaries={tag: {n: sha256(path / n) for n in sorted(names)} for tag, path in releases.items()},
         query_sha256={k: hashlib.sha256(q.encode()).hexdigest() for k, q in queries},
-        stats=True, cache_mib=6144, queries={},
+        stats=args.stats, cache_mib=6144, queries={},
     )
     for mode in args.modes:
         for tag in "ABBA" if args.baseline else "B":
             print(mode, tag, flush=True)
-            results = measure(releases[tag], args.store, mode, queries, args.runs)
+            results = measure(releases[tag], args.store, mode, queries, args.runs, stats=args.stats)
             for name, sample in results.items():
                 answer = sample.pop("rows_sha256")
                 row = report["queries"].setdefault(name, {"answer": answer})
