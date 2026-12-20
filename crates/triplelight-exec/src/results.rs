@@ -245,6 +245,68 @@ pub fn serialize_ids_to<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: 
     Ok(())
 }
 
+#[doc(hidden)]
+pub enum JsonQuery {
+    Buffered(QueryResult),
+    Scan(JsonScan),
+}
+
+impl From<QueryResult> for JsonQuery {
+    fn from(r: QueryResult) -> Self { Self::Buffered(r) }
+}
+
+/// The HTTP JSON adapter can defer one large index scan. Everything else
+/// follows the same query path, including errors before the status line.
+#[doc(hidden)]
+pub fn query_for_json<S: crate::Snapshot>(snap: &S, text: &str, opts: &crate::Options<'_>) -> Result<JsonQuery, crate::QueryError> {
+    crate::catching_query_failure(|| {
+        let q = crate::parse_query(text, Default::default())?;
+        crate::run_with_select(snap, None, &q, opts, Default::default(), |ctx, snap, pattern, opts| {
+            // A deadline or budget failure must still produce a status
+            // before any body is sent. Preserve explicit plan requests.
+            if opts.raw_ids && opts.memory_budget.is_none() && opts.interrupt.is_none()
+                && !opts.force_wide_tables && !opts.auto_wide_tables && opts.entailment == crate::Entailment::Simple
+                && matches!(q, crate::Query::Select { dataset: None, .. })
+                && let Some(scan) = crate::bgp::scan::Projection::plan(ctx, pattern, window_rows())
+            {
+                return Ok(JsonQuery::Scan(JsonScan(scan)));
+            }
+            crate::run_select(ctx, snap, pattern, opts).map(JsonQuery::Buffered)
+        })
+    })
+}
+
+#[doc(hidden)]
+pub struct JsonScan(crate::bgp::scan::Projection);
+
+impl JsonScan {
+    /// Open on the same pinned snapshot used to plan this request. The
+    /// header goes out with the first successfully decoded 4K rows. The
+    /// trailer is emitted only after successful exhaustion of the scan.
+    pub fn windows(self, snap: &impl crate::Snapshot) -> impl Iterator<Item = std::io::Result<Vec<String>>> {
+        let mut input = self.0.open(snap);
+        let mut writer = None;
+        let mut done = false;
+        std::iter::from_fn(move || {
+            if done { return None }
+            done = true;
+            let limit = if writer.is_none() { 4096 } else { window_rows() };
+            let rows = match input.next_rows(limit) {
+                Ok(Some(rows)) => rows,
+                Ok(None) => return Some(Ok(vec!["]}}".to_string()])),
+                Err(e) => return Some(Err(e)),
+            };
+            let mut head = String::new();
+            let writer = writer.get_or_insert_with(|| SolutionsWriter::start(&rows.vars, snap.has_rdf12_terms(), &mut head));
+            Some(writer.chunks(rows, snap, 0..rows.len(), !head.is_empty()).map(|mut chunks| {
+                if !head.is_empty() { chunks.insert(0, head) }
+                done = false;
+                chunks
+            }))
+        })
+    }
+}
+
 /// SPARQL JSON for id solutions, pulled one window of row chunks at a time: the head, then one parallel window of chunk
 /// strings per call (without joining the window into one allocation), then the closing braces. `S` is `&IdSolutions` or
 /// an owned `IdSolutions`, so a response body can own its rows and drain each chunk straight into the output buffer
@@ -275,7 +337,6 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
     /// The next window of body chunks, or `None` once the closing braces have been returned. The leading `,` is stripped
     /// from the first chunk of the first row window only.
     pub fn next_chunks<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<Vec<String>>, crate::storage::StorageError> {
-        use rayon::prelude::*;
         if let Some(head) = self.head.take() { return Ok(Some(vec![head])) }
         if self.finished { return Ok(None) }
         if !self.has_pending_rows() {
@@ -283,24 +344,8 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
             return Ok(Some(vec!["]}}".to_string()]));
         }
         let sol: &IdSolutions = self.sol.borrow();
-        let w = sol.width();
-        // Two chunks per worker let the reader overlap two windows within
-        // the old four-chunk bound. Cap each window at 128K rows so a large
-        // pool cannot turn a streamed response into one giant allocation.
-        let window = 4096 * (rayon::current_num_threads() * 2).min(32);
-        let end = self.next_row.saturating_add(window).min(sol.len());
-        let mut strings: Vec<String> = if w == 0 {
-            // An empty projection still has one empty object per match.
-            vec![",{}".repeat(end - self.next_row)]
-        } else {
-            let writer = &self.writer;
-            sol.ids[self.next_row * w..end * w].par_chunks(w * 4096)
-                .map(|c| rows_json(sol, writer, dict, c, w))
-                .collect::<Result<_, _>>()?
-        };
-        if self.next_row == 0 && let Some(first) = strings.first_mut() && first.starts_with(',') {
-            first.remove(0);
-        }
+        let end = self.next_row.saturating_add(window_rows()).min(sol.len());
+        let strings = self.writer.chunks(sol, dict, self.next_row..end, self.next_row == 0)?;
         self.next_row = end;
         Ok(Some(strings))
     }
@@ -312,6 +357,29 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
             return Ok(Some(chunks.pop().unwrap()));
         }
         Ok(Some(concat_pieces(&chunks)))
+    }
+}
+
+// Two chunks per worker let the reader overlap two windows within the
+// old four-chunk bound. Cap each window at 128K rows on large pools.
+fn window_rows() -> usize { 4096 * (rayon::current_num_threads() * 2).min(32) }
+
+impl SolutionsWriter {
+    fn chunks<D: Dictionary + Sync + ?Sized>(&self, sol: &IdSolutions, dict: &D, rows: std::ops::Range<usize>, first: bool) -> Result<Vec<String>, crate::storage::StorageError> {
+        use rayon::prelude::*;
+        let w = sol.width();
+        let mut strings: Vec<String> = if w == 0 {
+            // An empty projection still has one empty object per match.
+            vec![",{}".repeat(rows.len())]
+        } else {
+            sol.ids[rows.start * w..rows.end * w].par_chunks(w * 4096)
+                .map(|c| rows_json(sol, self, dict, c, w))
+                .collect::<Result<_, _>>()?
+        };
+        if first && let Some(first) = strings.first_mut() && first.starts_with(',') {
+            first.remove(0);
+        }
+        Ok(strings)
     }
 }
 
@@ -877,6 +945,37 @@ mod tests {
             ]),
             decoded: AtomicUsize::new(0),
             cancel: None,
+        }
+    }
+
+    // One full preflight batch, then a failed block. Only the subject
+    // column can be decoded completely in the first batch.
+    impl crate::Snapshot for MapDict {
+        fn count(&self, _: crate::Perm, _: &[TermId]) -> std::io::Result<u64> { Ok(1_000_000) }
+        fn seek(&self, _: crate::Perm, _: &[TermId], _: TermId) -> std::io::Result<Option<TermId>> { unreachable!() }
+        fn scan<'a>(&'a self, _: crate::Perm, _: &[TermId]) -> Box<dyn Iterator<Item = std::io::Result<crate::model::TripleBatch>> + 'a> {
+            let b = crate::model::TripleBatch { cols: [
+                vec![TermId(1); 4096], vec![TermId(2); 4096], (3..4099).map(TermId).collect(),
+            ] };
+            Box::new([Ok(b), Err(std::io::Error::other("bad block"))].into_iter())
+        }
+    }
+
+    #[test]
+    fn direct_scan_stops_on_dict_or_scan_failure_without_a_trailer() {
+        let snap = sample_dictionary();
+        let opts = crate::Options { raw_ids: true, ..Default::default() };
+        for (col, error) in [("o", "missing"), ("s", "bad block")] {
+            let q = format!("SELECT ?{col} {{ ?s ?p ?o }}");
+            let JsonQuery::Scan(scan) = query_for_json(&snap, &q, &opts).unwrap() else { panic!("{q}") };
+            let mut windows = scan.windows(&snap);
+            if col == "s" {
+                let first = windows.next().unwrap().unwrap().concat();
+                assert!(first.starts_with(r#"{"head""#));
+                assert!(!first.ends_with("]}}"));
+            }
+            assert_eq!(windows.next().unwrap().unwrap_err().to_string(), error);
+            assert!(windows.next().is_none());
         }
     }
 

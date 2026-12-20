@@ -3,7 +3,7 @@
 use crate::load;
 use std::io::Read;
 use std::time::Instant;
-use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
+use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream, JsonQuery, JsonScan, query_for_json}};
 use triplelight::opt::stats::Stats;
 use triplelight::store::StoreUpdate;
 
@@ -107,8 +107,13 @@ type Resp = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 /// while it is read, so the first bytes leave before the rest of the rows are decoded and the body is never held whole.
 enum Reply { Whole(Resp), Stream(Box<JsonReply>) }
 
+enum JsonSource {
+    Rows(IdsJsonStream<triplelight::exec::IdSolutions>),
+    Scan(JsonScan),
+}
+
 struct JsonReply {
-    stream: Option<IdsJsonStream<triplelight::exec::IdSolutions>>,
+    stream: Option<JsonSource>,
     first: std::collections::VecDeque<String>,
 }
 
@@ -122,7 +127,7 @@ impl JsonReply {
             if let Some(chunks) = stream.next_chunks(snap)? { first.extend(chunks); }
         }
         let stream = if stream.has_pending_rows() {
-            Some(stream)
+            Some(JsonSource::Rows(stream))
         } else {
             // Most answers already fit one window. Finish without a thread.
             if let Some(trailer) = stream.next_chunks(snap)? { first.extend(trailer); }
@@ -133,7 +138,7 @@ impl JsonReply {
 
     fn respond(self, req: tiny_http::Request, snap: &impl triplelight::storage::Snapshot) {
         let mut body = JsonBody { chunks: self.first, pos: 0, windows: None };
-        let Some(mut stream) = self.stream else { return body.respond(req); };
+        let Some(source) = self.stream else { return body.respond(req); };
 
         // The writer drains one window while the producer formats the next.
         // No queued windows: a stalled socket keeps at most two windows alive.
@@ -142,17 +147,37 @@ impl JsonReply {
         std::thread::scope(|scope| {
             let (sender, receiver) = std::sync::mpsc::sync_channel(0);
             let producer = std::thread::Builder::new().spawn_scoped(scope, move || {
-                while let Some(window) = stream.next_chunks(snap).transpose() {
+                let windows: Box<dyn Iterator<Item = std::io::Result<Vec<String>>> + '_> = match source {
+                    JsonSource::Rows(mut stream) => Box::new(std::iter::from_fn(move || stream.next_chunks(snap).transpose())),
+                    JsonSource::Scan(scan) => Box::new(scan.windows(snap)),
+                };
+                for window in windows {
                     let failed = window.is_err();
                     if sender.send(window).is_err() || failed { break; }
                 }
             });
-            if let Err(e) = producer {
-                let _ = req.respond(tiny_http::Response::from_string(format!("could not start result writer: {e}")).with_status_code(503));
-                return;
+            let producer = match producer {
+                Ok(p) => p,
+                Err(e) => {
+                    let _ = req.respond(tiny_http::Response::from_string(format!("could not start result writer: {e}")).with_status_code(503));
+                    return;
+                }
+            };
+            // A scan opens on the producer thread and includes its header
+            // with the first decoded rows. Do not commit a 200 before then.
+            if body.chunks.is_empty() {
+                match receiver.recv().unwrap_or_else(|_| Err(std::io::Error::other("result writer stopped"))) {
+                    Ok(chunks) => body.chunks = chunks.into(),
+                    Err(e) => {
+                        let _ = req.respond(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500));
+                        let _ = producer.join();
+                        return;
+                    }
+                }
             }
             body.windows = Some(receiver);
             body.respond(req);
+            let _ = producer.join();
         });
     }
 }
@@ -255,13 +280,20 @@ fn answer<S: triplelight::storage::Snapshot>(snap: &S, q: &str, opts: &Options<'
     let exec_done = std::cell::Cell::new(None::<Instant>);
     let shape = std::cell::Cell::new((0usize, 0usize));
     let derived = triplelight::storage::derived_trace::enabled().then(|| { triplelight::storage::derived_trace::take(); Instant::now() });
-    let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| query_with(snap, q, opts))) {
-        Ok(Ok(r)) => {
+    // Traces time the whole output, which a stream spreads over the socket writes.
+    let streaming = before.is_none() && phases.is_none() && derived.is_none();
+    let evaluate = || if streaming && fmt == Format::Json {
+        query_for_json(snap, q, opts)
+    } else {
+        query_with(snap, q, opts).map(JsonQuery::Buffered)
+    };
+    let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(evaluate)) {
+        Ok(Ok(JsonQuery::Scan(scan))) => Reply::Stream(Box::new(JsonReply {
+            stream: Some(JsonSource::Scan(scan)), first: Default::default(),
+        })),
+        Ok(Ok(JsonQuery::Buffered(r))) => {
             exec_done.set(Some(Instant::now()));
             if let QueryResult::Ids(sol) = &r { shape.set((sol.rows, sol.vars.len())) }
-            // SPARQL JSON over id rows streams, unless a trace is on: the traces time the whole output, which a stream
-            // spreads over the socket writes.
-            let streaming = before.is_none() && phases.is_none() && derived.is_none();
             let (ct, b) = match r {
                 QueryResult::Ids(sol) if streaming => {
                     return match JsonReply::prepare(sol, snap) {
@@ -667,4 +699,54 @@ mod accept_tests {
         assert!(format_from_accept("application/sparql-results+json;q=0.2, text/csv;q=0.8") == Format::Csv);
         assert!(format_from_accept("TEXT/CSV; charset=utf-8") == Format::Csv);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn disconnect_joins_the_scan_producer_and_releases_the_old_snapshot() {
+    use std::io::Write;
+    use std::sync::Arc;
+    use std::time::Duration;
+    use triplelight::store::Store;
+
+    let dir = std::env::temp_dir().join(format!("tl-reader-drop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("data.nt");
+    let mut writer = std::io::BufWriter::new(std::fs::File::create(&file).unwrap());
+    let literal = "x".repeat(1024);
+    for i in 0..10_000 { writeln!(writer, "<urn:s{i}> <urn:p> \"{literal}\" .").unwrap() }
+    writer.flush().unwrap();
+    drop(writer);
+    let store = Store::open(dir.join("db"), Some(&file), 1).unwrap();
+    let snap = store.snapshot();
+    let old = Arc::downgrade(&snap);
+    let opts = Options { raw_ids: true, ..Options::default() };
+    let reply = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| {
+        answer(&*snap, "SELECT ?o { ?s <urn:p> ?o }", &opts, Format::Json)
+    });
+    let Reply::Stream(reply) = reply else { panic!("expected stream") };
+    assert!(matches!(&reply.stream, Some(JsonSource::Scan(_))));
+    store.update("INSERT DATA { <urn:added> <urn:p> <urn:o> }").unwrap();
+
+    let timeout = Duration::from_secs(15);
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let mut client = std::net::TcpStream::connect(server.server_addr().to_ip().unwrap()).unwrap();
+    client.set_read_timeout(Some(timeout)).unwrap();
+    client.write_all(b"GET /sparql HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").unwrap();
+    let request = server.recv_timeout(timeout).unwrap().unwrap();
+    let (finished, wait) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        reply.respond(request, &*snap);
+        drop(snap);
+        finished.send(()).unwrap();
+    });
+    client.read_exact(&mut [0; 512]).unwrap();
+    drop(client);
+    wait.recv_timeout(timeout).expect("a dropped reader must release its worker");
+    worker.join().unwrap();
+    assert!(old.upgrade().is_none(), "producer retained the old view");
+    drop(store);
+    drop(Store::open(dir.join("db"), None, 1).unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
 }
