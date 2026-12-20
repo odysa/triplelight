@@ -23,9 +23,13 @@ fn mixed_and_uniform_frames_match_every_access_order() {
     write_index(&mut bytes, rows.iter().copied()).unwrap();
     std::fs::write(&path, bytes).unwrap();
     let index = DiskIndex::<3>::open(&path).unwrap();
-    for allow in [true, false] {
+    for (allow, mode) in [
+        (true, FrameAccess::Predicate),
+        (true, FrameAccess::Continuation),
+        (false, FrameAccess::Predicate),
+    ] {
         let mut charge = 0;
-        let mut probe = index.frame_probe(&mut |extra| {
+        let mut probe = frame_probe(&index, mode, &mut |extra| {
             charge = extra;
             allow
         });
@@ -95,7 +99,7 @@ fn rotated_columns_are_compared_in_logical_id_order() {
         row[2].0 |= (i as u64 % 5) << 60;
     }
     let raw = block_codec::encode(&rows, true).unwrap();
-    assert_ne!(raw[26] & 128, 0);
+    assert_ne!(raw[26] & block_codec::ROTATED, 0);
     let mut bytes = [0; CAP + 8];
     bytes[..raw.len()].copy_from_slice(&raw);
     let prior = [TermId(9), TermId(0), TermId(77)];

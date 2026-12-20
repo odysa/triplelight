@@ -1,6 +1,7 @@
 //! Fallible immutable on-disk ordered index with block checksums.
 //! Checksums detect accidental corruption; the manifest is not authenticated.
 mod frame;
+pub(crate) use frame::frame_probe;
 mod tail;
 mod shared;
 mod transpose;

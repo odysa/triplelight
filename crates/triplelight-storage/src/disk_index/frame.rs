@@ -3,7 +3,7 @@
 use super::{BLOCK_ROWS, Cursor, DiskIndex, READ_INDEX, invalid, read_exact_at_traced, timed_read};
 use crate::{Probe, block_codec, model::TermId};
 use std::{cell::Cell, io};
-use triplelight_core::storage::FrameWork;
+use triplelight_core::storage::{FrameAccess, FrameWork};
 
 const ROWS: usize = BLOCK_ROWS as usize;
 const HEADER: usize = block_codec::header_len(3);
@@ -24,7 +24,7 @@ struct Column {
 impl Column {
     fn new(bytes: &[u8], n: usize, start: usize) -> Option<Self> {
         let flags = bytes[24 + n];
-        let width = usize::from(flags & 127);
+        let width = usize::from(flags & !block_codec::ROTATED);
         if width > 32 {
             return None;
         }
@@ -35,7 +35,11 @@ impl Column {
             base,
             width,
             mask: (1u64 << width) - 1,
-            rotate: if flags & 128 == 0 { 0 } else { 4 },
+            rotate: if flags & block_codec::ROTATED == 0 {
+                0
+            } else {
+                block_codec::TAG_BITS
+            },
         })
     }
 
@@ -130,38 +134,71 @@ struct Packed<'a> {
     ordinary: Cursor<'a, 3>,
     bytes: [u8; CAP + 8],
     lane: Option<Lane>,
+    access: FrameAccess,
+    block: usize,
     at: usize,
     work: FrameWork,
     points: Cell<u64>,
 }
 
-impl DiskIndex<3> {
-    pub(crate) fn frame_probe(
-        &self,
-        reserve: &mut dyn FnMut(usize) -> bool,
-    ) -> Box<dyn Probe + '_> {
-        if !self.compressed
-            || self.legacy_sha256.is_some()
-            || self.osp.is_some()
-            || !reserve(size_of::<Packed>() - size_of::<Cursor<3>>())
-        {
-            return Box::new(self.cursor());
-        }
-        Box::new(Packed {
-            ordinary: self.cursor(),
-            bytes: [0; CAP + 8],
-            lane: None,
-            at: 0,
-            work: FrameWork::default(),
-            points: Cell::new(0),
-        })
+/// The caller chooses a physical cursor, keeping the index independent
+/// of higher-level traversal policy and query budget.
+pub(crate) fn frame_probe<'g>(
+    index: &'g DiskIndex<3>,
+    access: FrameAccess,
+    reserve: &mut dyn FnMut(usize) -> bool,
+) -> Box<dyn Probe + 'g> {
+    if !index.compressed
+        || index.legacy_sha256.is_some()
+        || index.osp.is_some()
+        || !reserve(size_of::<Packed>() - size_of::<Cursor<3>>())
+    {
+        return Box::new(index.cursor());
     }
+    Box::new(Packed {
+        ordinary: index.cursor(),
+        bytes: [0; CAP + 8],
+        lane: None,
+        access,
+        block: 0,
+        at: 0,
+        work: FrameWork::default(),
+        points: Cell::new(0),
+    })
 }
 
 impl Packed<'_> {
-    fn load(&mut self, key: Row) -> io::Result<Option<Lane>> {
+    /// A live cursor at the final row of a frame can identify its
+    /// successor block without another directory search. A displaced
+    /// root, short list or new prefix stays on the ordinary cached path.
+    fn candidate(&self, key: Row) -> Option<usize> {
+        let fences = &self.ordinary.index.last_keys;
+        if self.access == FrameAccess::Predicate {
+            return Some(fences.partition_point(|row| row < &key));
+        }
+        if key[2].0 < 2 {
+            return None;
+        }
+        let i = match self.lane {
+            Some(_) if self.at + 1 == ROWS => self.block,
+            Some(_) => return None,
+            None => {
+                let (id, rows) = self.ordinary.hint.rows.as_ref()?;
+                if self.ordinary.hint.offset + 1 != rows.len() {
+                    return None;
+                }
+                *id
+            }
+        };
+        let previous = fences[i];
+        (previous[..2] == key[..2]
+            && previous[2].0 == key[2].0 - 1
+            && fences.get(i + 1)?[..2] == key[..2])
+            .then_some(i + 1)
+    }
+
+    fn load(&mut self, key: Row, i: usize) -> io::Result<Option<Lane>> {
         let index = self.ordinary.index;
-        let i = index.last_keys.partition_point(|row| row < &key);
         let Some(&last) = index.last_keys.get(i) else {
             return Ok(None);
         };
@@ -177,6 +214,7 @@ impl Packed<'_> {
         if !(HEADER..=CAP).contains(&n) {
             return Ok(None);
         }
+        self.block = i;
         self.work.reads += 1;
         timed_read(READ_INDEX, || {
             read_exact_at_traced(
@@ -204,14 +242,25 @@ impl Probe for Packed<'_> {
         };
         let key = [*p, *x, target];
         if !self.lane.is_some_and(|lane| lane.covers(key)) {
+            let candidate = self.candidate(key);
             // Invalidate the old view before the first possible overwrite.
             self.lane = None;
-            self.lane = self.load(key)?;
+            if let Some(i) = candidate {
+                self.lane = self.load(key, i)?;
+            }
         }
         let Some(lane) = self.lane else {
             return self.ordinary.seek_value(prefix, target);
         };
-        self.at = lane.locate(&self.bytes, key);
+        self.at = if self.access == FrameAccess::Continuation
+            && lane.previous[2].0.checked_add(1) == Some(key[2].0)
+        {
+            // The previous fence has this posting and no term can
+            // intervene before its immediate integer successor.
+            0
+        } else {
+            lane.locate(&self.bytes, key)
+        };
         self.work.seeks += 1;
         let row = lane.row(&self.bytes, self.at);
         Ok((row[..2] == *prefix).then_some(row[2]))

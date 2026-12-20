@@ -80,6 +80,16 @@ pub fn scan_from_by_scan<'a>(snap: &'a (impl Snapshot + ?Sized), perm: Perm, pre
     }))
 }
 
+/// Which blocks a probe may read directly from column-packed data.
+/// Neither policy may change the order or the values it returns.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum FrameAccess {
+    /// Permit mixed postings within a single-predicate frame.
+    Predicate,
+    /// Only cross an observed fence within the current posting.
+    Continuation,
+}
+
 /// Physical work on a single retained compressed frame. Reads include
 /// attempted loads that fell back to the ordinary checked decoder.
 #[derive(Clone, Copy, Default)]
@@ -96,7 +106,7 @@ pub struct FrameWork {
 /// sorted candidates) pays about a merge step per probe instead of a full index search.
 pub trait Probe {
     fn frame_work(&self) -> FrameWork { FrameWork::default() }
-    /// A strictly later value from an already checked resident frame.
+    /// The immediate strict successor of an exact row in a checked frame.
     /// Return None if the frame cannot prove the answer. Some(None)
     /// certifies the end of the prefix. This operation must never read
     /// another block, and may be called after an unrelated probe.
@@ -222,7 +232,7 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// A probe specialized for ascending adjacency visits. Ask the caller
     /// to reserve additional retained bytes before creating a larger cursor.
     /// A refusal leaves ordinary snapshot semantics available.
-    fn frame_probe(&self, perm: Perm, _reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn Probe + '_> {
+    fn frame_probe(&self, perm: Perm, _access: FrameAccess, _reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn Probe + '_> {
         self.probe(perm)
     }
 

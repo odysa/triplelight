@@ -13,8 +13,8 @@ pub(super) const fn header_len(n: usize) -> usize { n * 9 }
 /// which moves the 4-bit term tag (`id >> 60`) to the bottom. A block whose column mixes term kinds (an SPO object
 /// column holding IRIs, literals and inline numbers) then spans the kinds' rank ranges instead of about 2^62. Widths
 /// are at most 64, so the top bit of the width byte is free; older formats reject it.
-const ROTATED: u8 = 0x80;
-const TAG_BITS: u32 = 4;
+pub(super) const ROTATED: u8 = 0x80;
+pub(super) const TAG_BITS: u32 = 4;
 
 fn bit_width(span: u64) -> u8 { (64 - span.leading_zeros()) as u8 }
 

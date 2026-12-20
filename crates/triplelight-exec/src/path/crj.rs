@@ -248,7 +248,7 @@ impl<'g> Crj<'g> {
     }
 
     fn decide(&mut self, pair: Pair, hub: Option<Hub<'_>>) -> Option<bool> {
-        self.meter.frames.demand(pair);
+        self.meter.demand(pair);
         let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: false }, &mut self.space)?;
         if fresh {
             let started = self.meter.begin();
@@ -296,8 +296,7 @@ impl<'g> Crj<'g> {
 
     pub(crate) fn finish(mut self, rows: usize) {
         self.space.check();
-        if frames::packed() { self.searches.report_lanes(&mut self.meter) }
-        let (sources, targets) = self.searches.counts();
+        let (sources, targets) = self.searches.finish(&mut self.meter);
         let counts = self.meter.strip_counts().unwrap_or_else(|| Counts { sources, targets, pairs: self.verdicts.len() });
         let reason = self.failure.unwrap_or("eligible");
         self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());

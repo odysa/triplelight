@@ -1,7 +1,10 @@
 //! Physical access experiments. None may look ahead in a logical
 //! adjacency stream. A proof must be identical to one from ordinary seeks.
 use super::protocol::{Pair, Proof};
-use crate::{model::TermId, storage::Probe};
+use crate::{
+    model::TermId,
+    storage::{FrameAccess, FrameWork, Probe},
+};
 use sha2::{Digest, Sha256};
 use std::sync::OnceLock;
 
@@ -15,6 +18,7 @@ enum Policy {
     Range,
     Meeting,
     Packed,
+    Carry,
 }
 
 fn selected() -> (Policy, bool) {
@@ -27,14 +31,19 @@ fn selected() -> (Policy, bool) {
             Ok("range") => Policy::Range,
             Ok("meeting") => Policy::Meeting,
             Ok("packed") => Policy::Packed,
+            Ok("carry") => Policy::Carry,
             _ => Policy::Off,
         };
         (policy, std::env::var_os("TL_CRJ_FRAME_ORDER").is_some())
     })
 }
 
-pub(super) fn packed() -> bool {
-    selected().0 == Policy::Packed
+pub(super) fn compressed() -> Option<FrameAccess> {
+    match selected().0 {
+        Policy::Packed => Some(FrameAccess::Predicate),
+        Policy::Carry => Some(FrameAccess::Continuation),
+        _ => None,
+    }
 }
 
 #[derive(Default)]
@@ -48,7 +57,7 @@ pub(super) struct Trial {
     bounds: u64,
     members: u64,
     order: Option<Sha256>,
-    lane: crate::storage::FrameWork,
+    lane: FrameWork,
 }
 
 impl Trial {
@@ -70,7 +79,7 @@ impl Trial {
         if last.0 == 0
             || !matches!(
                 self.policy,
-                Policy::Advance | Policy::Meeting | Policy::Packed
+                Policy::Advance | Policy::Meeting | Policy::Packed | Policy::Carry
             )
         {
             return None;
@@ -87,7 +96,7 @@ impl Trial {
     pub(super) fn delta(&mut self, arrived: [Option<TermId>; 2]) -> Option<[Option<TermId>; 2]> {
         if !matches!(
             self.policy,
-            Policy::Direct | Policy::Meeting | Policy::Packed
+            Policy::Direct | Policy::Meeting | Policy::Packed | Policy::Carry
         ) {
             return None;
         }
@@ -100,22 +109,23 @@ impl Trial {
     pub(super) fn member(
         &mut self,
         probe: &dyn Probe,
-        prefix: &[TermId; 2],
-        last: TermId,
+        predicate: TermId,
         key: TermId,
+        root_prefix: impl FnOnce() -> Option<(TermId, TermId)>,
     ) -> Option<bool> {
         if !matches!(
             self.policy,
-            Policy::Range | Policy::Meeting | Policy::Packed
+            Policy::Range | Policy::Meeting | Policy::Packed | Policy::Carry
         ) {
             return None;
         }
+        let (root, last) = root_prefix()?;
         self.questions += 1;
         if key >= last {
             self.bounds += 1;
             return Some(key == last && last.0 != 0);
         }
-        let result = probe.in_frame(prefix, key)?;
+        let result = probe.in_frame(&[predicate, root], key)?;
         self.members += 1;
         Some(result)
     }
@@ -153,7 +163,7 @@ impl Trial {
         }
     }
 
-    pub(super) fn lane_work(&mut self, work: crate::storage::FrameWork) {
+    pub(super) fn lane_work(&mut self, work: FrameWork) {
         self.lane.reads += work.reads;
         self.lane.seeks += work.seeks;
         self.lane.advances += work.advances;
@@ -167,7 +177,7 @@ impl Trial {
         }
         write!(out, ",\"frame_resumes\":{},\"frame_advances\":{},\"frame_ends\":{},\"direct_rounds\":{},\"root_questions\":{},\"root_bounds\":{},\"root_members\":{}",
                self.resumes, self.advances, self.ends, self.direct, self.questions, self.bounds, self.members).unwrap();
-        if self.policy == Policy::Packed {
+        if matches!(self.policy, Policy::Packed | Policy::Carry) {
             let lane = self.lane;
             write!(
                 out,

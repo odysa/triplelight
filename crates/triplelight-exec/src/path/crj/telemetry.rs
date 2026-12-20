@@ -102,7 +102,7 @@ struct Cap {
 
 #[derive(Default)]
 pub(super) struct Meter {
-    pub(super) frames: super::frames::Trial,
+    frames: super::frames::Trial,
     timed: bool,
     return_reuses: [u64; 2],
     pruned_edges: u64,
@@ -217,6 +217,27 @@ impl Meter {
         let result = read();
         if let Some(t) = started { self.probe_ns += t.elapsed().as_nanos() }
         result
+    }
+
+    /// Record the original access stream, including repeated demands
+    /// that resolve without issuing any physical work.
+    pub(super) fn demand(&mut self, pair: Pair) { self.frames.demand(pair) }
+
+    pub(super) fn direct(&mut self, arrivals: [Option<TermId>; 2]) -> Option<[Option<TermId>; 2]> {
+        self.frames.delta(arrivals)
+    }
+
+    pub(super) fn posting_member(
+        &mut self, probe: &dyn crate::storage::Probe, predicate: TermId, key: TermId,
+        root_prefix: impl FnOnce() -> Option<(TermId, TermId)>,
+    ) -> Option<bool> {
+        self.frames.member(probe, predicate, key, root_prefix)
+    }
+
+    pub(super) fn close_probe(&mut self, probe: &dyn crate::storage::Probe) {
+        if self.timed && super::frames::compressed().is_some() {
+            self.frames.lane_work(probe.frame_work());
+        }
     }
 
     pub(super) fn neighbor(&mut self, probe: &mut dyn crate::storage::Probe, prefix: &[TermId; 2], last: TermId, from: TermId) -> Option<TermId> {

@@ -166,7 +166,7 @@ impl Searches<'_> {
                     meter.reuse(value.is_some(), space);
                 }
             }
-            if let Some(proof) = self.known(pair, (f, r), meter.frames.delta(arrival), &mut None, space) {
+            if let Some(proof) = self.known(pair, (f, r), meter.direct(arrival), &mut None, space) {
                 return Some(proof);
             }
             if meeting

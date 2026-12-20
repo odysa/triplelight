@@ -293,9 +293,9 @@ impl Snapshot for Overlay {
         if self.delta.adds[slot(perm)].is_empty() && self.delta.dels[slot(perm)].is_empty() { return self.base.probe(perm) }
         overlay_probe::merged(self, perm, &self.delta, self.base.probe(perm))
     }
-    fn frame_probe(&self, perm: Perm, reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn triplelight_core::storage::Probe + '_> {
+    fn frame_probe(&self, perm: Perm, access: triplelight_core::storage::FrameAccess, reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn triplelight_core::storage::Probe + '_> {
         if self.delta.adds[slot(perm)].is_empty() && self.delta.dels[slot(perm)].is_empty() {
-            return self.base.frame_probe(perm, reserve);
+            return self.base.frame_probe(perm, access, reserve);
         }
         self.probe(perm)
     }

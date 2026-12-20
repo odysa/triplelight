@@ -135,6 +135,11 @@ impl<'g> Side<'g> {
 
     fn count(&self) -> usize { self.roots.len() }
 
+    fn finish(&self, meter: &mut Meter) -> usize {
+        meter.close_probe(&*self.probe);
+        self.count()
+    }
+
     fn recycle(&mut self, space: &mut Space<'_>) {
         self.roots.recycle(space);
         self.seen.recycle(space);
@@ -147,11 +152,10 @@ impl<'g> Side<'g> {
     }
 
     fn reached(&self, id: u32, p: TermId, key: TermId, meter: &mut Meter) -> bool {
-        let c = self.roots.get(id);
-        if c.node == c.root && let Some(found) = meter.frames.member(&*self.probe, &[p, c.root], c.last, key) {
-            return found;
-        }
-        self.has(id, key)
+        meter.posting_member(&*self.probe, p, key, || {
+            let c = self.roots.get(id);
+            (c.node == c.root).then_some((c.root, c.last))
+        }).unwrap_or_else(|| self.has(id, key))
     }
 
     /// One logical event is a returned edge or an end-of-list, including
@@ -314,8 +318,8 @@ impl<'g> Searches<'g> {
     pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool, space: &mut Space<'_>) -> Self {
         let (f, r) = if inverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
         let mut side = |order| {
-            let probe = if super::frames::packed() {
-                g.frame_probe(order, &mut |bytes| space.input(bytes as u64).is_some())
+            let probe = if let Some(access) = super::frames::compressed() {
+                g.frame_probe(order, access, &mut |bytes| space.input(bytes as u64).is_some())
             } else {
                 g.probe(order)
             };
@@ -328,9 +332,8 @@ impl<'g> Searches<'g> {
         }
     }
 
-    pub(super) fn report_lanes(&self, meter: &mut Meter) {
-        meter.frames.lane_work(self.forward.probe.frame_work());
-        meter.frames.lane_work(self.reverse.probe.frame_work());
+    pub(super) fn finish(&self, meter: &mut Meter) -> (usize, usize) {
+        (self.forward.finish(meter), self.reverse.finish(meter))
     }
 
     pub(super) fn counts(&self) -> (usize, usize) { (self.forward.count(), self.reverse.count()) }
@@ -428,7 +431,7 @@ impl<'g> Searches<'g> {
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
             if let Some(h) = &mut hub { h.advance(x,y) }
-            if let Some(proof) = self.known(pair, (f, r), meter.frames.delta([x, y]), &mut hub, space) { return Some(proof) }
+            if let Some(proof) = self.known(pair, (f, r), meter.direct([x, y]), &mut hub, space) { return Some(proof) }
             if mode == Mode::Meeting && (x.is_some_and(|v| self.reverse.reached(r, p, v, meter))
                 || y.is_some_and(|v| self.forward.reached(f, p, v, meter)))
             {
