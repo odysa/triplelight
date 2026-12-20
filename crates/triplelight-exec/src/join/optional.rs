@@ -1,5 +1,7 @@
 //! Left joins over the active graph. A single predicate can reuse a
 //! probe across the whole left bag, even when bindings vary by row.
+mod replay;
+mod star;
 use super::merge_compatible;
 use crate::model::{Perm, TermId};
 use crate::sparql::{Expression, GraphPattern};
@@ -61,6 +63,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         {
             let slots = self.slots(pattern);
             if let [Slot::Var(s), Slot::Const(predicate), Slot::Var(o)] = slots && s != o {
+                // A fully bound triple has at most one match. Only plan
+                // tracing observes whether the identical row was a hit.
+                if !plan_trace::enabled() && l.iter().enumerate().all(|(i, row)| {
+                    if i.is_multiple_of(4096) { self.check() }
+                    row[s] != UNBOUND && row[o] != UNBOUND
+                }) { return l }
                 let op = plan_trace::operator(right, l.len());
                 let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, l.len()));
                 let (out, matched) = match predicate {
@@ -88,6 +96,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 return phase::bgp(|| self.optional_column(l, v, fixed));
             }
         }
+        let mut projection = None;
+        let mut l = if expression.is_none()
+            && let GraphPattern::Bgp { patterns } = right
+            && patterns.len() > 1 && triple_term_free(patterns)
+        {
+            match phase::bgp(|| self.optional_conjunction(l, patterns)) {
+                Ok(out) => return out,
+                Err((rows, columns)) => {
+                    projection = Some(columns);
+                    rows
+                }
+            }
+        } else { l };
         let (mut budget, mut out) = ExpansionBudget::allocate(&l, self.row_bytes(), self.budget);
         let accept = |r: &Row| expression.as_ref().is_none_or(|e| self.ebv(e, r));
         if !scope_safe(right) {
@@ -115,8 +136,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }
             });
         } else {
-            for row in l {
+            let mut replay = projection.and_then(|cols| {
+                replay::Runs::detect(&l, cols, self.budget, || self.check())
+            });
+            for i in 0..l.len() {
                 self.check();
+                let row = std::mem::take(&mut l[i]);
+                let row = if let Some(runs) = &mut replay {
+                    let Some(row) = runs.advance(i, row, &l, &mut out, &mut budget, || self.check()) else {
+                        continue
+                    };
+                    row
+                } else { row };
                 self.fits(self.row_bytes());
                 let mut merged = self.eval(right, vec![row.clone()]);
                 let _headers = self.reserve(merged.capacity() as u64 * HEADER);

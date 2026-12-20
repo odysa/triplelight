@@ -24,12 +24,35 @@ class PredicateGridTests(unittest.TestCase):
         self.assertEqual(len(set(pairs)), 8)
         self.assertEqual(len({p for _, p in pairs}), 3)
 
+    def test_sparse_grid_preserves_object_equality_and_interleaves_terms(self):
+        # This grid repeats some objects across different predicates.
+        rows, count = 8192, 64
+        dense, sparse = io.BytesIO(), io.BytesIO()
+        build_ordered.generate(dense, "predicates", rows, count)
+        build_ordered.generate(sparse, "sparse-predicates", rows, count)
+        labels = {}
+        terms = set()
+        predicates = set()
+        for before, after in zip(dense.getvalue().splitlines(), sparse.getvalue().splitlines(), strict=True):
+            s, p, o, dot = after.split()
+            original = b"<urn:o" + o.split(b"-o")[1]
+            self.assertEqual(before.split(), [s, p, original, dot])
+            self.assertEqual(labels.setdefault(original, o), o)
+            terms.update((s, p, o))
+            predicates.add(p)
+        self.assertLess(len(labels), rows)
+        self.assertEqual(len(predicates), count)
+        ordered = sorted(terms)
+        positions = sorted(ordered.index(p) for p in predicates)
+        self.assertTrue(all(b > a + 1 for a, b in zip(positions, positions[1:])))
+
     def test_bad_predicate_count_never_creates_an_output(self):
         with tempfile.TemporaryDirectory() as root:
             out = Path(root) / "grid.nt"
-            for count in ([], ["--predicates", "0"], ["--predicates", "9"]):
-                argv = ["build_ordered.py", str(out), "--pattern", "predicates", "--rows", "8", *count]
-                with patch.object(sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()):
-                    with self.assertRaises(SystemExit):
-                        build_ordered.main()
-                self.assertFalse(out.exists())
+            for pattern in ("predicates", "sparse-predicates"):
+                for count in ([], ["--predicates", "0"], ["--predicates", "9"]):
+                    argv = ["build_ordered.py", str(out), "--pattern", pattern, "--rows", "8", *count]
+                    with patch.object(sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()):
+                        with self.assertRaises(SystemExit):
+                            build_ordered.main()
+                    self.assertFalse(out.exists())

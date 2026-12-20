@@ -7,6 +7,8 @@ Both revisions' verify commands use the native cache budget (one quarter of
 detected physical RAM, 256 MiB if unknown). --low-memory limits builds only.
 Optional space sampling includes temporary and output files. It may miss short
 peaks and adds filesystem metadata traffic during the build.
+--pipes compares four-worker regular files, serial pipes and an upgrade
+from one to four workers on pipes. All stores must equal the file build.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -64,12 +66,12 @@ def shard_trace(output):
     return sorted(rows, key=lambda x: x["shard"])
 
 
-def measure(label, command):
+def measure(label, command, stdin=None):
     # wait4 measures this child, including its threads. RUSAGE_CHILDREN would
     # report the highest RSS seen across previous builds as well.
     with tempfile.TemporaryFile() as log:
         start = time.perf_counter_ns()
-        with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as child:
+        with subprocess.Popen(command, stdin=stdin, stdout=log, stderr=subprocess.STDOUT) as child:
             try:
                 _, status, usage = os.wait4(child.pid, 0)
             except BaseException:
@@ -122,9 +124,9 @@ def allocated_bytes(store):
     return total
 
 
-def measure_build(label, command, store, sample_space_ms):
+def measure_build(label, command, store, sample_space_ms, stdin=None):
     if sample_space_ms is None:
-        return measure(label, command)
+        return measure(label, command, stdin)
     finished = threading.Event()
 
     def sample():
@@ -142,14 +144,27 @@ def measure_build(label, command, store, sample_space_ms):
     with ThreadPoolExecutor(max_workers=1) as pool:
         space = pool.submit(sample)
         try:
-            result = measure(label, command)
+            result = measure(label, command, stdin)
         finally:
             finished.set()
         result.update(space.result())
         return result
 
 
-def compare(bins, source, work, orders, budget, reference, result, save, sample_space_ms=None, workers=None):
+def pipe_build(label, binary, source, store, flags, sample_space_ms):
+    # Start the byte pump outside the timer. The wall clock covers any
+    # subsequent waits for input. CPU and RSS describe the builder alone.
+    with subprocess.Popen(["cat", str(source.resolve())], stdout=subprocess.PIPE) as pump:
+        with pump.stdout:
+            sample = measure_build(label, [binary, "build-disk", "/dev/stdin", store, *flags],
+                                   store, sample_space_ms, pump.stdout)
+        if pump.wait():
+            raise RuntimeError("incomplete pipe input")
+        return sample
+
+
+def compare(bins, source, work, orders, budget, reference, result, save,
+            sample_space_ms=None, workers=None, pipe_workers=None):
     flags = ["--build-external", f"--orders={orders}"]
     if budget:
         flags.append(f"--build-memory-mb={budget}")
@@ -158,8 +173,14 @@ def compare(bins, source, work, orders, budget, reference, result, save, sample_
     result.update(build_flags=flags, build=[], verify=[], median_wall_s={})
     for index, label in enumerate("ABBA"):
         store = work / f"build-{index}"
-        sample = measure_build(label, [bins[label], "build-disk", source, store, *flags],
-                               store, sample_space_ms)
+        if pipe_workers:
+            count = pipe_workers[label]
+            sample = pipe_build(label, bins[label], source, store,
+                                [*flags, f"--parallel-load={count}"], sample_space_ms)
+            sample["pipe_workers"] = count
+        else:
+            sample = measure_build(label, [bins[label], "build-disk", source, store, *flags],
+                                   store, sample_space_ms)
         files = store_files(store, orders)
         if reference is None:
             reference = files
@@ -201,7 +222,10 @@ def main():
     parser.add_argument("--low-memory", type=int, metavar="MIB", nargs="?", const=128,
                         help="also repeat four-order builds with a smaller advisory budget (default 128 MiB)")
     parser.add_argument("--pressure", action="store_true", help="run the three build_pressure.py inputs instead")
+    parser.add_argument("--pipes", action="store_true", help="compare regular input with Unix pipes")
     args = parser.parse_args()
+    if args.pipes and (args.pressure or args.low_memory or not Path("/dev/stdin").exists()):
+        parser.error("--pipes uses /dev/stdin and its own worker and memory settings")
     if args.sample_space_ms is not None and not 0 < args.sample_space_ms <= threading.TIMEOUT_MAX * 1000:
         parser.error("--sample-space-ms requires a positive supported interval")
     if args.low_memory is not None and args.low_memory <= 0:
@@ -260,6 +284,18 @@ def main():
                 compare(bins, source, work, 4, budget, None, result, save, args.sample_space_ms, workers)
                 continue
             for name, orders, budget in cases:
+                if args.pipes:
+                    os.environ["TRIPLELIGHT_DEDUP_TRACE"] = "1"
+                    control = runs[name] = dict(trace=True, input="regular")
+                    compare(bins, source, work, orders, budget, None, control, save,
+                            args.sample_space_ms, workers=4)
+                    for count in (1, 4):
+                        label = f"{name}_pipe_{count}"
+                        print(suite, label, flush=True)
+                        piped = runs[label] = dict(trace=True, input="pipe")
+                        compare(bins, source, work, orders, budget, control["files"], piped, save,
+                                args.sample_space_ms, pipe_workers={"A": 1, "B": count})
+                    continue
                 print(suite, name, flush=True)
                 reference = runs["four"]["files"] if budget else None
                 runs[name] = {}

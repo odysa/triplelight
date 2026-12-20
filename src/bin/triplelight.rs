@@ -137,7 +137,7 @@ fn main() {
         Some("verify") => {
             let usage = "usage: triplelight verify <directory> [--cache-mb=N] [--scratch=<temporary-directory>]";
             if matches!(&args[2..], [help] if help == "--help" || help == "-h") {
-                println!("{usage}\n    --cache-mb  Override the decoded block cache target in MiB.\n    --scratch  Existing directory outside the snapshot. Uses 12 bytes per triple or 24 for wide IDs.");
+                println!("{usage}\n    --cache-mb  Override the decoded block cache target in MiB.\n    --scratch  Existing directory outside the snapshot. Allow up to 12 bytes per default graph triple or 24 for wide IDs.");
                 return;
             }
             let Some((directory, scratch)) = verify_arguments(&args[2..]) else {
@@ -161,6 +161,7 @@ fn main() {
                 println!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N] [--build-memory-mb=N] [--build-external] [--orders=4|6]\n\
                     --parallel-load=N  Defaults to available cores. Set 1 for serial ingestion.\n\
                     External N-Triples parsing uses up to 8 workers within the build budget.\n\
+                    N-Triples pipes use one reader. On Unix, pipe decompressed input via /dev/stdin.\n\
                     Index construction uses up to N workers, one per retained order (4 or 6).\n\
                     --build-memory-mb=N  Advisory strategy/run-buffer target, not a process RSS limit.\n\
                     Temporary files, caches, allocator overhead and concurrent work add memory.\n\

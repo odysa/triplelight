@@ -1,8 +1,10 @@
 //! Stream a trusted four-section SPO HDT benchmark into the external dictionary builder.
 //! No HDT implementation or search index is linked into the database itself.
+mod compare;
 mod dictionary;
 mod frame;
 mod objects;
+mod source;
 mod wdbench;
 
 use hdt::Hdt;
@@ -180,11 +182,17 @@ fn import(
 
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().collect();
+    if let [_, flag, hdt] = args.as_slice()
+        && flag == "--compare-wdbench"
+    {
+        return compare::wdbench(hdt.as_ref());
+    }
     let derived = args.last().is_some_and(|x| x == "--wdbench-13741626");
     let [_, input, output, workers, expected] = &args[..args.len() - usize::from(derived)] else {
-        return Err(bad(
-            "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES [--wdbench-13741626]",
-        ));
+        return Err(bad(concat!(
+            "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES [--wdbench-13741626]\n",
+            "       triplelight-import-hdt --compare-wdbench FILE.hdt < direct.nt"
+        )));
     };
     let parse = |x: &std::ffi::OsStr| x.to_string_lossy().parse::<usize>().map_err(bad);
     import(
@@ -203,7 +211,7 @@ mod tests {
     use hdt::four_sect_dict::FourSectDict;
     use std::fs;
 
-    fn tiny(objects: [usize; 5]) -> Vec<u8> {
+    pub(super) fn tiny(objects: [usize; 5]) -> Vec<u8> {
         let mut out = Vec::new();
         ControlInfo::global().write(&mut out).unwrap();
         let header = b"<urn:graph> <urn:test> <urn:fixture> .\n";

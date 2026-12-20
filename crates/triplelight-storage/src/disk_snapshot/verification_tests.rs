@@ -34,7 +34,15 @@ fn scratch_size_depends_only_on_default_triples_across_many_named_graphs() {
             }
         })
         .collect();
-    for (n, rows) in [vec![], vec![triple]].into_iter().enumerate() {
+    // The empty graph and one small predicate require no scratch rows.
+    // Two predicates in one block select the full compact fallback.
+    let other = Triple::new(iri("s"), iri("q"), iri("o"));
+    for (rows, scratch_bytes) in [
+        (vec![], 0),
+        (vec![triple.clone()], 0),
+        (vec![triple, other], 2 * 12),
+    ] {
+        let n = rows.len();
         let base = std::sync::Arc::new(MemorySnapshot::from_triples(rows));
         let source = Overlay::from_base(base)
             .with_dataset_changes(&changes)
@@ -47,7 +55,7 @@ fn scratch_size_depends_only_on_default_triples_across_many_named_graphs() {
             assert_eq!(disk.graph_names().len(), changes.len());
             let file = partitioned::private_file(&parent, &dir).unwrap();
             disk.verify_inner(Some(&file)).unwrap();
-            assert_eq!(file.metadata().unwrap().len(), n as u64 * 12);
+            assert_eq!(file.metadata().unwrap().len(), scratch_bytes);
         }
     }
     fs::remove_dir_all(parent).unwrap();
@@ -137,6 +145,25 @@ fn verify_rejects_a_non_spo_order_with_one_triple_swapped_for_another_valid_trip
     let foreign = [spo[0][0], spo[0][1], spo[1][2]]; // s0 p o1: valid IDs, not a stored triple
     osp[2] = [foreign[order[0]], foreign[order[1]], foreign[order[2]]];
     rewrite_order(&dir, Perm::Osp, osp);
+    assert!(verify_error(&dir).contains("permutation contents disagree"));
+}
+
+#[test]
+fn verify_connects_two_internally_consistent_families_of_orders() {
+    let dir = std::env::temp_dir().join(format!("rdf-verify-families-{}", std::process::id()));
+    let source = three_triple_snapshot(&dir);
+    let mut rows: Vec<_> = source.index_rows(0).collect();
+    // Preserve the predicate, endpoint multisets, counts and ordering. Every
+    // cursor still matches its reference. Only the PSO–POS comparison links
+    // the two different triple sets during verification with scratch.
+    let [a, b, _] = rows.as_mut_slice() else {
+        unreachable!()
+    };
+    std::mem::swap(&mut a[2], &mut b[2]);
+    for perm in [Perm::Pos, Perm::Osp, Perm::Ops] {
+        let keys = rows.iter().map(|r| perm.order().map(|i| r[i])).collect();
+        rewrite_order(&dir, perm, keys);
+    }
     assert!(verify_error(&dir).contains("permutation contents disagree"));
 }
 

@@ -1176,10 +1176,25 @@ impl<W: Write> BlockWriter<W> {
 fn write_index_checked(
     path: &Path,
     order: Order,
-    rows: impl Iterator<Item = io::Result<(TermId, Term)>>,
+    mut rows: impl Iterator<Item = io::Result<(TermId, Term)>>,
     check_text: bool,
 ) -> io::Result<()> {
-    use std::fmt::Write as _;
+    write_canonical_rows(path, order, check_text, |text| {
+        let Some(row) = rows.next() else { return Ok(None) };
+        let (id, term) = row?;
+        write!(text, "{term}").map_err(|_| bad("invalid dictionary term"))?;
+        Ok(Some((id, term)))
+    })
+}
+
+/// Both sources supply the exact canonical bytes in `text`. Staged terms
+/// have just passed canonical validation, so reuse the bytes read from disk.
+fn write_canonical_rows(
+    path: &Path,
+    order: Order,
+    check_text: bool,
+    mut next: impl FnMut(&mut Vec<u8>) -> io::Result<Option<(TermId, Term)>>,
+) -> io::Result<()> {
     let mut out = std::io::BufWriter::with_capacity(
         256 * 1024,
         OpenOptions::new().write(true).create_new(true).open(path)?,
@@ -1190,12 +1205,11 @@ fn write_index_checked(
     // Compare numeric IDs directly. For text order, swap two reusable buffers instead of
     // allocating and formatting a fresh key for every row. Zero denotes no previous row.
     let mut previous_id = TermId(0);
-    let mut previous_text = String::new();
-    let mut text = String::new();
-    for row in rows {
-        let (id, t) = row?;
+    let mut previous_text = Vec::new();
+    let mut text = Vec::new();
+    loop {
         text.clear();
-        write!(&mut text, "{t}").map_err(|_| bad("invalid dictionary term"))?;
+        let Some((id, t)) = next(&mut text)? else { break };
         let sorted = match order {
             Order::Term => previous_id.0 == 0 || previous_text < text,
             Order::Id | Order::Unified => previous_id < id,
@@ -1205,7 +1219,7 @@ fn write_index_checked(
         }
         if matches!(order, Order::Unified) {
             // A block holds one kind, and inside a kind the text is strictly increasing.
-            if text_kind(text.as_bytes()) != Some(id_kind(id.0)) {
+            if text_kind(&text) != Some(id_kind(id.0)) {
                 return Err(bad("dictionary term disagrees with its kind"));
             }
             if check_text && id_kind(previous_id.0) == id_kind(id.0) && previous_text >= text {
@@ -1322,10 +1336,11 @@ fn read_legacy_record(
     if text.contains(&0) {
         return Err(bad("invalid dictionary text"));
     }
-    let term: Term = std::str::from_utf8(text)
-        .map_err(|_| bad("invalid dictionary UTF-8"))?
-        .parse()
-        .map_err(|_| bad("invalid dictionary term"))?;
+    let raw = std::str::from_utf8(text).map_err(|_| bad("invalid dictionary UTF-8"))?;
+    if let Some(iri) = term_block_codec::canonical_iri(raw) {
+        return Ok((id, iri.into_owned().into()));
+    }
+    let term: Term = raw.parse().map_err(|_| bad("invalid dictionary term"))?;
     canonical.clear();
     write!(canonical, "{term}").map_err(|_| bad("invalid dictionary term"))?;
     if canonical.as_bytes() != text.as_slice() {
@@ -1400,18 +1415,19 @@ impl StagedRuns {
             return Err(bad("dictionary kinds are not contiguous"));
         }
         let path = dir.join(UNIFIED_FILE);
-        let rows = StagedTerms {
-            input, runs: self.runs.into_iter(), active: None, canonical: String::new(), text: Vec::new(),
+        let mut rows = StagedTerms {
+            input, runs: self.runs.into_iter(), active: None, canonical: String::new(),
         };
         #[cfg_attr(not(feature = "rdf-12"), allow(unused_mut))]
         let mut rdf12 = false;
-        #[cfg(feature = "rdf-12")]
-        let rows = rows.inspect(|row| {
-            if let Ok((_, term)) = row {
+        write_canonical_rows(&path, Order::Unified, true, |text| {
+            let row = rows.read(text)?;
+            #[cfg(feature = "rdf-12")]
+            if let Some((_, term)) = &row {
                 rdf12 |= matches!(term, Term::Triple(_)) || matches!(term, Term::Literal(l) if l.direction().is_some());
             }
-        });
-        write_index(&path, Order::Unified, rows)?;
+            Ok(row)
+        })?;
         let identity = checked_identity(&path, Order::Unified)?;
         std::fs::remove_file(legacy)?;
         Ok((identity, rdf12))
@@ -1425,43 +1441,36 @@ struct StagedTerms {
     runs: std::vec::IntoIter<KindRun>,
     active: Option<KindRun>,
     canonical: String,
-    text: Vec<u8>,
 }
 
-impl Iterator for StagedTerms {
-    type Item = io::Result<(TermId, Term)>;
-    fn next(&mut self) -> Option<Self::Item> {
+impl StagedTerms {
+    fn read(&mut self, text: &mut Vec<u8>) -> io::Result<Option<(TermId, Term)>> {
         use std::io::{Seek, SeekFrom};
         let mut run = match self.active.take() {
             Some(run) => run,
             None => {
-                let run = self.runs.next()?;
-                if let Err(e) = self.input.seek(SeekFrom::Start(run.start)) {
-                    return Some(Err(e));
-                }
+                let Some(run) = self.runs.next() else { return Ok(None) };
+                self.input.seek(SeekFrom::Start(run.start))?;
                 run
             }
         };
-        let (id, term) = match read_legacy_record(&mut self.input, &mut self.text, &mut self.canonical) {
-            Ok(row) => row,
-            Err(e) => return Some(Err(e)),
-        };
-        let consumed = 16 + self.text.len() as u64;
+        let (id, term) = read_legacy_record(&mut self.input, text, &mut self.canonical)?;
+        let consumed = 16 + text.len() as u64;
         if run.next_id != id || consumed > run.bytes {
-            return Some(Err(bad("record outside its staged kind range")));
+            return Err(bad("record outside its staged kind range"));
         }
         run.records -= 1;
         run.bytes -= consumed;
         if run.records == 0 {
-            if run.bytes != 0 { return Some(Err(bad("staged dictionary range length mismatch"))) }
+            if run.bytes != 0 { return Err(bad("staged dictionary range length mismatch")) }
         } else {
             let Some(next) = id.checked_add(1).filter(|n| id_kind(*n) == id_kind(id)) else {
-                return Some(Err(bad("staged dictionary ordinal overflow")));
+                return Err(bad("staged dictionary ordinal overflow"));
             };
             run.next_id = next;
             self.active = Some(run);
         }
-        Some(Ok((TermId(id), term)))
+        Ok(Some((TermId(id), term)))
     }
 }
 
