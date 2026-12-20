@@ -1,6 +1,7 @@
 //! Early support for a chain of links with a returning closure on the same
 //! predicate. Prefix witnesses are bag-valued. Each suffix is only a test.
 //! In component mode every retained edge can be in a closed walk.
+mod compressed;
 mod diagnostics;
 use super::super::{
     Crj, Ctx, Endpoint, GraphPattern, PathBuffer, Perm, Ppe, Row, Slot, Snapshot, TermId,
@@ -23,6 +24,7 @@ enum Policy {
     Components,
     Count,
     Packed,
+    Local(compressed::Plan),
 }
 
 fn policy() -> Option<Policy> {
@@ -33,6 +35,7 @@ fn policy() -> Option<Policy> {
         Ok("components") => Some(Policy::Components),
         Ok("count") => Some(Policy::Count),
         Ok("packed") => Some(Policy::Packed),
+        Ok(name) => compressed::Plan::named(name).map(Policy::Local),
         _ => None,
     })
 }
@@ -179,35 +182,56 @@ impl Support<'_> {
         }
         Some(())
     }
+}
 
-    /// Intersect a sorted adjacency list with the sorted ranks in this
-    /// component. Each mismatch advances strictly in at least one input.
-    fn add_row(
-        &mut self,
-        p: TermId,
-        source: usize,
-        mut members: &[usize],
+/// A sorted subset of vertex IDs, addressed by component-local ranks.
+#[derive(Clone, Copy)]
+struct Members<'a> {
+    ids: &'a [TermId],
+    ranks: &'a [usize],
+}
+
+impl Members<'_> {
+    fn len(&self) -> usize {
+        self.ranks.len()
+    }
+    fn id(&self, i: usize) -> TermId {
+        self.ids[self.ranks[i]]
+    }
+
+    fn inside(&self, first: TermId, last: TermId) -> std::ops::Range<usize> {
+        let start = self.ranks.partition_point(|&i| self.ids[i] < first);
+        let end = self.ranks.partition_point(|&i| self.ids[i] <= last);
+        start..end
+    }
+
+    /// Intersect a sorted adjacency list with this component. Every
+    /// mismatch strictly advances one of the inputs. Emit local ranks.
+    fn intersect(
+        &self,
+        prefix: &[TermId; 2],
         edges: &mut dyn Probe,
         check: impl Fn(),
+        mut emit: impl FnMut(usize) -> Option<()>,
     ) -> Option<()> {
-        let prefix = [p, self.ids[source]];
-        while let Some(&first) = members.first() {
+        let mut next = 0;
+        while next < self.len() {
             check();
-            let from = self.ids[first];
+            let from = self.id(next);
             let Some(key) = edges
-                .seek(&prefix, from)
+                .seek(prefix, from)
                 .unwrap_or_else(|e| storage_failure(e))
             else {
                 break;
             };
             if key != from {
-                members = &members[members.partition_point(|&rank| self.ids[rank] < key)..];
-                if members.first().is_none_or(|&rank| self.ids[rank] != key) {
+                next += self.ranks[next..].partition_point(|&rank| self.ids[rank] < key);
+                if next == self.len() || self.id(next) != key {
                     continue;
                 }
             }
-            self.ends.stage(|| members[0])?;
-            members = &members[1..];
+            emit(next)?;
+            next += 1;
         }
         Some(())
     }
@@ -218,7 +242,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// modifiers and the single unbound input before requesting a count.
     pub(crate) fn try_count_closed(&self, inner: &GraphPattern) -> Option<u64> {
         let policy = policy()?;
-        if !matches!(policy, Policy::Count | Policy::Packed) {
+        if !matches!(policy, Policy::Count | Policy::Packed | Policy::Local(_)) {
             return None;
         }
         let GraphPattern::Join { left, right } = inner else {
@@ -251,7 +275,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let chain = self.closed_chain(patterns, right)?;
         let batch = match policy {
             Policy::Domain | Policy::Vertices => Some(self.crj_pairs(chain.path)?),
-            Policy::Components | Policy::Count | Policy::Packed => None,
+            Policy::Components | Policy::Count | Policy::Packed | Policy::Local(_) => None,
         };
         on_data!(self, |graph| {
             let scope = Scope {
@@ -365,18 +389,22 @@ impl Chain<'_> {
                 .map(|b| b.try_charge(row_bytes))
                 .transpose()
                 .ok()?;
-            let graph = Support::build(ctx, self.predicate, policy, trace.as_mut())?;
-            graph.walk_count(ctx, self.links)
+            if let Policy::Local(plan) = policy {
+                Partition::count(ctx, self.predicate, self.links, plan, trace.as_mut())
+            } else {
+                let graph = Support::build(ctx, self.predicate, policy, trace.as_mut())?;
+                graph.walk_count(ctx, self.links)
+            }
         })();
         if let Some(mut t) = trace {
             t.note("links", self.links);
             t.note("prefixes", 0);
             t.note("fallback", result.is_none());
             t.note("multiplicity", result.unwrap_or(0));
-            let strategy = if policy == Policy::Packed {
-                "closed-packed-count"
-            } else {
-                "closed-count"
+            let strategy = match policy {
+                Policy::Packed => "closed-packed-count",
+                Policy::Local(plan) => plan.strategy(),
+                _ => "closed-count",
             };
             t.finish(strategy, usize::from(result.is_some()));
         }
@@ -440,7 +468,7 @@ impl Chain<'_> {
             let strategy = match policy {
                 Policy::Domain => "closed-domain",
                 Policy::Vertices => "closed-vertices",
-                Policy::Components | Policy::Count => "closed-components",
+                Policy::Components | Policy::Count | Policy::Local(_) => "closed-components",
                 Policy::Packed => "closed-packed",
             };
             t.finish(strategy, result.as_ref().map_or(0, Vec::len));
@@ -450,18 +478,23 @@ impl Chain<'_> {
     }
 }
 
-impl<'a> Support<'a> {
-    fn build<S: Snapshot + ?Sized>(
+/// The same certified support can serve either ordered enumeration
+/// or a local aggregate. Only the aggregate can reorder source rows.
+struct Partition<'a> {
+    ids: PathBuffer<'a, TermId>,
+    labels: PathBuffer<'a, usize>,
+    order: PathBuffer<'a, usize>,
+}
+
+impl<'a> Partition<'a> {
+    fn read<S: Snapshot + ?Sized>(
         ctx: &Scope<'a, S>,
         p: TermId,
         policy: Policy,
+        forward: &mut Measured<'_>,
         mut trace: Option<&mut Diagnostics>,
-    ) -> Option<Support<'a>> {
-        let (mut f, mut r) = (ctx.graph.probe(Perm::Pso), ctx.graph.probe(Perm::Pos));
-        let mut forward = Measured {
-            inner: &mut *f,
-            seeks: 0,
-        };
+    ) -> Option<Self> {
+        let mut r = ctx.graph.probe(Perm::Pos);
         let mut reverse = Measured {
             inner: &mut *r,
             seeks: 0,
@@ -469,7 +502,7 @@ impl<'a> Support<'a> {
         let mut ids = ctx.list(size_of::<TermId>() as u64);
         cycles::candidates(
             p,
-            &mut forward,
+            forward,
             &mut reverse,
             |x| ids.stage(|| x),
             || ctx.check(),
@@ -498,7 +531,7 @@ impl<'a> Support<'a> {
             layout.retain(
                 &mut ids.values,
                 p,
-                &mut forward,
+                forward,
                 ctx.budget,
                 |label| {
                     if components {
@@ -508,7 +541,7 @@ impl<'a> Support<'a> {
                 || ctx.check(),
             )?;
         }
-        if let Some(t) = trace.as_deref_mut() {
+        if let Some(t) = trace {
             t.note("vertices", ids.len());
             t.note("scc_seeks", forward.seeks);
         }
@@ -521,8 +554,8 @@ impl<'a> Support<'a> {
             }
             order.values.push(i);
         }
-        // Group vertices by component only for the probe side. Traverse
-        // sources separately by the original sorted ID order.
+        // Local counts consume whole groups. For row enumeration these groups
+        // constrain only the probe side so sources stay in sorted ID order.
         if !labels.is_empty() {
             let mut comparisons = 0usize;
             order.values.sort_unstable_by_key(|&i| {
@@ -533,6 +566,65 @@ impl<'a> Support<'a> {
                 (labels[i], i)
             });
         }
+        Some(Self { ids, labels, order })
+    }
+
+    fn count<S: Snapshot + ?Sized>(
+        ctx: &Scope<'a, S>,
+        p: TermId,
+        k: usize,
+        plan: compressed::Plan,
+        mut trace: Option<&mut Diagnostics>,
+    ) -> Option<u64> {
+        let mut probe = ctx.graph.probe(Perm::Pso);
+        let mut edges = Measured {
+            inner: &mut *probe,
+            seeks: 0,
+        };
+        let index = Self::read(ctx, p, Policy::Components, &mut edges, trace.as_deref_mut())?;
+        let result = plan.count(
+            ctx,
+            p,
+            k,
+            index.components(),
+            &mut edges,
+            trace.as_deref_mut(),
+        );
+        if let Some(t) = trace {
+            t.note("support_seeks", edges.seeks);
+        }
+        result
+    }
+
+    fn components(&self) -> impl Iterator<Item = Members<'_>> {
+        let mut rest = &self.order[..];
+        std::iter::from_fn(move || {
+            let first = self.labels[*rest.first()?];
+            let n = rest.partition_point(|&i| self.labels[i] == first);
+            let (ranks, tail) = rest.split_at(n);
+            rest = tail;
+            Some(Members {
+                ids: &self.ids,
+                ranks,
+            })
+        })
+    }
+}
+
+impl<'a> Support<'a> {
+    fn build<S: Snapshot + ?Sized>(
+        ctx: &Scope<'a, S>,
+        p: TermId,
+        policy: Policy,
+        mut trace: Option<&mut Diagnostics>,
+    ) -> Option<Support<'a>> {
+        let mut f = ctx.graph.probe(Perm::Pso);
+        let mut forward = Measured {
+            inner: &mut *f,
+            seeks: 0,
+        };
+        let Partition { ids, labels, order } =
+            Partition::read(ctx, p, policy, &mut forward, trace.as_deref_mut())?;
         let mut graph = Support {
             ids,
             starts: ctx.list(size_of::<usize>() as u64),
@@ -556,7 +648,16 @@ impl<'a> Support<'a> {
                 }
                 &order[a..b]
             };
-            graph.add_row(p, source, members, &mut forward, || ctx.check())?;
+            let group = Members {
+                ids: &graph.ids,
+                ranks: members,
+            };
+            group.intersect(
+                &[p, graph.ids[source]],
+                &mut forward,
+                || ctx.check(),
+                |i| graph.ends.stage(|| members[i]),
+            )?;
         }
         graph.starts.values.push(graph.ends.len());
         if let Some(t) = trace {

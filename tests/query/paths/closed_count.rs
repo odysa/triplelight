@@ -12,6 +12,10 @@ pub(super) fn strategy() -> Option<&'static str> {
     match std::env::var("TL_CRJ_CLOSED").as_deref() {
         Ok("count") => Some("strategy=closed-count"),
         Ok("packed") => Some("strategy=closed-packed-count"),
+        Ok("grouped") => Some("strategy=closed-grouped-count"),
+        Ok("interval") => Some("strategy=closed-interval-count"),
+        Ok("regular") => Some("strategy=closed-regular-count"),
+        Ok("compressed") => Some("strategy=closed-compressed-count"),
         _ => None,
     }
 }
@@ -81,11 +85,9 @@ fn a_group_or_distinct_argument_cannot_consume_the_global_count() {
     ] {
         let (actual, trace) = counts(3, q, true);
         assert_eq!(actual, expected, "{q}");
-        assert!(
-            !trace.contains("strategy=closed-count")
-                && !trace.contains("strategy=closed-packed-count"),
-            "{trace}"
-        );
+        if let Some(expected) = strategy() {
+            assert!(!trace.contains(expected), "{trace}");
+        }
     }
     let (actual, trace) = counts(
         3,
@@ -93,10 +95,9 @@ fn a_group_or_distinct_argument_cannot_consume_the_global_count() {
         false,
     );
     assert_eq!(actual, [27]);
-    assert!(
-        !trace.contains("strategy=closed-count") && !trace.contains("strategy=closed-packed-count"),
-        "{trace}"
-    );
+    if let Some(expected) = strategy() {
+        assert!(!trace.contains(expected), "{trace}");
+    }
 }
 
 #[test]
@@ -108,5 +109,19 @@ fn aggregate_consumes_the_full_number_of_hidden_prefixes() {
     if let Some(expected) = strategy() {
         assert!(trace.contains(expected), "{trace}");
         assert!(trace.contains("prefixes=0"), "{trace}");
+    }
+}
+
+#[test]
+fn inverse_return_uses_the_same_forward_row_set_and_keeps_private_choices() {
+    for q in [
+        "SELECT (COUNT(*) AS ?n) WHERE { ?x :p ?m . ?m :p ?t . ?x ^(:p+) ?t }",
+        "SELECT (COUNT(*) AS ?n) WHERE { ?x :p/:p/:p* ?x }",
+    ] {
+        let (rows, trace) = counts(3, q, true);
+        assert_eq!(rows, [27]);
+        if let Some(expected) = strategy() {
+            assert!(trace.contains(expected), "{trace}");
+        }
     }
 }
