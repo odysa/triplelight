@@ -1,8 +1,191 @@
-//! A partial function from subjects to objects. Subject IDs are implicit. Local
-//! object codes make group and filter state proportional to the active domain.
+//! A complete projection of an ordered PSO range. Subjects keep their original
+//! IDs. Local object codes make group and filter state proportional to the
+//! active domain. Dense functions retain the direct point-lookup interface.
+mod encode;
+mod pages;
+mod patch;
 use crate::model::{TermId, TripleBatch};
-use std::collections::HashMap;
-use std::io;
+use encode::Encoded;
+pub use pages::ColumnJoin;
+use patch::Changes;
+use std::{io, sync::Arc};
+
+// Both the immutable base and request-local extensions must fit the same
+// lane bound, including the absent-edge marker at zero.
+const MAX_LANES: usize = 262_145;
+
+/// An exact predicate in one snapshot. Point lookups require a functional
+/// column. A contraction can also use sparse or many-valued subject pages.
+pub struct PredicateColumn {
+    layout: Arc<Layout>,
+    patch: Option<Changes>,
+    rows: usize,
+}
+
+enum Layout {
+    Direct(Arc<FunctionalColumn>),
+    Paged {
+        objects: Box<[TermId]>,
+        pages: Box<[pages::Page]>,
+    },
+}
+
+impl PredicateColumn {
+    /// Validate a complete PSO scan within the retained payload allowance.
+    /// Avoid producing pages when the caller needs point lookups only.
+    pub fn encode(
+        batches: impl Iterator<Item = io::Result<TripleBatch>>,
+        rows: usize,
+        limit: usize,
+        segmented: bool,
+    ) -> io::Result<Option<Self>> {
+        Ok(
+            encode::scan(batches, rows, limit, segmented)?.map(|encoding| {
+                let layout = match encoding {
+                    Encoded::Direct {
+                        first,
+                        codes,
+                        objects,
+                    } => Layout::Direct(Arc::new(FunctionalColumn {
+                        first,
+                        codes,
+                        objects,
+                    })),
+                    Encoded::Paged { pages, objects } => Layout::Paged { pages, objects },
+                };
+                Self {
+                    layout: Arc::new(layout),
+                    rows,
+                    patch: None,
+                }
+            }),
+        )
+    }
+
+    pub fn from_functional(column: Arc<FunctionalColumn>) -> Self {
+        // The span (including holes) also bounds the number of edges.
+        Self {
+            rows: column.codes.len(),
+            layout: Arc::new(Layout::Direct(column)),
+            patch: None,
+        }
+    }
+
+    /// Return only a certified, dense partial function for point probes.
+    pub fn functional(&self) -> Option<Arc<FunctionalColumn>> {
+        self.direct().cloned()
+    }
+
+    fn direct(&self) -> Option<&Arc<FunctionalColumn>> {
+        match self.layout.as_ref() {
+            Layout::Direct(c) if self.patch.is_none() => Some(c),
+            _ => None,
+        }
+    }
+
+    /// A point lookup or a patched reader may retain the payload after
+    /// releasing its outer handle. The cache must skip it during eviction.
+    pub fn pinned(&self) -> bool {
+        Arc::strong_count(&self.layout) != 1
+            || self.direct().is_some_and(|c| Arc::strong_count(c) != 1)
+    }
+
+    pub fn heap_bytes(&self) -> usize {
+        let stable = match self.layout.as_ref() {
+            Layout::Direct(c) => c.heap_bytes(),
+            Layout::Paged { objects, pages } => {
+                objects.len() * 8 + pages.iter().map(pages::Page::bytes).sum::<usize>()
+            }
+        };
+        stable + self.patch.as_ref().map_or(0, Changes::bytes)
+    }
+
+    fn objects(&self) -> &[TermId] {
+        match self.layout.as_ref() {
+            Layout::Direct(c) => &c.objects,
+            Layout::Paged { objects, .. } => objects,
+        }
+    }
+
+    fn extra(&self) -> &[TermId] {
+        self.patch.as_ref().map_or(&[], Changes::extra)
+    }
+
+    /// A patch looks up exactly the runs it will shadow in the immutable base.
+    fn base_run(&self, subject: TermId) -> &[u32] {
+        match self.layout.as_ref() {
+            Layout::Direct(c) => c.run(subject),
+            Layout::Paged { pages, .. } => pages::lookup(pages, subject),
+        }
+    }
+
+    /// Number of lanes including the absent edge marker.
+    pub fn lanes(&self) -> usize {
+        self.objects().len() + self.extra().len()
+    }
+
+    /// Every key can occur at most once per subject. This bounds the number
+    /// of value edges contributing to any one key's accumulator.
+    pub fn edge_bound(&self) -> usize {
+        self.rows
+    }
+
+    pub fn translate<T: Default>(&self, f: impl FnMut(TermId) -> Option<T>) -> Option<Vec<T>> {
+        translate(self.objects(), self.extra(), f)
+    }
+
+    pub fn groups<'a, T: 'a>(&'a self, totals: Vec<T>) -> impl Iterator<Item = (TermId, T)> + 'a {
+        groups(self.objects(), self.extra(), totals)
+    }
+
+    /// Flat pairs can keep the tight, vectorizable loop over two slices.
+    pub fn aligned<'a>(&'a self, other: &'a Self) -> Option<(&'a [u32], &'a [u32])> {
+        Some(self.direct()?.aligned(other.direct()?))
+    }
+
+    fn views(&self) -> impl Iterator<Item = pages::View<'_>> {
+        let (first, codes, pages): (_, &[_], &[_]) = match self.layout.as_ref() {
+            Layout::Direct(c) => (c.first, &c.codes, &[]),
+            Layout::Paged { pages, .. } => (TermId(0), &[], pages),
+        };
+        pages::split_direct(first, codes).chain(pages.iter().map(pages::Page::view))
+    }
+
+    fn updates(&self) -> patch::Updates<'_> {
+        self.patch
+            .as_ref()
+            .map(Changes::updates)
+            .unwrap_or_default()
+    }
+
+    /// Disjoint intersections in the subject domain. No partition cuts a
+    /// subject run and absent pages do not require scanning a gap.
+    pub fn intersections<'a>(&'a self, other: &'a Self) -> Vec<ColumnJoin<'a>> {
+        pages::intersect(self.views(), self.updates(), other.views(), other.updates())
+    }
+}
+
+fn translate<T: Default>(
+    objects: &[TermId],
+    extra: &[TermId],
+    mut f: impl FnMut(TermId) -> Option<T>,
+) -> Option<Vec<T>> {
+    let mut table = Vec::with_capacity(objects.len() + extra.len());
+    table.push(T::default());
+    for &id in objects[1..].iter().chain(extra) {
+        table.push(f(id)?);
+    }
+    Some(table)
+}
+
+fn groups<'a, T: 'a>(
+    objects: &'a [TermId],
+    extra: &'a [TermId],
+    totals: Vec<T>,
+) -> impl Iterator<Item = (TermId, T)> + 'a {
+    assert_eq!(objects.len() + extra.len(), totals.len());
+    objects.iter().chain(extra).copied().zip(totals).skip(1)
+}
 
 /// A lossless representation of a complete, single-valued predicate.
 pub struct FunctionalColumn {
@@ -20,61 +203,20 @@ impl FunctionalColumn {
         rows: usize,
         limit: usize,
     ) -> io::Result<Option<Self>> {
-        let max_span = rows.saturating_add(rows / 4).min(limit / 4);
-        if rows == 0 || rows > max_span {
-            return Ok(None);
-        }
-        let mut first = None;
-        let mut codes = Vec::with_capacity(max_span);
-        let mut objects = vec![TermId(0)];
-        // Most predicates reference a small contiguous region of the global
-        // dictionary. Keep its low bits in a direct table, checking the full
-        // ID on every hit. Only colliding IDs need a hash table.
-        let mut direct = vec![0u32; rows.min(1 << 17).next_power_of_two()];
-        let mask = direct.len() - 1;
-        let mut collisions = HashMap::new();
-        let mut seen = 0;
-        for batch in batches {
-            let batch = batch?;
-            for (&s, &o) in batch.cols[1].iter().zip(&batch.cols[2]) {
-                let base = first.get_or_insert(s);
-                let Some(i) =
-                    s.0.checked_sub(base.0)
-                        .and_then(|d| usize::try_from(d).ok())
-                else {
-                    return Ok(None);
-                };
-                if i < codes.len() || i >= max_span || o.0 == 0 {
-                    return Ok(None);
-                }
-                let slot = &mut direct[o.0 as usize & mask];
-                let code = if *slot == 0 {
-                    *slot = objects.len() as u32;
-                    objects.push(o);
-                    *slot
-                } else if objects[*slot as usize] == o {
-                    *slot
-                } else {
-                    *collisions.entry(o).or_insert_with(|| {
-                        objects.push(o);
-                        (objects.len() - 1) as u32
-                    })
-                };
-                if objects.len() > 262_145 || objects.len() * 8 > limit - (i + 1) * 4 {
-                    return Ok(None);
-                }
-                codes.resize(i, 0);
-                codes.push(code);
-                seen += 1;
+        Ok(encode::scan(batches, rows, limit, false)?.map(|encoding| {
+            let Encoded::Direct {
+                first,
+                codes,
+                objects,
+            } = encoding
+            else {
+                unreachable!()
+            };
+            Self {
+                first,
+                codes,
+                objects,
             }
-        }
-        if seen != rows {
-            return Ok(None);
-        }
-        Ok(Some(Self {
-            first: first.expect("nonempty scan"),
-            codes: codes.into_boxed_slice(),
-            objects: objects.into_boxed_slice(),
         }))
     }
 
@@ -85,26 +227,30 @@ impl FunctionalColumn {
 
     /// Compile a request-specific lookup table. Never pass the missing ID
     /// to a dictionary resolver. A failed translation declines the fast path.
-    pub fn translate<T: Default>(&self, mut f: impl FnMut(TermId) -> Option<T>) -> Option<Vec<T>> {
-        let mut table = Vec::with_capacity(self.lanes());
-        table.push(T::default());
-        for &id in &self.objects[1..] {
-            table.push(f(id)?);
-        }
-        Some(table)
+    pub fn translate<T: Default>(&self, f: impl FnMut(TermId) -> Option<T>) -> Option<Vec<T>> {
+        translate(&self.objects, &[], f)
     }
 
     /// Decode one accumulator per real object, omitting the missing lane.
     pub fn groups<'a, T: 'a>(&'a self, totals: Vec<T>) -> impl Iterator<Item = (TermId, T)> + 'a {
-        assert_eq!(self.lanes(), totals.len());
-        self.objects.iter().copied().zip(totals).skip(1)
+        groups(&self.objects, &[], totals)
+    }
+
+    fn run(&self, subject: TermId) -> &[u32] {
+        subject
+            .0
+            .checked_sub(self.first.0)
+            .and_then(|n| usize::try_from(n).ok())
+            .and_then(|i| self.codes.get(i))
+            .filter(|&&code| code != 0)
+            .map_or(&[], std::slice::from_ref)
     }
 
     /// Object at a subject, including the range and hole checks.
     pub fn get(&self, subject: TermId) -> Option<TermId> {
-        let i = usize::try_from(subject.0.checked_sub(self.first.0)?).ok()?;
-        let code = *self.codes.get(i)?;
-        (code != 0).then(|| self.objects[code as usize])
+        self.run(subject)
+            .first()
+            .map(|&code| self.objects[code as usize])
     }
 
     /// Equijoin on subject by slicing the intersection of the two intervals.
@@ -128,63 +274,4 @@ impl FunctionalColumn {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn batch(rows: &[(u64, u64)]) -> io::Result<TripleBatch> {
-        Ok(TripleBatch {
-            cols: [
-                vec![TermId(1); rows.len()],
-                rows.iter().map(|r| TermId(r.0)).collect(),
-                rows.iter().map(|r| TermId(r.1)).collect(),
-            ],
-        })
-    }
-
-    #[test]
-    fn alignment_preserves_holes_offsets_and_local_dictionaries() {
-        let column = |rows: &[_]| {
-            FunctionalColumn::encode([batch(rows)].into_iter(), rows.len(), 128)
-                .unwrap()
-                .unwrap()
-        };
-        let a = column(&[(7, 50), (8, 60), (10, 50), (11, 60)]);
-        let b = column(&[(8, 60), (9, 50), (10, 60), (11, 50), (12, 50)]);
-        assert_eq!(a.aligned(&b), (&[2, 0, 1, 2][..], &[1, 2, 1, 2][..]));
-        assert_eq!(a.get(TermId(9)), None);
-        assert_eq!(a.get(TermId(10)), Some(TermId(50)));
-        assert_eq!(a.get(TermId(6)), None);
-        assert_eq!(a.get(TermId(u64::MAX)), None);
-        assert_eq!(a.aligned(&column(&[(u64::MAX, 5)])), (&[][..], &[][..]));
-    }
-
-    #[test]
-    fn repeated_low_bit_collisions_keep_distinct_codes() {
-        let rows = [(1, 1), (2, 5), (3, 9), (4, 5)];
-        let col = FunctionalColumn::encode([batch(&rows)].into_iter(), 4, 128)
-            .unwrap()
-            .unwrap();
-        assert_eq!(col.lanes(), 4);
-        for (s, o) in rows {
-            assert_eq!(col.get(TermId(s)), Some(TermId(o)));
-        }
-    }
-
-    #[test]
-    fn never_publish_partial_multivalued_sparse_or_over_budget_columns() {
-        for second in [batch(&[(1, 3)]), batch(&[(9, 4)]), batch(&[])] {
-            assert!(
-                FunctionalColumn::encode([batch(&[(1, 2)]), second].into_iter(), 2, 128)
-                    .unwrap()
-                    .is_none()
-            );
-        }
-        assert!(
-            FunctionalColumn::encode([batch(&[(1, 2)])].into_iter(), 1, 8)
-                .unwrap()
-                .is_none()
-        );
-        let failed = [batch(&[(1, 2)]), Err(io::Error::other("read failed"))];
-        assert!(FunctionalColumn::encode(failed.into_iter(), 2, 128).is_err());
-    }
-}
+mod tests;
