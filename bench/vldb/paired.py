@@ -8,19 +8,7 @@ import platform
 import statistics
 import time
 from run_queries import run, server
-from workload import SUITES
-
-
-def variants():
-    # Previously unseen constants exercise reuse across requests without caching answers.
-    tree, ranges, anti = [q for _, q in SUITES["bsbm"][1]]
-    return [
-        ("tree_CA", tree.replace("#US", "#CA")),
-        ("range_overlap", ranges.replace("2026-02-", "2026-03-")
-                                .replace("2026-04-01T00:00:00", "2026-05-01T00:00:00", 1)
-                                .replace("2026-04-", "2026-07-")),
-        ("anti_type31", anti.replace("ProductType0", "ProductType31")),
-    ]
+from workload import SUITES, variants
 
 
 def main():
