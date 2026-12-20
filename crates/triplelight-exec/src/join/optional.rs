@@ -1,5 +1,6 @@
 //! Left joins over the active graph. A single predicate can reuse a
 //! probe across the whole left bag, even when bindings vary by row.
+mod star;
 use super::merge_compatible;
 use crate::model::{Perm, TermId};
 use crate::sparql::{Expression, GraphPattern};
@@ -88,6 +89,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 return phase::bgp(|| self.optional_column(l, v, fixed));
             }
         }
+        let l = if expression.is_none()
+            && let GraphPattern::Bgp { patterns } = right
+            && patterns.len() > 1 && triple_term_free(patterns)
+        {
+            match phase::bgp(|| self.optional_conjunction(l, patterns)) {
+                Ok(out) => return out,
+                Err(rows) => rows,
+            }
+        } else { l };
         let (mut budget, mut out) = ExpansionBudget::allocate(&l, self.row_bytes(), self.budget);
         let accept = |r: &Row| expression.as_ref().is_none_or(|e| self.ebv(e, r));
         if !scope_safe(right) {
