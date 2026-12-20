@@ -6,7 +6,7 @@
 //! label and is removed on reverse exhaustion. A row processes labelled
 //! groups first. Columns migrating from pending never need a second
 //! visit during that row. Empty groups leave the active list in O(1).
-use super::{Crj, Mark, Mode, TermId};
+use super::{Crj, Mark, TermId};
 use crate::id_hash::IdMap;
 
 const NONE: usize = usize::MAX;
@@ -148,49 +148,54 @@ struct Tally {
     scanned: u64,
 }
 
-impl Crj<'_> {
-    /// At most one column and one group per target occurrence. Allow
-    /// two key directories and the group map at < 50% occupancy,
-    /// both input arrays, all links, ranks, weights and live ordinals.
-    pub(crate) fn factor_reservation(n: u64, m: u64) -> Option<u64> {
-        let total = n.checked_add(m)?;
-        (total <= 1 << 24).then_some(512 + 256 * total)
-    }
+/// At most one column and one group per target occurrence. Allow
+/// two key directories and the group map at < 50% occupancy,
+/// both input arrays, all links, ranks, weights and live ordinals.
+pub(crate) fn factor_reservation(n: u64, m: u64) -> Option<u64> {
+    let total = n.checked_add(m)?;
+    (total <= 1 << 24).then_some(512 + 256 * total)
+}
 
-    pub(crate) fn count_product(
-        mut self,
-        left: &[TermId],
-        right: &[TermId],
+pub(crate) fn count_product(
+    mut batch: Crj<'_>,
+    left: &[TermId],
+    right: &[TermId],
+    hub: bool,
+) -> Option<u64> {
+    // No identity cell needs special handling under a positive
+    // closure. Unknown predicates and nullable paths use the row plan.
+    if !batch.can_retire() {
+        return None;
+    }
+    let rows = left.len().checked_mul(right.len())?;
+    let sources = Axis::new(left, || batch.check());
+    let targets = Axis::new(right, || batch.check());
+    let total = Partition::new(&targets, || batch.check())
+        .discharge(&mut batch, &sources, &targets, hub);
+    if let Some(tally) = &total {
+        batch.record_product(
+            [&sources.keys, &targets.keys],
+            [&sources.mass, &targets.mass],
+            [tally.answers, tally.bulk, tally.scanned],
+        );
+    }
+    batch.finish(rows);
+    Some(total?.answers)
+}
+
+impl Partition {
+    fn discharge(
+        &mut self,
+        batch: &mut Crj<'_>,
+        sources: &Axis,
+        targets: &Axis,
         hub: bool,
-    ) -> Option<u64> {
-        // No identity cell needs special handling under a positive
-        // closure. Unknown predicates and nullable paths use the row plan.
-        if self.mode != Mode::Paired || self.walk.zero || self.walk.predicate.is_none() {
-            return None;
-        }
-        let rows = left.len().checked_mul(right.len())?;
-        let sources = Axis::new(left, || self.space.check());
-        let targets = Axis::new(right, || self.space.check());
-        let total = self.discharge(&sources, &targets, hub);
-        if let Some(tally) = &total {
-            self.meter.factor(
-                self.cfg,
-                [&sources.keys, &targets.keys],
-                [&sources.mass, &targets.mass],
-                [tally.answers, tally.bulk, tally.scanned],
-            );
-        }
-        self.finish(rows);
-        Some(total?.answers)
-    }
-
-    fn discharge(&mut self, sources: &Axis, targets: &Axis, hub: bool) -> Option<Tally> {
+    ) -> Option<Tally> {
         let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
-        let mut state = Partition::new(targets, || self.space.check());
         let mut tally = Tally::default();
         for (i, &s) in sources.keys.iter().enumerate() {
-            self.space.check();
-            if state.active.is_empty() && state.groups[PENDING].first == NONE {
+            batch.check();
+            if self.active.is_empty() && self.groups[PENDING].first == NONE {
                 break;
             }
             let mut cursor = 0;
@@ -198,13 +203,13 @@ impl Crj<'_> {
             let mut label = None;
             let mut paid = NONE;
             loop {
-                let id = state.active.get(cursor).copied().unwrap_or(PENDING);
-                let mut j = state.groups[id].first;
-                let mut suffix = state.groups[id].mass;
+                let id = self.active.get(cursor).copied().unwrap_or(PENDING);
+                let mut j = self.groups[id].first;
+                let mut suffix = self.groups[id].mass;
                 let mut previous = NONE;
                 let mut done = false;
                 while j != NONE {
-                    if label.is_some() && label == state.groups[id].label {
+                    if label.is_some() && label == self.groups[id].label {
                         let contribution = sources.mass[i] * suffix;
                         tally.answers += contribution;
                         tally.bulk += contribution;
@@ -214,23 +219,23 @@ impl Crj<'_> {
                     let t = targets.keys[j];
                     let weight = targets.mass[j];
                     suffix -= weight;
-                    let col = &mut state.columns[j];
+                    let col = &mut self.columns[j];
                     let next = col.next;
                     col.visited = i;
                     let answer = if hub {
-                        let yes = self.test_hub(s, t, &mut left, &mut col.mark, outside)?;
+                        let yes = batch.test_hub(s, t, &mut left, &mut col.mark, outside)?;
                         if label.is_none() {
-                            label = self.first_outside(s, false, &mut left, outside)
+                            label = batch.first_outside(s, false, &mut left, outside)
                         }
                         yes
                     } else {
-                        self.test(s, t)?
+                        batch.test(s, t)?
                     };
-                    let (forward, reverse) = self.exhausted(s, t)?;
+                    let (forward, reverse) = batch.exhausted(s, t)?;
                     if reverse {
                         // Own the current cell and every unprocessed row
                         // of this column, even on simultaneous exhaustion.
-                        for v in self.arrivals(t, true) {
+                        for v in batch.arrivals(t, true) {
                             tally.scanned += 1;
                             if let Some(&r) = sources.rank.get(&v)
                                 && r >= i
@@ -238,26 +243,26 @@ impl Crj<'_> {
                                 tally.answers += sources.mass[r] * weight;
                             }
                         }
-                        state.detach(j, previous, weight);
+                        self.detach(j, previous, weight);
                     } else {
                         if answer {
                             tally.answers += sources.mass[i] * weight
                         }
                         if hub
                             && id == PENDING
-                            && let Some(key) = self.first_outside(t, true, &mut col.mark, outside)
+                            && let Some(key) = batch.first_outside(t, true, &mut col.mark, outside)
                         {
-                            state.detach(j, previous, weight);
-                            state.classify(j, key, weight);
+                            self.detach(j, previous, weight);
+                            self.classify(j, key, weight);
                         } else {
                             previous = j;
                         }
                     }
                     if forward {
-                        for v in self.arrivals(s, false) {
+                        for v in batch.arrivals(s, false) {
                             tally.scanned += 1;
                             if let Some(&k) = targets.rank.get(&v) {
-                                let c = &state.columns[k];
+                                let c = &self.columns[k];
                                 if c.group != NONE && c.visited != i && c.group != paid {
                                     tally.answers += sources.mass[i] * targets.mass[k];
                                 }
@@ -271,8 +276,8 @@ impl Crj<'_> {
                 if id == PENDING {
                     break;
                 }
-                if state.groups[id].first == NONE {
-                    state.active.swap_remove(cursor);
+                if self.groups[id].first == NONE {
+                    self.active.swap_remove(cursor);
                 } else {
                     cursor += 1
                 }
@@ -291,7 +296,7 @@ mod tests {
     use crate::{
         MemoryBudget,
         bgp::sorted_probe_tests::Triples,
-        path::crj::{Config, Walk},
+        path::crj::{Config, Mode, Walk},
     };
 
     fn paired() -> Config {
@@ -355,7 +360,7 @@ mod tests {
                     let batch =
                         Crj::new(&graph, positive(inverse), &cfg, Some(&budget), 0, None).unwrap();
                     assert_eq!(
-                        batch.count_product(&left, &right, hub),
+                        count_product(batch, &left, &right, hub),
                         Some(expected),
                         "{bits} {inverse} {hub}"
                     );
@@ -381,7 +386,9 @@ mod tests {
         };
         let sources = Axis::new(&keys(0), || {});
         let targets = Axis::new(&keys(n), || {});
-        let result = batch.discharge(&sources, &targets, true).unwrap();
+        let result = Partition::new(&targets, || {})
+            .discharge(&mut batch, &sources, &targets, true)
+            .unwrap();
         assert_eq!(result.answers, 9 * n * n);
         assert_eq!(result.bulk, 9 * (n - 1) * (n - 1));
         assert_eq!(batch.calls, 2 * n as usize - 1);

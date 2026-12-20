@@ -3,7 +3,7 @@
 //! whole batch is decided. Failure drops the complete speculation.
 mod index;
 mod protocol;
-mod rectangle;
+pub(super) mod rectangle;
 mod search;
 mod telemetry;
 
@@ -108,6 +108,18 @@ impl<'g> Crj<'g> {
         let space = Space::new(budget, input, interrupt)?;
         let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero);
         Some(Self { cfg, mode: cfg.mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
+    }
+
+    /// Retirement requires exact positive-length arrivals on each side.
+    /// An ordinary row plan handles zero-length identities separately.
+    fn can_retire(&self) -> bool {
+        self.mode == Mode::Paired && !self.walk.zero && self.walk.predicate.is_some() && self.calls == 0
+    }
+
+    fn check(&self) { self.space.check() }
+
+    fn record_product(&self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {
+        self.meter.factor(self.cfg, keys, mass, stats)
     }
 
     pub(crate) fn test(&mut self, source: TermId, target: TermId) -> Option<bool> {

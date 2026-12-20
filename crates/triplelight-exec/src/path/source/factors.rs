@@ -7,7 +7,7 @@ use crate::{
     Ctx, Row, UNBOUND,
     bgp::choose_perm,
     model::{Perm, TermId},
-    path::Crj,
+    path::{Crj, crj::rectangle},
     pattern::Slot,
     sparql::{GraphPattern, TermPattern, TriplePattern},
     storage::Snapshot,
@@ -304,13 +304,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let batch = self.crj_pairs(path)?;
         let (n, m) = (self.count(p, &k), self.count(q, &h));
-        let bytes = Crj::factor_reservation(n, m)?;
+        let bytes = rectangle::factor_reservation(n, m)?;
         let _held = match self.budget {
             Some(b) => Some(b.try_charge(bytes).ok()?),
             None => None,
         };
         let sources = self.read_axis(p, k, n.try_into().ok()?)?;
         let targets = self.read_axis(q, h, m.try_into().ok()?)?;
-        batch.count_product(&sources, &targets, hub)
+        rectangle::count_product(batch, &sources, &targets, hub)
     }
 }
