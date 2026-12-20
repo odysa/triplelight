@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from fractions import Fraction
 from math import prod
 
+import corpus_completion as completion
 from corpus_mirror_design import Ratio
 from corpus_pack import require
 
@@ -45,6 +46,47 @@ def partition(left, right, keys):
 def total(rows, field):
     values = [r["cgroup"][field+"_delta"] for r in rows]
     return sum(values) if None not in values else None
+
+
+def assigned_waits(left, right, keys, horizon, budget):
+    """Charge failures the full horizon. Bound unmeasured startup costs on the true first slots."""
+    arms = {}
+    by_status = Counter()
+    slots = []
+    for name, rows in (("control", left), ("treatment", right)):
+        selected = [(r, i) for r, i in histories(rows) if r["id"] in keys]
+        walls = {j: r["wall_ns"] for j, (r, _) in enumerate(selected) if r["status"] == "ok"}
+        first = {j for j, (_, i) in enumerate(selected) if i == 1}
+        restarts = {j for j in first if selected[j][0]["start"] > 1}
+        charged = [min(horizon, walls.get(j, horizon)) for j in range(len(selected))]
+        slots.append([(r["id"], r["status"], t) for (r, _), t in zip(selected, charged)])
+        estimates = {}
+        for model, recipients in (("restart", restarts), ("startup", first)):
+            bounds = completion.bounds(walls, recipients, budget, horizon)
+            area, exact = bounds["integrated_typed_ns"]
+            require(exact + sum(charged) == len(selected) * horizon, "restricted wait disagreement")
+            estimates[model] = dict(recipients=len(recipients), max_extra_ns=exact-area,
+                                    by_horizon=bounds["typed_by_deadline"])
+        arms[name] = dict(n=len(selected), wait_ns=sum(charged), **estimates)
+    for (x, a, u), (y, b, v) in zip(*slots, strict=True):
+        require(x == y, "unpaired wait")
+        by_status[a+"->"+b] += v-u
+    c, t = arms.values()
+    delta = t["wait_ns"]-c["wait_ns"]
+    require(delta == sum(by_status.values()), "restricted transition accounting")
+    # Both arms draw on the same budget. Each extremum allocates only to
+    # the arm that increases the magnitude in the desired direction.
+    intervals = {k: [delta-c[k]["max_extra_ns"], delta+t[k]["max_extra_ns"]] for k in ("restart", "startup")}
+    return dict(horizon_ns=horizon, residual_upper_ns=budget, arms=arms, delta_ns=delta,
+                by_status_ns=by_status, interval_ns=intervals)
+
+
+def completion_bounds(summary, meta, groups):
+    for pair in summary["pairs"].values():
+        if "assigned_wall" in pair:
+            pair["restricted_wait"] = assigned_waits(
+                groups[pair["control"]], groups[pair["treatment"]], pair["transitions"],
+                meta["timeout_s"] * 10**9, summary["exposure"]["outside_attempts_interval_ns"][1])
 
 
 def sensitivity(left, right, common, mode):

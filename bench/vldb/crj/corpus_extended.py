@@ -162,6 +162,7 @@ def report(folder):
         stats = cohort.evaluate(run, observer, refs, {}, issues, answers, sizes, validated)
         stats["exposure"] = exposure.job(run, validated)
         stats["pairs"] = comparisons(meta, groups, phase)
+        exposure.completion_bounds(stats, meta, groups)
         if meta["diagnostics"]:
             diagnostics(stats, groups, phase)
         campaigns[tag] = stats

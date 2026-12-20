@@ -46,6 +46,13 @@ def outcomes(pairs):
         yield (name, f"{times['delta_ns']/1e9:+.4f}", histories, ", ".join(transitions))
 
 
+def waits(pairs):
+    for name, pair in pairs.items():
+        w = pair["restricted_wait"]
+        intervals = [f"[{a/1e9:+.4f}, {b/1e9:+.4f}]" for a, b in w["interval_ns"].values()]
+        yield (name, w["arms"]["control"]["n"], w["horizon_ns"]//10**9, f"{w['delta_ns']/1e9:+.4f}", *intervals)
+
+
 def effects(pairs):
     for name, pair in pairs.items():
         t = pair["timing"]
@@ -75,6 +82,8 @@ def panels(tag, job):
                      effects(pairs))
     yield from table(["Control/treatment", "Δ s", "Changed history", "Status transitions, count (Δ s)"],
                      outcomes(pairs))
+    yield from table(["Control/treatment", "Slots", "Horizon s", "Wait Δ s", "With restarts s", "All starts s"],
+                     waits(pairs))
     rows = ((name, *row) for name, pair in pairs.items() for row in clocks(pair))
     yield from table(["Pair", "Arm", "Calls", "p50 ms", "p95 ms", "p99 ms", "Exchange/s"], rows)
 
@@ -101,6 +110,9 @@ def render(raw):
         "The transition table retains every assigned slot in each comparison. Δ is treatment "
         "minus control request wall time in seconds. Changed history counts differing process "
         "generations or request positions. The report retains exact nanoseconds and all IDs.", "",
+        "Wait Δ sums restricted waits, charging each failed slot the entire horizon. "
+        "The two intervals allow the shared unmeasured job time to fall on restart recipients "
+        "or on any first request. These are allocation bounds.", "",
     ]
     for tag in sorted(jobs, key=lambda k: jobs[k]["utc_seconds"]["started"]):
         lines.extend(panels(tag, jobs[tag]))

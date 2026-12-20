@@ -147,6 +147,37 @@ excluded from paired latency analysis.
   impossible to assign the whole residual to worker initialization.
   Missing read samples propagate to an unknown byte total.
 
+### Completion under uncertain launch costs
+
+The [all-assignment calculation](crj-corpus-completion.md) gives
+each failure the full horizon $H$ (the protocol timeout). Charge
+$\min(w_i,H)$ to a typed response with request wall time $w_i$.
+For a pair let $\Delta$ be the total treatment charge minus the
+control charge. A timeout changing to a cap adds zero to this
+difference. A memory failure changing to an answer before $H$
+reduces it by $H-w_i$. This differs from both actual elapsed
+time and latency conditional on success.
+
+One outside-request budget $B$ covers the **entire** job, including
+the other policies, with one second added for clock resolution.
+Allow nonnegative overheads summing to at most $B$ on first requests
+following a restart. In a second model include initial launches too.
+Identify recipients before selecting IDs. In arm $a$, let $S_a$
+sum $\max(0,H-w_i)$ over typed recipients. The attainable bounds are
+
+$$
+[\Delta-\min(B,S_{\rm control}),\
+ \Delta+\min(B,S_{\rm treatment})].
+$$
+
+Each nanosecond of overhead can increase one successful request's
+charge by one nanosecond until its slack runs out. Spending only on
+control recipients reaches the lower endpoint. Spending only on
+treatment recipients reaches the upper. The two endpoints need
+different allocations, and different pairs can require different
+allocations. Neither model observes readiness latency. The report
+also retains the exact integer counts by horizon under each model.
+
 ## Replay
 
 Run public preparation from the repository root. Choose a new directory

@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 import gzip
+from itertools import product
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -179,6 +180,9 @@ class Extensions(unittest.TestCase):
             partition = timed["pairs"]["main/integrated"]["assigned_wall"]
             self.assertEqual(partition["by_status"]["timeout->timeout"]["n"], 4)
             self.assertEqual(partition["by_query"]["c2rpqs/217"]["ties"], 4)
+            waits = timed["pairs"]["main/integrated"]["restricted_wait"]
+            self.assertEqual(waits["horizon_ns"], 60 * 10**9)
+            self.assertEqual(waits["by_status_ns"]["timeout->timeout"], 0)
             filtered = campaigns[f"filtered-crj6-crj9-{mode}"]
             self.assertNotIn("main", filtered["arms"])
             support = filtered["pairs"]["support-scalar/support-bits"]["timing"]
@@ -229,6 +233,25 @@ class Extensions(unittest.TestCase):
         self.assertEqual(list(tables.clocks(p)), [])
         self.assertEqual(next(tables.effects({"a/b": p}))[1:5], (0, "—", "—", "—"))
         self.assertIn("timeout→ok 4", next(tables.outcomes({"a/b": p}))[-1])
+
+    def test_launch_cost_bounds_are_sharp_with_a_shared_budget(self):
+        def arm(initial, state, last):
+            return [dict(id=k, worker=0, start=s, wall_ns=w, status=t) for k, s, w, t in (
+                ("first", 1, initial, "ok"), ("aborted", 1, 1, state), ("next", 2, last, "ok"))]
+        left, right = arm(5, "timeout", 2), arm(3, "oversized_bytes", 4)
+        keys = ["first", "aborted", "next"]
+        for budget in range(6):
+            result = ext.exposure.assigned_waits(left, right, keys, 5, budget)
+            self.assertEqual(result["by_status_ns"]["timeout->oversized_bytes"], 0)
+            for model in ("startup", "restart"):
+                costs = []
+                for p, q, r, s in product(range(budget+1), repeat=4):
+                    if p+q+r+s <= budget and (model == "startup" or p+r == 0):
+                        costs.append(min(3+r, 5) + min(4+s, 5) - min(5+p, 5) - min(2+q, 5))
+                self.assertEqual(result["interval_ns"][model], [min(costs), max(costs)])
+        subset = ext.exposure.assigned_waits(left, right, ["aborted", "next"], 5, 6)
+        self.assertEqual(subset["arms"]["control"]["startup"]["recipients"], 1)
+        self.assertEqual(subset["interval_ns"]["restart"], [-1, 3])
 
     def test_mismatch_cannot_hide_behind_agreeing_workers(self):
         run = fixture(self.tag, self.observer, self.ref)
