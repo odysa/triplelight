@@ -110,7 +110,7 @@ fn fan<G: Snapshot + ?Sized>(
     Some(())
 }
 
-fn axis(pattern: &[Slot; 3]) -> Option<(usize, Perm, [TermId; 2])> {
+pub(super) fn axis(pattern: &[Slot; 3]) -> Option<(usize, Perm, [TermId; 2])> {
     let (perm, prefix, n) = choose_perm(&pattern.map(|s| match s {
         Slot::Const(v) => v,
         _ => None,
@@ -125,7 +125,7 @@ fn axis(pattern: &[Slot; 3]) -> Option<(usize, Perm, [TermId; 2])> {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    fn read_axis(&self, perm: Perm, key: [TermId; 2], n: usize) -> Option<Vec<TermId>> {
+    pub(super) fn read_axis(&self, perm: Perm, key: [TermId; 2], n: usize) -> Option<Vec<TermId>> {
         let mut ids = Vec::new();
         ids.try_reserve_exact(n).ok()?;
         let mut valid = true;

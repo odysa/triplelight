@@ -1,0 +1,9 @@
+{
+  "counts": {
+    "ok": 2016
+  },
+  "digests": {
+    "manifest.json": "e70b11a5244d572380c8c070b436bf99b25c61634be13e3847a3415fff9f16cf",
+    "samples.jsonl": "a937a616de11555996b2f69ad7a3784118d508acee3d8f6db1e29e6fd486bcd8"
+  }
+}

@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from check_trials import percentile, summarize
+from check_trials import check_settings, percentile, summarize
 from trials import checksum, schedule, controls
 
 
@@ -44,17 +44,36 @@ class CheckTrials(unittest.TestCase):
     def test_independent_variants(self):
         for arm in ("retire", "hub", "two"):
             self.assertEqual(controls(arm + "+@13"), dict(crj="paired", factor=arm, strip=13,
-                                                         strip_retire=True, diagonal=None))
+                                                         strip_retire=True, diagonal=None, support=None, closed=None))
             self.assertFalse(controls(arm + "@2")["strip_retire"])
         for arm in ("matching@8", "retire@1", "two@02", "hub+@0", "diagonal-all", "paired@2"):
             with self.assertRaises(ValueError):
                 controls(arm)
         self.assertEqual(controls("auto"), dict(crj="auto", factor=None, strip=None,
-                                               strip_retire=False, diagonal=None))
+                                               strip_retire=False, diagonal=None, support=None, closed=None))
+        self.assertEqual(controls("integrated"), dict(controls("auto"), support="bits", closed="components"))
+        self.assertIsNone(controls("meeting")["support"])
+        self.assertIsNone(controls("disabled")["closed"])
+        self.assertEqual(controls("support-bits")["support"], "bits")
+        self.assertEqual(controls("closed-vertices")["crj"], "meeting")
+        for arm in ("support-unknown", "closed-invalid", "support-"):
+            with self.assertRaises(ValueError):
+                controls(arm)
         self.assertEqual(controls("diagonal-walk")["crj"], "meeting")
         self.assertEqual(controls("meeting_filter")["factor"], "1")
         self.assertIsNone(controls("meeting")["diagonal"])
         self.assertIsNone(controls("disabled")["strip"])
+
+    def test_legacy_controls_only_as_a_complete_inactive_extension(self):
+        settings = {"main": controls("main")}
+        legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support")}}
+        check_settings(settings, legacy)
+        with self.assertRaises(ValueError):
+            check_settings({"integrated": controls("integrated")}, legacy)
+        with self.assertRaises(ValueError):
+            check_settings(settings, {"main": dict(legacy["main"], closed=None)})
+        with self.assertRaises(ValueError):
+            check_settings(settings, {"main": dict(legacy["main"], factor="1")})
 
     def test_nearest_rank(self):
         self.assertEqual(percentile([i*1_000_000 for i in range(1, 101)], 99), 99)

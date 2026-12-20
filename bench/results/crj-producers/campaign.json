@@ -1,0 +1,56 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "2ed6857b0b11eab47ca47fa46745c3d3b9eb0914fc9d60c0487b62bf6ebdee5d",
+      "release": "ce5545120986ac6582c8e2c4a59f8b6ca5566659edad6ffba1857c272dd2a177"
+    },
+    "ids": {
+      "main": "ac90a35ee1968a0a092c3714ca7e2bc8088951b2ea8350a27a9613d1cad1bc5d",
+      "release": "b3328067f859eed5147d276cdba99d1005e5580ebad330400c32fe9f48d2fa8e"
+    }
+  },
+  "fixtures": {
+    "closed": {
+      "split": "closed",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "closed-domain",
+        "closed-vertices",
+        "closed-components",
+        "integrated"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        8,
+        32,
+        64
+      ]
+    },
+    "supports": {
+      "split": "supports",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "support-scalar",
+        "support-bits",
+        "integrated"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        8,
+        64,
+        129
+      ]
+    }
+  }
+}

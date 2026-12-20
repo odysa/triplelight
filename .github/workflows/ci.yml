@@ -65,6 +65,10 @@ jobs:
           cmp bench/results/crj-returns/summary.json "$RUNNER_TEMP/crj-returns.json"
           python3 -B bench/vldb/crj/return_effects.py bench/results/crj-returns > "$RUNNER_TEMP/return-effects.json"
           cmp bench/results/crj-returns/effects.json "$RUNNER_TEMP/return-effects.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-producers > "$RUNNER_TEMP/crj-producers.json"
+          cmp bench/results/crj-producers/summary.json "$RUNNER_TEMP/crj-producers.json"
+          python3 -B bench/vldb/crj/producer_effects.py bench/results/crj-producers > "$RUNNER_TEMP/producer-effects.json"
+          cmp bench/results/crj-producers/effects.json "$RUNNER_TEMP/producer-effects.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done

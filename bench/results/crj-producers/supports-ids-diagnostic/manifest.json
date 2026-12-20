@@ -1,0 +1,143 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "supports",
+    "workload_sha256": "03df7178f9de37c675f7d6d9dfc5b01aaa9e8400a2a296a3c1b2c17702dd809f",
+    "graph_sha256": "85e052a0e59319a675d5afb233f7762d91a6c54002d281153ea2772beed01cc1"
+  },
+  "expected_triples": 15667,
+  "query_sha256": {
+    "common-8": "9f849087c797106fea66a6459952e0e77fefd9f04548f4ce45582163a4cfac99",
+    "apart-8": "ec170c47f6543d6033a296a804f5a53cdb541d6b07ee6050bb1c4d884d3f8c90",
+    "stagger-8": "c47a420a1b660bc9e057a2a8e6c09faaa0018e59eb20480180303266c1cdf760",
+    "return-8": "8cc19e2cf5e58918de6f84b69d1135172ca233a229dd352e35673362839752d1",
+    "star-8": "9485565f80a3adc034abf2082b40420410ec6eec322d667a73ce89d34525507d",
+    "repeat-8": "7e043ad26fcf14f136f56b9baa726ae750ee8c7a6169b74cc3d0c005f9054a1e",
+    "inverse-8": "339e41af6b90d271f10d5d6c521f9816156da0c4dabf937c9db8f660f4246f2f",
+    "guard-8": "7182135d2354ec9e6c406134b9e17f15303fd8472250eb479d93fabe0178ace3",
+    "missing-8": "a789f5d11a008e4adb3a9a16f6d0d2163f28487d9495ff5bd6f32c4f3b2908ed",
+    "common-64": "93d38cae6337f45627031861e1416cc250766fc482bebc2e53cb1cb7b82cef0f",
+    "apart-64": "e9e84759952709c13b9f547cf278eeec2355b1b7fe062acb3da6a0873922af58",
+    "stagger-64": "8adc2f5c11d876ac783bb856e74b53fd4ef59a552cb89f84ebd00508123c6ea0",
+    "return-64": "1a10e643ae1a1d04142f8ee23733199fb34b55ac770f3b2cd6a43670993afa92",
+    "star-64": "eb2b309e5a803c1545d7dd1eecc3010b4f86c732cafc33ea1fd90e9806160b6f",
+    "repeat-64": "ece48a5abd2c3329b5f150af6293df5abf8d93ae879e993d4ecbf5b31d86de2b",
+    "inverse-64": "68aa231e82863615d3b75c1c8e79827f2a7edcd7a68b212ebdeee2465ba99465",
+    "guard-64": "f11d37daea7192f47c9ffe436c3644836a4ef7e35fd7ddabcfa862946a391b1c",
+    "missing-64": "de7b9c0f35c505dff00e5bfe3938855c215cceaab65089dfa63cabdd6b25051e",
+    "common-129": "baca7201b2dece2d116773c205704766cf177f047331ca77c6a68a62a60c2445",
+    "apart-129": "ae6547e9e634640c8ad61cd415edb87e33456709d6c4e3a3a4a362ae06df1357",
+    "stagger-129": "e1b9a4c48fb6096bb091b5fd892ebc86662c20178704cf531d410d49f838dfbf",
+    "return-129": "4c796b58b84f8c74b7632f0fcf0034517f41576722492ed6f64258bcfe6d3bfe",
+    "star-129": "88454f6d93dc56472c5dd828acc40d0e623eb090d23f1dd0907dbfa6d5da23bc",
+    "repeat-129": "92fa3f470ea230af2d089c5c7953ef734745b5b6cbd5741cd5f66fbeb687b094",
+    "inverse-129": "5166d5e2f3dc4d30fa2fa8c4d8fe0d55d2936abfee8d2ce62241d80052da14d9",
+    "guard-129": "43d34cca5ad8abdd81f29de524dae32f2eb1572ad263284bf896b64a970b32e9",
+    "missing-129": "91184cd0a9b31307f31c9ec9095c9a9271a0477e951a73d2f55a47ec0e7eee23"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "ac90a35ee1968a0a092c3714ca7e2bc8088951b2ea8350a27a9613d1cad1bc5d",
+    "release": "b3328067f859eed5147d276cdba99d1005e5580ebad330400c32fe9f48d2fa8e"
+  },
+  "store": "ed2676a19fcb9992baeae63078192935cd9abe88c5c30b1a0a1dc451dc108de4",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T16:07:32Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "support-scalar"
+    ],
+    [
+      0,
+      "support-bits"
+    ],
+    [
+      0,
+      "integrated"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "support-scalar": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": "scalar",
+      "closed": null
+    },
+    "support-bits": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": "bits",
+      "closed": null
+    },
+    "integrated": {
+      "crj": "auto",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": "bits",
+      "closed": "components"
+    }
+  },
+  "factor_policy": {}
+}

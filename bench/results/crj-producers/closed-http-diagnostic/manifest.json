@@ -1,0 +1,147 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "closed",
+    "workload_sha256": "127b158210720cdf7c44ad93e44355b918fd9d7682ea3b7295112370ef8156fe",
+    "graph_sha256": "7871cdd983019faf97a400f2c7b69699bd3c57aedd239ba0cff7f6f2e67e2cab"
+  },
+  "expected_triples": 4665,
+  "query_sha256": {
+    "chain-8": "e9a832ce23befc29066a2221ddd1d583071afbbe7281ebc45f3ea78920ad45ea",
+    "cycle-8": "acdb5cca4fe8cb5b9ac58215b968a817d9ad0b295294862c5965c27a38201915",
+    "funnel-8": "1981eb1f6b1aac7a4b0eb391e755fc900f4f21badc8b8e88c15621cb14937782",
+    "bridges-8": "4d5e953959e746b5e710a465dfb914150a19165355d1612937c7ade8b906746e",
+    "cross-8": "9a51ac58da876bc4bf9b17dd5cf6a0412590af820a9ffbc543fbd7a38fd388ae",
+    "spokes-8": "f3f8af69cd1686a1ffb25a36b2982d5b043b7328eed29bd8b18698ea8b3ebf76",
+    "chain-32": "cb7881a688ab1890c0381a5b84b69fdd9829ef8bb7cde44dcb7f60bc48fe9745",
+    "cycle-32": "fc05a0d0b8a62f2e5f11d8fccc26d711bde39d91931fa8f4b5fc4f4943a761f0",
+    "funnel-32": "014b239d381e32f9d66e7fe803149fc8a8e7113328ee388ad10170893cdc7ee1",
+    "bridges-32": "4dc065579293325e902c9e7c12f962d9d2053e4b87671b9077525e15b2747f6c",
+    "cross-32": "3d4ae2f998500a1cc781d0117298968c7c52d23d235ca6c4e94b51fb45f6b2f5",
+    "spokes-32": "ec4b2f159581a3422e9b9a83687ca5aea54644eed4ecce53fc2d90dcd8666e8b",
+    "chain-64": "17dff69b8ac5aed18a28abff71a54b9178708717738880283b2c1d3a5c486e11",
+    "cycle-64": "ac816c2d90733b37a76e2db710568fc702c8df69f9b8df33e4c347ec63f2be32",
+    "funnel-64": "47faa27e10043caf4309d53536cf7ac8f34875980ba5222ea82d068d6ac52735",
+    "bridges-64": "c786b2e6ab4507f80fd3f47ab07574642113323bf2b2208d83786e673fecd01c",
+    "cross-64": "d9135e8f4cf59c3f0db4b5f845e3153bf75e72eca7115536fafa48045a558d17",
+    "spokes-64": "49802998b2e9b1722bc5b64a3fa8206526ed575c014f1ce586fd22ac821e6f9e"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "http",
+  "binaries": {
+    "main": "2ed6857b0b11eab47ca47fa46745c3d3b9eb0914fc9d60c0487b62bf6ebdee5d",
+    "release": "ce5545120986ac6582c8e2c4a59f8b6ca5566659edad6ffba1857c272dd2a177"
+  },
+  "store": "d9c0780205cc8e278bffde4665265eef0d384aa3d14e7becfafc47cd2233834a",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T16:12:53Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "closed-domain"
+    ],
+    [
+      0,
+      "closed-vertices"
+    ],
+    [
+      0,
+      "closed-components"
+    ],
+    [
+      0,
+      "integrated"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "closed-domain": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "domain"
+    },
+    "closed-vertices": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "vertices"
+    },
+    "closed-components": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "components"
+    },
+    "integrated": {
+      "crj": "auto",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": "bits",
+      "closed": "components"
+    }
+  },
+  "factor_policy": {}
+}

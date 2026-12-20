@@ -1,0 +1,369 @@
+{
+  "supports": {
+    "work": {
+      "support-scalar": {
+        "edges": 47518,
+        "lists": 42214,
+        "probes": 41009,
+        "output": 38134
+      },
+      "support-bits": {
+        "edges": 6612,
+        "lists": 6945,
+        "probes": 4424,
+        "output": 38134
+      },
+      "integrated": {
+        "edges": 6612,
+        "lists": 6945,
+        "probes": 4424,
+        "output": 38134
+      }
+    },
+    "ids": {
+      "main/meeting": {
+        "geomean": 6.536916,
+        "wins": 27,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "stagger-129"
+      },
+      "meeting/support-scalar": {
+        "geomean": 4.196485,
+        "wins": 27,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "missing-129"
+      },
+      "support-scalar/support-bits": {
+        "geomean": 1.246686,
+        "wins": 22,
+        "ties": 0,
+        "losses": {
+          "missing-8": 0.925125,
+          "apart-64": 0.892228,
+          "missing-64": 0.98414,
+          "apart-129": 0.875511,
+          "missing-129": 0.993258
+        },
+        "largest_gain": "return-129"
+      },
+      "main/support-bits": {
+        "geomean": 34.19918,
+        "wins": 27,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "stagger-129"
+      },
+      "main/integrated": {
+        "geomean": 34.021836,
+        "wins": 27,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "stagger-129"
+      },
+      "main/disabled": {
+        "geomean": 0.981634,
+        "wins": 4,
+        "ties": 0,
+        "losses": {
+          "common-8": 0.991337,
+          "apart-8": 0.945226,
+          "stagger-8": 0.946665,
+          "return-8": 0.959654,
+          "star-8": 0.98435,
+          "repeat-8": 0.977152,
+          "inverse-8": 0.987889,
+          "guard-8": 0.97878,
+          "missing-8": 0.948581,
+          "common-64": 0.9885,
+          "apart-64": 0.985195,
+          "stagger-64": 0.973391,
+          "return-64": 0.97207,
+          "star-64": 0.98813,
+          "repeat-64": 0.974348,
+          "inverse-64": 0.979216,
+          "guard-64": 0.991795,
+          "missing-64": 0.980636,
+          "apart-129": 0.995008,
+          "stagger-129": 0.990391,
+          "return-129": 0.986574,
+          "guard-129": 0.990961,
+          "missing-129": 0.975993
+        },
+        "largest_gain": "common-129"
+      }
+    },
+    "http": {
+      "main/meeting": {
+        "geomean": 4.998834,
+        "wins": 27,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "stagger-129"
+      },
+      "meeting/support-scalar": {
+        "geomean": 2.513203,
+        "wins": 26,
+        "ties": 0,
+        "losses": {
+          "stagger-8": 0.831833
+        },
+        "largest_gain": "missing-129"
+      },
+      "support-scalar/support-bits": {
+        "geomean": 1.127487,
+        "wins": 21,
+        "ties": 0,
+        "losses": {
+          "common-8": 0.991037,
+          "apart-8": 0.9862,
+          "apart-64": 0.947599,
+          "missing-64": 0.977492,
+          "apart-129": 0.915415,
+          "missing-129": 0.958425
+        },
+        "largest_gain": "return-129"
+      },
+      "main/support-bits": {
+        "geomean": 14.164714,
+        "wins": 27,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "stagger-129"
+      },
+      "main/integrated": {
+        "geomean": 14.02765,
+        "wins": 27,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "stagger-129"
+      },
+      "main/disabled": {
+        "geomean": 1.003695,
+        "wins": 19,
+        "ties": 0,
+        "losses": {
+          "stagger-8": 0.949989,
+          "guard-8": 0.990016,
+          "repeat-64": 0.992598,
+          "inverse-64": 0.99528,
+          "return-129": 0.98444,
+          "repeat-129": 0.984671,
+          "inverse-129": 0.999009,
+          "guard-129": 0.993931
+        },
+        "largest_gain": "repeat-8"
+      }
+    }
+  },
+  "closed": {
+    "work": {
+      "closed-domain": {
+        "vertices": 520,
+        "edges": 4451,
+        "prefixes": 60044,
+        "rows": 5600,
+        "domain_seeks": 1092,
+        "scc_seeks": 0,
+        "support_seeks": 4922
+      },
+      "closed-vertices": {
+        "vertices": 419,
+        "edges": 4356,
+        "prefixes": 59952,
+        "rows": 5600,
+        "domain_seeks": 1092,
+        "scc_seeks": 3554,
+        "support_seeks": 4727
+      },
+      "closed-components": {
+        "vertices": 419,
+        "edges": 520,
+        "prefixes": 5600,
+        "rows": 5600,
+        "domain_seeks": 1092,
+        "scc_seeks": 3554,
+        "support_seeks": 670
+      },
+      "integrated": {
+        "vertices": 419,
+        "edges": 520,
+        "prefixes": 5600,
+        "rows": 5600,
+        "domain_seeks": 1092,
+        "scc_seeks": 3554,
+        "support_seeks": 670
+      }
+    },
+    "ids": {
+      "main/meeting": {
+        "geomean": 3.404103,
+        "wins": 17,
+        "ties": 0,
+        "losses": {
+          "funnel-8": 0.984943
+        },
+        "largest_gain": "bridges-64"
+      },
+      "meeting/closed-domain": {
+        "geomean": 1.38077,
+        "wins": 14,
+        "ties": 0,
+        "losses": {
+          "chain-8": 0.875303,
+          "cycle-32": 0.991521,
+          "spokes-32": 0.92575,
+          "spokes-64": 0.994459
+        },
+        "largest_gain": "funnel-64"
+      },
+      "closed-domain/closed-vertices": {
+        "geomean": 1.147712,
+        "wins": 7,
+        "ties": 0,
+        "losses": {
+          "funnel-8": 0.770458,
+          "bridges-8": 0.923092,
+          "cross-8": 0.913434,
+          "spokes-8": 0.956705,
+          "funnel-32": 0.887103,
+          "bridges-32": 0.96633,
+          "cross-32": 0.939087,
+          "cycle-64": 0.968576,
+          "bridges-64": 0.92898,
+          "cross-64": 0.917398,
+          "spokes-64": 0.961021
+        },
+        "largest_gain": "chain-64"
+      },
+      "closed-vertices/closed-components": {
+        "geomean": 2.038853,
+        "wins": 17,
+        "ties": 0,
+        "losses": {
+          "chain-8": 0.946024
+        },
+        "largest_gain": "bridges-64"
+      },
+      "main/closed-components": {
+        "geomean": 10.998746,
+        "wins": 18,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "bridges-64"
+      },
+      "main/integrated": {
+        "geomean": 10.752405,
+        "wins": 18,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "bridges-64"
+      },
+      "main/disabled": {
+        "geomean": 1.002598,
+        "wins": 6,
+        "ties": 0,
+        "losses": {
+          "funnel-8": 0.984234,
+          "bridges-8": 0.989183,
+          "cross-8": 0.939034,
+          "spokes-8": 0.98293,
+          "chain-32": 0.985975,
+          "cycle-32": 0.966658,
+          "bridges-32": 0.975807,
+          "spokes-32": 0.980001,
+          "chain-64": 0.983335,
+          "cycle-64": 0.998868,
+          "funnel-64": 0.979522,
+          "bridges-64": 0.978959
+        },
+        "largest_gain": "chain-8"
+      }
+    },
+    "http": {
+      "main/meeting": {
+        "geomean": 2.341324,
+        "wins": 15,
+        "ties": 0,
+        "losses": {
+          "chain-8": 0.935681,
+          "cycle-8": 0.996372,
+          "funnel-8": 0.978167
+        },
+        "largest_gain": "bridges-64"
+      },
+      "meeting/closed-domain": {
+        "geomean": 1.143593,
+        "wins": 13,
+        "ties": 0,
+        "losses": {
+          "chain-8": 0.984887,
+          "cycle-32": 0.982753,
+          "spokes-32": 0.750312,
+          "cycle-64": 0.961589,
+          "spokes-64": 0.814203
+        },
+        "largest_gain": "funnel-64"
+      },
+      "closed-domain/closed-vertices": {
+        "geomean": 1.032332,
+        "wins": 6,
+        "ties": 0,
+        "losses": {
+          "cycle-8": 0.989273,
+          "funnel-8": 0.953852,
+          "cross-8": 0.973888,
+          "spokes-8": 0.955269,
+          "cycle-32": 0.959727,
+          "funnel-32": 0.912397,
+          "cross-32": 0.943546,
+          "cycle-64": 0.967269,
+          "funnel-64": 0.992939,
+          "bridges-64": 0.940396,
+          "cross-64": 0.960079,
+          "spokes-64": 0.999651
+        },
+        "largest_gain": "chain-64"
+      },
+      "closed-vertices/closed-components": {
+        "geomean": 1.423067,
+        "wins": 18,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "bridges-64"
+      },
+      "main/closed-components": {
+        "geomean": 3.933485,
+        "wins": 18,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "bridges-64"
+      },
+      "main/integrated": {
+        "geomean": 3.851536,
+        "wins": 17,
+        "ties": 0,
+        "losses": {
+          "chain-8": 0.971975
+        },
+        "largest_gain": "bridges-64"
+      },
+      "main/disabled": {
+        "geomean": 1.009418,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "funnel-8": 0.981628,
+          "funnel-32": 0.977345,
+          "cross-32": 0.993114,
+          "spokes-32": 0.996762,
+          "cycle-64": 0.966266,
+          "funnel-64": 0.977893,
+          "cross-64": 0.987316
+        },
+        "largest_gain": "spokes-8"
+      }
+    }
+  }
+}
