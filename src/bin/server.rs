@@ -3,7 +3,7 @@
 use crate::load;
 use std::io::Read;
 use std::time::Instant;
-use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_csv, serialize_tsv, IdsJsonStream}};
+use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_csv, serialize_tsv, IdsJsonStream, JsonQuery, JsonScan, query_for_json}};
 use triplelight::opt::stats::Stats;
 use triplelight::store::StoreUpdate;
 
@@ -77,6 +77,13 @@ fn query_memory(args: &[String]) -> Option<u64> {
 #[derive(Clone, Copy, PartialEq)]
 enum Format { Json, Tsv, Csv }
 
+impl Format {
+    fn raw_ids(self, timeout: Option<std::time::Duration>, memory: Option<u64>) -> bool {
+        // Keep limited CSV and TSV queries inside the checked decode boundary.
+        self == Self::Json || (timeout.is_none() && memory.is_none())
+    }
+}
+
 fn format_from_accept(accept: &str) -> Format {
     // RFC 9110 content negotiation over the three formats we write: whole media types only (parameters other than `q` are
     // ignored), the highest `q` wins, `q=0` means "not acceptable", ties go to the earlier entry, and anything else
@@ -107,14 +114,115 @@ type Resp = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 /// while it is read, so the first bytes leave before the rest of the rows are decoded and the body is never held whole.
 enum Reply { Whole(Resp), Stream(Box<JsonReply>) }
 
+enum JsonSource {
+    Rows(IdsJsonStream<triplelight::exec::IdSolutions>),
+    Scan(JsonScan),
+}
+
+type WriteJob<'a> = Box<dyn FnOnce() + Send + 'a>;
+
+/// An idle writer can take a multi-window response so a query worker can
+/// serve another request. Zero-capacity channels keep completed results
+/// out of queues. If all writers are busy, the query worker writes inline.
+#[derive(Clone)]
+struct Writers<'a> {
+    slots: Vec<std::sync::mpsc::SyncSender<WriteJob<'a>>>,
+    writing: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    inline_limit: usize,
+}
+
+impl<'a> Writers<'a> {
+    fn start(scope: &'a std::thread::Scope<'a, '_>, workers: usize) -> Self {
+        let mut senders = Vec::new();
+        // Bound the number of extra live snapshots and result buffers,
+        // including on hosts with many cores.
+        for _ in 0..workers.min(4) {
+            let (tx, rx) = std::sync::mpsc::sync_channel::<WriteJob<'a>>(0);
+            let writer = std::thread::Builder::new().spawn_scoped(scope, move || {
+                for job in rx { job() }
+            });
+            if writer.is_err() { break }
+            senders.push(tx);
+        }
+        Self {
+            slots: senders,
+            writing: Default::default(),
+            inline_limit: workers.saturating_sub(1),
+        }
+    }
+
+    fn respond<S>(&self, reply: Box<JsonReply>, req: tiny_http::Request, snap: S)
+    where
+        S: std::ops::Deref + Send + 'a,
+        S::Target: triplelight::storage::Snapshot + Sized,
+    {
+        // Only hand off responses known to stream. HTTP/1.0 and explicit
+        // transfer preferences can require tiny-http to buffer an entire
+        // unknown-length body, so keep those under the query worker bound.
+        if self.slots.is_empty() || !reply.handoff || *req.http_version() <= (1, 0)
+            || req.headers().iter().any(|h| h.field.equiv("TE"))
+        {
+            return reply.respond(req, &*snap);
+        }
+        self.submit(Box::new(move || reply.respond(req, &*snap)));
+    }
+
+    fn submit(&self, mut job: WriteJob<'a>) {
+        use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+        use std::sync::mpsc::TrySendError::{Disconnected, Full};
+        // Ordinary streams finish on their query workers. Only transfer a
+        // response when one more writer could occupy the last query worker.
+        // The count carries no data and is just a scheduling hint.
+        struct Active<'c>(&'c AtomicUsize);
+        impl Drop for Active<'_> {
+            fn drop(&mut self) { self.0.fetch_sub(1, Relaxed); }
+        }
+        let active = self.writing.fetch_add(1, Relaxed);
+        let _active = Active(&self.writing);
+        if active < self.inline_limit { return job() }
+        for tx in &self.slots {
+            match tx.try_send(job) {
+                Ok(()) => return,
+                Err(Full(f) | Disconnected(f)) => job = f,
+            }
+        }
+        job();
+    }
+}
+
+/// Reserve capacity for incoming queries only when requested. Isolated
+/// streams may retain extra snapshots and increase large response latency.
+fn isolate_streams(args: &[String], memory: Option<u64>) -> bool {
+    memory.is_none() && args.iter().any(|a| a == "--isolate-streams")
+}
+
+/// Both server modes use the same limits on running queries and writes.
+fn query_workers<'a>(
+    scope: &'a std::thread::Scope<'a, '_>,
+    workers: usize,
+    isolate: bool,
+    run: impl FnOnce(Writers<'a>) + Copy + Send + 'a,
+) {
+    let writers = Writers::start(scope, if isolate { workers } else { 0 });
+    for _ in 0..workers {
+        let writers = writers.clone();
+        scope.spawn(move || run(writers));
+    }
+}
+
 struct JsonReply {
     content_type: &'static str,
-    stream: Option<IdsJsonStream<triplelight::exec::IdSolutions>>,
+    stream: Option<JsonSource>,
     first: std::collections::VecDeque<String>,
+    handoff: bool,
 }
 
 impl JsonReply {
-    fn prepare(sol: triplelight::exec::IdSolutions, snap: &impl triplelight::storage::Snapshot) -> std::io::Result<Self> {
+    fn prepare(sol: triplelight::exec::IdSolutions, snap: &impl triplelight::storage::Snapshot, budget: Option<&MemoryBudget>) -> std::io::Result<Self> {
+        // Both server modes keep budgeted queries and computed terms on their
+        // query workers. A scratch term may own an arbitrarily large value.
+        let simple = budget.is_none() && sol.scratch.capacity() == 0;
+        let ids = sol.ids.capacity() * size_of::<triplelight::model::TermId>();
         // Read the head and the first window before the status line, so a
         // dictionary failure there still answers 500.
         let mut stream = IdsJsonStream::new(sol, snap.has_rdf12_terms());
@@ -124,18 +232,24 @@ impl JsonReply {
             if let Some(chunks) = stream.next_chunks(snap)? { first.extend(chunks); }
         }
         let stream = if stream.has_pending_rows() {
-            Some(stream)
+            Some(JsonSource::Rows(stream))
         } else {
             // Most answers already fit one window. Finish without a thread.
             if let Some(trailer) = stream.next_chunks(snap)? { first.extend(trailer); }
             None
         };
-        Ok(Self { content_type, stream, first })
+        // Limit the ID vector and first window retained by each extra writer.
+        // Later windows vary with literal sizes, and snapshots can pin an old
+        // generation during compaction. This is not a process memory limit.
+        const MAX_HANDOFF_BYTES: usize = 32 << 20;
+        let handoff = simple && stream.is_some()
+            && first.iter().fold(ids, |n, s| n.saturating_add(s.capacity())) <= MAX_HANDOFF_BYTES;
+        Ok(Self { content_type, stream, first, handoff })
     }
 
     fn respond(self, req: tiny_http::Request, snap: &impl triplelight::storage::Snapshot) {
         let mut body = JsonBody { chunks: self.first, pos: 0, windows: None };
-        let Some(mut stream) = self.stream else { return body.respond(req, self.content_type); };
+        let Some(source) = self.stream else { return body.respond(req, self.content_type); };
 
         // The writer drains one window while the producer formats the next.
         // No queued windows: a stalled socket keeps at most two windows alive.
@@ -144,17 +258,37 @@ impl JsonReply {
         std::thread::scope(|scope| {
             let (sender, receiver) = std::sync::mpsc::sync_channel(0);
             let producer = std::thread::Builder::new().spawn_scoped(scope, move || {
-                while let Some(window) = stream.next_chunks(snap).transpose() {
+                let windows: Box<dyn Iterator<Item = std::io::Result<Vec<String>>> + '_> = match source {
+                    JsonSource::Rows(mut stream) => Box::new(std::iter::from_fn(move || stream.next_chunks(snap).transpose())),
+                    JsonSource::Scan(scan) => Box::new(scan.windows(snap)),
+                };
+                for window in windows {
                     let failed = window.is_err();
                     if sender.send(window).is_err() || failed { break; }
                 }
             });
-            if let Err(e) = producer {
-                let _ = req.respond(tiny_http::Response::from_string(format!("could not start result writer: {e}")).with_status_code(503));
-                return;
+            let producer = match producer {
+                Ok(p) => p,
+                Err(e) => {
+                    let _ = req.respond(tiny_http::Response::from_string(format!("could not start result writer: {e}")).with_status_code(503));
+                    return;
+                }
+            };
+            // A scan opens on the producer thread and includes its header
+            // with the first decoded rows. Do not commit a 200 before then.
+            if body.chunks.is_empty() {
+                match receiver.recv().unwrap_or_else(|_| Err(std::io::Error::other("result writer stopped"))) {
+                    Ok(chunks) => body.chunks = chunks.into(),
+                    Err(e) => {
+                        let _ = req.respond(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500));
+                        let _ = producer.join();
+                        return;
+                    }
+                }
             }
             body.windows = Some(receiver);
             body.respond(req, self.content_type);
+            let _ = producer.join();
         });
     }
 }
@@ -257,16 +391,34 @@ fn answer<S: triplelight::storage::Snapshot>(snap: &S, q: &str, opts: &Options<'
     let exec_done = std::cell::Cell::new(None::<Instant>);
     let shape = std::cell::Cell::new((0usize, 0usize));
     let derived = triplelight::storage::derived_trace::enabled().then(|| { triplelight::storage::derived_trace::take(); Instant::now() });
-    let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| query_with(snap, q, opts))) {
-        Ok(Ok(r)) => {
+    // Traces time the whole output, which a stream spreads over the socket writes.
+    let streaming = before.is_none() && phases.is_none() && derived.is_none();
+    let evaluate = || if streaming && fmt == Format::Json {
+        query_for_json(snap, q, opts)
+    } else {
+        query_with(snap, q, opts).map(JsonQuery::Buffered)
+    };
+    let response = (|| { match std::panic::catch_unwind(std::panic::AssertUnwindSafe(evaluate)) {
+        Ok(Ok(JsonQuery::Scan(scan))) => Reply::Stream(Box::new(JsonReply {
+            // No IDs or result bytes have been retained. A scan is planned
+            // only for an unbudgeted, interrupt-free request.
+            content_type: scan.content_type(),
+            stream: Some(JsonSource::Scan(scan)), first: Default::default(), handoff: true,
+        })),
+        Ok(Ok(JsonQuery::Buffered(r))) => {
             exec_done.set(Some(Instant::now()));
             if let QueryResult::Ids(sol) = &r { shape.set((sol.rows, sol.vars.len())) }
-            // SPARQL JSON over id rows streams, unless a trace is on: the traces time the whole output, which a stream
-            // spreads over the socket writes.
-            let streaming = before.is_none() && phases.is_none() && derived.is_none();
             let (ct, b) = match r {
+                QueryResult::Ids(sol) if fmt != Format::Json => {
+                    use triplelight::exec::results::Delimited;
+                    let format = if fmt == Format::Csv { Delimited::Csv } else { Delimited::Tsv };
+                    match format.serialize_ids(&sol, snap) {
+                        Ok(output) => output,
+                        Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
+                    }
+                }
                 QueryResult::Ids(sol) if streaming => {
-                    return match JsonReply::prepare(sol, snap) {
+                    return match JsonReply::prepare(sol, snap, opts.memory_budget) {
                         Ok(reply) => Reply::Stream(Box::new(reply)),
                         Err(e) => Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
                     };
@@ -361,7 +513,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
     let (server, store, stats, refresh) = (&server, &store, &stats, &refresh);
-    std::thread::scope(|scope| for _ in 0..workers { scope.spawn(move || {
+    std::thread::scope(|scope| query_workers(scope, workers, isolate_streams(args, memory), move |writers| {
         for mut req in server.incoming_requests() {
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
@@ -425,14 +577,14 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let fmt = accept_of(&req);
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
-                        let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(&*snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { r.respond(req, &*snap); continue } }
+                        let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt.raw_ids(timeout, memory), entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
+                        match answer(&*snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { writers.respond(r, req, snap); continue } }
                     }
                 }
             };
             let _ = req.respond(resp);
         }
-    }); });
+    }));
 }
 
 /// Requests answered before their body was read (#123): an unauthorized update, or a declared body over the limit.
@@ -606,7 +758,7 @@ fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
                     Err(e) => eprintln!("statistics failed ({e}); continuing with greedy join order"),
                 }
             }); }
-            for _ in 0..workers { scope.spawn(move || {
+            query_workers(scope, workers, isolate_streams(args, memory), move |writers| {
             for mut req in server.incoming_requests() {
                 let url = req.url().to_string();
                 if url.split('?').next() == Some("/explain") {
@@ -631,13 +783,88 @@ fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
                     (Some(q), Ok(entailment)) => {
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
-                        let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { r.respond(req, snap); continue } }
+                        let opts = Options { stats: st.as_deref(), raw_ids: fmt.raw_ids(timeout, memory), entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
+                        match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { writers.respond(r, req, snap); continue } }
                     }
                 };
                 let _ = req.respond(resp);
             }
-            }); } });
+            }); });
+}
+
+#[cfg(test)]
+#[test]
+fn handoff_limits_the_retained_result_and_respects_query_budgets() {
+    let snap = triplelight::storage::MemorySnapshot::from_ntriples(
+        b"<http://example.org/a/long/enough/resource/name> <urn:p> <urn:o> .\n".as_slice(),
+    ).unwrap();
+    let q = "SELECT ?s WHERE { ?s <urn:p> ?o }";
+    let rows = |query: &str, n| {
+        let opts = Options { raw_ids: true, ..Default::default() };
+        let QueryResult::Ids(mut sol) = query_with(&snap, query, &opts).unwrap() else { panic!() };
+        assert_eq!(sol.ids.len(), 1);
+        sol.ids.resize(n, sol.ids[0]);
+        sol.rows = n;
+        sol
+    };
+    let multi = 131_073; // more than the largest row window
+    assert!(!JsonReply::prepare(rows(q, 1), &snap, None).unwrap().handoff);
+    assert!(JsonReply::prepare(rows(q, 1_200_000), &snap, None).unwrap().handoff);
+    let budget = MemoryBudget::new(256 << 20);
+    assert!(!JsonReply::prepare(rows(q, multi), &snap, Some(&budget)).unwrap().handoff);
+    let computed = rows("SELECT ?s WHERE { VALUES ?s { \"computed\" } }", multi);
+    assert!(!computed.scratch.is_empty());
+    assert!(!JsonReply::prepare(computed, &snap, None).unwrap().handoff);
+    // A short result can retain a large allocation. The vector alone fits
+    // exactly, but its first window takes it over the handoff threshold.
+    let mut retained = rows(q, multi);
+    retained.ids.reserve_exact((32 << 20) / size_of::<triplelight::model::TermId>() - multi);
+    assert!(!JsonReply::prepare(retained, &snap, None).unwrap().handoff);
+}
+
+#[cfg(test)]
+#[test]
+fn stream_isolation_is_explicit_and_budgeted_execution_stays_inline() {
+    let args = ["--isolate-streams".to_owned()];
+    assert!(!isolate_streams(&[], None));
+    assert!(isolate_streams(&args, None));
+    assert!(!isolate_streams(&args, Some(1024)));
+    std::thread::scope(|scope| {
+        query_workers(scope, 2, false, |writers| assert!(writers.slots.is_empty()));
+        query_workers(scope, 2, true, |writers| assert_eq!(writers.slots.len(), 2));
+    });
+}
+
+#[cfg(test)]
+#[test]
+fn one_stream_leaves_the_other_worker_free_without_a_handoff() {
+    use std::{sync::mpsc::channel, thread};
+    thread::scope(|scope| {
+        let writers = Writers::start(scope, 2);
+        for _ in 0..3 {
+            let (done, completed) = channel();
+            writers.submit(Box::new(move || done.send(thread::current().id()).unwrap()));
+            assert_eq!(completed.try_recv().unwrap(), thread::current().id());
+        }
+    });
+}
+
+#[cfg(test)]
+#[test]
+fn occupied_writers_apply_backpressure_without_queueing_a_response() {
+    use std::sync::mpsc::channel;
+    use std::thread;
+    thread::scope(|scope| {
+        let writers = Writers::start(scope, 1);
+        let (release, wait) = channel::<()>();
+        // Sending to a rendezvous channel waits for the writer to take
+        // the first job. Hold it there until the second job has returned.
+        writers.slots[0].send(Box::new(move || { let _ = wait.recv(); })).unwrap();
+        let (done, completed) = channel();
+        writers.submit(Box::new(move || done.send(thread::current().id()).unwrap()));
+        assert_eq!(completed.try_recv().unwrap(), thread::current().id());
+        drop(release);
+    });
 }
 
 #[cfg(test)]
@@ -671,6 +898,15 @@ mod accept_tests {
     }
 
     #[test]
+    fn delimited_queries_keep_the_limit_checks_during_decoding() {
+        for format in [Format::Csv, Format::Tsv] {
+            assert!(format.raw_ids(None, None));
+            assert!(!format.raw_ids(Some(std::time::Duration::from_secs(1)), None));
+            assert!(!format.raw_ids(None, Some(1024)));
+        }
+    }
+
+    #[test]
     fn q_zero_is_not_acceptable() {
         assert!(format_from_accept("text/csv;q=0, application/sparql-results+json") == Format::Json);
     }
@@ -688,4 +924,54 @@ mod accept_tests {
         assert!(format_from_accept("application/sparql-results+json;q=0.2, text/csv;q=0.8") == Format::Csv);
         assert!(format_from_accept("TEXT/CSV; charset=utf-8") == Format::Csv);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn disconnect_joins_the_scan_producer_and_releases_the_old_snapshot() {
+    use std::io::Write;
+    use std::sync::Arc;
+    use std::time::Duration;
+    use triplelight::store::Store;
+
+    let dir = std::env::temp_dir().join(format!("tl-reader-drop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("data.nt");
+    let mut writer = std::io::BufWriter::new(std::fs::File::create(&file).unwrap());
+    let literal = "x".repeat(1024);
+    for i in 0..10_000 { writeln!(writer, "<urn:s{i}> <urn:p> \"{literal}\" .").unwrap() }
+    writer.flush().unwrap();
+    drop(writer);
+    let store = Store::open(dir.join("db"), Some(&file), 1).unwrap();
+    let snap = store.snapshot();
+    let old = Arc::downgrade(&snap);
+    let opts = Options { raw_ids: true, ..Options::default() };
+    let reply = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| {
+        answer(&*snap, "SELECT ?o { ?s <urn:p> ?o }", &opts, Format::Json)
+    });
+    let Reply::Stream(reply) = reply else { panic!("expected stream") };
+    assert!(matches!(&reply.stream, Some(JsonSource::Scan(_))));
+    store.update("INSERT DATA { <urn:added> <urn:p> <urn:o> }").unwrap();
+
+    let timeout = Duration::from_secs(15);
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let mut client = std::net::TcpStream::connect(server.server_addr().to_ip().unwrap()).unwrap();
+    client.set_read_timeout(Some(timeout)).unwrap();
+    client.write_all(b"GET /sparql HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").unwrap();
+    let request = server.recv_timeout(timeout).unwrap().unwrap();
+    let (finished, wait) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        reply.respond(request, &*snap);
+        drop(snap);
+        finished.send(()).unwrap();
+    });
+    client.read_exact(&mut [0; 512]).unwrap();
+    drop(client);
+    wait.recv_timeout(timeout).expect("a dropped reader must release its worker");
+    worker.join().unwrap();
+    assert!(old.upgrade().is_none(), "producer retained the old view");
+    drop(store);
+    drop(Store::open(dir.join("db"), None, 1).unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
 }

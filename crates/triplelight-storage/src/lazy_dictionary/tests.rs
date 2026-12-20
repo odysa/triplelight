@@ -1,5 +1,87 @@
     use super::*;
     use triplelight_rdf::{Literal, NamedNode};
+
+    fn unified_directory(texts: &[&str]) -> Vec<u8> {
+        let mut bytes = (texts.len() as u32).to_le_bytes().to_vec();
+        for (i, text) in texts.iter().enumerate() {
+            bytes.extend((8 + 2 * i as u64).to_le_bytes());
+            bytes.extend(2u32.to_le_bytes());
+            bytes.extend(8u32.to_le_bytes());
+            bytes.extend(((1 << 60) | i as u64).to_be_bytes());
+            bytes.extend((text.len() as u32).to_le_bytes());
+            bytes.extend(text.as_bytes());
+            bytes.extend([0; 32]);
+        }
+        bytes
+    }
+
+    fn directory_hash(bytes: &[u8]) -> [u8; 32] {
+        Sha256::new().chain_update(UNIFIED_TAGGED_MAGIC).chain_update(bytes).finalize().into()
+    }
+
+    #[test]
+    fn directory_reader_distinguishes_short_reads_from_invalid_lengths() {
+        let large = format!("<urn:{}>", "x".repeat(64 * 1024));
+        let raw = unified_directory(&["<urn:a>", &large]);
+        let digest = directory_hash(&raw);
+        let read = |actual, declared, expected| {
+            let mut entries = Vec::new();
+            DirectoryReader::new(&raw[..actual], declared, UNIFIED_TAGGED_MAGIC)
+                .validate(Order::Unified, 12, expected, |entry| entries.push(entry))?;
+            Ok::<_, io::Error>(entries)
+        };
+        let entries = read(raw.len(), raw.len(), digest).unwrap();
+        assert_eq!(entries[1].last_text, large.as_bytes());
+        for end in [0, 3, 15, 22, 30, 38, raw.len() / 2, raw.len() - 1] {
+            assert_eq!(read(end, raw.len(), digest).err().unwrap().kind(), ErrorKind::UnexpectedEof);
+            assert_eq!(read(raw.len(), end, digest).err().unwrap().kind(), ErrorKind::InvalidData);
+        }
+        assert_eq!(read(raw.len(), raw.len(), [0; 32]).err().unwrap().kind(), ErrorKind::InvalidData);
+    }
+
+    #[test]
+    fn directory_validation_rejects_rehashed_invalid_entries_without_collecting_them() {
+        let validate = |bytes: &[u8]| {
+            DirectoryReader::new(bytes, bytes.len(), UNIFIED_TAGGED_MAGIC)
+                .validate(Order::Unified, 12, directory_hash(bytes), drop)
+        };
+        let raw = unified_directory(&["<urn:a>", "<urn:b>"]);
+        validate(&raw).unwrap();
+        // Count, first offset, block length, ID length, last text length.
+        for (start, forged) in [(0, u32::MAX), (4, 9), (12, 1), (12, u32::MAX), (16, 7), (28, 0), (28, u32::MAX)] {
+            let mut damaged = raw.clone();
+            damaged[start..start + 4].copy_from_slice(&forged.to_le_bytes());
+            assert_eq!(validate(&damaged).unwrap_err().kind(), ErrorKind::InvalidData);
+        }
+        for text in ["<urn:a>", "<urn:0>", "_:b"] {
+            assert!(validate(&unified_directory(&["<urn:a>", text])).is_err());
+        }
+        let mut trailing = raw;
+        trailing.push(0);
+        assert!(validate(&trailing).is_err());
+    }
+
+    #[test]
+    fn encoder_byte_budget_changes_only_batching() {
+        let mut writer = BlockWriter::new(Vec::new(), Order::Unified);
+        let mut expected = Vec::new();
+        // Charge three tiny fixture blocks as large ones. Verify the drain
+        // points and byte order without allocating several maximum-size IRIs.
+        for (n, size) in [LIMIT / 2 + 1, LIMIT / 2 + 1, MAX_TERM].into_iter().enumerate() {
+            let id = TermId((1 << 60) | n as u64);
+            let term: Term = NamedNode::new(format!("urn:item-{n}")).unwrap().into();
+            expected.extend(Order::Unified.write_format().encode(&[(id, term.clone())]).unwrap());
+            writer.push(id, term, size - 16).unwrap();
+            writer.flush().unwrap();
+            if n < 2 {
+                assert_eq!(writer.entries.len(), n);
+                assert_eq!(writer.pending_bytes, size);
+            }
+        }
+        assert!(writer.pending.is_empty());
+        assert_eq!(writer.pending_bytes, 0);
+        assert_eq!(writer.out, expected);
+    }
     fn legacy_dictionary(dir: &std::path::Path, entries: &[(u64, &str)]) {
         let mut bytes = b"RDFDIC01".to_vec();
         bytes.extend_from_slice(&(entries.len() as u64).to_le_bytes());
@@ -55,6 +137,12 @@
         })).unwrap();
         let actual = dir.join(UNIFIED_FILE);
         assert_eq!(std::fs::read(expected).unwrap(), std::fs::read(&actual).unwrap());
+        let index = LazyIndex::open(&actual, Order::Unified).unwrap();
+        assert_eq!(index.check_text_order().unwrap(), entries.len() as u64);
+        let last = index.entries.last().unwrap();
+        let tail = last.offset + last.length as u64 - 1;
+        OpenOptions::new().write(true).open(&actual).unwrap().set_len(tail).unwrap();
+        assert_eq!(index.check_text_order().unwrap_err().kind(), ErrorKind::UnexpectedEof);
         std::fs::remove_file(actual).unwrap();
 
         // A malformed short term after the large one still fails despite its valid kind prefix.
@@ -171,6 +259,26 @@
     }
 
     #[test]
+    fn unified_verification_rejects_duplicate_text_across_batches() {
+        let dir = std::env::temp_dir().join(format!("rdf-dict-boundary-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join(UNIFIED_FILE);
+        // Each individual block is sorted and all hashes and directory
+        // entries agree. Only the first term of block 65 breaks the order.
+        let boundary = 64 * 256u64;
+        let rows = (0..boundary + 2).map(|n| {
+            let text = if n == boundary { n - 1 } else { n };
+            let iri = NamedNode::new(format!("urn:{text:05}")).unwrap();
+            Ok((TermId((id_tag::IRI << 60) | n), iri.into()))
+        });
+        write_index_checked(&path, Order::Unified, rows, false).unwrap();
+        let index = LazyIndex::open(&path, Order::Unified).unwrap();
+        assert_eq!(index.entries.len(), 65);
+        assert_eq!(index.check_text_order().unwrap_err().kind(), ErrorKind::InvalidData);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn unified_dictionary_reports_a_corrupt_directory_or_block() {
         let dir = std::env::temp_dir().join(format!("rdf-unified-corrupt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -186,6 +294,7 @@
         bad_block[20] ^= 0xff;
         std::fs::write(&path, &bad_block).unwrap();
         let u = LazyIndex::open(&path, Order::Unified).unwrap();
+        assert_eq!(u.check_text_order().unwrap_err().kind(), ErrorKind::InvalidData);
         assert!(u.find_term(rows.iter().find(|(_, t)| t.starts_with('<')).unwrap().1.as_bytes()).is_err() || u.for_each(&mut |_, _| Ok(())).is_err());
         // A flipped byte in the directory fails at open; truncation fails at open.
         let mut bad_dir = good.clone();

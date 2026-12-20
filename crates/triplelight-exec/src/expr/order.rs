@@ -1,5 +1,7 @@
 //! ORDER BY: the order of a solution sequence under its keys, with LIMIT as top-k.
 mod iri;
+mod literal;
+pub(crate) use literal::losing_interval;
 use std::cmp::Ordering;
 use triplelight_rdf::Term;
 

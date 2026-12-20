@@ -118,7 +118,7 @@ impl SolutionsWriter {
     }
 
     fn content_type(&self) -> &'static str {
-        if self.version12 { JSON_TYPE_12 } else { JSON_TYPE }
+        json_content_type(self.version12)
     }
 
     fn row<T>(&self, row: impl IntoIterator<Item = Option<T>>, out: &mut String, mut term: impl FnMut(T, &mut String)) {
@@ -244,6 +244,75 @@ pub fn serialize_ids_to<D: Dictionary + Sync + ?Sized>(sol: &IdSolutions, dict: 
     Ok(())
 }
 
+#[doc(hidden)]
+pub enum JsonQuery {
+    Buffered(QueryResult),
+    Scan(JsonScan),
+}
+
+impl From<QueryResult> for JsonQuery {
+    fn from(r: QueryResult) -> Self { Self::Buffered(r) }
+}
+
+/// The HTTP JSON adapter can defer one large index scan. Everything else
+/// follows the same query path, including errors before the status line.
+#[doc(hidden)]
+pub fn query_for_json<S: crate::Snapshot>(snap: &S, text: &str, opts: &crate::Options<'_>) -> Result<JsonQuery, crate::QueryError> {
+    crate::catching_query_failure(|| {
+        let q = crate::parse_query(text, Default::default())?;
+        crate::run_with_select(snap, None, &q, opts, Default::default(), |ctx, snap, pattern, opts| {
+            // A deadline or budget failure must still produce a status
+            // before any body is sent. Preserve explicit plan requests.
+            if opts.raw_ids && opts.memory_budget.is_none() && opts.interrupt.is_none()
+                && !opts.force_wide_tables && !opts.auto_wide_tables && opts.entailment == crate::Entailment::Simple
+                && matches!(q, crate::Query::Select { dataset: None, .. })
+                && let Some(scan) = crate::bgp::scan::Projection::plan(ctx, pattern, window_rows())
+            {
+                return Ok(JsonQuery::Scan(JsonScan(scan, snap.has_rdf12_terms())));
+            }
+            crate::run_select(ctx, snap, pattern, opts).map(JsonQuery::Buffered)
+        })
+    })
+}
+
+#[doc(hidden)]
+pub struct JsonScan(crate::bgp::scan::Projection, bool);
+
+fn json_content_type(version12: bool) -> &'static str {
+    if version12 { JSON_TYPE_12 } else { JSON_TYPE }
+}
+
+impl JsonScan {
+    pub fn content_type(&self) -> &'static str { json_content_type(self.1) }
+
+
+    /// Open on the same pinned snapshot used to plan this request. The
+    /// header goes out with the first successfully decoded 4K rows. The
+    /// trailer is emitted only after successful exhaustion of the scan.
+    pub fn windows(self, snap: &impl crate::Snapshot) -> impl Iterator<Item = std::io::Result<Vec<String>>> {
+        let mut input = self.0.open(snap);
+        let mut writer = None;
+        let mut done = false;
+        std::iter::from_fn(move || {
+            if done { return None }
+            done = true;
+            let limit = if writer.is_none() { 4096 } else { window_rows() };
+            let rows = match input.next_rows(limit) {
+                Ok(Some(rows)) => rows,
+                Ok(None) => return Some(Ok(vec!["]}}".to_string()])),
+                Err(e) => return Some(Err(e)),
+            };
+            let mut head = String::new();
+            let writer = writer.get_or_insert_with(|| SolutionsWriter::start(&rows.vars, self.1, &mut head));
+            Some(writer.chunks(rows, snap, 0..rows.len(), !head.is_empty()).map(|mut chunks| {
+                if !head.is_empty() { chunks.insert(0, head) }
+                done = false;
+                chunks
+            }))
+        })
+    }
+}
+
 /// SPARQL JSON for id solutions, pulled one window of row chunks at a time: the head, then one parallel window of chunk
 /// strings per call (without joining the window into one allocation), then the closing braces. `S` is `&IdSolutions` or
 /// an owned `IdSolutions`, so a response body can own its rows and drain each chunk straight into the output buffer
@@ -287,7 +356,6 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
     /// The next window of body chunks, or `None` once the closing braces have been returned. The leading `,` is stripped
     /// from the first chunk of the first row window only.
     pub fn next_chunks<D: Dictionary + Sync + ?Sized>(&mut self, dict: &D) -> Result<Option<Vec<String>>, crate::storage::StorageError> {
-        use rayon::prelude::*;
         if let Some(head) = self.head.take() { return Ok(Some(vec![head])) }
         if self.finished { return Ok(None) }
         if !self.has_pending_rows() {
@@ -295,24 +363,8 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
             return Ok(Some(vec!["]}}".to_string()]));
         }
         let sol: &IdSolutions = self.sol.borrow();
-        let w = sol.width();
-        // Two chunks per worker let the reader overlap two windows within
-        // the old four-chunk bound. Cap each window at 128K rows so a large
-        // pool cannot turn a streamed response into one giant allocation.
-        let window = 4096 * (rayon::current_num_threads() * 2).min(32);
-        let end = self.next_row.saturating_add(window).min(sol.len());
-        let mut strings: Vec<String> = if w == 0 {
-            // An empty projection still has one empty object per match.
-            vec![",{}".repeat(end - self.next_row)]
-        } else {
-            let writer = &self.writer;
-            sol.ids[self.next_row * w..end * w].par_chunks(w * 4096)
-                .map(|c| writer.rows_json(sol, dict, c))
-                .collect::<Result<_, _>>()?
-        };
-        if self.next_row == 0 && let Some(first) = strings.first_mut() && first.starts_with(',') {
-            first.remove(0);
-        }
+        let end = self.next_row.saturating_add(window_rows()).min(sol.len());
+        let strings = self.writer.chunks(sol, dict, self.next_row..end, self.next_row == 0)?;
         self.next_row = end;
         Ok(Some(strings))
     }
@@ -324,6 +376,29 @@ impl<S: std::borrow::Borrow<IdSolutions>> IdsJsonStream<S> {
             return Ok(Some(chunks.pop().unwrap()));
         }
         Ok(Some(concat_pieces(&chunks)))
+    }
+}
+
+// Two chunks per worker let the reader overlap two windows within the
+// old four-chunk bound. Cap each window at 128K rows on large pools.
+fn window_rows() -> usize { 4096 * (rayon::current_num_threads() * 2).min(32) }
+
+impl SolutionsWriter {
+    fn chunks<D: Dictionary + Sync + ?Sized>(&self, sol: &IdSolutions, dict: &D, rows: std::ops::Range<usize>, first: bool) -> Result<Vec<String>, crate::storage::StorageError> {
+        use rayon::prelude::*;
+        let w = sol.width();
+        let mut strings: Vec<String> = if w == 0 {
+            // An empty projection still has one empty object per match.
+            vec![",{}".repeat(rows.len())]
+        } else {
+            sol.ids[rows.start * w..rows.end * w].par_chunks(w * 4096)
+                .map(|c| self.rows_json(sol, dict, c))
+                .collect::<Result<_, _>>()?
+        };
+        if first && let Some(first) = strings.first_mut() && first.starts_with(',') {
+            first.remove(0);
+        }
+        Ok(strings)
     }
 }
 
@@ -409,6 +484,79 @@ fn rows_json_sorted_1col<D: Dictionary + Sync + ?Sized>(name: &str, dict: &D, ch
 }
 
 impl SolutionsWriter {
+    /// Sparse, fully bound rows. Sort positions of changes within each column,
+    /// then merge those short lists into one dictionary request. A scan's
+    /// leading column is already sorted. Columns sharing a value also share
+    /// its formatted fragment, even for a large literal.
+    fn sparse_rows<const W: usize, D: Dictionary + Sync + ?Sized>(
+        &self,
+        dict: &D,
+        chunk: &[TermId],
+    ) -> Result<String, crate::storage::StorageError> {
+        debug_assert!(chunk.len() <= u16::MAX as usize && chunk.len().is_multiple_of(W));
+        let positions: [Vec<u16>; W] = std::array::from_fn(|col| {
+            let mut starts = Vec::with_capacity(chunk.len() / W);
+            starts.push(col as u16);
+            for p in (col + W..chunk.len()).step_by(W) {
+                if chunk[p] != chunk[p - W] { starts.push(p as u16); }
+            }
+            starts.sort_unstable_by_key(|&p| chunk[usize::from(p)]);
+            starts
+        });
+        let mut pending = positions.each_ref().map(Vec::as_slice);
+        let mut codes = vec![0u16; chunk.len()];
+        let mut ids = Vec::with_capacity(chunk.len());
+        loop {
+            let mut least = None;
+            for (col, starts) in pending.iter().enumerate() {
+                if let Some(&p) = starts.first() {
+                    let id = chunk[usize::from(p)];
+                    if least.is_none_or(|(_, other)| id < other) { least = Some((col, id)); }
+                }
+            }
+            let Some((col, id)) = least else { break };
+            if ids.last() != Some(&id) { ids.push(id); }
+            while let Some((&p, rest)) = pending[col].split_first() {
+                if chunk[usize::from(p)] != id { break }
+                codes[usize::from(p)] = ids.len() as u16;
+                pending[col] = rest;
+            }
+        }
+        drop(positions);
+        // Code zero repeats the preceding row's value in this column. Until
+        // the dictionary fills a span, its end counts occurrences for sizing.
+        let mut spans = vec![0..0; ids.len() + 1];
+        for i in 0..codes.len() {
+            if codes[i] == 0 { codes[i] = codes[i - W]; }
+            spans[usize::from(codes[i])].end += 1;
+        }
+        let fields: [String; W] = std::array::from_fn(|i| {
+            let prefix = if i == 0 { ",{" } else { "," };
+            format!("{prefix}{}", self.names[i])
+        });
+        let framing = 1 + fields.iter().map(String::len).sum::<usize>();
+        let mut bytes = framing.saturating_mul(chunk.len() / W);
+        let mut arena = String::with_capacity(ids.len() * 64);
+        dict.with_terms(&ids, &mut |i, term| {
+            let start = arena.len();
+            term_ref_json(term, &mut arena);
+            bytes = bytes.saturating_add((arena.len() - start).saturating_mul(spans[i + 1].end));
+            spans[i + 1] = start..arena.len();
+        })?;
+        drop(ids);
+        let mut out = String::new();
+        out.try_reserve_exact(bytes).map_err(std::io::Error::other)?;
+        for row in codes.as_chunks::<W>().0 {
+            for (field, &code) in fields.iter().zip(row) {
+                out.push_str(field);
+                out.push_str(&arena[spans[usize::from(code)].clone()]);
+            }
+            out.push('}');
+        }
+        debug_assert_eq!(out.len(), bytes);
+        Ok(out)
+    }
+
     /// For nearby IDs, use an offset table to sort and deduplicate in linear time.
     /// Before lookup each lane holds an occurrence count. The callback replaces it
     /// with the index of the formatted term and contributes its exact output size.
@@ -507,6 +655,15 @@ impl SolutionsWriter {
             return Ok(out);
         }
         let all_stored = !has_scratch && !chunk.contains(&UNBOUND);
+        // Keep the merge and position codes bounded. Wider or incomplete
+        // results continue through the general distinct-ID path below.
+        if all_stored && (512..=u16::MAX as usize).contains(&chunk.len()) {
+            match w {
+                2 => return self.sparse_rows::<2, _>(dict, chunk),
+                3 => return self.sparse_rows::<3, _>(dict, chunk),
+                _ => {}
+            }
+        }
         let mut distinct: Vec<TermId> = if all_stored && w > 1 && chunk.len() >= 256 {
             // Join results frequently repeat all but one binding. Drop consecutive
             // repeats in each column before sorting, while retaining original rows.
@@ -588,14 +745,14 @@ impl SolutionsWriter {
 /// (`123`, `1.5`, `1.5e3`, `true`), as in the spec's TSV examples.
 fn turtle_bare(datatype: &str, v: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let signed = |s: &str| s.strip_prefix(['+', '-']).unwrap_or(s).to_string();
+    fn signed(s: &str) -> &str { s.strip_prefix(['+', '-']).unwrap_or(s) }
     match datatype {
-        "http://www.w3.org/2001/XMLSchema#integer" => digits(&signed(v)),
+        "http://www.w3.org/2001/XMLSchema#integer" => digits(signed(v)),
         "http://www.w3.org/2001/XMLSchema#decimal" => { let u = signed(v); match u.split_once('.') { Some((a, b)) => digits(b) && (a.is_empty() || digits(a)), None => false } }
         "http://www.w3.org/2001/XMLSchema#double" => {
             let u = signed(v);
             match u.split_once(['e', 'E']) {
-                Some((m, e)) => digits(&signed(e)) && (digits(m) || m.split_once('.').is_some_and(|(a, b)| (a.is_empty() || digits(a)) && (b.is_empty() || digits(b)) && !(a.is_empty() && b.is_empty()))),
+                Some((m, e)) => digits(signed(e)) && (digits(m) || m.split_once('.').is_some_and(|(a, b)| (a.is_empty() || digits(a)) && (b.is_empty() || digits(b)) && !(a.is_empty() && b.is_empty()))),
                 None => false,
             }
         }
@@ -647,7 +804,8 @@ fn tsv_term(t: TermRef<'_>, out: &mut String) {
 
 /// True if an RFC 4180 CSV field containing `s` must be wrapped in double quotes.
 fn csv_needs_quote(s: &str) -> bool {
-    s.as_bytes().iter().any(|&b| matches!(b, b',' | b'"' | b'\n' | b'\r'))
+    // Independent byte comparisons let the common clean-field scan vectorize.
+    s.as_bytes().iter().fold(false, |any, &b| any | (b == b',') | (b == b'"') | (b == b'\n') | (b == b'\r'))
 }
 
 /// Append `s` to `out`, replacing each `"` with `quote_rep` without allocating.
@@ -745,39 +903,152 @@ fn csv_field(s: &str, out: &mut String) {
     }
 }
 
-/// SPARQL Results TSV for a solutions result: a header of `?var` names, then one tab-separated row per solution; an unbound
-/// variable is an empty field. Returns `None` for other result kinds (boolean and graph results have no TSV form).
-pub fn serialize_tsv(r: &QueryResult) -> Option<(&'static str, String)> {
-    let QueryResult::Solutions { vars, rows } = r else { return None };
-    let mut out = String::new();
-    out.push_str(&vars.iter().map(|v| format!("?{}", v.as_str())).collect::<Vec<_>>().join("\t"));
-    out.push('\n');
-    for row in rows {
-        for (i, cell) in row.iter().enumerate() {
-            if i > 0 { out.push('\t') }
-            if let Some(t) = cell { tsv_term(t.as_ref(), &mut out) }
+/// SPARQL Results text formats. CSV fields contain lexical values, TSV
+/// fields retain RDF term syntax. Neither format has a footer that could
+/// distinguish a failed dictionary read from a complete answer.
+#[derive(Clone, Copy)]
+pub enum Delimited { Csv, Tsv }
+
+impl Delimited {
+    fn content_type(self) -> &'static str {
+        match self {
+            Self::Csv => "text/csv; charset=utf-8",
+            Self::Tsv => "text/tab-separated-values; charset=utf-8",
         }
-        out.push('\n');
     }
-    Some(("text/tab-separated-values; charset=utf-8", out))
+
+    fn separator(self) -> char { match self { Self::Csv => ',', Self::Tsv => '\t' } }
+    fn newline(self) -> &'static str { match self { Self::Csv => "\r\n", Self::Tsv => "\n" } }
+
+    fn header(self, vars: &[Variable]) -> String {
+        let mut out = String::new();
+        for (i, var) in vars.iter().enumerate() {
+            if i > 0 { out.push(self.separator()); }
+            match self {
+                Self::Csv => csv_field(var.as_str(), &mut out),
+                Self::Tsv => { out.push('?'); out.push_str(var.as_str()); }
+            }
+        }
+        out.push_str(self.newline());
+        out
+    }
+
+    fn field(self, term: TermRef<'_>, out: &mut String) {
+        match self { Self::Csv => csv_term_field(term, out), Self::Tsv => tsv_term(term, out) }
+    }
+
+    fn serialize(self, result: &QueryResult) -> Option<(&'static str, String)> {
+        let QueryResult::Solutions { vars, rows } = result else { return None };
+        let mut out = self.header(vars);
+        for row in rows {
+            for (i, cell) in row.iter().enumerate() {
+                if i > 0 { out.push(self.separator()); }
+                if let Some(term) = cell { self.field(term.as_ref(), &mut out); }
+            }
+            out.push_str(self.newline());
+        }
+        Some((self.content_type(), out))
+    }
+
+    /// Formats a SELECT against its original dictionary. Retain the complete
+    /// text until every batch succeeds, without materializing owned RDF rows.
+    pub fn serialize_ids<D: Dictionary + Sync + ?Sized>(
+        self, sol: &IdSolutions, dict: &D,
+    ) -> Result<(&'static str, String), crate::storage::StorageError> {
+        use rayon::prelude::*;
+        let mut out = self.header(&sol.vars);
+        let width = sol.width();
+        if width == 0 {
+            for _ in 0..sol.len() { out.push_str(self.newline()); }
+        } else if !sol.is_empty() {
+            // Bound temporary storage by cells too, even on wide projections.
+            let batch = width * (16_384 / width).clamp(1, 4096);
+            if sol.ids.len() <= batch {
+                self.batch(sol, dict, &sol.ids, &mut out)?;
+            } else {
+                let window = batch * (2 * rayon::current_num_threads()).min(32);
+                for part in sol.ids.chunks(window) {
+                    let pieces: Vec<String> = part.par_chunks(batch).map(|ids| {
+                        let mut piece = String::new();
+                        self.batch(sol, dict, ids, &mut piece)?;
+                        Ok::<_, crate::storage::StorageError>(piece)
+                    }).collect::<Result<_, _>>()?;
+                    out.try_reserve(pieces.iter().map(String::len).sum()).map_err(std::io::Error::other)?;
+                    for piece in pieces { out.push_str(&piece); }
+                }
+            }
+        }
+        Ok((self.content_type(), out))
+    }
+
+    // Format each distinct term once. Scatter slices to the original cells
+    // because the dictionary may visit the requested IDs in any order.
+    fn batch<D: Dictionary + Sync + ?Sized>(
+        self, sol: &IdSolutions, dict: &D, ids: &[TermId], out: &mut String,
+    ) -> Result<(), crate::storage::StorageError> {
+        let width = sol.width();
+        let mut bytes = 0usize;
+        let mut arena = String::new();
+        let mut spans = vec![0..0; ids.len()];
+        let mut record = |positions: &[usize], term: TermRef<'_>| {
+            let start = arena.len();
+            self.field(term, &mut arena);
+            bytes = bytes.saturating_add((arena.len() - start).saturating_mul(positions.len()));
+            for &p in positions { spans[p] = start..arena.len(); }
+        };
+        let mut prefix = 0;
+        if width == 1 && sol.scratch.is_empty() && ids.first() != Some(&UNBOUND) && ids.windows(2).all(|w| w[0] < w[1]) {
+            // An ordered scan can usually write straight into the batch.
+            // Any callbacks that arrive early still use the ordinary spans.
+            dict.with_terms(ids, &mut |i, term| {
+                if i == prefix {
+                    self.field(term, out);
+                    out.push_str(self.newline());
+                    prefix += 1;
+                } else {
+                    record(&[i], term);
+                }
+            })?;
+            if prefix == ids.len() { return Ok(()) }
+        } else {
+            let mut order: Vec<usize> = (0..ids.len()).filter(|&p| ids[p] != UNBOUND).collect();
+            order.sort_unstable_by_key(|&p| ids[p]);
+            let mut stored = Vec::new();
+            let mut groups = Vec::new();
+            for positions in order.chunk_by(|&a, &b| ids[a] == ids[b]) {
+                let id = ids[positions[0]];
+                if let Some(term) = sol.scratch.get(&id) {
+                    record(positions, term.as_ref());
+                } else {
+                    stored.push(id);
+                    groups.push(positions);
+                }
+            }
+            if !stored.is_empty() {
+                dict.with_terms(&stored, &mut |i, term| record(groups[i], term))?;
+            }
+        }
+        let rows = (ids.len() - prefix) / width;
+        bytes = bytes.saturating_add((width - 1 + self.newline().len()) * rows);
+        out.try_reserve_exact(bytes).map_err(std::io::Error::other)?;
+        for row in spans[prefix..].chunks_exact(width) {
+            for (i, span) in row.iter().enumerate() {
+                if i > 0 { out.push(self.separator()); }
+                out.push_str(&arena[span.clone()]);
+            }
+            out.push_str(self.newline());
+        }
+        Ok(())
+    }
 }
 
-/// SPARQL Results CSV for a solutions result: a header of variable names, then one row per solution, fields in lexical form
-/// (lossy by design); an unbound variable is an empty field. Returns `None` for other result kinds.
-pub fn serialize_csv(r: &QueryResult) -> Option<(&'static str, String)> {
-    let QueryResult::Solutions { vars, rows } = r else { return None };
-    let mut out = String::new();
-    for (i, v) in vars.iter().enumerate() { if i > 0 { out.push(',') } csv_field(v.as_str(), &mut out) }
-    out.push_str("\r\n");
-    for row in rows {
-        for (i, cell) in row.iter().enumerate() {
-            if i > 0 { out.push(',') }
-            if let Some(t) = cell { csv_term_field(t.as_ref(), &mut out) }
-        }
-        out.push_str("\r\n");
-    }
-    Some(("text/csv; charset=utf-8", out))
-}
+/// SPARQL Results TSV for a solutions result, with a header of tab-separated
+/// variable names and an empty field for each unbound cell.
+pub fn serialize_tsv(r: &QueryResult) -> Option<(&'static str, String)> { Delimited::Tsv.serialize(r) }
+
+/// SPARQL Results CSV for a solutions result. Fields contain lexical values
+/// (lossy by design), with an empty field for each unbound cell.
+pub fn serialize_csv(r: &QueryResult) -> Option<(&'static str, String)> { Delimited::Csv.serialize(r) }
 
 #[cfg(test)]
 mod tests {
@@ -892,6 +1163,105 @@ mod tests {
             ]),
             decoded: AtomicUsize::new(0),
             cancel: None,
+        }
+    }
+
+    fn check_delimited(sol: IdSolutions, dict: &MapDict) {
+        let csv = Delimited::Csv.serialize_ids(&sol, dict).unwrap();
+        let tsv = Delimited::Tsv.serialize_ids(&sol, dict).unwrap();
+        let owned = sol.decode(dict);
+        assert_eq!(csv, serialize_csv(&owned).unwrap());
+        assert_eq!(tsv, serialize_tsv(&owned).unwrap());
+    }
+
+    #[test]
+    fn delimited_batches_preserve_order_duplicates_and_unbound_cells() {
+        let mut dict = sample_dictionary();
+        dict.terms.insert(TermId(5), BlankNode::new_unchecked("b1").into());
+        dict.terms.insert(TermId(6), lit("東, \"\r\n\\\t"));
+        dict.terms.insert(TermId(7), lit(""));
+        dict.terms.insert(TermId(8), Literal::new_typed_literal("007x", triplelight_rdf::vocab::xsd::INTEGER).into());
+        let computed = TermId(crate::SCRATCH | 1);
+        let term: Term = Literal::new_language_tagged_literal_unchecked("é, \"quote\"", "fr").into();
+        let rows = 17_125;
+        let ids = (0..rows as u64).flat_map(|i| [
+            TermId(i % 9), TermId((i / 2) % 9), if i % 7 == 0 { UNBOUND } else { computed },
+            TermId(3), TermId(4),
+        ]).collect();
+        let vars = ["x", "y", "z", "text", "n"].map(Variable::new_unchecked).to_vec();
+        check_delimited(IdSolutions { vars, rows, ids, scratch: HashMap::from([(computed, term)]) }, &dict);
+
+        // Even strictly sorted IDs can be delivered in reverse dictionary order.
+        let vars = vec![Variable::new_unchecked("v")];
+        let ids = (1..=8).map(TermId).collect();
+        check_delimited(IdSolutions { vars, rows: 8, ids, scratch: HashMap::new() }, &dict);
+    }
+
+    #[test]
+    fn delimited_empty_projections_and_empty_fields_keep_their_row_count() {
+        let dict = sample_dictionary();
+        for format in [Delimited::Csv, Delimited::Tsv] {
+            let mut sol = IdSolutions { vars: vec![], rows: 3, ids: vec![], scratch: HashMap::new() };
+            assert_eq!(format.serialize_ids(&sol, &dict).unwrap().1, format.newline().repeat(4));
+            sol.vars = vec![Variable::new_unchecked("x")];
+            sol.ids = vec![UNBOUND; 3];
+            let body = format.serialize_ids(&sol, &dict).unwrap().1;
+            assert_eq!(body, format.header(&sol.vars) + &format.newline().repeat(3));
+            sol.rows = 0;
+            sol.ids.clear();
+            assert_eq!(format.serialize_ids(&sol, &dict).unwrap().1, format.header(&sol.vars));
+        }
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn delimited_reads_once_per_distinct_id_in_a_batch_and_discards_partial_errors() {
+        let vars = ["x", "y"].map(Variable::new_unchecked).to_vec();
+        let mut sol = IdSolutions {
+            vars, rows: 4096, ids: [TermId(1), TermId(2)].repeat(4096), scratch: HashMap::new(),
+        };
+        for format in [Delimited::Csv, Delimited::Tsv] {
+            let dict = sample_dictionary();
+            format.serialize_ids(&sol, &dict).unwrap();
+            assert_eq!(dict.decoded.load(Ordering::Relaxed), 2);
+            // The dictionary returns id 2 before it fails to read id 1.
+            let mut broken = sample_dictionary();
+            broken.terms.remove(&TermId(1));
+            assert!(format.serialize_ids(&sol, &broken).unwrap_err().to_string().contains("missing"));
+        }
+        sol.ids.extend([TermId(1), TermId(99)]);
+        sol.rows += 1;
+        assert!(Delimited::Csv.serialize_ids(&sol, &sample_dictionary()).is_err());
+    }
+
+    // One full preflight batch, then a failed block. Only the subject
+    // column can be decoded completely in the first batch.
+    impl crate::Snapshot for MapDict {
+        fn count(&self, _: crate::Perm, _: &[TermId]) -> std::io::Result<u64> { Ok(1_000_000) }
+        fn seek(&self, _: crate::Perm, _: &[TermId], _: TermId) -> std::io::Result<Option<TermId>> { unreachable!() }
+        fn scan<'a>(&'a self, _: crate::Perm, _: &[TermId]) -> Box<dyn Iterator<Item = std::io::Result<crate::model::TripleBatch>> + 'a> {
+            let b = crate::model::TripleBatch { cols: [
+                vec![TermId(1); 4096], vec![TermId(2); 4096], (3..4099).map(TermId).collect(),
+            ] };
+            Box::new([Ok(b), Err(std::io::Error::other("bad block"))].into_iter())
+        }
+    }
+
+    #[test]
+    fn direct_scan_stops_on_dict_or_scan_failure_without_a_trailer() {
+        let snap = sample_dictionary();
+        let opts = crate::Options { raw_ids: true, ..Default::default() };
+        for (col, error) in [("o", "missing"), ("s", "bad block")] {
+            let q = format!("SELECT ?{col} {{ ?s ?p ?o }}");
+            let JsonQuery::Scan(scan) = query_for_json(&snap, &q, &opts).unwrap() else { panic!("{q}") };
+            let mut windows = scan.windows(&snap);
+            if col == "s" {
+                let first = windows.next().unwrap().unwrap().concat();
+                assert!(first.starts_with(r#"{"head""#));
+                assert!(!first.ends_with("]}}"));
+            }
+            assert_eq!(windows.next().unwrap().unwrap_err().to_string(), error);
+            assert!(windows.next().is_none());
         }
     }
 
@@ -1011,6 +1381,52 @@ mod tests {
             rows: 3,
         };
         assert_eq!(serialize_ids(&multi_col, &dict).unwrap(), serialize(&multi_col.decode(&dict)).1);
+    }
+
+    #[test]
+    fn sparse_json_merges_runs_across_columns_and_sizes_large_literals_exactly() {
+        for width in [2, 3] {
+            let mut dict = sample_dictionary();
+            let long = TermId(u64::MAX);
+            let delta = TermId(0xd000_0000_0000_0100);
+            dict.terms.insert(long, lit(&"東京\n\"".repeat(32_768)));
+            dict.terms.insert(delta, BlankNode::new_unchecked("delta").into());
+            let vals = [TermId(1), delta, TermId(3), TermId(2)];
+            let vars = ["a\"b", "y", "z"].map(Variable::new_unchecked)[..width].to_vec();
+            let mut ids = Vec::new();
+            for i in 0..1024 {
+                let row = [vals[i % 4], vals[(i / 53) % 4], vals[(i % 71) % 4]];
+                ids.extend_from_slice(&row[..width]);
+            }
+            ids[433 * width] = long;
+            ids[711 * width + 1] = long;
+            let sol = IdSolutions { vars, ids, rows: 1024, scratch: HashMap::new() };
+            let mut head = String::new();
+            let writer = SolutionsWriter::start(&sol.vars, false, &mut head);
+            let body = writer.rows_json(&sol, &dict, &sol.ids).unwrap();
+            assert_eq!(dict.decoded.load(Ordering::Relaxed), 5);
+            assert!(body.capacity() < 2 * body.len());
+            head.push_str(body.strip_prefix(',').unwrap());
+            head.push_str("]}}");
+            // The mock dictionary delivers the highest ID first. A later
+            // failed callback must still discard all of its fragments.
+            let missing = dict.terms.remove(&TermId(1)).unwrap();
+            assert!(serialize_ids(&sol, &dict).is_err());
+            dict.terms.insert(TermId(1), missing);
+            assert_eq!(head, serialize(&sol.decode(&dict)).1);
+        }
+    }
+
+    #[test]
+    fn sparse_json_uses_the_last_u16_code() {
+        let mut dict = sample_dictionary();
+        let ids: Vec<_> = (1..=u64::from(u16::MAX)).map(|i| TermId(i * 100)).collect();
+        for &id in &ids { dict.terms.insert(id, iri(&format!("urn:{}", id.0))); }
+        let vars = ["a", "b", "c"].map(Variable::new_unchecked);
+        let writer = SolutionsWriter::start(&vars, false, &mut String::new());
+        let body = writer.sparse_rows::<3, _>(&dict, &ids).unwrap();
+        assert_eq!(dict.decoded.load(Ordering::Relaxed), ids.len());
+        assert!(body.ends_with(r#""c":{"type":"uri","value":"urn:6553500"}}"#));
     }
 
     #[test]
@@ -1338,15 +1754,17 @@ mod tests {
         }
 
         #[test]
-        fn dense_json_preserves_recursive_and_directional_terms() {
+        fn dense_and_sparse_json_preserve_recursive_and_directional_terms() {
             let dir: Term = Literal::new_directional_language_tagged_literal("שלום", "he", BaseDirection::Rtl).unwrap().into();
-            let mut dict = sample_dictionary();
-            dict.terms.insert(TermId(1), triple("urn:a", "urn:p", triple("urn:b", "urn:q", dir.clone())));
-            dict.terms.insert(TermId(2), dir);
-            let vars = ["t", "lang"].map(Variable::new_unchecked).to_vec();
-            let ids = (0..512).flat_map(|i| [TermId(1 + i % 2), TermId(2)]).collect();
-            let sol = IdSolutions { vars, ids, rows: 512, scratch: HashMap::new() };
-            assert_eq!(serialize_ids_v(&sol, &dict, true).unwrap(), serialize(&sol.decode(&dict)).1);
+            for other in [TermId(2), TermId(u64::MAX)] {
+                let mut dict = sample_dictionary();
+                dict.terms.insert(TermId(1), triple("urn:a", "urn:p", triple("urn:b", "urn:q", dir.clone())));
+                dict.terms.insert(other, dir.clone());
+                let vars = ["t", "lang"].map(Variable::new_unchecked).to_vec();
+                let ids = (0..512).flat_map(|i| [if i % 2 == 0 { TermId(1) } else { other }, other]).collect();
+                let sol = IdSolutions { vars, ids, rows: 512, scratch: HashMap::new() };
+                assert_eq!(serialize_ids_v(&sol, &dict, true).unwrap(), serialize(&sol.decode(&dict)).1);
+            }
         }
 
         #[test]
@@ -1371,6 +1789,19 @@ mod tests {
                 assert_eq!(row[0].as_ref(), Some(if i % 73 == 0 { &dir } else { &nested }));
                 assert_eq!(row[1].as_ref(), (i % 5 != 0).then_some(&dir));
             }
+        }
+
+        #[test]
+        fn delimited_batches_preserve_recursive_triples_and_direction() {
+            let dir: Term = Literal::new_directional_language_tagged_literal("שלום", "he", BaseDirection::Rtl).unwrap().into();
+            let nested = triple("urn:a", "urn:p", triple("urn:b", "urn:q", lit("Hello, \"world\"\n")));
+            let mut dict = sample_dictionary();
+            dict.terms.insert(TermId(1), nested);
+            dict.terms.insert(TermId(2), dir.clone());
+            let computed = TermId(crate::SCRATCH | 1);
+            let vars = ["nested", "stored", "computed"].map(Variable::new_unchecked).to_vec();
+            let ids = [TermId(1), TermId(2), computed].repeat(4100);
+            check_delimited(IdSolutions { vars, ids, rows: 4100, scratch: HashMap::from([(computed, dir)]) }, &dict);
         }
 
         #[test]
