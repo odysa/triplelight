@@ -1,0 +1,235 @@
+{
+  "costs": {
+    "both_axes": {
+      "costs": {
+        "chronology": [
+          6,
+          14,
+          24,
+          42
+        ],
+        "combined": [
+          6,
+          9,
+          17,
+          41
+        ],
+        "component": [
+          6,
+          11,
+          20,
+          42
+        ],
+        "coupled": [
+          6,
+          11,
+          20,
+          42
+        ],
+        "one_way": [
+          6,
+          9,
+          17,
+          41
+        ],
+        "simultaneous": [
+          6,
+          12,
+          24,
+          42
+        ]
+      },
+      "vectors": 117649
+    },
+    "common": {
+      "costs": {
+        "chronology": [
+          9,
+          15,
+          24,
+          51
+        ],
+        "combined": [
+          9,
+          9,
+          18,
+          45
+        ],
+        "component": [
+          9,
+          13,
+          22,
+          49
+        ],
+        "coupled": [
+          9,
+          9,
+          18,
+          45
+        ],
+        "one_way": [
+          9,
+          9,
+          18,
+          45
+        ],
+        "simultaneous": [
+          9,
+          9,
+          18,
+          45
+        ]
+      },
+      "vectors": 13600
+    },
+    "path": {
+      "costs": {
+        "chronology": [
+          7,
+          10,
+          17,
+          38
+        ],
+        "combined": [
+          7,
+          7,
+          14,
+          35
+        ],
+        "component": [
+          7,
+          10,
+          17,
+          38
+        ],
+        "coupled": [
+          7,
+          10,
+          17,
+          38
+        ],
+        "one_way": [
+          7,
+          7,
+          14,
+          35
+        ],
+        "simultaneous": [
+          7,
+          10,
+          17,
+          38
+        ]
+      },
+      "vectors": 1152
+    },
+    "ring": {
+      "costs": {
+        "chronology": [
+          8,
+          16,
+          24,
+          48
+        ],
+        "combined": [
+          8,
+          8,
+          16,
+          40
+        ],
+        "component": [
+          8,
+          9,
+          17,
+          41
+        ],
+        "coupled": [
+          8,
+          9,
+          17,
+          41
+        ],
+        "one_way": [
+          8,
+          8,
+          16,
+          40
+        ],
+        "simultaneous": [
+          8,
+          16,
+          24,
+          48
+        ]
+      },
+      "vectors": 2916
+    }
+  },
+  "diagonals": {
+    "combined": 0,
+    "component": 0,
+    "coupled": 0,
+    "instances": 128,
+    "one_way": 0,
+    "simultaneous": 0,
+    "vectors": 57304
+  },
+  "explicit": [
+    {
+      "k": 2,
+      "length": 2,
+      "ring_deliveries": 13,
+      "ring_postings": 12,
+      "simultaneous": 17
+    },
+    {
+      "k": 3,
+      "length": 4,
+      "ring_deliveries": 32,
+      "ring_postings": 30,
+      "simultaneous": 27
+    },
+    {
+      "k": 5,
+      "length": 6,
+      "ring_deliveries": 74,
+      "ring_postings": 70,
+      "simultaneous": 43
+    }
+  ],
+  "models": [
+    "chronology",
+    "component",
+    "one_way",
+    "simultaneous",
+    "coupled",
+    "combined"
+  ],
+  "prices": [
+    [
+      1,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      4,
+      1
+    ]
+  ],
+  "shared": {
+    "combined": 0,
+    "component": 0,
+    "coupled": 0,
+    "instances": 4096,
+    "one_way": 0,
+    "simultaneous": 0,
+    "vectors": 1714216
+  }
+}
