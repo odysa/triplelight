@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fresh process comparisons. One suite warmup, one suite pass, six paired blocks."""
+"""Fresh process comparisons. One suite warmup, one suite pass, six paired blocks or twelve layout pairs."""
 import argparse
 from contextlib import closing, contextmanager
 import hashlib
@@ -18,7 +18,7 @@ import tempfile
 import time
 from urllib.parse import urlencode, urlsplit
 
-from block_report import audit, load_reference, order, query_hashes, reference_option
+from block_report import audit, load_reference, order, query_hashes, reference_option, validate_layouts
 from cgroup_v2 import Budget, Leaf
 from engines.measure import QLEVER, container, digest, ready, wait_ready
 from run_queries import load_queries, server
@@ -29,7 +29,14 @@ MAX_BYTES = 4 << 30
 LIMITS = dict(max_rows=16_000_000, max_bytes=MAX_BYTES, scratch_bytes=2 << 30)
 
 
+def layout_files(args):
+    from storage import store_files
+    return {"four": store_files(args.store, 4), "six": store_files(args.peer_store, 6)}
+
+
 def peer_store_hash(args):
+    if args.peer == "six":
+        return digest(args.peer_store / "MANIFEST")
     if args.peer == "fuseki":
         return digest(args.peer_store / "Data-0001" / "stats.opt")
     if args.peer == "qlever":
@@ -207,7 +214,7 @@ def run_arm(args, arm, queries, record, budget):
             if args.mode != "http":
                 return materialize(binary, store, args.mode, queries, leaf, args.verifier,
                                    work, record["samples"], args.cache_mib)
-            if arm == "triplelight":
+            if arm in ("triplelight", "six"):
                 with server(binary, store, True, cache_mib=args.cache_mib, leaf=leaf) as (url, _):
                     wait_ready(lambda: ready(url, False), 120)
                     if leaf:
@@ -246,6 +253,9 @@ def collect(args):
         meta["binaries"][args.peer] = QLEVER if args.peer == "qlever" else digest(args.peer_binary)
         if args.peer == "fuseki":
             meta["fuseki_sha256"] = digest(args.peer_binary.resolve().with_name("fuseki-server.jar"))
+    if args.peer == "six":
+        meta["layouts"] = layout_files(args)
+        validate_layouts(meta)
     args.output.mkdir()
     (args.output / "manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
     with (args.output / "starts.jsonl").open("x") as log:
@@ -268,6 +278,12 @@ def collect(args):
                 log.write(json.dumps(row, separators=(",", ":")) + "\n")
                 log.flush()
                 print(i, arm, row["outcome"], flush=True)
+    if args.peer == "six":
+        if (layout_files(args) != meta["layouts"] or digest(args.binary) != meta["binaries"]["six"]
+                or boot.exists() and boot.read_text().strip() != meta["boot"]):
+            raise RuntimeError("layout comparison files or host changed")
+        meta["rechecked"] = True
+        (args.output / "manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
     report = audit(args.output, args.suite, args.reference)
     (args.output / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     return int(not report["complete"])
@@ -280,7 +296,7 @@ def main(argv=None):
     p.add_argument("output", type=Path)
     p.add_argument("--mode", choices=("http", "owned", "ids"), required=True)
     p.add_argument("--binary", type=Path, required=True)
-    p.add_argument("--peer", choices=("oxigraph", "qlever", "fuseki"))
+    p.add_argument("--peer", choices=("oxigraph", "qlever", "fuseki", "six"))
     p.add_argument("--peer-binary", type=Path)
     p.add_argument("--peer-store", type=Path)
     p.add_argument("--parent", type=Path, help="empty delegated cgroup parent")
@@ -290,10 +306,12 @@ def main(argv=None):
     args = p.parse_args(argv)
     if bool(args.peer) != bool(args.peer_store) or (args.peer in ("oxigraph", "fuseki")) != bool(args.peer_binary):
         p.error("supply the peer store and a binary for Oxigraph or Fuseki")
-    if args.mode == "ids" and args.peer or args.mode != "http" and args.peer in ("qlever", "fuseki"):
+    if args.mode == "ids" and args.peer or args.mode != "http" and args.peer in ("qlever", "fuseki", "six"):
         p.error("compare HTTP to HTTP or fully materialized Rust to Rust")
     if args.memory_mib < 2 or args.memory_mib % 2 or (not args.parent and args.memory_mib != 24576):
         p.error("supply a delegated parent and a positive even memory cap")
+    if args.peer == "six":
+        args.peer_binary = args.binary
     return collect(args)
 
 
