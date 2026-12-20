@@ -7,15 +7,45 @@ use crate::storage::Snapshot;
 use expr::Num;
 use rayon::prelude::*;
 use std::sync::Arc;
-use triplelight_core::column::FunctionalColumn;
+use triplelight_core::column::PredicateColumn;
+
+/// Each worker owns all lanes for a disjoint range of subjects. Keep
+/// the parallel reduction independent of the physical representation.
+fn fold_ranges<T: Default + Copy + Send>(
+    lanes: usize,
+    n: usize,
+    grain: usize,
+    merge: &(impl Fn(&mut T, T) + Sync),
+    fold: impl Fn(&mut [T], std::ops::Range<usize>) + Sync,
+) -> Vec<T> {
+    let workers = rayon::current_num_threads()
+        .min(n.div_ceil(grain))
+        .min((16 << 20) / (lanes * size_of::<T>()))
+        .max(1);
+    (0..workers)
+        .into_par_iter()
+        .map(|w| {
+            let mut local = vec![T::default(); lanes];
+            let range = n * w / workers..n * (w + 1) / workers;
+            fold(&mut local, range);
+            local
+        })
+        .reduce_with(|mut a, b| {
+            for (dst, src) in a.iter_mut().zip(b) {
+                merge(dst, src);
+            }
+            a
+        })
+        .expect("at least one worker")
+}
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    pub(super) fn column(&self, pred: TermId) -> Option<Arc<FunctionalColumn>> {
+    pub(super) fn column(&self, pred: TermId) -> Option<Arc<PredicateColumn>> {
         if self.data.get().is_some() || self.budget.is_some() {
             return None;
         }
         self.snap
-            .functional_column(pred, u64::MAX, &|| self.check())
+            .predicate_column(pred, u64::MAX, &|| self.check())
             .unwrap_or_else(|e| storage_failure(e))
     }
 
@@ -24,29 +54,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         &self,
         key: TermId,
         val: TermId,
-    ) -> Option<(Arc<FunctionalColumn>, Arc<FunctionalColumn>)> {
+    ) -> Option<(Arc<PredicateColumn>, Arc<PredicateColumn>)> {
         self.column(key).zip(self.column(val))
     }
 
     pub(super) fn fold_aligned<T: Default + Copy + Send>(
         &self,
-        keys: &FunctionalColumn,
-        values: &FunctionalColumn,
+        keys: &PredicateColumn,
+        values: &PredicateColumn,
         add: impl Fn(&mut T, usize) + Sync,
         merge: impl Fn(&mut T, T) + Sync,
     ) -> Vec<T> {
-        let (k, v) = keys.aligned(values);
-        let lanes = keys.lanes();
-        let workers = rayon::current_num_threads()
-            .min(k.len().div_ceil(32_768))
-            .min((16 << 20) / (lanes * size_of::<T>()))
-            .max(1);
         let interrupt = self.interrupt;
-        (0..workers)
-            .into_par_iter()
-            .map(|w| {
-                let mut local = vec![T::default(); lanes];
-                let range = k.len() * w / workers..k.len() * (w + 1) / workers;
+        if let Some((k, v)) = keys.aligned(values) {
+            fold_ranges(keys.lanes(), k.len(), 32_768, &merge, |local, range| {
                 for (ks, vs) in k[range.clone()].chunks(8192).zip(v[range].chunks(8192)) {
                     if let Some(i) = interrupt {
                         i.check();
@@ -57,15 +78,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         }
                     }
                 }
-                local
             })
-            .reduce_with(|mut a, b| {
-                for (dst, src) in a.iter_mut().zip(b) {
-                    merge(dst, src);
+        } else {
+            let pages = keys.intersections(values);
+            fold_ranges(keys.lanes(), pages.len(), 8, &merge, |local, range| {
+                for page in &pages[range] {
+                    if let Some(i) = interrupt {
+                        i.check();
+                    }
+                    page.fold(local, &add, &merge);
                 }
-                a
             })
-            .expect("at least one worker")
+        }
     }
 
     pub(super) fn integer_column_groups(
@@ -81,7 +105,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if keys.lanes() > 16_384 || values.lanes() > 65_536 {
             return None;
         }
-        let n = keys.aligned(&values).0.len() as u64;
+        let n = values.edge_bound() as u64;
         let numbers = values.translate(|id| {
             self.check();
             let mut num = None;

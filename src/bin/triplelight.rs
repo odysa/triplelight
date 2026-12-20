@@ -35,6 +35,10 @@ impl Snapshot for Backend {
         -> Result<Option<std::sync::Arc<triplelight::storage::FunctionalColumn>>, std::io::Error> {
         each!(self, s => s.functional_column(p, max_rows, check))
     }
+    fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<triplelight::storage::PredicateColumn>>, std::io::Error> {
+        each!(self, s => s.predicate_column(p, max_rows, check))
+    }
     fn object_memo(&self) -> Option<&triplelight::storage::ObjectMemo> { each!(self, s => s.object_memo()) }
 }
 use std::time::Instant;
