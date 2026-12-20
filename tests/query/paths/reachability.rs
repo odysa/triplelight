@@ -119,3 +119,68 @@ fn repeated_pairs_preserve_solution_multiplicity_and_scope() {
         2
     );
 }
+
+#[test]
+fn endpoint_sets_preserve_whole_solution_bags_and_guard_scope() {
+    let mut data = String::new();
+    for (i, labels) in [[0, 2], [1, 2], [1, 3], [0, 3]].iter().enumerate() {
+        for label in labels {
+            writeln!(data, "<urn:s{i}> <urn:label> <urn:v{label}> .").unwrap();
+        }
+        for j in 0..4 {
+            if j != i {
+                writeln!(data, "<urn:s{i}> <urn:link> <urn:s{j}> .").unwrap();
+            }
+        }
+        if i != 2 {
+            writeln!(data, "<urn:s{i}> <urn:guard> <urn:g> .").unwrap();
+        }
+    }
+    for (a, b) in [(0, 1), (1, 0), (1, 2), (2, 3)] {
+        writeln!(data, "<urn:v{a}> <urn:path> <urn:v{b}> .").unwrap();
+    }
+    let graph = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    for (n, guard) in ["", "?a :guard :g .", "?a :guard :g . ?b :guard :g ."]
+        .iter()
+        .enumerate()
+    {
+        for (inverse, zero, closure) in [
+            (false, false, "?x :path+ ?y"),
+            (true, true, "?y :path* ?x"),
+            (false, false, "?y ^(:path+) ?x"),
+        ] {
+            let body = format!("?a :label ?x . ?b :label ?y . ?a :link ?b . {guard} {closure}");
+            let mut expected = Vec::new();
+            let sets = [[0, 2], [1, 2], [1, 3], [0, 3]];
+            for (a, xs) in sets.iter().enumerate() {
+                for (b, ys) in sets.iter().enumerate() {
+                    if a == b || n >= 1 && a == 2 || n == 2 && b == 2 {
+                        continue;
+                    }
+                    for &x in xs {
+                        for &y in ys {
+                            let (s, t) = if inverse { (y, x) } else { (x, y) };
+                            if s <= 1 || s == 2 && t == 3 || zero && s == t {
+                                expected
+                                    .push(format!("<urn:s{a}> <urn:v{x}> <urn:s{b}> <urn:v{y}>"));
+                            }
+                        }
+                    }
+                }
+            }
+            let mut rows = solutions(&graph, "?a ?x ?b ?y", &body)
+                .into_iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|v| v.as_ref().unwrap().to_string())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .collect::<Vec<_>>();
+            rows.sort();
+            expected.sort();
+            assert_eq!(rows, expected, "{body}");
+            assert_eq!(cardinality(&graph, &body), expected.len() as u64);
+        }
+    }
+}
