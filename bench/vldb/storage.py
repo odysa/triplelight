@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import stat
 import statistics
@@ -50,6 +51,19 @@ def store_files(store, orders):
     return {p.name: {"bytes": p.stat().st_size, "sha256": sha256(p)} for p in paths}
 
 
+def shard_trace(output):
+    rows = []
+    for line in output.splitlines():
+        match = re.fullmatch(r"\[dedup shard (\d+)\] triples=(\d+) local_ids=(\d+) "
+                             r"slots=(\d+) lookback=(\d+) record_bytes_to_sort=(\d+)", line)
+        if match:
+            rows.append(dict(zip(("shard", "triples", "local_ids", "slots", "lookback",
+                                  "record_bytes_to_sort"), map(int, match.groups()))))
+    if not rows or sorted(x["shard"] for x in rows) != list(range(len(rows))):
+        raise RuntimeError("missing or duplicate shard trace")
+    return sorted(rows, key=lambda x: x["shard"])
+
+
 def measure(label, command):
     # wait4 measures this child, including its threads. RUSAGE_CHILDREN would
     # report the highest RSS seen across previous builds as well.
@@ -68,8 +82,11 @@ def measure(label, command):
     if child.returncode or (command[1] == "verify" and "snapshot verified" not in output.splitlines()):
         raise RuntimeError(f"{label} {command[1]} failed ({child.returncode}): {output[-2000:]}")
     rss = usage.ru_maxrss * (1 if platform.system() == "Darwin" else 1024)
-    return dict(label=label, wall_s=wall, cpu_s=usage.ru_utime + usage.ru_stime,
-                user_s=usage.ru_utime, sys_s=usage.ru_stime, peak_rss_bytes=rss)
+    result = dict(label=label, wall_s=wall, cpu_s=usage.ru_utime + usage.ru_stime,
+                  user_s=usage.ru_utime, sys_s=usage.ru_stime, peak_rss_bytes=rss)
+    if command[1] == "build-disk" and os.getenv("TRIPLELIGHT_DEDUP_TRACE"):
+        result["shards"] = shard_trace(output)
+    return result
 
 
 def allocated_bytes(store):
@@ -132,10 +149,12 @@ def measure_build(label, command, store, sample_space_ms):
         return result
 
 
-def compare(bins, source, work, orders, budget, reference, result, save, sample_space_ms=None):
+def compare(bins, source, work, orders, budget, reference, result, save, sample_space_ms=None, workers=None):
     flags = ["--build-external", f"--orders={orders}"]
     if budget:
         flags.append(f"--build-memory-mb={budget}")
+    if workers:
+        flags.append(f"--parallel-load={workers}")
     result.update(build_flags=flags, build=[], verify=[], median_wall_s={})
     for index, label in enumerate("ABBA"):
         store = work / f"build-{index}"
@@ -174,20 +193,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("inputs", type=Path, help="directory containing bsbm.nt, lubm.nt, watdiv.nt")
+    parser.add_argument("inputs", type=Path, help="one .nt file or a directory of generated suites")
     parser.add_argument("output", type=Path, help="JSON report. Temporary stores use the same filesystem")
     parser.add_argument("--six-orders", action="store_true", help="also measure the six-order layout")
     parser.add_argument("--sample-space-ms", type=int, metavar="N",
                         help="sample allocated build directory bytes every N milliseconds and at exit")
     parser.add_argument("--low-memory", type=int, metavar="MIB", nargs="?", const=128,
                         help="also repeat four-order builds with a smaller advisory budget (default 128 MiB)")
+    parser.add_argument("--pressure", action="store_true", help="run the three build_pressure.py inputs instead")
     args = parser.parse_args()
     if args.sample_space_ms is not None and not 0 < args.sample_space_ms <= threading.TIMEOUT_MAX * 1000:
         parser.error("--sample-space-ms requires a positive supported interval")
     if args.low_memory is not None and args.low_memory <= 0:
         parser.error("build memory must be positive")
     bins = {"A": args.baseline.resolve(), "B": args.candidate.resolve()}
-    inputs = {name: args.inputs / f"{name}.nt" for name in ("bsbm", "lubm", "watdiv")}
+    # (Rayon threads, parser workers, advisory MiB, explicit hint MiB)
+    pressure = {"high-cardinality": (4, 4, 65, None), "seeded": (2, 2, 128, 1), "auto": (4, 8, 8192, None)}
+    if args.pressure and (args.six_orders or args.low_memory):
+        parser.error("--pressure fixes the layout and memory per input")
+    names = pressure if args.pressure else ("bsbm", "lubm", "watdiv")
+    if args.inputs.is_file():
+        if args.pressure or args.inputs.suffix != ".nt":
+            parser.error("provide one .nt file or a directory for the whole suite")
+        inputs = {args.inputs.stem: args.inputs}
+    else:
+        inputs = {name: args.inputs / f"{name}.nt" for name in names}
     if args.output.resolve() in [p.resolve() for p in (*bins.values(), *inputs.values())]:
         parser.error("output must differ from the inputs and binaries")
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -218,6 +248,17 @@ def main():
             cases.append(("six", 6, None))
         for suite, source in inputs.items():
             runs = report["suites"][suite] = {}
+            if args.pressure:
+                threads, workers, budget, hint = pressure[suite]
+                os.environ.update(RAYON_NUM_THREADS=str(threads), TRIPLELIGHT_DEDUP_TRACE="1")
+                os.environ.pop("TRIPLELIGHT_DEDUP_TERMS", None)
+                os.environ.pop("TRIPLELIGHT_DEDUP_MAP_MB", None)
+                if hint is not None:
+                    os.environ["TRIPLELIGHT_DEDUP_MAP_MB"] = str(hint)
+                result = runs["pressure"] = dict(threads=threads, hint_mib=hint, trace=True)
+                print(suite, "pressure", flush=True)
+                compare(bins, source, work, 4, budget, None, result, save, args.sample_space_ms, workers)
+                continue
             for name, orders, budget in cases:
                 print(suite, name, flush=True)
                 reference = runs["four"]["files"] if budget else None

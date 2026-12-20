@@ -5,11 +5,13 @@ collisions. They exercise extreme distributions outside the named benchmark
 suites. The full inputs use 374,933,340 bytes. Use a fresh scratch directory
 with space for the inputs, two stores per case and temporary sort runs.
 
-Set `A` and `B` to two absolute executable paths. The commands below generate
-the inputs once, print each shard's trace, verify both snapshots and compare
-every output file. Add `--smoke` to the generator command for 7,300 rows in
-total. The smoke inputs exercise the commands without forcing the spill or
-the full-size hint tables.
+Set `A` and `B` to two absolute executable paths. Generate the inputs once
+and run four builds and four verifications per input in ABBA order. The
+driver compares every output file and records shard traces, peak RSS,
+CPU time, wall time and sampled disk usage. With no interval the driver
+omits disk sampling. Add `--smoke` to the generator for 7,300 rows in
+total. This exercises the commands without forcing the spill or the
+full-size hint tables.
 
 ```bash
 set -eu
@@ -17,27 +19,17 @@ work=$(mktemp -d)
 echo "$work"
 python3 bench/vldb/build_pressure.py "$work/in" > "$work/inputs.sha256"
 cat "$work/inputs.sha256"
-
-unset TRIPLELIGHT_DEDUP_TERMS TRIPLELIGHT_DEDUP_MAP_MB
-export TRIPLELIGHT_DEDUP_TRACE=1
-build_pressure_cases() {
-    bin=$1
-    out=$2
-    mkdir "$out"
-    RAYON_NUM_THREADS=4 "$bin" build-disk "$work/in/high-cardinality.nt" "$out/spill" \
-        --build-external --parallel-load=4 --build-memory-mb=65
-    RAYON_NUM_THREADS=2 TRIPLELIGHT_DEDUP_MAP_MB=1 "$bin" build-disk "$work/in/seeded.nt" "$out/seeded" \
-        --build-external --parallel-load=2 --build-memory-mb=128
-    RAYON_NUM_THREADS=4 "$bin" build-disk "$work/in/auto.nt" "$out/auto" \
-        --build-external --parallel-load=8 --build-memory-mb=8192
-    for store in spill seeded auto; do
-        "$bin" verify "$out/$store"
-    done
-}
-build_pressure_cases "$A" "$work/A"
-build_pressure_cases "$B" "$work/B"
-diff -qr "$work/A" "$work/B"
+python3 bench/vldb/storage.py "$A" "$B" "$work/in" "$work/report.json" \
+    --pressure --sample-space-ms 50
 ```
+
+The top-level environment records the parent process. Each `pressure`
+entry overrides its Rayon thread count, sets `TRIPLELIGHT_DEDUP_TRACE=1`
+and clears `TRIPLELIGHT_DEDUP_TERMS`. It sets `TRIPLELIGHT_DEDUP_MAP_MB`
+only for an explicit `hint_mib`. The flags in each entry record the
+requested parser count and memory. To use the ordinary ABBA protocol on
+just one scale, supply a single `.nt` file in place of the directory and
+omit `--pressure`.
 
 The full cases use the following settings and checks.
 

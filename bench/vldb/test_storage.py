@@ -18,6 +18,16 @@ class BuildSpaceTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.store = Path(tmp.name) / "store"
 
+    def test_shards_can_finish_in_any_order(self):
+        record = "[dedup shard {}] triples=22 local_ids=9 slots=8 lookback=5 record_bytes_to_sort=123"
+        data = "\n".join(["build", record.format(2), record.format(0), record.format(1)])
+        rows = storage.shard_trace(data)
+        self.assertEqual([row["shard"] for row in rows], [0, 1, 2])
+        self.assertEqual(sum(row["local_ids"] for row in rows), 27)
+        for bad in ["", record.format(1), record.format(1) + "\n" + record.format(1)]:
+            with self.assertRaises(RuntimeError):
+                storage.shard_trace(bad)
+
     def test_allocated_blocks_include_scratch_and_skip_links(self):
         self.assertEqual(storage.allocated_bytes(self.store), 0)
         scratch = self.store / ".scratch"
