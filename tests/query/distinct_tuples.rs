@@ -168,3 +168,19 @@ fn materialized_distinct_crosses_bitmap_words_and_respects_row_budgets() {
     assert_eq!(query_with(&snap, &q, &opts).unwrap_err().kind, QueryErrorKind::ResourceLimit);
     assert_eq!(small.used(), 0);
 }
+
+#[test]
+fn subquery_projection_clears_hidden_bindings_before_joining_back() {
+    let snap = MemorySnapshot::from_triples([]);
+    let outer = "VALUES (?a ?n) { (10 1) (20 2) }";
+    let expected = format!("SELECT ?a ?n ?x ?z WHERE {{ {outer} VALUES (?n ?x) {{ (1 30) (2 40) }} }} ORDER BY ?a");
+    for inner in [
+        "SELECT DISTINCT ?n ?x WHERE { VALUES (?n ?a ?x ?z) { (1 99 30 12) (1 98 30 14) (2 97 40 16) } }",
+        "SELECT ?n ?x WHERE { VALUES (?n ?a ?x ?z) { (1 99 30 12) (2 97 40 16) } }",
+    ] {
+        let q = format!("SELECT ?a ?n ?x ?z WHERE {{ {outer} {{ {inner} }} }} ORDER BY ?a");
+        let got = rows(query(&snap, &q).unwrap());
+        assert_eq!(got.len(), 2);
+        assert_eq!(got, rows(query(&snap, &expected).unwrap()), "{q}");
+    }
+}

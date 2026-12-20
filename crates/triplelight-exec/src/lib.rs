@@ -771,13 +771,21 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Values { variables, bindings } => self.eval_values(variables, bindings, input),
             GraphPattern::OrderBy { inner, expression } => self.eval_order_by(inner, expression, input),
             GraphPattern::Project { inner, variables } => {
-                let keep: HashSet<usize> = variables.iter().map(|v| self.var(v)).collect();
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
-                let inner_rows = self.eval(inner, vec![self.empty_row()]);
-                let projected: Vec<Row> = inner_rows.into_iter().map(|mut r| {
-                    for (i, x) in r.iter_mut().enumerate() { if !keep.contains(&i) { *x = UNBOUND } }
-                    r
-                }).collect();
+                let mut projected = self.eval(inner, vec![self.empty_row()]);
+                // Rows share the query's fixed slot layout. Compute the hidden
+                // slots once and skip the row pass entirely for an identity projection.
+                let mut visible = vec![false; self.vars.len()];
+                for v in variables { visible[self.var(v)] = true; }
+                let hidden: Vec<_> = (0..visible.len()).filter(|&i| !visible[i]).collect();
+                if !hidden.is_empty() {
+                    for chunk in projected.chunks_mut(4096) {
+                        self.check();
+                        for row in chunk {
+                            for &slot in &hidden { row[slot] = UNBOUND; }
+                        }
+                    }
+                }
                 if input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND) {
                     return projected;
                 }
