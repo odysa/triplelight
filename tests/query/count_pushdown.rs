@@ -404,3 +404,35 @@ fn distinct_solutions_count_variables_and_keep_witness_multiplicity_for_plain_co
         }
     }
 }
+
+#[test]
+fn distinct_solution_groups_match_general_across_spill_and_unbound_keys() {
+    use triplelight::exec::{MemoryBudget, Options, query_with};
+    let snap = graph();
+    let scratch = std::env::temp_dir().join(format!("tl-count-mappings-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).unwrap();
+    // A singleton, a repeated mapping, then groups with several distinct
+    // mappings. Projection, hidden witnesses and lexical identity matter.
+    for q in [
+        r#"SELECT ?g ?k (COUNT(DISTINCT *) AS ?n) (COUNT(*) AS ?m) WHERE {
+             VALUES (?k ?x ?g) { (1 0 1) (1 0 2) (1 0 2) (1 0 3) (1 1 3) (1 0 3)
+              (UNDEF "01"^^<http://www.w3.org/2001/XMLSchema#integer> 4)
+              (UNDEF 1 4) (UNDEF UNDEF 4) }
+           } GROUP BY ?g ?k"#,
+        "SELECT ?s ?o (COUNT(DISTINCT *) AS ?d) WHERE { { ?s <urn:p> ?o } UNION { ?s <urn:p> ?o } } GROUP BY ?o ?s",
+        "SELECT ?s (COUNT(DISTINCT *) AS ?d) (COUNT(*) AS ?n) WHERE { ?s <urn:p> [] } GROUP BY ?s",
+    ] {
+        let opts = Options { general_group: true, count_pushdown: false, ..Default::default() };
+        let want = query_with(&snap, q, &opts).unwrap();
+        for spill in [false, true] {
+            let mut budget = MemoryBudget::new(8 << 20);
+            if spill { budget = budget.with_scratch_dir(&scratch).with_spill_rows(2) }
+            let opts = Options { count_pushdown: false, memory_budget: Some(&budget), ..Default::default() };
+            let got = query_with(&snap, q, &opts).unwrap();
+            assert_eq!(format!("{got:?}"), format!("{want:?}"), "{q}, spill={spill}");
+            assert_eq!(budget.used(), 0);
+        }
+    }
+    assert_eq!(std::fs::read_dir(&scratch).unwrap().count(), 0);
+    std::fs::remove_dir(&scratch).unwrap();
+}

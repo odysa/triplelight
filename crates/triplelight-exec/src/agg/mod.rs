@@ -53,13 +53,48 @@ pub(super) enum Arg<'e> {
 
 pub(super) struct Spec<'e> { pub(super) kind: Kind, pub(super) col: usize, distinct: bool, out: usize, arg: Arg<'e> }
 
-enum State {
-    CountAll(u64, Option<FastSet<Vec<TermId>>>),
+enum State<'r> {
+    // Both flat and materialized input outlive the group fold. A visible
+    // solution borrows that row directly, including on a duplicate hit.
+    CountAll(u64, Option<Solutions<'r>>),
     Count(u64),
     /// Running sum; `None` once a SPARQL error occurred (non-numeric value or integer overflow).
     Sum(Option<Num>, u64),
     Best(Option<TermId>),
     BestTerm(Option<Term>),
+}
+
+/// A group with one distinct mapping never needs a hash table, even
+/// when the same mapping is repeated many times by UNION or projection.
+enum Solutions<'r> {
+    Empty,
+    One(Cow<'r, [TermId]>),
+    Many(FastSet<Cow<'r, [TermId]>>),
+}
+
+impl<'r> Solutions<'r> {
+    fn insert(&mut self, key: Cow<'r, [TermId]>) {
+        match self {
+            Self::Empty => *self = Self::One(key),
+            Self::One(first) => {
+                if *first != key {
+                    let mut set = FastSet::default();
+                    set.insert(std::mem::take(first));
+                    set.insert(key);
+                    *self = Self::Many(set);
+                }
+            }
+            Self::Many(set) => { set.insert(key); }
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Self::Empty => 0,
+            Self::One(_) => 1,
+            Self::Many(set) => set.len(),
+        }
+    }
 }
 
 enum Seen {
@@ -806,9 +841,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 _ => ExprMemo::Terms(IdMap::default()),
             },
         }).collect();
-        let fresh = || -> Vec<State> {
+        let fresh = || -> Vec<State<'r>> {
             specs.iter().map(|s| match (s.kind, s.arg) {
-                (Kind::CountAll { distinct }, _) => State::CountAll(0, distinct.then(FastSet::default)),
+                (Kind::CountAll { distinct }, _) => State::CountAll(0, distinct.then_some(Solutions::Empty)),
                 (Kind::Count, _) => State::Count(0),
                 (Kind::Sum | Kind::Avg, _) => State::Sum(Some(Num::Int(0)), 0),
                 (Kind::Min | Kind::Max | Kind::Sample, Arg::Var) => State::Best(None),
@@ -827,7 +862,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }).collect()
         };
         // Per group and aggregate: the distinct values already folded (only for DISTINCT aggregates).
-        let mut groups: Vec<(Vec<TermId>, Vec<State>, Vec<Seen>)> = Vec::new();
+        // Keep the first input row as the source of each group's output
+        // bindings. The multi-column index owns the only gathered key.
+        let mut groups: Vec<(&'r [TermId], Vec<State<'r>>, Vec<Seen>)> = Vec::new();
         let mut index = match kidx {
             [] => GroupIndex::Empty,
             [col] => GroupIndex::Single(*col, IdMap::default(), None),
@@ -842,7 +879,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let g = match &mut index {
                 GroupIndex::Empty => {
                     if groups.is_empty() {
-                        groups.push((Vec::new(), fresh(), fresh_seen()));
+                        groups.push((r, fresh(), fresh_seen()));
                         poisoned.extend(std::iter::repeat_n(false, specs.len()));
                     }
                     0
@@ -857,7 +894,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             None => {
                                 let g = groups.len();
                                 map.insert(k, g);
-                                groups.push((vec![k], fresh(), fresh_seen()));
+                                groups.push((r, fresh(), fresh_seen()));
                                 if groups.len().is_multiple_of(4096) {
                                     Self::resize(&mut held, groups.len() as u64 * group_bytes);
                                 }
@@ -877,7 +914,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         None => {
                             let g = groups.len();
                             map.insert(key.clone(), g);
-                            groups.push((key.clone(), fresh(), fresh_seen()));
+                            groups.push((r, fresh(), fresh_seen()));
                             // A key, its aggregate states and a table entry per group, charged every 4096 groups.
                             if groups.len().is_multiple_of(4096) {
                                 Self::resize(&mut held, groups.len() as u64 * group_bytes);
@@ -891,7 +928,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
                 if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(solution_key(r, &hidden).into_owned()); } None => *n += 1 }
+                    match set { Some(set) => { set.insert(solution_key(r, &hidden)); } None => *n += 1 }
                     continue;
                 }
                 let id = r[s.col];
@@ -1038,13 +1075,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         }
         if groups.is_empty() && kidx.is_empty() {
-            groups.push((vec![], fresh(), fresh_seen()));
+            groups.push((&[], fresh(), fresh_seen()));
             poisoned.extend(std::iter::repeat_n(false, specs.len()));
         }
         let nspec = specs.len();
-        groups.into_iter().enumerate().map(|(gi, (k, states, _))| {
+        groups.into_iter().enumerate().map(|(gi, (first, states, _))| {
             let mut out = self.empty_row();
-            for (i, &ki) in kidx.iter().enumerate() { out[ki] = k[i]; }
+            for &ki in kidx { out[ki] = first[ki]; }
             for (si, (s, st)) in specs.iter().zip(states).enumerate() {
                 let v: Option<TermId> = match (st, s.kind) {
                     (State::CountAll(n, set), _) => Some(self.intern(&Literal::from(set.map_or(n, |s| s.len() as u64) as i64).into())),
