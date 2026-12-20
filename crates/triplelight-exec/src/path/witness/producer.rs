@@ -13,16 +13,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         emit: impl FnMut(&[TermId], TermId),
     ) -> Option<()> {
         let _work = self.reserve(proof.workspace());
-        let keys = proof.sources();
-        if keys.len() == 0 { return Some(()) }
-        let input = if let Some(pairs) = self.source_pairs(graph, patterns, slot, keys) {
-            Selected::Pairs(pairs)
-        } else {
-            let flat = self.select_bgp_keys(patterns, slot, proof.membership(|| self.check()));
+        proof.select(graph, walk, slot, || self.check(), |keys, keep| {
+            if let Some(pairs) = self.source_pairs(graph, patterns, slot, keys) {
+                return Selected::Pairs(pairs)
+            }
+            let flat = self.select_bgp_keys(patterns, slot, keep);
             let live = self.reserve(flat.capacity() as u64 * 8);
             Selected::Flat { flat, width: self.vars.len(), _live: live }
-        };
-        proof.replay(graph, walk, slot, || self.check(), input, emit)
+        }, emit)
     }
 }
 
@@ -32,9 +30,19 @@ enum Selected<'a> {
 }
 
 impl Witnesses {
-    /// Expose only candidate keys to the sparse producer and only an
-    /// exact membership test to the ordinary BGP.
-    fn sources(&self) -> impl ExactSizeIterator<Item = TermId> { self.labels.keys().copied() }
+    /// Choosing the input is a read-only phase. The sparse producer
+    /// borrows a stream of keys and the ordinary producer gets an exact
+    /// predicate. Neither can inspect or retain the witness labels. Only
+    /// after both borrows end can replay spend the remaining walk budget.
+    fn select<'a, G: Snapshot + ?Sized>(
+        self, graph: &G, walk: &Walk, slot: usize, check: impl Fn(),
+        select: impl FnOnce(&mut dyn ExactSizeIterator<Item = TermId>, &mut dyn FnMut(TermId) -> bool) -> Selected<'a>,
+        emit: impl FnMut(&[TermId], TermId),
+    ) -> Option<()> {
+        if self.labels.is_empty() { return Some(()) }
+        let input = select(&mut self.labels.keys().copied(), &mut self.membership(&check));
+        self.replay(graph, walk, slot, check, input, emit)
+    }
 
     fn membership(&self, check: impl Fn()) -> impl FnMut(TermId) -> bool {
         let mut checked = 0usize;
