@@ -5,6 +5,7 @@ mod anchor;
 mod degree;
 mod expansion;
 mod flat;
+mod paired;
 mod product;
 mod selection;
 mod spokes;
@@ -1016,6 +1017,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if counts.contains(&0) { return Vec::new() }
         let (order, plans) = lf_plan(pats, &counts, given);
         if order.is_empty() { return row.to_vec() }
+        if let Some((out, _)) = self.paired_cycle(pats, &order, &counts, Some(row)) {
+            return out;
+        }
         if let Some((out, _)) = self.triangle(&order, &plans, &counts, Some(row)) {
             return out;
         }
@@ -1024,18 +1028,25 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // Only complete solutions contribute to the output. A root key
         // or a partial binding can still fail a deeper intersection.
         let size = Expansion::new(self.budget, 0);
+        // If every nonfinal level constrains a later variable, keep
+        // replay state out of the hot path for the entire traversal.
+        let reuse = order.iter().skip(1).rev().skip(1).any(|&v| {
+            plans.iter().all(|(_, key)| !key[..2].contains(&Slot::Var(v)))
+        });
         let run = |vals: &[TermId], r: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + '_>]| {
             let mut out = Vec::with_capacity(vals.len().min(64).saturating_mul(self.w));
-            let mut emit = |solution: &[TermId]| {
-                if out.len().is_multiple_of(LF_CHECK_ROWS) { self.check() }
-                size.claim(solution.len());
-                out.extend_from_slice(solution);
-            };
             let mut next_min = TermId(0);
             for (idx, &x) in vals.iter().enumerate() {
                 if idx.is_multiple_of(LF_CHECK_ROWS) { self.check() }
                 match lf_match_rest(&rest, x, &mut next_min, probes) {
-                    Some(true) => { r[order[0]] = x; self.lf_depth(&plans, &counts, &order, 1, r, probes, &mut emit) }
+                    Some(true) => {
+                        r[order[0]] = x;
+                        if reuse {
+                            self.lf_depth::<true>(&plans, &counts, &order, 1, r, probes, &mut out, &size)
+                        } else {
+                            self.lf_depth::<false>(&plans, &counts, &order, 1, r, probes, &mut out, &size)
+                        }
+                    }
                     Some(false) => {}
                     None => break,
                 }
@@ -1135,6 +1146,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         if pats.iter().all(|p| vars_of(p).is_empty()) { return 1; }
         let (order, plans) = lf_plan(pats, &counts, given);
+        if let Some((_, n)) = self.paired_cycle(pats, &order, &counts, None) {
+            return n;
+        }
         if let Some((_, n)) = self.triangle(&order, &plans, &counts, None) {
             return n;
         }
@@ -1527,18 +1541,23 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn lf_count_depth<'b>(&self, plans: &[(Perm, [Slot; 3])], counts: &[u64], order: &[usize], depth: usize, row: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + 'b>]) -> u64 {
         let v = order[depth];
         let mut its = build_leap_iters(plans, v, row, Some(counts));
-        if depth + 1 == order.len() {
-            let slice = its.as_mut_slice();
-            if slice.len() == 1 {
-                let it = &slice[0];
-                return if it.card > 0 { it.card } else { probes[it.pat].count(&it.prefix[..it.k]).unwrap_or_else(|e| storage_failure(e)) };
-            }
-            let mut n = 0u64;
-            self.leap_iters(slice, probes, false, |_, _| { n = checked_count(n, 1); });
-            return n;
+        let slice = its.as_mut_slice();
+        if depth + 1 == order.len() || slice.iter().all(|it| it.k == 2) {
+            let matches = if let [it] = slice {
+                if it.card > 0 { it.card } else { probes[it.pat].count(&it.prefix[..it.k]).unwrap_or_else(|e| storage_failure(e)) }
+            } else {
+                let mut n = 0u64;
+                self.leap_iters(slice, probes, false, |_, _| { n = checked_count(n, 1); });
+                n
+            };
+            if matches == 0 || depth + 1 == order.len() { return matches }
+            // No later pattern mentions this variable. Count the remaining
+            // suffix once without assigning a value to its unused slot.
+            let tail = self.lf_count_depth(plans, counts, order, depth + 1, row, probes);
+            return checked_count_product(matches, tail);
         }
         let mut total = 0;
-        self.leap_iters(its.as_mut_slice(), probes, false, |value, probes| {
+        self.leap_iters(slice, probes, false, |value, probes| {
             row[v] = value;
             total = checked_count(total, self.lf_count_depth(plans, counts, order, depth + 1, row, probes));
         });
@@ -1604,7 +1623,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
     }
 
-    fn lf_depth<'b>(
+    fn lf_depth<'b, const REUSE: bool>(
         &self,
         plans: &[(Perm, [Slot; 3])],
         counts: &[u64],
@@ -1612,17 +1631,44 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         d: usize,
         row: &mut [TermId],
         probes: &mut [Box<dyn Probe + 'b>],
-        emit: &mut impl FnMut(&[TermId]),
+        out: &mut Vec<TermId>,
+        size: &Expansion<'_>,
     ) {
-        if d == order.len() { emit(row); return }
+        let append = |out: &mut Vec<TermId>, solution: &[TermId]| {
+            if out.len().is_multiple_of(LF_CHECK_ROWS) { self.check() }
+            size.claim(solution.len());
+            out.extend_from_slice(solution);
+        };
+        if d == order.len() { append(out, row); return }
         let v = order[d];
         let mut its = build_leap_iters(plans, v, row, Some(counts));
-        self.leap_iters(its.as_mut_slice(), probes, true, |x, probes| {
+        let its = its.as_mut_slice();
+        // A last-column variable closes every incident pattern at this
+        // depth. Later bindings depend only on the already fixed prefix.
+        // Keep the first complete suffix in the output itself, including
+        // hidden witnesses. An empty range is a reusable empty answer.
+        let closed = REUSE && d + 1 < order.len() && its.iter().all(|it| it.k == 2);
+        let start = out.len();
+        let mut end: Option<usize> = None;
+        self.leap_iters(its, probes, true, |x, probes| {
             row[v] = x;
             if d + 1 == order.len() {
-                emit(row);
+                append(out, row);
+            } else if REUSE && let Some(end) = end {
+                size.claim(end - start);
+                let mut at = start;
+                self.check();
+                while at < end {
+                    let stop = end.min(at.saturating_add(row.len().saturating_mul(LF_CHECK_ROWS)));
+                    let next = out.len();
+                    out.extend_from_within(at..stop);
+                    for copy in out[next..].chunks_exact_mut(row.len()) { copy[v] = x }
+                    at = stop;
+                    if at < end { self.check() }
+                }
             } else {
-                self.lf_depth(plans, counts, order, d + 1, row, probes, emit);
+                self.lf_depth::<REUSE>(plans, counts, order, d + 1, row, probes, out, size);
+                if closed { end = Some(out.len()) }
             }
         });
         row[v] = UNBOUND;
