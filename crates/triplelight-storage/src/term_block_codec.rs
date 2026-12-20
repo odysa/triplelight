@@ -354,6 +354,7 @@ fn parse_fallback(
 /// `Term::from_str` for escapes, uppercase language tags, and RDF 1.2 triple terms.
 fn parse_entry_fast(
     strval: &str,
+    checked_iri_prefix: usize,
     nt_start: u32,
     nt_end: u32,
     unescaped: &mut Vec<u8>,
@@ -372,7 +373,10 @@ fn parse_entry_fast(
             if bytes.len() < 2 || bytes[bytes.len() - 1] != b'>' {
                 return Err(bad("invalid RDF term"));
             }
-            for &b in &bytes[1..bytes.len() - 1] {
+            // An inline IRI sharing its predecessor's prefix also shares
+            // those structural checks. The prefix may end mid-character,
+            // so UTF-8 is always checked on the complete reconstructed term.
+            for &b in &bytes[checked_iri_prefix.max(1)..bytes.len() - 1] {
                 if b == b'\\' {
                     return parse_fallback(
                         strval,
@@ -566,6 +570,7 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
     let mut canonical_buf = String::new();
     let mut prev_start = 0usize;
     let mut prev_len = 0usize;
+    let mut inline_iri_end = 0usize;
     let mut previous_id: Option<u64> = None;
     for _ in 0..count {
         let (id, prefix, suffix, header) = if lean {
@@ -641,6 +646,7 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
         } else {
             parse_entry_fast(
                 strval,
+                prefix.min(inline_iri_end),
                 nt_start_u32,
                 nt_end_u32,
                 &mut unescaped,
@@ -648,6 +654,9 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
                 &mut triples,
             )?
         };
+        // A copied closing '>' must still be checked if the new term
+        // continues past it. Escaped and non-IRI entries give no shortcut.
+        inline_iri_end = if matches!(meta.kind, EntryKind::IriInline) { prev_len - 1 } else { 0 };
         ids.push(id);
         entries.push(meta);
         pos = end;
@@ -776,6 +785,43 @@ mod tests {
         put_varint(&mut bad, 3);
         bad.extend_from_slice(b"<a ");
         assert!(decode(&bad, true, false).is_err());
+    }
+    #[test]
+    fn shared_iri_prefix_preserves_utf8_escapes_and_framing_checks() {
+        // The common byte prefix ends halfway through a two-byte character.
+        let iri = |s| Term::from(NamedNode::new(s).unwrap());
+        let rows = vec![
+            (TermId(1), iri("urn:é0")),
+            (TermId(2), iri("urn:è1")),
+            (TermId(3), iri("urn:è1")),
+            (TermId(4), iri("urn:é2")),
+        ];
+        for lean in [false, true] {
+            let bytes = encode(&rows, lean).unwrap();
+            assert_eq!(decode(&bytes, lean, false).unwrap(), rows);
+            assert_eq!(decode(&bytes, lean, true).unwrap(), rows);
+        }
+
+        // A noncanonical escape must be parsed again even if the backslash
+        // was copied from the previous term rather than read from the suffix.
+        let pair = |first: &[u8], shared: usize, suffix: &[u8]| {
+            let mut raw = vec![2, 0];
+            for (prefix, bytes) in [(0, first), (shared, suffix)] {
+                put_varint(&mut raw, 1);
+                put_varint(&mut raw, prefix as u64);
+                put_varint(&mut raw, bytes.len() as u64);
+                raw.extend_from_slice(bytes);
+            }
+            decode(&raw, true, false)
+        };
+        let escaped = br"<urn:\u00E9>";
+        let decoded = pair(escaped, escaped.len() - 2, b"8>").unwrap();
+        assert_eq!(decoded, vec![(TermId(1), iri("urn:é")), (TermId(2), iri("urn:è"))]);
+        let first = "<urn:é>".as_bytes();
+        assert!(pair(first, 6, b"x>").is_err(), "invalid UTF-8 across the join");
+        assert!(pair(first, first.len(), b"x>").is_err(), "copied closing delimiter");
+        assert!(pair(first, 5, b" bad>").is_err(), "invalid suffix");
+        assert!(pair(first, 5, br"\z>").is_err(), "invalid escape");
     }
     #[test]
     fn decoded_block_fast_path_matches_canonical_and_rejects_malformed_framing() {
