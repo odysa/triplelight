@@ -1,11 +1,11 @@
 # Wave 46 · Exact verification one predicate at a time
 
-On WatDiv SF100, verifying the same four-order snapshot with a 128 MiB
-cache target took 4.274 s with the Wave 41 prototype and 2.244 s with
-the new one. Sampled scratch fell from 124.539 MiB to zero. Peak process
-memory rose by 22.4 MiB. The new algorithm checks one predicate at a
-time, so the largest predicate determines the spill size when its
-directory fits. The general fallback still handles larger directories.
+The external verifier checked the same 10,882,381-triple WatDiv SF100
+snapshot in **2.086 s**, down from **4.334 s** at a 128 MiB cache target.
+Sampled scratch fell from 124.539 MiB to zero. Peak process memory
+rose by 31.8 MiB. When the predicate directory fits, the new algorithm
+sorts one predicate at a time, so the largest predicate determines the
+spill size. The general fallback still handles larger directories.
 
 ## Where the equality check moved
 
@@ -72,19 +72,35 @@ metadata, decoding buffers and allocator behavior affect process RSS.
 A writable scratch parent outside the snapshot is required even when
 the file stays empty.
 
-## Direct comparison
+## Integrated comparison
 
-The six-order grid took 61.8% less time. The single large predicate
-still spilled, but used a third less space. With one more predicate
-than the new limit the fallback took 0.5% longer. On WatDiv SF100, CPU
-time fell by 25.4% and wall time by 47.5%.
+[Integrated samples](../bench/results/vldb-wave46/integrated.json) compare
+Wave 41 on `72c45174` with `200fcce2`. The only runtime changes are in
+the two external verification modules and CLI help. Later commits in
+this series add tests, documentation and measurements. Each cell shows
+baseline → candidate. The ratio divides baseline wall time by candidate
+wall time.
 
-[Raw samples](../bench/results/vldb-wave46/direct.json) compare the
-Wave 41 verifier `cc6b0e00` with the complete prototype `e81ea550`.
-This comparison spans changes outside the verifier. The separate
-measurements below isolate the main algorithm changes.
-Each cell shows baseline → candidate. The ratio divides baseline wall
-time by candidate wall time.
+| Input | Scratch wall s | CPU s | Peak RSS MiB | Sampled scratch MiB | Ratio |
+|---|---:|---:|---:|---:|---:|
+| 8,604 dense | 3.359 → 1.275 | 3.660 → 1.545 | 86.8 → 55.2 | 50.414 → 0.000 | 2.635× |
+| Single 6.29M | 1.784 → 1.254 | 2.009 → 1.503 | 79.0 → 80.3 | 72.000 → 48.000 | 1.423× |
+| 24,577 dense | 4.391 → 4.395 | 4.389 → 4.375 | 84.6 → 86.9 | 72.003 → 72.003 | 0.999× |
+| WatDiv SF100 | 4.334 → 2.086 | 5.689 → 3.640 | 94.5 → 126.4 | 124.539 → 0.000 | 2.078× |
+
+Wall time fell by 62.1% on the six-order grid and 29.7% on a single
+large predicate that still spilled. The latter used a third less scratch.
+With one more predicate than the limit, the fallback took 0.1% longer
+and used 2.3 MiB more peak RSS. On WatDiv SF100, CPU time fell by
+36.0% and wall time by 51.9%.
+
+### Earlier prototype
+
+[Prototype samples](../bench/results/vldb-wave46/direct.json) compare
+`cc6b0e00` with `e81ea550` on the same four inputs. Those revisions
+also differ outside the verifier. WatDiv SF100 took 47.5% less
+wall time with 22.4 MiB more peak RSS. Both builds selected the
+fallback at 24,577 predicates, where the prototype took 0.5% longer.
 
 | Input | Scratch wall s | CPU s | Peak RSS MiB | Sampled scratch MiB | Ratio |
 |---|---:|---:|---:|---:|---:|
@@ -190,7 +206,7 @@ sorts every other order against SPO.
 
 ## Measured builds and integration
 
-The left column identifies the experimental builds in the receipts.
+The left column identifies the earlier experimental builds.
 Use the right column for checkouts from the published branch. In each
 row the source files for [partitioning](../crates/triplelight-storage/src/disk_snapshot/partitioned.rs)
 and [predicate cursors](../crates/triplelight-storage/src/disk_snapshot/partitioned/predicate_runs.rs)
@@ -222,7 +238,7 @@ multiple changes, including the earlier predicate cursors.
 
 ## Protocol
 
-All 272 samples ran on one Linux x86-64 boot with four logical CPUs,
+All 288 samples ran on one Linux x86-64 boot with four logical CPUs,
 four Rayon threads and an explicit 128 MiB cache target. The receipts
 replace the shared boot identifier with its SHA-256 digest. Independent
 arm64 rebuilds of all ten generated controls matched each of the
@@ -248,7 +264,7 @@ separate comparisons cannot be multiplied to infer a direct speedup.
 ## Reproduce the controls
 
 Use Linux, Python 3.10 or later, and Rust 1.100. In separate checkouts of
-`72c45174` and this revision run
+`72c45174` and `200fcce2` run
 `cargo +1.100.0 build --locked --release --features server --bin triplelight --example embedded_bench`.
 Set `A` and `B` to absolute paths of the two `triplelight` binaries.
 From this checkout run the following in Bash. Each immutable snapshot is
