@@ -24,6 +24,10 @@ pub trait Dictionary {
         }
         Ok(())
     }
+    /// True only if the IDs tagged `id_tag::IRI` increase in byte order of
+    /// the N-Triples spelling `<iri>`. This differs from SPARQL order at
+    /// prefix boundaries. Delta and computed IDs carry other tags.
+    fn iri_ids_in_text_order(&self) -> bool { false }
     /// For stores whose stored literal IDs (tag `id_tag::LITERAL`) ascend with the literals' N-Triples text
     /// (`Term::to_string()`, the unified disk dictionary): the smallest stored literal ID whose text is `>= text`, or
     /// `> text` when `strict`. When no stored literal qualifies it is `TermId((id_tag::LITERAL + 1) << 60)`, one past
