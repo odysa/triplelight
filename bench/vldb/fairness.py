@@ -51,11 +51,11 @@ def expected():
 
 
 @contextmanager
-def server(binary, store, idle_ms=60_000):
+def server(binary, store, idle_ms=60_000, flags=()):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    cmd = [binary, "serve", store, str(port), "--disk", "--cache-mb=6144", "--no-stats"]
+    cmd = [binary, "serve", store, str(port), "--disk", "--cache-mb=6144", "--no-stats", *flags]
     env = dict(os.environ, TRIPLELIGHT_HOST="127.0.0.1", TRIPLELIGHT_WRITE_IDLE_MS=str(idle_ms))
     proc = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL)
     try:
@@ -184,7 +184,9 @@ def main():
     parser.add_argument("--rounds", type=int, default=112)
     parser.add_argument("--stalled", type=int, default=4)
     parser.add_argument("--idle-ms", type=int, default=2500, help="write idle timeout in the slow case")
+    parser.add_argument("--isolate", action="store_true", help="pass --isolate-streams to B only")
     args = parser.parse_args()
+    flags = {"A": [], "B": ["--isolate-streams"] if args.isolate else []}
     if min(*args.clients, args.rounds, args.stalled, args.idle_ms) < 1:
         parser.error("need positive client, round, stalled reader and timeout values")
     if len(set(args.clients)) != len(args.clients) or len(set(args.cases)) != len(args.cases):
@@ -211,7 +213,7 @@ def main():
         binary_sha256={k: sha256(v) for k, v in binaries.items()}, manifest_sha256=sha256(args.store / "MANIFEST"),
         driver_sha256=sha256(Path(__file__)),
         query_sha256={k: hashlib.sha256(q.encode()).hexdigest() for k, q in QUERIES.items()},
-        order="ABBA", stats=False, cache_mib=6144, rounds=args.rounds, stalled=args.stalled, idle_ms=args.idle_ms,
+        order="ABBA", flags=flags, stats=False, cache_mib=6144, rounds=args.rounds, stalled=args.stalled, idle_ms=args.idle_ms,
         columns=["client", "query", "start_ns", "status_ns", "end_ns"], cases={},
     )
     with tempfile.TemporaryDirectory() as tmp:
@@ -225,7 +227,7 @@ def main():
             key = f"{name}_{n}"
             row = report["cases"][key] = dict(clients=n, A=[], B=[])
             for tag in report["order"]:
-                with server(binaries[tag], args.store, args.idle_ms if name == "slow" else 60_000) as (proc, port):
+                with server(binaries[tag], args.store, args.idle_ms if name == "slow" else 60_000, flags[tag]) as (proc, port):
                     if name == "slow":
                         sample = slow(work, proc, port, args.stalled, args.idle_ms, report["answers"])
                         # Three point probes, one complete Q14 and deliberately partial requests.

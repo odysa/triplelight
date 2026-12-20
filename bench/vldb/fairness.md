@@ -12,8 +12,12 @@ python3 bench/vldb/test_fairness.py
 RAYON_NUM_THREADS=4 python3 -u bench/vldb/fairness.py \
     "$baseline" "$candidate" "$store" "$work/fairness.json.gz" \
     --clients 1 4 8 --cases small large mixed burst slow \
-    --rounds 112 --stalled 4 --idle-ms 2500
+    --rounds 112 --stalled 4 --idle-ms 2500 --isolate
 ```
+
+For an ablation with one binary, use it for both paths. The runner adds
+`--isolate-streams` to B only when given `--isolate`. Confirm B supports the
+flag, since old servers may ignore unknown options.
 
 Use `--clients 8 --cases mixed burst slow` for a shorter run. For a longer
 small-answer control run, try `--clients 1 4 8 --cases small --rounds 2000`.
@@ -26,8 +30,10 @@ Each Q14 round transfers about 103 MB on loopback before HTTP framing.
 
 ## What the server hands off
 
-Both `serve` and `serve-store` can transfer a multi-window SPARQL JSON SELECT
-to an idle writer. The server has at most four writers and never more writers
+By default, `serve` and `serve-store` write responses on query workers. Add
+`--isolate-streams` to either command to let a spare writer take a multi-window
+SPARQL JSON SELECT when the other query workers are already writing eligible
+responses. Use this for a mix of point lookups and slow bulk readers. The server has at most four writers and never more writers
 than query workers. A busy pool has no result queue. The query worker then
 writes its own response. This can improve small-query latency while increasing
 the number of live results and the time to finish a large response.

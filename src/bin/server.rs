@@ -147,7 +147,7 @@ impl<'a> Writers<'a> {
         // Only hand off responses known to stream. HTTP/1.0 and explicit
         // transfer preferences can require tiny-http to buffer an entire
         // unknown-length body, so keep those under the query worker bound.
-        if !reply.handoff || *req.http_version() <= (1, 0)
+        if self.slots.is_empty() || !reply.handoff || *req.http_version() <= (1, 0)
             || req.headers().iter().any(|h| h.field.equiv("TE"))
         {
             return reply.respond(req, &*snap);
@@ -178,13 +178,20 @@ impl<'a> Writers<'a> {
     }
 }
 
+/// Reserve capacity for incoming queries only when requested. Isolated
+/// streams may retain extra snapshots and increase large response latency.
+fn isolate_streams(args: &[String], memory: Option<u64>) -> bool {
+    memory.is_none() && args.iter().any(|a| a == "--isolate-streams")
+}
+
 /// Both server modes use the same limits on running queries and writes.
 fn query_workers<'a>(
     scope: &'a std::thread::Scope<'a, '_>,
     workers: usize,
+    isolate: bool,
     run: impl FnOnce(Writers<'a>) + Copy + Send + 'a,
 ) {
-    let writers = Writers::start(scope, workers);
+    let writers = Writers::start(scope, if isolate { workers } else { 0 });
     for _ in 0..workers {
         let writers = writers.clone();
         scope.spawn(move || run(writers));
@@ -454,7 +461,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
     let (server, store, stats, refresh) = (&server, &store, &stats, &refresh);
-    std::thread::scope(|scope| query_workers(scope, workers, move |writers| {
+    std::thread::scope(|scope| query_workers(scope, workers, isolate_streams(args, memory), move |writers| {
         for mut req in server.incoming_requests() {
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
@@ -680,7 +687,7 @@ fn serve_memory(args: &[String]) {
                     Err(e) => eprintln!("statistics failed ({e}); continuing with greedy join order"),
                 }
             }); }
-            query_workers(scope, workers, move |writers| {
+            query_workers(scope, workers, isolate_streams(args, memory), move |writers| {
             for mut req in server.incoming_requests() {
                 let url = req.url().to_string();
                 if url.split('?').next() == Some("/explain") {
@@ -742,6 +749,19 @@ fn handoff_limits_the_retained_result_and_respects_query_budgets() {
     let mut retained = rows(q, multi);
     retained.ids.reserve_exact((32 << 20) / size_of::<triplelight::model::TermId>() - multi);
     assert!(!JsonReply::prepare(retained, &snap, None).unwrap().handoff);
+}
+
+#[cfg(test)]
+#[test]
+fn stream_isolation_is_explicit_and_budgeted_execution_stays_inline() {
+    let args = ["--isolate-streams".to_owned()];
+    assert!(!isolate_streams(&[], None));
+    assert!(isolate_streams(&args, None));
+    assert!(!isolate_streams(&args, Some(1024)));
+    std::thread::scope(|scope| {
+        query_workers(scope, 2, false, |writers| assert!(writers.slots.is_empty()));
+        query_workers(scope, 2, true, |writers| assert_eq!(writers.slots.len(), 2));
+    });
 }
 
 #[cfg(test)]
