@@ -8,7 +8,7 @@ use hdt::Hdt;
 use lexicon::Lexicon;
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read, Seek};
 use std::path::Path;
 
 const WDBENCH_ROWS: usize = 1_257_169_959;
@@ -36,7 +36,11 @@ enum Outcome {
 }
 
 impl Graph {
-    fn read(mut reader: impl BufRead, counts: [usize; 4], n: usize) -> io::Result<Self> {
+    fn read(
+        mut reader: BufReader<impl Read + Seek>,
+        counts: [usize; 4],
+        n: usize,
+    ) -> io::Result<Self> {
         let domains = Domains::from_sections(counts)?;
         if domains.predicates > 1 << 16 || n > u32::MAX as usize {
             return Err(bad("graph too large for release check"));
@@ -242,9 +246,13 @@ mod tests {
         "<urn:both> <urn:p> \"red\"@en .\n",
     );
 
+    fn reader(bytes: &[u8]) -> BufReader<io::Cursor<&[u8]>> {
+        BufReader::new(io::Cursor::new(bytes))
+    }
+
     fn graph() -> Graph {
         let data = crate::tests::tiny([1, 3, 2, 1, 3]);
-        Graph::read(&data[..], [1, 2, 2, 2], 5).unwrap()
+        Graph::read(reader(&data), [1, 2, 2, 2], 5).unwrap()
     }
 
     #[test]
@@ -285,10 +293,10 @@ mod tests {
     fn incorrect_cardinality_or_incomplete_stream_cannot_pass() {
         let data = crate::tests::tiny([1, 3, 2, 1, 3]);
         for (d, n) in [([1, 2, 1, 3], 5), ([1, 2, 2, 2], 6)] {
-            assert!(Graph::read(&data[..], d, n).is_err());
+            assert!(Graph::read(reader(&data), d, n).is_err());
         }
-        assert!(Graph::read(&data[..data.len() - 1], [1, 2, 2, 2], 5).is_err());
+        assert!(Graph::read(reader(&data[..data.len() - 1]), [1, 2, 2, 2], 5).is_err());
         let duplicate = crate::tests::tiny([1, 1, 2, 1, 3]);
-        assert!(Graph::read(&duplicate[..], [1, 2, 2, 2], 5).is_err());
+        assert!(Graph::read(reader(&duplicate), [1, 2, 2, 2], 5).is_err());
     }
 }
