@@ -248,7 +248,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     if key_is_object && total_rows >= PAR_MIN_ROWS
         && let Some((keys, values)) = self.column_pair(p_key, p_val)
-        && keys.aligned(&values).0.len() as u64 <= total_rows.saturating_mul(32)
+        && keys.aligned(&values).map_or_else(|| keys.edge_bound().saturating_add(values.edge_bound()), |(k, _)| k.len()) as u64 <= total_rows.saturating_mul(32)
     {
         let out = phase::group(|| {
             let masks = values.translate(|id| {
