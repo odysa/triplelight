@@ -51,7 +51,7 @@ A separate path handles a simple breadth-first traversal with at most
 4,096 requested results, including the offset. For a joined slice, use
 sorted subject keys, an ordered merge of object postings or a sequential
 scan. Stop after the needed prefix. The generic operator still handles
-more complex paths. [Differential tests](../tests/query/paths.rs)
+more complex paths. [Differential tests](../tests/query/paths/mod.rs)
 compare complete ordered rows and offsets, including cases where a
 projected result alone could conceal a wrong witness.
 
