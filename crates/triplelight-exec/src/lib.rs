@@ -542,9 +542,9 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// the only ones range pushdown may reorder (`range::reorderable_bgps`).
     range_reorderable: HashSet<usize>,
     projected_bgp: Option<bgp::ProjectedBgp>,
-    /// LIMIT (+OFFSET) of a Slice directly above the next ORDER BY (through at most a Project): lets ORDER BY keep
-    /// only the first `k` rows (stable top-k) instead of sorting everything. Taken by that ORDER BY.
-    order_limit: std::cell::Cell<Option<usize>>,
+    /// A bound on the next ORDER BY, consumed before evaluating its input. An intervening
+    /// DISTINCT can require projection and stable duplicate elimination before the cutoff.
+    order_limit: std::cell::Cell<Option<expr::order::Limit>>,
     /// The query's BASE IRI, used by IRI()/URI() to resolve relative strings.
     pub(crate) base: Option<String>,
     /// NOW(): one xsd:dateTime per query execution.
@@ -947,14 +947,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
         let limit = self.order_limit.take();
         let alias = self.order_alias(inner, expression, &input);
-        if let (Some(top), Some(bound)) = (limit, alias)
+        if let (Some(expr::order::Limit::Rows(top)), Some(bound)) = (limit, alias)
             && self.budget.is_none()
             && let Some(result) = self.try_ranked_groups(inner, expression, bound, top, &input)
         {
             return result;
         }
-        let rows = self.eval(inner, input);
-        phase::sort(|| self.sort_rows(expression, limit, rows, alias))
+        let mut rows = self.eval(inner, input);
+        phase::sort(|| {
+            let limit = limit.and_then(|goal| goal.apply(&mut rows, || self.check()));
+            self.sort_rows(expression, limit, rows, alias)
+        })
     }
 
     /// A fresh alias computed immediately below ORDER BY can supply the same pure expression.
@@ -1037,7 +1040,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 GraphPattern::Project { inner, .. } => matches!(inner.as_ref(), GraphPattern::OrderBy { .. }),
                 _ => false,
             };
-            if direct { self.order_limit.set(Some(start.saturating_add(*l))) }
+            let top = start.saturating_add(*l);
+            if direct { self.order_limit.set(Some(expr::order::Limit::Rows(top))) }
+            else if self.budget.is_none() && input.len() == 1 && input[0].iter().all(|&v| v == UNBOUND)
+                && let Some(goal) = expr::order::Limit::projected(inner, top, |v| self.var(v))
+            {
+                self.order_limit.set(Some(goal));
+            }
             // An unordered slice may return any `start + l` solutions: a one-pattern BGP stops its scan there
             // instead of materializing every match (ASK and `LIMIT k` over one pattern, #153).
             else if let Some(rows) = self.first_matches(inner, &input, start.saturating_add(*l)) {

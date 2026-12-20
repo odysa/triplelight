@@ -3,6 +3,51 @@ mod iri;
 use std::cmp::Ordering;
 use triplelight_rdf::Term;
 
+/// A slice can count input rows directly, or different projected bindings.
+#[derive(Clone, Copy)]
+pub(crate) enum Limit {
+    Rows(usize),
+    Distinct(usize, [usize; 2]),
+}
+
+impl Limit {
+    /// When sort keys are projected columns, every occurrence of a projected
+    /// binding has the same sort keys. Its first occurrence wins every stable
+    /// tie, so deduplicating before sorting gives the same distinct prefix.
+    pub(crate) fn projected(
+        pattern: &crate::sparql::GraphPattern, top: usize, slot: impl Fn(&triplelight_rdf::Variable) -> usize,
+    ) -> Option<Self> {
+        use crate::sparql::{Expression, GraphPattern, OrderExpression};
+        let GraphPattern::Distinct { inner } = pattern else { return None };
+        let GraphPattern::Project { inner, variables } = inner.as_ref() else { return None };
+        let GraphPattern::OrderBy { expression, .. } = inner.as_ref() else { return None };
+        if !(1..=512).contains(&top) || !(1..=2).contains(&variables.len()) { return None }
+        for key in expression {
+            let (OrderExpression::Asc(Expression::Variable(v)) | OrderExpression::Desc(Expression::Variable(v))) = key else { return None };
+            if !variables.contains(v) { return None }
+        }
+        Some(Self::Distinct(top, [slot(variables.first()?), slot(variables.last()?)]))
+    }
+
+    pub(crate) fn apply(self, rows: &mut Vec<crate::Row>, mut check: impl FnMut()) -> Option<usize> {
+        let (top, slots) = match self {
+            Self::Rows(top) => return Some(top),
+            Self::Distinct(top, slots) => (top, slots),
+        };
+        // The ordinary DISTINCT remains in place. Cap the temporary ID set and
+        // avoid building it when the requested prefix is already a large share.
+        if rows.len() > 1 << 18 || top > rows.len() / 8 { return None }
+        let mut seen = crate::id_hash::fast_set(rows.len());
+        let mut n = 0usize;
+        rows.retain(|row| {
+            if n.is_multiple_of(4096) { check() }
+            n += 1;
+            seen.insert(slots.map(|slot| row[slot]))
+        });
+        Some(top)
+    }
+}
+
 /// A key and its number when it is a numeric literal, decoded once (`num`, as `order_cmp` decodes it), so that sorting
 /// many numeric keys does not parse both lexical forms on every comparison.
 type Key = (Option<super::Num>, Option<Term>);
