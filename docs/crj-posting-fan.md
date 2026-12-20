@@ -150,6 +150,17 @@ uniformly. It omits width-dependent hash, copy and bit extraction costs.
 Repeating across seeds and separating singleton from wider groups would
 test whether competition for entries explains the result.
 
+## Integration boundary
+
+The measured worker used the earlier producer-owned cache. The release
+keeps proof lookup, accounting and mask lifetimes together inside CRJ.
+The producer supplies a scan callback and creates the final bindings.
+A rejected cache allocation invokes ordinary pair tests. With diagnostics
+enabled the release also times the whole masked scan. Its timer differs
+from the one in the archived worker, whose timings are excluded. The
+[whole-query regression](../tests/query/paths/reachability.rs) runs
+with each reuse policy in CI.
+
 ## Replay
 
 ```sh
