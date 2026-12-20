@@ -87,6 +87,65 @@ fn unbound_endpoints() {
 }
 
 #[test]
+fn diagonal_closures_preserve_graph_domain_and_first_occurrence_order() {
+    use triplelight::exec::plan_trace;
+    let data = format!("{DATA}<http://ex/aa> <http://ex/p> <http://ex/d> .\n");
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |body: &str, slice: &str| {
+        let q = format!("PREFIX : <http://ex/> SELECT ?x WHERE {{ {body} }} {slice}");
+        let (answer, trace) = plan_trace::capture(|| query(&snap, &q).unwrap());
+        let QueryResult::Solutions { rows, .. } = answer else { panic!("SELECT") };
+        (rows, trace.join("\n"))
+    };
+    for (p, strategy) in [
+        (":p+", "path-cycles"), ("(^:p)+", "path-cycles"), ("^(:p+)", "path-cycles"),
+        (":missing+", "path-cycles"), (":p*", "path-identity"), (":missing?", "path-identity"),
+        ("(:r|:s)*", "path-identity"), ("(:p|:q)+", ""),
+    ] {
+        let (expected, _) = run(&format!("?x {p} ?y FILTER(sameTerm(?x, ?y))"), "");
+        let body = format!("?x {p} ?x");
+        let (answer, trace) = run(&body, "");
+        assert_eq!(answer, expected, "{p}");
+        if !strategy.is_empty() { assert!(trace.contains(strategy), "{p}: {trace}") }
+        else { assert!(!trace.contains("path-cycles"), "{p}: {trace}") }
+        assert_eq!(run(&body, "OFFSET 1 LIMIT 3").0, expected.iter().skip(1).take(3).cloned().collect::<Vec<_>>());
+        // A mixed input also contains a bound absent ID, which must
+        // not introduce an identity outside the active graph.
+        assert_eq!(run(&format!("VALUES ?x {{ UNDEF :gone UNDEF }} {body}"), "").0,
+                   expected.iter().chain(&expected).cloned().collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn cycle_membership_keeps_a_linear_working_set() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let mut data = String::new();
+    for i in 0..256 {
+        writeln!(data, "<urn:n{i}> <urn:ring> <urn:n{}> .", (i + 1) % 256).unwrap();
+        writeln!(data, "<urn:n{i}> <urn:chain> <urn:n{}> .", i + 1).unwrap();
+        if i < 128 { writeln!(data, "<urn:n{i}> <urn:loop> <urn:n{i}> .").unwrap() }
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |body: &str, bytes| {
+        let budget = MemoryBudget::new(bytes);
+        let q = format!("SELECT ?x WHERE {{ {body} }}");
+        let result = query_with(&snap, &q, &Options { memory_budget: Some(&budget), ..Default::default() });
+        assert_eq!(budget.used(), 0);
+        result.map(|r| { let QueryResult::Solutions { rows, .. } = r else { panic!("SELECT") }; rows.len() })
+    };
+    assert_eq!(run("?x <urn:ring>+ ?x", 32768).unwrap(), 256);
+    assert_eq!(run("?x (^<urn:ring>)+ ?x", 32768).unwrap(), 256);
+    assert_eq!(run("?x <urn:ring>* ?x", 32768).unwrap(), 257);
+    assert_eq!(run("?x <urn:chain>+ ?x", 32768).unwrap(), 0);
+    assert_eq!(run("?x <urn:ring>+ ?y", 32768).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(run("?x <urn:ring>+ ?x", 1024).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    // Too little for the worst-case SCC stacks, enough for the
+    // ordinary evaluation of this predicate of isolated self-loops.
+    assert_eq!(run("?x <urn:loop>+ ?x", 7424).unwrap(), 128);
+}
+
+#[test]
 fn bound_endpoints_and_joins() {
     assert!(ask("ASK { :a :p+ :a }"));
     assert!(!ask("ASK { :e :p* :a }"));
@@ -259,6 +318,20 @@ fn anchored_membership_uses_only_the_active_snapshot() {
     let mut old_rows = evaluate(&old, "", "", producer);
     old_rows.sort();
     assert_eq!(old_rows, ["<urn:a>", "<urn:b>"]);
+
+    let closed = edited.with_dataset_changes(&[
+        DatasetChange::Quad(GraphTarget::Default, Change::Insert, edge("goal","new")),
+        DatasetChange::Quad(GraphTarget::Named(iri("right")), Change::Insert, edge("goal","a")),
+    ]).unwrap().0;
+    let diagonal = "?x :p+ ?x";
+    assert!(evaluate(&edited, "", "", diagonal).is_empty());
+    assert!(evaluate(&closed, "", "GRAPH ?g", diagonal).is_empty());
+    let mut default = evaluate(&closed, "", "", diagonal);
+    let mut merged = evaluate(&closed, "FROM :left FROM :right", "", diagonal);
+    default.sort();
+    merged.sort();
+    assert_eq!(default, ["<urn:goal>", "<urn:new>"]);
+    assert_eq!(merged, ["<urn:a>", "<urn:b>", "<urn:goal>"]);
 }
 
 #[test]
@@ -295,6 +368,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     for q in [
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p+ ?x }",
     ] {
         for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
             let snap = Meter {
@@ -312,7 +386,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
 }
 
 /// `Options::csr_paths` on and off give the same rows in the same order (the CSR keeps the seek BFS's discovery
-/// order and the all-pairs start order, see `path.rs`), on random graphs with cycles, self-loops, two predicates and
+/// order and the all-pairs start order, see `path/mod.rs`), on random graphs with cycles, self-loops, two predicates and
 /// nodes that occur only as objects.
 #[test]
 fn csr_paths_match_seeks_row_for_row() {
