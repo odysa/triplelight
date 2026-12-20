@@ -310,3 +310,63 @@ and answer checks. It verifies that each saved logical read has one replay
 and that the new reads never exceed the available target blocks. These
 are counters from a separate HTTP pass. They cannot establish a speedup,
 a cold page cache or an embedded-mode dispatch count.
+
+## Search work in the existing directory
+
+Use `--search restart|resume|gallop` for a separate ablation of
+`TL_PACKED_SEARCH`. No storage format, admission threshold or candidate
+order changes. The control restarts binary search at each batch boundary.
+The second policy retains the cursor across batches and applies the same
+binary search. The third policy retains the cursor and first brackets each
+lower fence using exponential search, a standard technique. The bound here
+accounts for how this search interacts with clipped frames, split words and
+a changing order among targets. It does not claim exponential search as a
+new algorithm.
+
+For one target the cursor points to the last upper-fence rank reached, or
+to the first rank before any search. After searching a word ending at h it
+never exceeds b(h). The next low ID is greater than h even across split
+words and skipped batches. Monotonicity permits discarding every earlier
+rank permanently. If the cursor is exhausted, no later word can contribute.
+Reordering carries each cursor with its own target occurrence.
+
+Count D actual low-end searches on nonempty suffixes, including searches
+which return the sentinel. Count B available target ranks across these
+occurrences. Let δ be the movement to the next low rank from the current
+cursor position, capped by the suffix length. The galloping policy tests
+the last element of consecutive spans of lengths 1, 2, 4, and so on. Each
+fully skipped span doubles the next span. With k such skips, 2^k − 1 ≤ δ.
+The next span takes at most one endpoint comparison followed by binary
+search on fewer than 2^k elements. On the pinned Rust toolchain this takes
+at most k + 1 more comparisons. A short final suffix has the same bound.
+Thus the low endpoint needs at most 2 floor(log₂(δ + 1)) + 2 comparisons.
+The two-block argument above bounds the high endpoint by two comparisons
+even for a final prefix-clipped frame.
+
+Summing over all words and targets, the nonnegative low-end movements sum
+to at most B because the cursors never retreat. Concavity of log gives an
+upper bound on the number C of upper-fence tuple comparisons in this search.
+
+    C = 0                                  if D = 0
+    C ≤ 4D + 2D log₂(1 + B / D)            otherwise
+
+This metric excludes prefix discovery, planner probes, frame decoding and
+cache lookups. Each occurrence uses a single cursor regardless of target
+size. A long first jump may make galloping worse than binary search.
+
+Run three matched `packed_tail.py bench` invocations with `--diagnostics`.
+Use one search policy per invocation. Keep the release, input, filter and
+multi-list controls unchanged. Compare the raw ledgers with
+
+```sh
+python3 bench/vldb/packed_search.py restart.json resume.json gallop.json check.json
+```
+
+The checker verifies the schedule, arithmetic reference answers, dispatch
+counters, low-end word counts and the galloping bound. It records per-query
+regressions and gains in comparison counts. Dispatch traces are from a
+separate HTTP pass. For WDBench use the corresponding `packed_dispatch.py`
+sessions with `--cohort single`, export each `public.json` using
+`packed_compare.py`, and add `--reference reference.json` to the checker.
+This uses the pinned independent V5 proof and includes both live interfaces.
+Any incomplete three-way comparison is kept outside the comparison totals.
