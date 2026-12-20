@@ -47,6 +47,7 @@
 mod cycles;
 mod frontier;
 mod links;
+mod source;
 
 use links::Links;
 
@@ -197,7 +198,7 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
 
     /// A BGP can test the key as soon as a scan produces it. Its flat
     /// buffers already have their own reservations.
-    pub(super) fn membership_test<'a>(
+    fn membership_test<'a>(
         &'a self, subject: &TermPattern, path: &Ppe, object: &TermPattern,
     ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a)> {
         #[cfg(feature = "rdf-12")]
@@ -785,10 +786,12 @@ impl Walk {
         }
         Some(())
     }
+}
 
-    fn witnesses<S: Snapshot + ?Sized>(
-        &self, graph: &S, keys: FastSet<TermId>, cap: usize, check: impl Fn(),
-    ) -> Option<Witnesses> {
+impl Witnesses {
+    fn propagate<S: Snapshot + ?Sized>(
+        walk: &Walk, graph: &S, keys: FastSet<TermId>, cap: usize, check: impl Fn(),
+    ) -> Option<Self> {
         let mut labels: FastMap<_, _> = keys.iter().map(|&x| (x, Some(x))).collect();
         let mut queue: Vec<_> = keys.iter().map(|&x| (x, Some(x))).collect();
         let mut head = 0;
@@ -797,7 +800,7 @@ impl Walk {
             check();
             let (x, label) = queue[head];
             head += 1;
-            self.visit(graph, x, true, &mut remaining, &check, |y| {
+            walk.visit(graph, x, true, &mut remaining, &check, |y| {
                 let next = match labels.get(&y) {
                     Some(old) if old.is_none() || *old == label => return Some(()),
                     Some(_) => None,
@@ -805,15 +808,16 @@ impl Walk {
                     None => label,
                 };
                 labels.insert(y, next);
-                if !self.once { queue.push((y, next)); }
+                if !walk.once { queue.push((y, next)); }
                 Some(())
             })?;
         }
-        Some(Witnesses { labels, keys, remaining })
+        Some(Self { labels, keys, remaining })
     }
-}
 
-impl Witnesses {
+    /// Labels, keys, ordering and one active BFS with its answer.
+    fn workspace(&self) -> u64 { self.labels.len() as u64 * 256 }
+
     /// Each label contributes one start. Charge the ordering and replay
     /// workspace before sorting. Callers only consume ordered pairs and
     /// must discard the prefix if the edge allowance runs out.
@@ -821,7 +825,7 @@ impl Witnesses {
         mut self, graph: &S, walk: &Walk, budget: Option<&crate::MemoryBudget>, check: impl Fn(),
         trace: Option<&mut plan_trace::Trace>, mut emit: impl FnMut(TermId, TermId),
     ) -> Option<()> {
-        let bytes = self.labels.len() as u64 * 256;
+        let bytes = self.workspace();
         let _work = budget.map(|b| b.try_charge(bytes).unwrap_or_else(|e| over_budget(e)));
         for x in self.starts(graph, walk.reverse, &check, trace) {
             check();
@@ -917,18 +921,33 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     pub(super) fn path_witnesses(&self, left: &GraphPattern, right: &GraphPattern, input: &[Row]) -> Option<Vec<Row>> {
-        let GraphPattern::Path { subject, path, object } = left else { return None };
+        let (producer, prefix) = match left {
+            GraphPattern::Join { left, right } => {
+                let GraphPattern::Bgp { patterns } = left.as_ref() else { return None };
+                (Some(patterns.as_slice()), right.as_ref())
+            }
+            _ => (None, left),
+        };
+        let GraphPattern::Path { subject, path, object } = prefix else { return None };
         if input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND) { return None }
         #[cfg(feature = "rdf-12")]
         if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
-        let (Endpoint::Column(s), Endpoint::Column(k)) = (self.endpoint(subject)?, self.endpoint(object)?) else { return None };
-        // Both operators enumerate subjects first, then object-only starts.
-        // An outer inverse has a different order and goes to general evaluation.
-        if s == k || !matches!(path, Ppe::ZeroOrMore(_) | Ppe::ZeroOrOne(_)) { return None }
-        let walk = Walk::from_path(&self.resolve_path(path), false)?;
-        let (anchor, tail) = self.suffix(right, k)?;
+        let (Endpoint::Column(a), Endpoint::Column(b)) = (self.endpoint(subject)?, self.endpoint(object)?) else { return None };
+        // With two free endpoints enumerate subjects first, then object-only
+        // starts. A bound source can drive either direction in producer order.
+        if a == b || !matches!(path, Ppe::ZeroOrMore(_) | Ppe::ZeroOrOne(_)) { return None }
+        let (s, k, (anchor, tail)) = if let Some(suffix) = self.suffix(right, b) {
+            (a, b, suffix)
+        } else if producer.is_some() {
+            (b, a, self.suffix(right, a)?)
+        } else { return None };
+        let walk = Walk::from_path(&self.resolve_path(path), s == b)?;
         let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
-        let cap = self.budget.map_or(1 << 20, |b| (b.available() / 384).min(1 << 20) as usize);
+        let cap = if let Some(patterns) = producer {
+            self.source_limit(patterns, s, k)?
+        } else {
+            self.budget.map_or(1 << 20, |b| (b.available() / 384).min(1 << 20) as usize)
+        };
         if cap == 0 { return None }
         // A constant anchors a nullable suffix even outside the graph,
         // but the middle column of the prefix must be a graph node.
@@ -936,15 +955,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let check = || self.check();
         on_data!(self, |g| {
             let (_, keys) = tail.reachable(g, anchor, Demand::Complete(cap), check)?;
-            let info = walk.witnesses(g, keys, cap, check)?;
+            let info = Witnesses::propagate(&walk, g, keys, cap, check)?;
             let mut out = self.list(self.row_bytes());
-            info.pairs(g, &walk, self.budget, check, trace.as_mut(), |x, key| {
-                let mut row = self.empty_row();
-                row[s] = x;
-                row[k] = key;
-                out.push(row);
-            })?;
-            if let Some(tr) = trace { tr.finish("path-witnesses", out.values.len()); }
+            if let Some(patterns) = producer {
+                self.replay_sources(patterns, s, g, &walk, info, |input, key| {
+                    let mut row = input.to_vec();
+                    row[k] = key;
+                    out.push(row);
+                })?;
+                if let Some(tr) = trace { tr.finish("path-sources", out.len()); }
+            } else {
+                info.pairs(g, &walk, self.budget, check, trace.as_mut(), |x, key| {
+                    let mut row = self.empty_row();
+                    row[s] = x;
+                    row[k] = key;
+                    out.push(row);
+                })?;
+                if let Some(tr) = trace { tr.finish("path-witnesses", out.len()); }
+            }
             Some(out.values)
         })
     }
@@ -1831,7 +1859,7 @@ mod csr_tests {
                     for subset in 0..8 {
                         let keys: FastSet<_> = (1..=3).filter(|x| subset & (1 << (x - 1)) != 0).map(TermId).collect();
                         let expected: Vec<_> = pairs.values.iter().copied().filter(|(_, y)| keys.contains(y)).collect();
-                        let mut proof = walk.witnesses(&snap, keys, 64, || {}).unwrap();
+                        let mut proof = Witnesses::propagate(&walk, &snap, keys, 64, || {}).unwrap();
                         let mut got = Vec::new();
                         for x in proof.starts(&snap, reverse, || {}, None) {
                             proof.emit(&snap, &walk, x, || {}, |y| got.push((x, y))).unwrap();

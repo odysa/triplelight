@@ -782,3 +782,77 @@ fn selective_nullable_chain_fits_without_materializing_the_domain() {
     assert_eq!(run(wide).unwrap_err().kind, QueryErrorKind::ResourceLimit);
     assert_eq!(budget.used(), 0);
 }
+
+fn path_sources() -> MemorySnapshot {
+    use std::fmt::Write;
+    let mut data = String::new();
+    for i in 0..256 {
+        writeln!(data, "<urn:i{i}> <urn:edge> <urn:s{i}> .").unwrap();
+        writeln!(data, "<urn:s{i}> <urn:all> <urn:goal> .").unwrap();
+    }
+    for i in 0..48 {
+        writeln!(data, "<urn:i{i}> <urn:label> <urn:tag> .").unwrap();
+    }
+    for (s, p, o) in [
+        ("i0", "edge", "m1"), ("i1", "edge", "m1"),
+        ("m1", "finish", "goal"), ("m2", "finish", "goal"),
+        ("s0", "via", "m2"), ("s0", "via", "m1"), ("s0", "via", "s1"),
+        ("s1", "via", "m2"), ("s1", "via", "s0"), ("s2", "via", "m2"),
+        ("s3", "via", "s2"), ("s3", "via", "s4"),
+    ] {
+        writeln!(data, "<urn:{s}> <urn:{p}> <urn:{o}> .").unwrap();
+    }
+    MemorySnapshot::from_ntriples(data.as_bytes()).unwrap()
+}
+
+#[test]
+fn source_selection_replays_middle_witnesses_in_producer_order() {
+    use triplelight::exec::plan_trace;
+    let graph = path_sources();
+    let eval = |select: &str, body: &str, prefix: &str, suffix: &str| {
+        let text = format!("PREFIX : <urn:> SELECT {select} WHERE {{ {prefix} {body} }} {suffix}");
+        let (result, trace) = plan_trace::capture(|| query(&graph, &text).unwrap());
+        let QueryResult::Solutions { rows, .. } = result else { panic!("SELECT") };
+        (rows, trace.iter().any(|s| s.contains("strategy=path-sources ")))
+    };
+    for (select, body, optimized) in [
+        ("?i ?s ?m", "?i :edge ?s . ?s :via* ?m . ?m :finish+ :goal", true),
+        ("?i ?s ?m", "?i :edge ?s . ?m (^:via)* ?s . ?m :finish :goal", true),
+        ("?i ?s ?m", "?i :edge ?s . ?s :via? ?m . :goal (^:finish)* ?m", true),
+        ("?i ?s", "?i :label :tag . ?i :edge ?s . ?s :via*/:finish+ :goal", true),
+        ("?i ?s ?m", "?i :edge ?s . ?s :via* ?m . ?m :missing+ :goal", true),
+        // The middle is already bound, the suffix has too many keys,
+        // or there is no source column. All must leave the join alone.
+        ("?i ?s", "?i :edge ?s . ?s :via* ?i . ?i :finish+ :goal", false),
+        ("?i ?s ?m", "?i :edge ?s . ?s :via* ?m . ?m :all+ :goal", false),
+        ("?i ?s ?m", "?i :edge ?s . ?u :via* ?m . ?m :finish+ :goal", false),
+    ] {
+        for suffix in ["", "OFFSET 2 LIMIT 4"] {
+            let (rows, used) = eval(select, body, "", suffix);
+            let (reference, optimized_reference) = eval(select, body, "VALUES ?seed { :tag }", suffix);
+            assert_eq!(used, optimized, "{body} {suffix}");
+            assert!(!optimized_reference);
+            assert_eq!(rows, reference, "{body} {suffix}");
+        }
+    }
+}
+
+#[test]
+fn binder_restriction_can_precede_a_path_and_a_product_under_budget() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let graph = path_sources();
+    let budget = MemoryBudget::new(65536);
+    let run = |predicate: &str| {
+        let text = format!("PREFIX : <urn:> SELECT * WHERE {{
+            ?i :label :tag . ?j :edge ?s . ?s :via* ?m . ?m :{predicate}+ :goal
+        }}");
+        let result = query_with(&graph, &text, &Options { memory_budget: Some(&budget), ..Default::default() });
+        assert_eq!(budget.used(), 0);
+        result
+    };
+    // 48 × 258 × four IDs cannot fit. Two repeated m1 occurrences,
+    // two ambiguous cyclic sources, two sources with a single witness.
+    assert_eq!(run("all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    let QueryResult::Solutions { rows, .. } = run("finish").unwrap() else { panic!("SELECT") };
+    assert_eq!(rows.len(), 48 * (2 + 2 * 2 + 2));
+}
