@@ -176,6 +176,7 @@ def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False,
                         destination.add(t, output.right[t])
                         live[t] = destination
                         leaving.append(t)
+                del r
 
                 if f.done:
                     # A simultaneous reverse retirement was handled first.
@@ -197,4 +198,5 @@ def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False,
         for key in empty:
             if not groups[key].members:
                 del groups[key]
+        del f
     return output.finish(left, right)
