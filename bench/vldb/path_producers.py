@@ -112,12 +112,11 @@ def check_coverage(results):
         raise RuntimeError(f"missing plans: {missing}")
 
 
-def pressure(args):
+def pressure(args, *, guard, recovery, guard_bytes, coverage):
     root = args.directory
     oracle = json.loads((root / "oracle.json").read_text())
-    # The deliberately broad product has three visible TermId columns.
-    if args.memory_mib <= 0 or oracle["items"] ** 2 * oracle["width"] * 24 <= args.memory_mib * 2**20:
-        raise ValueError("use a positive budget smaller than the unfiltered flat product")
+    if args.memory_mib <= 0 or guard_bytes(oracle) <= args.memory_mib * 2**20:
+        raise ValueError("use a positive budget smaller than the unfiltered result")
     if digest(root / "store" / "MANIFEST") != oracle["manifest_sha256"]:
         raise ValueError("store changed")
     queries = {}
@@ -140,16 +139,25 @@ def pressure(args):
                 if result["answer"] != oracle["answers"][k] and not (label == "A" and result["status"] == 503):
                     raise RuntimeError(f"{label}/{k} failed under budget")
                 results[k] = result
-            guard = query("?i :entry :tag . ?j :edge ?x . ?x :all+ :goal")
             results["unfiltered"] = request(url, guard.encode(), trace)
-            results["recovery"] = request(url, queries["pair"], trace)
-            if results["unfiltered"]["status"] != 503 or results["recovery"]["answer"] != oracle["answers"]["pair"]:
-                raise RuntimeError(f"{label} failed the broad product or recovery check")
+            results["recovery"] = request(url, queries[recovery], trace)
+            if results["unfiltered"]["status"] != 503 or results["recovery"]["answer"] != oracle["answers"][recovery]:
+                raise RuntimeError(f"{label} failed the broad query or recovery check")
             report["versions"][label] = dict(binary_sha256=digest(binary), results=results)
             print(label, sum(results[k]["status"] == 200 for k in queries), "of", len(queries), "answered")
     args.output.write_text(json.dumps(report, indent=2) + "\n")
     if args.require_coverage:
-        check_coverage(report["versions"]["B"]["results"])
+        coverage(report["versions"]["B"]["results"])
+
+
+def pressure_options(sub):
+    check = sub.add_parser("pressure")
+    check.add_argument("directory", type=Path)
+    check.add_argument("output", type=Path)
+    check.add_argument("--binary", type=Path, required=True)
+    check.add_argument("--baseline", type=Path)
+    check.add_argument("--memory-mib", type=int, default=1)
+    check.add_argument("--require-coverage", action="store_true", help="verify the default physical plans")
 
 
 def main():
@@ -160,13 +168,7 @@ def main():
     make.add_argument("--binary", type=Path, required=True)
     make.add_argument("--items", type=int, default=96)
     make.add_argument("--width", type=int, default=8)
-    check = sub.add_parser("pressure")
-    check.add_argument("directory", type=Path)
-    check.add_argument("output", type=Path)
-    check.add_argument("--binary", type=Path, required=True)
-    check.add_argument("--baseline", type=Path)
-    check.add_argument("--memory-mib", type=int, default=1)
-    check.add_argument("--require-coverage", action="store_true", help="verify the default physical plans")
+    pressure_options(sub)
     args = parser.parse_args()
     if args.command == "prepare":
         if args.items < 1 or args.width < 2:
@@ -174,7 +176,9 @@ def main():
         edges = graph(args.items, args.width)
         prepare_store(args.directory, args.binary, edges, cases(edges), items=args.items, width=args.width)
     else:
-        pressure(args)
+        # The unfiltered product has three visible TermId columns.
+        pressure(args, guard=query("?i :entry :tag . ?j :edge ?x . ?x :all+ :goal"), recovery="pair",
+                 guard_bytes=lambda o: o["items"] ** 2 * o["width"] * 24, coverage=check_coverage)
 
 
 if __name__ == "__main__":
