@@ -131,6 +131,27 @@ class Mirrors(unittest.TestCase):
         target = ROOT / "cohorts/mirrors.json"
         if target.exists():
             self.assertEqual(encoded(report), target.read_bytes())
+        self.assertEqual(report["pending"], [])
+        for mode, cap in (("ids", "oversized_rows"), ("http", "oversized_bytes")):
+            large = report["large_cap"][mode]
+            self.assertEqual(set(large), {"main", *study.POLICIES, "matching"})
+            for arm, details in large.items():
+                self.assertEqual(details["hdt_matches"], 10)
+                self.assertEqual(details["changed_work"], {})
+                rows = details["by_query"]
+                self.assertEqual(rows[study.WITNESS]["response_bytes"], 149585107)
+                self.assertEqual(sum(r["response_bytes"] for r in rows.values()), 155710041)
+                if arm == "matching":
+                    self.assertIsNone(details["same_binary"])
+                    self.assertEqual(details["transitions"], {})
+                    for key, row in rows.items():
+                        self.assertEqual(row["factor_records"], 0)
+                        self.assertEqual(row["strategies"], ["paired"])
+                        self.assertEqual(row["events"], large["paired"]["by_query"][key]["events"])
+                else:
+                    self.assertEqual(details["same_binary"], arm == "main")
+                    old = "timeout" if arm == "main" else cap
+                    self.assertEqual(details["transitions"], {"ok/ok": 9, old + "/ok": 1})
         for mode, raw in tables.items():
             self.assertEqual(digest(raw), report["ledger_tsv_sha256"][mode])
             rows = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
