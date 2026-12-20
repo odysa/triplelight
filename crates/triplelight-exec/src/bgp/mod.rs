@@ -4,6 +4,7 @@ pub(super) mod scan;
 mod degree;
 mod expansion;
 mod flat;
+mod paired;
 mod product;
 mod spokes;
 mod triangle;
@@ -976,6 +977,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if counts.contains(&0) { return Vec::new() }
         let (order, plans) = lf_plan(pats, &counts, given);
         if order.is_empty() { return row.to_vec() }
+        if let Some((out, _)) = self.paired_cycle(pats, &order, &counts, Some(row)) {
+            return out;
+        }
         if let Some((out, _)) = self.triangle(&order, &plans, &counts, Some(row)) {
             return out;
         }
@@ -1095,6 +1099,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         if pats.iter().all(|p| vars_of(p).is_empty()) { return 1; }
         let (order, plans) = lf_plan(pats, &counts, given);
+        if let Some((_, n)) = self.paired_cycle(pats, &order, &counts, None) {
+            return n;
+        }
         if let Some((_, n)) = self.triangle(&order, &plans, &counts, None) {
             return n;
         }
