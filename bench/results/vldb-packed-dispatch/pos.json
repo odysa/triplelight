@@ -1,0 +1,21 @@
+{
+  "sha256": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+  "rows": 1253567798,
+  "frames": 4896750,
+  "footer_directory_bytes": 176283000,
+  "open_directory_payload_bytes": 195870000,
+  "upper_bounds": {
+    "two_fences": {
+      "prefixes": 141365,
+      "fences": 1814695
+    },
+    "possible_dense": {
+      "prefixes": 3612,
+      "fences": 402608
+    },
+    "possible_sparse": {
+      "prefixes": 141364,
+      "fences": 1669069
+    }
+  }
+}
