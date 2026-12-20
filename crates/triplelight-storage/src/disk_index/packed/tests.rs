@@ -755,3 +755,99 @@ fn unequal_filter_declines_without_emission_or_eviction_and_releases_on_stop() {
     let pool = idx.packed.as_ref().unwrap();
     assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
 }
+
+#[test]
+fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
+    for start in [1, u64::MAX - 65_534] {
+        let scattered = (0..65).map(|i| start + i * 1001);
+        let clustered = start..start + 65;
+        let data = rows(1, scattered.clone())
+            .chain(rows(2, clustered.clone()))
+            .chain(rows(3, (0..=65_534).step_by(2).map(|i| start + i)))
+            .collect::<Vec<_>>();
+        let (idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 2 << 20);
+        let pool = idx.packed.as_ref().unwrap();
+        let pair = [(&idx, key(3)), (&idx, key(1))];
+        let expected = scattered.step_by(2).map(TermId).collect::<Vec<_>>();
+        let mut seen = Vec::new();
+        let n = DiskIndex::filter_pair(
+            filter::Mode::Adaptive,
+            pair,
+            &|| {},
+            &mut Some(&mut |x| seen.push(x)),
+        )
+        .unwrap();
+        assert_eq!(seen, expected);
+        assert_eq!(n, Some(expected.len() as u64));
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+        assert!(pool.lookup(key(3)).unwrap().is_some());
+        let held = pool.available.load(Ordering::Relaxed);
+        assert!(held < pool.limit);
+        let other = [(&idx, key(2)), (&idx, key(3))];
+        let mut seen = Vec::new();
+        let n = DiskIndex::filter_pair(
+            filter::Mode::Adaptive,
+            other,
+            &|| {},
+            &mut Some(&mut |x| {
+                if seen.is_empty() {
+                    pool.clear().unwrap();
+                    assert_eq!(pool.available.load(Ordering::Relaxed), held);
+                }
+                seen.push(x);
+            }),
+        )
+        .unwrap();
+        assert_eq!(seen, clustered.step_by(2).map(TermId).collect::<Vec<_>>());
+        assert_eq!(n, Some(seen.len() as u64));
+        assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+
+        // A local cluster does not justify converting the entire target.
+        assert_eq!(
+            DiskIndex::filter_pair(filter::Mode::Adaptive, other, &|| {}, &mut None).unwrap(),
+            n
+        );
+        assert!(pool.lookup(key(3)).unwrap().is_none());
+    }
+}
+
+#[test]
+fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial_targets() {
+    let data = rows(1, (0..65).map(|i| i * 1001 + 1))
+        .chain(rows(2, (1..65_536).step_by(2)))
+        .collect::<Vec<_>>();
+    let (idx, file) = index(&data, Some(IndexVersion::V5), Mode::Stream, 2 << 20);
+    let pair = [(&idx, key(1)), (&idx, key(2))];
+    assert_eq!(
+        DiskIndex::filter_pair(
+            filter::Mode::Adaptive,
+            pair,
+            &|| {},
+            &mut Some(&mut |_| panic!())
+        )
+        .unwrap(),
+        None
+    );
+    assert_eq!(
+        DiskIndex::filter_pair(filter::Mode::Target, pair, &|| {}, &mut None).unwrap(),
+        Some(33)
+    );
+    let at = idx.blocks[60].offset + 1;
+    let mut byte = [0; 1];
+    file.read_exact_at(&mut byte, at).unwrap();
+    file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    assert_eq!(
+        DiskIndex::filter_pair(
+            filter::Mode::Target,
+            pair,
+            &|| {},
+            &mut Some(&mut |_| panic!())
+        )
+        .unwrap_err()
+        .kind(),
+        ErrorKind::InvalidData
+    );
+    let pool = idx.packed.as_ref().unwrap();
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    assert!(pool.lookup(key(2)).unwrap().is_none());
+}

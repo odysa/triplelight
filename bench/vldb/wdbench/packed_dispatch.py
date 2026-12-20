@@ -66,7 +66,7 @@ def events(raw):
             rb"packed_tail action=(build|hit) shape=(dense|sparse) rows=\d+ bytes=\d+ "
             rb"direct_frames=(\d+) osp_frames=(\d+) gap_frames=(\d+)", line)
         filtered = re.fullmatch(
-            rb"packed_filter mode=(sweep|fence) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
+            rb"packed_filter mode=(sweep|fence|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
             rb"direct_frames=(\d+)", line)
         if filtered:
             counts["filter." + filtered[1].decode()] += 1
@@ -183,7 +183,7 @@ def main():
     parser.add_argument("--ids", type=Path)
     parser.add_argument("--http", type=Path)
     parser.add_argument("--reference", type=Path)
-    parser.add_argument("--filter", choices=("off", "sweep", "fence"), default="off")
+    parser.add_argument("--filter", choices=("off", "sweep", "fence", "target", "adaptive"), default="off")
     parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     parser.add_argument("--cohort", choices=("single", "multi", "pairs", "all"), default="pairs")
     args = parser.parse_args()

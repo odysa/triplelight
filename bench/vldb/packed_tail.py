@@ -317,7 +317,7 @@ def main():
                      help="run a separate untimed HTTP trace after all timings")
     run.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
     run.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=["adaptive"])
-    run.add_argument("--filter", choices=("sweep", "fence"),
+    run.add_argument("--filter", choices=("sweep", "fence", "target", "adaptive"),
                      help="apply a bounded streaming filter to small or skewed tail pairs")
     run.add_argument("--seed", choices=("packed", "adaptive"),
                      help="use multi-column seed suite and include a plain intersection control")
