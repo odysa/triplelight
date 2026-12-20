@@ -27,29 +27,40 @@ ARMS = {
 }
 
 
-def shape(case):
+def triples(case):
+    """Tokenize only the pinned multiple-BGP syntax, rejecting unsupported fragments."""
     if case.category != "multiple_bgps":
-        return "other"
+        return None
     text = case.query.removeprefix(b"SELECT * WHERE { ").removesuffix(b" }").strip()
-    pos, atom, counts = 0, [], Counter()
+    pos, atom, result = 0, [], []
     while pos < len(text):
         match = TERM.match(text, pos)
         if not match:
-            return "unparsed"
+            return None
         term = match.group(1)
         pos = match.end()
         if term == b".":
             if atom:
-                return "unparsed"
+                return None
             continue
         atom.append(term)
         if len(atom) == 3:
-            variables = [t for t in atom if t.startswith(b"?")]
-            if len(variables) == 1 and not atom[1].startswith(b"?"):
-                counts[variables[0]] += 1
+            result.append(tuple(atom))
             atom.clear()
-    if atom or not text:
+    return result if result and not atom else None
+
+
+def shape(case):
+    if case.category != "multiple_bgps":
+        return "other"
+    atoms = triples(case)
+    if not atoms:
         return "unparsed"
+    counts = Counter()
+    for atom in atoms:
+        variables = [t for t in atom if t.startswith(b"?")]
+        if len(variables) == 1 and not atom[1].startswith(b"?"):
+            counts[variables[0]] += 1
     if max(counts.values(), default=0) < 2:
         return "no_pair"
     return "single" if len(case.variables) == 1 else "multi"
