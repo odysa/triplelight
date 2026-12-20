@@ -53,13 +53,126 @@ pub(super) enum Arg<'e> {
 
 pub(super) struct Spec<'e> { pub(super) kind: Kind, pub(super) col: usize, distinct: bool, out: usize, arg: Arg<'e> }
 
-enum State {
-    CountAll(u64, Option<FastSet<Vec<TermId>>>),
+enum State<'r> {
+    // Both flat and materialized input outlive the group fold. A visible
+    // solution borrows that row directly, including on a duplicate hit.
+    CountAll(SolutionCount<'r>),
     Count(u64),
     /// Running sum; `None` once a SPARQL error occurred (non-numeric value or integer overflow).
     Sum(Option<Num>, u64),
     Best(Option<TermId>),
     BestTerm(Option<Term>),
+}
+
+/// One state owns the cardinality of a bag or its distinct solution
+/// mappings. A repeated single solution never needs a hash table.
+enum SolutionCount<'r> {
+    Rows(u64),
+    Empty,
+    One(Cow<'r, [TermId]>),
+    Many(FastSet<Cow<'r, [TermId]>>),
+}
+
+impl<'r> SolutionCount<'r> {
+    fn new(distinct: bool) -> Self {
+        if distinct { Self::Empty } else { Self::Rows(0) }
+    }
+
+    fn observe(&mut self, row: &'r [TermId], hidden: &[usize]) {
+        // SPARQL 1.1 §§18.3.1, 18.5.1.2. Blank-node witnesses add
+        // multiplicity but never distinguish two solution mappings.
+        // Borrow full rows unless we actually need to mask a binding.
+        let key = || {
+            let mut result = Cow::Borrowed(row);
+            for &i in hidden {
+                if row[i] != UNBOUND { result.to_mut()[i] = UNBOUND }
+            }
+            result
+        };
+        match self {
+            Self::Rows(n) => *n += 1,
+            Self::Empty => *self = Self::One(key()),
+            Self::One(first) => {
+                // Compare in place before allocating a second masked key.
+                let same = if hidden.is_empty() {
+                    first.as_ref() == row
+                } else {
+                    let mut from = 0;
+                    hidden.iter().all(|&i| {
+                        let equal = first[from..i] == row[from..i];
+                        from = i + 1;
+                        equal
+                    }) && first[from..] == row[from..]
+                };
+                if !same {
+                    let mut set = FastSet::default();
+                    set.insert(std::mem::take(first));
+                    set.insert(key());
+                    *self = Self::Many(set);
+                }
+            }
+            Self::Many(set) => { set.insert(key()); }
+        }
+    }
+
+    fn count(&self) -> u64 {
+        match self {
+            Self::Rows(n) => *n,
+            Self::Empty => 0,
+            Self::One(_) => 1,
+            Self::Many(set) => set.len() as u64,
+        }
+    }
+}
+
+/// Map grouping keys to encounter-order positions. The input outlives
+/// this index, so any contiguous set of slots can borrow an exact key
+/// directly from its first row, even if GROUP BY lists them out of order.
+enum GroupIndex<'r> {
+    Empty,
+    Single(usize, IdMap<usize>, Option<(TermId, usize)>),
+    Run(std::ops::Range<usize>, FastMap<&'r [TermId], usize>),
+    Pair([usize; 2], FastMap<[TermId; 2], usize>),
+    Sparse(Vec<usize>, FastMap<Vec<TermId>, usize>, Vec<TermId>),
+}
+
+impl<'r> GroupIndex<'r> {
+    fn new(columns: &[usize]) -> Self {
+        let mut slots = columns.to_vec();
+        slots.sort_unstable();
+        slots.dedup();
+        match slots.as_slice() {
+            [] => Self::Empty,
+            [col] => Self::Single(*col, IdMap::default(), None),
+            [a, .., b] if b - a + 1 == slots.len() => Self::Run(*a..b + 1, FastMap::default()),
+            // A sparse pair fits inline without allocating a key vector.
+            [a, b] => Self::Pair([*a, *b], FastMap::default()),
+            _ => Self::Sparse(slots, FastMap::default(), Vec::with_capacity(columns.len())),
+        }
+    }
+
+    /// Return the existing group position, or assign the next one.
+    fn position(&mut self, row: &'r [TermId], next: usize) -> usize {
+        match self {
+            Self::Empty => 0,
+            Self::Single(col, map, last) => {
+                let key = row[*col];
+                if let Some((prev, group)) = *last && prev == key { return group }
+                let group = *map.entry(key).or_insert(next);
+                *last = Some((key, group));
+                group
+            }
+            Self::Run(range, map) => *map.entry(&row[range.clone()]).or_insert(next),
+            Self::Pair([a, b], map) => *map.entry([row[*a], row[*b]]).or_insert(next),
+            Self::Sparse(columns, map, key) => {
+                key.clear();
+                key.extend(columns.iter().map(|&i| row[i]));
+                if let Some(&group) = map.get(key.as_slice()) { return group }
+                map.insert(key.clone(), next);
+                next
+            }
+        }
+    }
 }
 
 enum Seen {
@@ -78,20 +191,14 @@ enum ExprMemo {
     Terms(IdMap<Option<Term>>),
 }
 
-/// SPARQL 1.1 §§18.3.1, 18.5.1.2. Blank-node witnesses contribute
-/// multiplicity, but only bindings of query variables distinguish solution
-/// mappings. Mask internal bindings on the key, never on the input row.
-fn solution_key<'r>(row: &'r [TermId], hidden: &[usize]) -> Cow<'r, [TermId]> {
-    let mut key = Cow::Borrowed(row);
-    for &i in hidden {
-        if row[i] != UNBOUND { key.to_mut()[i] = UNBOUND }
-    }
-    key
-}
-
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     fn hidden_solution_slots(&self) -> Vec<usize> {
-        self.vars.iter().filter_map(|(name, &i)| crate::sparql::is_internal_variable(name).then_some(i)).collect()
+        // Compare contiguous visible ranges between successive hidden slots.
+        let mut slots: Vec<_> = self.vars.iter()
+            .filter_map(|(name, &i)| crate::sparql::is_internal_variable(name).then_some(i)).collect();
+        slots.sort_unstable();
+        slots.dedup();
+        slots
     }
 
     pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
@@ -550,30 +657,37 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Fast GROUP BY directly over a flat row buffer (`flat.chunks_exact(w)`) without materializing `Vec<Row>`.
-    fn try_fast_group_flat(
+    fn fast_group_flat(
         &self,
         flat: &[TermId],
         w: usize,
-        keys: &[Variable],
+        kidx: &[usize],
+        specs: &[Spec<'_>],
         aggs: &[(Variable, AggregateExpression)],
-    ) -> Option<Vec<Row>> {
-        let specs = self.parse_fast_specs(aggs)?;
-        let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
-        if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(&kidx, &specs, aggs) {
-            return Some(self.count_one_key_flat(flat, w, key_col, value_col, &out_cols));
+    ) -> Vec<Row> {
+        if kidx.is_empty() && !specs.is_empty()
+            && specs.iter().all(|s| matches!(s.kind, Kind::CountAll { distinct: false }))
+        {
+            let mut row = self.empty_row();
+            let n = self.intern(&Literal::from((flat.len() / w) as i64).into());
+            for s in specs { row[s.out] = n }
+            return vec![row];
+        }
+        if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, specs, aggs) {
+            return self.count_one_key_flat(flat, w, key_col, value_col, &out_cols);
         }
         if flat.len() / w >= PARALLEL_COUNT_THRESHOLD && rayon::current_num_threads() >= 2 {
-            if Self::all_non_distinct_var_count(&specs) {
-                return Some(self.count_multi_parallel_flat(flat, w, &kidx, &specs));
+            if Self::all_non_distinct_var_count(specs) {
+                return self.count_multi_parallel_flat(flat, w, kidx, specs);
             }
-            if let [key_col] = kidx.as_slice()
-                && Self::all_non_distinct_var_count_sum_avg(&specs)
-                && let Some(out) = self.try_parallel_exact_sum_avg_flat(flat, w, *key_col, &specs)
+            if let [key_col] = kidx
+                && Self::all_non_distinct_var_count_sum_avg(specs)
+                && let Some(out) = self.try_parallel_exact_sum_avg_flat(flat, w, *key_col, specs)
             {
-                return Some(out);
+                return out;
             }
         }
-        Some(self.fast_group_iter(flat.chunks_exact(w), &kidx, &specs))
+        self.fast_group_iter(flat.chunks_exact(w), kidx, specs)
     }
 
     /// Whether every aggregate is a non-DISTINCT bare-variable `COUNT(*)` / `COUNT(?v)` / `SUM(?v)` / `AVG(?v)`.
@@ -790,11 +904,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let hidden = if specs.iter().any(|s| matches!(s.kind, Kind::CountAll { distinct: true })) {
             self.hidden_solution_slots()
         } else { Vec::new() };
-        enum GroupIndex {
-            Empty,
-            Single(usize, IdMap<usize>, Option<(TermId, usize)>),
-            Multi(FastMap<Vec<TermId>, usize>, Vec<TermId>),
-        }
         let mut nums: IdMap<Option<Num>> = IdMap::default();
         let mut terms: IdMap<Term> = IdMap::default();
         let mut expr_row: Row = Vec::new();
@@ -806,16 +915,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 _ => ExprMemo::Terms(IdMap::default()),
             },
         }).collect();
-        let fresh = || -> Vec<State> {
+        let fresh = || -> Vec<State<'r>> {
             specs.iter().map(|s| match (s.kind, s.arg) {
-                (Kind::CountAll { distinct }, _) => State::CountAll(0, distinct.then(FastSet::default)),
+                (Kind::CountAll { distinct }, _) => State::CountAll(SolutionCount::new(distinct)),
                 (Kind::Count, _) => State::Count(0),
                 (Kind::Sum | Kind::Avg, _) => State::Sum(Some(Num::Int(0)), 0),
                 (Kind::Min | Kind::Max | Kind::Sample, Arg::Var) => State::Best(None),
                 (Kind::Min | Kind::Max | Kind::Sample, Arg::Expr(_)) => State::BestTerm(None),
             }).collect()
         };
+        // COUNT(DISTINCT *) tracks whole solutions in State. Only a
+        // distinct value aggregate needs an additional per-group vector.
+        let distinct_values = specs.iter().any(|s| s.distinct && !matches!(s.kind, Kind::CountAll { .. }));
         let fresh_seen = || -> Vec<Seen> {
+            if !distinct_values { return Vec::new() }
             specs.iter().map(|s| {
                 if !s.distinct || matches!(s.kind, Kind::CountAll { .. }) {
                     Seen::None
@@ -826,72 +939,28 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }
             }).collect()
         };
-        // Per group and aggregate: the distinct values already folded (only for DISTINCT aggregates).
-        let mut groups: Vec<(Vec<TermId>, Vec<State>, Vec<Seen>)> = Vec::new();
-        let mut index = match kidx {
-            [] => GroupIndex::Empty,
-            [col] => GroupIndex::Single(*col, IdMap::default(), None),
-            _ => GroupIndex::Multi(FastMap::default(), Vec::with_capacity(kidx.len())),
-        };
+        // The first input row supplies each group's output bindings.
+        let mut groups: Vec<(&'r [TermId], Vec<State<'r>>, Vec<Seen>)> = Vec::new();
+        let mut index = GroupIndex::new(kidx);
         // MIN/MAX per (group, aggregate) that met an error.
         let mut poisoned: Vec<bool> = Vec::new();
         let mut held = self.reserve(0);
         let group_bytes = 64 + 8 * kidx.len() as u64 + 32 * specs.len() as u64;
         for (n, r) in rows.into_iter().enumerate() {
             if n.is_multiple_of(4096) { self.check() }
-            let g = match &mut index {
-                GroupIndex::Empty => {
-                    if groups.is_empty() {
-                        groups.push((Vec::new(), fresh(), fresh_seen()));
-                        poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                    }
-                    0
+            let g = index.position(r, groups.len());
+            if g == groups.len() {
+                groups.push((r, fresh(), fresh_seen()));
+                // Keep the existing conservative charge even for a borrowed key.
+                if groups.len().is_multiple_of(4096) {
+                    Self::resize(&mut held, groups.len() as u64 * group_bytes);
                 }
-                GroupIndex::Single(col, map, last) => {
-                    let k = r[*col];
-                    if let Some((lk, lg)) = *last && lk == k {
-                        lg
-                    } else {
-                        let g = match map.get(&k) {
-                            Some(&g) => g,
-                            None => {
-                                let g = groups.len();
-                                map.insert(k, g);
-                                groups.push((vec![k], fresh(), fresh_seen()));
-                                if groups.len().is_multiple_of(4096) {
-                                    Self::resize(&mut held, groups.len() as u64 * group_bytes);
-                                }
-                                poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                                g
-                            }
-                        };
-                        *last = Some((k, g));
-                        g
-                    }
-                }
-                GroupIndex::Multi(map, key) => {
-                    key.clear();
-                    key.extend(kidx.iter().map(|&i| r[i]));
-                    match map.get(key.as_slice()) {
-                        Some(&g) => g,
-                        None => {
-                            let g = groups.len();
-                            map.insert(key.clone(), g);
-                            groups.push((key.clone(), fresh(), fresh_seen()));
-                            // A key, its aggregate states and a table entry per group, charged every 4096 groups.
-                            if groups.len().is_multiple_of(4096) {
-                                Self::resize(&mut held, groups.len() as u64 * group_bytes);
-                            }
-                            poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                            g
-                        }
-                    }
-                }
-            };
+                poisoned.extend(std::iter::repeat_n(false, specs.len()));
+            }
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
-                if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(solution_key(r, &hidden).into_owned()); } None => *n += 1 }
+                if let State::CountAll(count) = &mut states[i] {
+                    count.observe(r, &hidden);
                     continue;
                 }
                 let id = r[s.col];
@@ -906,7 +975,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             }
                             continue;
                         }
-                        if let Seen::Ids(set) = &mut seen[i] && !set.insert(id) { continue }
+                        if let Some(Seen::Ids(set)) = seen.get_mut(i) && !set.insert(id) { continue }
                         match (&mut states[i], s.kind) {
                             (State::Count(n), _) => *n += 1,
                             (State::Sum(acc, n), _) => {
@@ -1008,7 +1077,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                 }
                                 continue;
                             };
-                            if let Seen::Terms(set) = &mut seen[i] {
+                            if let Some(Seen::Terms(set)) = seen.get_mut(i) {
                                 if set.contains(term) { continue }
                                 set.insert(term.clone());
                             }
@@ -1038,17 +1107,30 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         }
         if groups.is_empty() && kidx.is_empty() {
-            groups.push((vec![], fresh(), fresh_seen()));
+            groups.push((&[], fresh(), fresh_seen()));
             poisoned.extend(std::iter::repeat_n(false, specs.len()));
         }
+        // The first rows and states are sufficient to materialize the
+        // results. Release the index and argument caches before allocating output.
+        drop((index, nums, terms, expr_memos));
         let nspec = specs.len();
-        groups.into_iter().enumerate().map(|(gi, (k, states, _))| {
+        // Consecutive groups often have the same count. Reuse the previous
+        // ID per aggregate instead of allocating and hashing its lexical form.
+        let mut previous = vec![None; nspec];
+        let mut count_id = |i: usize, n: u64| {
+            if let Some((last, id)) = previous[i] && last == n { return id }
+            let id = self.intern(&Literal::from(n as i64).into());
+            previous[i] = Some((n, id));
+            id
+        };
+        groups.into_iter().enumerate().map(|(gi, (first, states, _))| {
+            if gi.is_multiple_of(4096) { self.check() }
             let mut out = self.empty_row();
-            for (i, &ki) in kidx.iter().enumerate() { out[ki] = k[i]; }
+            for &ki in kidx { out[ki] = first[ki]; }
             for (si, (s, st)) in specs.iter().zip(states).enumerate() {
                 let v: Option<TermId> = match (st, s.kind) {
-                    (State::CountAll(n, set), _) => Some(self.intern(&Literal::from(set.map_or(n, |s| s.len() as u64) as i64).into())),
-                    (State::Count(n), _) => Some(self.intern(&Literal::from(n as i64).into())),
+                    (State::CountAll(count), _) => Some(count_id(si, count.count())),
+                    (State::Count(n), _) => Some(count_id(si, n)),
                     (State::Sum(acc, _), Kind::Sum) => acc.map(|a| self.intern(&a.term())),
                     (State::Sum(acc, n), _) => {
                         // AVG: 0 for an empty group, else sum / n with `arith('/')` typing.
@@ -1075,6 +1157,30 @@ mod tests {
     use crate::{Options, QueryResult, query_with};
     use std::collections::HashMap;
     use triplelight_rdf::{NamedNode, TermRef};
+
+    #[test]
+    fn solution_counts_match_visible_projection_at_every_prefix() {
+        let rows: Vec<_> = (0..81u64).map(|mut n| {
+            [(); 4].map(|_| { let id = TermId(n % 3); n /= 3; id })
+        }).collect();
+        for mask in 0..16 {
+            let hidden: Vec<usize> = (0..4).filter(|&i| mask & (1 << i) != 0).collect();
+            let mut all = SolutionCount::new(false);
+            let mut distinct = SolutionCount::new(true);
+            let mut visible = FastSet::default();
+            assert_eq!((all.count(), distinct.count()), (0, 0));
+            for (i, row) in rows.iter().chain(rows.iter().rev()).enumerate() {
+                all.observe(row, &hidden);
+                distinct.observe(row, &hidden);
+                let key: Vec<_> = row.iter().enumerate().filter_map(|(i, &id)| {
+                    (!hidden.contains(&i)).then_some(id)
+                }).collect();
+                visible.insert(key);
+                assert_eq!(all.count(), (i + 1) as u64);
+                assert_eq!(distinct.count(), visible.len() as u64, "mask={mask} row={i}");
+            }
+        }
+    }
 
     struct MemSnap {
         terms: Vec<Term>,

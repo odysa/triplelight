@@ -1351,7 +1351,10 @@ pub(super) struct StagedRuns {
 }
 
 struct KindRun {
-    kind: u64,
+    // Assignment gives consecutive ordinals within each kind. Check the
+    // exact ID on replay, including the last ordinal where a gap can still
+    // satisfy strict ordering while breaking references in the triple file.
+    next_id: u64,
     start: u64,
     bytes: u64,
     records: u64,
@@ -1367,7 +1370,7 @@ impl StagedRuns {
         let size = 16 + text.len() as u64;
         let next = self.bytes.checked_add(size).ok_or_else(|| bad("dictionary offset overflow"))?;
         match self.runs.last_mut() {
-            Some(run) if run.kind == kind => {
+            Some(run) if id_kind(run.next_id) == kind => {
                 run.bytes += size;
                 run.records += 1;
             }
@@ -1375,7 +1378,7 @@ impl StagedRuns {
                 if self.runs.len() == 4 {
                     return Err(bad("too many staged term ranges"));
                 }
-                self.runs.push(KindRun { kind, start: self.bytes, bytes: size, records: 1 });
+                self.runs.push(KindRun { next_id: id.0, start: self.bytes, bytes: size, records: 1 });
             }
         }
         self.bytes = next;
@@ -1392,8 +1395,8 @@ impl StagedRuns {
             return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "truncated dictionary term"));
         }
         if bytes != self.bytes { return Err(bad("dictionary trailing bytes")) }
-        self.runs.sort_unstable_by_key(|run| run.kind);
-        if self.runs.windows(2).any(|pair| pair[0].kind == pair[1].kind) {
+        self.runs.sort_unstable_by_key(|run| run.next_id);
+        if self.runs.windows(2).any(|pair| id_kind(pair[0].next_id) == id_kind(pair[1].next_id)) {
             return Err(bad("dictionary kinds are not contiguous"));
         }
         let path = dir.join(UNIFIED_FILE);
@@ -1444,7 +1447,7 @@ impl Iterator for StagedTerms {
             Err(e) => return Some(Err(e)),
         };
         let consumed = 16 + self.text.len() as u64;
-        if run.kind != id_kind(id) || consumed > run.bytes {
+        if run.next_id != id || consumed > run.bytes {
             return Some(Err(bad("record outside its staged kind range")));
         }
         run.records -= 1;
@@ -1452,6 +1455,10 @@ impl Iterator for StagedTerms {
         if run.records == 0 {
             if run.bytes != 0 { return Some(Err(bad("staged dictionary range length mismatch"))) }
         } else {
+            let Some(next) = id.checked_add(1).filter(|n| id_kind(*n) == id_kind(id)) else {
+                return Some(Err(bad("staged dictionary ordinal overflow")));
+            };
+            run.next_id = next;
             self.active = Some(run);
         }
         Some(Ok((TermId(id), term)))
