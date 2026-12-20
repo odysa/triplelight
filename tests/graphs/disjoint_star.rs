@@ -81,7 +81,7 @@ fn randomized_bags(options: &Options<'_>) {
 #[test]
 fn disjoint_star_gate() {
     if std::env::var_os("TL_DISJOINT_CHILD").is_none() {
-        for setting in [None, Some("0"), Some("true"), Some("1")] {
+        for setting in [None, Some("0"), Some("true"), Some("1"), Some("shared")] {
             let mut command = Command::new(std::env::current_exe().unwrap());
             command
                 .args(["--exact", "disjoint_star::disjoint_star_gate"])
@@ -95,6 +95,7 @@ fn disjoint_star_gate() {
         return;
     }
     let enabled = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("1");
+    let shared = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("shared");
     let mut data: Vec<_> = (0..8)
         .flat_map(|i| {
             let n = i.to_string();
@@ -117,7 +118,11 @@ fn disjoint_star_gate() {
         trace.iter().any(|s| s.contains("strategy=disjoint-star")),
         enabled
     );
-    if enabled {
+    assert_eq!(
+        trace.iter().any(|s| s.contains("strategy=disjoint-shared")),
+        shared
+    );
+    if enabled || shared {
         assert_eq!(rows(result.unwrap()), 0);
     } else {
         assert_eq!(result.unwrap_err().kind, QueryErrorKind::ResourceLimit);
@@ -176,4 +181,72 @@ fn disjoint_star_gate() {
             1
         );
     }
+    if shared {
+        scoped_rows(&options);
+    }
+}
+
+fn scoped_rows(options: &Options<'_>) {
+    // Each named graph misses a different spoke. Their set union and the
+    // stored default graph are live. The shared independent factor occurs
+    // in both named graphs and must appear exactly once in their union.
+    let p = triple("x", "p", "a");
+    let q = triple("b", "q", "x");
+    let r = triple("z", "r", "v");
+    let default = MemorySnapshot::from_triples(vec![p.clone(), q.clone(), r.clone()]);
+    let mut edits = Vec::new();
+    for (key, fact) in [("one", p), ("two", q)] {
+        let graph = name(key);
+        edits.push(DatasetChange::Create {
+            graph: graph.clone(),
+            silent: false,
+        });
+        for t in [fact, r.clone()] {
+            edits.push(DatasetChange::Quad(
+                GraphTarget::Named(graph.clone()),
+                Change::Insert,
+                t,
+            ));
+        }
+    }
+    let store = Overlay::from_base(Arc::new(default))
+        .with_dataset_changes(&edits)
+        .unwrap()
+        .0;
+    let run = |query: &str| query_dataset_with(&store, &store, query, options).unwrap();
+    for graph in ["<urn:one>", "<urn:two>", "?g"] {
+        let query = format!("SELECT * WHERE {{ GRAPH {graph} {{ {BODY} }} }}");
+        let (answer, trace) = plan_trace::capture(|| run(&query));
+        assert_eq!(rows(answer), 0);
+        assert!(
+            trace.iter().any(|s| s.contains("strategy=disjoint-shared")),
+            "{trace:?}"
+        );
+    }
+    assert_eq!(
+        rows(run(&format!(
+            "SELECT * FROM <urn:one> FROM <urn:two> WHERE {{ {BODY} }}"
+        ))),
+        1
+    );
+    assert_eq!(rows(run(&format!("SELECT * WHERE {{ {BODY} }}"))), 1);
+    let optional = format!(
+        "SELECT ?g ?x WHERE {{ VALUES ?g {{ <urn:one> <urn:one> <urn:two> }} OPTIONAL {{ GRAPH ?g {{ {BODY} }} }} }}"
+    );
+    let QueryResult::Solutions { rows: result, .. } = run(&optional) else {
+        panic!("expected SELECT")
+    };
+    assert_eq!(result.len(), 3);
+    assert!(result.iter().all(|r| r[0].is_some() && r[1].is_none()));
+    let values = "VALUES ?a { <urn:b> UNDEF <urn:a> <urn:a> }";
+    assert_eq!(
+        rows(run(&format!("SELECT ?x WHERE {{ {values} {BODY} }}"))),
+        3
+    );
+    assert_eq!(
+        rows(run(&format!(
+            "SELECT ?x WHERE {{ {values} GRAPH <urn:one> {{ {BODY} }} }}"
+        ))),
+        0
+    );
 }

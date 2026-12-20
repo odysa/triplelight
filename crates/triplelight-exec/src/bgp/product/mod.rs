@@ -1,20 +1,36 @@
 //! Cartesian products over disconnected BGP components. Test for an empty
 //! mandatory factor before expanding the other components. For an isolated
 //! triple pattern, reuse the first result group for every input binding.
-use super::{Bgp, CHECK_ROWS, Perm, Slot, Snapshot, TermId, UNBOUND, choose_perm, storage_failure, unary_key};
+mod shared;
+use super::{Bgp, CHECK_ROWS, Perm, Slot, Snapshot, TermId, Trace, UNBOUND, choose_perm, storage_failure, unary_key};
 use std::sync::OnceLock;
 
 const MAX_PATTERNS: usize = 16;
 
+enum Guard {
+    Off,
+    Star,
+    Shared,
+}
+
 impl<S: Snapshot + ?Sized> Bgp<'_, S> {
-    /// Reuse the bounded successor test from star counting before materializing
-    /// the other factors. An inconclusive test leaves the plan untouched.
-    pub(super) fn disconnected_empty(&self, pats: &[[Slot; 3]]) -> bool {
-        static ENABLED: OnceLock<bool> = OnceLock::new();
-        self.budget.is_some()
-            && (3..=MAX_PATTERNS).contains(&pats.len())
-            && *ENABLED.get_or_init(|| std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("1"))
-            && self.empty_star_component(pats)
+    /// Return a plan label only on a complete proof for this graph and input.
+    pub(super) fn disconnected_empty(
+        &self, pats: &[[Slot; 3]], rows: &[TermId], default_start: bool, trace: Option<&mut Trace>,
+    ) -> Option<&'static str> {
+        static GUARD: OnceLock<Guard> = OnceLock::new();
+        if self.budget.is_none() || self.ranges.is_some() || !(3..=MAX_PATTERNS).contains(&pats.len()) {
+            return None;
+        }
+        match GUARD.get_or_init(|| match std::env::var("TL_CRJ_DISJOINT").as_deref() {
+            Ok("1") => Guard::Star,
+            Ok("shared") => Guard::Shared,
+            _ => Guard::Off,
+        }) {
+            Guard::Star if default_start && self.empty_star_component(pats) => Some("disjoint-star"),
+            Guard::Shared if self.shared_empty(pats, rows, trace) => Some("disjoint-shared"),
+            _ => None,
+        }
     }
 
     fn empty_star_component(&self, pats: &[[Slot; 3]]) -> bool {
