@@ -53,7 +53,7 @@ def fixture(folder, spec):
         returns.generate(folder, spec["sizes"])
     elif "families" in spec:
         products.generate(folder, spec["sizes"], spec["families"])
-    elif spec["split"] in ("rectangle", "postings", "tails", "tradeoff", "frames"):
+    elif spec["split"] in ("rectangle", "postings", "tails", "tradeoff", "frames", "frontiers"):
         generate.generate(folder, spec["split"], generate.SIZES[spec["split"]])
     else:
         registered = json.loads((WORKLOADS / "registration.json").read_bytes())["splits"][spec["split"]]
@@ -69,7 +69,7 @@ def check_fixture(run, rows, reference, digest):
     cases = {c["id"]: c for c in reference["cases"]}
     require(list(run["query_sha256"].items()) == [(k, v["query_sha256"]) for k, v in cases.items()],
             "wrong request or case order")
-    if reference["split"] == "frames" and run["diagnostics"]:
+    if reference["split"] in ("frames", "frontiers") and run["diagnostics"]:
         frame_metrics.check_fixture(run, rows)
     for samples in rows.values():
         for sample in samples:

@@ -5,7 +5,7 @@ EDGE = "urn:crj:edge"
 ABSENT = "urn:crj:absent"
 SIZES = {"tiny": (4,), "train": (8, 32, 128), "held": (16, 64, 256), "rectangle": (4, 16),
          "postings": (8, 32, 128), "tails": (8, 32, 128), "tradeoff": (16, 64, 256),
-         "frames": (512, 4096, 16384)}
+         "frames": (512, 4096, 16384), "frontiers": (512, 4096, 16384)}
 
 
 def node(i):
