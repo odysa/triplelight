@@ -17,13 +17,35 @@ RAYON_NUM_THREADS=4 python3 -u bench/vldb/fairness.py \
 
 Use `--clients 8 --cases mixed burst slow` for a shorter run. For a longer
 small-answer control run, try `--clients 1 4 8 --cases small --rounds 2000`.
-Choose
-`--stalled` to match the HTTP worker count on the test host. The server sizes
+Choose `--stalled` to match the HTTP worker count on the test host. The server sizes
 that pool from Rust's `available_parallelism()`. The Rayon setting controls
 parallel query work separately. Leave room for one 103 MB answer buffer per
 large-result client, a common reference, server memory, and the one-time
 Python validation of 1.2 million bindings. Allow at least 103 MB in `TMPDIR`.
 Each Q14 round transfers about 103 MB on loopback before HTTP framing.
+
+## What the server hands off
+
+Both `serve` and `serve-store` can transfer a multi-window SPARQL JSON SELECT
+to an idle writer. The server has at most four writers and never more writers
+than query workers. A busy pool has no result queue. The query worker then
+writes its own response. This can improve small-query latency while increasing
+the number of live results and the time to finish a large response.
+
+Setting `--query-memory-mb` on either command keeps all responses on query
+workers. The budget covers execution work, with no process-wide RSS guarantee.
+This benchmark leaves the flag unset. Requests with computed scratch terms,
+HTTP/1.0, explicit `TE`, single-window or fully buffered answers stay inline.
+Updates and explanations never use this pool. Embedded APIs are unaffected.
+
+The query worker keeps a result if the combined allocation capacity of the
+materialized ID vector and initial JSON buffers exceeds 32 MiB. Q14 fits
+even though its full JSON body is larger. Subsequent windows vary with
+literal sizes. A stalled client can hold two windows, a wire buffer and the
+original snapshot, possibly keeping an old store generation alive across
+updates and compaction. Readers making
+steady progress can keep these resources beyond a single idle timeout. Enough
+simultaneous slow readers can still occupy every writer and query worker.
 
 ## Workloads and checks
 

@@ -139,7 +139,7 @@ impl<'a> Writers<'a> {
         // Only hand off responses known to stream. HTTP/1.0 and explicit
         // transfer preferences can require tiny-http to buffer an entire
         // unknown-length body, so keep those under the query worker bound.
-        if reply.stream.is_none() || *req.http_version() <= (1, 0)
+        if !reply.handoff || *req.http_version() <= (1, 0)
             || req.headers().iter().any(|h| h.field.equiv("TE"))
         {
             return reply.respond(req, &*snap);
@@ -175,10 +175,15 @@ fn query_workers<'a>(
 struct JsonReply {
     stream: Option<IdsJsonStream<triplelight::exec::IdSolutions>>,
     first: std::collections::VecDeque<String>,
+    handoff: bool,
 }
 
 impl JsonReply {
-    fn prepare(sol: triplelight::exec::IdSolutions, snap: &impl triplelight::storage::Snapshot) -> std::io::Result<Self> {
+    fn prepare(sol: triplelight::exec::IdSolutions, snap: &impl triplelight::storage::Snapshot, budget: Option<&MemoryBudget>) -> std::io::Result<Self> {
+        // Both server modes keep budgeted queries and computed terms on their
+        // query workers. A scratch term may own an arbitrarily large value.
+        let simple = budget.is_none() && sol.scratch.capacity() == 0;
+        let ids = sol.ids.capacity() * size_of::<triplelight::model::TermId>();
         // Read the head and the first window before the status line, so a
         // dictionary failure there still answers 500.
         let mut stream = IdsJsonStream::new(sol, snap.has_rdf12_terms());
@@ -193,7 +198,13 @@ impl JsonReply {
             if let Some(trailer) = stream.next_chunks(snap)? { first.extend(trailer); }
             None
         };
-        Ok(Self { stream, first })
+        // Limit the ID vector and first window retained by each extra writer.
+        // Later windows vary with literal sizes, and snapshots can pin an old
+        // generation during compaction. This is not a process memory limit.
+        const MAX_HANDOFF_BYTES: usize = 32 << 20;
+        let handoff = simple && stream.is_some()
+            && first.iter().fold(ids, |n, s| n.saturating_add(s.capacity())) <= MAX_HANDOFF_BYTES;
+        Ok(Self { stream, first, handoff })
     }
 
     fn respond(self, req: tiny_http::Request, snap: &impl triplelight::storage::Snapshot) {
@@ -329,7 +340,7 @@ fn answer<S: triplelight::storage::Snapshot>(snap: &S, q: &str, opts: &Options<'
             let streaming = before.is_none() && phases.is_none() && derived.is_none();
             let (ct, b) = match r {
                 QueryResult::Ids(sol) if streaming => {
-                    return match JsonReply::prepare(sol, snap) {
+                    return match JsonReply::prepare(sol, snap, opts.memory_budget) {
                         Ok(reply) => Reply::Stream(Box::new(reply)),
                         Err(e) => Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
                     };
@@ -682,6 +693,36 @@ fn serve_memory(args: &[String]) {
                 let _ = req.respond(resp);
             }
             }); });
+}
+
+#[cfg(test)]
+#[test]
+fn handoff_limits_the_retained_result_and_respects_query_budgets() {
+    let snap = triplelight::storage::MemorySnapshot::from_ntriples(
+        b"<http://example.org/a/long/enough/resource/name> <urn:p> <urn:o> .\n".as_slice(),
+    ).unwrap();
+    let q = "SELECT ?s WHERE { ?s <urn:p> ?o }";
+    let rows = |query: &str, n| {
+        let opts = Options { raw_ids: true, ..Default::default() };
+        let QueryResult::Ids(mut sol) = query_with(&snap, query, &opts).unwrap() else { panic!() };
+        assert_eq!(sol.ids.len(), 1);
+        sol.ids.resize(n, sol.ids[0]);
+        sol.rows = n;
+        sol
+    };
+    let multi = 131_073; // more than the largest row window
+    assert!(!JsonReply::prepare(rows(q, 1), &snap, None).unwrap().handoff);
+    assert!(JsonReply::prepare(rows(q, 1_200_000), &snap, None).unwrap().handoff);
+    let budget = MemoryBudget::new(256 << 20);
+    assert!(!JsonReply::prepare(rows(q, multi), &snap, Some(&budget)).unwrap().handoff);
+    let computed = rows("SELECT ?s WHERE { VALUES ?s { \"computed\" } }", multi);
+    assert!(!computed.scratch.is_empty());
+    assert!(!JsonReply::prepare(computed, &snap, None).unwrap().handoff);
+    // A short result can retain a large allocation. The vector alone fits
+    // exactly, but its first window takes it over the handoff threshold.
+    let mut retained = rows(q, multi);
+    retained.ids.reserve_exact((32 << 20) / size_of::<triplelight::model::TermId>() - multi);
+    assert!(!JsonReply::prepare(retained, &snap, None).unwrap().handoff);
 }
 
 #[cfg(test)]
