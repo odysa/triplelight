@@ -59,6 +59,32 @@ class Completion(unittest.TestCase):
         data = profile.report(*corpus.load(folder))
         self.assertEqual(corpus.encoded(data), (folder / "order/deadline-controls.json").read_bytes())
 
+    def test_all_published_policies_against_independent_deltas(self):
+        folder = RESULTS / "crj-corpus"
+        runs, manifest = corpus.load(folder)
+        for policy in order.POLICIES:
+            path = folder / "order" / ("deadline-" + policy + ".json")
+            if not path.exists():
+                continue
+            expected = profile.report(runs, manifest, policy)
+            self.assertEqual(corpus.encoded(expected), path.read_bytes())
+            for mode, outcome in expected["comparisons"].items():
+                raw = profile.tsv(runs, expected, mode)
+                self.assertEqual(profile.digest(raw), expected["ledger_tsv_sha256"][mode])
+                table = raw.decode().splitlines()
+                self.assertEqual(len(table), 2659)
+                header = table[0].split("\t")
+                rows = [dict(zip(header, row.split("\t"), strict=True)) for row in table[1:]]
+                for name, chosen in (("all", rows), ("active", [r for r in rows if r["active"] == "1"]),
+                                     ("outside", [r for r in rows if r["active"] == "0"])):
+                    area = outcome[name]["restricted_wait_delta_ns"]
+                    self.assertEqual(area, sum(int(r["restricted_wait_delta_ns"]) for r in chosen))
+                    for ms, sample in outcome[name]["deadlines_ms"].items():
+                        for arm in ("control", "candidate"):
+                            n = sum(r[arm + "_status"] == "ok" and int(r[arm + "_wall_ns"]) <= int(ms) * 10**6
+                                    for r in chosen)
+                            self.assertEqual(n, sample[arm]["typed_by_deadline"][1])
+
     def test_real_control_self_comparison(self):
         runs, _ = corpus.load(RESULTS / "crj-corpus")
         control = order.Sweep(runs[corpus.BASE.format("http")])

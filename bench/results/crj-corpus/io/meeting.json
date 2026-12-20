@@ -1,0 +1,567 @@
+{
+  "format": "crj-io-comparison-v1",
+  "policy": "meeting",
+  "observer_sha256": "9994fd01835a9ff1a82ff0624d9c8dc599348d914e3b83974874946cfcc6ce2e",
+  "summaries": {
+    "full-crjmain-http-base": {
+      "sha256": "5d4588b490fcb849a35c19da88118ffd22d9888766877d05266dc274eeb4f752",
+      "counters": {
+        "max_events": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "oom": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "oom_kill": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "pgmajfault": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "read_bytes": {
+          "final": 3756150784,
+          "ready": 454778880,
+          "requests": 3301302272,
+          "unassigned": 69632,
+          "positive_slots": 646
+        }
+      }
+    },
+    "full-crj1-http-meeting": {
+      "sha256": "aff91b396d2fe4fef2b0a2a2265ef56066b5654234e5c3bd923b3b4987d37c2d",
+      "counters": {
+        "max_events": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "oom": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "oom_kill": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "pgmajfault": {
+          "final": 0,
+          "ready": 0,
+          "requests": 0,
+          "unassigned": 0,
+          "positive_slots": 0
+        },
+        "read_bytes": {
+          "final": 7917568,
+          "ready": 0,
+          "requests": 7897088,
+          "unassigned": 20480,
+          "positive_slots": 11
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "http": {
+      "all": {
+        "attempts": 2658,
+        "matched": 1211,
+        "control_ns": 353083812798,
+        "candidate_ns": 307355651373,
+        "sum_ratio": 1.14877931,
+        "median_ratio": 0.96836744,
+        "geometric_mean_ratio": 1.00426726,
+        "faster": 483,
+        "slower": 728,
+        "tied": 0,
+        "wall_delta_ns": -106140850975,
+        "transitions": {
+          "ok->ok": 1211,
+          "oversized_bytes->oversized_bytes": 531,
+          "memory_limit->memory_limit": 752,
+          "oversized_rows->oversized_rows": 116,
+          "unsupported_bnode->unsupported_bnode": 44,
+          "timeout->timeout": 3,
+          "timeout->oversized_bytes": 1
+        },
+        "read_bytes": {
+          "00": {
+            "attempts": 2011,
+            "matched": 960,
+            "control_ns": 177241486984,
+            "candidate_ns": 162104104458,
+            "sum_ratio": 1.09338062,
+            "median_ratio": 0.94391375,
+            "geometric_mean_ratio": 0.94300605,
+            "faster": 307,
+            "slower": 653,
+            "tied": 0,
+            "wall_delta_ns": -7575034051,
+            "transitions": {
+              "ok->ok": 960,
+              "memory_limit->memory_limit": 581,
+              "oversized_bytes->oversized_bytes": 353,
+              "oversized_rows->oversized_rows": 90,
+              "unsupported_bnode->unsupported_bnode": 26,
+              "timeout->timeout": 1
+            }
+          },
+          "01": {
+            "attempts": 1,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 15043173,
+            "transitions": {
+              "oversized_bytes->oversized_bytes": 1
+            }
+          },
+          "10": {
+            "attempts": 636,
+            "matched": 251,
+            "control_ns": 175842325814,
+            "candidate_ns": 145251546915,
+            "sum_ratio": 1.21060553,
+            "median_ratio": 1.09778748,
+            "geometric_mean_ratio": 1.27760566,
+            "faster": 176,
+            "slower": 75,
+            "tied": 0,
+            "wall_delta_ns": -102217435292,
+            "transitions": {
+              "ok->ok": 251,
+              "oversized_bytes->oversized_bytes": 171,
+              "memory_limit->memory_limit": 167,
+              "oversized_rows->oversized_rows": 26,
+              "unsupported_bnode->unsupported_bnode": 18,
+              "timeout->timeout": 2,
+              "timeout->oversized_bytes": 1
+            }
+          },
+          "11": {
+            "attempts": 10,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 3636575195,
+            "transitions": {
+              "oversized_bytes->oversized_bytes": 6,
+              "memory_limit->memory_limit": 4
+            }
+          }
+        },
+        "max_events": {
+          "00": {
+            "attempts": 2658,
+            "matched": 1211,
+            "control_ns": 353083812798,
+            "candidate_ns": 307355651373,
+            "sum_ratio": 1.14877931,
+            "median_ratio": 0.96836744,
+            "geometric_mean_ratio": 1.00426726,
+            "faster": 483,
+            "slower": 728,
+            "tied": 0,
+            "wall_delta_ns": -106140850975,
+            "transitions": {
+              "ok->ok": 1211,
+              "oversized_bytes->oversized_bytes": 531,
+              "memory_limit->memory_limit": 752,
+              "oversized_rows->oversized_rows": 116,
+              "unsupported_bnode->unsupported_bnode": 44,
+              "timeout->timeout": 3,
+              "timeout->oversized_bytes": 1
+            }
+          },
+          "01": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          },
+          "10": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          },
+          "11": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          }
+        }
+      },
+      "active": {
+        "attempts": 10,
+        "matched": 9,
+        "control_ns": 46325858145,
+        "candidate_ns": 8731742404,
+        "sum_ratio": 5.30545406,
+        "median_ratio": 7.80139879,
+        "geometric_mean_ratio": 4.0065597,
+        "faster": 9,
+        "slower": 0,
+        "tied": 0,
+        "wall_delta_ns": -94755904960,
+        "transitions": {
+          "ok->ok": 9,
+          "timeout->oversized_bytes": 1
+        },
+        "read_bytes": {
+          "00": {
+            "attempts": 6,
+            "matched": 6,
+            "control_ns": 25694844300,
+            "candidate_ns": 6193474855,
+            "sum_ratio": 4.14869599,
+            "median_ratio": 1.18223105,
+            "geometric_mean_ratio": 2.44108449,
+            "faster": 6,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": -19501519124,
+            "transitions": {
+              "ok->ok": 6
+            }
+          },
+          "01": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          },
+          "10": {
+            "attempts": 4,
+            "matched": 3,
+            "control_ns": 20631013845,
+            "candidate_ns": 2538267549,
+            "sum_ratio": 8.12799023,
+            "median_ratio": 8.47824295,
+            "geometric_mean_ratio": 10.79317529,
+            "faster": 3,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": -75254385836,
+            "transitions": {
+              "ok->ok": 3,
+              "timeout->oversized_bytes": 1
+            }
+          },
+          "11": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          }
+        },
+        "max_events": {
+          "00": {
+            "attempts": 10,
+            "matched": 9,
+            "control_ns": 46325858145,
+            "candidate_ns": 8731742404,
+            "sum_ratio": 5.30545406,
+            "median_ratio": 7.80139879,
+            "geometric_mean_ratio": 4.0065597,
+            "faster": 9,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": -94755904960,
+            "transitions": {
+              "ok->ok": 9,
+              "timeout->oversized_bytes": 1
+            }
+          },
+          "01": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          },
+          "10": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          },
+          "11": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          }
+        }
+      },
+      "outside": {
+        "attempts": 2648,
+        "matched": 1202,
+        "control_ns": 306757954653,
+        "candidate_ns": 298623908969,
+        "sum_ratio": 1.02723843,
+        "median_ratio": 0.96786435,
+        "geometric_mean_ratio": 0.99391646,
+        "faster": 474,
+        "slower": 728,
+        "tied": 0,
+        "wall_delta_ns": -11384946015,
+        "transitions": {
+          "ok->ok": 1202,
+          "oversized_bytes->oversized_bytes": 531,
+          "memory_limit->memory_limit": 752,
+          "oversized_rows->oversized_rows": 116,
+          "unsupported_bnode->unsupported_bnode": 44,
+          "timeout->timeout": 3
+        },
+        "read_bytes": {
+          "00": {
+            "attempts": 2005,
+            "matched": 954,
+            "control_ns": 151546642684,
+            "candidate_ns": 155910629603,
+            "sum_ratio": 0.97200969,
+            "median_ratio": 0.94279274,
+            "geometric_mean_ratio": 0.93738191,
+            "faster": 301,
+            "slower": 653,
+            "tied": 0,
+            "wall_delta_ns": 11926485073,
+            "transitions": {
+              "ok->ok": 954,
+              "memory_limit->memory_limit": 581,
+              "oversized_bytes->oversized_bytes": 353,
+              "oversized_rows->oversized_rows": 90,
+              "unsupported_bnode->unsupported_bnode": 26,
+              "timeout->timeout": 1
+            }
+          },
+          "01": {
+            "attempts": 1,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 15043173,
+            "transitions": {
+              "oversized_bytes->oversized_bytes": 1
+            }
+          },
+          "10": {
+            "attempts": 632,
+            "matched": 248,
+            "control_ns": 155211311969,
+            "candidate_ns": 142713279366,
+            "sum_ratio": 1.08757442,
+            "median_ratio": 1.09404948,
+            "geometric_mean_ratio": 1.24504805,
+            "faster": 173,
+            "slower": 75,
+            "tied": 0,
+            "wall_delta_ns": -26963049456,
+            "transitions": {
+              "ok->ok": 248,
+              "oversized_bytes->oversized_bytes": 171,
+              "memory_limit->memory_limit": 167,
+              "oversized_rows->oversized_rows": 26,
+              "unsupported_bnode->unsupported_bnode": 18,
+              "timeout->timeout": 2
+            }
+          },
+          "11": {
+            "attempts": 10,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 3636575195,
+            "transitions": {
+              "oversized_bytes->oversized_bytes": 6,
+              "memory_limit->memory_limit": 4
+            }
+          }
+        },
+        "max_events": {
+          "00": {
+            "attempts": 2648,
+            "matched": 1202,
+            "control_ns": 306757954653,
+            "candidate_ns": 298623908969,
+            "sum_ratio": 1.02723843,
+            "median_ratio": 0.96786435,
+            "geometric_mean_ratio": 0.99391646,
+            "faster": 474,
+            "slower": 728,
+            "tied": 0,
+            "wall_delta_ns": -11384946015,
+            "transitions": {
+              "ok->ok": 1202,
+              "oversized_bytes->oversized_bytes": 531,
+              "memory_limit->memory_limit": 752,
+              "oversized_rows->oversized_rows": 116,
+              "unsupported_bnode->unsupported_bnode": 44,
+              "timeout->timeout": 3
+            }
+          },
+          "01": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          },
+          "10": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          },
+          "11": {
+            "attempts": 0,
+            "matched": 0,
+            "control_ns": 0,
+            "candidate_ns": 0,
+            "sum_ratio": null,
+            "median_ratio": null,
+            "geometric_mean_ratio": null,
+            "faster": 0,
+            "slower": 0,
+            "tied": 0,
+            "wall_delta_ns": 0,
+            "transitions": {}
+          }
+        }
+      }
+    }
+  },
+  "pending": [
+    "full-crj1-ids-meeting"
+  ],
+  "ledger_tsv_sha256": {
+    "http": "231bb6729d2005ce8f1bef4342825bb4150e98392a72a6d95e8ad3e85957c24d"
+  }
+}
