@@ -138,8 +138,8 @@ impl Meter {
         Some(())
     }
 
-    pub(super) fn report(&self, cfg: &Config, walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
-        let fallback = reason == "capacity";
+    pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
+        let fallback = matches!(reason, "capacity" | "policy");
         let eligible = fallback || matches!(reason, "eligible" | "observe_capacity" | "auto_hold");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
@@ -151,7 +151,7 @@ impl Meter {
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
                  \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"trace_omitted\":{}}}\n",
-                cfg.mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
+                mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );
             if let Err(e) = append(path).and_then(|mut f| f.write_all(line.as_bytes())) {
@@ -159,7 +159,7 @@ impl Meter {
             }
         }
         if !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
-            && let Err(e) = trace.write(path, cfg.mode, plus, inverse, known)
+            && let Err(e) = trace.write(path, mode, plus, inverse, known)
         {
             eprintln!("TL_CRJ_TRACE write failed: {e}");
         }
