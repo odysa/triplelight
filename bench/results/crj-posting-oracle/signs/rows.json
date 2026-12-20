@@ -1,0 +1,310 @@
+{
+  "checks": {
+    "extra_roles": 48,
+    "instances": 280,
+    "maximal_checks": 25240,
+    "schedules": 6720
+  },
+  "joint": {
+    "all_windows": {
+      "events": 41,
+      "joint_constraints": 0,
+      "joint_slots": 0,
+      "max_roles": 5
+    },
+    "cover": {
+      "events": 40,
+      "joint_constraints": 1,
+      "joint_slots": 1,
+      "max_roles": 4
+    }
+  },
+  "retired": [
+    {
+      "all_windows": {
+        "additional_offers": 1,
+        "dual": 10,
+        "events": 21,
+        "items": 19,
+        "max_roles": 3
+      },
+      "decoy": 0,
+      "exhaustion": 8,
+      "full_rounds": 16,
+      "guards": {
+        "cited16": 16,
+        "cited4": 16,
+        "closure-meeting": 16,
+        "frontier16": 16,
+        "frontier4": 16
+      },
+      "leaves": 1,
+      "online": 32,
+      "prices": {
+        "chronology": [
+          8,
+          16,
+          24,
+          48
+        ],
+        "combined": [
+          8,
+          9,
+          18,
+          45
+        ],
+        "component": [
+          8,
+          11,
+          21,
+          48
+        ],
+        "coupled": [
+          8,
+          11,
+          21,
+          48
+        ],
+        "one_way": [
+          8,
+          9,
+          18,
+          45
+        ],
+        "simultaneous": [
+          8,
+          16,
+          24,
+          48
+        ]
+      },
+      "repaired": {
+        "additional_offers": 1,
+        "dual": 10,
+        "events": 21,
+        "items": 19,
+        "max_roles": 3
+      },
+      "width": 1
+    },
+    {
+      "all_windows": {
+        "additional_offers": 1,
+        "dual": 38,
+        "events": 77,
+        "items": 75,
+        "max_roles": 3
+      },
+      "decoy": 0,
+      "exhaustion": 36,
+      "full_rounds": 72,
+      "guards": {
+        "cited16": 72,
+        "cited4": 72,
+        "closure-meeting": 72,
+        "frontier16": 72,
+        "frontier4": 72
+      },
+      "leaves": 8,
+      "online": 144,
+      "prices": {
+        "chronology": [
+          36,
+          72,
+          108,
+          216
+        ],
+        "combined": [
+          36,
+          37,
+          74,
+          185
+        ],
+        "component": [
+          36,
+          39,
+          77,
+          191
+        ],
+        "coupled": [
+          36,
+          39,
+          77,
+          191
+        ],
+        "one_way": [
+          36,
+          37,
+          74,
+          185
+        ],
+        "simultaneous": [
+          36,
+          72,
+          108,
+          216
+        ]
+      },
+      "repaired": {
+        "additional_offers": 1,
+        "dual": 38,
+        "events": 77,
+        "items": 75,
+        "max_roles": 3
+      },
+      "width": 1
+    },
+    {
+      "all_windows": {
+        "additional_offers": 14,
+        "dual": 101,
+        "events": 216,
+        "items": 203,
+        "max_roles": 7
+      },
+      "decoy": 0,
+      "exhaustion": 93,
+      "full_rounds": 465,
+      "guards": {
+        "cited16": 186,
+        "cited4": 186,
+        "closure-meeting": 186,
+        "frontier16": 186,
+        "frontier4": 186
+      },
+      "leaves": 8,
+      "online": 930,
+      "prices": {
+        "chronology": [
+          93,
+          465,
+          558,
+          837
+        ],
+        "combined": [
+          93,
+          97,
+          194,
+          485
+        ],
+        "component": [
+          93,
+          105,
+          206,
+          509
+        ],
+        "coupled": [
+          93,
+          105,
+          206,
+          509
+        ],
+        "one_way": [
+          93,
+          97,
+          194,
+          485
+        ],
+        "simultaneous": [
+          93,
+          465,
+          558,
+          837
+        ]
+      },
+      "repaired": {
+        "additional_offers": 4,
+        "dual": 101,
+        "events": 206,
+        "items": 198,
+        "max_roles": 3
+      },
+      "width": 4
+    },
+    {
+      "all_windows": {
+        "additional_offers": 14,
+        "dual": 196,
+        "events": 406,
+        "items": 393,
+        "max_roles": 7
+      },
+      "decoy": 95,
+      "exhaustion": 93,
+      "full_rounds": 560,
+      "guards": {
+        "cited16": 1120,
+        "cited4": 1120,
+        "closure-meeting": 1120,
+        "frontier16": 1120,
+        "frontier4": 1120
+      },
+      "leaves": 8,
+      "online": 1120,
+      "prices": {
+        "chronology": [
+          188,
+          560,
+          748,
+          1312
+        ],
+        "combined": [
+          188,
+          192,
+          384,
+          960
+        ],
+        "component": [
+          188,
+          200,
+          396,
+          984
+        ],
+        "coupled": [
+          188,
+          200,
+          396,
+          984
+        ],
+        "one_way": [
+          188,
+          192,
+          384,
+          960
+        ],
+        "simultaneous": [
+          188,
+          560,
+          748,
+          1312
+        ]
+      },
+      "repaired": {
+        "additional_offers": 4,
+        "dual": 196,
+        "events": 396,
+        "items": 388,
+        "max_roles": 3
+      },
+      "width": 4
+    }
+  ],
+  "tariffs": [
+    [
+      1,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      4,
+      1
+    ]
+  ]
+}
