@@ -101,6 +101,35 @@ fn sorted_probe_output_is_identical_and_in_input_order() {
     assert!(on.extend_sorted(&patterns[0], &rows[..w * (SORTED_PROBE_MIN_ROWS - 1)]).is_none());
 }
 
+#[test]
+fn cursor_keeps_ordered_runs_and_defers_late_disorder_to_sort() {
+    let mut triples = Vec::new();
+    for key in 1..=250 {
+        if key % 5 != 0 { triples.push([key, 999, 251 - key]) }
+        if key % 3 == 0 { triples.push([key, 999, key]) }
+    }
+    let snap = Triples::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    let n = SORTED_PROBE_MIN_ROWS;
+    let mut rows = Vec::new();
+    for i in 0..n {
+        rows.extend([TermId((i % 512 / 2 + 1) as u64), UNBOUND, TermId((i + 1) as u64)]);
+    }
+    for (s, o) in [(0, 1), (1, 0)] {
+        let pat = [Slot::Var(s), Slot::Const(Some(TermId(999))), Slot::Var(o)];
+        let direct = bgp.extend_pairs(&pat, &rows).expect("long runs with duplicate keys");
+        assert_eq!(direct, bgp.extend_seq(&pat, &rows));
+        let mut scattered = rows.clone();
+        for i in (n / 2)..n { scattered[i * 3] = TermId((256 - i % 256) as u64) }
+        assert!(bgp.extend_pairs(&pat, &scattered).is_none());
+        let sorted = bgp.extend_sorted(&pat, &scattered).expect("many restarts in the second half");
+        assert_eq!(sorted, bgp.extend_seq(&pat, &scattered));
+        let mut mixed = rows.clone();
+        mixed[(n - 1) * 3 + 1] = TermId(5);
+        assert!(bgp.extend_pairs(&pat, &mixed).is_none());
+    }
+}
+
 /// The merge join over key-sorted rows equals the probe join row for row: duplicate keys, keys without matches,
 /// keys past the last index key, morsel boundaries inside a key's run, the key as subject or as object.
 #[test]
@@ -270,7 +299,7 @@ fn stateful_leapfrog_matches_greedy_on_triangles_multiway_and_empty() {
         }
     }
     let snap = CountingSnap::new(&t);
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
 
     // 1. Triangles (?0 edge ?1), (?1 edge ?2), (?0 edge ?2).
     let tri = [
@@ -354,7 +383,7 @@ fn leapfrog_parallel_level0_small_list_and_multiway_match_greedy() {
         [Slot::Var(0), Slot::Const(Some(TermId(13))), Slot::Var(2)],
     ];
     let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, interrupt: None, budget: None };
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     let lf = bgp.leapfrog(&q9, &[UNBOUND; 3], Some(vec![0, 1, 2]));
     assert_eq!(sorted_rows(&lf, 3), sorted_rows(&bgp.eval_greedy(&q9, &[], vec![UNBOUND; 3], &mut noop, None), 3));
     assert!(!lf.is_empty());
@@ -440,7 +469,7 @@ fn leapfrog_and_membership_use_matching_rows_and_tail() {
         [Slot::Var(1), Slot::Const(Some(TermId(12))), Slot::Const(Some(TermId(901)))],
     ];
     let leaf = [[Slot::Var(0), Slot::Const(Some(TermId(10))), Slot::Const(Some(TermId(900)))], [Slot::Var(0), Slot::Const(Some(TermId(13))), Slot::Var(1)]];
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     for use_tail in [false, true] {
         let snap = ZeroCopySnap { inner: Triples::new(&t), use_tail, tails: tails.clone() };
         let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: None };
@@ -583,7 +612,7 @@ fn project_star_center_matches_standard_bgp_bag_multiplicity() {
         [Slot::Var(3), Slot::Const(Some(TermId(103))), Slot::Var(0)],
     ];
     let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: false, interrupt: None, budget: None };
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     let full = bgp.eval_greedy(&pats, &[], vec![UNBOUND; 4], &mut noop, None);
     let mut expected_bag: Vec<TermId> = full.as_chunks::<4>().0.iter().map(|r| r[0]).collect();
     expected_bag.sort();
@@ -657,7 +686,7 @@ fn count_binary_last_probe_cache_matches_stateless_count() {
         [Slot::Var(0), Slot::Const(Some(TermId(101))), Slot::Var(1)],
     ];
     let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: None };
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     let expected = (bgp.eval_greedy(&pats, &[], vec![UNBOUND; 2], &mut noop, None).len() / 2) as u64;
     assert_eq!(bgp.count_binary(&pats, Some(&[0, 1])), expected);
     assert_eq!(bgp.count_binary(&pats, None), expected);
