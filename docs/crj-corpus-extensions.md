@@ -1,0 +1,161 @@
+# WDBench producer and integrated subgroup protocol
+
+This extension preserves the earlier [28-query audit and ten-query
+cohort](crj-corpus-cohorts.md). It has separate receipts, denominators,
+worker identities and analysis. The schedule below specifies expected
+attempts. Execution requires transferred receipts. Test fixtures supply
+no performance evidence.
+
+## Inputs
+
+The [original census](crj-corpus.md) selected ten queries with eligible
+bound demand batches. Add the five independently checked candidates
+that lacked eligible batches in that run. The preparation command
+reconstructs the ordered 15, the ordered five and the merged reference.
+Their SHA-256 digests are [pinned with the worker controls](../bench/vldb/crj/corpus_controls.py).
+All four independent evaluations use the same pinned HDT and mapping.
+
+| Source | IDs | Typed rows if fully completed |
+|---|---|---:|
+| [Bound links](../bench/results/crj-reference/independent-v1.json) | Ten in the original census order | 732,075 |
+| [Support propagation](../bench/results/crj-support/independent.json) | `c2rpqs/6`, `c2rpqs/273`, `c2rpqs/152` | 1,445 |
+| [Closed walks](../bench/results/crj-closed/independent.json) | `paths/201` | 92 |
+| [Anchored chain](../bench/results/crj-bridge/independent.json) | `c2rpqs/217` | 183 |
+
+These are independent validation targets. In particular the 183-row
+target for `c2rpqs/217` supplies no evidence that this build implements
+the later anchored-chain optimization. A timeout, memory failure or cap
+remains a failure under that protocol even when a different run produces
+the reference bag. The verifier checks every successful attempt against
+the exact reference row count and typed multiset SHA-256. Agreement among
+all tested workers cannot override a conflicting independent answer.
+
+```mermaid
+flowchart TD
+    subgraph Before
+      C[Complete eligibility census] --> A[28-case dispatch audit]
+      C --> O[Ten link cases]
+      O --> P[Exact traversal prefix optima]
+    end
+    subgraph After
+      O --> F[Freeze fifteen IDs]
+      H[Three extra HDT evaluations] --> F
+      H --> X[Freeze five extra IDs]
+      F --> B[Expanded diagnostics and ordinary mirrored timing]
+      X --> D[Producer diagnostics and within-family timing]
+      G[Matching gates and boot] --> V[Strict receipt verifier]
+      D --> V
+      B --> V
+      V --> R[Raw samples and channels]
+      V --> N[Separate paired summaries and normalized work]
+    end
+```
+
+## Schedule
+
+Both interfaces use the same 1,253,567,798-triple derived-55-v1 disk
+base. The frozen control `198e5420` and candidate `ec899a32` must match
+the [producer campaign](../bench/results/crj-producers/campaign.json)
+and their own earlier gates. The control arm is called `main`. The
+`disabled` arm runs the candidate with all policy controls unset.
+`auto` selects a CRJ policy. `integrated` adds bitset support and
+component filtering. Both individual producer families use `meeting`
+for the remaining ordinary traversal.
+
+| Phase | IDs | Policies in driver order | Attempts per interface |
+|---|---:|---|---:|
+| additional | 5 | main, disabled, support-scalar, support-bits, closed-domain, closed-vertices, closed-components, integrated | 40 |
+| answers | 15 | main, auto, integrated | 45 |
+| timing | 15 | main, disabled, auto, integrated | 240 |
+| filtered | 5 | support-scalar, support-bits, closed-domain, closed-vertices, closed-components | 100 |
+
+The planned total is 850 attempts. First run `additional` through
+embedded Rust and HTTP. For each interface in that same order, run
+`answers`, `timing`, then `filtered`. Each diagnostic policy receives
+one fresh worker. Each timed block executes the policy order and its
+reverse. The second block rotates the order by one before mirroring.
+Each position starts a fresh worker with zero warmups and one attempt
+per ID. Aborts can force additional starts. Every slot, worker start,
+cgroup and dispatch log must reconcile. A common boot and separated
+time windows guard against overlapping jobs. This does not ensure
+identical page-cache residency.
+
+The regular budgets are 100,000 rows, 32 MiB of output and a 60 s
+deadline. Only `answers` expands to 1,000,000 rows, 512 MiB and 180 s.
+All arms use four threads, a 6,144 MiB cache, 1,024 MiB query memory,
+2 s grace and a 12,288 MiB cgroup with swap disabled. Both diagnostic
+phases retain scheduler and probe times in their receipts. They are
+excluded from paired latency analysis.
+
+## Normalization and scope
+
+* The public packs retain the original sample, manifest, cgroup and
+  diagnostic files and the original file-digest receipt. Only known
+  numerical meters, strategy names, IDs and approved metadata pass the
+  projection. The private transfer archive and the prepared input files
+  are checked before packing.
+* Cross-interface work comparisons remove elapsed times, scheduler and
+  probe times, byte peaks and support allocation sizes. All other
+  counters and their order stay intact. Traverse, support, closed-walk
+  and factor streams remain separate. Missing producer exposure is
+  reported explicitly. A query routed to a different producer has no
+  implied zero-cost reachability certificate. No prefix optimum is
+  transferred to that different cost model.
+* `timing` reports one all-policy completion intersection and four
+  separate policy pairs. `filtered` has no `main` control. Its support
+  comparison uses the three supported IDs. Its closed-walk comparisons
+  use `paths/201` only. The three comparisons cover domain against
+  vertices, vertices against components, and domain against components.
+  All other attempts, including `c2rpqs/217`, stay in the status and
+  failure ledgers.
+* Within a pair, a query enters the latency denominator only if every
+  assigned attempt in both arms completed successfully. The transition
+  matrix still counts every assigned slot. For each block and query
+  take the median over mirrored starts. Divide control by treatment
+  and take the geometric mean across the common query IDs. A ratio above
+  one favors the treatment. Report each block separately. The time delta
+  is the treatment median of block medians minus the control median.
+  Each paired loss remains individually addressable.
+* Typed clock percentiles use nearest ranks on that same completion
+  intersection. Typed exchange rate divides completed attempts by their
+  summed request wall time, excluding worker starts. The separate job
+  rate divides all submissions or all typed answers by the outer
+  whole-second duration, which includes restarts and collection.
+  Neither metric measures concurrent throughput. One closed-walk query
+  and two mirrored blocks cannot support broad workload claims.
+
+## Replay
+
+Run public preparation from the repository root. Choose a new directory
+for `inputs`. The three files contain IDs and digests only.
+
+```bash
+c=bench/vldb/crj
+b=bench/results/crj-corpus
+python3 -B "$c/corpus_extended.py" "$b" --write-inputs "$inputs"
+python3 -B -m unittest discover -s "$c" -p 'test_corpus*.py'
+```
+
+To project the raw transfers, set `raw` to the private campaign directory
+used by [the full corpus packer](crj-corpus.md). The directory contains
+the transfer receipts, job logs, complete extracted archives, install
+proofs and observer. Preserve the original inputs alongside
+`extended.ready`. Pack verified completed tags individually as they
+arrive. The commands below show the final complete set.
+
+```bash
+python3 -B "$c/corpus_pack.py" "$raw" "$b" gate-crj6-both-base gate-crj9-both-integrated
+for phase in additional answers timing filtered; do
+  python3 -B "$c/corpus_cohort_pack.py" "$raw" "$b" \
+    "$phase-crj6-crj9-ids" "$phase-crj6-crj9-http"
+done
+python3 -B "$c/corpus_extended.py" "$b" --complete > "$b/extensions/summary.json"
+python3 -B "$c/corpus_extended.py" "$b" --complete --verify "$b/extensions/summary.json"
+```
+
+The final verification command runs from public receipts alone. Omit
+`--complete` to inspect an interim report and its explicit pending tags.
+The verifier rejects missing measurements within a tag, altered controls,
+cross-revision comparisons, unrecognized fields, wrong independent answers
+and overlapping windows. Private failed or partial transfers remain
+outside the set of verified packs.

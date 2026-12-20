@@ -1,0 +1,199 @@
+"""Exercise all v2 protocol slots in memory and replay the two published producer telemetry suites."""
+from copy import deepcopy
+from datetime import datetime, timezone
+import gzip
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import corpus
+import corpus_cohort_pack as panel
+import corpus_controls as v2
+import corpus_extended as ext
+from corpus_pack import RESULTS, digest, encoded, parse
+
+
+def lines(rows):
+    return "".join(json.dumps(r) + "\n" for r in rows)
+
+
+def group(delta=False):
+    row = dict(current_bytes=42, peak_bytes=42, anon_bytes=30, file_bytes=10)
+    row.update({k + ("_delta" if delta else ""): 0 for k in panel.DELTAS})
+    return row
+
+
+def fixture(tag, observer, ref):
+    # Synthetic attempts exercise the schedule and parser, never written
+    # to the published campaign directory.
+    keys, meta = panel.contract(tag, observer)
+    start = 2000000000 + list(v2.TAGS).index(tag) * 10
+    stamp = datetime.fromtimestamp(start, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    meta.update(query_sha256={k: ref["query_sha256"][k] for k in keys}, timestamp=stamp, boot_sha256="a" * 64)
+    rows, leaves, files = [], [], {"manifest.json": encoded(meta).decode()}
+    statuses = {}
+    mode = meta["mode"]
+    for i, (block, arm) in enumerate(meta["schedule"]):
+        if meta["diagnostics"]:
+            files[f"events-{i}.jsonl"] = ""
+            for stream in v2.streams(meta, arm):
+                files[f"{stream}-{i}.jsonl"] = ""
+        for k in keys:
+            r = dict(block=block, worker=i, arm=arm, repeat=0, id=k, start=1, cgroup=group(True), wall_ns=999)
+            n, h = ref["answers"][k]
+            if k == "c2rpqs/217" or n > meta["max_rows"]:
+                r.update(status="memory_limit" if k == "c2rpqs/217" else "timeout")
+            else:
+                r.update(status="ok", typed=[n, h], bytes=5000)
+                r[mode + "_ns"] = 10 if arm in ("support-bits", "closed-components") else 20
+                if mode == "ids":
+                    r["id_rows"] = n
+            if meta["diagnostics"]:
+                r["batches"] = []
+                for stream in v2.streams(meta, arm):
+                    r[stream + "_stats"] = []
+            statuses[r["status"]] = statuses.get(r["status"], 0) + 1
+            rows.append(r)
+        leaves.append(dict(start=1, mode=mode, worker_exit=-15, ready=group(), final=group(),
+                           controls=meta["cgroup_v2"], reason="complete"))
+    files.update({"samples.jsonl": lines(rows), "cgroups.jsonl": lines(leaves)})
+    hashes = {k: digest(data.encode()) for k, data in files.items()}
+    files["complete.json"] = encoded(dict(counts=statuses, digests=hashes)).decode()
+    return dict(tag=tag, format="crj-cohort-v1", archive_sha256="f" * 64, files=files,
+                utc_seconds=dict(started=start, receipt=start, complete=start + 5),
+                transfer_sha256=dict(driver=v2.DRIVER, trial_script="b" * 64, sweep_script="c" * 64, **v2.INPUTS),
+                trial_boot_sha256=meta["boot_sha256"], boot_sha256=observer["boot_sha256"])
+
+
+class Extensions(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.controls = corpus.load(RESULTS / "crj-corpus")
+        cls.observer = cls.controls[0][corpus.OBSERVER]
+        cls.inputs = v2.inputs(cls.observer)
+        cls.ref = cls.inputs["checked-v2.json"]
+        cls.tag = "answers-crj6-crj9-ids"
+
+    def test_reconstruction_and_campaign_slots(self):
+        self.assertEqual(len(self.ref["answers"]), 15)
+        self.assertEqual(sum(a[0] for a in self.ref["answers"].values()), 733795)
+        self.assertEqual(self.inputs["extra-v2.json"], sorted([*ext.SUPPORT_KEYS, *ext.CLOSED_KEYS, "c2rpqs/217"]))
+        self.assertEqual({k: digest(encoded(v)) for k, v in self.inputs.items()}, v2.INPUTS)
+        changed = deepcopy(self.observer)
+        del changed["observations"][self.inputs["all-v2.json"][0]]
+        with self.assertRaisesRegex(ValueError, "subgroup input drift"):
+            v2.inputs(changed)
+
+    def test_published_producer_meters(self):
+        n = 0
+        for p in (RESULTS / "crj-producers").glob("*-diagnostic/manifest.json"):
+            m = parse(p.read_bytes())
+            with gzip.open(p.parent / "samples.jsonl.gz") as raw:
+                for row in map(parse, raw):
+                    s = m["policy_controls"][row["arm"]]
+                    for batch in row["batches"]:
+                        panel.check_batch(batch, row["arm"], s)
+                    for name in v2.streams(m, row["arm"]):
+                        v2.stats(name, row[name + "_stats"], s)
+                    n += 1
+        self.assertEqual(n, 576)
+
+    def test_private_transfer_order_and_bytes(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, data in self.inputs.items():
+                (root / name).write_bytes(encoded(data))
+            fields = ("1" * 64, "2" * 64, v2.DRIVER, v2.INPUTS["all-v2.json"],
+                      v2.INPUTS["checked-v2.json"], v2.INPUTS["extra-v2.json"])
+            (root / "extended.ready").write_text(" ".join(fields) + "\n")
+            v2.check_preparation(v2.preparation(root))
+            (root / "all-v2.json").write_text("[]\n")
+            with self.assertRaisesRegex(ValueError, "changed subgroup inputs"):
+                v2.preparation(root)
+
+    def test_every_interface_and_policy_and_conditional_denominators(self):
+        runs, receipts = deepcopy(self.controls)
+        for i, (tag, role) in enumerate(ext.GATES.items()):
+            gate = deepcopy(runs["gate-crjmain-both-base"])
+            start = 1900000000 + 5 * i
+            gate.update(tag=tag, utc_seconds=dict(started=start, receipt=start, complete=start + 3))
+            gate["build"].update(source=v2.SOURCES[tag.split("-")[1]],
+                                 workers={m: arms[role] for m, arms in v2.workers().items()})
+            gate["evidence"]["inputs_sha256"]["samples.jsonl"] = digest(tag.encode())
+            runs[tag], receipts[tag] = gate, digest(encoded(gate))
+        with TemporaryDirectory() as tmp, patch.object(corpus, "load", return_value=(runs, receipts)):
+            root = Path(tmp)
+            folder = root / "extensions"
+            folder.mkdir()
+            for tag in v2.TAGS:
+                packed = fixture(tag, self.observer, self.ref)
+                (folder / (tag + ".json.gz")).write_bytes(gzip.compress(encoded(packed), mtime=0))
+            result = ext.report(root)
+        self.assertEqual(result["pending"], [])
+        self.assertEqual(result["issues"], {})
+        self.assertEqual(result["work_differences"], {})
+        campaigns = result["campaigns"]
+        self.assertEqual(sum(v["attempts"] for v in campaigns.values()), 850)
+        for mode in ("ids", "http"):
+            answer = campaigns[f"answers-crj6-crj9-{mode}"]
+            self.assertEqual(answer["arms"]["auto"]["hdt_matches"], 14)
+            self.assertEqual(answer["arms"]["auto"]["failures"]["c2rpqs/217"], {"memory_limit": 1})
+            self.assertNotIn("timing", answer)
+            timed = campaigns[f"timing-crj6-crj9-{mode}"]
+            self.assertEqual(timed["timing"]["excluded"], ["c2rpqs/143", "c2rpqs/217"])
+            filtered = campaigns[f"filtered-crj6-crj9-{mode}"]
+            self.assertNotIn("main", filtered["arms"])
+            support = filtered["pairs"]["support-scalar/support-bits"]["timing"]
+            self.assertEqual(set(support["common"]), set(ext.SUPPORT_KEYS))
+            self.assertEqual(support["arms"]["support-bits"]["paired_geometric_mean_by_block"], [2, 2])
+            closed = filtered["pairs"]["closed-domain/closed-components"]["timing"]
+            self.assertEqual(closed["common"], list(ext.CLOSED_KEYS))
+
+    def test_mismatch_cannot_hide_behind_agreeing_workers(self):
+        run = fixture(self.tag, self.observer, self.ref)
+        _, groups, _ = panel.validate(run, self.tag, self.observer)
+        for rows in groups.values():
+            next(r for r in rows if r["id"] == "c2rpqs/143")["typed"][1] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "independent typed"):
+            v2.validate_references(groups, self.ref["answers"])
+
+    def test_missing_telemetry_or_reference_is_rejected(self):
+        run = fixture(self.tag, self.observer, self.ref)
+        del run["files"]["closed-2.jsonl"]
+        with self.assertRaisesRegex(ValueError, "cohort identity"):
+            panel.validate(run, self.tag, self.observer)
+        run = fixture(self.tag, self.observer, self.ref)
+        run["transfer_sha256"]["checked-v2.json"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            panel.validate(run, self.tag, self.observer)
+        run = fixture(self.tag, self.observer, self.ref)
+        m = parse(run["files"]["manifest.json"])
+        m["query_sha256"]["c2rpqs/217"] = "0" * 64
+        run["files"]["manifest.json"] = encoded(m).decode()
+        with self.assertRaisesRegex(ValueError, "extended query hashes"):
+            panel.validate(run, self.tag, self.observer)
+
+    def test_private_telemetry_and_wrong_arm(self):
+        good = dict(v=1, width=64, seeds=10, edges=5, lists=12, probes=4, output=0, complete=True)
+        v2.stats("support", [good], v2.policy("integrated"))
+        for alteration in (dict(private="never public"), dict(complete=1), dict(width=1)):
+            with self.assertRaisesRegex(ValueError, "support counters"):
+                v2.stats("support", [good | alteration], v2.policy("integrated"))
+        fallback = dict(v=1, strategy="closed-domain", rows=0, elapsed_ns=1, links=2, prefixes=0, fallback=True)
+        v2.stats("closed", [fallback], v2.policy("closed-domain"))
+        with self.assertRaisesRegex(ValueError, "closed counters"):
+            v2.stats("closed", [fallback | {"fallback": False}], v2.policy("closed-domain"))
+        with self.assertRaisesRegex(ValueError, "closed counters"):
+            v2.stats("closed", [fallback], v2.policy("integrated"))
+
+    def test_normalization_keeps_counts_and_raw_receipt(self):
+        batch = dict(events=33, edges=17, scheduler_ns=18, probe_ns=21, peak_bytes=64)
+        original = dict(batches=[batch], support_stats=[], closed_stats=[dict(rows=5, elapsed_ns=7)])
+        self.assertEqual(ext.normalized(original), dict(batches=[dict(events=33, edges=17)], closed_stats=[dict(rows=5)]))
+        self.assertEqual(original["batches"][0]["scheduler_ns"], 18)
+
+
+if __name__ == "__main__":
+    unittest.main()

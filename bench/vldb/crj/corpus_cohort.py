@@ -60,10 +60,10 @@ def by_block(rows, mode, common):
     return {key: median(ns) for key, ns in values.items()}
 
 
-def timed(arms, mode, keys):
+def timed(arms, mode, keys, control="main"):
     common = [k for k in keys if all(r["status"] == "ok" for rows in arms.values() for r in rows if r["id"] == k)]
     medians = {a: by_block(rows, mode, common) for a, rows in arms.items()}
-    blocks = sorted({r["block"] for r in arms["main"]})
+    blocks = sorted({r["block"] for r in arms[control]})
     result = {}
     for a, rows in arms.items():
         samples = [r for r in rows if r["id"] in common and r["repeat"] >= 0]
@@ -71,11 +71,11 @@ def timed(arms, mode, keys):
         block_gm = []
         if common:
             for block in blocks:
-                ratios = [medians["main"][block, k] / medians[a][block, k] for k in common]
+                ratios = [medians[control][block, k] / medians[a][block, k] for k in common]
                 block_gm.append(round(geometric_mean(ratios), 8))
             for k in common:
                 ns = [medians[a][i, k] for i in blocks]
-                main = [medians["main"][i, k] for i in blocks]
+                main = [medians[control][i, k] for i in blocks]
                 paired[k] = dict(block_medians_ns=ns, delta_ns=median(ns) - median(main))
         elapsed = sum(r["wall_ns"] for r in samples)
         result[a] = dict(typed_clock=corpus.distribution(r[mode + "_ns"] for r in samples),
@@ -86,10 +86,10 @@ def timed(arms, mode, keys):
     return dict(common=common, excluded=[k for k in keys if k not in common], arms=result)
 
 
-def evaluate(run, observer, refs, oracle, issues, answers, sizes):
+def evaluate(run, observer, refs, oracle, issues, answers, sizes, validated=None):
     tag = run["tag"]
-    phase, mode = panel.TAGS[tag]
-    m, groups, segments = panel.validate(run, tag, observer)
+    phase, mode = (panel.v2.TAGS if tag in panel.v2.TAGS else panel.TAGS)[tag]
+    m, groups, segments = validated or panel.validate(run, tag, observer)
     out = {}
     for arm, rows in groups.items():
         label = f"{tag}/{arm}"
@@ -127,7 +127,7 @@ def evaluate(run, observer, refs, oracle, issues, answers, sizes):
     complete = sum(x["statuses"]["ok"] for x in out.values())
     summary = dict(arms=out, utc_seconds=run["utc_seconds"], attempts=attempts, elapsed_s=seconds,
                    submitted_per_s=round(attempts / seconds, 6), typed_per_s=round(complete / seconds, 6),
-                   source=panel.PRODUCT_SOURCE if phase == "answers" else corpus.SOURCES["crj1"])
+                   source=panel.SOURCES[tag.split("-")[2]])
     if m["diagnostics"]:
         # Hold the independently answered subset fixed across all policies.
         common = [k for k in m["query_sha256"] if k in refs and
