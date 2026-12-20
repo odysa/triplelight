@@ -10,6 +10,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 
+mod reader;
+
 const MAGIC_V2: &[u8; 8] = b"RDFIDX02";
 const MAGIC_V3: &[u8; 8] = b"RDFIDX03";
 /// `RDFIDX03` plus tag-rotated columns in blocks (`block_codec::ROTATED`, task #105). Still readable.
@@ -447,8 +449,6 @@ pub type MemoEntry<const N: usize> = Option<(u64, u64, u64, Arc<Vec<[TermId; N]>
 thread_local! {
     static BLOCK_MEMO: std::cell::RefCell<[MemoEntry<3>; MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; MEMO_SLOTS]) };
     static BLOCK_MEMO_QUAD: std::cell::RefCell<[MemoEntry<4>; MEMO_SLOTS]> = const { std::cell::RefCell::new([const { None }; MEMO_SLOTS]) };
-    /// Per-thread scratch buffer for raw on-disk block bytes, avoiding a heap allocation on every cache miss.
-    static READ_BUF: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
     /// Per-thread scratch buffers for decoded block rows used by `first_keys` and uncached `scan_range_into`.
     static BLOCK_SCRATCH: std::cell::RefCell<Vec<[TermId; 3]>> = const { std::cell::RefCell::new(Vec::new()) };
     static BLOCK_SCRATCH_QUAD: std::cell::RefCell<Vec<[TermId; 4]>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -889,77 +889,6 @@ where
         cache.clock.push_back(id);
         Ok(r)
     }
-    /// Reads, checksums, decodes and validates one block from the file (no caching).
-    fn read_block(&self, id: u64) -> io::Result<Vec<[TermId; N]>> {
-        let mut rows = Vec::new();
-        self.read_block_into(id, &mut rows)?;
-        Ok(rows)
-    }
-    /// Reads, checksums, decodes and validates one block directly into `out`, reusing its allocation (no caching).
-    fn read_block_into(&self, id: u64, out: &mut Vec<[TermId; N]>) -> io::Result<()> {
-        timed_read(READ_INDEX, || self.read_block_into_untimed(id, out))
-    }
-    fn read_block_into_untimed(&self, id: u64, out: &mut Vec<[TermId; N]>) -> io::Result<()> {
-        let start = id
-            .checked_mul(BLOCK_ROWS)
-            .ok_or_else(|| invalid("block overflow"))?;
-        if start >= self.rows {
-            out.clear();
-            return Err(invalid("block out of range"));
-        }
-        let n = (self.rows - start).min(BLOCK_ROWS) as usize;
-        let idx = id as usize;
-        let meta = self
-            .blocks
-            .get(idx)
-            .ok_or_else(|| {
-                out.clear();
-                invalid("missing block directory entry")
-            })?;
-        let res = READ_BUF.with(|buf| {
-            let mut buf = buf.borrow_mut();
-            let block_len = meta.length as usize;
-            if buf.len() < block_len {
-                buf.resize(block_len, 0);
-            }
-            let bytes = &mut buf[..block_len];
-            read_exact_at_traced(&self.file, bytes, meta.offset, self.trace_slot)?;
-            let checksum_ok = match &self.legacy_sha256 {
-                None => super::block_codec::crc32c(&*bytes) == meta.checksum,
-                Some(hashes) => Sha256::digest(&*bytes).as_slice() == hashes[idx],
-            };
-            if !checksum_ok {
-                return Err(invalid("index block checksum mismatch"));
-            }
-            if self.compressed {
-                super::block_codec::decode_into::<N>(bytes, n, self.rotated, out)
-            } else {
-                out.clear();
-                out.reserve(n);
-                out.extend(bytes.chunks_exact(row_bytes(N) as usize).map(decode_row::<N>));
-                Ok(())
-            }
-        });
-        if let Err(e) = res {
-            out.clear();
-            return Err(e);
-        }
-        if out.last() != Some(&self.last_keys[idx])
-            || (idx > 0 && out[0] <= self.last_keys[idx - 1])
-        {
-            out.clear();
-            return Err(invalid("invalid index block ordering"));
-        }
-        let mut prev: Option<[TermId; N]> = None;
-        for &row in out.iter() {
-            if row.iter().any(|id| id.0 == 0) || prev.is_some_and(|p| p >= row) {
-                out.clear();
-                return Err(invalid("invalid index block ordering"));
-            }
-            prev = Some(row);
-        }
-        Ok(())
-    }
     fn row(&self, i: u64) -> io::Result<[TermId; N]> {
         if i >= self.rows {
             return Err(io::Error::new(
@@ -1255,20 +1184,6 @@ where
     /// here: a Rayon worker may run another verification while the first is in flight.
     pub(super) fn try_pin_cache(&self) -> Option<MutexGuard<'_, ()>> {
         self.verification.try_lock().ok()
-    }
-    /// Re-read and validate a range of whole blocks without consulting or
-    /// populating the query cache, reusing the decoded block allocation.
-    pub(super) fn visit_uncached(
-        &self,
-        blocks: std::ops::Range<usize>,
-        mut visit: impl FnMut(&[[TermId; N]]) -> io::Result<()>,
-    ) -> io::Result<()> {
-        let mut rows = Vec::new();
-        for i in blocks {
-            self.read_block_into(i as u64, &mut rows)?;
-            visit(&rows)?;
-        }
-        Ok(())
     }
     /// Reread and verify every data block, including blocks cached by previous passes.
     pub fn validate(&self) -> io::Result<()> {
