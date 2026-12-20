@@ -261,3 +261,86 @@ fn invalid_input_does_not_publish_a_manifest() {
     assert!(!out.join("MANIFEST").exists());
     fs::remove_dir_all(parent).unwrap();
 }
+
+#[test]
+fn coded_import_matches_every_file_of_an_equivalent_ntriples_base() {
+    use super::base_format::{ALL_ORDERS, REQUIRED_ORDERS};
+    use triplelight_rdf::{BlankNode, Literal, NamedNode, Term};
+
+    let root = std::env::temp_dir().join(format!("rdf-codes-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let iri = |label: &str| Term::from(NamedNode::new(format!("urn:{label}")).unwrap());
+    let mut terms = vec![
+        iri("z"),
+        iri("p"),
+        Literal::new_language_tagged_literal("a\n\"β\"", "fr").unwrap().into(),
+        BlankNode::new("a").unwrap().into(),
+        iri("z"),
+    ];
+    #[cfg(feature = "rdf-12")]
+    {
+        terms.push(Literal::new_directional_language_tagged_literal(
+            "hello", "en", triplelight_rdf::BaseDirection::Ltr,
+        ).unwrap().into());
+        terms.push(triplelight_rdf::Triple::new(
+            NamedNode::new("urn:inner").unwrap(),
+            NamedNode::new("urn:p").unwrap(),
+            Literal::new_simple_literal("nested"),
+        ).into());
+    }
+    terms.extend((0..130).rev().map(|i| iri(&format!("item{i}"))));
+    let mut triples = vec![[3u32, 1, 2], [0, 1, 2], [4, 1, 2], [0, 1, 0], [3, 1, 0]];
+    triples.extend((5..terms.len() as u32).map(|i| [0, 1, i]));
+    let src = root.join("input.nt");
+    let mut nt = String::new();
+    for row in &triples {
+        let [s, p, o] = row.map(|i| &terms[i as usize]);
+        nt.push_str(&format!("{s} {p} {o} .\n"));
+    }
+    fs::write(&src, nt).unwrap();
+    for orders in [ALL_ORDERS, REQUIRED_ORDERS] {
+        keep_orders_on_this_thread(orders);
+        let reference = root.join(format!("nt-{orders}"));
+        let coded = root.join(format!("coded-{orders}"));
+        from_nt(&reference, Some(&src)).unwrap();
+        from_dictionary(&coded, terms.iter().cloned().map(Ok), triples.iter().copied().map(Ok), 2).unwrap();
+        DiskSnapshot::open(&coded).unwrap().verify().unwrap();
+        let files = |dir: &Path| {
+            fs::read_dir(dir).unwrap().map(|entry| {
+                let entry = entry.unwrap();
+                (entry.file_name(), fs::read(entry.path()).unwrap())
+            }).collect::<std::collections::BTreeMap<_, _>>()
+        };
+        assert_eq!(files(&reference), files(&coded));
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn coded_import_rejects_missing_codes_bad_positions_and_io_errors_before_publication() {
+    use triplelight_rdf::{Literal, NamedNode, Term};
+
+    let root = std::env::temp_dir().join(format!("rdf-code-errors-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let terms = || [Ok(Term::from(NamedNode::new("urn:a").unwrap())), Ok(Literal::new_simple_literal("b").into())];
+    for (name, row) in [
+        ("absent", Ok([0, 0, 2])),
+        ("unused", Ok([0, 0, 0])),
+        ("subject", Ok([1, 0, 0])),
+        ("predicate", Ok([0, 1, 0])),
+        ("read", Err(std::io::Error::other("short stream"))),
+    ] {
+        let dir = root.join(name);
+        assert!(from_dictionary(&dir, terms(), [row], 1).is_err());
+        assert!(!dir.join("MANIFEST").exists());
+    }
+    let dest = root.join("dictionary");
+    assert!(from_dictionary(&dest, [Err(std::io::Error::other("invalid term"))], [], 1).is_err());
+    assert!(!dest.join("MANIFEST").exists());
+    let empty = root.join("empty");
+    assert!(from_dictionary(&empty, [], [], 0).is_err());
+    from_dictionary(&empty, [], [], 1).unwrap();
+    assert!(from_dictionary(&empty, terms(), [Ok([0, 0, 1])], 1).is_err());
+    DiskSnapshot::open(&empty).unwrap().verify().unwrap();
+    fs::remove_dir_all(root).unwrap();
+}
