@@ -383,6 +383,7 @@ impl<'a> Entailed<'a> {
 
 impl Dictionary for Entailed<'_> {
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { self.base.lookup(term) }
+    fn iri_ids_in_text_order(&self) -> bool { self.base.iri_ids_in_text_order() }
     fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> { self.base.literal_text_bound(text, strict) }
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> { self.base.resolve(id) }
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { self.base.with_term(id, f) }

@@ -1,0 +1,384 @@
+{
+  "timestamp": "2026-12-20T01:35:29Z",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "platform": "linux",
+  "rayon_num_threads": "4",
+  "order": "ABBA",
+  "cache_mib": 6144,
+  "stats": false,
+  "runs": 10,
+  "cpu_scope": "server lifetime including startup and both warm-ups, divided by runs + 2",
+  "binary_sha256": {
+    "A": "6613dcb5cdf7cc045fe7387aa450ba6b93edaf3e7fed0ba2c9888db5f784246a",
+    "B": "b13b905395c9a7289da5740243bae5dd28b35c929954cbac04d337fabaf6155b"
+  },
+  "manifest_sha256": {
+    "lubm": "b9cba774ebd2ef8ab7105e8240bfa054b8b475ef8aa63b1dfec1c32979f68a88",
+    "watdiv": "68fb309fa99214f90d606fb14bb443c427568250bda8d60d44bcbb36755bc675"
+  },
+  "query_sha256": {
+    "lubm_q9_triangle_wcoj": "cec4f3594d8317c50fa8bfdcff512ac9dd95bdaad1858f3f3e77856d6534b4eb",
+    "lubm_q14_large_scan": "5da5c74ea0a1881f9c13018e6e4ab5ca4af9835fb7cd5acaccb731df3d52138e",
+    "watdiv_c3_star_center": "1032294d15128aef54f9267ac1cb96037dc2af57dd4f3f54c640ddaeaaf730d3"
+  },
+  "queries": {
+    "lubm_q9_triangle_wcoj": {
+      "answer": [
+        1200000,
+        "8c2ef74526240c57795e3c25ccda76079f9f7a189f13464360b2bda1508f488e"
+      ],
+      "wire_sha256": "767fababebb903b87ba6cedd1f21c875c6ffccbccf3b50a3401de325ca520e30",
+      "A": [
+        {
+          "server_user_ms": 6777.299,
+          "server_system_ms": 1527.7069999999999,
+          "server_cpu_ms_per_request": 692.0838333333332,
+          "wait4_peak_kib": 458040,
+          "server_peak_kib": 458040,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            700.124014,
+            528.902791
+          ],
+          "timed_ms": [
+            545.237957,
+            543.529827,
+            509.1429,
+            509.811997,
+            543.502761,
+            524.106794,
+            530.99074,
+            508.566246,
+            514.033863,
+            525.191019
+          ],
+          "median_ms": 524.6489065000001,
+          "bytes": 298295696,
+          "responses_checked": 12
+        },
+        {
+          "server_user_ms": 6840.358,
+          "server_system_ms": 1529.332,
+          "server_cpu_ms_per_request": 697.4741666666667,
+          "wait4_peak_kib": 605648,
+          "server_peak_kib": 466160,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            694.331939,
+            568.290607
+          ],
+          "timed_ms": [
+            555.019337,
+            537.046299,
+            539.660602,
+            529.12904,
+            556.154071,
+            516.544436,
+            537.560293,
+            534.6772,
+            541.874215,
+            514.500317
+          ],
+          "median_ms": 537.303296,
+          "bytes": 298295696,
+          "responses_checked": 12
+        }
+      ],
+      "B": [
+        {
+          "server_user_ms": 5140.036,
+          "server_system_ms": 1511.418,
+          "server_cpu_ms_per_request": 554.2878333333333,
+          "wait4_peak_kib": 605572,
+          "server_peak_kib": 440176,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            622.44854,
+            524.070262
+          ],
+          "timed_ms": [
+            506.518735,
+            517.640822,
+            508.241868,
+            539.237427,
+            518.319055,
+            520.263452,
+            560.841174,
+            518.883833,
+            530.535102,
+            528.929484
+          ],
+          "median_ms": 519.5736425,
+          "bytes": 298295696,
+          "responses_checked": 12
+        },
+        {
+          "server_user_ms": 5143.522,
+          "server_system_ms": 1535.455,
+          "server_cpu_ms_per_request": 556.5814166666667,
+          "wait4_peak_kib": 605648,
+          "server_peak_kib": 439656,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            657.060468,
+            520.393679
+          ],
+          "timed_ms": [
+            508.446655,
+            569.380583,
+            513.221052,
+            522.891744,
+            525.03198,
+            502.909166,
+            542.257258,
+            524.191579,
+            508.209762,
+            515.305266
+          ],
+          "median_ms": 519.0985049999999,
+          "bytes": 298295696,
+          "responses_checked": 12
+        }
+      ]
+    },
+    "lubm_q14_large_scan": {
+      "answer": [
+        1200000,
+        "08d2d84986f4d434984d8e21f066ab266b95b24b833d93deefbcdefbddfc5941"
+      ],
+      "wire_sha256": "e1668734f758d9db7c988483c84bc91c39f3600954e07c1e6944660ed414672c",
+      "A": [
+        {
+          "server_user_ms": 1662.659,
+          "server_system_ms": 564.0619999999999,
+          "server_cpu_ms_per_request": 185.56008333333332,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 285344,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            298.507095,
+            169.779789
+          ],
+          "timed_ms": [
+            169.407338,
+            161.546217,
+            160.932892,
+            166.94905,
+            170.538623,
+            182.416953,
+            162.560407,
+            180.135007,
+            170.037436,
+            164.611299
+          ],
+          "median_ms": 168.17819400000002,
+          "bytes": 102568938,
+          "responses_checked": 12
+        },
+        {
+          "server_user_ms": 1663.331,
+          "server_system_ms": 586.398,
+          "server_cpu_ms_per_request": 187.47741666666664,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 285408,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            291.894355,
+            177.914648
+          ],
+          "timed_ms": [
+            176.415819,
+            172.322508,
+            165.806025,
+            177.255641,
+            187.068223,
+            159.606003,
+            168.007024,
+            161.932541,
+            174.575894,
+            174.651773
+          ],
+          "median_ms": 173.44920100000002,
+          "bytes": 102568938,
+          "responses_checked": 12
+        }
+      ],
+      "B": [
+        {
+          "server_user_ms": 1510.0639999999999,
+          "server_system_ms": 616.395,
+          "server_cpu_ms_per_request": 177.20491666666666,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 288904,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            266.1163,
+            182.554266
+          ],
+          "timed_ms": [
+            163.13272,
+            165.39276,
+            173.305969,
+            178.014348,
+            170.912996,
+            179.104007,
+            186.576446,
+            158.616881,
+            175.280512,
+            175.880407
+          ],
+          "median_ms": 174.2932405,
+          "bytes": 102568938,
+          "responses_checked": 12
+        },
+        {
+          "server_user_ms": 1535.6640000000002,
+          "server_system_ms": 572.31,
+          "server_cpu_ms_per_request": 175.6645,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 290976,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            263.877349,
+            185.133833
+          ],
+          "timed_ms": [
+            178.000998,
+            171.143448,
+            184.330658,
+            184.228677,
+            171.026123,
+            169.752206,
+            176.44355,
+            176.19092,
+            178.181607,
+            162.401995
+          ],
+          "median_ms": 176.31723499999998,
+          "bytes": 102568938,
+          "responses_checked": 12
+        }
+      ]
+    },
+    "watdiv_c3_star_center": {
+      "answer": [
+        833334,
+        "1f71e4305eacc59ab29fd75fe104a422f847d993a77d050612dff447d8bf8a01"
+      ],
+      "wire_sha256": "049a07d67fdeb94e9bd70c3825eff898ac11a0beb47d9a3d9076daf0ca0492f8",
+      "A": [
+        {
+          "server_user_ms": 3113.899,
+          "server_system_ms": 444.40599999999995,
+          "server_cpu_ms_per_request": 296.5254166666667,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 271092,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            226.733477,
+            154.976898
+          ],
+          "timed_ms": [
+            156.092797,
+            153.110437,
+            160.981483,
+            149.965414,
+            145.466979,
+            158.415312,
+            160.686175,
+            151.149394,
+            147.992964,
+            148.024106
+          ],
+          "median_ms": 152.12991549999998,
+          "bytes": 65648245,
+          "responses_checked": 12
+        },
+        {
+          "server_user_ms": 3132.958,
+          "server_system_ms": 455.19,
+          "server_cpu_ms_per_request": 299.01233333333334,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 283376,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            224.657287,
+            155.829932
+          ],
+          "timed_ms": [
+            155.429268,
+            165.095872,
+            155.012977,
+            153.160787,
+            144.96918,
+            163.784242,
+            145.447257,
+            150.114701,
+            153.416294,
+            158.712565
+          ],
+          "median_ms": 154.21463549999999,
+          "bytes": 65648245,
+          "responses_checked": 12
+        }
+      ],
+      "B": [
+        {
+          "server_user_ms": 3275.038,
+          "server_system_ms": 456.77099999999996,
+          "server_cpu_ms_per_request": 310.98408333333333,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 286124,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            219.929494,
+            155.86606
+          ],
+          "timed_ms": [
+            152.369744,
+            157.60329,
+            154.556871,
+            153.949592,
+            158.49696,
+            162.23765,
+            165.267405,
+            157.890139,
+            159.17253,
+            155.807118
+          ],
+          "median_ms": 157.7467145,
+          "bytes": 65648245,
+          "responses_checked": 12
+        },
+        {
+          "server_user_ms": 3312.283,
+          "server_system_ms": 455.89199999999994,
+          "server_cpu_ms_per_request": 314.0145833333333,
+          "wait4_peak_kib": 2073804,
+          "server_peak_kib": 288736,
+          "peak_source": "VmHWM",
+          "warmup_ms": [
+            219.389947,
+            167.105597
+          ],
+          "timed_ms": [
+            152.649492,
+            162.545928,
+            157.779763,
+            159.30689,
+            170.1959,
+            163.748439,
+            150.682901,
+            156.017843,
+            156.191341,
+            158.188932
+          ],
+          "median_ms": 157.9843475,
+          "bytes": 65648245,
+          "responses_checked": 12
+        }
+      ]
+    }
+  }
+}

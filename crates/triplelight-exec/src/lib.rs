@@ -947,6 +947,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
         let limit = self.order_limit.take();
         let alias = self.order_alias(inner, expression, &input);
+        if let (Some(top), Some(bound)) = (limit, alias)
+            && self.budget.is_none()
+            && let Some(result) = self.try_ranked_groups(inner, expression, bound, top, &input)
+        {
+            return result;
+        }
         let rows = self.eval(inner, input);
         phase::sort(|| self.sort_rows(expression, limit, rows, alias))
     }

@@ -46,6 +46,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if limit.is_none() && rows.len() > 1 && self.budget.is_some_and(|b| b.spill_dir_for(rows.len(), keys.saturating_mul(2)).is_some()) {
             return self.sort_spilled(&keys_by_column, &desc, rows);
         }
+        // Rank the primary dictionary only for pure column reads, including
+        // aliases already computed by Extend. Arbitrary expressions keep their
+        // evaluation order and the budgeted path keeps its existing charging.
+        if self.budget.is_none()
+            && let Some(top) = limit
+            && keys_by_column.iter().all(|(_, col)| col.is_some())
+            && let Some(idx) = super::order::ranked_top(
+                rows.len(), &desc, top, self.snap, |i, k| rows[i][keys_by_column[k].1.unwrap()],
+                |id| (id != UNBOUND).then(|| self.resolve(id)),
+                || self.check(),
+            )
+        {
+            let mut rows = rows;
+            return idx.into_iter().map(|i| std::mem::take(&mut rows[i])).collect();
+        }
         // Column keys decode once per distinct ID. Other expressions are evaluated per row.
         let mut memo: FastMap<TermId, Option<Term>> = FastMap::default();
         let mut computed = 0usize;

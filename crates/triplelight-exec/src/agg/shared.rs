@@ -12,7 +12,9 @@
 use crate::id_hash::IdMap;
 use crate::model::{id_tag, Perm, TermId};
 use crate::pattern::{self, Slot};
-use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, TriplePattern};
+use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, OrderExpression, TriplePattern};
+mod ranked;
+use ranked::Ranking;
 use crate::storage::{Probe, Snapshot};
 use crate::{conjuncts, impure, phase, plan_trace, storage_failure, triple_term_free, Ctx, Row, UNBOUND};
 use rayon::prelude::*;
@@ -153,6 +155,32 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         right: &GraphPattern,
         input: &[Row],
     ) -> Option<Vec<Row>> {
+        self.shared_groups(left, right, input, None)
+    }
+
+    /// Fuse only a fresh numeric alias used as the first key. Later keys
+    /// and HAVING must also be decidable on the compact group state.
+    pub(crate) fn try_ranked_groups(
+        &self,
+        inner: &GraphPattern,
+        order: &[OrderExpression],
+        bound: (&Expression, usize),
+        top: usize,
+        input: &[Row],
+    ) -> Option<Vec<Row>> {
+        let GraphPattern::Extend { inner, .. } = inner else { return None };
+        let GraphPattern::Join { left, right } = inner.as_ref() else { return None };
+        let rank = Ranking::new(&self.vars, order, bound, top)?;
+        self.shared_groups(left, right, input, Some(&rank))
+    }
+
+    fn shared_groups(
+        &self,
+        left: &GraphPattern,
+        right: &GraphPattern,
+        input: &[Row],
+        rank: Option<&Ranking<'_>>,
+    ) -> Option<Vec<Row>> {
     if input.len() != 1
         || input[0].iter().any(|&id| id != UNBOUND)
         || self.data.get().is_some()
@@ -177,6 +205,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     if left_spec.p_key != right_spec.p_key
         || left_spec.key_is_object != right_spec.key_is_object
         || left_spec.p_val != right_spec.p_val
+    {
+        return None;
+    }
+
+    if let Some(rank) = rank
+        && (!rank.accepts(left_spec.key_col, &left_spec.out_cols, &right_spec.out_cols)
+            || [&left_spec, &right_spec].iter().any(|side| {
+                side.having.is_some_and(|e| !self.is_positive_count_check(e, &side.agg_cols))
+            }))
     {
         return None;
     }
@@ -226,18 +263,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 keys.groups(counts)
                     .filter(|(_, [l, r])| *l != 0 && *r != 0)
                     .map(|(key, [l, r])| (key, l, r)),
-                &left_spec, &right_spec,
+                &left_spec, &right_spec, rank,
             )
         });
-        if let Some(tr) = tr { tr.finish("shared-count-join-columns", out.len()); }
+        if let Some(tr) = tr {
+            tr.finish(if rank.is_some() { "shared-count-join-columns-ranked" } else { "shared-count-join-columns" }, out.len());
+        }
         return Some(out);
     }
 
     let tile = self.detect_dense_tile(p_key, key_is_object, total_rows, max_side_rows, work.len(), parallel);
-    let strategy = if tile.is_some() {
-        "shared-count-join-dense"
-    } else {
-        "shared-count-join-sparse"
+    let strategy = match (tile.is_some(), rank.is_some()) {
+        (true, false) => "shared-count-join-dense",
+        (true, true) => "shared-count-join-dense-ranked",
+        (false, false) => "shared-count-join-sparse",
+        (false, true) => "shared-count-join-sparse-ranked",
     };
 
     let out = phase::group(|| {
@@ -245,11 +285,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         match tile {
             Some(tile) => {
                 let counts = Self::execute_dense(self.snap, self.interrupt, p_val, p_key, key_perm, &work, tile, parallel);
-                self.finalize_dense(tile.min_key, &counts, &left_spec, &right_spec)
+                self.finalize_pairs(
+                    counts.iter().enumerate().filter_map(|(i, &[l,r])| (l > 0 && r > 0).then_some(
+                        (TermId(tile.min_key.0 + i as u64), u64::from(l), u64::from(r))
+                    )), &left_spec, &right_spec, rank,
+                )
             }
             None => {
                 let counts = Self::execute_sparse(self.snap, self.interrupt, p_val, p_key, key_perm, &work, parallel);
-                self.finalize_sparse(&counts, &left_spec, &right_spec)
+                self.finalize_pairs(
+                    counts.into_iter().filter_map(|(k, [l,r])| (l > 0 && r > 0).then_some((k,l,r))),
+                    &left_spec, &right_spec, rank,
+                )
             }
         }
     });
@@ -955,44 +1002,12 @@ fn detect_dense_tile(
     Some(TileSpec { min_key, len })
 }
 
-fn finalize_dense(
-    &self,
-    min_key: TermId,
-    counts: &[[u32; 2]],
-    left: &SideSpec<'_>,
-    right: &SideSpec<'_>,
-) -> Vec<Row> {
-    let base = min_key.0;
-    self.finalize_pairs(
-        counts
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &[cl, cr])| (cl > 0 && cr > 0).then_some((TermId(base + i as u64), u64::from(cl), u64::from(cr)))),
-        left,
-        right,
-    )
-}
-
-fn finalize_sparse(
-    &self,
-    counts: &IdMap<[u64; 2]>,
-    left: &SideSpec<'_>,
-    right: &SideSpec<'_>,
-) -> Vec<Row> {
-    self.finalize_pairs(
-        counts
-            .iter()
-            .filter_map(|(&k, &[cl, cr])| (cl > 0 && cr > 0).then_some((k, cl, cr))),
-        left,
-        right,
-    )
-}
-
 fn finalize_pairs(
     &self,
     pairs: impl Iterator<Item = (TermId, u64, u64)>,
     left: &SideSpec<'_>,
     right: &SideSpec<'_>,
+    rank: Option<&Ranking<'_>>,
 ) -> Vec<Row> {
     let left_having = left.having.filter(|e| !self.is_positive_count_check(e, &left.agg_cols));
     let right_having = right.having.filter(|e| !self.is_positive_count_check(e, &right.agg_cols));
@@ -1003,6 +1018,30 @@ fn finalize_pairs(
         })
     };
 
+    if let Some(rank) = rank {
+        let mut row = self.empty_row();
+        let mut winners = Vec::new();
+        phase::sort(|| rank.select(
+            self.snap, pairs,
+            |expr, l, r| {
+                let (l, r) = (intern_count(l), intern_count(r));
+                for &i in &left.out_cols { row[i] = l; }
+                for &i in &right.out_cols { row[i] = r; }
+                self.value(expr, &row).map_or(UNBOUND, |v| self.intern(&v))
+            },
+            |id| self.resolve(id),
+            || self.check(),
+            |key, l, r, col, value| winners.push((key, l, r, col, value)),
+        ));
+        return winners.into_iter().map(|(key, l, r, col, value)| {
+            let mut out = self.empty_row();
+            out[left.key_col] = key;
+            out[col] = value;
+            for &i in &left.out_cols { out[i] = intern_count(l); }
+            for &i in &right.out_cols { out[i] = intern_count(r); }
+            out
+        }).collect();
+    }
     let mut eval_row = (left_having.is_some() || right_having.is_some()).then(|| self.empty_row());
     let mut out = Vec::new();
     let key_col = left.key_col;
@@ -1476,6 +1515,30 @@ mod tests {
 
         let general = Options { general_group: true, ..Options::default() };
         let fast = Options::default();
+
+        let ordered = |out| match out {
+            QueryResult::Solutions { vars, rows } => (vars, rows),
+            _ => panic!("expected solutions"),
+        };
+        let ratio = "xsd:float(?monthCount)/?monthBeforeCount";
+        for (q, ranked) in [
+            (query.to_owned(), true),
+            (query.replace("DESC(", "ASC(").replace("LIMIT 10", "OFFSET 3 LIMIT 7"), true),
+            (query.replace(ratio, "(?monthCount * ?monthBeforeCount)"), true),
+            (query.replace(ratio, "(?monthCount / (?monthCount - ?monthCount))"), true),
+            (query.replace(ratio, "(1.75 - ?monthBeforeCount)"), true),
+            (query.replace(" ?product LIMIT 10", " DESC(?product) LIMIT 10"), true),
+            (query.replace(" > 0)", " > 2)"), false),
+            (query.replace(" ?product LIMIT 10", " ?monthBeforeCount ?product LIMIT 10"), false),
+            (query.replace("LIMIT 10", "LIMIT 513"), false),
+        ] {
+            for snap in [&snap_sparse, &snap_dense] {
+                let expected = ordered(query_with(snap, &q, &general).unwrap());
+                let (result, trace) = plan_trace::capture(|| query_with(snap, &q, &fast).unwrap());
+                assert_eq!(trace.iter().any(|l| l.contains("-ranked ")), ranked, "{trace:?} for {q}");
+                assert_eq!(ordered(result), expected, "ORDER BY mismatch for {q}");
+            }
+        }
 
         let expected = sorted_solutions(query_with(&snap_dense, query, &general).unwrap());
         assert_eq!(expected.len(), 10, "expected LIMIT 10 results");
