@@ -310,7 +310,9 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                     }
                     current[order[2]] = UNBOUND;
                     if row.is_some() {
-                        self.lf_depth(plans, counts, order, 2, &mut current, &mut probes, &mut out);
+                        self.lf_depth(plans, counts, order, 2, &mut current, &mut probes, &mut |r| {
+                            out.extend_from_slice(r);
+                        });
                     } else {
                         count = checked_count(
                             count,
