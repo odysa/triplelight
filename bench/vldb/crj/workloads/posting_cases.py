@@ -38,3 +38,21 @@ def posting_cases(graph, n, *, tails=False):
     short = graph.fresh(n-1)
     graph.edges.update(zip(graph.fresh(n-1), short))
     yield Batch("cheap-misses", n, list(zip(starts, targets[:1] + short)))
+
+
+def tradeoff(graph, n):
+    """Many interchangeable forward lists, shorter private reverse lists."""
+    from math import isqrt
+
+    k = isqrt(n)
+    if k * k != n:
+        raise ValueError("tradeoff sizes must be squares")
+    starts, targets = graph.fresh(n), graph.fresh(n)
+    hub, = graph.fresh(1)
+    leaves = graph.fresh(n)
+    incoming = graph.fresh(k)
+    graph.edges.update((s, hub) for s in starts)
+    graph.edges.update((hub, v) for v in leaves)
+    graph.edges.update((v, t) for v in incoming for t in targets)
+    yield Batch("tradeoff-forward", n, list(zip(starts, targets)))
+    yield Batch("tradeoff-reverse", n, list(zip(targets, starts)), inverse=True)
