@@ -1,0 +1,134 @@
+//! Rank grouped count pairs before allocating full-width solution rows.
+//! Only pure numeric projections are eligible. A repeated pair of counts
+//! always produces the same projected value, including expression errors.
+use super::{Expression, OrderExpression, TermId, UNBOUND};
+use crate::expr::{
+    NumExpr,
+    order::{order, ranked_top},
+};
+use crate::id_hash::FastMap;
+use std::collections::HashMap;
+use triplelight_rdf::Term;
+
+pub(super) struct Ranking<'a> {
+    expression: &'a Expression,
+    output: usize,
+    inputs: Vec<usize>,
+    secondary: Option<usize>,
+    desc: Vec<bool>,
+    top: usize,
+}
+
+impl<'a> Ranking<'a> {
+    pub(super) fn new(
+        vars: &HashMap<String, usize>,
+        keys: &[OrderExpression],
+        (expression, output): (&'a Expression, usize),
+        top: usize,
+    ) -> Option<Self> {
+        if !(1..=512).contains(&top) || !(1..=2).contains(&keys.len()) {
+            return None;
+        }
+        fn expr(key: &OrderExpression) -> &Expression {
+            match key {
+                OrderExpression::Asc(e) | OrderExpression::Desc(e) => e,
+            }
+        }
+        if expr(&keys[0]) != expression {
+            return None;
+        }
+        // This whitelist excludes EXISTS, nondeterminism and extensions.
+        NumExpr::compile_value(expression, vars)?;
+        let inputs = crate::expr_vars(expression)
+            .iter()
+            .map(|v| vars.get(v).copied())
+            .collect::<Option<Vec<_>>>()?;
+        let secondary = match keys.get(1).map(expr) {
+            Some(Expression::Variable(v)) => Some(*vars.get(v.as_str())?),
+            Some(_) => return None,
+            None => None,
+        };
+        let desc = keys
+            .iter()
+            .map(|k| matches!(k, OrderExpression::Desc(_)))
+            .collect();
+        Some(Self {
+            expression,
+            output,
+            inputs,
+            secondary,
+            desc,
+            top,
+        })
+    }
+
+    pub(super) fn accepts(&self, key: usize, left: &[usize], right: &[usize]) -> bool {
+        !self.inputs.is_empty()
+            && self
+                .inputs
+                .iter()
+                .all(|i| left.contains(i) || right.contains(i))
+            && self.secondary.is_none_or(|s| s == key)
+    }
+
+    /// Common pairs share one evaluation and one copy of both counts.
+    /// Past the memo limit we still keep a separate tuple for each miss.
+    /// Key IDs need no decoding at all unless the comparator asks for them.
+    pub(super) fn select(
+        &self,
+        pairs: impl Iterator<Item = (TermId, u64, u64)>,
+        mut score: impl FnMut(&Expression, u64, u64) -> TermId,
+        resolve: impl Fn(TermId) -> Term,
+        mut check: impl FnMut(),
+        mut emit: impl FnMut(TermId, u64, u64, usize, TermId),
+    ) {
+        let mut memo: FastMap<(u64, u64), usize> = FastMap::default();
+        let mut scores = Vec::new();
+        // Dense groups have a tight upper bound. Limit speculative space
+        // for sparse or almost-disjoint inputs to two MiB on 64-bit hosts.
+        let mut groups = Vec::with_capacity(pairs.size_hint().1.unwrap_or(0).min(1 << 17));
+        for (i, (key, l, r)) in pairs.enumerate() {
+            if i.is_multiple_of(4096) {
+                check();
+            }
+            let code = if let Some(&slot) = memo.get(&(l, r)) {
+                slot
+            } else {
+                let slot = scores.len();
+                scores.push((l, r, score(self.expression, l, r)));
+                if memo.len() < 4096 {
+                    memo.insert((l, r), slot);
+                }
+                slot
+            };
+            groups.push((key, code));
+        }
+        let decode = |id| (id != UNBOUND).then(|| resolve(id));
+        let prefix = ranked_top(
+            groups.len(),
+            &self.desc,
+            self.top,
+            |i| scores[groups[i].1].2,
+            decode,
+            |i| decode(groups[i].0),
+            &mut check,
+        )
+        .unwrap_or_else(|| {
+            order(groups.len(), &self.desc, Some(self.top), |i, k| {
+                if i.is_multiple_of(4096) {
+                    check();
+                }
+                decode(if k == 0 {
+                    scores[groups[i].1].2
+                } else {
+                    groups[i].0
+                })
+            })
+        });
+        for i in prefix {
+            let (key, slot) = groups[i];
+            let (l, r, value) = scores[slot];
+            emit(key, l, r, self.output, value);
+        }
+    }
+}

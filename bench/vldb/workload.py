@@ -269,6 +269,21 @@ def rankings():
     ]
 
 
+def grouped_order():
+    """Deterministic ordering over arithmetic, ties, expression errors and HAVING."""
+    cases = rankings()
+    q = cases[0][1]
+    ratio = "xsd:float(?monthCount)/?monthBeforeCount"
+    return cases + [
+        ("sum", q.replace(ratio, "(?monthCount + ?monthBeforeCount)")),
+        ("decimal", q.replace(ratio, "(?monthCount / ?monthBeforeCount)")),
+        ("error", q.replace(ratio, "(?monthCount / (?monthCount - ?monthCount))")),
+        ("product", q.replace(ratio, "(?monthBeforeCount * ?monthCount)")),
+        ("decimal_offset", q.replace(ratio, "(12.8 - ?monthCount)")),
+        ("having", q.replace(" > 0)", " > 2)")),
+    ]
+
+
 if __name__ == "__main__":
     import sys
 
