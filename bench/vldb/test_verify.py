@@ -1,4 +1,4 @@
-"""Isolated checks for the same-binary verification benchmark."""
+"""Isolated checks for the verification benchmarks."""
 import contextlib
 import io
 import json
@@ -33,7 +33,11 @@ from pathlib import Path
 cmd, base, cache, *options = sys.argv[1:]
 assert cmd == "verify" and cache == "--cache-mb=128"
 mode = os.environ["TEST_VERIFY_FAULT"]
-if mode == "signal":
+exe = Path(sys.argv[0])
+if mode == "trace":
+    with (exe.parent / "calls").open("a") as calls:
+        print(exe.name, "scratch" if options else "ordinary", file=calls)
+if mode == "signal" or (mode == "candidate_signal" and exe.name == "candidate"):
     os.kill(os.getpid(), signal.SIGTERM)
 if options:
     assert len(options) == 1 and options[0].startswith("--scratch=")
@@ -47,10 +51,13 @@ print("snapshot verified")
 print("MANIFEST", 6 if mode == "wrong" else 4, "bytes")
 """)
         self.binary.chmod(0o700)
+        self.candidate = self.top / "candidate"
+        self.candidate.write_text(self.binary.read_text() + "# second binary\n")
+        self.candidate.chmod(0o700)
 
-    def compare(self, output, mode=""):
+    def compare(self, output, mode="", *extra):
         args = ["verify.py", str(self.binary), str(output), "--scratch", str(self.work),
-                "--input", str(self.base), "--input", str(self.base)]
+                "--input", str(self.base), "--input", str(self.base), *extra]
         with (patch.object(sys, "argv", args), patch.dict(os.environ, TEST_VERIFY_FAULT=mode),
               patch.object(verify, "boot_id", return_value="boot"), contextlib.redirect_stdout(io.StringIO())):
             verify.main()
@@ -71,6 +78,33 @@ print("MANIFEST", 6 if mode == "wrong" else 4, "bytes")
         with self.assertRaises(FileExistsError):
             self.compare(out)
         self.assertEqual(out.read_text(), text)
+
+    def test_two_builds_run_abba_in_each_mode_on_the_same_files(self):
+        out = self.top / "two.json"
+        self.compare(out, "trace", "--candidate", str(self.candidate))
+        report = json.loads(out.read_text())
+        self.assertTrue(report["complete"] and report["same_candidate"] and report["same_binary"])
+        self.assertNotEqual(report["binary_sha256"], report["candidate_sha256"])
+        self.assertNotIn(str(self.top), out.read_text())
+        half = ["triplelight ordinary", "candidate ordinary", "triplelight scratch", "candidate scratch"]
+        self.assertEqual((self.top / "calls").read_text().splitlines(), (half + half[::-1]) * 2)
+        for case in report["inputs"]:
+            self.assertTrue(case["input_unchanged"])
+            for mode in ("ordinary", "scratch"):
+                rows = [r for r in case["samples"] if r["mode"] == mode]
+                self.assertEqual([r["label"] for r in rows], list("ABBA"))
+                self.assertGreater(case["comparisons"][mode]["speedup"], 0)
+        self.assertFalse(any(self.work.iterdir()))
+
+    def test_scratch_only_records_candidate_failure(self):
+        out = self.top / "failure.json"
+        with self.assertRaises(RuntimeError):
+            self.compare(out, "candidate_signal", "--candidate", str(self.candidate), "--mode", "scratch")
+        report = json.loads(out.read_text())
+        self.assertFalse(report["complete"])
+        rows = report["inputs"][0]["samples"]
+        self.assertEqual([(r["label"], r["mode"]) for r in rows], [("A", "scratch"), ("B", "scratch")])
+        self.assertEqual(rows[-1]["signal"], signal.SIGTERM)
 
     def test_invalid_receipts_mutation_signal_and_leaks_stop_comparison(self):
         for mode in ("wrong", "signal", "leak", "mutation"):

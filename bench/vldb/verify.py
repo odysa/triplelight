@@ -1,11 +1,21 @@
 #!/usr/bin/env python3
-r"""Run same-boot ABBA verification on immutable snapshots with one binary.
+r"""Run same-boot ABBA verification on immutable snapshots.
 
     python3 bench/vldb/verify.py ./target/release/triplelight report.json \
         --input /data/bsbm --input /data/lubm --scratch /disk/work
 
-A uses ordinary verification, B uses --scratch. Both use --cache-mb=128 by
-default. Each input is hashed before and after its ABBA runs, warming the OS
+With one binary A uses ordinary verification and B uses --scratch.
+To compare two builds on the same files, add --candidate.
+
+    python3 bench/vldb/verify.py "$BASE" report.json --candidate "$NEW" \
+        --input /data/runs --input /data/spill --scratch /disk/work
+
+With two binaries A is the baseline and B is the candidate. Each mode runs
+ABBA. The first half runs ordinary A B and scratch A B, then reverses the
+whole sequence. Use --mode scratch or --mode ordinary to time only one mode.
+Every process uses --cache-mb=128 by default.
+
+Each input is hashed before and after its runs, warming the OS
 cache outside timing. Choose an existing scratch parent outside all inputs
 with space for 12 bytes per triple (24 for wide IDs) and a new report path.
 
@@ -100,10 +110,19 @@ def sample_space(pid, work, done, interval_ms):
                 peak_sampled_logical_bytes=logical if observed else None)
 
 
-def measure(args, directory, expected, label):
+def schedule(args):
+    if not args.candidate:
+        return [(label, args.binary, "ordinary" if label == "A" else "scratch") for label in "ABBA"]
+    modes = ("ordinary", "scratch") if args.mode == "both" else (args.mode,)
+    builds = (("A", args.binary), ("B", args.candidate))
+    forward = [(label, binary, mode) for mode in modes for label, binary in builds]
+    return forward + forward[::-1]
+
+
+def measure(args, directory, expected, label, binary, mode):
     work = Path(tempfile.mkdtemp(dir=args.scratch, prefix="verify-"))
-    command = [args.binary, "verify", directory, f"--cache-mb={args.cache_mb}"]
-    if label == "B":
+    command = [binary, "verify", directory, f"--cache-mb={args.cache_mb}"]
+    if mode == "scratch":
         command.append(f"--scratch={work}")
     done = threading.Event()
     try:
@@ -133,10 +152,19 @@ def measure(args, directory, expected, label):
     code = child.returncode
     rss = usage.ru_maxrss * (1 if platform.system() == "Darwin" else 1024)
     verified = code == 0 and output == expected
-    return dict(label=label, exit_code=code, signal=-code if code < 0 else None,
+    return dict(label=label, mode=mode, exit_code=code, signal=-code if code < 0 else None,
                 verified=verified, output_sha256=hashlib.sha256(output).hexdigest(), stderr_sha256=error_hash,
                 scratch_empty=empty, wall_s=wall, user_s=usage.ru_utime, sys_s=usage.ru_stime,
                 cpu_s=usage.ru_utime + usage.ru_stime, peak_rss_bytes=rss, **space)
+
+
+def summarize(samples):
+    medians = {
+        label: {key: statistics.median(row[key] for row in samples if row["label"] == label)
+                for key in ("wall_s", "cpu_s", "peak_rss_bytes")}
+        for label in "AB"
+    }
+    return dict(medians=medians, speedup=medians["A"]["wall_s"] / medians["B"]["wall_s"])
 
 
 def compare(args, directory, case, save):
@@ -144,34 +172,42 @@ def compare(args, directory, case, save):
     expected = ("snapshot verified\n" + "".join(
         f"{name} {info['bytes']} bytes\n" for name, info in files.items())).encode()
     samples = case["samples"] = []
-    for label in "ABBA":
-        row = measure(args, directory, expected, label)
+    for label, binary, mode in schedule(args):
+        row = measure(args, directory, expected, label, binary, mode)
         samples.append(row)
         save()
-        if not row["verified"] or not row["scratch_empty"] or (label == "A" and row["scratch_samples"]):
-            raise RuntimeError(f"{label} verification or scratch check failed, exit {row['exit_code']}")
-        print(f"{case['name']} {label} {row['wall_s']:.3f} s", flush=True)
+        if not row["verified"] or not row["scratch_empty"] or (mode == "ordinary" and row["scratch_samples"]):
+            raise RuntimeError(f"{label} {mode} verification or scratch check failed, exit {row['exit_code']}")
+        print(f"{case['name']} {label} {mode} {row['wall_s']:.3f} s", flush=True)
     case["input_unchanged"] = snapshot(directory) == files
     if not case["input_unchanged"]:
         raise RuntimeError("input changed during verification")
-    medians = case["medians"] = {
-        label: {key: statistics.median(row[key] for row in samples if row["label"] == label)
-                for key in ("wall_s", "cpu_s", "peak_rss_bytes")}
-        for label in "AB"
-    }
-    case["speedup"] = medians["A"]["wall_s"] / medians["B"]["wall_s"]
-    print(f"{case['name']} median speedup {case['speedup']:.3f}x", flush=True)
+    if args.candidate:
+        case["comparisons"] = {}
+        for mode in dict.fromkeys(row["mode"] for row in samples):
+            result = summarize([row for row in samples if row["mode"] == mode])
+            case["comparisons"][mode] = result
+            print(f"{case['name']} {mode} median speedup {result['speedup']:.3f}x", flush=True)
+    else:
+        case.update(summarize(samples))
+        print(f"{case['name']} median speedup {case['speedup']:.3f}x", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--candidate", type=Path, help="compare a second binary within each verification mode")
+    parser.add_argument("--mode", choices=("ordinary", "scratch", "both"), default="both")
     parser.add_argument("--input", type=Path, action="append", required=True, metavar="BASE")
     parser.add_argument("--scratch", type=Path, required=True, metavar="DIR")
     parser.add_argument("--cache-mb", type=int, default=128)
     parser.add_argument("--sample-space-ms", type=int, default=50)
     args = parser.parse_args()
+    if args.candidate:
+        args.candidate = args.candidate.resolve(strict=True)
+    elif args.mode != "both":
+        parser.error("--mode ordinary or scratch requires --candidate")
     args.binary = args.binary.resolve(strict=True)
     args.scratch = args.scratch.resolve(strict=True)
     if not args.scratch.is_dir() or args.cache_mb < 1 or not 0 < args.sample_space_ms <= threading.TIMEOUT_MAX * 1000:
@@ -183,8 +219,13 @@ def main():
     report = dict(complete=False, boot=boot_id(), binary_sha256=sha256(args.binary),
                   system=platform.system(), machine=platform.machine(), cpu_count=os.cpu_count(),
                   rayon_num_threads=int(threads) if threads.isdecimal() else None,
-                  order="ABBA", modes={"A": "ordinary", "B": "scratch"},
+                  order="".join(label for label, _, _ in schedule(args)),
                   cache_mb=args.cache_mb, sample_space_ms=args.sample_space_ms, inputs=[])
+    if args.candidate:
+        report.update(candidate_sha256=sha256(args.candidate), labels={"A": "baseline", "B": "candidate"},
+                      mode_order=[mode for _, _, mode in schedule(args)])
+    else:
+        report["modes"] = {"A": "ordinary", "B": "scratch"}
     with args.output.open("x", encoding="utf-8") as out:
         def save():
             out.seek(0)
@@ -200,7 +241,9 @@ def main():
                 compare(args, directory, case, save)
                 report["same_boot"] = boot_id() == report["boot"]
                 report["same_binary"] = sha256(args.binary) == report["binary_sha256"]
-                if not report["same_boot"] or not report["same_binary"]:
+                if args.candidate:
+                    report["same_candidate"] = sha256(args.candidate) == report["candidate_sha256"]
+                if not report["same_boot"] or not report["same_binary"] or not report.get("same_candidate", True):
                     raise RuntimeError("boot or binary changed")
             report["complete"] = True
         finally:
