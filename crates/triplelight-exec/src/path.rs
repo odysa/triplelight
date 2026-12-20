@@ -561,6 +561,188 @@ impl Walk {
     }
 }
 
+/// Reverse propagation summarizes the set of matching middle terms of
+/// ?s :p*/:q* :anchor. Keep a single witness ID until two distinct ones
+/// meet. A vertex changes label at most twice, even in a cycle. A second
+/// route to the *same* witness never creates another solution.
+struct Witnesses {
+    // Absent means no witness, Some(k) means exactly k, None means many.
+    labels: FastMap<TermId, Option<TermId>>,
+    keys: FastSet<TermId>,
+    remaining: usize,
+}
+
+impl Walk {
+    /// A traversal and its inverse must use exactly the same edges. Bound
+    /// the work even for a dense prefix with very few distinct vertices.
+    fn visit<S: Snapshot + ?Sized>(
+        &self, graph: &S, x: TermId, backwards: bool, remaining: &mut usize, check: &impl Fn(),
+        mut visit: impl FnMut(TermId) -> Option<()>,
+    ) -> Option<()> {
+        let Some(p) = self.predicate else { return Some(()) };
+        let order = if self.reverse ^ backwards { Perm::Pos } else { Perm::Pso };
+        for batch in graph.scan(order, &[p, x]) {
+            check();
+            let batch = batch.unwrap_or_else(|e| storage_failure(e));
+            *remaining = remaining.checked_sub(batch.len())?;
+            for &y in &batch.cols[2] { visit(y)? }
+        }
+        Some(())
+    }
+
+    fn witnesses<S: Snapshot + ?Sized>(
+        &self, graph: &S, keys: FastSet<TermId>, cap: usize, check: impl Fn(),
+    ) -> Option<Witnesses> {
+        let mut labels: FastMap<_, _> = keys.iter().map(|&x| (x, Some(x))).collect();
+        let mut queue: Vec<_> = keys.iter().map(|&x| (x, Some(x))).collect();
+        let mut head = 0;
+        let mut remaining = 16 * cap;
+        while head < queue.len() {
+            check();
+            let (x, label) = queue[head];
+            head += 1;
+            self.visit(graph, x, true, &mut remaining, &check, |y| {
+                let next = match labels.get(&y) {
+                    Some(old) if old.is_none() || *old == label => return Some(()),
+                    Some(_) => None,
+                    None if labels.len() == cap => return None,
+                    None => label,
+                };
+                labels.insert(y, next);
+                if !self.once { queue.push((y, next)); }
+                Some(())
+            })?;
+        }
+        Some(Witnesses { labels, keys, remaining })
+    }
+}
+
+impl Witnesses {
+    /// Recover the original graph-domain order without building either
+    /// global key list. Every propagated vertex already has a graph edge.
+    fn starts<S: Snapshot + ?Sized>(
+        &self, graph: &S, reverse: bool, check: impl Fn(), trace: Option<&mut plan_trace::Trace>,
+    ) -> Vec<TermId> {
+        if let Some(tr) = trace {
+            tr.note("sources", self.labels.len());
+            tr.note("ambiguous", self.labels.values().filter(|v| v.is_none()).count());
+        }
+        let mut ids: Vec<_> = self.labels.keys().copied().collect();
+        ids.sort_unstable();
+        let mut probe = graph.probe(Perm::Spo);
+        let mut objects = Vec::new();
+        ids.retain(|x| {
+            if !reverse && !self.keys.contains(x) { return true }
+            check();
+            if probe.count(&[*x]).unwrap_or_else(|e| storage_failure(e)) > 0 { return true }
+            objects.push(*x);
+            false
+        });
+        ids.extend(objects);
+        ids
+    }
+
+    /// A source with one possible witness needs no forward search. For
+    /// several witnesses, replay BFS only through vertices that can reach
+    /// a key. Removing a dead branch cannot change the discovery order of
+    /// any surviving vertex.
+    fn emit<S: Snapshot + ?Sized>(
+        &mut self, graph: &S, walk: &Walk, start: TermId, check: impl Fn(), mut emit: impl FnMut(TermId),
+    ) -> Option<()> {
+        if let Some(key) = self.labels[&start] {
+            emit(key);
+            return Some(());
+        }
+        let mut seen = FastSet::default();
+        let mut queue = vec![start];
+        seen.insert(start);
+        if self.keys.contains(&start) { emit(start); }
+        let mut head = 0;
+        while head < queue.len() {
+            check();
+            let x = queue[head];
+            head += 1;
+            walk.visit(graph, x, false, &mut self.remaining, &check, |y| {
+                if self.labels.contains_key(&y) && seen.insert(y) {
+                    if self.keys.contains(&y) { emit(y); }
+                    if !walk.once { queue.push(y); }
+                }
+                Some(())
+            })?;
+        }
+        Some(())
+    }
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Resolve a one-column suffix as an oriented walk from its constant.
+    /// The right relation must supply at most one binding per key.
+    fn suffix(&self, pattern: &GraphPattern, key: usize) -> Option<(TermId, Walk)> {
+        match pattern {
+            GraphPattern::Path { subject, path, object } => {
+                #[cfg(feature = "rdf-12")]
+                if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
+                let (anchor, reverse) = match (self.endpoint(subject)?, self.endpoint(object)?) {
+                    (Endpoint::Column(k), Endpoint::Term(x)) if k == key => (x, true),
+                    (Endpoint::Term(x), Endpoint::Column(k)) if k == key => (x, false),
+                    _ => return None,
+                };
+                Some((anchor, Walk::from_path(&self.resolve_path(path), reverse)?))
+            }
+            GraphPattern::Bgp { patterns } => {
+                let [edge] = patterns.as_slice() else { return None };
+                #[cfg(feature = "rdf-12")]
+                if crate::triple_term::has_triple_term(edge) { return None }
+                let (anchor, predicate, reverse) = match self.slots(edge) {
+                    [Slot::Var(k), Slot::Const(p), Slot::Const(Some(x))] if k == key => (x, p, true),
+                    [Slot::Const(Some(x)), Slot::Const(p), Slot::Var(k)] if k == key => (x, p, false),
+                    _ => return None,
+                };
+                Some((anchor, Walk { predicate, reverse, once: true, zero: false }))
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn path_witnesses(&self, left: &GraphPattern, right: &GraphPattern, input: &[Row]) -> Option<Vec<Row>> {
+        let GraphPattern::Path { subject, path, object } = left else { return None };
+        if input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND) { return None }
+        #[cfg(feature = "rdf-12")]
+        if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
+        let (Endpoint::Column(s), Endpoint::Column(k)) = (self.endpoint(subject)?, self.endpoint(object)?) else { return None };
+        // Both operators enumerate subjects first, then object-only starts.
+        // An outer inverse has a different order and goes to general evaluation.
+        if s == k || !matches!(path, Ppe::ZeroOrMore(_) | Ppe::ZeroOrOne(_)) { return None }
+        let walk = Walk::from_path(&self.resolve_path(path), false)?;
+        let (anchor, tail) = self.suffix(right, k)?;
+        let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let cap = self.budget.map_or(1 << 20, |b| (b.available() / 384).min(1 << 20) as usize);
+        if cap == 0 { return None }
+        // A constant anchors a nullable suffix even outside the graph,
+        // but the middle column of the prefix must be a graph node.
+        if tail.zero && !self.is_graph_node(anchor) { return Some(Vec::new()) }
+        let check = || self.check();
+        on_data!(self, |g| {
+            let (_, keys) = tail.reachable(g, anchor, Demand::Complete(cap), check)?;
+            let mut info = walk.witnesses(g, keys, cap, check)?;
+            let starts = info.starts(g, walk.reverse, check, trace.as_mut());
+            let _work = self.reserve(starts.len() as u64 * 256);
+            let mut out = self.list(self.row_bytes());
+            for &x in &starts {
+                check();
+                info.emit(g, &walk, x, check, |key| {
+                    let mut row = self.empty_row();
+                    row[s] = x;
+                    row[k] = key;
+                    out.push(row);
+                })?;
+            }
+            if let Some(tr) = trace { tr.finish("path-witnesses", out.values.len()); }
+            Some(out.values)
+        })
+    }
+}
+
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Short LIMIT / OFFSET without materializing the complete closure,
     /// graph domain or CSR. For two unbound ends, an outer inverse swaps
@@ -1041,6 +1223,36 @@ mod csr_tests {
 
     fn state(c: &Ctx<'_, Triples>, p: u64, rev: bool) -> &'static str { c.csr.borrow().state(CsrKey::new(TermId(p), rev, 0)) }
     fn built(c: &Ctx<'_, Triples>, p: u64, rev: bool) -> bool { state(c, p, rev) == "built" }
+
+    #[test]
+    fn witness_propagation_and_replay_match_every_three_node_graph() {
+        for bits in 0..512 {
+            let mut triples: Vec<_> = (0..9).filter(|&i| bits & (1 << i) != 0)
+                .map(|i| [1 + i / 3, P1, 1 + i % 3]).collect();
+            // Include all three nodes even if the tested predicate is empty.
+            triples.extend([[1, P2, 2], [1, P2, 3]]);
+            let snap = Triples::new(&triples);
+            let c = ctx(&snap, false, eager());
+            for reverse in [false, true] {
+                for once in [false, true] {
+                    let q = if reverse { P::Rev(Box::new(link(P1))) } else { link(P1) };
+                    let p = if once { P::Opt(Box::new(q)) } else { P::Star(Box::new(q)) };
+                    let walk = Walk::from_path(&p, false).unwrap();
+                    let pairs = c.pairs(&p, (None, None));
+                    for subset in 0..8 {
+                        let keys: FastSet<_> = (1..=3).filter(|x| subset & (1 << (x - 1)) != 0).map(TermId).collect();
+                        let expected: Vec<_> = pairs.values.iter().copied().filter(|(_, y)| keys.contains(y)).collect();
+                        let mut proof = walk.witnesses(&snap, keys, 64, || {}).unwrap();
+                        let mut got = Vec::new();
+                        for x in proof.starts(&snap, reverse, || {}, None) {
+                            proof.emit(&snap, &walk, x, || {}, |y| got.push((x, y))).unwrap();
+                        }
+                        assert_eq!(got, expected, "bits={bits} reverse={reverse} once={once} keys={subset}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn csr_closures_match_seeks_in_order() {
