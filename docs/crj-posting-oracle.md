@@ -439,3 +439,222 @@ python3 -B -m bench.vldb.crj.postings.capture "$SOURCE" "$STORE" "$WORKER" "$PRI
 python3 -B -m bench.vldb.crj.postings.dispatch "$PRIVATE/wdbench.jsonl" "$WORKER" \
     "$PRIVATE/check/probe" --revision 06910e1b8f6d10d844ecebb07864936b1aea485f > "$PRIVATE/dispatch.json"
 ```
+
+## Pricing both readings and per-root work
+
+Let $U$ count distinct oriented cells and $E$ count events actually delivered
+to cursors. The two endpoints above can prioritize different feasible plans.
+For fixed nonnegative integer prices $\alpha,\beta$, at least one positive,
+consider
+
+$$
+J^*_{\alpha,\beta}=\min_x \{\alpha U(x)+\beta E(x)\}.
+$$
+
+A cache hit still costs $\beta$. Every event requires **two** tokens,
+its shared cell and its private delivery (role, root, ordinal). Replace
+$P_v(k)$ by the union of these tokens for the prefix. Proposition 1 applies
+unchanged. The cut adds $\beta$ times each gap length back to its threshold
+while retaining the shared cell prices. This also gives the ordinary prefix
+cut at $(0,1)$ and the unit posting cut at $(1,0)$. A future optimistic
+event needs its actual next cell and its own token. With $\beta>0$ the
+free closed-list shortcut is disabled. No prefix longer than the current
+feasible cost divided by $\beta$ can improve the optimum.
+
+**Theorem 4.** In either proof family, the following policy pays at most
+$2J^*_{\alpha,\beta}$, including when the two next events have different
+outstanding costs.
+
+1. Retain unused credit per cell and per current private token. Give every
+   new token its full unpaid price. While the selected pivot lacks a proof,
+   sum the remaining cell and delivery prices on each side.
+2. Let $\delta$ be the smaller sum. Reduce **both** sums by $\delta$,
+   spending credit on the cell first and then on its private delivery.
+   An already funded cell retains zero balance until the batch ends.
+3. Deliver every event whose two balances reach zero, even when the first
+   delivery suffices for a verdict. Test the proof again.
+
+**Proof.** Before step 2 a violated clause requires either both forward
+tokens or both reverse tokens, and possibly more. In the expanded conflict
+graph every currently missing forward token is adjacent to every currently
+missing reverse token. Split $\delta$ at the points where either allocation
+switches from its cell to its private token. Each substep raises a dual
+variable on such an edge, never beyond either token's capacity. Thus
+$Y=\sum\delta$ is a lower bound. The total credit spent is $2Y$, and at
+least one deterministic event advances on every iteration. All consumed
+tokens are fully covered. Writing $F$ for fully funded distinct cells,
+even those awaiting delivery, gives
+
+$$
+Y\le J^*_{\alpha,\beta}\le\alpha U+\beta E
+ \le\alpha F+\beta E\le 2Y\le 2J^*_{\alpha,\beta}.
+$$
+
+The gap before $2Y$ can include partially covered tokens. With $\beta=1$
+integrality precludes a partially funded delivery. A cell can still be
+fully funded when a proof on the other side prevents the read. Crediting
+such a cell as an actual read would miscount the work.
+
+### A simultaneous guarantee with known sharing bound
+
+**Theorem 5.** Assume unit cells, and let $r\ge1$ bound the number of
+distinct roots in one role that could require any one cell. The larger
+distinct endpoint count suffices. Choosing the price ratio
+$\alpha/\beta=\sqrt r$ gives a $2\sqrt r$ approximation to **each** of
+$U^*$ and $E^*$ and therefore to every nonnegative linear combination
+of the two costs, without knowing which combination will be evaluated.
+
+**Proof.** A root reads a cell at most once. Every feasible plan satisfies
+$U\le E\le rU$. Apply Theorem 4 against a plan minimizing the relevant
+coordinate. Converting both sides using this sandwich gives
+
+$$
+E\le 2\frac{\alpha+\beta}{\alpha/r+\beta} E^*,
+\qquad
+U\le 2\frac{\alpha+\beta r}{\alpha+\beta} U^*.
+$$
+
+Both factors equal $2\sqrt r$ at the stated ratio. For integral prices
+take $(\lceil\sqrt r\rceil,1)$ and use $r\le\lceil\sqrt r\rceil^2$ to get
+$2\lceil\sqrt r\rceil$. Summing the coordinate bounds at any evaluation
+prices works because the sum of separate minima lower-bounds the joint
+minimum. The argument extends to exact real prices with exact arithmetic.
+All recorded runs use integers.
+
+### No constant simultaneous guarantee from delivered prefixes
+
+**Theorem 6.** The $\sqrt r$ dependence is necessary even offline, including
+for randomized plans evaluated in expectation.
+
+Use $n=k^2$ disjoint negative demands $s_i\to t_i$ for $k\ge3$. Each
+$s_i$ points to a common hub having $n$ sink neighbors. A disjoint set of
+$k$ common predecessors points to every $t_i$. The two sides cannot meet.
+Every feasible proof in either model must exhaust one search per demand.
+Select one exhaustion per demand, discarding any extra work. If $m$ use
+the hub side, the resulting plan has
+
+$$
+\begin{aligned}
+ U_m &= 2m + (2n+1)\mathbf 1_{m>0}
+       + (n-m)(k+1) + k\mathbf 1_{m<n},\\
+ E_m &= m(2n+3)+(n-m)(2k+1).
+\end{aligned}
+$$
+
+The hub and sink lists contribute $2n+1$ cells once. Reverse roots each
+have $k+1$ private cells including the end, plus $k$ common empty lists.
+Every mixed plan is realizable. For fixed prices the scalar cost is linear
+in $m$ except for nonnegative setup costs each triggered by using a side.
+It lies on or above the chord between the endpoints. Hence the better
+endpoint is always an exact optimum. In particular $U^*=4n+1$ and
+$E^*=n(2k+1)$.
+
+If $m\ge n/2$ the delivery ratio is at least $(2n+3)/(4k+2)$.
+Otherwise the distinct ratio is at least $n(k+1)/(2(4n+1))$.
+Each bound exceeds $k/8$. For randomized plans the same two inequalities
+use the expected $m$. Here $r=n$. Transposing the graph and demands
+exchanges the roles without changing the argument.
+
+**Scope.** This lower bound requires every certificate to arise from
+the specified per-root **delivered** prefixes. In particular the frontier
+seal of Lemma 3 falls outside it. After the first hub-side exhaustion a
+seal may skip subsequent deliveries through that closed component.
+Root-independent support, a transitive index, a different BFS order or
+a different negative proof system require their own comparator.
+
+### Fixed-price checks
+
+[All 60 real rows](../bench/results/crj-posting-oracle/mixed/wdbench.jsonl) ·
+[Worker ledger](../bench/results/crj-posting-oracle/mixed/dispatch.json) ·
+[Aggregates](../bench/results/crj-posting-oracle/mixed/report.json) ·
+[Square family](../bench/results/crj-posting-oracle/mixed/tradeoff.jsonl) ·
+[Posting and tail controls](../bench/results/crj-posting-oracle/mixed/tails.jsonl)
+
+Use $\beta=1$ throughout this table. The first two controls are the
+same schedules as the unit comparison, evaluated at the displayed price.
+All costs are sums over the same ten WDBench batches. Separate means
+$\alpha U^*+E^*$, a lower bound that would allow two incompatible plans.
+
+| Model | α | Separate | Joint optimum | Memo | Union | Weighted | Weighted reads | Weighted deliveries |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Paired | 1 | 449,078 | 478,316 | 886,131 | 676,337 | 760,190 | 156,666 | 603,524 |
+| Paired | 4 | 563,525 | 652,060 | 1,540,422 | 889,385 | 1,017,750 | 111,511 | 571,706 |
+| Paired | 16 | 1,021,313 | 1,188,887 | 4,157,586 | 1,741,577 | 1,939,724 | 85,312 | 574,732 |
+| Meeting | 1 | 447,742 | 477,158 | 884,567 | 673,813 | 757,884 | 156,365 | 601,519 |
+| Meeting | 4 | 562,189 | 650,838 | 1,538,534 | 886,483 | 1,014,894 | 111,341 | 569,530 |
+| Meeting | 16 | 1,019,977 | 1,188,863 | 4,154,402 | 1,737,163 | 1,933,816 | 85,111 | 572,040 |
+
+The weighted policy beats memo on all six aggregates. Pure union is cheaper
+on all six at the same evaluation prices. The joint minimum exceeds the
+sum of separate minima in each aggregate. The optimal cost is the lower
+envelope of affine functions of $\alpha$, one per feasible plan. The
+checker verifies nonincreasing secant slopes bounded below by $U^*$ and
+checks each reported optimum against every observed schedule.
+
+The untimed Rust checks use `24c8d51d634c999d47ec6ba97911ae18f77c0809`.
+All 60 eligible batches agreed with the independent typed answers, the
+replayed counters, $\alpha$, dual sum and funded-cell count. At price one
+the paired worker fully funded 159,410 cells and read 156,666. The Python
+cut and policy were implemented separately at
+`001732c9b60e1fdd7060a6bb688ef0fc577b1721`. The additional
+[small-graph checks](../bench/results/crj-posting-oracle/mixed/exhaustive.json)
+enumerate 3,726,556 prefix vectors per fixed price, comparing all 4,096
+graph, orientation, closure and witness combinations with the cut at each
+price. Tests also exercise partial private credits with larger $\beta$.
+
+The synthetic ledger uses all 15 `tails` and 6 `tradeoff` cases, both
+proof models and five objectives per model. It checks the generated graph
+and request commitments, ordered and typed answers, and the analytic optima
+for both orientations of the square family. These are model predictions.
+For paired `cheap-misses-128`, pure union delivers 33,665 events while
+weighted at $\alpha=1$ delivers 1,407, against memo's 1,280. Conversely,
+at `shared-sinks-128` memo reads 33,665 distinct cells against union's
+1,026. In `tradeoff-forward-256` the separate optima are 1,025 reads and
+8,448 deliveries. Pure union takes 2,050 and 125,391. Memo takes 4,911
+and 16,896. At $\alpha=16$ the weighted policy takes 5,151 and 74,256,
+exactly twice the joint optimum in scalar cost and worse than memo in
+**both** coordinates. These prices test the guarantees. They have no
+calibration against elapsed time.
+
+### Reproducing the fixed-price checks
+
+Use the variables from [reproduction](#reproduction). Set `GENERATOR` to
+the `bench/vldb/crj/workloads/generate.py` file from a separate checkout
+of `2bf004273573266fb3e3551b017d743bc7596833`. The alternative native
+push-relabel proposal in `eb6abc2c405da61b2d54ccf5303ebde0c8532669` uses
+the same independently verified flow interface. Both backends produced
+identical rows in overlap checks including paired query 143 at price one.
+The optional native path reads the network and residual arcs into RAM.
+Allow additional memory for the Python profiles and integrity checks.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.mixed | cmp - "$r/mixed/report.json"
+python3 -B -m bench.vldb.crj.postings.mixed --exhaustive | cmp - "$r/mixed/exhaustive.json"
+rustc --edition=2024 -O --test "$p/push.rs" -o "$PRIVATE/push-test"
+"$PRIVATE/push-test"
+rustc --edition=2024 -O "$p/push.rs" -o "$PRIVATE/push"
+for split in tails tradeoff
+do
+    python3 -B "$GENERATOR" "$PRIVATE/$split" --split "$split"
+    python3 -B -m bench.vldb.crj.postings.frontier "$PRIVATE/$split" \
+        --flow "$PRIVATE/push" > "$PRIVATE/$split.jsonl"
+    cmp "$PRIVATE/$split.jsonl" "$r/mixed/$split.jsonl"
+done
+```
+
+For the private real-data replay reuse the original capture directories.
+Build `WORKER` at the fixed-price Rust revision above for a fresh check.
+
+```sh
+for a in 1 4 16
+do
+    python3 -B -m bench.vldb.crj.postings wdbench "$SOURCE" "$STORE" "$READER" \
+        "$PRIVATE/original" "$PRIVATE/expanded" --flow "$PRIVATE/push" --alpha "$a"
+done > "$PRIVATE/mixed.jsonl"
+cmp "$PRIVATE/mixed.jsonl" "$r/mixed/wdbench.jsonl"
+python3 -B -m bench.vldb.crj.postings.capture "$SOURCE" "$STORE" "$WORKER" \
+    "$PRIVATE/price" --weighted
+python3 -B -m bench.vldb.crj.postings.dispatch "$PRIVATE/mixed.jsonl" "$WORKER" \
+    "$PRIVATE/price/probe" --weighted --revision 24c8d51d634c999d47ec6ba97911ae18f77c0809 \
+    > "$PRIVATE/price-ledger.json"
+```

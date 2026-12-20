@@ -1,0 +1,26 @@
+{
+  "1": {
+    "cases": 4096,
+    "discrepancies": 0,
+    "maximum_memo": "11/5",
+    "maximum_union": "2",
+    "tight": 1556,
+    "vectors": 3726556
+  },
+  "16": {
+    "cases": 4096,
+    "discrepancies": 0,
+    "maximum_memo": "86/35",
+    "maximum_union": "2",
+    "tight": 1528,
+    "vectors": 3726556
+  },
+  "4": {
+    "cases": 4096,
+    "discrepancies": 0,
+    "maximum_memo": "26/11",
+    "maximum_union": "2",
+    "tight": 1528,
+    "vectors": 3726556
+  }
+}
