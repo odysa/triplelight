@@ -103,6 +103,8 @@ struct Cap {
 #[derive(Default)]
 pub(super) struct Meter {
     timed: bool,
+    return_reuses: [u64; 2],
+    pruned_edges: u64,
     rounds: u64,
     events: u64,
     seeks: u64,
@@ -205,6 +207,19 @@ impl Meter {
         result
     }
 
+    pub(super) fn return_event(&mut self, edge: bool) {
+        self.events += 1;
+        self.edges += u64::from(edge);
+        // The v1 pair trace cannot express cross-root certificates.
+        self.trace = None;
+    }
+
+    pub(super) fn pruned(&mut self) { self.pruned_edges += 1 }
+
+    pub(super) fn return_reuse(&mut self, positive: bool) {
+        self.return_reuses[usize::from(positive)] += 1;
+    }
+
     pub(super) fn round(&mut self, space: &Space<'_>) {
         if self.rounds.is_multiple_of(256) { space.check() }
         self.rounds += 1;
@@ -238,7 +253,7 @@ impl Meter {
 
     pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
         let fallback = matches!(reason, "capacity" | "policy" | "staging");
-        let eligible = fallback || matches!(reason, "eligible" | "observe_capacity" | "auto_hold");
+        let eligible = fallback || matches!(reason, "eligible" | "observe_capacity");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
         let known = walk.is_some_and(|w| w.predicate.is_some());
@@ -257,11 +272,13 @@ impl Meter {
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
             }
+            let [gap_hits, walk_hits] = self.return_reuses;
+            let pruned_edges = self.pruned_edges;
             let line = format!(
                 "{{\"v\":1,\"strategy\":\"{}\",\"eligible\":{eligible},\"reason\":\"{reason}\",\"rows\":{rows},\
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
-                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"trace_omitted\":{}{product}}}\n",
+                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"pruned_edges\":{pruned_edges},\"gap_hits\":{gap_hits},\"walk_hits\":{walk_hits},\"trace_omitted\":{}{product}}}\n",
                 mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );

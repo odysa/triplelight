@@ -7,7 +7,7 @@ from math import ceil
 from pathlib import Path
 from statistics import geometric_mean, median
 
-from trials import checksum, schedule, require
+from trials import checksum, controls, schedule, require
 
 
 def percentile(ns, percent):
@@ -26,6 +26,11 @@ def inspect(root):
     for name, sha in files.items():
         require(Path(name).name == name and checksum(root / name) == sha, "changed file")
     arms = list(dict.fromkeys(tag for _, tag in m["schedule"]))
+    if "policy_controls" in m:
+        settings = {a: controls(a) for a in arms}
+        require(m["policy_controls"] == settings, "policy controls changed")
+        require(m["factor_policy"] == {a: c["factor"] for a, c in settings.items() if c["factor"]},
+                "factor overrides changed")
     blocks = 1 + m["schedule"][-1][0]
     expected = ([(0, arm) for arm in arms] if m["diagnostics"] else list(schedule(arms, blocks)))
     require([list(e) for e in expected] == m["schedule"], "invalid mirror order")

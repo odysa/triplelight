@@ -1,0 +1,275 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "returns",
+    "workload_sha256": "970e0560e1ca41be25ca0d93780ae0d114877426d73087ba231393a5a74d9738",
+    "graph_sha256": "70ef21061524b2b3840bbf05f7624067569277259404508e77b1fc182253beec"
+  },
+  "expected_triples": 3342,
+  "query_sha256": {
+    "ring-31": "4aa27aa20f989ec56e94ab012003250306ae2faaddf231d09ffe57980ba59ab4",
+    "inverse-31": "03b771af38571b695e1ef512ede38c4bd39189afd965d8eb1cc85241538347b7",
+    "bag-31": "713921635770264a64092976f076f4191c714a174f6a44ff07a6cc0e94fa13b6",
+    "line-31": "6ac4e572fa82c694e25168fbb22349408fe92ddd81f090fc4c6e9822a81e2fbc",
+    "endpoint-31": "46328b57b1d77552a3f98fe6ef929c17a185390586aba86a969c82f06daf6606",
+    "identity-31": "71817c9f2a6eb99a27efcb4f07a38500ba8a287aa3be887a3549ba0d10175efc",
+    "missing-31": "fb9cb7b4c7939f9264cd200ad5a4b6a43ca21e63a87ed7560ce6438c73132f85",
+    "lollipop-31": "fc0bc36da4c2dc5c7bebc8f902753357970d1bf23a7840a4a8e4442841669a4d",
+    "branch-31": "490c8050aea7aca6c3835180b36e529b7deb03c9600d424d10aa67ca0a751bb0",
+    "loops-31": "d52a8d1522ee54ae10e13f8e442a487fe33247bdb385c9b8e8e7163262c2ee28",
+    "ring-127": "ccd0f5e5d8bfc62d36526359d242e6ea78d18dcf494717b5b47bb569b2ade407",
+    "inverse-127": "70fce74662ef6e1034f31337df6887d391afcee61033702d044776a00ba824d6",
+    "bag-127": "279bb3a2baee10a99ee6af9128552b774da46376945acbfb23092d21d8e294e4",
+    "line-127": "341d037fa68a5cf21d9e5ac459ceefc4ecf1b115dc63a2d78a44cf26a8cdd80c",
+    "endpoint-127": "0836c60b8ad01e9585636234ae8c4c3563e209df5c7a98b8c42f07f926d4885b",
+    "identity-127": "f2d594ba0d931fceb63020538a93e32ffd4abcc5f49a57d85c16f2b1d52fde65",
+    "missing-127": "21e84a395d311a7e3a1d345fe80ccd4e0dd6a41815e3770798299dbeb9075826",
+    "lollipop-127": "91c79801514b82745651c50e473f8252755ae1ab19bcaddd799ea2bd92aefeec",
+    "branch-127": "b0420cf598c42f0c83169100c4fdadf59e1f45526cbe9b399d1270ebfdacb382",
+    "loops-127": "baf7e13b7966c42690ce5f1a36d80b416f6c4df10fad8ca8cf321d26ab30198d",
+    "ring-511": "9e45122f0c909052c280e6436a182e5ab1accb8b12395c68b0f5724bced12096",
+    "inverse-511": "0ef9a19d42c83c1229b62e93d87fce14d13502756e5d5869a916e4b46b7ec999",
+    "bag-511": "9248ec95ba0357f81d1ae7e05f71b7dbf46dbb53c877535a282616405b9c5ccf",
+    "line-511": "4f1555f19daef8b923e88eb52c7b6cf6c8d0c9de53956c73dad5f6755a5ae2d8",
+    "endpoint-511": "17b54c5cd09a247092588cb16c166c884258cd13b6cb4f93e49df8b0ca681c7c",
+    "identity-511": "59399c3498270fe35255910d047ae70707529ff6d1bc274bdd95337837b525b4",
+    "missing-511": "e2c84261c512df7552ea9ddc0144dc0abdb288d4237b4712239965b2107daa5b",
+    "lollipop-511": "2ea0b073f118bd05615f60f65a27cf3d002645082032df996d284636701e1c0d",
+    "branch-511": "b63eb67a7ad59dc21feb02c963e07ba51fca79ed4b8eb6365c24f5ecf2b57cfc",
+    "loops-511": "35ef9167ac0bd5f18476b809001c6189549e046788827cce43c1c1ad528c84b1"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "437be450b9057fd16bb972bada9231b3490fc0cb96d456d8c0aef7bbbcc52b82",
+    "release": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a"
+  },
+  "store": "5a46e1692ad90ce2fdc98cdc6b4c9ac50fe75b2755f7084c41fbd59614c1429b",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T15:59:14Z",
+  "runs": 3,
+  "warmups": 1,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "diagonal-base"
+    ],
+    [
+      0,
+      "diagonal-walk"
+    ],
+    [
+      0,
+      "diagonal-cut"
+    ],
+    [
+      0,
+      "diagonal-both"
+    ],
+    [
+      0,
+      "diagonal-prune"
+    ],
+    [
+      0,
+      "auto"
+    ],
+    [
+      0,
+      "auto"
+    ],
+    [
+      0,
+      "diagonal-prune"
+    ],
+    [
+      0,
+      "diagonal-both"
+    ],
+    [
+      0,
+      "diagonal-cut"
+    ],
+    [
+      0,
+      "diagonal-walk"
+    ],
+    [
+      0,
+      "diagonal-base"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "main"
+    ],
+    [
+      1,
+      "disabled"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "diagonal-base"
+    ],
+    [
+      1,
+      "diagonal-walk"
+    ],
+    [
+      1,
+      "diagonal-cut"
+    ],
+    [
+      1,
+      "diagonal-both"
+    ],
+    [
+      1,
+      "diagonal-prune"
+    ],
+    [
+      1,
+      "auto"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "auto"
+    ],
+    [
+      1,
+      "diagonal-prune"
+    ],
+    [
+      1,
+      "diagonal-both"
+    ],
+    [
+      1,
+      "diagonal-cut"
+    ],
+    [
+      1,
+      "diagonal-walk"
+    ],
+    [
+      1,
+      "diagonal-base"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "disabled"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    },
+    "diagonal-base": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": "base",
+      "strip": null,
+      "strip_retire": false
+    },
+    "diagonal-walk": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": "walk",
+      "strip": null,
+      "strip_retire": false
+    },
+    "diagonal-cut": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": "cut",
+      "strip": null,
+      "strip_retire": false
+    },
+    "diagonal-both": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": "both",
+      "strip": null,
+      "strip_retire": false
+    },
+    "diagonal-prune": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": "prune",
+      "strip": null,
+      "strip_retire": false
+    },
+    "auto": {
+      "crj": "auto",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false
+    }
+  },
+  "factor_policy": {}
+}

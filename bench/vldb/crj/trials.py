@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import sys
 import time
 
@@ -27,6 +28,34 @@ FILES = {"http": "triplelight", "ids": "wdbench-ids"}
 def require(ok, name):
     if not ok:
         raise ValueError(name)
+
+
+DIAGONALS = ("base", "walk", "cut", "both", "prune")
+
+
+def controls(arm):
+    """Derive a full fresh worker configuration. No policy inherits another's flags."""
+    strip = re.fullmatch(r"(retire|hub|two)(\+)?@([1-9][0-9]{0,8})", arm)
+    diagonal = arm.removeprefix("diagonal-") if arm.startswith("diagonal-") else None
+    factor = FACTORS.get(arm)
+    slots, retire = None, False
+    if strip:
+        slots = int(strip[3])
+        require(slots >= 2, "a capped search needs at least two slots")
+        factor, retire = strip[1], bool(strip[2])
+    elif diagonal is not None:
+        require(diagonal in DIAGONALS, "unknown return certificate")
+    elif arm == "meeting_filter":
+        factor = "1"
+    else:
+        require(arm == "auto" or arm in POLICIES or arm in FACTORS, "unknown policy")
+    if arm in ("main", "disabled"):
+        crj = None
+    elif diagonal is not None or arm == "meeting_filter":
+        crj = "meeting"
+    else:
+        crj = "paired" if factor else arm
+    return dict(crj=crj, factor=factor, diagonal=diagonal, strip=slots, strip_retire=retire)
 
 
 def inputs(args):
@@ -111,7 +140,9 @@ def run(args):
     order = ([(0, arm) for arm in args.policies] if args.diagnostics else
              list(schedule(args.policies, args.blocks)))
     manifest["schedule"] = order
-    manifest["factor_policy"] = {a: FACTORS[a] for a in args.policies if a in FACTORS}
+    settings = {arm: controls(arm) for arm in args.policies}
+    manifest["policy_controls"] = settings
+    manifest["factor_policy"] = {a: c["factor"] for a, c in settings.items() if c["factor"]}
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     counts = Counter()
     with (args.output / "samples.jsonl").open("x") as out:
@@ -120,11 +151,10 @@ def run(args):
                 require(boot == BOOT.read_bytes(), "boot changed")
             print(start, block, arm, flush=True)
             exe = variants["main" if arm == "main" else "release"]
-            args.factor = FACTORS.get(arm)
-            args.crj = None if arm in ("main", "disabled") else "paired" if args.factor else arm
+            vars(args).update(settings[arm])
             modes = {"hub": ("hub",), "matching": ("hub",), "two": ("two",), "two_matched": ("two",)}
             args.factor_path = (args.output.resolve() / f"factor-{start}.jsonl"
-                                if args.diagnostics and args.factor else None)
+                                if args.diagnostics and (args.factor or args.crj == "auto") else None)
             args.dispatch_path = args.output.resolve() / f"events-{start}.jsonl" if args.diagnostics else None
             with (args.dispatch_path.open("x+b") if args.dispatch_path else nullcontext()) as log:
                 private = args.factor_path.open("x+b") if args.factor_path else nullcontext()
@@ -133,7 +163,7 @@ def run(args):
                         for repeat in range(-args.warmups, args.runs):
                             sample = attempt(worker, query, args.max_rows)
                             if log:
-                                sample["batches"] = list(batches(log, args.crj, extra_modes=modes.get(arm, ())))
+                                sample["batches"] = list(batches(log, args.crj, extra_modes=modes.get(args.factor, ())))
                             if factors:
                                 sample["factor_stats"] = [json.loads(line) for line in factors]
                             counts[sample["status"]] += 1
@@ -155,7 +185,9 @@ def main(argv=None):
         p.add_argument("--" + field, type=Path, required=True)
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
-    p.add_argument("--policies", choices=(*POLICIES, *FACTORS), nargs="+", default=list(POLICIES))
+    p.add_argument("--policies", nargs="+", default=list(POLICIES),
+                   help="Standard policies, auto, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                        "retire, hub or two followed by @K for K slots, +@K for row retirement")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):
         p.add_argument("--" + field, type=int, default=default)
@@ -171,6 +203,8 @@ def main(argv=None):
     require(len(set(args.policies)) == len(args.policies), "repeated policy")
     require(min(args.runs, args.blocks, args.timeout, args.memory_mb, args.cache_mb, args.max_rows,
                 args.max_bytes) > 0 and min(args.grace, args.warmups) >= 0, "invalid trial limits")
+    for arm in args.policies:
+        controls(arm)
     return run(args)
 
 

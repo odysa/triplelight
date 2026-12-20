@@ -340,6 +340,45 @@ fn factor_reservation(n: u64, m: u64, strategy: Strategy, slots: Option<usize>) 
     Some(512 + base + extra + successors)
 }
 
+/// Reserve at most half the available query memory for a speculative
+/// two-label index. This is a planning estimate. Every actual allocation
+/// still goes through the budget, including search frontiers.
+pub(in crate::path) fn select(
+    [n, m]: [u64; 2],
+    available: u64,
+    forced: Option<usize>,
+) -> (Strategy, Option<usize>) {
+    let fits = |plan, slots| factor_reservation(n, m, plan, slots)
+        .is_some_and(|bytes| bytes <= available / 2);
+    if n.min(m) <= 1 {
+        return (Strategy::Retire, forced);
+    }
+    if let Some(k) = forced {
+        let plan = if fits(Strategy::Two, Some(k)) { Strategy::Two } else { Strategy::Retire };
+        return (plan, forced);
+    }
+    if fits(Strategy::TwoMatched, None) {
+        return (Strategy::TwoMatched, None);
+    }
+    // A single-label matching probe needs no complementary index.
+    if fits(Strategy::Matching, None) {
+        return (Strategy::Matching, None);
+    }
+    // Try a single transposed strip, then nested powers of two.
+    let width = usize::try_from(n.min(m)).unwrap_or(usize::MAX);
+    let mut power = width.checked_next_power_of_two().unwrap_or(1 << (usize::BITS - 1));
+    while power > 0 {
+        let slots = Some(power + 1);
+        for strategy in [Strategy::Two, Strategy::Retire] {
+            if fits(strategy, slots) { return (strategy, slots); }
+        }
+        power /= 2;
+    }
+    // Allow an exact hard-budget attempt even if the planning margin
+    // cannot be preserved. No unlimited retry follows a forced cap.
+    (Strategy::Retire, Some(2))
+}
+
 pub(in crate::path) fn count_product(
     mut batch: Crj<'_>,
     [n, m]: [u64; 2],
@@ -349,7 +388,7 @@ pub(in crate::path) fn count_product(
 ) -> Option<u64> {
     // No identity cell needs special handling under a positive
     // closure. Unknown predicates and nullable paths use the row plan.
-    if !batch.can_retire() {
+    if !batch.start_product() {
         return None;
     }
     let rows = usize::try_from(n.checked_mul(m)?).ok()?;
@@ -784,5 +823,27 @@ mod tests {
         assert_eq!(result.bulk, result.answers);
         assert_eq!(matched.meter.work().0, 2 * n);
         assert_eq!(matched.calls, n as usize);
+    }
+}
+
+#[cfg(test)]
+mod selection_tests {
+    use super::*;
+
+    #[test]
+    fn selection_respects_explicit_caps_and_uses_only_admissible_probes() {
+        assert_eq!(select([64, 64], 1 << 20, None), (Strategy::TwoMatched, None));
+        assert_eq!(select([64, 64], 1 << 17, None), (Strategy::Matching, None));
+        assert_eq!(select([64, 64], 1 << 20, Some(5)), (Strategy::Two, Some(5)));
+        assert_eq!(select([64, 64], 16 << 10, Some(5)), (Strategy::Retire, Some(5)));
+        assert_eq!(select([1, 64], 1 << 20, None), (Strategy::Retire, None));
+        assert_eq!(select([64, 64], 0, None), (Strategy::Retire, Some(2)));
+        for n in [3, 127, 4096, 1 << 20] {
+            for (m, cap) in [(n, 1 << 20), (100, 1 << 21), (1 << 18, 1 << 25)] {
+                if let (_, Some(k)) = select([n, m], cap, None) {
+                    assert!(k >= 2 && (k - 1).is_power_of_two());
+                }
+            }
+        }
     }
 }

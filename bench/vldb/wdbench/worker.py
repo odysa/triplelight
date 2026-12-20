@@ -92,14 +92,16 @@ def worker_env(args):
     if not getattr(args, "crj", None):
         return env
     env["TL_CRJ"] = args.crj
+    if getattr(args, "diagonal", None):
+        env["TL_CRJ_DIAGONAL"] = args.diagonal
     if getattr(args, "dispatch_path", None):
         env["TL_CRJ_LOG"] = str(args.dispatch_path)
     if getattr(args, "trace_path", None):
         env["TL_CRJ_TRACE"] = str(args.trace_path)
+    if getattr(args, "factor_path", None):
+        env["TL_CRJ_FACTOR_LOG"] = str(args.factor_path)
     if getattr(args, "factor", None):
         env["TL_CRJ_FACTOR"] = args.factor
-        if getattr(args, "factor_path", None):
-            env["TL_CRJ_FACTOR_LOG"] = str(args.factor_path)
         if "TL_CRJ_TRACE" in env and getattr(args, "trace_factor_path", None):
             env["TL_CRJ_TRACE_FACTORS"] = str(args.trace_factor_path)
         if getattr(args, "strip", None) is not None:
