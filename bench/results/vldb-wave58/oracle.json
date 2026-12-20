@@ -1,0 +1,59 @@
+{
+  "triples": 17552,
+  "sha256": "91ab72350d1b02b81bce18cdf050f40dc9334df8e949c99d23ae79e2f107e75e",
+  "answers": {
+    "hit": [
+      8192,
+      "490265065a2ae8af2b9788110d80b52f253f70904d22ffa3815f5eb90a426996"
+    ],
+    "swapped": [
+      8192,
+      "490265065a2ae8af2b9788110d80b52f253f70904d22ffa3815f5eb90a426996"
+    ],
+    "chain": [
+      14336,
+      "457afd9e93fbaa020394420ecc845baca37a4477338fcbf7206e8eef490412c4"
+    ],
+    "hidden": [
+      14336,
+      "a39107d4bdd758be7e542ff7fcd14003be99dde21a537420b55bc1149a928caf"
+    ],
+    "payload": [
+      14336,
+      "814803708f18f30ece19d8cdf0e33c00fe594049798d7298b872b72a9d87eb9b"
+    ],
+    "independent": [
+      65536,
+      "08ff07174b7d65fc22fd5e9fa87f9417f8de54e0faf31201ef93d77652635c54"
+    ],
+    "partial": [
+      14208,
+      "89408478ecc5ff9ae416f03750b8c7e95e70fa7c156b2ebfafb8b87b0cc33577"
+    ],
+    "filtered": [
+      8192,
+      "0f5e90f805bdff5573baa9be059fe0ebabc94346d9ef1decc89becf82853d23a"
+    ],
+    "different": [
+      8192,
+      "1022292af3f4cb7d1350e07467278179302717b1c16317888c074ba3babec91c"
+    ],
+    "bound": [
+      8192,
+      "8c340c2fe8eefb6c952dd69b33226082e37be4881029c122b1ceac25f57fd509"
+    ]
+  },
+  "query_sha256": {
+    "hit": "bc64968418f2069169276e708873cee8ca5ae11eb81be8c79be25d4059be5306",
+    "swapped": "5c208df0896234e186570f67a369c0fd7dbe911e3ed211314f1fff1da62b6b3f",
+    "chain": "b758cee6b8468f2299035f75a8c9658264d99670862b76cfe747dd2ba854e0e3",
+    "hidden": "aa5adf0bae1d4e09cdd5b2e2e2e286e189df5e9dbcc6c74db711b75f5fa3ab70",
+    "payload": "7f6177d886821b8ed765c3b6a21ae95903e7e70932713749be8bb99c2eaedf95",
+    "independent": "b64e25567632ff3679329f01b34d31350b150fc33102142c7319be8dad30caad",
+    "partial": "154e8603ea3595a3f06387de760cd9c9d743f96255a892db532ad865c4f9aafd",
+    "filtered": "fd3dfa60fb1ebbd49d44fb8a6cb50bf30176852a0de9f06e8c343d32fb9848f8",
+    "different": "680e10278675aee162dfc23c1ba051229fb271f3000e8aba9e690942c4f5d45b",
+    "bound": "a30de546c2d5af4a11f9f14e9a68312befe6d32ad89af10e7e30e8ef431323d2"
+  },
+  "manifest_sha256": "28797210bb21d1c8806b23208bdbfa0ea0db4024cec1e3f8ce366eb208f1a0b4"
+}
