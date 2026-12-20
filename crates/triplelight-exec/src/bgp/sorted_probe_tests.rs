@@ -1043,3 +1043,67 @@ fn leapfrog_charges_complete_bindings_at_full_row_width() {
     let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plan.leapfrog(&[pattern(3)], &row, None)));
     assert_eq!(stop.unwrap_err().downcast::<crate::OverBudgetStop>().unwrap().0.requested, 32);
 }
+
+#[test]
+fn leapfrog_reuses_only_independent_suffixes_within_the_same_prefix() {
+    let v = Slot::Var;
+    let c = |id| Slot::Const(Some(TermId(id)));
+    let pats = [
+        [v(0), c(11), v(4)], [v(0), c(12), v(2)], [v(0), c(13), v(3)],
+        [v(2), c(14), v(5)], [v(3), c(15), v(5)],
+    ];
+    let mut triples = Vec::new();
+    let mut expected = Vec::new();
+    // The leaf has 128 witnesses per prefix. The cycle following it
+    // accepts two, zero and one rows respectively for these three roots.
+    for (a, hits) in [(10, 2), (20, 0), (30, 1)] {
+        triples.extend([[a, 12, a + 1], [a, 13, a + 2], [a + 2, 15, 99]]);
+        for y in 0..2 { triples.push([a + 1, 14, 50 + y]); }
+        for y in 0..hits { triples.push([a + 2, 15, 50 + y]); }
+        for x in 100..228 {
+            triples.push([a, 11, x]);
+            for y in 0..hits {
+                expected.extend([a, 7, a + 1, a + 2, x, 50 + y].map(TermId));
+            }
+        }
+    }
+    let snap = CountingSnap::new(&triples);
+    let bytes = (expected.len() * 8) as u64;
+    let budget = crate::MemoryBudget::new(bytes);
+    let bgp = Bgp { snap: &snap, w: 6, ranges: None, sorted_probe: true, interrupt: None, budget: Some(&budget) };
+    let mut initial = [UNBOUND; 6];
+    initial[1] = TermId(7);
+    let order = || Some(vec![0, 4, 2, 3, 5]);
+    let run = || bgp.leapfrog(&pats, &initial, order());
+    assert_eq!(run(), expected);
+    assert!(snap.probe_seeks.load(AtomicOrdering::Relaxed) < 64);
+    let _held = budget.try_charge(1).unwrap();
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_err();
+    let refusal = failure.downcast::<crate::OverBudgetStop>().unwrap().0;
+    assert_eq!((refusal.requested, refusal.available), (bytes, bytes - 1));
+    assert_eq!(budget.used(), 1);
+}
+
+#[test]
+fn leapfrog_replays_nested_closed_variables_across_check_boundaries() {
+    let v = Slot::Var;
+    let c = |id| Slot::Const(Some(TermId(id)));
+    let pats = [
+        [v(1), c(11), v(0)], [v(1), c(12), v(2)], [v(0), c(13), v(1)], [v(1), c(14), v(3)],
+    ];
+    let mut triples = vec![[1, 11, 4], [1, 11, 5], [1, 11, 6], [4, 13, 1], [6, 13, 1], [1, 12, 8], [1, 12, 9]];
+    let mut expected = Vec::new();
+    for z in 1..=LF_CHECK_ROWS as u64 + 19 { triples.push([1, 14, z]); }
+    for x in [4, 6] {
+        for y in [8, 9] {
+            for z in 1..=LF_CHECK_ROWS as u64 + 19 {
+                expected.extend([x, 1, y, z].map(TermId));
+            }
+        }
+    }
+    let snap = Triples::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    let order = || Some(vec![1, 0, 2, 3]);
+    assert_eq!(bgp.leapfrog(&pats, &[UNBOUND; 4], order()), expected);
+    assert_eq!(bgp.count_leapfrog(&pats, order()), (expected.len() / 4) as u64);
+}
