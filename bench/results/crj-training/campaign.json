@@ -1,0 +1,64 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "79163271da6a76e7c165f2669adf04b81588389c9dc330c50e9db0f791a10359",
+      "release": "406ba7a2fea7152b7bb56ff5922d15aa0cee0b40223e3ee9e5508ef73559f577"
+    },
+    "ids": {
+      "main": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd",
+      "release": "42d3eaacccef091b2caa83b7103df4caf90347cbe2d40e6e74adef1c8481fadc"
+    }
+  },
+  "fixtures": {
+    "rectangle": {
+      "split": "rectangle",
+      "arms": [
+        "main",
+        "disabled",
+        "forward",
+        "reverse",
+        "heuristic",
+        "independent",
+        "paired",
+        "meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "tiny": {
+      "split": "tiny",
+      "arms": [
+        "main",
+        "disabled",
+        "forward",
+        "reverse",
+        "heuristic",
+        "independent",
+        "paired",
+        "meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "train": {
+      "split": "train",
+      "arms": [
+        "main",
+        "disabled",
+        "forward",
+        "reverse",
+        "heuristic",
+        "independent",
+        "paired",
+        "meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    }
+  }
+}
