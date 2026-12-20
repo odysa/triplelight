@@ -1,0 +1,99 @@
+{
+  "manifest": {
+    "threads": 2,
+    "kernel": "27.0.0",
+    "graph": "derived-55-v1",
+    "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "mode": "ids",
+    "query_sha256": {
+      "paths/152": "14809e91ed57d2da66ef2b95ba4e324ee3abde70755cd43d4f97cdcdbd21a87b",
+      "c2rpqs/304": "66479a3566e96b71c73492d4f007038bc33202a3affc4f42792d03d52a2a8f46"
+    },
+    "baseline": "261c71cc4160309d658c8bce51f75b2728af16ceda442acf5bd791795f0ec87b",
+    "release": "0503cb3220887e0cef31eac98ba9b436bed84d5a2e0344884b0ce159a4df1d5d",
+    "max_rows": 100000,
+    "max_bytes": 33554432,
+    "cache_mib": 512,
+    "memory_mib": 1024,
+    "timeout": 60,
+    "diagnostics": true,
+    "repetitions": 1,
+    "arms": [
+      "baseline",
+      "disabled"
+    ],
+    "timestamp": "2026-12-20T15:14:26Z",
+    "suite": "closed-select"
+  },
+  "attempts": [
+    {
+      "arm": "baseline",
+      "id": "paths/152",
+      "iteration": 0,
+      "query_sha256": "14809e91ed57d2da66ef2b95ba4e324ee3abde70755cd43d4f97cdcdbd21a87b",
+      "status": "memory_limit",
+      "ids_ns": 10743158167,
+      "wall_ns": 10743590750,
+      "start": 1
+    },
+    {
+      "arm": "baseline",
+      "id": "c2rpqs/304",
+      "iteration": 0,
+      "query_sha256": "66479a3566e96b71c73492d4f007038bc33202a3affc4f42792d03d52a2a8f46",
+      "status": "memory_limit",
+      "ids_ns": 11243917083,
+      "wall_ns": 11244108625,
+      "start": 1
+    },
+    {
+      "arm": "disabled",
+      "id": "paths/152",
+      "iteration": 0,
+      "query_sha256": "14809e91ed57d2da66ef2b95ba4e324ee3abde70755cd43d4f97cdcdbd21a87b",
+      "status": "memory_limit",
+      "ids_ns": 9715669542,
+      "wall_ns": 9716212458,
+      "start": 1
+    },
+    {
+      "arm": "disabled",
+      "id": "c2rpqs/304",
+      "iteration": 0,
+      "query_sha256": "66479a3566e96b71c73492d4f007038bc33202a3affc4f42792d03d52a2a8f46",
+      "status": "memory_limit",
+      "ids_ns": 9775415250,
+      "wall_ns": 9775865791,
+      "start": 1
+    }
+  ],
+  "checker_attempts": [
+    {
+      "check": "single_jvm_numeric_scan_with_reverse_index",
+      "source_sha256": "4af31e5280ae81d747621e224a67998a838863b1075283d9fbf93c4434d3d70c",
+      "heap_mib": 768,
+      "exit": 3,
+      "status": "no_cardinality"
+    },
+    {
+      "check": "same_jvm_reopen_numeric_scan",
+      "source_sha256": "9c81a4615adb019bf0fc548878257f0c52d33202ee621441f10f5e8a36c5198a",
+      "heap_mib": 768,
+      "exit": 3,
+      "status": "heap_exhausted"
+    },
+    {
+      "check": "separate_jvms_mapping_then_numeric",
+      "source_sha256": "bd41ca3b6efe9896ff29a5b0356cf43adccd4b97d6958cc08e2add08ed8a834b",
+      "heap_mib": 768,
+      "exit": 0,
+      "status": "ok"
+    },
+    {
+      "check": "rust_inline_literal_fixture",
+      "status": "failure",
+      "expected_literals": 3,
+      "observed_literals": 0
+    }
+  ]
+}

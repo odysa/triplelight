@@ -1,0 +1,44 @@
+{
+  "source_commit": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "source_sha256": {
+    "single_bgps": "9cc37e9fab345adde151f04c3596c26cd716c049f1141cfb232f6cdfee53aa24",
+    "multiple_bgps": "eda026a5b75018ce0c425d555bf357ddc3af361311ca7d84d9c8fb5ca583d348",
+    "opts": "e6f8d1a24df1af3893f3f7ce4a372c494f5d101133ce5398b59fbd79988f5c7a",
+    "paths": "d2a1aa87a2b256d22b71765648b7136eaa7942a8aa737e0b933e5106d2a81cec",
+    "c2rpqs": "a3fa446a74c3c05a901708f41616d6d7861ddab7f082ce6107caeba372a7c233"
+  },
+  "suite": "oversize-sorted-index-v1",
+  "query_sha256": {
+    "paths/152": "14809e91ed57d2da66ef2b95ba4e324ee3abde70755cd43d4f97cdcdbd21a87b",
+    "c2rpqs/304": "66479a3566e96b71c73492d4f007038bc33202a3affc4f42792d03d52a2a8f46"
+  },
+  "dataset": "10.5281/zenodo.13741626",
+  "graph_variant": "derived-55-v1",
+  "source_hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f",
+  "reference_sha256": "0dc60bdc40bcc7704da14c91b6785f44336c76ad2f3dbdc20115e29863e0d9d5",
+  "source_sha256_counter": "1a51552276767e857d78f41bad0f8a5250fad7cd6d17bfd4d276506da08ad8a7",
+  "binary_sha256": "3283231c18fbe0ad9e840813cc556dfab0e99e7eb3370aa1f24acfa5df1d23ab",
+  "cache_mib": 256,
+  "store_manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "timestamp": "2026-12-20T15:27:56Z",
+  "counts": {
+    "triples": 1253567798,
+    "nonidentity": 5,
+    "joint_subjects": 3648766,
+    "direct_bound": 5243874,
+    "fan_total": 250612228,
+    "subjects": 92498623,
+    "objects": 305877616,
+    "shared": 33580954,
+    "blanks": 388781,
+    "literals": 259908613,
+    "domain": 364795285
+  },
+  "rows": {
+    "paths/152": 364795290,
+    "c2rpqs/304": 250612228
+  },
+  "mismatch": [],
+  "agrees": true
+}
