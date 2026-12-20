@@ -205,6 +205,34 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     let key_is_object = left_spec.key_is_object;
     let parallel = total_rows >= PAR_MIN_ROWS && work.len() > 1;
 
+    if key_is_object && total_rows >= PAR_MIN_ROWS
+        && let Some((keys, values)) = self.column_pair(p_key, p_val)
+        && keys.aligned(&values).0.len() as u64 <= total_rows.saturating_mul(32)
+    {
+        let out = phase::group(|| {
+            let masks = values.translate(|id| {
+                Some(work.binary_search_by_key(&id, |w| w.val).map_or(0, |i| work[i].mask))
+            }).unwrap();
+            let counts = self.fold_aligned::<[u64; 2]>(
+                &keys, &values,
+                |a, code| {
+                    let mask = masks[code];
+                    a[0] += u64::from(mask & 1);
+                    a[1] += u64::from(mask >> 1);
+                },
+                |a, b| { a[0] += b[0]; a[1] += b[1]; },
+            );
+            self.finalize_pairs(
+                keys.groups(counts)
+                    .filter(|(_, [l, r])| *l != 0 && *r != 0)
+                    .map(|(key, [l, r])| (key, l, r)),
+                &left_spec, &right_spec,
+            )
+        });
+        if let Some(tr) = tr { tr.finish("shared-count-join-columns", out.len()); }
+        return Some(out);
+    }
+
     let tile = self.detect_dense_tile(p_key, key_is_object, total_rows, max_side_rows, work.len(), parallel);
     let strategy = if tile.is_some() {
         "shared-count-join-dense"
@@ -338,33 +366,11 @@ fn for_each_entity_key<'s>(
     key_probe: &mut Option<Box<dyn Probe + 's>>,
     p_key: TermId,
     entity: TermId,
-    mut f: impl FnMut(TermId),
+    f: impl FnMut(TermId),
 ) {
-    let prefix = [p_key, entity];
-    if let Some(tails) = snap.matching_tail(key_perm, &prefix) {
-        for t in tails {
-            f(t[1]);
-        }
-        return;
-    }
-    if let Some(rows) = snap.matching_rows(key_perm, &prefix) {
-        for r in rows {
-            f(r[2]);
-        }
-        return;
-    }
     let probe = key_probe.get_or_insert_with(|| snap.probe(key_perm));
-    let mut next_key = TermId(1);
-    while let Some(k) = probe
-        .seek(&prefix, next_key)
-        .unwrap_or_else(|e| storage_failure(e))
-    {
-        f(k);
-        if k.0 == u64::MAX {
-            break;
-        }
-        next_key = TermId(k.0 + 1);
-    }
+    super::visit(probe.as_mut(), &[p_key, entity], f);
+
 }
 
 #[allow(clippy::too_many_arguments)]

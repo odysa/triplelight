@@ -10,6 +10,7 @@
 //! DISTINCT rules. Anything else (multi-variable or impure expressions, GROUP_CONCAT, custom aggregates) uses the
 //! general path.
 mod anti_join;
+mod columns;
 mod count;
 mod factorized;
 mod flat;
@@ -26,6 +27,12 @@ use rayon::prelude::*;
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use triplelight_rdf::{Literal, Term, Variable};
+
+/// All grouped operators consume a prefix in index order, including nested
+/// probes through a bridge. The backend chooses slice, cursor or seek.
+fn visit(probe: &mut dyn crate::storage::Probe, prefix: &[TermId; 2], mut f: impl FnMut(TermId)) {
+    probe.visit(prefix, &mut f).unwrap_or_else(|e| storage_failure(e))
+}
 
 /// Minimum input row count to switch single-key and multi-key `COUNT` aggregation to parallel morsels.
 const PARALLEL_COUNT_THRESHOLD: usize = 32_768;

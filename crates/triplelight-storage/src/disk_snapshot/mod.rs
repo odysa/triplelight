@@ -1,5 +1,6 @@
 //! Read-only disk-backed snapshot with an in-memory dictionary and bounded index caches.
 //! Snapshot files must remain immutable while open.
+mod columns;
 mod text_index;
 
 use super::disk_index::{DiskIndex, write_index};
@@ -219,6 +220,7 @@ pub struct DiskSnapshot {
     /// Named graphs (`RDFSNAP5` only): the six graph-first quad orders and the catalog `(graph ID, triples)`,
     /// ascending by ID.
     named: Option<NamedBase>,
+    columns: columns::Columns,
     seek_memo: super::derived_order::SeekMemo,
     /// `Snapshot::object_memo`: a base never changes, so the memo lives as long as it.
     object_memo: triplelight_core::storage::ObjectMemo,
@@ -351,12 +353,16 @@ impl DiskSnapshot {
             let (forward, reverse) = read_dictionary(&dir.join(FILES[0]))?;
             (DictionaryBackend::Legacy { forward, reverse }, 1)
         };
+        // Split PSO's existing share between blocks and functional columns.
+        // 1/shares = 1/(shares+1) + 1/(shares*(shares+1)).
+        let column_bytes = super::disk_index::cache_budget_mb().saturating_mul(1 << 20) / shares / (shares + 1);
         let mut indexes = Vec::new();
         // With the six quad orders, every index takes a smaller share so the snapshot stays within its cache budget.
         let mut identities = expected[index_offset..].iter();
         for (i, name) in FILES[1..].iter().enumerate() {
             if !kept(i) { indexes.push(None); continue }
-            let index = DiskIndex::<3>::open_with_share(dir.join(name), shares)?;
+            let divisor = shares + usize::from(Perm::ALL[i] == Perm::Pso);
+            let index = DiskIndex::<3>::open_with_share(dir.join(name), divisor)?;
             if Some(&index.identity()) != identities.next() {
                 return Err(bad("index directory checksum mismatch"));
             }
@@ -402,6 +408,7 @@ impl DiskSnapshot {
             indexes,
             named,
             seek_memo: Default::default(),
+            columns: columns::Columns::new(column_bytes),
             object_memo: Default::default(),
             dir: dir.to_path_buf(),
             rdf12: version == 7,
@@ -713,6 +720,10 @@ impl Dictionary for DiskSnapshot {
 }
 
 impl Snapshot for DiskSnapshot {
+    fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> io::Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>> {
+        self.columns.get(self.index(Perm::Pso), p, max_rows, check)
+    }
     fn has_rdf12_terms(&self) -> bool { self.rdf12 }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> {
         self.text_index.get_or_init(|| crate::store::text_postings::TextIndex::open(&self.dir, &self.manifest_sha).ok())
@@ -812,6 +823,9 @@ impl triplelight_core::storage::Probe for Derived<'_> {
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }
 impl triplelight_core::storage::Probe for super::disk_index::Cursor<'_, 3> {
+    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> io::Result<()> {
+        self.visit_tail(prefix, emit)
+    }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { super::disk_index::Cursor::count(self, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.seek_value(prefix, target) }
 }

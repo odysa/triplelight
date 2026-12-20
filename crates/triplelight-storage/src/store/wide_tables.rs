@@ -695,6 +695,10 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
     fn matching_tail(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> { self.inner.matching_tail(perm, prefix) }
     fn has_rdf12_terms(&self) -> bool { self.inner.has_rdf12_terms() }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> { self.inner.text_candidates(tokens, limit) }
+    fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>, std::io::Error> {
+        self.inner.functional_column(p, max_rows, check)
+    }
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> { self.inner.object_memo() }
     fn wide_tables(&self) -> Option<&dyn TableCatalog> { (!self.tables.is_empty()).then_some(&self.tables) }
 }

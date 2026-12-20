@@ -235,6 +235,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let fast_num_col = all_same_num_col.then_some(single_num_col).flatten();
 
+        if unaries.is_empty() && fast_num_col == Some(val_col)
+            && let Some(rows) = self.integer_column_groups(p_key, p_val, key_col, specs)
+        {
+            if let Some(tr) = tr { tr.finish("column-integer-group", rows.len()); }
+            return Some(rows);
+        }
+
         let process_window = |buf: &[(TermId, TermId)]| -> Option<Vec<IdMap<Vec<(u64, Option<Num>)>>>> {
             if buf.is_empty() || bail.load(Ordering::Relaxed) {
                 return (!bail.load(Ordering::Relaxed)).then(Vec::new);
