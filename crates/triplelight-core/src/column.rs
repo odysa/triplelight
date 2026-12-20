@@ -7,7 +7,12 @@ mod patch;
 use crate::model::{TermId, TripleBatch};
 use encode::Encoded;
 pub use pages::ColumnJoin;
+use patch::Changes;
 use std::{io, sync::Arc};
+
+// Both the immutable base and request-local extensions must fit the same
+// lane bound, including the absent-edge marker at zero.
+const MAX_LANES: usize = 262_145;
 
 /// An exact predicate in one snapshot. Point lookups require a functional
 /// column. A contraction can also use sparse or many-valued subject pages.
@@ -23,13 +28,6 @@ enum Layout {
         objects: Box<[TermId]>,
         pages: Box<[pages::Page]>,
     },
-}
-
-// A single request-local set of replacements over the immutable layout.
-// There is never a chain of overlays.
-struct Changes {
-    objects: Box<[TermId]>,
-    pages: Box<[pages::Page]>,
 }
 
 impl PredicateColumn {
@@ -93,33 +91,37 @@ impl PredicateColumn {
     }
 
     pub fn heap_bytes(&self) -> usize {
-        let bytes = |objects: &[TermId], pages: &[pages::Page]| {
-            objects.len() * 8 + pages.iter().map(pages::Page::bytes).sum::<usize>()
-        };
         let stable = match self.layout.as_ref() {
             Layout::Direct(c) => c.heap_bytes(),
-            Layout::Paged { objects, pages } => bytes(objects, pages),
+            Layout::Paged { objects, pages } => {
+                objects.len() * 8 + pages.iter().map(pages::Page::bytes).sum::<usize>()
+            }
         };
-        stable
-            + self
-                .patch
-                .as_ref()
-                .map_or(0, |p| bytes(&p.objects, &p.pages))
+        stable + self.patch.as_ref().map_or(0, Changes::bytes)
     }
 
     fn objects(&self) -> &[TermId] {
-        if let Some(patch) = &self.patch {
-            return &patch.objects;
-        }
         match self.layout.as_ref() {
             Layout::Direct(c) => &c.objects,
             Layout::Paged { objects, .. } => objects,
         }
     }
 
+    fn extra(&self) -> &[TermId] {
+        self.patch.as_ref().map_or(&[], Changes::extra)
+    }
+
+    /// A patch looks up exactly the runs it will shadow in the immutable base.
+    fn base_run(&self, subject: TermId) -> &[u32] {
+        match self.layout.as_ref() {
+            Layout::Direct(c) => c.run(subject),
+            Layout::Paged { pages, .. } => pages::lookup(pages, subject),
+        }
+    }
+
     /// Number of lanes including the absent edge marker.
     pub fn lanes(&self) -> usize {
-        self.objects().len()
+        self.objects().len() + self.extra().len()
     }
 
     /// Every key can occur at most once per subject. This bounds the number
@@ -129,11 +131,11 @@ impl PredicateColumn {
     }
 
     pub fn translate<T: Default>(&self, f: impl FnMut(TermId) -> Option<T>) -> Option<Vec<T>> {
-        translate(self.objects(), f)
+        translate(self.objects(), self.extra(), f)
     }
 
     pub fn groups<'a, T: 'a>(&'a self, totals: Vec<T>) -> impl Iterator<Item = (TermId, T)> + 'a {
-        groups(self.objects(), totals)
+        groups(self.objects(), self.extra(), totals)
     }
 
     /// Flat pairs can keep the tight, vectorizable loop over two slices.
@@ -141,40 +143,36 @@ impl PredicateColumn {
         Some(self.direct()?.aligned(other.direct()?))
     }
 
-    fn views(&self) -> Vec<pages::View<'_>> {
-        let old = match self.layout.as_ref() {
-            Layout::Direct(c) => pages::split_direct(c.first, &c.codes),
-            Layout::Paged { pages, .. } => pages.iter().map(pages::Page::view).collect(),
+    fn views(&self) -> impl Iterator<Item = pages::View<'_>> {
+        let (first, codes, pages): (_, &[_], &[_]) = match self.layout.as_ref() {
+            Layout::Direct(c) => (c.first, &c.codes, &[]),
+            Layout::Paged { pages, .. } => (TermId(0), &[], pages),
         };
-        let Some(patch) = &self.patch else {
-            return old;
-        };
-        let mut changed = patch.pages.iter().map(pages::Page::view).peekable();
-        let mut out = Vec::with_capacity(old.len() + patch.pages.len());
-        for view in old {
-            while changed.peek().is_some_and(|p| p.id < view.id) {
-                out.push(changed.next().unwrap());
-            }
-            out.push(changed.next_if(|p| p.id == view.id).unwrap_or(view));
-        }
-        out.extend(changed);
-        out
+        pages::split_direct(first, codes).chain(pages.iter().map(pages::Page::view))
+    }
+
+    fn updates(&self) -> patch::Updates<'_> {
+        self.patch
+            .as_ref()
+            .map(Changes::updates)
+            .unwrap_or_default()
     }
 
     /// Disjoint intersections in the subject domain. No partition cuts a
     /// subject run and absent pages do not require scanning a gap.
     pub fn intersections<'a>(&'a self, other: &'a Self) -> Vec<ColumnJoin<'a>> {
-        pages::intersect(&self.views(), &other.views())
+        pages::intersect(self.views(), self.updates(), other.views(), other.updates())
     }
 }
 
 fn translate<T: Default>(
     objects: &[TermId],
+    extra: &[TermId],
     mut f: impl FnMut(TermId) -> Option<T>,
 ) -> Option<Vec<T>> {
-    let mut table = Vec::with_capacity(objects.len());
+    let mut table = Vec::with_capacity(objects.len() + extra.len());
     table.push(T::default());
-    for &id in &objects[1..] {
+    for &id in objects[1..].iter().chain(extra) {
         table.push(f(id)?);
     }
     Some(table)
@@ -182,10 +180,11 @@ fn translate<T: Default>(
 
 fn groups<'a, T: 'a>(
     objects: &'a [TermId],
+    extra: &'a [TermId],
     totals: Vec<T>,
 ) -> impl Iterator<Item = (TermId, T)> + 'a {
-    assert_eq!(objects.len(), totals.len());
-    objects.iter().copied().zip(totals).skip(1)
+    assert_eq!(objects.len() + extra.len(), totals.len());
+    objects.iter().chain(extra).copied().zip(totals).skip(1)
 }
 
 /// A lossless representation of a complete, single-valued predicate.
@@ -229,19 +228,29 @@ impl FunctionalColumn {
     /// Compile a request-specific lookup table. Never pass the missing ID
     /// to a dictionary resolver. A failed translation declines the fast path.
     pub fn translate<T: Default>(&self, f: impl FnMut(TermId) -> Option<T>) -> Option<Vec<T>> {
-        translate(&self.objects, f)
+        translate(&self.objects, &[], f)
     }
 
     /// Decode one accumulator per real object, omitting the missing lane.
     pub fn groups<'a, T: 'a>(&'a self, totals: Vec<T>) -> impl Iterator<Item = (TermId, T)> + 'a {
-        groups(&self.objects, totals)
+        groups(&self.objects, &[], totals)
+    }
+
+    fn run(&self, subject: TermId) -> &[u32] {
+        subject
+            .0
+            .checked_sub(self.first.0)
+            .and_then(|n| usize::try_from(n).ok())
+            .and_then(|i| self.codes.get(i))
+            .filter(|&&code| code != 0)
+            .map_or(&[], std::slice::from_ref)
     }
 
     /// Object at a subject, including the range and hole checks.
     pub fn get(&self, subject: TermId) -> Option<TermId> {
-        let i = usize::try_from(subject.0.checked_sub(self.first.0)?).ok()?;
-        let code = *self.codes.get(i)?;
-        (code != 0).then(|| self.objects[code as usize])
+        self.run(subject)
+            .first()
+            .map(|&code| self.objects[code as usize])
     }
 
     /// Equijoin on subject by slicing the intersection of the two intervals.

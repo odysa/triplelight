@@ -1,122 +1,289 @@
-//! A delta changes individual pages. Rebuild those pages in the base column's
-//! code space. Replacing a whole page, even with an empty page, makes deletions
-//! exact without requiring an inverse for the caller's accumulator.
-use super::encode::{MAX_LANES, MAX_PAGE_EDGES};
-use super::pages::{self, page_number};
-use super::{Changes, PredicateColumn, TermId};
+//! A request-local splice over an immutable layout. Only changed subject
+//! runs need new codes. Empty runs mask deletions, including an entire page.
+//! The original dictionary stays shared even when a new object is appended.
+use super::{MAX_LANES, PredicateColumn, TermId};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-fn take_page<'a>(rows: &mut &'a [[TermId; 3]], id: u64) -> &'a [[TermId; 3]] {
-    let end = rows.partition_point(|r| page_number(r[1]) == id);
-    let (page, rest) = rows.split_at(end);
+fn tracing() -> bool {
+    static TRACE: OnceLock<bool> = OnceLock::new();
+    *TRACE.get_or_init(|| std::env::var_os("TRIPLELIGHT_TRACE_PLAN").is_some())
+}
+
+struct Run {
+    subject: TermId,
+    start: u32,
+    end: u32,
+}
+
+pub(super) struct Changes {
+    extra: Box<[TermId]>,
+    runs: Box<[Run]>,
+    codes: Box<[u32]>,
+}
+
+impl Changes {
+    pub(super) fn bytes(&self) -> usize {
+        self.extra.len() * 8 + self.runs.len() * size_of::<Run>() + self.codes.len() * 4
+    }
+
+    fn trace(&self, predicate: TermId, adds: usize, dels: usize) {
+        if tracing() {
+            let new = self.codes.len();
+            let old = new + dels - adds;
+            eprintln!(
+                "column_patch status=applied predicate={} edits={} subjects={} old={old} new={new} bytes={}",
+                predicate.0,
+                adds + dels,
+                self.runs.len(),
+                self.bytes()
+            );
+        }
+    }
+
+    pub(super) fn extra(&self) -> &[TermId] {
+        &self.extra
+    }
+
+    pub(super) fn updates(&self) -> Updates<'_> {
+        Updates {
+            runs: &self.runs,
+            codes: &self.codes,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Updates<'a> {
+    runs: &'a [Run],
+    codes: &'a [u32],
+}
+
+impl<'a> Updates<'a> {
+    pub(super) fn first(&self) -> Option<TermId> {
+        self.runs.first().map(|r| r.subject)
+    }
+
+    pub(super) fn through(&mut self, last: TermId) -> Self {
+        let n = self.runs.iter().take_while(|r| r.subject <= last).count();
+        let (runs, tail) = self.runs.split_at(n);
+        self.runs = tail;
+        Self {
+            runs,
+            codes: self.codes,
+        }
+    }
+
+    pub(super) fn take(&mut self, subject: TermId) -> Option<&'a [u32]> {
+        let (r, tail) = self.runs.split_first()?;
+        if r.subject != subject {
+            return None;
+        }
+        self.runs = tail;
+        Some(&self.codes[r.start as usize..r.end as usize])
+    }
+}
+
+type Triple = [TermId; 3];
+
+fn take_run<'a>(rows: &mut &'a [Triple], subject: TermId) -> &'a [Triple] {
+    let end = rows.iter().take_while(|r| r[1] == subject).count();
+    let (run, rest) = rows.split_at(end);
     *rows = rest;
-    page
+    run
+}
+
+struct Builder<'a> {
+    base: &'a [TermId],
+    added: HashMap<TermId, u32>,
+    extra: Vec<TermId>,
+    runs: Vec<Run>,
+    codes: Vec<u32>,
+    remaining: usize,
+}
+
+impl<'a> Builder<'a> {
+    fn new(base: &'a [TermId], adds: &[Triple], edits: usize, check: &dyn Fn()) -> Self {
+        // Index only IDs found in the delta. Reuse codes even when the
+        // corresponding base edge belongs to another subject.
+        let mut added = HashMap::new();
+        for r in adds {
+            added.insert(r[2], 0);
+        }
+        let mut missing = added.len();
+        for (i, &o) in base.iter().enumerate().skip(1) {
+            if missing == 0 {
+                break;
+            }
+            if i.is_multiple_of(4096) {
+                check();
+            }
+            if let Some(code) = added.get_mut(&o) {
+                *code = i as u32;
+                missing -= 1;
+            }
+        }
+        Self {
+            base,
+            added,
+            extra: Vec::with_capacity(missing),
+            runs: Vec::with_capacity(edits),
+            codes: Vec::with_capacity(adds.len()),
+            remaining: (1 << 20) / size_of::<u32>(),
+        }
+    }
+
+    fn push_added(&mut self, o: TermId) -> Option<()> {
+        let code = self.added.get_mut(&o)?;
+        if *code == 0 {
+            let next = self.base.len() + self.extra.len();
+            if o.0 == 0 || next == MAX_LANES {
+                return None;
+            }
+            *code = next as u32;
+            self.extra.push(o);
+        }
+        self.codes.push(*code);
+        Some(())
+    }
+
+    // All three runs are in object ID order, independently of local code
+    // order. Merge in one pass, rejecting duplicate adds or missing deletes.
+    fn splice(
+        &mut self,
+        subject: TermId,
+        old: &[u32],
+        mut adds: &[Triple],
+        mut dels: &[Triple],
+        check: &dyn Fn(),
+    ) -> Option<()> {
+        // Charge both input and output degree before copying a run. Even a
+        // single edit to a hub can be expensive. At most 1 MiB of u32 codes.
+        let degree = old.len().checked_sub(dels.len())? + adds.len();
+        let Some(remaining) = self.remaining.checked_sub(old.len() + degree) else {
+            if tracing() {
+                let predicate = adds.first().or(dels.first())?[0];
+                eprintln!(
+                    "column_patch status=fallback predicate={} reason=degree",
+                    predicate.0
+                );
+            }
+            return None;
+        };
+        if self.remaining / 4096 != remaining / 4096 {
+            check();
+        }
+        self.remaining = remaining;
+        let start = self.codes.len() as u32;
+        for &code in old {
+            let o = self.base[code as usize];
+            while let Some((r, rest)) = adds.split_first() {
+                if r[2] > o {
+                    break;
+                }
+                if r[2] == o {
+                    return None;
+                }
+                self.push_added(r[2])?;
+                adds = rest;
+            }
+            if let Some((r, rest)) = dels.split_first()
+                && r[2] == o
+            {
+                dels = rest;
+            } else {
+                self.codes.push(code);
+            }
+        }
+        for r in adds {
+            self.push_added(r[2])?;
+        }
+        if !dels.is_empty() {
+            return None;
+        }
+        self.runs.push(Run {
+            subject,
+            start,
+            end: self.codes.len() as u32,
+        });
+        Some(())
+    }
+
+    fn finish(self) -> Changes {
+        Changes {
+            extra: self.extra.into_boxed_slice(),
+            runs: self.runs.into_boxed_slice(),
+            codes: self.codes.into_boxed_slice(),
+        }
+    }
 }
 
 impl PredicateColumn {
+    /// Bound the request-local run directory to 256 KiB even if every edit
+    /// touches a different subject. Storage checks this before probing the cache.
+    pub(super) const MAX_PATCH_EDITS: usize = (256 << 10) / size_of::<Run>();
+
+    /// Check the index budget before requesting a base projection.
+    pub fn patch_fits(predicate: TermId, edits: usize) -> bool {
+        if edits <= Self::MAX_PATCH_EDITS {
+            return true;
+        }
+        if tracing() {
+            eprintln!(
+                "column_patch status=fallback predicate={} edits={edits} reason=index",
+                predicate.0
+            );
+        }
+        false
+    }
+
     /// Apply disjoint PSO additions and deletions for this predicate. Both are
     /// sorted, and reference the same dictionary as the base. Additions may
     /// also reference new terms. Large deltas use the ordinary merged scan.
     pub fn patched(
         self: &Arc<Self>,
-        mut adds: &[[TermId; 3]],
-        mut dels: &[[TermId; 3]],
+        mut adds: &[Triple],
+        mut dels: &[Triple],
         check: &dyn Fn(),
     ) -> Option<Arc<Self>> {
         if adds.is_empty() && dels.is_empty() {
             return Some(self.clone());
         }
-        if adds.len().saturating_add(dels.len()) > 4096 || self.patch.is_some() {
+        let (inserted, deleted) = (adds.len(), dels.len());
+        let edits = inserted.checked_add(deleted)?;
+        let predicate = adds.first().or_else(|| dels.first())?[0];
+        if !Self::patch_fits(predicate, edits) || self.patch.is_some() {
             return None;
         }
-        let rows = self.rows.checked_sub(dels.len())?.checked_add(adds.len())?;
-        let mut dirty: Vec<_> = adds.iter().chain(dels).map(|r| page_number(r[1])).collect();
-        dirty.sort_unstable();
-        dirty.dedup();
-        if dirty.len() > 32 {
-            return None;
-        }
-
-        // A term introduced at a new subject may already have a code on
-        // another page. Only hash IDs present in the additions.
-        let mut map: HashMap<_, _> = adds.iter().map(|r| (r[2], 0)).collect();
-        let mut objects = self.objects().to_vec();
-        if !map.is_empty() {
-            for (i, &o) in objects.iter().enumerate().skip(1) {
-                if i.is_multiple_of(4096) {
-                    check();
-                }
-                if let Some(code) = map.get_mut(&o) {
-                    *code = i as u32;
-                }
-            }
-        }
-        let views = self.views();
-        let mut changed = Vec::with_capacity(dirty.len());
-        let mut builder = pages::Builder::default();
-        let mut work = 0;
-        for id in dirty {
-            check();
-            let removed = take_page(&mut dels, id);
-            let added = take_page(&mut adds, id);
-            let mut edges = Vec::new();
-            let mut r = 0;
-            if let Ok(i) = views.binary_search_by_key(&id, |p| p.id) {
-                for (s, c) in views[i].edges() {
-                    if removed
-                        .get(r)
-                        .is_some_and(|row| (row[1], row[2]) == (s, objects[c as usize]))
-                    {
-                        r += 1;
-                    } else {
-                        edges.push((s, c));
-                    }
-                }
-            }
-            if r != removed.len() || edges.len() + added.len() > MAX_PAGE_EDGES {
+        check();
+        let rows = self.rows.checked_sub(deleted)?.checked_add(inserted)?;
+        for input in [adds, dels] {
+            if input.first().is_some_and(|r| r[0] != predicate)
+                || input
+                    .windows(2)
+                    .any(|pair| pair[0][0] != pair[1][0] || pair[0] >= pair[1])
+            {
                 return None;
             }
-            work += edges.len() + added.len();
-            if work > 262_144 {
-                return None;
-            }
-            for &[_, s, o] in added {
-                let code = map.get_mut(&o)?;
-                if *code == 0 {
-                    if o.0 == 0 || objects.len() == MAX_LANES {
-                        return None;
-                    }
-                    *code = objects.len() as u32;
-                    objects.push(o);
-                }
-                edges.push((s, *code));
-            }
-            if !added.is_empty() {
-                edges.sort_unstable_by_key(|&(s, c)| (s, objects[c as usize]));
-                if edges.windows(2).any(|w| w[0] == w[1]) {
-                    return None;
-                }
-            }
-            for (s, c) in edges {
-                builder.push(s, c);
-            }
-            changed.push(if builder.len() == 0 {
-                pages::Page::empty(id)
-            } else {
-                builder.finish()
-            });
         }
-        if !adds.is_empty() || !dels.is_empty() {
-            return None;
+        let mut builder = Builder::new(self.objects(), adds, edits, check);
+        while let Some(subject) = adds
+            .first()
+            .into_iter()
+            .chain(dels.first())
+            .map(|r| r[1])
+            .min()
+        {
+            let removed = take_run(&mut dels, subject);
+            let added = take_run(&mut adds, subject);
+            builder.splice(subject, self.base_run(subject), added, removed, check)?;
         }
+        let changes = builder.finish();
+        changes.trace(predicate, inserted, deleted);
         Some(Arc::new(Self {
             rows,
             layout: self.layout.clone(),
-            patch: Some(Changes {
-                objects: objects.into_boxed_slice(),
-                pages: changed.into_boxed_slice(),
-            }),
+            patch: Some(changes),
         }))
     }
 }

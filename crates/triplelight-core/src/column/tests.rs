@@ -131,8 +131,6 @@ fn patches_shadow_deleted_pages_and_preserve_global_lanes_and_snapshots() {
     check(&empty, &flat, &Edges::new(), &direct);
     assert!(edit(&base, &[(100, 3)], &[]).is_none());
     assert!(edit(&base, &[], &[(101, 3)]).is_none());
-    let scattered: Vec<_> = (1..=33).map(|i| (i * 4096, 100)).collect();
-    assert!(edit(&base, &scattered, &[]).is_none());
 }
 
 #[test]
@@ -207,4 +205,108 @@ fn never_publish_partial_multivalued_sparse_or_over_budget_columns() {
     );
     let failed = [batch(&[(1, 2)]), Err(io::Error::other("read failed"))];
     assert!(FunctionalColumn::encode(failed.into_iter(), 2, 128).is_err());
+}
+
+#[test]
+fn splices_across_holes_boundaries_and_new_subjects_match_rebuilt_joins() {
+    let delta = crate::model::id_tag::DELTA << 60;
+    let mut sparse: Edges = (4020..8250).step_by(7).map(|s| (s, 11 + s % 7)).collect();
+    sparse.extend([(4095, 4), (4095, 9), (4095, 17), (4096, 23), (u64::MAX, 5)]);
+    let dense: Edges = (4000..8200)
+        .filter(|s| s % 13 != 0)
+        .map(|s| (s, 1 + s % 19))
+        .collect();
+    let mut cases = Vec::new();
+    for old in [dense, sparse] {
+        let base = encode(&old);
+        // Edits on one side can skip over an earlier edit on the other.
+        // Include full runs, holes in a flat page, partial deletions from
+        // a many-valued run and two pages with no old slots.
+        let mut now: Edges = old
+            .iter()
+            .copied()
+            .filter(|&(s, o)| s % 11 != 0 && s != 4096 && (s != 4095 || o != 9))
+            .collect();
+        now.extend([
+            (1, 21),
+            (3999, 3),
+            (4095, 1),
+            (4095, 8),
+            (4095, 22),
+            (8191, 12),
+            (8192, 31),
+            (9000, 1),
+            (delta, 7),
+            (delta, 14),
+            (u64::MAX, 20),
+        ]);
+        let adds: Vec<_> = now.difference(&old).copied().collect();
+        let dels: Vec<_> = old.difference(&now).copied().collect();
+        let changed = edit(&base, &adds, &dels).unwrap();
+        assert_eq!(changed.edge_bound(), now.len());
+        cases.push((base, old));
+        cases.push((changed, now));
+    }
+    for (left, k) in &cases {
+        for (right, v) in &cases {
+            check(left, right, k, v);
+        }
+    }
+}
+
+#[test]
+fn patch_payload_tracks_subject_runs_not_page_or_dictionary_size() {
+    // One, then many replacements in each of 128 disjoint pages. Every
+    // object introduced at one subject already has a lane elsewhere.
+    let old: Edges = (0..8192)
+        .map(|i| (4096 * (i / 64) + i % 64, i + 1))
+        .collect();
+    let base = encode(&old);
+    for width in [1, 64] {
+        let dels: Vec<_> = old
+            .iter()
+            .copied()
+            .filter(|&(s, _)| s % 4096 < width)
+            .collect();
+        let adds: Vec<_> = dels.iter().map(|&(s, o)| (s, 1 + o % 8192)).collect();
+        let changed = edit(&base, &adds, &dels).unwrap();
+        assert_eq!(base.lanes(), changed.lanes());
+        // Each replacement needs one 16-byte subject record and a code.
+        assert_eq!(changed.heap_bytes() - base.heap_bytes(), 20 * dels.len());
+        let mut now = old.clone();
+        for e in dels {
+            now.remove(&e);
+        }
+        now.extend(adds);
+        check(&base, &changed, &old, &now);
+        check(&changed, &base, &now, &old);
+    }
+    let adds: Vec<_> = (0..=PredicateColumn::MAX_PATCH_EDITS as u64)
+        .map(|s| (s, 9000))
+        .collect();
+    assert!(edit(&base, &adds, &[]).is_none());
+    assert!(!base.pinned());
+}
+
+#[test]
+fn patch_budget_counts_old_and_new_degrees_and_rejects_bad_deltas() {
+    let rows: Vec<_> = (1..=3)
+        .flat_map(|i| (1..=50_000).map(move |o| (i * 4096, o)))
+        .collect();
+    let base = Arc::new(
+        PredicateColumn::encode(rows.chunks(1024).map(batch), rows.len(), 4 << 20, true)
+            .unwrap()
+            .unwrap(),
+    );
+    let dels = [(4096, 1), (8192, 2), (12288, 3)];
+    let two = edit(&base, &[], &dels[..2]).unwrap();
+    assert_eq!(two.edge_bound(), rows.len() - 2);
+    assert!(edit(&two, &[], &dels[2..]).is_none());
+    assert!(edit(&base, &[], &dels).is_none());
+    assert!(edit(&base, &[(10, 1), (10, 1)], &[]).is_none());
+    assert!(edit(&base, &[(20, 1), (10, 1)], &[]).is_none());
+    assert!(edit(&base, &[(10, 0)], &[]).is_none());
+    assert!(edit(&base, &dels[..1], &dels[..1]).is_none());
+    drop(two);
+    assert!(!base.pinned());
 }

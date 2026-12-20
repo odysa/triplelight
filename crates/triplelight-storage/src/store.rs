@@ -228,7 +228,7 @@ impl Snapshot for Overlay {
         -> Result<Option<std::sync::Arc<triplelight_core::column::PredicateColumn>>, std::io::Error> {
         let i = slot(Perm::Pso);
         let (adds, dels) = (range(&self.delta.adds[i], &[p]), range(&self.delta.dels[i], &[p]));
-        if adds.len().saturating_add(dels.len()) > 4096 { return Ok(None); }
+        if !triplelight_core::column::PredicateColumn::patch_fits(p, adds.len().saturating_add(dels.len())) { return Ok(None); }
         Ok(self.base.predicate_column(p, max_rows, check)?.and_then(|c| c.patched(adds, dels, check)))
     }
     /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives

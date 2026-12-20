@@ -1,12 +1,11 @@
 //! Start with a flat vector. On the first proof that it cannot represent
 //! the scan, migrate only the already encoded prefix and continue in pages.
 //! No second index scan, second dictionary, or predicate-wide degree array.
-use super::{TermId, TripleBatch, pages};
+use super::{MAX_LANES, TermId, TripleBatch, pages};
 use std::collections::HashMap;
 use std::io;
 
-pub(super) const MAX_LANES: usize = 262_145;
-pub(super) const MAX_PAGE_EDGES: usize = 65_536;
+const MAX_PAGE_EDGES: usize = 65_536;
 const MAX_PAGES: usize = 65_536;
 
 #[derive(Default)]
