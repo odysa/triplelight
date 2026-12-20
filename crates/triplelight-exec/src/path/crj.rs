@@ -123,6 +123,50 @@ impl<'g> Crj<'g> {
         self.meter.factor(self.cfg, keys, mass, stats)
     }
 
+    /// Keep staging and traversal under one charge. The closure gets
+    /// immutable staged arrays and cannot publish any partial answer.
+    /// Factor logging happens after this interval, on a complete result.
+    fn staged<T>(
+        &mut self, lengths: [u64; 2], charge: Result<u64, &'static str>, slots: Option<usize>,
+        load: impl FnOnce() -> Option<[Vec<TermId>; 2]>,
+        run: impl FnOnce(&mut Self, &[TermId], &[TermId]) -> Option<T>,
+    ) -> Option<T> {
+        let attempt = || {
+            self.meter.reserve_factors(&mut self.space, charge?, slots).ok_or("capacity")?;
+            let [left, right] = load().filter(|[a,b]| [a.len() as u64, b.len() as u64] == lengths).ok_or("staging")?;
+            let started = self.meter.begin();
+            let result = run(self, &left, &right);
+            self.meter.product_elapsed(started);
+            result.ok_or("capacity")
+        };
+        match attempt() {
+            Ok(done) => Some(done),
+            Err(reason) => { self.failure.get_or_insert(reason); None }
+        }
+    }
+
+    /// Exchange probes once before the first strip. A finished row has
+    /// no remaining keys in this strip. Its frontier and verdicts can
+    /// expire together, while column prefixes live through the strip.
+    fn begin_strips(&mut self, transposed: bool, strips: usize) {
+        if transposed { self.searches.transpose() }
+        self.meter.strip_layout(transposed, strips);
+    }
+
+    fn close_row(&mut self) {
+        if self.meter.close_row(self.searches.counts(), self.verdicts.len()) {
+            self.searches.recycle(false, &mut self.space);
+            self.verdicts.recycle(&mut self.space);
+        }
+    }
+
+    fn close_strip(&mut self, count: Option<u64>) -> Option<()> {
+        if count.is_none() { self.close_row() }
+        let columns = self.searches.counts().1;
+        self.searches.recycle(true, &mut self.space);
+        self.meter.close_strip(columns, count, &mut self.space)
+    }
+
     pub(crate) fn test(&mut self, source: TermId, target: TermId) -> Option<bool> {
         self.pivot((source, target), None)
     }
@@ -230,7 +274,7 @@ impl<'g> Crj<'g> {
     pub(crate) fn finish(self, rows: usize) {
         self.space.check();
         let (sources, targets) = self.searches.counts();
-        let counts = Counts { sources, targets, pairs: self.verdicts.len() };
+        let counts = self.meter.strip_counts().unwrap_or_else(|| Counts { sources, targets, pairs: self.verdicts.len() });
         let reason = self.failure.unwrap_or("eligible");
         self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());
     }
@@ -269,6 +313,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         if cfg.mode == Mode::Auto {
             report("auto_hold", Counts::default());
+            return false
+        }
+        // A declined strip plan must not retry with unlimited root retention.
+        if rectangle::strip_slots().is_some() {
+            report("strip_only", Counts::default());
             return false
         }
         let Some(batch) = self.crj_pairs(path) else {

@@ -29,12 +29,20 @@ struct Event {
 struct Tiny {
     events: Vec<Event>,
     decisions: Vec<(Pair, u64, Proof)>,
+    // One entry for each finished strip. The positions are global
+    // exclusive ends in the round and pivot streams, respectively.
+    strips: Vec<[u64; 3]>,
 }
 
 impl Tiny {
-    fn write(&self, file: &Path, mode: Mode, plus: bool, inverse: bool, known: bool) -> io::Result<()> {
+    fn write(&self, file: &Path, mode: Mode, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
         let mut w = io::BufWriter::new(append(file)?);
-        write!(w, "{{\"v\":1,\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", mode.name())?;
+        if let Some(c) = cap {
+            write!(w, "{{\"v\":2,\"slots\":{},\"transposed\":{},\"strips\":{:?},", c.slots, c.transposed, self.strips)?;
+        } else {
+            w.write_all(b"{\"v\":1,")?;
+        }
+        write!(w, "\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", mode.name())?;
         for (i, &((TermId(s), TermId(t)), _, _)) in self.decisions.iter().enumerate() {
             if i != 0 { w.write_all(b",")? }
             write!(w, "[{s},{t}]")?;
@@ -70,6 +78,23 @@ impl Tiny {
     }
 }
 
+/// During one strip the touched rows are a prefix of the streamed
+/// factor. The maximum prefix over all strips counts distinct rows.
+/// The kept columns belong to exactly one strip each.
+#[derive(Default)]
+struct Cap {
+    slots: usize,
+    strips: usize,
+    completed: usize,
+    transposed: bool,
+    peak: usize,
+    row_admissions: usize,
+    column_admissions: usize,
+    rows_in_strip: usize,
+    distinct_rows: usize,
+    pivots: usize,
+}
+
 #[derive(Default)]
 pub(super) struct Meter {
     timed: bool,
@@ -81,6 +106,9 @@ pub(super) struct Meter {
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
+    cap: Option<Cap>,
+    factor_bytes: u64,
+    factor_request: u64,
 }
 
 impl Meter {
@@ -93,10 +121,70 @@ impl Meter {
         (self.events, self.rounds, self.seeks, self.edges)
     }
 
+    #[cfg(test)]
+    pub(super) fn strip_work(&self) -> (usize, usize, usize, usize) {
+        let c = self.cap.as_ref().expect("capped plan");
+        (c.completed, c.peak, c.row_admissions, c.column_admissions)
+    }
+
     pub(super) fn begin(&self) -> Option<Instant> { self.timed.then(Instant::now) }
 
     pub(super) fn end(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.total_ns += t.elapsed().as_nanos() }
+    }
+
+    /// This interval covers building the weighted factors, maintaining
+    /// the product, recycling cursors and all individual pivot intervals.
+    pub(super) fn product_elapsed(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.total_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn reserve_factors(&mut self, space: &mut Space<'_>, bytes: u64, slots: Option<usize>) -> Option<()> {
+        self.factor_request = bytes;
+        self.cap = slots.map(|slots| Cap { slots, ..Cap::default() });
+        space.input(bytes)?;
+        self.factor_bytes = bytes;
+        Some(())
+    }
+
+    pub(super) fn strip_layout(&mut self, transposed: bool, strips: usize) {
+        let c = self.cap.as_mut().expect("strip slots reserved");
+        c.transposed = transposed;
+        c.strips = strips;
+    }
+
+    pub(super) fn strip_counts(&self) -> Option<Counts> {
+        let c = self.cap.as_ref()?;
+        let (rows, cols) = (c.distinct_rows, c.column_admissions);
+        let (sources, targets) = if c.transposed { (cols, rows) } else { (rows, cols) };
+        Some(Counts { sources, targets, pairs: c.pivots })
+    }
+
+    /// Counts are taken immediately before each eviction, including
+    /// the last partially opened row if an allocation failed.
+    pub(super) fn close_row(&mut self, (f, r): (usize, usize), pivots: usize) -> bool {
+        let Some(c) = self.cap.as_mut() else { return false };
+        debug_assert!(f <= 1 && f + r <= c.slots);
+        c.peak = c.peak.max(f + r);
+        c.row_admissions += f;
+        c.rows_in_strip += f;
+        c.distinct_rows = c.distinct_rows.max(c.rows_in_strip);
+        c.pivots += pivots;
+        true
+    }
+
+    pub(super) fn close_strip(&mut self, columns: usize, count: Option<u64>, space: &mut Space<'_>) -> Option<()> {
+        let c = self.cap.as_mut().expect("strip slots reserved");
+        c.rows_in_strip = 0;
+        c.column_admissions += columns;
+        let Some(n) = count else { return Some(()) };
+        c.completed += 1;
+        if let Some(t) = &mut self.trace {
+            let len = t.strips.len();
+            if len == t.strips.capacity() { space.grow(&mut t.strips, (2 * len).max(4))? }
+            t.strips.push([self.rounds, t.decisions.len() as u64, n]);
+        }
+        Some(())
     }
 
     pub(super) fn probe<T>(&mut self, seek: bool, read: impl FnOnce() -> T) -> T {
@@ -139,18 +227,28 @@ impl Meter {
     }
 
     pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
-        let fallback = matches!(reason, "capacity" | "policy");
+        let fallback = matches!(reason, "capacity" | "policy" | "staging");
         let eligible = fallback || matches!(reason, "eligible" | "observe_capacity" | "auto_hold");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
         let known = walk.is_some_and(|w| w.predicate.is_some());
         if let Some(path) = &cfg.log {
             let Counts { sources, targets, pairs } = cardinalities;
+            let mut product = String::new();
+            if self.factor_request != 0 {
+                product = format!(",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes);
+            }
+            if let Some(c) = &self.cap {
+                use std::fmt::Write;
+                write!(&mut product, ",\"slots\":{},\"strips\":{},\"completed_strips\":{},\"transposed\":{},\
+                    \"peak_cursors\":{},\"row_admissions\":{},\"column_admissions\":{}",
+                    c.slots, c.strips, c.completed, c.transposed, c.peak, c.row_admissions, c.column_admissions).unwrap();
+            }
             let line = format!(
                 "{{\"v\":1,\"strategy\":\"{}\",\"eligible\":{eligible},\"reason\":\"{reason}\",\"rows\":{rows},\
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
-                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"trace_omitted\":{}}}\n",
+                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"trace_omitted\":{}{product}}}\n",
                 mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );
@@ -159,7 +257,7 @@ impl Meter {
             }
         }
         if !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
-            && let Err(e) = trace.write(path, mode, plus, inverse, known)
+            && let Err(e) = trace.write(path, mode, plus, inverse, known, self.cap.as_ref())
         {
             eprintln!("TL_CRJ_TRACE write failed: {e}");
         }

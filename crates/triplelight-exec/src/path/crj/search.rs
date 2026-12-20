@@ -113,6 +113,11 @@ impl<'g> Side<'g> {
 
     fn count(&self) -> usize { self.roots.len() }
 
+    fn recycle(&mut self, space: &mut Space<'_>) {
+        self.roots.recycle(space);
+        self.seen.recycle(space);
+    }
+
     fn exhausted(&self, id: u32) -> bool { self.roots.get(id).done() }
 
     fn has(&self, root: u32, endpoint: TermId) -> bool {
@@ -220,6 +225,17 @@ impl<'g> Searches<'g> {
     }
 
     pub(super) fn counts(&self) -> (usize, usize) { (self.forward.count(), self.reverse.count()) }
+
+    /// A transposed product tests the opposite walk on swapped endpoints.
+    /// Transfer the actual probes before any root has been opened.
+    pub(super) fn transpose(&mut self) {
+        debug_assert_eq!(self.counts(), (0, 0));
+        std::mem::swap(&mut self.forward, &mut self.reverse);
+    }
+
+    pub(super) fn recycle(&mut self, reverse: bool, space: &mut Space<'_>) {
+        if reverse { self.reverse.recycle(space) } else { self.forward.recycle(space) }
+    }
 
     fn side(&self, reverse: bool) -> &Side<'g> {
         if reverse { &self.reverse } else { &self.forward }

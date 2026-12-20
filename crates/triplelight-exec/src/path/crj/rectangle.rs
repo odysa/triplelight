@@ -11,6 +11,7 @@ use super::{
     labels::{Labels, Pending},
 };
 use crate::id_hash::IdMap;
+use std::sync::OnceLock;
 
 const NONE: usize = usize::MAX;
 const PENDING: usize = 0;
@@ -22,6 +23,15 @@ pub(in crate::path) enum Strategy {
     Matching,
     Two,
     TwoMatched,
+}
+
+/// A malformed request must never silently run the uncapped plan.
+pub(in crate::path) fn strip_slots() -> Option<usize> {
+    static SLOTS: OnceLock<Option<usize>> = OnceLock::new();
+    *SLOTS.get_or_init(|| {
+        std::env::var_os("TL_CRJ_STRIP")
+            .map(|s| s.to_str().and_then(|n| n.parse().ok()).unwrap_or(0))
+    })
 }
 
 struct Axis {
@@ -50,6 +60,33 @@ impl Axis {
             axis.mass[j] += 1;
         }
         axis
+    }
+
+    fn band(&self, start: usize, end: usize) -> Band<'_> {
+        Band {
+            keys: &self.keys[start..end],
+            mass: &self.mass[start..end],
+            rank: &self.rank,
+            start,
+        }
+    }
+}
+
+/// A strip borrows the global dictionary so every replay uses exactly
+/// the same definition of an exterior witness. For an arrival scan,
+/// convert the global rank to a local one only inside this strip.
+#[derive(Clone, Copy)]
+struct Band<'a> {
+    keys: &'a [TermId],
+    mass: &'a [u64],
+    rank: &'a IdMap<usize>,
+    start: usize,
+}
+
+impl Band<'_> {
+    fn index(&self, key: TermId) -> Option<usize> {
+        let at = self.rank.get(&key)?.checked_sub(self.start)?;
+        (at < self.keys.len()).then_some(at)
     }
 }
 
@@ -88,7 +125,7 @@ struct Partition {
 }
 
 impl Partition {
-    fn new(targets: &Axis, check: impl Fn()) -> Self {
+    fn new(targets: Band<'_>, check: impl Fn()) -> Self {
         let m = targets.keys.len();
         let mut state = Self {
             columns: Vec::with_capacity(m),
@@ -163,55 +200,119 @@ struct Tally {
 /// At most one column and one group per target occurrence. Allow
 /// two key directories and the group map at < 50% occupancy,
 /// both input arrays, all links, ranks, weights and live ordinals.
-pub(in crate::path) fn factor_reservation(n: u64, m: u64, strategy: Strategy) -> Option<u64> {
+fn factor_reservation(n: u64, m: u64, strategy: Strategy, slots: Option<usize>) -> Option<u64> {
     let total = n.checked_add(m)?;
     if total > 1 << 24 {
         return None;
     }
+    let columns = slots.map_or(m, |k| n.min(m).min(k.saturating_sub(1) as u64));
     let extra = if matches!(strategy, Strategy::Two | Strategy::TwoMatched) {
         // A column can have only one singleton group, one permanent
         // pair and two incidences. Include spare hash capacity, dense
         // list growth, temporary restorations and all forward labels.
-        4096 * m + 4096
+        4096 * columns + 4096
     } else {
         0
     };
-    Some(512 + 256 * total + extra)
+    // Two 8-byte axis arrays, raw IDs, the ID directory with slack and
+    // control bytes fit in 128 bytes per occurrence. The remaining 128
+    // cover the linked partition, groups and directory per live column.
+    let base = if slots.is_some() {
+        128 * (total + columns)
+    } else {
+        256 * total
+    };
+    Some(512 + base + extra)
 }
 
 pub(in crate::path) fn count_product(
     mut batch: Crj<'_>,
-    left: &[TermId],
-    right: &[TermId],
+    [n, m]: [u64; 2],
     strategy: Strategy,
+    slots: Option<usize>,
+    load: impl FnOnce() -> Option<[Vec<TermId>; 2]>,
 ) -> Option<u64> {
     // No identity cell needs special handling under a positive
     // closure. Unknown predicates and nullable paths use the row plan.
     if !batch.can_retire() {
         return None;
     }
-    let rows = left.len().checked_mul(right.len())?;
-    let sources = Axis::new(left, || batch.check());
-    let targets = Axis::new(right, || batch.check());
-    let total = match strategy {
-        Strategy::Two | Strategy::TwoMatched => discharge_two(
-            &mut batch,
-            &sources,
-            &targets,
-            strategy == Strategy::TwoMatched,
-        ),
-        _ => Partition::new(&targets, || batch.check())
-            .discharge(&mut batch, &sources, &targets, strategy),
+    let rows = usize::try_from(n.checked_mul(m)?).ok()?;
+    let charge = if slots
+        .is_some_and(|k| k < 2 || matches!(strategy, Strategy::Matching | Strategy::TwoMatched))
+    {
+        Err("policy")
+    } else {
+        factor_reservation(n, m, strategy, slots).ok_or("capacity")
     };
-    if let Some(tally) = &total {
+    let complete = batch.staged([n, m], charge, slots, load, |batch, left, right| {
+        let sources = Axis::new(left, || batch.check());
+        let targets = Axis::new(right, || batch.check());
+        let total = match slots {
+            None => discharge(
+                batch,
+                &sources,
+                targets.band(0, targets.keys.len()),
+                strategy,
+            ),
+            Some(k) => strips(batch, &sources, &targets, strategy, k),
+        }?;
+        Some((sources, targets, total))
+    });
+    let answer = complete.map(|(sources, targets, tally)| {
         batch.record_product(
             [&sources.keys, &targets.keys],
             [&sources.mass, &targets.mass],
             [tally.answers, tally.bulk, tally.scanned],
         );
-    }
+        tally.answers
+    });
     batch.finish(rows);
-    Some(total?.answers)
+    answer
+}
+
+fn discharge(
+    batch: &mut Crj<'_>,
+    sources: &Axis,
+    targets: Band<'_>,
+    strategy: Strategy,
+) -> Option<Tally> {
+    match strategy {
+        Strategy::Two | Strategy::TwoMatched => {
+            discharge_two(batch, sources, targets, strategy == Strategy::TwoMatched)
+        }
+        _ => Partition::new(targets, || batch.check()).discharge(batch, sources, targets, strategy),
+    }
+}
+
+fn strips(
+    batch: &mut Crj<'_>,
+    left: &Axis,
+    right: &Axis,
+    strategy: Strategy,
+    slots: usize,
+) -> Option<Tally> {
+    let transposed = left.keys.len() < right.keys.len();
+    let (rows, cols) = if transposed {
+        (right, left)
+    } else {
+        (left, right)
+    };
+    let width = slots - 1;
+    let n = cols.keys.len();
+    batch.begin_strips(transposed, n.div_ceil(width));
+    let mut sum = Tally::default();
+    for start in (0..n).step_by(width) {
+        batch.check();
+        let band = cols.band(start, n.min(start.saturating_add(width)));
+        let tally = discharge(batch, rows, band, strategy);
+        batch.close_strip(tally.as_ref().map(|t| t.answers))?;
+        let t = tally?;
+        sum.answers = sum.answers.checked_add(t.answers)?;
+        sum.bulk = sum.bulk.checked_add(t.bulk)?;
+        sum.scanned = sum.scanned.checked_add(t.scanned)?;
+    }
+    Some(sum)
 }
 
 impl Partition {
@@ -219,7 +320,7 @@ impl Partition {
         &mut self,
         batch: &mut Crj<'_>,
         sources: &Axis,
-        targets: &Axis,
+        targets: Band<'_>,
         strategy: Strategy,
     ) -> Option<Tally> {
         let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
@@ -229,7 +330,7 @@ impl Partition {
             // retain its paired prefixes. No output is paid in this pass.
             // Pending columns are initially linked in target rank order.
             let mut previous = NONE;
-            for (j, (&s, &t)) in sources.keys.iter().zip(&targets.keys).enumerate() {
+            for (j, (&s, &t)) in sources.keys.iter().zip(targets.keys).enumerate() {
                 let mark = &mut self.columns[j].mark;
                 batch.test_hub(s, t, &mut None, mark, outside)?;
                 if let Some(key) = batch.first_outside(t, true, mark, outside) {
@@ -315,7 +416,7 @@ impl Partition {
                     if forward {
                         for v in batch.arrivals(s, false) {
                             tally.scanned += 1;
-                            if let Some(&k) = targets.rank.get(&v) {
+                            if let Some(k) = targets.index(v) {
                                 let c = &self.columns[k];
                                 if c.group != NONE && c.visited != i && c.group != paid {
                                     tally.answers += sources.mass[i] * targets.mass[k];
@@ -339,6 +440,7 @@ impl Partition {
                     break;
                 }
             }
+            batch.close_row();
         }
         Some(tally)
     }
@@ -349,14 +451,14 @@ impl Partition {
 fn discharge_two(
     batch: &mut Crj<'_>,
     sources: &Axis,
-    targets: &Axis,
+    targets: Band<'_>,
     matching: bool,
 ) -> Option<Tally> {
     let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
-    let mut left = vec![Labels::EMPTY; sources.keys.len()];
+    let mut left = vec![Labels::EMPTY; if matching { sources.keys.len() } else { 0 }];
     let mut right = vec![Labels::EMPTY; targets.keys.len()];
     if matching {
-        for (j, (&s, &t)) in sources.keys.iter().zip(&targets.keys).enumerate() {
+        for (j, (&s, &t)) in sources.keys.iter().zip(targets.keys).enumerate() {
             batch.test_two(s, t, &mut left[j], &mut right[j], outside)?;
         }
     }
@@ -375,8 +477,9 @@ fn discharge_two(
         if pending.remaining() == 0 {
             break;
         }
+        let mut label = left.get(i).copied().unwrap_or(Labels::EMPTY);
         loop {
-            let Some(j) = pending.take(left[i]) else {
+            let Some(j) = pending.take(label) else {
                 let contribution = sources.mass[i] * pending.remaining();
                 tally.answers += contribution;
                 tally.bulk += contribution;
@@ -384,7 +487,7 @@ fn discharge_two(
             };
             outstanding[j] = false;
             let t = targets.keys[j];
-            let yes = batch.test_two(s, t, &mut left[i], &mut right[j], outside)?;
+            let yes = batch.test_two(s, t, &mut label, &mut right[j], outside)?;
             let (forward, reverse) = batch.exhausted(s, t)?;
             if reverse {
                 for v in batch.arrivals(t, true) {
@@ -404,7 +507,7 @@ fn discharge_two(
             if forward {
                 for v in batch.arrivals(s, false) {
                     tally.scanned += 1;
-                    if let Some(&c) = targets.rank.get(&v)
+                    if let Some(c) = targets.index(v)
                         && outstanding[c]
                     {
                         tally.answers += sources.mass[i] * targets.mass[c];
@@ -420,12 +523,14 @@ fn discharge_two(
             outstanding[j] = true;
             pending.add(j, right[j], targets.mass[j]);
         }
+        batch.close_row();
     }
     Some(tally)
 }
 
 #[cfg(test)]
 mod tests {
+    mod strips;
     use super::*;
     use crate::{
         MemoryBudget,
@@ -500,7 +605,13 @@ mod tests {
                     let batch =
                         Crj::new(&graph, positive(inverse), &cfg, Some(&budget), 0, None).unwrap();
                     assert_eq!(
-                        count_product(batch, &left, &right, plan),
+                        count_product(
+                            batch,
+                            [left.len() as u64, right.len() as u64],
+                            plan,
+                            None,
+                            || { Some([left.to_vec(), right.to_vec()]) }
+                        ),
                         Some(expected),
                         "{bits} {inverse} {plan:?}"
                     );
@@ -526,15 +637,16 @@ mod tests {
         };
         let sources = Axis::new(&keys(0), || {});
         let targets = Axis::new(&keys(n), || {});
-        let result = Partition::new(&targets, || {})
-            .discharge(&mut batch, &sources, &targets, Strategy::Hub)
+        let band = targets.band(0, targets.keys.len());
+        let result = Partition::new(band, || {})
+            .discharge(&mut batch, &sources, band, Strategy::Hub)
             .unwrap();
         assert_eq!(result.answers, 9 * n * n);
         assert_eq!(result.bulk, 9 * (n - 1) * (n - 1));
         assert_eq!(batch.calls, 2 * n as usize - 1);
         let mut matched = Crj::new(&graph, positive(false), &cfg, None, 0, None).unwrap();
-        let result = Partition::new(&targets, || {})
-            .discharge(&mut matched, &sources, &targets, Strategy::Matching)
+        let result = Partition::new(band, || {})
+            .discharge(&mut matched, &sources, band, Strategy::Matching)
             .unwrap();
         assert_eq!(result.answers, 9 * n * n);
         assert_eq!(result.bulk, result.answers);
