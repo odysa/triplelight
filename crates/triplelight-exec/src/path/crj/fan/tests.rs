@@ -92,13 +92,18 @@ fn every_three_node_graph_matches_nested_loops_in_both_orientations() {
                         };
                         let mut crj = Crj::new(&graph, walk, &cfg, None, 0, None).unwrap();
                         let mut fan = crj.factor_fan(normal, true);
+                        let mut actual = vec![];
                         for (i, group) in groups.iter().enumerate() {
                             let v: Vec<_> = group.iter().map(|&j| TermId(ids[j])).collect();
-                            fan.append(TermId(i as u64 + 1), &v).unwrap();
+                            let c = TermId(i as u64 + 1);
+                            if mode == Mode::Meeting {
+                                fan.stream(c, &v, |c, x, y| actual.push((c, x, y))).unwrap();
+                            } else {
+                                fan.append(c, &v).unwrap();
+                            }
                         }
                         // Unique prefixes [0], [0,1], [0,2], [0,1,2], [2].
                         assert_eq!(fan.rows - fan.skipped, 1 + 3 + 3 + 5 + 1);
-                        let mut actual = vec![];
                         assert_eq!(
                             fan.finish(&mut Vec::with_capacity(3), |c, x, y| actual
                                 .push((c, x, y))),
@@ -167,4 +172,46 @@ fn wide_fans_keep_order_and_all_memory_is_released_on_refusal() {
             assert_eq!(cap.used(), 0);
         }
     }
+}
+
+#[test]
+fn streamed_wide_centers_publish_their_leading_square_for_later_groups() {
+    let mut edges = vec![];
+    for n in 1..=9 {
+        edges.push([n, 8, if n == 9 { 1 } else { n + 1 }]);
+    }
+    let graph = Triples::new(&edges);
+    let cfg = Config {
+        mode: Mode::Meeting,
+        log: None,
+        trace: None,
+    };
+    let walk = Walk {
+        predicate: Some(TermId(8)),
+        reverse: false,
+        zero: false,
+        once: false,
+    };
+    let terms: Vec<_> = (1..=9).map(TermId).collect();
+    let mut crj = Crj::new(&graph, walk, &cfg, None, 0, None).unwrap();
+    let mut fan = crj.factor_fan(false, true);
+    let mut expected = vec![];
+    let mut actual = vec![];
+    for (i, n) in [9, 8, 2, 1, 9, 3].into_iter().enumerate() {
+        let c = TermId(i as u64 + 1);
+        for &x in &terms[..n] {
+            for &y in &terms[..n] {
+                expected.push((c, x, y))
+            }
+        }
+        fan.stream(c, &terms[..n], |c, x, y| actual.push((c, x, y)))
+            .unwrap()
+    }
+    assert_eq!(actual, expected);
+    assert_eq!(fan.rows - fan.skipped, 81);
+    assert!(fan.tape.bytes.is_empty());
+    assert_eq!(
+        fan.finish(&mut vec![], |_, _, _| unreachable!()),
+        Some(expected.len())
+    );
 }

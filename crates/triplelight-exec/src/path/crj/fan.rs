@@ -80,6 +80,7 @@ pub(in crate::path) struct Fan<'a, 'g> {
     share: bool,
     rows: usize,
     skipped: usize,
+    streamed: usize,
 }
 
 impl<'g> Crj<'g> {
@@ -94,6 +95,7 @@ impl<'g> Crj<'g> {
             share,
             rows: 0,
             skipped: 0,
+            streamed: 0,
         }
     }
 }
@@ -102,8 +104,21 @@ fn oriented(normal: bool, x: TermId, y: TermId) -> Pair {
     if normal { (x, y) } else { (y, x) }
 }
 
+fn emit_mask(
+    center: TermId,
+    values: &[TermId],
+    mut mask: u64,
+    emit: &mut impl FnMut(TermId, TermId, TermId),
+) {
+    while mask != 0 {
+        let pos = mask.trailing_zeros() as usize;
+        mask &= mask - 1;
+        emit(center, values[pos / WIDTH], values[pos % WIDTH]);
+    }
+}
+
 impl Fan<'_, '_> {
-    pub(in crate::path) fn append(&mut self, center: TermId, values: &[TermId]) -> Option<()> {
+    fn extend(&mut self, values: &[TermId], path: &mut [u32]) -> Option<(u32, usize)> {
         if values.is_empty() || values.contains(&UNBOUND) {
             return None;
         }
@@ -127,9 +142,20 @@ impl Fan<'_, '_> {
                 prefix = i + 1
             }
             parent = id;
+            if let Some(slot) = path.get_mut(i) {
+                *slot = id;
+            }
         }
-        self.tape.push(center, parent, &mut self.join.space)?;
         self.skipped += prefix * prefix;
+        Some((parent, prefix))
+    }
+
+    pub(in crate::path) fn append(&mut self, center: TermId, values: &[TermId]) -> Option<()> {
+        if self.streamed != 0 {
+            return None;
+        }
+        let (parent, prefix) = self.extend(values, &mut [])?;
+        self.tape.push(center, parent, &mut self.join.space)?;
         if prefix == values.len() {
             return Some(());
         }
@@ -150,6 +176,67 @@ impl Fan<'_, '_> {
                     self.join.test(pair.0, pair.1)?;
                 }
             }
+        }
+        Some(())
+    }
+
+    /// A streaming scheduler already knows the verdict on return.
+    /// Carry its bit directly to every newly completed leading square.
+    /// The caller retains all speculative output until the last center.
+    pub(in crate::path) fn stream(
+        &mut self,
+        center: TermId,
+        values: &[TermId],
+        mut emit: impl FnMut(TermId, TermId, TermId),
+    ) -> Option<()> {
+        if self.join.mode.staged() || self.tape.centers != 0 {
+            return None;
+        }
+        self.streamed += 1;
+        let mut path = [END; WIDTH];
+        let (_, prefix) = self.extend(values, &mut path)?;
+        let saved = prefix.min(WIDTH);
+        let mut bits = if saved == 0 {
+            0
+        } else {
+            self.nodes.get(path[saved - 1]).mask
+        };
+        let wide = values.len() > WIDTH;
+        if wide || prefix < values.len() {
+            for (i, &x) in values.iter().enumerate() {
+                let start = if !wide && i < prefix { prefix } else { 0 };
+                for (j, &y) in values.iter().enumerate().skip(start) {
+                    if j.is_multiple_of(4096) {
+                        self.join.check()
+                    }
+                    let yes = if i < prefix && j < prefix {
+                        if i < WIDTH && j < WIDTH {
+                            (bits >> (i * WIDTH + j)) & 1 != 0
+                        } else {
+                            self.accepted(x, y)?
+                        }
+                    } else {
+                        let (source, target) = oriented(self.normal, x, y);
+                        self.join.test(source, target)?
+                    };
+                    if yes {
+                        if i < WIDTH && j < WIDTH {
+                            bits |= 1 << (i * WIDTH + j)
+                        }
+                        if wide {
+                            emit(center, x, y)
+                        }
+                    }
+                }
+            }
+            for (i, &id) in path.iter().enumerate().take(values.len()).skip(saved) {
+                let columns = 0x0101_0101_0101_0101u64 * ((1 << (i + 1)) - 1);
+                let rows = u64::MAX >> ((WIDTH - 1 - i) * WIDTH);
+                self.nodes.edit(id).mask = bits & columns & rows;
+            }
+        }
+        if !wide {
+            emit_mask(center, values, bits, &mut emit)
         }
         Some(())
     }
@@ -198,6 +285,13 @@ impl Fan<'_, '_> {
         mut emit: impl FnMut(TermId, TermId, TermId),
     ) -> Option<usize> {
         self.join.meter.grouped(self.start);
+        if self.streamed != 0 {
+            self.join
+                .meter
+                .fan([self.streamed, self.nodes.len(), 0, self.skipped]);
+            self.join.meter.filter_elapsed(self.start);
+            return Some(self.rows);
+        }
         if self.join.mode.staged() {
             self.join.schedule()?;
         }
@@ -208,7 +302,7 @@ impl Fan<'_, '_> {
                 self.join.check()
             }
             let node = self.nodes.get(id);
-            let mut mask = node.mask;
+            let mask = node.mask;
             let n = node.depth as usize;
             if n <= WIDTH && mask == 0 {
                 continue;
@@ -225,11 +319,7 @@ impl Fan<'_, '_> {
                 cursor = p.parent;
             }
             if n <= WIDTH {
-                while mask != 0 {
-                    let pos = mask.trailing_zeros() as usize;
-                    mask &= mask - 1;
-                    emit(center, scratch[pos / WIDTH], scratch[pos % WIDTH]);
-                }
+                emit_mask(center, scratch, mask, &mut emit)
             } else {
                 // No variable-size answer matrix is retained for wide fans.
                 for &x in scratch.iter() {
