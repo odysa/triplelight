@@ -184,8 +184,9 @@ no scratch directory.
 
 The decoded block cache targets one quarter of physical memory (macOS
 `hw.memsize`, Linux `MemTotal`) or 256 MiB if unknown. Commands that support
-`--cache-mb=N` can override it. The standalone `verify` command uses the
-default. Each open base has its own target. The dictionary receives three
+`--cache-mb=N` can override it. Both verification modes accept this option
+after the base directory. It sets the cache target and leaves the external
+sort buffers unchanged. Each open base has its own target. The dictionary receives three
 shares, each retained triple or quad order receives one, and RDFSNAP7 adds
 one share for the parts table. Without that table a four-order base has seven
 shares (eleven with four quad orders) and a six-order base has nine (fifteen

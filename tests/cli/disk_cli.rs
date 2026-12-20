@@ -15,12 +15,21 @@ fn disk_snapshot_cli_survives_process_restart() {
     let marker = scratch.join("existing");
     std::fs::write(&marker, b"preserve").unwrap();
     let run = |args: &[&str]| Command::new(exe).arg("verify").arg(&snapshot).args(args).output().unwrap();
-    for result in [run(&["--scratch", scratch.to_str().unwrap()]), run(&[&format!("--scratch={}", scratch.display())])] {
+    for result in [
+        run(&["--scratch", scratch.to_str().unwrap()]),
+        run(&[&format!("--scratch={}", scratch.display())]),
+        run(&["--cache-mb=128"]),
+        run(&["--cache-mb", "1", "--scratch", scratch.to_str().unwrap()]),
+        run(&[&format!("--scratch={}", scratch.display()), "--cache-mb=128"]),
+    ] {
         assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
         assert_eq!(result.stdout, verify.stdout);
     }
-    for arg in ["--scratch", "--scratch=", "--unknown"] {
+    for arg in ["--scratch", "--scratch=", "--unknown", "--cache-mb", "--cache-mb=0", "--cache-mb=bad"] {
         assert_eq!(run(&[arg]).status.code(), Some(2));
+    }
+    for flags in [["--cache-mb=2", "--cache-mb=3"], ["--scratch=a", "--scratch=b"], ["--scratch", "--cache-mb=128"]] {
+        assert_eq!(run(&flags).status.code(), Some(2));
     }
     for invalid in [&snapshot, &marker, &root.join("missing")] {
         assert_eq!(run(&["--scratch", invalid.to_str().unwrap()]).status.code(), Some(1));
