@@ -1256,6 +1256,20 @@ where
     pub(super) fn try_pin_cache(&self) -> Option<MutexGuard<'_, ()>> {
         self.verification.try_lock().ok()
     }
+    /// Re-read and validate a range of whole blocks without consulting or
+    /// populating the query cache, reusing the decoded block allocation.
+    pub(super) fn visit_uncached(
+        &self,
+        blocks: std::ops::Range<usize>,
+        mut visit: impl FnMut(&[[TermId; N]]) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let mut rows = Vec::new();
+        for i in blocks {
+            self.read_block_into(i as u64, &mut rows)?;
+            visit(&rows)?;
+        }
+        Ok(())
+    }
     /// Reread and verify every data block, including blocks cached by previous passes.
     pub fn validate(&self) -> io::Result<()> {
         if let Some(_pin) = self.try_pin_cache() {
@@ -1265,10 +1279,7 @@ where
             }
         } else {
             // Clearing a pinned cache would leave two complete generations resident.
-            let mut rows = Vec::new();
-            for i in 0..self.blocks.len() {
-                self.read_block_into(i as u64, &mut rows)?;
-            }
+            self.visit_uncached(0..self.block_count(), |_| Ok(()))?;
         }
         Ok(())
     }

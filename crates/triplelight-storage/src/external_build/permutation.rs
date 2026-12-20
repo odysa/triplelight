@@ -1,6 +1,7 @@
 //! Scratch storage and sorting for the external builder's index permutations.
 use super::bad;
 use crate::{
+    base_format::{COMPACT_TERMS as PAYLOADS, compact_id, expand_id},
     disk_index::{self, DiskIndex, write_index_seekable},
     fixed_sort::FixedSort,
     model::{Perm, TermId},
@@ -10,11 +11,6 @@ use std::{
     io::{self, BufReader, BufWriter, Read, Write},
     path::Path,
 };
-
-const TAG_BITS: u32 = 3;
-const PAYLOAD_BITS: u32 = u32::BITS - TAG_BITS;
-const PAYLOADS: u64 = 1 << PAYLOAD_BITS;
-const COMPACT_MASK: u64 = (((1 << TAG_BITS) - 1) << 60) | (PAYLOADS - 1);
 
 /// The base dictionary assigns consecutive ordinals under tags 1 through 4.
 /// Three bits retain these tags, leaving 29 for the ordinal. Big-endian order
@@ -57,10 +53,7 @@ impl TripleLayout {
         if self.compact {
             let mut row = [[0; 4]; 3];
             for (id, field) in ids.into_iter().zip(&mut row) {
-                if id & !COMPACT_MASK != 0 {
-                    return Err(bad("dictionary ID exceeds scratch width"));
-                }
-                let packed = ((id >> 60) << PAYLOAD_BITS) as u32 | (id as u32);
+                let packed = compact_id(id).ok_or_else(|| bad("dictionary ID exceeds scratch width"))?;
                 *field = packed.to_be_bytes();
             }
             out.write_all(row.as_flattened())?;
@@ -214,10 +207,8 @@ impl<const N: usize, const W: usize, S: Iterator<Item = io::Result<[u8; W]>>> It
                     }
                     let row = std::array::from_fn(|i| {
                         if W == 4 * N {
-                            let packed =
-                                u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
-                                    as u64;
-                            TermId(((packed >> PAYLOAD_BITS) << 60) | (packed & (PAYLOADS - 1)))
+                            let packed = u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
+                            TermId(expand_id(packed))
                         } else {
                             TermId(u64::from_be_bytes(
                                 bytes[i * 8..i * 8 + 8].try_into().unwrap(),

@@ -10,6 +10,23 @@ fn disk_snapshot_cli_survives_process_restart() {
     assert!(built.status.success(),"{}",String::from_utf8_lossy(&built.stderr));
     let verify=Command::new(exe).arg("verify").arg(&snapshot).output().unwrap();
     assert!(verify.status.success(),"{}",String::from_utf8_lossy(&verify.stderr));
+    let scratch = root.join("verification scratch");
+    std::fs::create_dir(&scratch).unwrap();
+    let marker = scratch.join("existing");
+    std::fs::write(&marker, b"preserve").unwrap();
+    let run = |args: &[&str]| Command::new(exe).arg("verify").arg(&snapshot).args(args).output().unwrap();
+    for result in [run(&["--scratch", scratch.to_str().unwrap()]), run(&[&format!("--scratch={}", scratch.display())])] {
+        assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+        assert_eq!(result.stdout, verify.stdout);
+    }
+    for arg in ["--scratch", "--scratch=", "--unknown"] {
+        assert_eq!(run(&[arg]).status.code(), Some(2));
+    }
+    for invalid in [&snapshot, &marker, &root.join("missing")] {
+        assert_eq!(run(&["--scratch", invalid.to_str().unwrap()]).status.code(), Some(1));
+    }
+    assert_eq!(std::fs::read(marker).unwrap(), b"preserve");
+    assert_eq!(std::fs::read_dir(scratch).unwrap().count(), 1);
     let query="SELECT ?s ?o WHERE { ?s <urn:p> ?o } ORDER BY ?s";
     let memory=Command::new(exe).arg("query").arg(&nt).arg(query).arg("--parallel-load=1").output().unwrap();
     for _ in 0..2 {

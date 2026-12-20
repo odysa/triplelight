@@ -164,6 +164,22 @@ that range. Only one pass may pin a given index at a time. Wide ID ranges,
 overlapping passes and insufficient space retain the ordinary membership
 probe. Validation still rereads the on-disk bytes.
 
+For an SPO index larger than its cache share, run
+`triplelight verify <base> --scratch=<temporary-directory>` or call
+`DiskSnapshot::verify_with_scratch`. Use an existing directory outside the
+base on a disk with space for 12 bytes per triple, or 24 for wide IDs. The
+compact encoding covers base tags 1 through 4 with ordinals below 2^29.
+The command creates one private temporary file, immediately unlinks it and
+releases its space on close. It never removes the directory.
+
+This option checks every triple block without filling the query cache.
+It partitions one permutation at a time by SPO key ranges, sorts each
+partition in memory and compares every row with the corresponding SPO
+blocks. Each partition holds up to 4,194,304 triples (48 MiB compact or
+96 MiB wide). The write buffers are released before sorting. Dictionary,
+named graph, RDF 1.2 and reference checks still apply. Plain `verify` needs
+no scratch directory.
+
 ## Block cache
 
 The decoded block cache targets one quarter of physical memory (macOS

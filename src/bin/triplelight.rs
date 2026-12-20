@@ -133,8 +133,23 @@ fn main() {
 
     match args.get(1).map(String::as_str) {
         Some("verify") => {
-            if args.len() != 3 { eprintln!("usage: triplelight verify <directory>"); std::process::exit(2); }
-            let result=DiskSnapshot::open(&args[2]).and_then(|s|s.verify());
+            let usage = "usage: triplelight verify <directory> [--scratch=<temporary-directory>]";
+            let scratch = match &args[2..] {
+                [help] if help == "--help" || help == "-h" => {
+                    println!("{usage}\n    --scratch  Existing directory outside the snapshot. Uses 12 bytes per triple or 24 for wide IDs.");
+                    return;
+                }
+                [_] => None,
+                [_, flag] if flag.starts_with("--scratch=") && flag.len() > "--scratch=".len() => {
+                    flag.strip_prefix("--scratch=")
+                }
+                [_, flag, dir] if flag == "--scratch" && !dir.is_empty() => Some(dir.as_str()),
+                _ => { eprintln!("{usage}"); std::process::exit(2); }
+            };
+            let result = DiskSnapshot::open(&args[2]).and_then(|s| match scratch {
+                Some(dir) => s.verify_with_scratch(dir),
+                None => s.verify(),
+            });
             if let Err(e)=result { eprintln!("verification failed: {e}"); std::process::exit(1); }
             println!("snapshot verified");
             // File sizes, so a receipt shows what each order and the dictionary cost (task #73).
