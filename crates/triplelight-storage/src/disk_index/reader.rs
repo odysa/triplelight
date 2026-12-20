@@ -70,7 +70,9 @@ where
         if !checksum_ok {
             return Err(invalid("index block checksum mismatch"));
         }
-        if self.compressed {
+        if let Some(source) = &self.osp && bytes.len() == super::transpose::REFERENCE {
+            super::transpose::project(source, bytes, n, out)?;
+        } else if self.compressed {
             block_codec::decode_into::<N>(bytes, n, self.rotated, out)?;
         } else {
             out.clear();
@@ -107,7 +109,7 @@ where
         if blocks.start > blocks.end || blocks.end > self.block_count() {
             return Err(invalid("block out of range"));
         }
-        // Opening the index already established a contiguous layout. Group
+        // Projected blocks need not be adjacent in logical order. Group
         // adjacent blocks in one bounded positional read without changing
         // checksum, row-count, ordering or callback boundaries.
         const READ_BYTES: usize = 256 << 10;
@@ -120,7 +122,7 @@ where
             let mut end = start + 1;
             while end < blocks.end {
                 let next = size + self.blocks[end].length as usize;
-                if next > READ_BYTES {
+                if next > READ_BYTES || self.blocks[end].offset != first.offset + size as u64 {
                     break;
                 }
                 size = next;

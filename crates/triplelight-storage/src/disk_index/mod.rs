@@ -1,6 +1,8 @@
 //! Fallible immutable on-disk ordered index with block checksums.
 //! Checksums detect accidental corruption; the manifest is not authenticated.
 mod tail;
+mod transpose;
+pub(crate) use transpose::transpose_pos;
 
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
@@ -589,6 +591,7 @@ pub struct DiskIndex<const N: usize = 3> {
     /// Bumped by `clear_cache`; memo entries from an older epoch are ignored, so verification re-reads from disk.
     epoch: AtomicU64,
     file: File,
+    osp: Option<File>,
     rows: u64,
     identity: [u8; 32],
     /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
@@ -628,10 +631,12 @@ where
             Some("gspo" | "gsop" | "gpso" | "gpos" | "gosp" | "gops") => Some(QUAD_TRACE_SLOT),
             _ => None,
         };
-        let file = File::open(path)?;
+        let file = File::open(&path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
+        let projection = N == 3 && &header[..8] == transpose::MAGIC;
         let (compressed, rotated, use_crc32c) = match &header[..8] {
+            _ if projection => (true, true, true),
             m if N == 3 && m == MAGIC_V2 => (false, false, false),
             m if m == <Width<N> as SupportedWidth<N>>::OLDER => (true, false, false),
             m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (true, true, false),
@@ -686,6 +691,11 @@ where
         let mut entries = Vec::with_capacity(block_count);
         let mut legacy_sha256 = (!use_crc32c).then(|| Vec::with_capacity(block_count));
         let mut data_pos = HEADER;
+        if projection {
+            entries.resize(block_count, BlockMeta { offset: 0, length: 0, checksum: 0 });
+            last_keys.resize(block_count, [TermId(0); N]);
+        }
+        let mut osp = None;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;
             let last = decode_row::<N>(&item[..w]);
@@ -699,32 +709,52 @@ where
                 0
             };
             if last.iter().any(|x| x.0 == 0)
-                || last_keys.last().is_some_and(|prev| *prev >= last)
+                || !projection && last_keys.last().is_some_and(|prev| *prev >= last)
             {
                 return Err(invalid("invalid block directory"));
             }
             let len = if !compressed {
                 (rows - (i as u64) * BLOCK_ROWS).min(BLOCK_ROWS) * ROW
+            } else if projection {
+                u64::from(u32::from_le_bytes(item[w+4..w+8].try_into().unwrap()))
             } else if use_crc32c {
                 u64::from_le_bytes(item[w + 4..w + 12].try_into().unwrap())
             } else {
                 u64::from_le_bytes(item[w + 32..w + 40].try_into().unwrap())
             };
             let codec_header = super::block_codec::header_len(N) as u64;
-            if compressed && !(codec_header..=codec_header + BLOCK_ROWS * row_bytes(N)).contains(&len) {
+            if projection && len == transpose::REFERENCE as u64 {
+                if osp.is_none() {
+                    let sibling = path.as_ref().with_file_name("osp");
+                    osp = Some(File::open(sibling)?);
+                }
+            } else if compressed && !(codec_header..=codec_header + BLOCK_ROWS * row_bytes(N)).contains(&len) {
                 return Err(invalid("invalid compressed block length"));
             }
             let next = data_pos
                 .checked_add(len)
                 .filter(|n| *n <= offset)
                 .ok_or_else(|| invalid("block offset out of range"))?;
-            last_keys.push(last);
-            entries.push(BlockMeta {
+            let entry = BlockMeta {
                 offset: data_pos,
                 length: u32::try_from(len).map_err(|_| invalid("block too large"))?,
                 checksum,
-            });
+            };
+            if projection {
+                let slot = u32::from_le_bytes(item[w+8..w+12].try_into().unwrap()) as usize;
+                if slot >= block_count || entries[slot].length != 0 {
+                    return Err(invalid("invalid POS directory permutation"));
+                }
+                last_keys[slot] = last;
+                entries[slot] = entry;
+            } else {
+                last_keys.push(last);
+                entries.push(entry);
+            }
             data_pos = next;
+        }
+        if projection && last_keys.windows(2).any(|w| w[0] >= w[1]) {
+            return Err(invalid("invalid POS directory order"));
         }
         if data_pos != offset {
             return Err(invalid("index data length mismatch"));
@@ -734,6 +764,7 @@ where
             instance: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
             epoch: AtomicU64::new(0),
             file,
+            osp,
             rows,
             trace_slot,
             identity: footer,

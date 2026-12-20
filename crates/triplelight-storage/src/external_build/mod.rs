@@ -408,7 +408,15 @@ impl Builder {
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
-        let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0;
+        // Experimental opt-in for the default graph only. Order masks,
+        // graph-first quad indexes and legacy formats retain their builder.
+        let projection = match std::env::var("TL_SHARED_POS").as_deref() {
+            Ok("transpose") => Some(false),
+            Ok("share") => Some(true),
+            _ => None,
+        }.filter(|_| !super::disk_index::index_format_of_this_thread());
+        let pos = Perm::Pos as usize;
+        let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0 && (slot != pos || projection.is_none());
         let jobs: Vec<_> = FILES[1..].iter().copied().zip(Perm::ALL).enumerate().filter(kept).map(|(_, j)| j).collect();
         // The number of retained permutations bounds useful parallelism.
         // Split the global budget only among workers that can actually run.
@@ -425,6 +433,14 @@ impl Builder {
             });
             // Join all workers before returning any failure, so no background writer survives.
             for result in results { identities.push(result?); }
+        }
+        if let Some(share) = projection {
+            let id = match super::disk_index::transpose_pos(dir, share, budget)? {
+                Some(id) => id,
+                None => layout.build(dir, &raw, self.triples, "pos", Perm::Pos, run_budget)?,
+            };
+            let before = (orders & ((1 << pos) - 1)).count_ones() as usize;
+            identities.insert(before + 1, id);
         }
         fs::remove_file(raw)?;
         // Named graphs: six graph-first quad orders and the catalog, only when the dataset has named graphs, so a
