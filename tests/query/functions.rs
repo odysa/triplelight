@@ -61,3 +61,36 @@ fn volatile_functions_differ_per_row_and_now_is_constant() {
         r => panic!("{r:?}"),
     }
 }
+
+#[test]
+fn string_filter_decisions_match_scalar_evaluation_including_errors() {
+    let input = r#"<urn:a> <urn:p> <urn:éclair> .
+<urn:b> <urn:p> "éclair" .
+<urn:c> <urn:p> "éclair"@fr .
+<urn:d> <urn:p> "éclair"@en .
+<urn:e> <urn:p> "01"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<urn:f> <urn:p> _:value .
+<urn:g> <urn:p> "x\nquoted\"é" .
+<urn:h> <urn:p> "" .
+<urn:i> <urn:p> "éclair"^^<urn:custom> .
+"#;
+    let snap = MemorySnapshot::from_ntriples(input.as_bytes()).unwrap();
+    let run = |test: &str| {
+        let q = format!("SELECT ?s WHERE {{ ?s <urn:p> ?x . {test} }} ORDER BY ?s");
+        let QueryResult::Solutions { rows, .. } = query(&snap, &q).unwrap() else { panic!() };
+        rows
+    };
+    for op in ["STRSTARTS", "STRENDS", "CONTAINS"] {
+        for source in ["?x", "STR(?x)"] {
+            for needle in [r#""é""#, r#""ir""#, r#""é"@FR"#, r#""é"@de"#, r#""1""#, r#""""#, r#""\n""#, "17"] {
+                let call = format!("{op}({source}, {needle})");
+                for expression in [call.clone(), format!("!{call}"), format!("!(!{call})")] {
+                    // BIND evaluates the scalar expression before the final
+                    // variable-only test, including type errors under NOT.
+                    let reference = run(&format!("BIND({expression} AS ?ok) FILTER(?ok)"));
+                    assert_eq!(run(&format!("FILTER({expression})")), reference, "{expression}");
+                }
+            }
+        }
+    }
+}

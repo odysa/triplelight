@@ -3,15 +3,15 @@
 mod compare;
 mod dictionary;
 mod frame;
-mod objects;
+mod packed;
 mod source;
 mod wdbench;
 
 use hdt::Hdt;
-use hdt::containers::{Bitmap, ControlInfo, ControlType, Sequence};
+use packed::edges;
 use std::cell::Cell;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io::{self, BufReader};
 use std::path::Path;
 use triplelight_rdf::{BlankNode, Literal, NamedNode, Term};
 use triplelight_storage::external_build;
@@ -90,63 +90,6 @@ impl Domains {
     }
 }
 
-// The two bitmaps delimit objects of one (S,P) pair and predicates of one
-// subject. This scan needs only the encoded lists. Building HDT's reverse
-// search index would allocate a sort record for each triple.
-fn check_ends(ends: &Bitmap, n: usize, groups: usize) -> io::Result<()> {
-    if n == 0
-        || Some(ends.len()) != n.checked_next_multiple_of(64)
-        || ends.num_ones() != groups
-        // The bitmap reader pads to whole words. A padding bit must
-        // never stand in for a missing boundary inside the list.
-        || (n < ends.len() && ends.rank(n) != groups)
-        || !ends.at_last_sibling(n - 1)
-    {
-        return Err(bad("inconsistent HDT adjacency list"));
-    }
-    Ok(())
-}
-
-fn edges(
-    mut reader: impl BufRead,
-    domains: Domains,
-    expected: Option<usize>,
-) -> io::Result<impl Iterator<Item = io::Result<[u32; 3]>>> {
-    let control = ControlInfo::read(&mut reader).map_err(bad)?;
-    if control.control_type != ControlType::Triples
-        || control.format != "<http://purl.org/HDT/hdt#triplesBitmap>"
-        || control.get("order").as_deref() != Some("1")
-    {
-        return Err(bad("expected bitmap triples in SPO order"));
-    }
-    let y = Bitmap::read(&mut reader).map_err(bad)?;
-    let z = Bitmap::read(&mut reader).map_err(bad)?;
-    let predicates = Sequence::read(&mut reader).map_err(bad)?;
-    let objects = objects::Objects::read(reader)?;
-    let n = objects.remaining();
-    check_ends(&y, predicates.entries, domains.subjects)?;
-    check_ends(&z, n, predicates.entries)?;
-    if expected.is_some_and(|m| m != n) {
-        return Err(bad(format!("expected {expected:?} triples, found {n}")));
-    }
-    eprintln!("{} predicate groups, {n} triples", predicates.entries);
-    let (mut subject, mut pair) = (0, 0);
-    let mut previous = None;
-    Ok(objects.enumerate().map(move |(i, object)| {
-        let row = domains.codes(subject, predicates.get(pair), object?)?;
-        // The translation preserves the order of each HDT role. Require
-        // strict SPO order before deduplication can mask a duplicate.
-        if previous.replace(row).is_some_and(|prev| prev >= row) {
-            return Err(bad("HDT triples not in strict SPO order"));
-        }
-        if z.at_last_sibling(i) {
-            subject += usize::from(y.at_last_sibling(pair));
-            pair += 1;
-        }
-        Ok(row)
-    }))
-}
-
 fn import(
     file: &Path,
     directory: &Path,
@@ -207,6 +150,7 @@ fn main() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hdt::containers::{Bitmap, ControlInfo, Sequence};
     use hdt::dict_sect_pfc::DictSectPFC;
     use hdt::four_sect_dict::FourSectDict;
     use std::fs;
@@ -303,21 +247,63 @@ mod tests {
     }
 
     #[test]
-    fn padding_cannot_substitute_for_a_list_end() {
-        assert!(check_ends(&Bitmap::new(&[0b101]), 3, 2).is_ok());
-        assert!(check_ends(&Bitmap::new(&[0b1100]), 3, 2).is_err());
-        assert!(check_ends(&Bitmap::new(&[1 << 63]), 64, 1).is_ok());
+    fn interleaved_lists_check_late_bitmap_and_predicate_checksums() {
+        // Three objects per group put object chunk boundaries inside groups.
+        // One subject covers a complete predicate chunk and a partial tail.
+        let groups = packed::CHUNK + 5;
+        let n = 3 * groups;
+        let mut bytes = Vec::new();
+        ControlInfo::bitmap_triples(1, n as u32)
+            .write(&mut bytes)
+            .unwrap();
+        let mut ends = vec![0; groups.div_ceil(64)];
+        ends[(groups - 1) / 64] = 1 << ((groups - 1) % 64);
+        Bitmap::new(&ends).write(&mut bytes).unwrap();
+        let y = bytes.len() - 1;
+        let mut ends = vec![0; n.div_ceil(64)];
+        for i in (2..n).step_by(3) {
+            ends[i / 64] |= 1 << (i % 64);
+        }
+        Bitmap::new(&ends).write(&mut bytes).unwrap();
+        let z = bytes.len() - 1;
+        Sequence::new((1..=groups).collect::<Vec<_>>())
+            .write(&mut bytes)
+            .unwrap();
+        let trailer = bytes.len() - 1;
+        Sequence::new((0..n).map(|i| i % 3 + 1).collect::<Vec<_>>())
+            .write(&mut bytes)
+            .unwrap();
+        let domains = Domains::from_sections([0, 1, groups, 3]).unwrap();
+        let read = |input| {
+            let source = BufReader::with_capacity(1 << 20, io::Cursor::new(input));
+            edges(source, domains, Some(n)).unwrap()
+        };
+        let mut rows = read(bytes.clone());
+        for i in 0..n {
+            assert_eq!(
+                rows.next().unwrap().unwrap(),
+                [0, (1 + i / 3) as u32, (1 + groups + i % 3) as u32]
+            );
+        }
+        assert!(rows.next().is_none());
+        for i in [y, z, trailer] {
+            let mut corrupt = bytes.clone();
+            corrupt[i] ^= 1;
+            let mut rows = read(corrupt);
+            assert!(rows.by_ref().take(3 * packed::CHUNK).all(|row| row.is_ok()));
+            assert!(rows.any(|row| row.is_err()));
+        }
     }
 
     #[test]
     fn failed_final_chunk_or_tuple_cannot_publish() {
         // One (subject, predicate) list long enough to have emitted a
         // complete chunk before either failure is visible.
-        let count = 20_003;
+        let count = packed::CHUNK + 3_619;
         let mut bytes = Vec::new();
         ControlInfo::global().write(&mut bytes).unwrap();
         ControlInfo::header(0).write(&mut bytes).unwrap();
-        let values: Vec<_> = (1..=count).map(|i| format!("urn:o{i:05}")).collect();
+        let values: Vec<_> = (1..=count).map(|i| format!("urn:o{i:06}")).collect();
         FourSectDict {
             shared: DictSectPFC::compress_iter([], 0, 16),
             subjects: DictSectPFC::compress_iter(["urn:s"], 1, 16),

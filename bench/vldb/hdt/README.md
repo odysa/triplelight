@@ -56,9 +56,13 @@ and report the graph label with every measurement.
 The adapter checks front-coded blocks and dictionary sections, maps
 overlapping subject and object domains and keeps the predicate
 namespace distinct. It checks the SPO order and the declared number of
-edges. It holds the bitmaps and predicate sequence while streaming packed
-object IDs with a bounded read buffer. It builds no reverse HDT index.
-There is no graph-sized N-Triples text intermediate.
+edges. It reads the boundary bitmaps, predicate IDs and object IDs in
+chunks of up to 131,072 values per list. All four lists use the same
+seekable file handle, so keep the input unchanged for the entire run.
+Each list's checksum is verified before its final chunk is emitted.
+The last row must close the last group and subject, with only zero
+padding left in each bitmap.
+It builds no reverse HDT index or graph-sized N-Triples file.
 
 The [external builder](../../../crates/triplelight-storage/src/external_build/coded.rs)
 accepts two iterators. Their contract is independent of HDT.
@@ -76,3 +80,25 @@ The [Wave 48 receipt](../../../docs/perf-vldb-wave48.md) pins the
 measured tool revisions, binary hashes, counts and costs. For exact
 historical timing reproduction build those revisions in separate trees.
 Use [the WDBench driver](../wdbench/README.md) for query coverage.
+
+## Reproduce the packed-list controls
+
+Run from a checkout with both trusted revisions, Cargo, Git, tar, Python
+3 and a release TripleLight CLI with `verify --scratch`. Set `TL` to that
+executable. The example uses four Rayon threads. Use two to repeat
+the local macOS diagnostic. No dataset download is needed.
+
+```bash
+RAYON_NUM_THREADS=4 python3 -B bench/vldb/hdt/stream.py \
+    0ef6c225 6c811a35 "$TL" hdt-controls.json
+```
+
+The [driver](stream.py) compiles both adapters with their lockfiles in
+temporary source trees. It compiles a separate [test module](stream.rs)
+against each reader to check every edge of two synthetic streams. It
+then runs the original CLIs on a full synthetic HDT, comparing all files
+with a separately generated N-Triples build. The oracle CLI runs a deep
+verification after each import. Output must be a new file. The driver
+uses `CARGO_TARGET_DIR` when set and a private build cache otherwise.
+See [Wave 70](../../../docs/perf-vldb-wave70.md) for the protocol,
+tradeoffs and sample data.
