@@ -4,7 +4,7 @@ from dataclasses import dataclass
 EDGE = "urn:crj:edge"
 ABSENT = "urn:crj:absent"
 SIZES = {"tiny": (4,), "train": (8, 32, 128), "held": (16, 64, 256), "rectangle": (4, 16),
-         "postings": (8, 32, 128)}
+         "postings": (8, 32, 128), "tails": (8, 32, 128)}
 
 
 def node(i):
