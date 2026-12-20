@@ -264,7 +264,7 @@ pub struct Options<'a> {
     /// Use the calibrated table choice for eligible BGPs. Experimental and off by default
     /// until held-out query and memory checks pass. Force takes precedence.
     pub auto_wide_tables: bool,
-    /// CSR adjacency for `p+` / `p*` / `^p+` / `^p*` over one predicate (`path.rs`): the predicate's edges are read
+    /// CSR adjacency for `p+` / `p*` / `^p+` / `^p*` over one predicate (`path/mod.rs`): the predicate's edges are read
     /// once per query and active graph into a compressed sparse row array and the closures run over it (all-pairs
     /// closures in parallel) instead of one index seek per visited node. Above a size cap it keeps the seeks.
     /// Answers and their order are identical; off (`--ablate=csrpaths`) always seeks.
@@ -568,7 +568,7 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// `Options::auto_wide_tables`.
     auto_wide_tables: bool,
     /// CSR adjacencies of single-predicate closures for this query and their policy, including `Options::csr_paths`
-    /// (`path.rs`).
+    /// (`path/mod.rs`).
     csr: RefCell<path::CsrCache>,
     /// Range pushdown's per-predicate check (`range.rs`), per query, in front of the snapshot's `object_memo`: the
     /// stored-literal objects of a predicate if its literals of that datatype are all canonical, else `None`.
@@ -785,9 +785,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 if let Some(rows) = self.try_shared_count_join(left, right, &input) {
                     return rows;
                 }
+                if let Some(rows) = self.path_witnesses(left, right, &input) {
+                    return rows;
+                }
                 if let Some(rows) = self.try_path_semijoin(left, right, &input, None) {
                     return rows;
                 }
+                if let Some(rows) = self.try_path_selection(left, right, &input) { return rows }
                 let l = self.eval(left, input);
                 // Passing the left solutions into the right group (sideways) is only equivalent to SPARQL's
                 // bottom-up join when no FILTER/BIND in the right group reads a variable that group does not bind
@@ -809,25 +813,38 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Values { variables, bindings } => self.eval_values(variables, bindings, input),
             GraphPattern::OrderBy { inner, expression } => self.eval_order_by(inner, expression, input),
             GraphPattern::Project { inner, variables } => {
-                let keep: HashSet<usize> = variables.iter().map(|v| self.var(v)).collect();
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
-                let inner_rows = self.eval(inner, vec![self.empty_row()]);
-                let projected: Vec<Row> = inner_rows.into_iter().map(|mut r| {
-                    for (i, x) in r.iter_mut().enumerate() { if !keep.contains(&i) { *x = UNBOUND } }
-                    r
-                }).collect();
+                let mut projected = self.eval(inner, vec![self.empty_row()]);
+                // Rows share the query's fixed slot layout. Compute the hidden
+                // slots once and skip the row pass entirely for an identity projection.
+                let mut visible = vec![false; self.vars.len()];
+                for v in variables { visible[self.var(v)] = true; }
+                let hidden: Vec<_> = (0..visible.len()).filter(|&i| !visible[i]).collect();
+                if !hidden.is_empty() {
+                    for chunk in projected.chunks_mut(4096) {
+                        self.check();
+                        for row in chunk {
+                            for &slot in &hidden { row[slot] = UNBOUND; }
+                        }
+                    }
+                }
                 if input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND) {
                     return projected;
                 }
                 phase::join(|| self.join_within_budget(input, projected))
             }
             GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => {
-                let rows = self.eval(inner, input);
+                let mut rows = self.eval(inner, input);
                 if rows.len() <= 1 { return rows }
                 if self.vars.len() == 1 {
                     let mut seen: id_hash::FastSet<TermId> = id_hash::FastSet::default();
                     rows.into_iter().filter(|r| seen.insert(r[0])).collect()
+                } else if self.budget.is_none() {
+                    id_hash::retain_first_rows(&mut rows, || self.check());
+                    rows
                 } else {
+                    // A dense duplicate bitmap costs one bit per input.
+                    // Keep the one-pass plan under an explicit budget.
                     let mut seen: id_hash::FastSet<Row> = id_hash::FastSet::default();
                     rows.into_iter().filter(|r| {
                         if seen.contains(r) { return false }

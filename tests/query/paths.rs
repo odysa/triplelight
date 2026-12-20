@@ -87,6 +87,65 @@ fn unbound_endpoints() {
 }
 
 #[test]
+fn diagonal_closures_preserve_graph_domain_and_first_occurrence_order() {
+    use triplelight::exec::plan_trace;
+    let data = format!("{DATA}<http://ex/aa> <http://ex/p> <http://ex/d> .\n");
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |body: &str, slice: &str| {
+        let q = format!("PREFIX : <http://ex/> SELECT ?x WHERE {{ {body} }} {slice}");
+        let (answer, trace) = plan_trace::capture(|| query(&snap, &q).unwrap());
+        let QueryResult::Solutions { rows, .. } = answer else { panic!("SELECT") };
+        (rows, trace.join("\n"))
+    };
+    for (p, strategy) in [
+        (":p+", "path-cycles"), ("(^:p)+", "path-cycles"), ("^(:p+)", "path-cycles"),
+        (":missing+", "path-cycles"), (":p*", "path-identity"), (":missing?", "path-identity"),
+        ("(:r|:s)*", "path-identity"), ("(:p|:q)+", ""),
+    ] {
+        let (expected, _) = run(&format!("?x {p} ?y FILTER(sameTerm(?x, ?y))"), "");
+        let body = format!("?x {p} ?x");
+        let (answer, trace) = run(&body, "");
+        assert_eq!(answer, expected, "{p}");
+        if !strategy.is_empty() { assert!(trace.contains(strategy), "{p}: {trace}") }
+        else { assert!(!trace.contains("path-cycles"), "{p}: {trace}") }
+        assert_eq!(run(&body, "OFFSET 1 LIMIT 3").0, expected.iter().skip(1).take(3).cloned().collect::<Vec<_>>());
+        // A mixed input also contains a bound absent ID, which must
+        // not introduce an identity outside the active graph.
+        assert_eq!(run(&format!("VALUES ?x {{ UNDEF :gone UNDEF }} {body}"), "").0,
+                   expected.iter().chain(&expected).cloned().collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn cycle_membership_keeps_a_linear_working_set() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let mut data = String::new();
+    for i in 0..256 {
+        writeln!(data, "<urn:n{i}> <urn:ring> <urn:n{}> .", (i + 1) % 256).unwrap();
+        writeln!(data, "<urn:n{i}> <urn:chain> <urn:n{}> .", i + 1).unwrap();
+        if i < 128 { writeln!(data, "<urn:n{i}> <urn:loop> <urn:n{i}> .").unwrap() }
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |body: &str, bytes| {
+        let budget = MemoryBudget::new(bytes);
+        let q = format!("SELECT ?x WHERE {{ {body} }}");
+        let result = query_with(&snap, &q, &Options { memory_budget: Some(&budget), ..Default::default() });
+        assert_eq!(budget.used(), 0);
+        result.map(|r| { let QueryResult::Solutions { rows, .. } = r else { panic!("SELECT") }; rows.len() })
+    };
+    assert_eq!(run("?x <urn:ring>+ ?x", 32768).unwrap(), 256);
+    assert_eq!(run("?x (^<urn:ring>)+ ?x", 32768).unwrap(), 256);
+    assert_eq!(run("?x <urn:ring>* ?x", 32768).unwrap(), 257);
+    assert_eq!(run("?x <urn:chain>+ ?x", 32768).unwrap(), 0);
+    assert_eq!(run("?x <urn:ring>+ ?y", 32768).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(run("?x <urn:ring>+ ?x", 1024).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    // Too little for the worst-case SCC stacks, enough for the
+    // ordinary evaluation of this predicate of isolated self-loops.
+    assert_eq!(run("?x <urn:loop>+ ?x", 7424).unwrap(), 128);
+}
+
+#[test]
 fn bound_endpoints_and_joins() {
     assert!(ask("ASK { :a :p+ :a }"));
     assert!(!ask("ASK { :e :p* :a }"));
@@ -150,6 +209,79 @@ fn anchored_membership_filters_stably_in_both_directions() {
     assert_eq!(enough.used(), 0);
 }
 
+fn path_producers() -> MemorySnapshot {
+    let mut nt = String::new();
+    for i in 0..32 {
+        nt.push_str(&format!("<urn:i{i}> <urn:entry> <urn:tag> .\n"));
+        for j in 0..8 {
+            let x = format!("<urn:x{i}_{j}>");
+            nt.push_str(&format!("<urn:i{i}> <urn:edge> {x} .\n{x} <urn:inverse> <urn:i{i}> .\n"));
+            nt.push_str(&format!("{x} <urn:cohort> <urn:yes> .\n{x} <urn:all> <urn:goal> .\n"));
+            if i % 16 == 0 && j < 2 {
+                nt.push_str(&format!("{x} <urn:loop> {x} .\n{x} <urn:via> <urn:middle> .\n"));
+            }
+        }
+    }
+    nt.push_str("<urn:middle> <urn:via> <urn:goal> .\n");
+    MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap()
+}
+
+#[test]
+fn membership_producers_match_unfused_order_and_multiplicity() {
+    let graph = path_producers();
+    let run = |projection: &str, body: &str, slice: &str| {
+        let q = format!("PREFIX : <urn:> SELECT {projection} WHERE {{ {body} }} {slice}");
+        let QueryResult::Solutions { rows, .. } = query(&graph, &q).unwrap() else { panic!("SELECT") };
+        rows
+    };
+    for (projection, producer, test, count) in [
+        ("?i ?x", "?i :entry :tag . ?i :edge ?x", "?x :via+ :goal", 4),
+        ("?i ?x", "?i :entry :tag . ?x :inverse ?i", ":goal ^(:via*) ?x", 4),
+        ("?i ?x", "?i :entry :tag . ?x :cohort :yes", "?x :via+ :goal", 128),
+        ("?i ?j ?x", "?i :entry :tag . ?j :edge ?x", ":goal (^:via)+ ?x", 128),
+        ("?i ?j ?x", "?i :entry :tag . ?x :inverse ?j", "?x :via* :missing", 0),
+        ("?i ?j ?x", "?i :entry :tag . ?x :inverse ?j", "?x :via+ :goal", 128),
+        ("?i ?x", "?x :loop ?x . ?i :entry :tag", "?x :via* :goal", 128),
+        ("?i ?x", "?i :entry :tag . ?x :cohort :yes . ?i :edge ?x", "?x :via+ :goal", 4),
+        ("?i ?x", "?i :entry :tag . ?i ?pred ?x", "?x :via+ :goal", 4),
+    ] {
+        // BIND between the producer and closure keeps the same mappings
+        // but prevents the BGP + Path optimization.
+        let fused = format!("{producer} . {test}");
+        let reference = format!("{producer} . BIND (1 AS ?guard) {test}");
+        let rows = run(projection, &fused, "");
+        assert_eq!(rows.len(), count, "{fused}");
+        assert_eq!(rows, run(projection, &reference, ""), "{fused}");
+        assert_eq!(run(projection, &fused, "OFFSET 1 LIMIT 2"),
+                   run(projection, &reference, "OFFSET 1 LIMIT 2"), "{fused}");
+    }
+    let hidden = run("?i", "?i :entry :tag . ?i :edge/:via+ :goal", "");
+    assert_eq!(hidden.len(), 4);
+    assert_eq!(hidden[0], hidden[1]);
+    assert_eq!(hidden[2], hidden[3]);
+}
+
+#[test]
+fn membership_selection_precedes_a_disconnected_product_under_budget() {
+    use triplelight::exec::{query_with, MemoryBudget, Options, QueryErrorKind};
+    let graph = path_producers();
+    let budget = MemoryBudget::new(32 * 1024);
+    let opts = Options { memory_budget: Some(&budget), ..Default::default() };
+    let run = |p: &str| {
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ ?i :entry :tag . ?j :edge ?x . ?x :{p}+ :goal }}");
+        query_with(&graph, &q, &opts)
+    };
+    // The unfiltered 32 × 256 product needs at least 192 KiB of flat
+    // IDs. Only four distinct candidates can reach the target via :via.
+    for _ in 0..2 {
+        let QueryResult::Solutions { rows, .. } = run("via").unwrap() else { panic!("SELECT") };
+        assert_eq!(rows.len(), 128);
+        assert_eq!(budget.used(), 0);
+        assert_eq!(run("all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
+        assert_eq!(budget.used(), 0);
+    }
+}
+
 #[test]
 fn anchored_membership_uses_only_the_active_snapshot() {
     use triplelight::exec::query_dataset_with;
@@ -166,15 +298,40 @@ fn anchored_membership_uses_only_the_active_snapshot() {
         DatasetChange::Quad(GraphTarget::Named(iri("left")), Change::Insert, edge("a","b")),
         DatasetChange::Quad(GraphTarget::Named(iri("right")), Change::Insert, edge("b","goal")),
     ]).unwrap().0;
-    let evaluate = |ds: &Overlay, from: &str, select: &str| {
-        let q = format!("PREFIX : <urn:> SELECT ?x {from} WHERE {{ {select} {{ VALUES ?x {{ :a :b :c :new :a }} ?x :p+ :goal }} }}");
+    let evaluate = |ds: &Overlay, from: &str, select: &str, body: &str| {
+        let q = format!("PREFIX : <urn:> SELECT ?x {from} WHERE {{ {select} {{ {body} }} }}");
         let QueryResult::Solutions { rows, .. } = query_dataset_with(ds, ds, &q, &Default::default()).unwrap() else { panic!("SELECT") };
         rows.into_iter().map(|r| r[0].as_ref().unwrap().to_string()).collect::<Vec<_>>()
     };
-    assert_eq!(evaluate(&edited, "", ""), ["<urn:c>", "<urn:new>"]);
-    assert_eq!(evaluate(&edited, "", "GRAPH ?g"), ["<urn:b>"]);
-    assert_eq!(evaluate(&edited, "FROM :left FROM :right", ""), ["<urn:a>", "<urn:b>", "<urn:a>"]);
-    assert_eq!(evaluate(&old, "", ""), ["<urn:a>", "<urn:b>", "<urn:c>", "<urn:a>"]);
+    let values = "VALUES ?x { :a :b :c :new :a } ?x :p+ :goal";
+    assert_eq!(evaluate(&edited, "", "", values), ["<urn:c>", "<urn:new>"]);
+    assert_eq!(evaluate(&edited, "", "GRAPH ?g", values), ["<urn:b>"]);
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", values), ["<urn:a>", "<urn:b>", "<urn:a>"]);
+    assert_eq!(evaluate(&old, "", "", values), ["<urn:a>", "<urn:b>", "<urn:c>", "<urn:a>"]);
+
+    // A repeated producer must still bind its key just once. Crossing
+    // the two named graphs is possible only in the merged default graph.
+    let producer = "?x :p ?y . ?x :p ?y . ?y :p+ :goal";
+    assert!(evaluate(&edited, "", "", producer).is_empty());
+    assert!(evaluate(&edited, "", "GRAPH ?g", producer).is_empty());
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", producer), ["<urn:a>"]);
+    let mut old_rows = evaluate(&old, "", "", producer);
+    old_rows.sort();
+    assert_eq!(old_rows, ["<urn:a>", "<urn:b>"]);
+
+    let closed = edited.with_dataset_changes(&[
+        DatasetChange::Quad(GraphTarget::Default, Change::Insert, edge("goal","new")),
+        DatasetChange::Quad(GraphTarget::Named(iri("right")), Change::Insert, edge("goal","a")),
+    ]).unwrap().0;
+    let diagonal = "?x :p+ ?x";
+    assert!(evaluate(&edited, "", "", diagonal).is_empty());
+    assert!(evaluate(&closed, "", "GRAPH ?g", diagonal).is_empty());
+    let mut default = evaluate(&closed, "", "", diagonal);
+    let mut merged = evaluate(&closed, "FROM :left FROM :right", "", diagonal);
+    default.sort();
+    merged.sort();
+    assert_eq!(default, ["<urn:goal>", "<urn:new>"]);
+    assert_eq!(merged, ["<urn:a>", "<urn:b>", "<urn:goal>"]);
 }
 
 #[test]
@@ -208,23 +365,28 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
             self.graph.seek(p, k, from)
         }
     }
-    let q = "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }";
-    for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
-        let snap = Meter {
-            graph: MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap(),
-            interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
-            seeks: 0.into(),
-        };
-        let memory = MemoryBudget::new(8192);
-        let opts = Options { interrupt: snap.interrupt.as_ref(), memory_budget: Some(&memory), ..Default::default() };
-        assert_eq!(query_with(&snap, q, &opts).unwrap_err().kind, expected);
-        assert!(snap.seeks.load(Ordering::Relaxed) >= 2);
-        assert_eq!(memory.used(), 0);
+    for q in [
+        "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p+ ?x }",
+    ] {
+        for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
+            let snap = Meter {
+                graph: MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap(),
+                interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
+                seeks: 0.into(),
+            };
+            let memory = MemoryBudget::new(8192);
+            let opts = Options { interrupt: snap.interrupt.as_ref(), memory_budget: Some(&memory), ..Default::default() };
+            assert_eq!(query_with(&snap, q, &opts).unwrap_err().kind, expected);
+            assert!(snap.seeks.load(Ordering::Relaxed) >= 2);
+            assert_eq!(memory.used(), 0);
+        }
     }
 }
 
 /// `Options::csr_paths` on and off give the same rows in the same order (the CSR keeps the seek BFS's discovery
-/// order and the all-pairs start order, see `path.rs`), on random graphs with cycles, self-loops, two predicates and
+/// order and the all-pairs start order, see `path/mod.rs`), on random graphs with cycles, self-loops, two predicates and
 /// nodes that occur only as objects.
 #[test]
 fn csr_paths_match_seeks_row_for_row() {
@@ -458,4 +620,77 @@ fn shared_successors_need_one_adjacency_list_and_large_walks_stop_cleanly() {
     let q = "SELECT * WHERE { ?s <urn:absent>* ?o }";
     assert_eq!(query_with(&snap, q, &Options { memory_budget: Some(&tiny), ..Options::default() }).unwrap_err().kind, QueryErrorKind::ResourceLimit);
     assert_eq!(tiny.used(), 0);
+}
+
+#[test]
+fn reversed_suffix_proofs_preserve_middle_terms_duplicate_routes_and_slices() {
+    use triplelight::exec::{Options, plan_trace};
+    use std::fmt::Write;
+    let mut data = String::from(DATA);
+    for i in 0..20 {
+        // Multiply possible routes but keep two distinct middle terms.
+        writeln!(data, "<http://ex/n{i}> <http://ex/q> <http://ex/a> .").unwrap();
+        writeln!(data, "<http://ex/n{i}> <http://ex/p> <http://ex/n{}> .", (i + 1) % 20).unwrap();
+        writeln!(data, "<http://ex/n{i}> <http://ex/p> <http://ex/leaf{i}> .").unwrap();
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |q: &str| {
+        let (answer, trace) = plan_trace::capture(|| query(&snap, q).unwrap());
+        let QueryResult::Solutions { rows, .. } = answer else { panic!("{q}") };
+        (rows, trace.join("\n"))
+    };
+    for (body, eligible) in [
+        ("?s :p* ?k . ?k :q* :a", true),
+        ("?s :p* ?k . ?k :q+ :a", true),
+        ("?s :p? ?k . ?k :q? :a", true),
+        ("?s :p? ?k . ?k :q :a", true),
+        ("?s :p* ?k . :a :p* ?k", true),
+        ("?s (^:p)* ?k . :n8 :p ?k", true),
+        ("?s (^:p)? ?k . ?k :p* :leaf8", true),
+        ("?s :unknown* ?k . ?k :q? :a", true),
+        ("?s :p* ?k . ?k :unknown* :leaf8", true),
+        ("?s :p* ?k . ?k :q* :absent", false),
+        ("?s :p+ ?k . ?k :q* :a", false),
+        ("?s :p* ?s . ?s :q* :a", false),
+        ("?s :p* ?k . ?s :q* :a", false),
+        ("?s :p* ?k . ?k (:p|:q) :a", false),
+        ("?s :p* ?k . ?k ?pr :a", false),
+        ("?s :p* ?k . ?k :q* ?another", false),
+    ] {
+        let q = |guard: &str| format!("PREFIX : <http://ex/> SELECT ?s ?k WHERE {{ {guard} {body} }}");
+        let (answer, trace) = run(&q(""));
+        let (expected, slow) = run(&q("VALUES ?unused { :unit }"));
+        assert!(!slow.contains("path-witnesses"), "generic reference {body} {slow}");
+        assert_eq!(answer, expected, "{body}");
+        let explanation = plan_trace::explain(&snap, &q(""), &Options::default()).unwrap();
+        assert_eq!(trace.contains("path-witnesses"), eligible, "{body} {explanation}");
+        assert_eq!(run(&format!("{} OFFSET 3 LIMIT 11", q(""))).0, expected.into_iter().skip(3).take(11).collect::<Vec<_>>(), "{body}");
+    }
+    // Sequence syntax hides the middle variable. The projected bag
+    // must still contain all distinct middle-term witnesses.
+    let (answer, trace) = run("PREFIX : <http://ex/> SELECT ?s WHERE { ?s :p*/:q* :a }");
+    assert!(trace.contains("path-witnesses"));
+    assert_eq!(answer.iter().filter(|r| r[0].as_ref().unwrap().to_string() == "<http://ex/n0>").count(), 20);
+}
+
+#[test]
+fn selective_nullable_chain_fits_without_materializing_the_domain() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let mut data = String::from(DATA);
+    for i in 0..4096 {
+        data.push_str(&format!("<urn:s{i}> <urn:unrelated> <urn:o{i}> .\n"));
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let budget = MemoryBudget::new(8192);
+    let run = |q: &str| query_with(&snap, q, &Options { memory_budget: Some(&budget), ..Options::default() });
+    let q = "PREFIX : <http://ex/> SELECT ?s ?k WHERE { ?s :p* ?k . ?k :q* :b }";
+    let QueryResult::Solutions { rows, .. } = run(q).unwrap() else { panic!() };
+    assert_eq!(rows.len(), 6);
+    assert_eq!(budget.used(), 0);
+    let all = "SELECT ?s ?k WHERE { ?s <urn:unrelated>* ?k . ?k <urn:unrelated>* <urn:o1> }";
+    let QueryResult::Solutions { rows, .. } = run(all).unwrap() else { panic!() };
+    assert_eq!(rows.len(), 3);
+    let wide = "SELECT ?s ?k WHERE { ?s <urn:unrelated>* ?k }";
+    assert_eq!(run(wide).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(budget.used(), 0);
 }

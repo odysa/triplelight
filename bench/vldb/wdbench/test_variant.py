@@ -31,7 +31,7 @@ class Mapping(Fixture):
 
 
 @unittest.skipUnless(os.getenv("WDBENCH_REFERENCE"), "provide compiled JVM tool")
-class Derived(Fixture):
+class DerivedFixture(Fixture):
     def setUp(self):
         super().setUp()
         self.tool = Path(os.environ["WDBENCH_REFERENCE"])
@@ -60,6 +60,8 @@ class Derived(Fixture):
         tiny_hdt(self.tool, src, target)
         return target
 
+
+class Derived(DerivedFixture):
     def answers(self, name, converted=None):
         output = self.root / name
         flags = []

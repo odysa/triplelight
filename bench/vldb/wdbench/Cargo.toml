@@ -4,10 +4,20 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
+default-run = "wdbench-ids"
 
 [workspace]
 
+[features]
+spool = ["dep:sha2"]
+
+[[bin]]
+name = "wdbench-export"
+path = "src/bin/wdbench-export.rs"
+required-features = ["spool"]
+
 [dependencies]
+sha2 = { version = "=0.11.1", optional = true }
 triplelight = { path = "../../.." }
 
 [target.'cfg(target_os = "linux")'.dependencies]

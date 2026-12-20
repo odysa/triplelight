@@ -1,0 +1,71 @@
+{
+  "triples": 2666,
+  "sha256": "151c9cc5591617c10d6245513e8b55b9eb0511d3fda2a62a581ae3552d98043c",
+  "answers": {
+    "ring": [
+      320,
+      "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+    ],
+    "ring_inverse": [
+      320,
+      "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+    ],
+    "chain": [
+      0,
+      "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+    ],
+    "dense": [
+      32,
+      "606d9272aa27b53fe6c13e0b8f6241eb54d4191a17ebbf9483ebd5d6caa4e226"
+    ],
+    "mixed": [
+      169,
+      "c7fa025daa087ac4abf7adca03e91a97e7938b43e5c4b62ca847916c88cd2072"
+    ],
+    "mixed_inverse": [
+      169,
+      "c7fa025daa087ac4abf7adca03e91a97e7938b43e5c4b62ca847916c88cd2072"
+    ],
+    "loops": [
+      320,
+      "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+    ],
+    "sinks": [
+      0,
+      "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+    ],
+    "absent": [
+      0,
+      "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+    ],
+    "star": [
+      666,
+      "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+    ],
+    "unknown": [
+      666,
+      "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+    ],
+    "nullable": [
+      666,
+      "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+    ]
+  },
+  "query_sha256": {
+    "ring": "3f334b96b5280190d306a71e5f59fcd7e74a3796f6fcd0dd8fc395c37c6755fe",
+    "ring_inverse": "48e17893908d7eb5540e9252e6e0b5191c3fca1311713b248c4d6d60f5923195",
+    "chain": "130a6cc640b0b884024d8ec9856386535835011afb0b867302abddb5a9a051b3",
+    "dense": "e4b9f20733a9f7972c6d7bb05c9dff7e6c350c6065fbf987181ef66acc8cfbae",
+    "mixed": "3dafdcce23147a91dd2103b84920cd3530b46442c59e526ed1d8e878cffb8afb",
+    "mixed_inverse": "fcb78dd4fac5f4e01272c1e97baa1d79a0982747efd8d2b658e6a9c43ca0bc6f",
+    "loops": "7191b6e8004f471468a664c7c5b4e8082ec08d393deba630a4cdbe88ea6a87d7",
+    "sinks": "d1b32aaac28ce08d7c9a80e57e41e19ad5c0a1299ca696741f3f82c0cd7adcae",
+    "absent": "4dddcf405fb572667034d7700ca2fa9afa116fa9f04a15c86824014c97d19ff3",
+    "star": "58f7bde67298da5317ea124555d4ea33f0f67717009cab247be0679bb387b26d",
+    "unknown": "3bba5e6728ee9a9bc114627c8e7eb783466fceb4e0aa9cf7e69ed947718bcd5c",
+    "nullable": "49426c9d42cfff3a65a024372149f833e66a7713ef85afbc90ffed29c3466ecb"
+  },
+  "manifest_sha256": "ac2c695c6257e72aaefe71379ed52c2a587ddd944a16c52eaa7b8bafc57eea17",
+  "items": 320,
+  "width": 32
+}

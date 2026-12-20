@@ -98,10 +98,38 @@
     }
 
     #[test]
-    fn staging_detects_changed_kinds_and_shifted_boundaries_at_equal_file_size() {
+    fn replayed_text_matches_full_parsing_and_canonical_rendering() {
+        let dir = std::env::temp_dir().join(format!("rdf-replay-text-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let raw = [
+            "<urn:>", "<urn:é#>", "<urn:x#y#z>", "<urn:a><urn:b>", "<relative>",
+            "<urn:a%2F>", "<urn:%>", "<http://[::1]>", "<http://[invalid]>",
+            r"<urn:\u0041>", "<urn:bad space>", "<urn:x> ", "<urn:y",
+            r#""x"@EN"#, r#""x"@en"#, r#""x"^^<http://www.w3.org/2001/XMLSchema#string>"#,
+            r#""y\n\\z""#, "_:label", "<<( <urn:s> <urn:p> <urn:o> )>>", "<urn:z>",
+        ];
+        // One read buffer alternates raw IRIs and the general parser. These
+        // records exercise only the reader, before kind and ordering checks.
+        let rows = raw.map(|s| (1 << 60, s));
+        legacy_dictionary(&dir, &rows);
+        let (mut input, _) = read_legacy_header(&dir.join("dictionary")).unwrap();
+        let mut text = Vec::new();
+        let mut canonical = String::new();
+        for value in raw {
+            let expected = value.parse::<Term>().ok().filter(|term| term.to_string() == value);
+            let result = read_legacy_record(&mut input, &mut text, &mut canonical);
+            assert_eq!(result.ok().map(|(_, term)| term), expected, "{value:?}");
+            assert_eq!(text, value.as_bytes());
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn staging_detects_changed_ids_and_shifted_boundaries_at_equal_file_size() {
         let literal = 3 << 60;
         let iri = (1 << 60) | 1;
         for (name, entries, error) in [
+            ("ordinal", [(iri + 1, "<urn:a>"), (literal, r#""abcde""#)], "record outside its staged kind range"),
             ("kind", [(literal, r#""abcde""#), (literal + 1, r#""abcdf""#)], "record outside its staged kind range"),
             ("long", [(iri, "<urn:aa>"), (literal, r#""abcd""#)], "record outside its staged kind range"),
             ("short", [(iri, "<urn:>"), (literal, r#""abcdef""#)], "staged dictionary range length mismatch"),

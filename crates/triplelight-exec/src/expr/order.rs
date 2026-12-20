@@ -91,8 +91,8 @@ pub(crate) fn ranked_top(
     if !(1..=2).contains(&desc.len()) || n < 4096 || !(1..=512).contains(&top) || top > n / 8 {
         return None;
     }
-    if desc == [false]
-        && let Some(winners) = iri::ascending(dict, n, top, |i| Some(id(i, 0)), &mut check)
+    if desc.len() == 1
+        && let Some(winners) = iri::select(dict, n, top, desc[0], |i| Some(id(i, 0)), &mut check)
     {
         return Some(winners);
     }
@@ -193,8 +193,8 @@ impl RankedColumn {
         // dominated by stored IRIs, select that suffix in dictionary order
         // with a lexical repair. Earlier classes contain at most k-1 rows.
         let cut = class_size.iter().rposition(|&size| size > 0)?;
-        let suffix = if !desc[1] && class_size[cut] >= 4096 {
-            iri::ascending(dict, n, top - cut, |i| {
+        let suffix = if class_size[cut] >= 4096 {
+            iri::select(dict, n, top - cut, desc[1], |i| {
                 (rank[lane[i] as usize] == cut).then(|| secondary(i))
             }, &mut check)
         } else { None };
