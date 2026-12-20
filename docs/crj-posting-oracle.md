@@ -3151,3 +3151,75 @@ python3 -B -m "$s" project "$PRIVATE/cycle-predictions.jsonl" "$WORKER" \
     "$PRIVATE/cycle-worker/probe" --revision 58e8aa9a49cecc5c8e2157014d5375e004054af2 \
     > "$PRIVATE/cycle-runs.jsonl"
 ```
+
+### Why the early negative increases work on query 143
+
+The [trajectory check](../bench/vldb/crj/postings/cycle_effect.py)
+holds the graph, role order, demand order, width four and price fixed.
+It independently switches on component transfer and simultaneous
+exclusion in a two-by-two design. All four unit-delivery arms have
+worker measurements. At price $(4,1)$ the ordinary and combined arms
+have measurements. The two interventions in between are simulator
+counterfactuals. Every arm must reproduce the complete ordinary answer
+map. The [receipt](../bench/results/crj-posting-oracle/signs/effect.json)
+contains aggregates only. All comparisons of actual role identities,
+cursor positions and immutable posting keys run privately.
+
+There is exactly one eligible group, with three forward roots and one
+common reverse. Holding transfer enabled, the sequence of role steps and
+round boundaries is identical until the collective proof. Without the proof
+the scheduler continues advancing this component. With it the scheduler
+moves immediately to other demands. Every bypassed position is delivered
+later. In both treatments the **four component roles end at exactly
+the same lengths**. The intervening schedule changes other prefixes.
+
+| Tariff | Common rounds | Common deliveries | Initially bypassed rounds | Initially bypassed deliveries | Deliveries until all bypassed positions recur |
+|---|---:|---:|---:|---:|---:|
+| $(0,1)$ | 37,635 | 75,392 | 51 | 204 | 369,411 |
+| $(4,1)$ | 51,321 | 65,337 | 47 | 151 | 11,597 |
+
+Compare the final prefix of each role with and without exclusion.
+Shorter prefixes remove suffixes. Longer prefixes add suffixes. In
+the next table the price of a repeated arrival still counts as one
+delivery. A fresh arrival means the first occurrence in that role,
+including a genuine return to its seed. A cell is a distinct oriented
+posting position in the global union. The cell count on the uncached
+policy is an offline statistic.
+
+| Tariff | Changed roles | Suffix deliveries | First arrivals | Repeats | List ends | Distinct cells |
+|---|---:|---:|---:|---:|---:|---:|
+| $(0,1)$ removed | 3 | 83 | 61 | 4 | 18 | 28 |
+| $(0,1)$ added | 6 | 107 | 82 | 3 | 22 | 32 |
+| $(4,1)$ removed | 6 | 35 | 11 | 4 | 20 | 4 |
+| $(4,1)$ added | 8 | 88 | 40 | 1 | 47 | 13 |
+
+The net 24 extra deliveries include 21 first arrivals, four list ends
+and **one fewer** repeat. At price $(4,1)$, 29 extra first arrivals
+plus 27 extra list ends and three fewer repeats explain the 53 extra
+deliveries. The nine added distinct cells cost 36 more units. Transfer
+alone has a separate zero-net effect at this tariff. It trades one
+first arrival for another across two more roles. Comparing the
+measured ordinary and combined policies directly therefore adds 89
+and removes 36 deliveries. Isolating exclusion adds 88 and removes 35.
+
+**Seven-vertex witness.** Take edges $a\leftrightarrow b$,
+$x\to t$, $y\to t$, $x\to u$ and $u\to v$. Request
+$(a,t),(b,t),(a,u),(b,v),(u,t)$ in that order. All answers are false.
+After seven deliveries the first two rows have a complete mutual cut.
+Continuing them to exhaustion takes six deliveries and resolves the
+remaining work for free. Excluding both early saves those six deliveries
+at first, but later demands replay all six alongside two new deliveries
+on each of reverse $u$, reverse $v$ and forward $u$. The original three
+roles end at lengths four, four and five in both runs. Total deliveries
+rise from 13 to 19 even with zero repeated arrivals. With $(4,1)$
+bids, deliveries rise from 14 to 15, postings from ten to eleven and
+the bill from 54 to 59.
+
+```sh
+s=bench.vldb.crj.postings.cycle_effect_dispatch
+python3 -B -m "$s" small
+python3 -B -m "$s" report
+# Optional private reconstruction from the expanded trace.
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" | cmp - "$r/signs/effect.json"
+```
