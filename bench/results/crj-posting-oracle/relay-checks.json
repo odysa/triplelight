@@ -1,0 +1,274 @@
+{
+  "exhaustive": {
+    "exact": 16384,
+    "max_width": 4,
+    "repairs": 32768,
+    "replays": 8192
+  },
+  "gaps": [
+    {
+      "arrival": 5,
+      "assist": 11,
+      "head": 7,
+      "kind": "fan",
+      "ordinary": 11,
+      "relay": 12,
+      "repair": {
+        "arrival": 10,
+        "head": 14
+      },
+      "size": 4,
+      "vertices": 14
+    },
+    {
+      "arrival": 5,
+      "assist": 11,
+      "head": 7,
+      "kind": "fan",
+      "ordinary": 23,
+      "relay": 36,
+      "repair": {
+        "arrival": 10,
+        "head": 14
+      },
+      "size": 16,
+      "vertices": 38
+    },
+    {
+      "arrival": 5,
+      "assist": 11,
+      "head": 7,
+      "kind": "fan",
+      "ordinary": 263,
+      "relay": 516,
+      "repair": {
+        "arrival": 10,
+        "head": 14
+      },
+      "size": 256,
+      "vertices": 518
+    },
+    {
+      "arrival": 7,
+      "assist": 19,
+      "head": 9,
+      "kind": "binary",
+      "ordinary": 12,
+      "relay": 16,
+      "repair": {
+        "arrival": 14,
+        "head": 18
+      },
+      "size": 2,
+      "vertices": 8
+    },
+    {
+      "arrival": 15,
+      "assist": 52,
+      "head": 17,
+      "kind": "binary",
+      "ordinary": 40,
+      "relay": 56,
+      "repair": {
+        "arrival": 34,
+        "head": 38
+      },
+      "size": 4,
+      "vertices": 24
+    },
+    {
+      "arrival": 31,
+      "assist": 116,
+      "head": 33,
+      "kind": "binary",
+      "ordinary": 312,
+      "relay": 568,
+      "repair": {
+        "arrival": 74,
+        "head": 78
+      },
+      "size": 8,
+      "vertices": 272
+    },
+    {
+      "arrival": 47,
+      "assist": 180,
+      "head": 49,
+      "kind": "binary",
+      "ordinary": 4184,
+      "relay": 8280,
+      "repair": {
+        "arrival": 114,
+        "head": 118
+      },
+      "size": 12,
+      "vertices": 4120
+    },
+    {
+      "arrival": 9,
+      "assist": 28,
+      "head": 11,
+      "kind": "dense",
+      "ordinary": 24,
+      "relay": 28,
+      "repair": {
+        "arrival": 20,
+        "head": 24
+      },
+      "size": 2,
+      "vertices": 16
+    },
+    {
+      "arrival": 9,
+      "assist": 28,
+      "head": 11,
+      "kind": "dense",
+      "ordinary": 102,
+      "relay": 172,
+      "repair": {
+        "arrival": 20,
+        "head": 24
+      },
+      "size": 8,
+      "vertices": 40
+    },
+    {
+      "arrival": 9,
+      "assist": 28,
+      "head": 11,
+      "kind": "dense",
+      "ordinary": 1134,
+      "relay": 2188,
+      "repair": {
+        "arrival": 20,
+        "head": 24
+      },
+      "size": 32,
+      "vertices": 136
+    },
+    {
+      "arrival": 9,
+      "assist": 28,
+      "head": 11,
+      "kind": "dense",
+      "ordinary": 16782,
+      "relay": 33292,
+      "repair": {
+        "arrival": 20,
+        "head": 24
+      },
+      "size": 128,
+      "vertices": 520
+    },
+    {
+      "arrival": 10,
+      "assist": 38,
+      "head": 13,
+      "kind": "decoy",
+      "ordinary": 25,
+      "relay": 28,
+      "repair": {
+        "arrival": 22,
+        "head": 28
+      },
+      "size": 2,
+      "vertices": 17
+    },
+    {
+      "arrival": 10,
+      "assist": 194,
+      "head": 13,
+      "kind": "decoy",
+      "ordinary": 103,
+      "relay": 172,
+      "repair": {
+        "arrival": 22,
+        "head": 28
+      },
+      "size": 8,
+      "vertices": 41
+    },
+    {
+      "arrival": 10,
+      "assist": 2258,
+      "head": 13,
+      "kind": "decoy",
+      "ordinary": 1135,
+      "relay": 2188,
+      "repair": {
+        "arrival": 22,
+        "head": 28
+      },
+      "size": 32,
+      "vertices": 137
+    },
+    {
+      "arrival": 10,
+      "assist": 33554,
+      "head": 13,
+      "kind": "decoy",
+      "ordinary": 16783,
+      "relay": 33292,
+      "repair": {
+        "arrival": 22,
+        "head": 28
+      },
+      "size": 128,
+      "vertices": 521
+    }
+  ],
+  "hidden": [
+    {
+      "arrival_opt_sum": 23,
+      "arrival_ratio_lower": "27/23",
+      "d": 2,
+      "head_opt_sum": 28,
+      "head_ratio_lower": "27/28",
+      "length": 4,
+      "repair_sum": {
+        "arrival": 78,
+        "head": 87
+      },
+      "summed_minimum_search": 27
+    },
+    {
+      "arrival_opt_sum": 146,
+      "arrival_ratio_lower": "165/73",
+      "d": 4,
+      "head_opt_sum": 168,
+      "head_ratio_lower": "55/28",
+      "length": 16,
+      "repair_sum": {
+        "arrival": 811,
+        "head": 847
+      },
+      "summed_minimum_search": 330
+    },
+    {
+      "arrival_opt_sum": 1076,
+      "arrival_ratio_lower": "1161/269",
+      "d": 8,
+      "head_opt_sum": 1168,
+      "head_ratio_lower": "1161/292",
+      "length": 64,
+      "repair_sum": {
+        "arrival": 10357,
+        "head": 10463
+      },
+      "summed_minimum_search": 4644
+    },
+    {
+      "arrival_opt_sum": 8360,
+      "arrival_ratio_lower": "459/55",
+      "d": 16,
+      "head_opt_sum": 8736,
+      "head_ratio_lower": "2907/364",
+      "length": 256,
+      "repair_sum": {
+        "arrival": 147561,
+        "head": 147647
+      },
+      "summed_minimum_search": 69768
+    }
+  ]
+}

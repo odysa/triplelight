@@ -29,7 +29,32 @@ pub(super) enum Opening {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Assistance {
+    Paired, Meeting, Half, Quarter,
+    Guarded, GuardedQuarter, GuardedSparse, Cited,
+}
+
+impl Assistance {
+    pub(super) fn guarded(self) -> bool {
+        matches!(self, Self::Guarded | Self::GuardedQuarter | Self::GuardedSparse | Self::Cited)
+    }
+
+    pub(super) fn interval(self) -> u8 {
+        match self {
+            Self::Paired | Self::Meeting | Self::Guarded | Self::Cited => 1,
+            Self::Half => 2,
+            Self::Quarter | Self::GuardedQuarter => 4,
+            Self::GuardedSparse => 16,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Contacts { Axis, Cross, Both }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
+    Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -39,6 +64,18 @@ pub(super) enum Mode {
 }
 
 impl Mode {
+    pub(super) fn cites(self) -> bool {
+        matches!(self, Self::Spokes { .. } | Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
+    }
+
+    pub(super) fn frontier(self) -> Option<usize> {
+        match self {
+            Self::Cited | Self::Frontier => Some(4),
+            Self::WideCited | Self::WideFrontier => Some(16),
+            _ => None,
+        }
+    }
+
     pub(super) fn posts(self) -> bool {
         matches!(self, Self::Shared { .. } | Self::Seal { .. } | Self::Arena { .. } | Self::Weighted { .. })
     }
@@ -72,6 +109,24 @@ impl Mode {
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "closure-paired" => Self::Residual { meeting: false, relay: false },
             "closure-meeting" => Self::Residual { meeting: true, relay: false },
+            "spokes1" => Self::Spokes { wide: false, contacts: Contacts::Both },
+            "spokes4" => Self::Spokes { wide: true, contacts: Contacts::Both },
+            "seed-axis1" => Self::Spokes { wide: false, contacts: Contacts::Axis },
+            "seed-axis4" => Self::Spokes { wide: true, contacts: Contacts::Axis },
+            "seed-cross1" => Self::Spokes { wide: false, contacts: Contacts::Cross },
+            "seed-cross4" => Self::Spokes { wide: true, contacts: Contacts::Cross },
+            "cited4" => Self::Cited,
+            "cited16" => Self::WideCited,
+            "guarded-cited" => Self::Assist(Assistance::Cited),
+            "frontier4" => Self::Frontier,
+            "frontier16" => Self::WideFrontier,
+            "guarded" => Self::Assist(Assistance::Guarded),
+            "guarded4" => Self::Assist(Assistance::GuardedQuarter),
+            "guarded16" => Self::Assist(Assistance::GuardedSparse),
+            "assist-paired" => Self::Assist(Assistance::Paired),
+            "assist-meeting" => Self::Assist(Assistance::Meeting),
+            "assist-half" => Self::Assist(Assistance::Half),
+            "assist-quarter" => Self::Assist(Assistance::Quarter),
             "relay-paired" => Self::Residual { meeting: false, relay: true },
             "relay-meeting" => Self::Residual { meeting: true, relay: true },
             "seal-paired" => Self::Seal { meeting: false },
@@ -91,6 +146,24 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::Spokes { wide: false, contacts: Contacts::Both } => "spokes1",
+            Self::Spokes { wide: true, contacts: Contacts::Both } => "spokes4",
+            Self::Spokes { wide: false, contacts: Contacts::Axis } => "seed-axis1",
+            Self::Spokes { wide: true, contacts: Contacts::Axis } => "seed-axis4",
+            Self::Spokes { wide: false, contacts: Contacts::Cross } => "seed-cross1",
+            Self::Spokes { wide: true, contacts: Contacts::Cross } => "seed-cross4",
+            Self::Cited => "cited4",
+            Self::WideCited => "cited16",
+            Self::Assist(Assistance::Cited) => "guarded-cited",
+            Self::Frontier => "frontier4",
+            Self::WideFrontier => "frontier16",
+            Self::Assist(Assistance::Guarded) => "guarded",
+            Self::Assist(Assistance::GuardedQuarter) => "guarded4",
+            Self::Assist(Assistance::GuardedSparse) => "guarded16",
+            Self::Assist(Assistance::Paired) => "assist-paired",
+            Self::Assist(Assistance::Meeting) => "assist-meeting",
+            Self::Assist(Assistance::Half) => "assist-half",
+            Self::Assist(Assistance::Quarter) => "assist-quarter",
             Self::Forward => "forward",
             Self::Reverse => "reverse",
             Self::Heuristic => "heuristic",

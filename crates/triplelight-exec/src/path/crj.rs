@@ -91,6 +91,23 @@ impl Record for Verdict {
     fn key(&self) -> Pair { self.pair }
 }
 
+/// The current pair already occupies a slot whose boolean is only a
+/// placeholder. Only strictly earlier, committed verdicts can justify an
+/// exit. Since each dependency goes backwards no proof cycle is possible.
+#[derive(Clone, Copy)]
+struct Earlier<'a> {
+    table: &'a Table<Verdict>,
+    before: u32,
+}
+
+impl Earlier<'_> {
+    fn lookup(self, node: TermId, goal: TermId, reverse: bool) -> Option<bool> {
+        let pair = if reverse { (goal, node) } else { (node, goal) };
+        let position = self.table.find(pair)?;
+        (position < self.before).then(|| self.table.get(position).yes)
+    }
+}
+
 /// One snapshot and closure. A speculative producer can issue demands in
 /// any order and replay its witnesses after every distinct test succeeds.
 /// A failed test invalidates the batch, never just the selected pair.
@@ -250,7 +267,8 @@ impl<'g> Crj<'g> {
         let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: false }, &mut self.space)?;
         if fresh {
             let started = self.meter.begin();
-            let proof = self.searches.resolve(pair, self.mode, hub, &mut self.meter, &mut self.space);
+            let earlier = self.mode.cites().then_some(Earlier { table: &self.verdicts, before: id });
+            let proof = self.searches.resolve(pair, self.mode, hub, earlier, &mut self.meter, &mut self.space);
             self.meter.end(started);
             let proof = proof?;
             self.meter.decide(pair, proof, &mut self.space)?;
@@ -375,6 +393,7 @@ mod tests {
 
     use crate::bgp::sorted_probe_tests::Triples;
     use crate::model::Perm;
+    use super::protocol::{Assistance, Contacts};
     use crate::storage::{Dictionary, StorageError};
     use triplelight_rdf::{Term, TermRef};
     use super::*;
@@ -412,6 +431,17 @@ mod tests {
                     let mut reference = [[(0,0,0,0); 12]; 2];
                     let mut fixed = reference;
                     for mode in [
+                        Mode::Assist(Assistance::Paired), Mode::Assist(Assistance::Meeting),
+                        Mode::Assist(Assistance::Half), Mode::Assist(Assistance::Quarter),
+                        Mode::Spokes { wide: false, contacts: Contacts::Both },
+                        Mode::Spokes { wide: true, contacts: Contacts::Both },
+                        Mode::Spokes { wide: false, contacts: Contacts::Axis },
+                        Mode::Spokes { wide: true, contacts: Contacts::Axis },
+                        Mode::Spokes { wide: false, contacts: Contacts::Cross },
+                        Mode::Spokes { wide: true, contacts: Contacts::Cross },
+                        Mode::Cited, Mode::WideCited, Mode::Assist(Assistance::Cited),
+                        Mode::Frontier, Mode::WideFrontier, Mode::Assist(Assistance::Guarded),
+                        Mode::Assist(Assistance::GuardedQuarter), Mode::Assist(Assistance::GuardedSparse),
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
                         Mode::Residual { meeting: false, relay: false }, Mode::Residual { meeting: true, relay: false },
                         Mode::Residual { meeting: false, relay: true }, Mode::Residual { meeting: true, relay: true },
@@ -484,7 +514,12 @@ mod tests {
                                     assert_eq!((items, work.2, edge_items), purchased[usize::from(meeting)][step]);
                                     assert_eq!(items, 2 * work.1);
                                 }
-                                Mode::Residual { .. } => {
+                                Mode::Assist(policy) => {
+                                    let (events, rounds, _, _) = work;
+                                    assert!(2*rounds <= events);
+                                    assert!((events-2*rounds)*u64::from(policy.interval()) <= 2*rounds);
+                                }
+                                Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier | Mode::Cited | Mode::WideCited | Mode::Spokes { .. } => {
                                     assert_eq!(work.0, 2 * work.1);
                                 }
                                 Mode::Deferred(policy) => {
@@ -595,6 +630,178 @@ mod tests {
         assert_eq!(batch.meter.residuals(), (0, 1));
         assert_eq!(batch.test(TermId(2), TermId(9)), Some(false));
         assert_eq!(batch.test(TermId(1), TermId(5)), Some(true));
+    }
+
+    #[test]
+    fn wider_spokes_can_stop_too_early_to_prepay_later_demands() {
+        // Shift the seven-vertex example by one to leave zero unbound.
+        let g = Triples::new(&[[1,8,2], [1,8,3], [1,8,6], [3,8,4], [4,8,7], [5,8,7], [6,8,7]]);
+        for (wide, expected) in [(false, [2,8,8,8]), (true, [2,6,8,10])] {
+            let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
+            let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            let cumulative = [(3,4), (1,7), (1,6), (6,7)].map(|(s,t)| {
+                assert_eq!(b.test(TermId(s), TermId(t)), Some(true));
+                b.meter.work().0
+            });
+            assert_eq!(cumulative, expected);
+        }
+    }
+
+    #[test]
+    fn spoke_cuts_do_not_confuse_a_meeting_with_a_nonempty_cycle() {
+        let g = Triples::new(&[[1,8,2], [2,8,3]]);
+        for wide in [false, true] {
+            let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
+            let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            assert_eq!(b.test(TermId(2), TermId(2)), Some(false));
+            assert_eq!(b.test(TermId(1), TermId(3)), Some(true));
+            assert_eq!(b.meter.rectangles(), [0, 0]);
+        }
+    }
+
+    #[test]
+    fn a_prior_verdict_can_certify_both_seed_postings() {
+        for yes in [false, true] {
+            let mut edges = vec![[1,8,2], [50,8,100], [3,8,2], [50,8,99]];
+            edges.extend((5..=20).map(|v| [2,8,v]));
+            edges.extend((25..=40).map(|v| [v,8,50]));
+            if yes { edges.push([2,8,50]); }
+            let g = Triples::new(&edges);
+            for wide in [false, true] {
+                let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
+                let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+                assert_eq!(b.test(TermId(2), TermId(50)), Some(yes));
+                let paid = b.meter.work().0;
+                for (s,t) in [(1,100), (3,99)] {
+                    assert_eq!(b.test(TermId(s), TermId(t)), Some(yes));
+                }
+                assert_eq!(b.meter.work().0 - paid, if yes { 4 } else { 8 });
+                assert_eq!(b.meter.rectangles(), if yes { [0, 2] } else { [2, 0] });
+            }
+        }
+    }
+
+    #[test]
+    fn a_late_direct_neighbor_invalidates_the_negative_rectangle() {
+        let mut edges = vec![[1,8,1], [1,8,42], [42,8,50], [50,8,100]];
+        edges.extend((2..=5).map(|v| [1,8,v]));
+        let g = Triples::new(&edges);
+        for wide in [false, true] {
+            let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
+            let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            for u in 2..=5 { assert_eq!(b.test(TermId(u), TermId(50)), Some(false)); }
+            assert_eq!(b.test(TermId(1), TermId(100)), Some(true));
+            assert_eq!(b.meter.rectangles(), [0, 0]);
+        }
+    }
+
+    #[test]
+    fn a_shortcut_can_cite_an_earlier_meeting_in_either_orientation() {
+        let mut edges = vec![[1,8,2], [2,8,4], [3,8,1], [4,8,99]];
+        edges.extend((10..=30).map(|v| [v,8,99]));
+        let g = Triples::new(&edges);
+        for inverse in [false, true] {
+            let cfg = options(Mode::Cited);
+            let mut batch = Crj::new(&g, link(inverse, false), &cfg, None, 0, None).unwrap();
+            // First meet inside the graph, then cite that verdict,
+            // then cite the citation. No helper reached the far end.
+            for start in [2,1,3] {
+                let (s,t) = if inverse { (99,start) } else { (start,99) };
+                assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+                assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+            }
+            assert_eq!(batch.meter.residuals(), (0, 2));
+            assert_eq!(batch.meter.work().0, 10);
+        }
+    }
+
+    #[test]
+    fn unfinished_verdict_is_invisible_even_after_the_table_rehashes() {
+        let graph = Triples::new(&[[1,8,2], [2,8,3]]);
+        let cfg = options(Mode::Cited);
+        let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+        for target in 3..256 {
+            assert_eq!(batch.test(TermId(1), TermId(target)), Some(target == 3));
+        }
+        let book = Earlier { table: &batch.verdicts, before: 2 };
+        assert_eq!(book.lookup(TermId(1), TermId(3), false), Some(true));
+        assert_eq!(book.lookup(TermId(4), TermId(1), true), Some(false));
+        assert_eq!(book.lookup(TermId(1), TermId(5), false), None);
+    }
+
+    #[test]
+    fn four_empty_exits_seal_but_a_hidden_fifth_can_reach_the_goal() {
+        let mut edges = vec![[1,8,500], [500,8,999]];
+        for root in [1, 101] {
+            edges.extend((2..=5).map(|v| [root,8,v]));
+        }
+        edges.extend((7..=95).map(|v| [v,8,999]));
+        let g = Triples::new(&edges);
+        for mode in [Mode::Frontier, Mode::WideFrontier, Mode::Assist(Assistance::GuardedQuarter)] {
+            let cfg = options(mode);
+            let mut batch = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            for v in 2..=5 {
+                assert_eq!(batch.test(TermId(v), TermId(999)), Some(false));
+            }
+            assert_eq!(batch.meter.residuals(), (0, 0));
+            assert_eq!(batch.test(TermId(101), TermId(999)), Some(false));
+            assert_eq!(batch.meter.residuals(), (1, 0));
+            assert_eq!(batch.test(TermId(1), TermId(999)), Some(true));
+            assert_eq!(batch.meter.residuals().0, 1);
+        }
+    }
+
+    #[test]
+    fn active_relay_tradeoff_has_simultaneous_finite_tight_examples() {
+        // The first inactive round cannot charge an auxiliary event.
+        // After that both roles can spend every tick at rate 1/d.
+        for k in [1, 2, 9, 64] {
+            for policy in [Assistance::Paired, Assistance::Meeting, Assistance::Half, Assistance::Quarter] {
+                let d = u64::from(policy.interval());
+                let n = d*k;
+                let (s, h, t) = (n+1, n+2, 8*n+9);
+                let mut edges = vec![[s,8,h], [s,8,t], [h,8,t]];
+                edges.extend((1..=n).map(|v| [v,8,t]));
+                edges.extend((1..n).map(|v| [s,8,2*n+v+1]));
+                edges.extend((1..k).map(|v| [h,8,4*n+v]));
+                edges.extend((1..=k).map(|v| [6*n+v,8,1]));
+                let graph = Triples::new(&edges);
+                let cfg = options(Mode::Assist(policy));
+                let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+                assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+                let (events, rounds, seeks, edges) = batch.meter.work();
+                assert_eq!(rounds, n + 1);
+                assert_eq!(events, 2*(n+1) + 2*k);
+                assert_eq!(events, (2*d+2)*(k+1)-2*d);
+                assert_eq!((seeks, edges), (events, events));
+            }
+        }
+    }
+
+    #[test]
+    fn an_active_helper_survives_its_queue_position_in_either_demand_order() {
+        // The short pivot 2→p stops at u before advancing its outgoing
+        // list. A passive relay can miss 2→u→t even when 2 was opened.
+        for n in [4, 64, 1024] {
+            let (u, t, p) = (n+4, n+5, n+6);
+            let mut edges = vec![[1,8,2], [1,8,3], [2,8,u], [u,8,t], [u,8,p]];
+            edges.extend((4..n+4).flat_map(|v| [[v,8,t], [3,8,n+v+16]]));
+            let g = Triples::new(&edges);
+            for pairs in [[(1,t), (2,p)], [(2,p), (1,t)]] {
+                let work = |mode| {
+                    let cfg = options(mode);
+                    let mut batch = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+                    for (s,t) in pairs {
+                        assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+                    }
+                    batch.meter.work().0
+                };
+                assert_eq!(work(Mode::Residual { meeting: true, relay: true }), 2*n+4);
+                for policy in [Assistance::Meeting, Assistance::Half, Assistance::Quarter] {
+                    assert!(work(Mode::Assist(policy)) <= 7 * (2+2*u64::from(policy.interval())));
+                }
+            }
+        }
     }
 
     #[test]

@@ -110,6 +110,10 @@ pub(super) struct Meter {
     repaid: u64,
     sealed: u64,
     relayed: u64,
+    exposed: u64,
+    assisted: u64,
+    citations: [u64; 3],
+    rectangles: [u64; 2],
     dual: u128,
     alpha_max: u32,
     funded: u64,
@@ -286,6 +290,25 @@ impl Meter {
         (self.exclusions, self.fence_counts, self.max_lag)
     }
 
+    pub(super) fn rectangle(&mut self, yes: bool) {
+        self.rectangles[usize::from(yes)] += 1;
+    }
+
+    #[cfg(test)]
+    pub(super) fn rectangles(&self) -> [u64; 2] { self.rectangles }
+
+    pub(super) fn citation(&mut self, answer: Option<bool>) {
+        self.citations[match answer { None => 0, Some(false) => 1, Some(true) => 2 }] += 1;
+    }
+
+    pub(super) fn assistance(&mut self, advance: bool) {
+        self.exposed += 1;
+        self.assisted += u64::from(advance);
+        // Tiny v1 infers the event root from the demand. Never log an
+        // auxiliary advancement as a principal traversal.
+        if advance { self.trace = None }
+    }
+
     pub(super) fn round(&mut self, space: &Space<'_>) {
         if self.rounds.is_multiple_of(256) { space.check() }
         self.rounds += 1;
@@ -345,7 +368,21 @@ impl Meter {
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
             }
-            if let Mode::Residual { .. } = mode {
+            if let Mode::Assist(_) = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"exposures\":{},\"assisted\":{}", self.exposed, self.assisted).unwrap();
+            }
+            if mode.cites() {
+                use std::fmt::Write;
+                let [absent, no, yes] = self.citations;
+                write!(&mut product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
+            }
+            if let Mode::Spokes { .. } = mode {
+                use std::fmt::Write;
+                let [no, yes] = self.rectangles;
+                write!(&mut product, ",\"rect_no\":{no},\"rect_yes\":{yes}").unwrap();
+            }
+            if mode.frontier().is_some() || matches!(mode, Mode::Spokes { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }

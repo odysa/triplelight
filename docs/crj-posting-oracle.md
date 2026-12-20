@@ -1156,3 +1156,1027 @@ The opt-in Rust implementation has a different scheduling contract.
 python3 -B -m unittest bench.vldb.crj.postings.test_guards
 python3 -B -m bench.vldb.crj.postings.guard_checks | cmp - "$r/guard-checks.json"
 ```
+
+## One fixed auxiliary per direction
+
+The [independent replay](../bench/vldb/crj/postings/relay.py) follows
+`09dbc461019ae9c449faf77016c9333c4e4a5d80`. Here and below costs count
+delivered root events. The ordinary optimum $B$ permits direct hits,
+physical exhaustion and, if enabled, ordinary meetings. The augmented
+optimum $A$ also permits the following positive proof on either side.
+
+1. A principal prefix physically reached its first discovery $h$ other
+   than its seed. This is a fixed property of the ordered adjacency.
+2. The same-role cursor rooted at $h$ physically discovered the goal.
+   The cursor may exist solely for this purpose. All uses of a role-root
+   share one prefix, including its use as a principal elsewhere.
+
+There are no guards, recursive proofs or meetings with an auxiliary.
+A positive return to the seed still counts as a nonempty delivery for
+a direct verdict. The offline solver can buy auxiliary prefixes in
+advance and pays for them even when they have no principal demand.
+Its existing branching rule now includes these extra threshold variables.
+Only the principal variables appear as axes in its conditional cut.
+
+The schedule checks ordinary proofs and already available relay proofs
+before each unresolved round. If a principal already reached $h$ and
+that helper is unfinished, count one exposure for that role-root.
+Every $d$th exposure triggers one helper step. Carry this phase across
+pivots and intervening principal advances. Step both due helpers before
+advancing both principals unconditionally. A discovery in this round
+can first expose a helper in the next. The paired variant omits meetings
+and uses $d=1$. The meeting variants use $d=1,2,4$.
+
+### Sharp finite bounds
+
+Write $R$ for principal rounds and $E$ for all deliveries including
+assistance. If $R=0$ there is no work. Otherwise for any integer $d\ge1$,
+
+$$
+ R\le B,\qquad R\le1+d(A-1),\qquad
+ E\le2R+2\left\lfloor (R-1)/d\right\rfloor .
+$$
+
+In particular
+
+$$
+ E\le 2B+2\left\lfloor (B-1)/d\right\rfloor,\qquad
+ E\le (2d+2)A-2d .
+$$
+
+**Proof.** At the opening of an unresolved round, every ordinary plan
+must extend a current principal prefix. Otherwise its proof would already
+be available. Both next principal tokens are delivered in this round,
+so a fixed ordinary optimum can pay a distinct token per round.
+
+For the augmented plan consider those two next tokens and each next
+token of an exposed unfinished helper. If neither principal needs an
+extension, the plan's relay contact occurred within the current prefix.
+That helper must still need a further delivery, since a cached hit would
+end the pivot. Thus every augmented plan buys a token in this set. Pick
+one such token of an optimum each round. Any one token can occur in at
+most $d$ rounds. It waits at most $d-1$ exposures, and then either a due
+exposure or use as a principal delivers it. An intervening principal
+advance consumes the token even when it leaves the phase unchanged.
+Round one has no exposed helper and consumes its selected principal token
+immediately. This gives the stronger first-round correction. In each
+orientation at most $R-1$ exposures occur in total, so at most
+$\lfloor (R-1)/d\rfloor$ helper steps occur. Substitution gives both
+claims. Only ordered event positions enter the argument. No seek,
+CPU, memory or latency bound follows.
+
+**Simultaneous equality.** For one demand $(s,t)$ and $k\ge1$, let $s$
+point in order to $h$, then $dk-1$ dead leaves, then $t$. Let $h$ point
+to $k-1$ other leaves and then $t$. Give $t$ exactly $dk$ inert incoming
+blockers before $h,s$, and the first blocker $k$ private incoming edges.
+The reverse helper cannot return a proof and stays active. No ordinary
+meeting beats the $dk+1$st forward event. Thus $B=dk+1$ and $A=k+1$,
+the latter by paying one contact and $k$ helper events. Round $dk+1$
+is the first possible win. Its scheduled forward helper and principal
+both arrive at $t$. Each orientation used exactly $k$ auxiliary steps.
+This gives $E=2(dk+1)+2k$, attaining both bounds on the same ordered DAG.
+
+**Why carry matters.** Take $n$ sources each pointing first to one common
+$h$ and then to the same $n$ ordered targets. Also let $h$ point to those
+targets. Give each target $2n+1$ low-ID inert predecessors. Request all
+targets, row by row in order. A plan with $n$ first contacts and $n$
+auxiliary events covers everything. If counters restart on each pivot
+and $d\ge2$, the common forward helper never moves. Each source's first
+pivot takes two rounds, but its first round has no forward helper. All
+other pivots take one round. The only possible reverse helper step is an
+empty list end at the common first blocker. The reverse principals see
+only blockers. The principals alone cost $2n(n+1)$.
+Hence resetting destroys even a constant guarantee for fixed $d>1$.
+
+### Even a fixed first contact makes exact planning hard
+
+The decision problem $A\le Z$ is NP-complete with or without ordinary
+meetings, even on a DAG with only positive requests. This limits the
+scope for a general polynomial-sized min-cut construction. Membership
+follows by checking a vector of physical prefix lengths. For hardness
+start from [Karp's Node Cover, item 5](https://www.cs.umd.edu/~gasarch/BLOGPAPERS/Karp.pdf#page=14).
+Use an undirected simple graph with $m>0$ edges and cover budget
+$1\le k\le |V|$. Put
+
+$$
+ C=4m+1,\qquad L=Ck+4m+1,\qquad Z=mL+Ck+4m .
+$$
+
+Create targets $t_i$ for graph vertices. For each edge $e=(i,j)$ with
+$i<j$ create two sources $a_e,b_e$, a private target $u_e$, and requests
+$(a_e,u_e),(a_e,t_i),(b_e,t_j)$.
+
+* The ordered list of $a_e$ starts with $b_e$, followed by $L-2$ dead
+  leaves, $t_i$ and $u_e$. The list of $b_e$ has $L-1$ dead leaves,
+  $t_j$ and $u_e$. Both sources see their own public target at rank $L$.
+* Give every public target $C-1$ inert incoming blockers before any
+  source. Give each private target $Z+1$ such blockers. They have no
+  incoming edges. Leaves and targets have no outgoing edges. All lists
+  respect one global ID order, with blockers first, $b$ before leaves
+  and public targets before private targets. Sharing dead leaves or
+  blockers across edges is harmless.
+
+Given a cover of size at most $k$, pick one covered endpoint per edge.
+Buy $L+1$ steps for the **other** endpoint's source. That reaches its
+own public target and the private target. If that source is $b_e$, also
+buy one step for $a_e$ to enable its relay through $b_e$. For all chosen
+vertices take the reverse lists through the incident sources. The cost
+is at most $m(L+2)+k(C-1)+2m\le Z$.
+
+Conversely, within budget the private reverse lists see only blockers,
+so they supply no hit, relay or meeting. Each private demand therefore
+forces at least one of its two source prefixes to length $L+1$. Since
+$Z-mL<L$, the other has length below $L$. It cannot prove its public
+demand forward. A short $a_e$ has only $b_e$ as first contact and that
+root cannot reach $t_i$. A short $b_e$ has only a dead leaf. Until the
+corresponding public reverse length reaches $C$, its arrivals are only
+blockers, disjoint from the forward discoveries and useless as reverse
+helpers. Thus vertices with reverse length at least $C$ cover every
+edge. There are at most $\lfloor(Z-mL)/C\rfloor=k$ such vertices. All
+sizes are polynomial. This reduction concerns the static prefix problem.
+It does not impose a forced early verdict or a particular query order.
+
+### Verification of fixed assistance
+
+[Independent checks](../bench/vldb/crj/postings/assist_checks.py) use
+literal queues and enumerate all prefix vectors that can improve the
+current common upper bound. Early pruning is valid because a nonempty-path
+plan without meetings works for the other three variants on this active
+stencil. Over all 512 directed three-vertex graphs, both orientations,
+both path closures and both meeting rules, 149,520 tested vectors gave
+4,096 optima. All agreed with the conditional-cut search. First contacts
+improved 1,310 optima over their ordinary counterparts. All 8,192 schedule
+checks agreed with independent reachability and respected both bounds.
+The [results](../bench/results/crj-posting-oracle/assist-checks.json)
+also cover the tight family, reset counterexample and 16 cover thresholds
+including both outcomes. These are deterministic event counts.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_assist
+python3 -B -m bench.vldb.crj.postings.assist_checks | cmp - "$r/assist-checks.json"
+```
+
+## Limits of passive relay
+
+This section concerns the paired `relay-meeting` schedule at
+`b09ac5f90380ad13d1e87045fc55317ba410835f`. Here $H$ and $J$ denote
+the static head and arrival optima with ordinary meetings. The following
+examples are positive, so the guard option makes no difference. They are
+**algorithm-specific** gaps. The unrestricted online lower bound below
+uses a different family.
+
+### A sharp order of growth
+
+Let $F$ be the longest physical cursor, at most $|E_G|+|V_G|+1$ including
+an off-graph start. Against either optimum, even allowing closed-union
+guards, passive paired relay costs at most $2F$ times optimum.
+
+To see this, take a feasible plan costing $P$. Mark each principal with
+a paid prefix. Every nonfree demand touches a marked root except possibly
+a negative covered by a guard union at zero prefix. For each such demand
+mark its covered endpoint too. Its seed must belong to some actually
+exhausted same-role guard. Charge this additional root to the end of
+its seed's list within that guard. Different extra roots can use distinct
+tokens, and those tokens are disjoint from the first tokens charged
+for positive-length prefixes. In particular a guard's own first event
+cannot be the list end of a different vertex. There are at most $P$
+marked roots. Every paired round advances at least one of them and each
+can advance at most $F$ times. This counting proof needs no ordering
+assumption about the requests.
+
+The factor can grow as $\Theta(|V_G|^2)$ on simple DAGs with just two
+disjoint demands. Use `dense(n)` in the [generators](../bench/vldb/crj/postings/relay_cases.py)
+for $n\ge2$. Put $P=n^2+2n$ in the following construction.
+
+* Use the chain $s\to h\to u\to v\to w\to t$ and $w\to p$, with $t$
+  before $p$. The requests are $(h,p)$ then $(s,t)$.
+* After $h$ in the list of $s$, add $b$ pointing to $n$ vertices, each
+  pointing to the same $n$ leaves. Before $w$ in the reverse list of $t$,
+  put $n$ blockers, each with the same $n$ private predecessors. These
+  two subgraphs are disjoint. There are $4n+8$ vertices.
+* The first request meets at $v$ in three rounds. Thus $h$ has no retained
+  hit for $t$ when the second request reaches $h$. In the forward stream
+  $v$ arrives at $n+7$, and $w$ at $P+9$. In reverse, $w$ arrives at
+  $n+1$, $v$ at $P+3$. No earlier common vertex or direct verdict is
+  possible. The second request therefore uses $P+3$ paired rounds.
+  Total delivery count is $2(P+6)$.
+* A directional plan can advance $h$ through $t$ at rank seven and $p$
+  at rank eight. Then it takes just three steps from $s$ to make $h$ the
+  head or one step to discover $h$. This is feasible even in the given
+  request order, without advancing past an earlier decisive answer.
+  To use this relay requires the seven helper steps and at least one
+  more event to certify $(h,p)$. The only other possible proofs are
+  ordinary. On the second pair the first possible forward/reverse ranks
+  for the common chain vertices $(h,u,v,w)$ are
+  $(1,4,n+7,P+9)$ and $(P+n+7,P+n+5,P+3,n+1)$. Direct ranks are
+  $P+n+11$ forward and $P+n+9$ reverse. Thus $B=P+n+14$ including six
+  ordinary events on the first pair, $H=11$ and $J=9$.
+
+A single earlier dead leaf at $s$ (`decoy`) also separates **fixed**
+assistance from arbitrary relay. It moves the useful contact to rank two
+and its head to rank five, giving $J=10$ and $H=13$. The first forward
+helper of $s$ now has just one list end. The reverse helper has $n$
+edges and $n+1$ list ends. Neither can answer the demand. The first pair
+uses its six principal and four auxiliary events. The second still meets
+at $P+3$, with both useless helpers exhausted by then. Hence the $d=1$
+assisted schedule costs $2n^2+6n+18$. This does not contradict the bound
+against $A$, which restricts the planner to the same first contacts.
+
+### Sparse controls
+
+For `fan(n)` with $n\ge4$, use $s\to h\to u\to t$, also $u\to p$
+after $t$, a branch at $s$ after $h$ pointing to a fan of $n$ leaves,
+and $n$ private predecessors of $t$ ordered before $u$. The same first
+pair meets after one round. The second meets when reverse reaches $u$ at
+$n+1$, after forward reached it at four. The resulting $2n+4$ deliveries
+compare with $H=7$ and $J=5$ by buying the helper through $t,p$ in four
+events. The first pair needs four combined events if the helper reaches
+$t$. Without the relay the ordinary minimum is $n+7$ over the two pairs,
+by meeting at $u$ on each.
+
+For `binary(k)`, $k\ge2$, even maximum in- and out-degree two suffice
+for a gap of order $N/\log N$ on $N=2^k+2k$ vertices. Use a path
+$x_0=s,\ldots,x_{2k}=t$, put $h=x_1$, and add $x_{2k-1}\to p$ after
+$t$. Attach two complete binary trees occupying distances $1,\ldots,k-1$,
+one outgoing after the path at $s$, one incoming before it at $t$.
+The first pair meets in $2k-1$ rounds, without discovering $t$ forward.
+Both second-pair cursors complete levels $0$ through $k-2$ in
+
+$$
+ W=3+2(k-2)+3(2^{k-2}-1)
+$$
+
+events. The path leads in forward order, so the midpoint appears at
+$W+1$. Reverse processes $2^{k-2}$ leaf ends first and sees it at
+$W+2^{k-2}+1=2^k+2k-3$. Until then reverse has not attained depth $k$
+and forward cannot exceed depth $k$. Total cost is $2^{k+1}+8k-8$.
+The helper reaches $t$ at $4k-3$, then $p$ at $4k-2$. Any plan using
+the relay needs those combined $4k-2$ events plus the head or arrival
+contact, giving $H=4k+1$, $J=4k-1$. Ordinary proofs alone cost at least
+$(4k-4)+(4k-2)$ since each traversed path edge beyond the first per
+direction also needs a list end.
+
+## A streaming repair with variable prices
+
+[`relay_cover.py`](../bench/vldb/crj/postings/relay_cover.py) is an
+executable reference algorithm for the larger certificate model. Give
+it the two role domains of nonfree demands in advance, and a one-pass
+iterator of pairs in arbitrary order. A factored input can supply these
+domains without enumerating its product. Future pivot order is unknown.
+The routine processes every requested pair, even if its answer has
+already been certified. It can count positives or call a sink per input
+row. This avoids a demand matrix and a verdict table. It does not bound
+the time needed to visit the requested pairs.
+
+A token is a next event of one role-root, at a given rank. The positive
+integer tariff for that token is known before delivery. Prefixes persist,
+and deliveries at different roots are separately priced. Detect all free
+and ordinary proofs, any relay at a retained contact, and, if enabled,
+coverage of the whole current frontier by completed guards excluding
+the goal. A head once attained stays eligible. In arrival mode every
+non-seed discovery at a root in the role domain is eligible.
+
+For an unresolved pair form one set of distinct next tokens.
+
+* Include both principal cursors.
+* Include all unfinished same-role helpers contacted by either principal.
+* With closed-union negatives enabled, also include each unfinished
+  candidate guard that has yet to see the goal, including in its seed.
+  These can include previously unrelated roots. Without this option
+  contacts alone suffice.
+
+**Every feasible allocation hits this row.** A plan extending either
+principal hits it directly. Otherwise all of the plan's principal progress
+is already visible. A successful relay then requires an observed contact
+whose helper still lacks the requisite arrival. For a negative, consider
+the union of the plan's complete guards excluding the goal. Each such set
+is closed under outgoing edges in its orientation. If a smaller principal
+prefix was entirely covered, every later pending vertex is still in the
+union. Direct positives have already been checked. Since the present
+frontier has not been certified, some supplying guard must be unfinished.
+It could not have seen the goal, even at its seed. Its next event is in
+the row. A shortcut never manufactures a completed guard.
+
+An example forcing the third bullet has $1\to0$, four unrelated
+predecessors of both $2$ and $3$, and requests $(0,2),(1,3)$. The unique
+optimum buys just the three forward events of root 1, including the
+empty list of 0. The first pivot has no contacts. Its two principal
+tokens alone miss that optimum. This example also explains the role
+domain requirement when competing against future guards.
+
+**Payment.** Each token starts with residual price equal to its tariff.
+Raise a row bid $\delta$ by the least residual of any row token. Deduct
+$\delta$ from all row tokens and deliver every token reduced to zero.
+Carry all partial credit forward, even when another pivot intervenes.
+At least one step occurs per bid. This is simultaneous advancement for
+unit prices. Ordinary exhaustion ensures termination on a finite graph.
+
+Let $D$ be peak row size, $Y$ the sum of bids and $C^*$ the optimum
+for the enabled certificates and tariffs. The rows hitting every proof
+and the per-token capacities give
+
+$$
+ Y\le C^*,\qquad
+ \mathrm{cost}\le\sum_i\delta_i|\mathrm{row}_i|\le DY .
+$$
+
+The first inequality follows by charging each bid to one row token
+bought by an optimum. The others follow since every delivered token
+has been fully paid. The optional charge callback streams the dual
+certificate for checking. The proof is the standard sparse covering
+argument, consistent with
+[Koufogiannakis and Young](https://www.cs.ucr.edu/~neal/publication/Koufogiannakis13Greedy.pdf).
+The model-specific step is finding a hitting row from the currently
+visible BFS prefixes, especially for negative certificates.
+
+Extra state consists of one cursor and a residual price per role-root,
+its discoveries, contacts and pending queue, and one temporary row and
+frontier. Contact sets contain only physically discovered roots. All
+term sets together can still be large. Full union guards can require
+scanning both entire role domains and their reached sets. Arrival and
+head modes without guards confine a row to two principals plus their
+exposed helpers. For `dense(n)`, row width is at most three. Arrival
+repair takes 20 events and head repair 24. The first pair consumes six.
+The second spends one or three ordinary rounds before exposing $h$,
+then four rounds of three deliveries to take $h$ from rank three to
+seven. This is a prefix result, separate from the measured Rust policy.
+
+### Linear dependence is intrinsic in the prefix-only information model
+
+Assume the only observations are ordered next tokens at the declared
+role-roots. Even with unlimited computation and known demand order, a
+randomized certifier against these optima can have expected ratio
+$\Omega(d)$ for $d$ available candidate helpers. This lower bound does
+not cover arbitrary adjacency probes, jumps, precomputed reachability
+indexes, a revealing dictionary order or an oracle for the right helper.
+It concerns **all** always-correct algorithms limited to those streams
+and the stated proof rules. The earlier dense counterexample alone
+would not imply it.
+
+Use `hidden(d,L,w)`, $L\ge d\ge2$, and write $M=2L+1$. There are
+requests $(h_i,z)$ for $i=0,\ldots,d-1$ followed by $(s,t)$. Root $z$
+is active with an empty reverse list. The first $d$ requests are
+negative and can share that one list end. Root $s$ points in order to
+all $h_i$. Each $h_i$ leads down its own chain of $L$ edges. Its last
+vertex points to $t$ if $i=w$ and to an irrelevant sink otherwise.
+In the reverse list of $t$ put $dM$ inert predecessors ahead of the
+winning terminal. The order and all vertex IDs are fixed across winners.
+
+The terminal edge of any $h_i$ is its $M$th token. The first $dM$ tokens
+from $s$ are identical across winners, as BFS must scan all earlier
+levels. The same holds at reverse $t$. Thus until the algorithm has
+spent $dM$ on one of these principals, it can detect the winner only
+by paying through candidate terminals. A positive certificate requires
+the winning terminal even if the other $d-1$ candidates are ruled out.
+This remains true with closed-union guards.
+
+For a uniformly hidden winner and fixed random tape, order the candidates
+by first terminal tests along the sequence of misses, appending untested
+candidates arbitrarily if a principal reaches $dM$. For winner of rank
+$j$ in that order, the spend is at least $jM$. Partial interleaving
+cannot lower it. Averaging over winners and then tapes gives expected
+work at least $(d+1)M/2$. In contrast the exact arrival and head optima
+for zero-based winner $w$ are
+
+$$
+ J_w=1+M+w+1,\qquad H_w=1+M+d+1+2w .
+$$
+
+The winning relay needs its $M$ tokens and the stated contact rank at
+$s$. A separate event is necessary to solve all the other negative
+requests. Reverse $z$ suffices. Direct and meeting alternatives need
+at least $dM+1$ at one principal to touch the hidden part, no cheaper
+for these parameters. There is no other useful relay. The static plans
+may pay for a helper beyond the earlier verdict on $(h_w,z)$.
+
+For some fixed winner the expected ratio is at least the lower bound
+on average spend divided by average optimum. With $L=d^2$ this is
+asymptotic to $d/2$ for either contact rule. Deterministic algorithms
+can face the last candidate. There are just $d+3$ role-roots in total.
+No logarithmic-in-domain bound is possible here from price balancing
+or randomization alone. This leaves room for algorithms using other
+information channels.
+
+### Finite checks of the gaps and repair
+
+The [public receipt](../bench/results/crj-posting-oracle/relay-checks.json)
+includes all winners at $d=2,4,8,16$, checking identical observations
+through the indicated prefixes and both exact optima. At $d=16$, summed
+search work is at least 69,768 versus the summed arrival optima of 8,360.
+At $n=128$ on the dense family the ordinary optimum is 16,782, passive
+relay uses 33,292 events and the static head optimum is 11.
+
+For every directed three-vertex graph, orientation and path closure,
+[the checker](../bench/vldb/crj/postings/relay_checks.py) exercises head
+or arrival contacts, guards on or off, meetings on or off, and two fixed
+tariffs. It replays each request sequence and its reverse in one stream.
+All 32,768 schedules agree with independent reachability. Every row
+intersects an exact unit-cost prefix plan, and no token exceeds its
+tariff. For unit costs the dual and actual payments bracket the exact
+optimum. A [separate weighted test](../bench/vldb/crj/postings/test_relay.py)
+checks every feasible prefix vector of a small cyclic instance. No
+weighted optimum is inferred from the unit-cost solver.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_relay
+python3 -B -m bench.vldb.crj.postings.relay_checks | cmp - "$r/relay-checks.json"
+```
+
+## Comparing passive, paced and guarded workers on the frozen ten
+
+This [ledger](../bench/results/crj-posting-oracle/relay/) compares worker
+counters with an [independent simulation](../bench/vldb/crj/postings/relay_dispatch.py).
+It covers 160 successful runs, one per strategy per query. Each replay
+first checks the exact ordinary trace at its frozen digest, then runs
+the corresponding policy on the same ordered pairs and disk adjacency.
+Every verdict matches the ordinary replay. Worker result counts and typed
+digests agree with the independent HDT reference. Each worker's event,
+edge, round, relay, guard, exposure, auxiliary step and citation counts,
+where emitted, agree with the simulation. No eligible batch fell back.
+On this cohort physical seek counts equal events. The timing and data
+structures needed per event can differ substantially.
+
+The records use four opt-in revisions, independently of later integration.
+
+| Ledger | Worker commit | Evidence |
+|---|---|---|
+| relay | `b09ac5f90380ad13d1e87045fc55317ba410835f` | [Closure and passive relay](../bench/results/crj-posting-oracle/relay/relay.jsonl) |
+| assist | `09dbc461019ae9c449faf77016c9333c4e4a5d80` | [First contact](../bench/results/crj-posting-oracle/relay/assist.jsonl) |
+| frontier | `deac314db805069e7c4cc3351cc6824a72f8e923` | [Several pending exits](../bench/results/crj-posting-oracle/relay/frontier.jsonl) |
+| cited | `24bb50bc5e3125eb87695814fb533561289bf473` | [Earlier verdicts](../bench/results/crj-posting-oracle/relay/cited.jsonl) |
+
+Frontier modes test at a new pivot and after a completed list on the
+relevant side. Scan up to four or sixteen unexpanded vertices, including
+the current one, skipping the already scheduled seed on a nonempty
+return. A retained positive at any inspected exit suffices. A negative
+requires *all* pending exits, including those beyond a truncated scan,
+to have been checked and covered. The worker uses direct exhaustion at
+that exit's root or a remembered closed set excluding the goal. The latter
+comes from the completed root with the largest nonempty discovery count
+seen so far, keeping the first on ties. Guarded modes use four exits plus
+the fixed first helper every 1, 4 or 16 eligible exposures.
+
+Cited modes additionally look up each unresolved non-seed exit $v$ in
+the table of strictly earlier final decisions. For forward search use
+$(v,t)$, for reverse use $(s,v)$. A positive certifies a composition
+with the physical path to that exit. A negative closes just that exit.
+This is sound by induction on decision order, including earlier results
+that used the same rule. Earlier direct hits are tested first and a
+negative scan must still be complete. A newly allocated slot, the
+current decision and speculative future answers are ineligible. A
+citation adds no physical delivery and cannot itself create a physically
+exhausted guard.
+
+The table sums ten runs per policy. Opened root counts include auxiliary
+roots. The principal-only totals are 16,432 forward and 17,751 reverse.
+The [predictions](../bench/results/crj-posting-oracle/relay/predictions.jsonl)
+keep the principal counts at batch level and opened counts within each
+policy, mirroring the worker's `sources` and `targets`.
+
+| Policy | Events | Edges | Positive relays | Seals | Auxiliary events | Forward roots | Reverse roots |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| closure-paired | 610,014 | 376,069 | 0 | 15,834 | 0 | 16,432 | 17,751 |
+| closure-meeting | 606,908 | 373,931 | 0 | 15,769 | 0 | 16,432 | 17,751 |
+| relay-paired | 481,972 | 290,975 | 558 | 31,192 | 0 | 16,432 | 17,751 |
+| relay-meeting | 481,670 | 290,800 | 187 | 31,180 | 0 | 16,432 | 17,751 |
+| assist-paired | 705,786 | 431,017 | 255 | 0 | 86,074 | 17,457 | 20,365 |
+| assist-meeting | 704,846 | 430,430 | 98 | 0 | 85,540 | 17,455 | 20,366 |
+| assist-half | 692,529 | 425,377 | 91 | 0 | 57,465 | 17,477 | 20,456 |
+| assist-quarter | 681,608 | 420,548 | 83 | 0 | 33,874 | 17,492 | 20,499 |
+| frontier4 | 391,204 | 229,824 | 280 | 43,752 | 0 | 16,432 | 17,751 |
+| frontier16 | 378,934 | 222,128 | 311 | 46,804 | 0 | 16,432 | 17,751 |
+| guarded | 345,052 | 199,281 | 552 | 81,639 | 69,282 | 17,524 | 20,190 |
+| guarded4 | 352,887 | 206,575 | 419 | 57,397 | 28,711 | 17,550 | 20,347 |
+| guarded16 | 371,318 | 217,920 | 325 | 44,470 | 8,852 | 17,553 | 20,388 |
+| cited4 | 381,054 | 223,237 | 335 | 44,767 | 0 | 16,432 | 17,751 |
+| cited16 | 369,340 | 215,940 | 371 | 47,350 | 0 | 16,432 | 17,751 |
+| guarded-cited | 342,247 | 197,502 | 559 | 83,219 | 68,955 | 17,525 | 20,197 |
+
+Ordinary meeting consumed 666,578 events and its summed prefix optimum
+was 409,593. Some stronger certificate models can beat the latter.
+The ordinary optimum is therefore unsuitable as their lower bound.
+The original round upper bound still applies whenever the preflight
+detects every ordinary proof. Likewise, extra shortcuts preserve the
+paced upper bounds against first-contact plans provided every first
+contact proof is still tested and unfinished exposures still count.
+
+Pure assistance spends more events than ordinary meeting on these ten.
+Guarded cuts 136,618 events from relay-meeting, but 136,274 of this
+difference comes from `c2rpqs/143`. Each wins five queries. Adding
+citations to guarded saves 2,805 more events overall, improving three,
+tying three and regressing four. Excluding `c2rpqs/143`, it *adds* 1,680.
+These are pooled counts on a small fixed cohort. They do not support a
+general latency ranking or a default change.
+
+| Policy | Citation misses | Prior negative | Prior positive | Predicted misses at unopened roots |
+|---|---:|---:|---:|---:|
+| cited4 | 321,480 | 2,607 | 29 | 299,770 |
+| cited16 | 794,409 | 3,184 | 29 | 752,260 |
+| guarded-cited | 214,452 | 1,742 | 13 | 187,498 |
+
+The last column is a replay-only diagnostic. In these retaining workers
+every earlier decision opened both principals, even a zero-cost answer.
+Thus a missing same-role root proves that a lookup would miss. The
+measured cited commit made those lookups. Counts include unsuccessful
+attempts inside scans that never completed a proof.
+
+### Reproducing the dispatch ledger
+
+The public checker reads only redacted records. Regenerating the
+forecasts uses the same private captures and reader as the earlier
+reproduction. Keep the worker checkout separate from the checker.
+Each private probe uses a fresh output directory. Supply the worker
+built from the exact revision of the chosen label in the table.
+Repeat capture and projection for each of the four labels. Binary and
+run file digests vary across builds. Never publish the probe files or
+the graph reader's private responses.
+
+```sh
+d=bench.vldb.crj.postings.relay_dispatch
+python3 -B -m unittest bench.vldb.crj.postings.test_frontier
+python3 -B -m "$d" report
+python3 -B -m "$d" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/predictions.jsonl"
+cmp "$PRIVATE/predictions.jsonl" "$r/relay/predictions.jsonl"
+
+label=cited
+revision=24bb50bc5e3125eb87695814fb533561289bf473
+python3 -B -m "$d" capture "$label" "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/$label"
+python3 -B -m "$d" project "$label" "$PRIVATE/predictions.jsonl" \
+    "$WORKER" "$PRIVATE/$label/probe" --revision "$revision" > "$PRIVATE/$label.jsonl"
+```
+
+### Checking the unopened-root filter separately
+
+The [follow-up ledger](../bench/results/crj-posting-oracle/relay/skip.jsonl)
+covers `2383586f45a203f0deed208f7dd47d0ed7b1cb4c`. Use `label=skip` and
+that revision with the same capture and projection commands. The public
+report also checks these runs. The checker subtracts only the previously
+predicted misses at unopened same-role roots. No measured counter from
+the filtered build enters that prediction.
+
+| Policy | Earlier verdict lookups | With filter | Lookups removed |
+|---|---:|---:|---:|
+| cited4 | 324,116 | 24,346 | 299,770 |
+| cited16 | 797,622 | 45,362 | 752,260 |
+| guarded-cited | 216,207 | 28,709 | 187,498 |
+
+All 30 runs match those per-query predictions. The total across these
+three strategies drops from 1,337,945 to 98,417 lookups. Each run keeps
+its earlier hits, certified exits, principal rounds, auxiliary steps,
+graph events and typed answer. This is a count of verdict-table probes.
+It predicts neither a proportional speedup nor an I/O saving.
+
+## Recovering a two-coordinate cut with earlier verdicts
+
+There is a tractable alternative to choosing independent helper prefixes.
+Fix the order of **distinct** demands within one batch, predicate, path
+closure and direction. For demand $i$, the table $T_i$ contains exactly
+the truth values of earlier demands $1,\ldots,i-1$. Unknown is a third
+state, never a negative. No future verdicts are available. The planner
+must prove the earlier rows too. It may choose the physical prefixes
+but cannot change this ordering. Repeated inputs reuse their first
+decision and retain their ordinary bag multiplicity.
+
+### Frozen seed lists
+
+For a pivot $(s,t)$, each original BFS stream starts by scanning the
+seed's posting. Use width $w\ge1$. Keep the first $w$ distinct non-self
+neighbors from this posting in each orientation, $U$ forward and $V$
+reverse, even after both traversals reach deeper levels. Each arrival
+is eligible immediately. A side becomes **complete** only after the
+seed's own list end, if its number of non-self neighbors is in $[1,w]$.
+An empty non-self list is then physically exhausted and needs no extra
+rule. Retain the first $w$ positives even if the list overflows. Never
+use a truncated side as a complete negative cut.
+
+Always check direct hits, ordinary physical exhaustion and meetings
+first. Additional certificates are as follows.
+
+* A true earlier answer on $(u,t)$, $(s,v)$ or $(u,v)$ for a retained
+  $u\in U,v\in V$ gives a positive. In the first two cases only the
+  indicated endpoint needs a discovery.
+* With $U$ complete, all earlier answers on $U\times\{t\}$ false suffice
+  for a negative. The symmetric rule uses complete $V$ and
+  $\{s\}\times V$.
+* With both complete, all earlier answers on $U\times V$ false suffice.
+  Every cell must be known. Neither a missing verdict nor a skipped
+  diagonal can be counted as a negative.
+
+**Soundness.** Proceed by induction on the demand order. A positive
+uses one or two original edges and an earlier correct answer. Thus it
+has nonzero length even when the earlier answer allowed identity.
+For the negative rule, assume a path exists and choose a shortest
+witness of the required kind. Zero-length identities were already
+handled. A one-edge path is a direct discovery on a complete side.
+For a longer shortest path, the first and last edges are non-self,
+including when a shortest positive cycle is required. With one side
+complete, deleting that first or last edge leaves a nonempty path in
+contradiction to its negative citation. With both sides complete and
+a two-edge path, the middle vertex already gives an ordinary meeting.
+Otherwise the middle subpath is nonempty and contradicts one of the
+rectangle's earlier negatives. The meeting check is essential. On
+$s\to u\to t$ with no other edges, an earlier plus verdict for $(u,u)$
+is false, yet $(s,t)$ is true. Seed self-loops still count as direct
+positive returns, even though they are excluded from the lists.
+
+**Persistence.** Each eligible discovery has a fixed event rank.
+Completion becomes permanent at a fixed list end or is never eligible.
+The table for this pivot is fixed. Once a witness exists it remains
+available at every larger prefix pair. Unlike a live queue, the frozen
+lists need no history of earlier frontier states. The implementation
+at `e3fcee753313bb380856af72d18b6cd5131fd384` stores a saturated count at
+the seed list end, including on a deciding round. It reconstructs the
+neighbors from the retained discovery order. A deeper arrival can never
+change the original count.
+
+When a new pivot opens, test the retained lists again against its current
+earlier table. Within the pivot, only newly eligible entries and the
+complete flags can change the result. For $a$ new left entries test
+them against the right seed and current right list, and symmetrically
+test new right entries against the left seed and old left list. Avoid
+testing new-new pairs twice. Tracking whether each of the three possible
+negative covers still consists entirely of false cells needs three
+Booleans. There are at most $w^2+2w$ verdict probes per distinct pivot
+and $O(w)$ temporary cells. This is a bound on extra table lookups,
+separate from physical graph events. No product table is constructed.
+A missing retained role proves that no earlier verdict could have
+opened it. Skipping such a probe must still disable its negative cover.
+
+### Exact optimum and paired guarantee
+
+Let $D_w$ be the least total number of delivered prefix tokens proving
+all demands under these rules. This comparator retains the ordinary
+certificates and the above chronological rules. It excludes independent
+physical helper proofs and other guard policies. Denote a direct
+neighbor rank by $a_u$ or $b_v$ and the complete seed list end by
+$e_s$ or $e_t$. Form the ordinary staircase for each pair, then add the
+following points when their respective prior facts exist.
+
+| Extra witness | Forward and reverse threshold |
+|---|---|
+| True earlier left, right or joint contact | $(a_u,0)$, $(0,b_v)$ or $(a_u,b_v)$ |
+| All false at a complete left or right side | $(e_s,0)$ or $(0,e_t)$ |
+| All false at both complete sides | $(e_s,e_t)$ |
+
+Drop dominated points. Every threshold is on the two principal streams.
+Although proving an earlier answer costs work, its truth is fixed by the
+graph. A plan satisfying every such staircase can realize the chosen
+proofs in order. At each pivot its cited rows have already been proved,
+possibly by other citations. Conversely any feasible plan satisfies
+every staircase. Thus no third-root activation variable is needed.
+This is precisely where the fixed-first-physical-helper hardness
+reduction stops applying. The ordinary threshold cut is exact.
+
+Let $R$ be the number of paired rounds when all these rules are checked
+before another step. Every feasible plan extends one of the current
+principal prefixes at an unresolved pivot. Otherwise monotonicity and
+the common earlier table would make its proof available already. Both
+next tokens are consumed, so each round charges a distinct optimum token.
+The delivered prefixes themselves certify the entire sequence. Hence
+
+$$
+ R\le D_w\le 2R,\qquad D_{w+1}\le D_w\le B .
+$$
+
+The ratio two is attained by one unresolved demand with an empty
+forward list and a known predicate. Increasing the width preserves
+every previously eligible contact and complete list. These comparisons
+are for a fixed order. They do not imply monotone online work in width.
+
+[The solver](../bench/vldb/crj/postings/spoke_cut.py) also supports the
+[partial prefix method](crj-prefix-inspection.md). An unobserved witness
+must require at least the next unknown event on one side. In particular
+a visible but unfinished seed posting never supports a negative without
+its list end. Earlier truth values remain fixed during refinement. The
+optimistic and witnessed staircases therefore give valid lower and upper
+bounds. The solver purchases extra *inspection* events separately from
+the operator count until the two cut values agree or a limit is reached.
+
+Transitivity and using prior reachability information have substantial
+precedent. For example, [O’Reach, section 4.2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol190-sea2021/LIPIcs.SEA.2021.13/LIPIcs.SEA.2021.13.pdf#page=8)
+uses reachability sets around preselected vertices for both positive
+and negative decisions. Here the available facts are exactly earlier
+mandatory demand verdicts. The claim concerns the specific cost and
+ordering model above, including both-sided negative certificates.
+
+### Early bridges and order dependence
+
+There is an unbounded gain over the ordinary prefix optimum even at
+width one. For $n\ge2$ create a pair $(u,v)$ and then $n$ disjoint
+pairs $(s_i,t_i)$, with $s_i\to u$ and $v\to t_i$. Give $u$ exactly
+$n$ leaf children and $v$ exactly $n$ source parents distinct from the
+other vertices. In the positive version also add $u\to v$ last in
+both endpoint postings. In the negative version omit that edge.
+
+| Version | Ordinary optimum | Chronological optimum | Paired chronological events |
+|---|---:|---:|---:|
+| Positive | $(n+1)+n(n+4)$ | $(n+1)+2n$ | $2(n+1)+2n$ |
+| Negative | $(2n+1)+n(2n+3)$ | $(2n+1)+4n$ | $2(2n+1)+4n$ |
+
+In the positive version the first pair needs $n+1$ deliveries by either
+direction. Each outer pair ordinarily needs $n+4$, by meeting at $u$
+or $v$ with ranks 1 and $n+3$. No other vertex is common and direct
+discovery cannot be earlier. The earlier true pair reduces this to
+one event at each side. In the negative version the first pair needs
+$2n+1$ events on a side for exhaustion. An outer pair needs $2n+3$
+without citations. The unique available rectangle instead needs two
+steps per side, including each seed list end. All principal roots are
+distinct, and earlier outer pairs supply no contacts for later ones.
+The costs therefore add. Moving $(u,v)$ to the end eliminates both
+improvements, so a fixed-order theorem cannot silently change order.
+
+Even though $D_w$ is nonincreasing, wider windows can increase online
+work. Use edges $0\to1,2,5$, $2\to3$, $3\to6$ and $5\to6$, also
+$4\to6$. Request $(2,3),(0,6),(0,5),(5,6)$. Width one advances to the
+ordinary meeting at 5, preparing both later answers. Width four uses
+the earlier true rectangle one round sooner and then needs two separate
+rounds. The optimum drops from seven to six, but paired events grow
+from eight to ten.
+
+### Verifying frozen windows
+
+The [finite checker](../bench/vldb/crj/postings/spoke_checks.py) tests
+all 512 directed graphs on three vertices with the stencil
+$(1,2),(0,0),(1,0),(0,2)$ forward and in reverse request order.
+It uses both graph orientations, both path closures and widths one and
+four. Literal adjacency slicing, independent pending queues and prior
+truth masks agree with the threshold staircases on 1,640,832 physical
+prefix pairs. All 8,192 partial-inspection optima agree with the complete
+cuts and bracket the schedule between one and two times optimum.
+Chronological proof reduced 688 of those optima. These [counts](../bench/results/crj-posting-oracle/spokes/checks.json)
+also include the order-dependent families. Additional tests cover
+truncation, initial self-loops, deciding list ends, later deeper
+discoveries, missing predicates, off-graph identities and the seven-node
+width counterexample.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_spokes
+python3 -B -m bench.vldb.crj.postings.spoke_checks | cmp - "$r/spokes/checks.json"
+```
+
+### Measured chronological schedules and exact cuts
+
+The [private replay driver](../bench/vldb/crj/postings/spoke_dispatch.py)
+uses the same ten first-distinct batches and the meeting trace commitments.
+The [public ledger](../bench/results/crj-posting-oracle/spokes/runs.jsonl)
+covers all 30 worker runs at `e3fcee753313bb380856af72d18b6cd5131fd384`.
+All typed answers agree with the independent reference. No eligible
+batch fell back. Every event, edge, round, prior-table hit or miss, seal,
+relay and two-sided verdict agrees with the independent replay. The
+[cut receipts](../bench/results/crj-posting-oracle/spokes/predictions.jsonl)
+include the successive lower and upper bounds. All 20 chronological
+optima closed exactly. Only the offline inspection uses those extra
+events. The ordinary optima come from the earlier prefix inspection.
+
+| Policy | Worker events | Edges | Rounds | Exact optimum | Extra offline inspections |
+|---|---:|---:|---:|---:|---:|
+| meeting | 666,578 | 413,589 | 333,289 | 409,593 | See original prefix receipts |
+| spokes1 | 587,922 | 357,717 | 293,961 | 361,926 | 208,359 |
+| spokes4 | 571,764 | 344,761 | 285,882 | 352,586 | 198,813 |
+
+| Policy | Prior misses | Prior negative | Prior positive | Seals | Two-sided seals | Two-sided positives |
+|---|---:|---:|---:|---:|---:|---:|
+| spokes1 | 8,169 | 2,699 | 38 | 2,083 | 17 | 2 |
+| spokes4 | 22,772 | 4,704 | 49 | 2,385 | 19 | 3 |
+
+The two widths reduce total graph events relative to ordinary meeting
+by 11.80% and 14.22%, respectively. Each improves seven queries and ties
+three. On `c2rpqs/143` the exact optima are 397,758, 351,671 and 342,344
+in table order. That one query supplies 93,426 of the 94,814 saved events
+at width four. These are work counts, with no wall-time guarantee.
+The two-sided columns count which proof was selected. Assessing the
+marginal benefit requires replaying the schedule without those proofs
+because a different stop changes later prefix lengths.
+
+The public command rechecks per-query comparisons and the arithmetic
+of bound refinement. Privately regenerating the cuts also checks the
+native proposed flow on each pass. Use the original `SOURCE`, `STORE`,
+`READER`, ordinary trace directories and `flow` helper specified above.
+Set `WORKER` to a separately built `wdbench-ids` at the indicated revision.
+
+```sh
+s=bench.vldb.crj.postings.spoke_dispatch
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/spokes.jsonl"
+cmp "$PRIVATE/spokes.jsonl" "$r/spokes/predictions.jsonl"
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/spoke-worker"
+python3 -B -m "$s" project "$PRIVATE/spokes.jsonl" "$WORKER" \
+    "$PRIVATE/spoke-worker/probe" --revision e3fcee753313bb380856af72d18b6cd5131fd384 \
+    > "$PRIVATE/spoke-runs.jsonl"
+```
+
+## Blind scheduling across demand orders
+
+Suppose the entire finite demand table is known. The graph is initially
+hidden. A scheduler can advance deterministic endpoint streams and inspect
+all deliveries retained so far. It can finalize demands in any order.
+Every citation must still point to an **already finalized** demanded pair.
+Stable row replay restores multiplicities and the input order. There is no
+charge for finding a table entry in this graph-delivery model.
+
+Write $D^*_w=\min_\pi D_w(\pi)$ for the best directional prefix plan
+over all permutations of the distinct pairs. A plan can choose its order
+and prefixes with full graph knowledge. It must supply the same proofs as
+before, with that permutation determining the earlier facts. In particular
+a cycle of unsupported citations cannot stand in for a proof. The following
+[policy](../bench/vldb/crj/postings/sink.py) needs no graph advice.
+
+1. Start a depth-first search at the earliest unfinished pair in input
+   order. On entry to any pair, check the zero rule, then ordinary
+   direct, meeting and exhaustion proofs. Then test its delivered seed
+   windows against the table. Probe $U\times\{t\}$, $\{s\}\times V$,
+   then $U\times V$ in forward-major discovery order. A complete axis
+   works even if the opposite cursor has never advanced. As before,
+   a diagonal contact would already imply a direct or meeting witness.
+2. If any visited pair can be certified, finalize that one pair, discard
+   the traversal and restart. Otherwise its outgoing links go to every
+   **unfinished demanded** contact just inspected. Include contacts
+   from incomplete lists. Their signs need not be known. An absent
+   demand gives no link and cannot count toward an all-false cover.
+3. Use [Tarjan's strongly connected components algorithm](https://doi.org/10.1137/0201010)
+   until its first component pops. This is a sink among all unfinished
+   pairs. Any outgoing link would have been explored, and no other
+   component has popped yet. Take the members in pop order. Visit each
+   member's forward and then reverse role, keeping the first occurrence
+   of each distinct oriented root. Deliver one next token to each such
+   root, even if one step is already decisive. Restart.
+
+Each traversal sees an immutable state. Thus early exit on any available
+proof needs no incremental maintenance of the dependency graph. There
+is no speculative acceptance of unresolved contacts.
+
+### Charging against every order
+
+Let $R$ count component rounds, $d_i$ count distinct oriented roots of
+the chosen component at round $i$, $d=\max_i d_i$ (zero if empty) and
+$E=\sum_i d_i$. For the realized finalization order $\hat\pi$,
+
+$$
+ R \le D^*_w \le D_w(\hat\pi) \le E \le dR \le dD^*_w.
+$$
+
+**Proof.** Fix any feasible ordered plan, independently of the online
+traversal. Consider the first member of the chosen component in that
+plan's order. If neither of its planned principal prefixes extends the
+corresponding current one, all the plan's required physical witnesses,
+seed contacts and permanent list-end flags are already visible. Each
+earlier fact the plan uses is either finalized by the algorithm or
+appears as an unfinished outgoing link. Such a link stays inside the
+sink, contradicting the choice of first member. All required facts must
+therefore be finalized, in which case the traversal would have found
+a proof and exited. Hence the plan contains at least one of this
+round's next tokens.
+
+The tokens are disjoint across rounds because every listed role advances
+once, including when it belongs to several members. So $R$ lower-bounds
+every plan. Conversely the realized prefixes and finalization order
+themselves form a plan. This proves the inequalities. Every unresolved
+pair has two live principal streams, as exhaustion alone would suffice.
+The finite process must therefore terminate.
+
+If all selected components are singletons the ratio is at most two.
+With cycles, $E/R$ gives a possibly much sharper retrospective bound
+than the largest $d_i$. One can also use the minimum of $E$ and the
+optimum for **any** fixed order as an upper bound on $D^*_w$. These
+are bounds on total work for the distinct batch. They assume access to
+the full table of requests, unlike an online arrival model.
+
+### Traversal cost and interruption
+
+With $m$ distinct pairs, each visited frame makes at most $w^2+2w$
+table probes. Retaining only links to demanded pairs needs
+$O(m(1+w)^2)$ space in the worst traversal, plus retained BFS state.
+No table of all pairs of role roots is needed. There are $m+R$
+traversals and at most $m(m+R)$ frame entries. The cost of checking
+ordinary meetings against retained arrivals is additional. A good
+event bound alone does not imply a good CPU or memory bound.
+
+A limit before a round leaves the disjoint-row lower bound intact.
+If execution stops within a round, include its full set of candidate
+tokens once in the lower-bound argument. They are disjoint from all
+earlier rows and the actual deliveries in that last round are at most
+its size. The work already spent is thus still bounded by $dD^*_w$,
+including that candidate row in $d$. A retry from scratch must add its
+own cost. For instance a fresh ordinary paired schedule adds at most
+$2B$, which may be unbounded relative to $D^*_w$ on the bridge family.
+The [checker](../bench/vldb/crj/postings/test_sink.py) raises a limit
+error instead of emitting a partial answer or claiming a successful run.
+
+### Hidden exit lower bound
+
+For $2\le k\le L$, demand $(h_i,t)$ for each of $k$ distinct vertices
+in cyclic order. The posting of $h_i$ starts with $h_{i+1\bmod k}$,
+continues with $L-2$ private leaves, and ends in a single edge. Exactly
+one hidden winner ends in $t$. Every other posting ends in a shared
+dead end. Give $t$ another $kL$ parents with no incoming edges, ordered
+before every $h_i$ in the reverse posting. Select IDs so all posting
+orders agree with ascending ID. All answers are positive.
+
+$D^*_w=L+k-1$ at any positive width. Expose the winning edge with
+$L$ deliveries, then cite around the cycle in predecessor order for
+one delivery per other source. For the reverse inequality, until
+the $(kL+1)$st reverse token no reverse prefix helps. Every source
+needs a forward delivery, and the first proof needs at least $L$
+on its principal stream. The reverse alternative costs at least as much.
+
+The blind policy first has $k$ singleton rounds, discovering one
+dependency at a time. It then takes $L-1$ cycle rounds of $k+1$ roles
+each. After a direct proof at the winner all other rows follow by
+citation. Thus $R=k+L-1$ and $E=2k+(k+1)(L-1)$. The ratio approaches
+$k+1$ at fixed $k$ as $L$ grows. With $k=16,L=256$ the policy pays
+4,367 against 271 deliveries.
+
+The linear dependence is intrinsic to this access model. Even a policy
+that can advance roles individually must expose an exit before it can
+give the first proof. Until a hit, terminal-edge tests follow a fixed
+miss transcript for a deterministic policy. Each distinct tested
+posting costs at least $L$ deliveries, even if reached through a
+different source. The reverse alternative costs more than $kL$.
+Placing the winner last forces at least $kL$. With a uniformly hidden
+winner the mean cost is at least $(k+1)L/2$, by summing its possible
+positions in the miss order. If the policy switches to the reverse
+alternative, it pays at least as much for every remaining position.
+Averaging this argument over random tapes gives a fixed input with at
+least that expected cost for every always-correct randomized policy.
+For $L=k^2$ this is an $\Omega(k)$ ratio even at width one. The proof
+excludes arbitrary graph probes, order advice and inferences from a
+promise that all answers are positive.
+
+### Finite all-order checks
+
+The [independent enumerator](../bench/vldb/crj/postings/sink_checks.py)
+constructs literal prefix certificates for each set of earlier facts
+and solves the directional cut for every permutation. It checks that
+every charged row intersects each resulting optimum and that the
+realized order is feasible. The [receipts](../bench/results/crj-posting-oracle/sink/checks.json)
+cover both path closures, both orientations and widths one and four.
+
+| Graph family | Instances | Permutations evaluated | Charged rows | Non-singleton rows | Largest observed ratio |
+|---|---:|---:|---:|---:|---:|
+| All three-vertex graphs, four-pair stencil above | 4,096 | 98,304 | 9,016 | 0 | 2 |
+| Two disjoint two-cycles with optional loops and bridges | 2,048 | 4,096 | 8,312 | 3,128 | 20/9 |
+
+The second family has mandatory edges $0\leftrightarrow1$ and
+$2\leftrightarrow3$, any subset of the four self-loops and four edges
+from the first cycle to the second, and demands $(0,2),(1,3)$. The
+checker separately tests every winner in the hidden-exit families at
+$k=2,4,8,16$ and $L=k^2$. Additional tests cover missing predicates,
+duplicates, empty batches, off-graph identities, returns, partial lists
+and simultaneous advancement of a shared role.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_sink
+python3 -B -m bench.vldb.crj.postings.sink_checks | cmp - "$r/sink/checks.json"
+```
+
+## Isolating joint versus one-sided citations
+
+A [second worker build](../bench/results/crj-posting-oracle/spoke-ablations/runs.jsonl)
+at `b7d9cd4931c572cfeeb9d786565ff817b10eb525` reran all three
+controls and added four restricted schedules. The axis rule keeps both
+one-sided tests. The cross rule keeps only $U\times V$. Every arm
+retains ordinary proofs, the same input order, and all earlier answers,
+including those resolved without a citation. All 70 attempts completed
+without fallback. The typed references and independent predictions
+agree, including the original controls' graph and verdict counters.
+
+| Schedule | Events | Edges | Rounds | Exact directional optimum |
+|---|---:|---:|---:|---:|
+| meeting | 666,578 | 413,589 | 333,289 | 409,593 |
+| seed-axis1 | 588,362 | 357,978 | 294,181 | 362,138 |
+| seed-cross1 | 665,634 | 413,043 | 332,817 | 409,230 |
+| spokes1 | 587,922 | 357,717 | 293,961 | 361,926 |
+| seed-axis4 | 572,218 | 345,034 | 286,109 | 352,811 |
+| seed-cross4 | 665,586 | 413,015 | 332,793 | 408,967 |
+| spokes4 | 571,764 | 344,761 | 285,882 | 352,586 |
+
+Relative to the one-sided rule, joint tests saved 440 events at width
+one, all on `c2rpqs/143`. They saved 454 at width four, with 450 from
+that query and four from `c2rpqs/126`. The exact optima decreased by
+212 and 225. In isolation joint tests saved 944 and 992 events relative
+to meeting. Thus the bridge family's asymptotic separation coexists with
+a small marginal benefit here. These counts alone cannot justify paying
+the extra lookups in production.
+
+The [independent cuts](../bench/results/crj-posting-oracle/spoke-ablations/predictions.jsonl)
+omit the excluded witnesses. The same threshold proof applies. The
+online schedules share no progress with each other. The offline
+inspector processes cross1, cross4, axis1 and axis4 in that order. It
+may reread an already inspected prefix past the current arm's own
+online work. Each such prefix extension counts as `warm_events` against
+that arm's inspection budget before its first cut. These extensions and
+subsequent new inspections are independent of execution costs.
+
+```sh
+s=bench.vldb.crj.postings.spoke_dispatch
+python3 -B -m "$s" --ablate report
+python3 -B -m "$s" --ablate forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/ablate.jsonl"
+cmp "$PRIVATE/ablate.jsonl" "$r/spoke-ablations/predictions.jsonl"
+python3 -B -m "$s" --ablate capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/ablate-worker"
+python3 -B -m "$s" --ablate project "$PRIVATE/ablate.jsonl" "$WORKER" \
+    "$PRIVATE/ablate-worker/probe" --revision b7d9cd4931c572cfeeb9d786565ff817b10eb525 \
+    > "$PRIVATE/ablate-runs.jsonl"
+```
