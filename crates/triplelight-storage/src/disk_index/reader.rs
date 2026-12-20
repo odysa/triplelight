@@ -70,10 +70,14 @@ where
         if !checksum_ok {
             return Err(invalid("index block checksum mismatch"));
         }
-        if let Some(source) = &self.osp && bytes.len() == super::shared::REFERENCE {
-            super::shared::project(source, bytes, n, out)?;
-        } else if self.compressed {
-            block_codec::decode_into::<N>(bytes, n, self.rotated, out)?;
+        if let Some(codec) = self.codec {
+            if let Some(source) = &self.osp
+                && bytes.len() == super::shared::REFERENCE
+            {
+                super::shared::project(source, bytes, n, codec, out)?;
+            } else {
+                codec.decode_into(bytes, n, out)?;
+            }
         } else {
             out.clear();
             out.reserve(n);
@@ -174,7 +178,9 @@ mod tests {
             None,
             Some(IndexVersion::V3),
             Some(IndexVersion::V4),
-            Some(IndexVersion::V5),
+            Some(IndexVersion::V5(block_codec::Packing::Standard)),
+            Some(IndexVersion::V5(block_codec::Packing::Fast)),
+            Some(IndexVersion::V6(block_codec::Policy::All)),
         ] {
             let mut bytes = Vec::new();
             match version {
@@ -190,6 +196,23 @@ mod tests {
             assert!(bytes.len() > 256 << 10);
             std::fs::write(&path, &bytes).unwrap();
             let index = DiskIndex::<3>::open(&path).unwrap();
+            use block_codec::{Format, Packing};
+            match version {
+                Some(IndexVersion::V5(_)) => {
+                    let opt_in = std::env::var_os("TL_FAST_V5").as_deref() == Some("1".as_ref());
+                    let selected = if opt_in {
+                        Packing::Fast
+                    } else {
+                        Packing::Standard
+                    };
+                    assert!(index.codec == Some(Format::Rotated(selected)));
+                }
+                Some(IndexVersion::V6(_)) => assert!(index.codec == Some(Format::Adaptive)),
+                Some(IndexVersion::V4) => {
+                    assert!(index.codec == Some(Format::Rotated(Packing::Standard)))
+                }
+                _ => (),
+            }
             let end = index.block_count();
             let mut next = BLOCK_ROWS as usize;
             index

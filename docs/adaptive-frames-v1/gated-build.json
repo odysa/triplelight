@@ -1,0 +1,8 @@
+{
+  "status": "ok",
+  "binary_sha256": "500d61b867bf861533f81104164250f29e0a1f20b6c67c5fb0d8c502ffdad60b",
+  "compiled": [
+    "triplelight",
+    "triplelight_storage"
+  ]
+}

@@ -6,13 +6,14 @@ use crate::{block_codec, model::TermId};
 use std::{fs::File, io, path::Path};
 
 pub(super) const MAGIC: &[u8; 8] = b"RDFPOS01";
+pub(super) const ADAPTIVE: &[u8; 8] = b"RDFPOS02";
 pub(super) const REFERENCE: usize = 22;
 const ROWS: usize = BLOCK_ROWS as usize;
 const MAX_BYTES: usize = 27 + ROWS * 24;
 impl DiskIndex<3> {
     pub(super) fn projection_source(path: &Path) -> io::Result<Option<Self>> {
         let idx = Self::open(path)?;
-        Ok((idx.legacy_sha256.is_none() && idx.rotated && idx.osp.is_none()).then_some(idx))
+        Ok((idx.legacy_sha256.is_none() && idx.codec.is_some() && idx.osp.is_none()).then_some(idx))
     }
 
     /// The first physical frame starts at a byte offset. Store each frame's
@@ -40,6 +41,7 @@ pub(super) fn project<const N: usize>(
     source: &File,
     bytes: &[u8],
     n: usize,
+    codec: block_codec::Format,
     out: &mut Vec<[TermId; N]>,
 ) -> io::Result<()> {
     let offset = u64::from_le_bytes(bytes[..8].try_into().unwrap());
@@ -72,7 +74,7 @@ pub(super) fn project<const N: usize>(
         if block_codec::crc32c(frame) != crc {
             return Err(invalid("shared OSP checksum mismatch"));
         }
-        block_codec::decode_into::<3>(frame, if i == more { last } else { ROWS }, true, &mut temp)?;
+        codec.decode_into::<3>(frame, if i == more { last } else { ROWS }, &mut temp)?;
         let from = if i == 0 { skip } else { 0 };
         for &[o, s, p] in temp[from..].iter().take(n - out.len()) {
             let mut row = [TermId(0); N];
