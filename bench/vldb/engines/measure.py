@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the checked-in LUBM and WatDiv suites on one local Linux server at a time."""
+"""Measure the checked-in generated-graph query suites on one local Linux server at a time."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -57,7 +57,7 @@ def store_mb(path):
 def load(cmd, work, stdout=None, env=None):
     start = time.monotonic()
     with (work / "load.log").open("ab") as log:
-        subprocess.run(cmd, check=True, cwd=work, env=env, timeout=600, stdout=stdout or log, stderr=log)
+        subprocess.run(cmd, check=True, cwd=work, env=env, timeout=3600, stdout=stdout or log, stderr=log)
     return round(time.monotonic() - start, 3)
 
 
@@ -88,7 +88,8 @@ def ready(url, clear):
 
 
 def drain(out, label, url, info, clear=False, proc=None):
-    wait_ready(lambda: ready(url, clear), 90 if label.startswith("fuseki") else 60, proc)
+    replay = info.get("replay", False)
+    wait_ready(lambda: ready(url, clear or replay), 90 if label.startswith("fuseki") else 60, proc)
     dataset = info["dataset"]
     queries = run_queries.load_queries(str(BENCH / SUITES[dataset]))
     if not queries:
@@ -101,13 +102,16 @@ def drain(out, label, url, info, clear=False, proc=None):
     for key, query in queries:
         try:
             row = run_queries.measure(url, query, 5, clear=clear, ordered="ORDER BY" in query.upper())
+            if replay:
+                with urllib.request.urlopen(url + "?cmd=cache-stats", timeout=30) as response:
+                    row["cache_after_group"] = json.load(response)
             print(label, dataset, key, row["rows_sha256"][0], round(row["median_ms"], 3), flush=True)
         except Exception as exc:
             row = {"error": str(exc)[:180]}
             print(label, dataset, key, row, file=sys.stderr, flush=True)
         report[key] = row
         (out / name).write_text(json.dumps(report, indent=2) + "\n")
-        if clear and "error" in row:
+        if (clear or replay) and "error" in row:
             raise RuntimeError(f"QLever drain failed for {key}: {row['error']}")
     return all("error" not in row for row in report.values())
 
@@ -146,13 +150,15 @@ def qlever(docker, nt, work, info, profile):
             subprocess.run([*docker, "stop", cid], timeout=60)
         raise
     info["store_mb"] = store_mb(index)
-    for mode in (["pressure", "default"] if profile == "both" else [profile]):
+    profiles = {"both": ["pressure", "default"], "all": ["pressure", "default", "replay"]}
+    for mode in profiles.get(profile, [profile]):
         flags = PRESSURE if mode == "pressure" else []
         args = [*common, "--entrypoint", "/qlever/qlever-server", QLEVER, *prefix,
                 "-p", "7001", "-m", "12G", "-s", "150s", "-n", "true", *flags]
         with container(docker, 7001, args) as (_, url):
-            label = "qlever" if flags else "qlever-default"
-            drain(work.parent, label, url + "/", dict(info, cache_args=flags), clear=True)
+            label = "qlever" if flags else f"qlever-{mode}"
+            drain(work.parent, label, url + "/", dict(info, cache_args=flags, replay=mode == "replay"),
+                  clear=mode != "replay")
 
 
 def virtuoso(docker, nt, work, info):
@@ -163,7 +169,7 @@ def virtuoso(docker, nt, work, info):
     args = ["-e", "DBA_PASSWORD", *settings, "-v", f"{db}:/database",
             "-v", f"{nt}:/import/{nt.name}:ro", VIRTUOSO]
     with container(docker, 8890, args, env=dict(os.environ, DBA_PASSWORD=secrets.token_hex(16))) as (cid, url):
-        def sql(statement, timeout=600):
+        def sql(statement, timeout=3600):
             cmd = [*docker, "exec", cid, "sh", "-c", 'exec isql 1111 dba "$DBA_PASSWORD" "$1"',
                    "isql", "exec=" + statement]
             text = subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT, timeout=timeout)
@@ -252,7 +258,7 @@ def main():
     parser.add_argument("--tools", type=Path, default=Path(os.getenv("TOOLS", "tools")))
     parser.add_argument("--engines", nargs="+", choices=ENGINES, default=ENGINES)
     parser.add_argument("--suites", nargs="+", choices=SUITES, default=list(DEFAULT_SUITES))
-    parser.add_argument("--qlever-cache", choices=["pressure", "default", "both"], default="pressure")
+    parser.add_argument("--qlever-cache", choices=["pressure", "default", "both", "replay", "all"], default="pressure")
     parser.add_argument("--optimized", action="store_true", help="run Oxigraph optimize and generate TDB2 statistics")
     args = parser.parse_args()
     host = os.getenv("DOCKER_HOST", "unix:///var/run/docker.sock")

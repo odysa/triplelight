@@ -102,6 +102,14 @@ class RunnerTests(unittest.TestCase):
             cmd = call.args[0]
             self.assertTrue("--localhost" in cmd or "127.0.0.1:3456" in cmd)
 
+    def test_replay_keeps_cache_and_reports_occupancy(self):
+        self.cache = 42
+        self.assertEqual(self.invoke("--qlever-cache", "replay", "--engines", "qlever"), 0)
+        self.assertFalse(any("clear-cache" in str(c) for c in self.http.call_args_list))
+        results = json.loads((self.out / "qlever-replay-lubm100.json").read_text())
+        self.assertEqual(results["q1"]["cache_after_group"]["num-results-unpinned"], 42)
+        self.assertEqual(results["q1"]["cache_entries_after_clear"], [])
+
     def test_bsbm_queries_use_the_corresponding_scale(self):
         suites = ["bsbm-pc28500", "bsbm100m"]
         for name in suites:

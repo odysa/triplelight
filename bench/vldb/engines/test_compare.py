@@ -1,6 +1,9 @@
 """Make incomplete comparisons fail closed while keeping every result visible."""
 from copy import deepcopy
 import hashlib
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 import compare
@@ -66,6 +69,37 @@ class Comparison(unittest.TestCase):
         del self.peer["empty"]
         with self.assertRaises(ValueError):
             self.result()
+
+    def test_only_the_explicit_replay_profile_accepts_uncleared_caches(self):
+        self.info.update(clear_before_each_request=False, image=compare.QLEVER)
+        with self.assertRaisesRegex(ValueError, "must be cleared"):
+            self.result()
+        self.info["replay"] = True
+        for sample in self.peer.values():
+            sample.update(cache_entries_after_clear=[], cache_after_group={"num-results-unpinned": 30})
+        self.assertTrue(self.result()["replay"])
+        self.info["cache_args"] = ["-k", "0"]
+        with self.assertRaisesRegex(ValueError, "invalid replay"):
+            self.result()
+
+    def test_embedded_load_receipt(self):
+        with tempfile.TemporaryDirectory() as work:
+            ref, load, result = (Path(work) / f for f in ("ref", "load", "result"))
+            ref.write_text(json.dumps(self.ref))
+            load.write_text(json.dumps(dict(self.info, version="oxigraph 0.5.14")))
+            report = dict(self.proof, engine="oxigraph", version="0.5.14",
+                          reference_sha256=compare.digest(ref), load_info_sha256=compare.digest(load),
+                          lock_sha256=compare.digest(compare.BENCH / "vldb/oxigraph/Cargo.lock"),
+                          query_sha256=self.ref["query_sha256"], queries={})
+            result.write_text(json.dumps(report))
+            info, _ = compare.owned(result, ref, load)
+            self.assertEqual(info["boot"], self.proof["boot"])
+            result.write_text(json.dumps(dict(report, dataset="wrong")))
+            with self.assertRaisesRegex(ValueError, "dataset"):
+                compare.owned(result, ref, load)
+            load.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "load information"):
+                compare.owned(result, ref, load)
 
     def test_cache_and_samples(self):
         for field, replacement in [("timed_ms", [1] * 4), ("median_ms", 5), ("warmup_ms", [2]),

@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import statistics
 
-from measure import BENCH, BOOT, SUITES, digest, run_queries
+from measure import BENCH, BOOT, QLEVER, SUITES, digest, run_queries
 
 
 def require(ok, msg):
@@ -61,7 +61,10 @@ def compare(ref, queries, proof, info, peer, mode, label):
     require(ref["manifest_sha256"] == proof["manifest_sha256"], "different base")
     require(ref["stats"] and ref["cache_mib"] == 6144, "expected statistics and 6144 MiB cache")
     clear = info.get("clear_before_each_request", False)
-    if "cache_args" in info:
+    replay = info.get("replay", False)
+    if replay:
+        require(info["image"] == QLEVER and not clear and info["cache_args"] == [], "invalid replay profile")
+    elif "cache_args" in info or info.get("image") == QLEVER:
         require(clear, "QLever must be cleared for this comparison")
     results, first = {}, {}
     for name, qhash in hashes.items():
@@ -84,6 +87,9 @@ def compare(ref, queries, proof, info, peer, mode, label):
         else:
             if clear:
                 require(observed["cache_entries_after_clear"] == [0] * 7, "cache evidence missing or nonzero")
+            if replay:
+                require(observed["cache_entries_after_clear"] == [] and
+                        observed["cache_after_group"]["num-results-unpinned"] >= 0, "missing replay evidence")
             elapsed = timing(observed)
             if observed["rows_sha256"] == row["answer"]:
                 entry.update(status="match", peer_ms=elapsed)
@@ -91,16 +97,23 @@ def compare(ref, queries, proof, info, peer, mode, label):
                 entry.update(status="mismatch", peer_answer=observed["rows_sha256"])
         results[name] = entry
     rows = list(results.values())
-    return dict(mode=mode, triplelight=label, dataset=proof["dataset"], boot=proof["boot"],
+    return dict(mode=mode, replay=replay, triplelight=label, dataset=proof["dataset"], boot=proof["boot"],
                 all_requests=summarize(rows),
                 distinct_nonempty=summarize([r for r in rows if not r["duplicate_of"] and r["rows"]]),
                 queries=results)
 
 
-def owned(path, reference):
+def owned(path, reference, load_info):
     obj = json.loads(path.read_text())
     require(obj["engine"] == "oxigraph" and obj["version"] == "0.5.14", "unexpected embedded comparator")
     require(obj["reference_sha256"] == digest(reference), "embedded reference changed")
+    require(obj["load_info_sha256"] == digest(load_info), "Oxigraph load information changed")
+    info = json.loads(load_info.read_text())
+    require(info["version"] == "oxigraph 0.5.14", "unexpected Oxigraph loader")
+    require(obj["lock_sha256"] == digest(BENCH / "vldb/oxigraph/Cargo.lock"), "different comparator lock")
+    require(obj["query_sha256"] == info["queries_sha256"], "different load suite")
+    for field in ["dataset", "boot", "input_sha256"]:
+        require(obj[field] == info[field], f"embedded and loaded {field} differ")
     meta = dict(boot=obj["boot"], dataset=obj["dataset"], input_sha256=obj["input_sha256"],
                 queries_sha256=obj["query_sha256"])
     rows = {}
@@ -115,12 +128,15 @@ def main():
     parser.add_argument("dataset", choices=SUITES)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--load-info", type=Path, help="Oxigraph info-*.json used by the embedded runner")
     parser.add_argument("--label", choices=("A", "B"), default="B")
     targets = parser.add_mutually_exclusive_group(required=True)
     targets.add_argument("--record", nargs=2, metavar=("INPUT", "BASE"), type=Path)
     targets.add_argument("--http", type=Path)
     targets.add_argument("--owned", type=Path)
     args = parser.parse_args()
+    if bool(args.owned) != bool(args.load_info):
+        parser.error("provide --owned and --load-info together")
     if args.record:
         proof = receipt(args.dataset, *args.record)
         with args.receipt.open("x") as file:
@@ -136,7 +152,7 @@ def main():
         info = json.loads(meta.read_text())
         samples = json.loads(args.http.read_text())
     else:
-        info, samples = owned(args.owned, args.reference)
+        info, samples = owned(args.owned, args.reference, args.load_info)
     report = compare(json.loads(args.reference.read_text()), queries, proof, info, samples,
                      "http" if args.http else "owned", args.label)
     report.update(reference_sha256=digest(args.reference), peer_sha256=digest(args.http or args.owned))

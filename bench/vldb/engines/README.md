@@ -1,4 +1,4 @@
-# LUBM100 and WatDiv SF100 engine measurements
+# Loopback and embedded engine comparisons
 
 Run from the checkout root on a dedicated Linux host with Python 3.10+, a
 local Docker daemon, Java, the [generator dependencies](../../eval/datasets.sh)
@@ -46,9 +46,7 @@ logs and results. Docker may leave root-owned index files there. Each
 `<engine>-<dataset>.json` contains the raw samples and typed bag hashes.
 Corresponding `info-` files record input and query hashes, boot ID, tool
 identity and apparent index size in MiB when readable. Missing output, an
-error entry or a nonzero exit means the run is incomplete. Check all 14
-LUBM and 20 WatDiv answers across engines before
-comparing timings. A strict hash difference can reflect a datatype or term
+error entry or a nonzero exit means the run is incomplete. Check all answers across engines before comparing timings. A strict hash difference can reflect a datatype or term
 encoding difference and requires investigation.
 
 [run_queries.measure](../run_queries.py) sends two warm-ups and five measured
@@ -78,3 +76,56 @@ These engine-specific settings do not enforce equal memory limits. Keep the
 two native tuning profiles and QLever cache profiles separate. For a local
 orchestration test without services or downloads, run
 `python3 -m unittest discover -s bench/vldb/engines`.
+
+## Compare complete profiles
+
+The default suites are `lubm100` and `watdiv-sf100`. Use `--suites bsbm-pc28500`
+for the captured 10M BSBM SELECTs or `--suites bsbm100m` for the corresponding
+100M SELECTs. Use `bsbm:28500` or `bsbm100m` with the dataset generator.
+For every run record the input and manifest on the same boot. Set `A` and
+`B` to the two release directories containing the server and embedded example
+built with [these instructions](../README.md#compare-http-and-embedded-rust).
+Only the bare base should occupy the snapshot directory.
+
+```sh
+suite=lubm100
+queries=bench/lubm
+input="$DATA/datasets/$suite.nt"
+base="$scratch/base-$suite"
+export RAYON_NUM_THREADS=4
+"$A/triplelight" build-disk "$input" "$base" --build-external
+"$A/triplelight" verify "$base"
+python3 bench/vldb/engines/compare.py "$suite" "$scratch/receipt.json" --record "$input" "$base"
+python3 bench/vldb/modes.py "$queries" "$base" "$scratch/reference.json" --baseline "$A" --release "$B"
+python3 bench/vldb/engines/measure.py "$DATA/datasets" "$scratch/peers" --suites "$suite" \
+    --optimized --qlever-cache all
+python3 bench/vldb/engines/compare.py "$suite" "$scratch/receipt.json" --reference "$scratch/reference.json" \
+    --http "$scratch/peers/qlever-default-$suite.json"
+```
+
+Use the same comparison command on each server file. `--qlever-cache all`
+adds a fresh server with default cache sizes and no clearing. This
+`qlever-replay` profile records cache statistics after each group of seven
+requests. Use `--qlever-cache replay` to run it on its own. Cached entries
+indicate retained results. They do not count cache hits. Keep this profile
+separate from the cleared profiles.
+
+For the [embedded comparator](../oxigraph/README.md), build the separate
+Cargo project with `--release --locked`. Stop the Oxigraph server first.
+Use the metadata for the actual load, even for the in-process measurement.
+
+```sh
+info="$scratch/peers/info-oxigraph-optimized-$suite.json"
+python3 bench/vldb/oxigraph/run.py "$queries" "$scratch/peers/oxigraph-$suite/database" \
+    "$scratch/owned.json" --reference "$scratch/reference.json" --load-info "$info"
+python3 bench/vldb/engines/compare.py "$suite" "$scratch/receipt.json" --reference "$scratch/reference.json" \
+    --owned "$scratch/owned.json" --load-info "$info"
+```
+
+The comparator checks both TripleLight starts per mode and version. It
+reports the B version by default. Use `--label A` to report the other one.
+A query mismatch or an engine error still produces a report, omits the
+affected aggregate and returns a nonzero exit code. The distinct nonempty
+view keeps the first occurrence of each query-text digest with a nonempty
+reference answer. Input receipts bind the operator's selected source and
+base. They cannot prove which source was passed to an earlier build.
