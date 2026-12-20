@@ -166,6 +166,7 @@ fn direct_windows_match_eager_projection_and_pin_the_snapshot_during_updates() {
         let QueryResult::Ids(rows) = query_with(s, text, &opts).unwrap() else { panic!("{text}") };
         let expected = serialize_ids_v(&rows, s, s.has_rdf12_terms()).unwrap();
         let JsonQuery::Scan(scan) = query_for_json(s, text, &opts).unwrap() else { panic!("eager: {text}") };
+        assert_eq!(scan.content_type().contains("version=1.2"), s.has_rdf12_terms());
         let mut windows = scan.windows(s);
         let mut actual = windows.next().unwrap().unwrap().concat();
         assert!(!actual.ends_with("]}}"));
