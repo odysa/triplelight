@@ -1,0 +1,33 @@
+test_different_source_labels_agree_across_four_execution_paths (test_bnodes.Consensus.test_different_source_labels_agree_across_four_execution_paths) ... ok
+test_all_small_multisets_against_permutations (test_bnodes.Equivalence.test_all_small_multisets_against_permutations) ... ok
+test_default_and_incomplete_results_remain_unverified (test_bnodes.Equivalence.test_default_and_incomplete_results_remain_unverified) ... ok
+test_receipt_policy_must_match (test_bnodes.Equivalence.test_receipt_policy_must_match) ... ok
+test_limits_ancestor_and_missing_controller_fail_closed (test_cgroup.Accounting.test_limits_ancestor_and_missing_controller_fail_closed) ... ok
+test_requires_an_actual_delegation_and_both_flags (test_cgroup.Accounting.test_requires_an_actual_delegation_and_both_flags) ... ok
+test_snapshot_and_attachment (test_cgroup.Accounting.test_snapshot_and_attachment) ... ok
+test_oom_timeout_descendants_spills_and_restarts (test_cgroup.Delegated.test_oom_timeout_descendants_spills_and_restarts) ... skipped 'requires an empty Linux cgroup v2 parent'
+test_real_http_and_embedded (test_cgroup.Delegated.test_real_http_and_embedded) ... skipped 'requires an empty Linux cgroup v2 parent'
+test_startup_failure_timeout_and_oom_are_distinct (test_cgroup.Delegated.test_startup_failure_timeout_and_oom_are_distinct) ... skipped 'requires an empty Linux cgroup v2 parent'
+test_exit_without_oom_and_late_kill_accounting (test_cgroup.Lifecycle.test_exit_without_oom_and_late_kill_accounting) ... ok
+test_timeout_in_http_startup_count_is_a_startup_timeout (test_cgroup.Lifecycle.test_timeout_in_http_startup_count_is_a_startup_timeout) ... ok
+test_budgets_never_turn_into_partial_success (test_protocol.Engines.test_budgets_never_turn_into_partial_success) ... ok
+test_reference_gate_and_wrong_answer (test_protocol.Engines.test_reference_gate_and_wrong_answer) ... ok
+test_aborted_pipe_restarts_and_is_reaped (test_protocol.Protocol.test_aborted_pipe_restarts_and_is_reaped) ... ok
+test_bags_keep_types_multiplicity_and_unbound_positions (test_protocol.Protocol.test_bags_keep_types_multiplicity_and_unbound_positions) ... ok
+test_gate_preserves_input_and_checks_bytes (test_protocol.Protocol.test_gate_preserves_input_and_checks_bytes) ... ok
+test_original_and_derived_results_are_distinguished (test_protocol.Protocol.test_original_and_derived_results_are_distinguished) ... ok
+test_truncated_and_oversized_http_bodies (test_protocol.Protocol.test_truncated_and_oversized_http_bodies) ... ok
+test_unverified_results_do_not_acquire_a_digest (test_protocol.Protocol.test_unverified_results_do_not_acquire_a_digest) ... ok
+test_unpublished_graph_cannot_become_the_reference (test_reference.Identity.test_unpublished_graph_cannot_become_the_reference) ... ok
+test_engine_deadline (test_reference.Reference.test_engine_deadline) ... ok
+test_typed_complete_bags (test_reference.Reference.test_typed_complete_bags) ... ok
+test_unsupported_and_failed_cases_cannot_yield_digests (test_reference.Reference.test_unsupported_and_failed_cases_cannot_yield_digests) ... ok
+test_multirun_sort_matches_direct_scan_and_rejects_wrong_index (test_reference.ReverseIndex.test_multirun_sort_matches_direct_scan_and_rejects_wrong_index) ... ok
+test_both_directions_and_all_incidences (test_variant.Derived.test_both_directions_and_all_incidences) ... ok
+test_rejects_collisions_and_wrong_source_shape (test_variant.Derived.test_rejects_collisions_and_wrong_source_shape) ... ok
+test_real_plan_is_pinned_to_the_original_bytes (test_variant.Mapping.test_real_plan_is_pinned_to_the_original_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 80.501s
+
+OK (skipped=3)
