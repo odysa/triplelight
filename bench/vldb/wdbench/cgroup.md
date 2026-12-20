@@ -7,6 +7,35 @@ direct processes, the memory controller enabled for children and permission
 to migrate processes into those children. Enable the I/O controller if
 available. Run trusted binaries in a dedicated delegation.
 
+## Scope of the limit
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Supervisor] --> B[Worker with query budget]
+    B --> C[Cache and other process memory outside that budget]
+  end
+  subgraph After
+    D[Driver in sibling group] --> E[Create a new worker leaf]
+    E --> F[Set memory limit and disable swap]
+    F --> G[Start the worker and limit all descendants]
+    G --> H[Record resources, reap and clean up]
+  end
+```
+
+[Linux fixture results](../../results/wdbench-fixtures/linux-worker.txt)
+use the HTTP and ID binaries from `aa240c8a`, four Rayon threads and the
+driver from `5beffd50` on an x86-64 `n2-highmem-4`. All eight checks passed,
+including a forced kernel kill, a timeout, a descendant process, scratch
+cleanup, restart and successful execution against a tiny local store.
+The two SHA-256 lines identify the tested binaries. The
+[offline fixtures](../../results/wdbench-fixtures/reference.txt)
+also cover the reference graph view and blank-node protocol. That suite
+skips the three delegated cases exercised in the Linux run. The logs
+omit connection details and local paths. These checks establish harness
+behavior only. They do not measure WDBench performance or establish that
+two versions of its graph are equivalent.
+
 ## Temporary service example
 
 From the checkout root, use Bash and set `http` and `ids` to the absolute
