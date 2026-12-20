@@ -58,7 +58,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         &self,
         rows: Vec<Row>,
         patterns: &[TriplePattern],
-    ) -> Result<Vec<Row>, Vec<Row>> {
+    ) -> Result<Vec<Row>, (Vec<Row>, Vec<usize>)> {
         let mut columns = Vec::new();
         let mut pair = [[Slot::Const(None); 3]; 2];
         for (i, pattern) in patterns.iter().enumerate() {
@@ -86,9 +86,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return Ok(rows);
         }
         if patterns.len() != 2 || columns.len() != 3 {
-            return Err(rows);
+            return Err((rows, columns));
         }
-        for key in columns {
+        for &key in &columns {
             let (Some(a), Some(b)) = (Arm::new(&pair[0], key), Arm::new(&pair[1], key)) else {
                 continue;
             };
@@ -104,13 +104,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     || row[a.output] != UNBOUND
                     || row[b.output] != UNBOUND
                 {
-                    return Err(rows);
+                    return Err((rows, columns));
                 }
                 previous = row[key];
             }
             return Ok(self.optional_star(rows, key, a, b));
         }
-        Err(rows)
+        Err((rows, columns))
     }
 
     fn optional_star(&self, rows: Vec<Row>, key: usize, a: Arm, b: Arm) -> Vec<Row> {

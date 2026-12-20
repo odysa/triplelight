@@ -227,6 +227,27 @@ mod stops {
     }
 
     #[test]
+    fn repeated_right_inputs_visit_each_distinct_group_once() {
+        let run = |n: usize| {
+            let snap = Observed::new(graph());
+            let values: String = (0..n).map(|i| format!("(:u {i}) (:z {i}) (:v {i}) ")).collect();
+            let q = format!("PREFIX : <urn:> SELECT ?key ?s ?tag WHERE {{
+                VALUES (?key ?tag) {{ {values} }} OPTIONAL {{ ?s :p :u . ?s :p ?key }} }}");
+            assert_eq!(rows(query(&snap, &q).unwrap()).len(), n * 4);
+            snap.scans.load(Relaxed) + snap.seeks.load(Relaxed) + snap.counts.load(Relaxed)
+        };
+        let one = run(1);
+        assert!(one > 0);
+        assert_eq!(run(64), one);
+
+        let snap = Observed::new(graph());
+        let q = "PREFIX : <urn:> SELECT * WHERE {
+            VALUES (?s ?o) { (:a :u) (:b :v) } OPTIONAL { ?s :p ?o } }";
+        assert_eq!(rows(query(&snap, q).unwrap()).len(), 2);
+        assert_eq!(snap.scans.load(Relaxed) + snap.seeks.load(Relaxed) + snap.counts.load(Relaxed), 0);
+    }
+
+    #[test]
     fn optional_conjunction_skips_ground_tests_and_reuses_both_tails() {
         let ground = Observed::new(graph());
         let q = "PREFIX : <urn:> SELECT ?s ?o WHERE {
@@ -398,6 +419,32 @@ fn optional_star_keeps_shared_leaves_partial_bindings_and_unsorted_inputs() {
                 rows(query(&snap, &q).unwrap())
             };
             assert_eq!(run(""), run("FILTER(!BOUND(?unused))"), "{pattern} {input}");
+        }
+    }
+}
+
+#[test]
+fn optional_replay_keeps_partial_bindings_payloads_and_multiplicities() {
+    let snap = graph();
+    for pattern in ["?s :p :u . ?s :p ?key", "?s :p ?key . ?key :p ?v",
+                    "?s :p ?key . ?s :p ?v . ?s :p :u", "_:t :p ?key . _:t :p ?v",
+                    "?s ?p ?key . ?s :p ?v", "?s :p ?key . ?v :p ?key"] {
+        for stride in 1..=6 {
+            // One change in the second period must invalidate that slot,
+            // even if the first period correctly predicts its neighbours.
+            let seeds = [":u UNDEF", ":z :b", ":v UNDEF", "UNDEF :a", ":u :a", "UNDEF UNDEF"];
+            for changed in 0..=stride {
+                let inputs: String = (0..stride * 4 + 1).map(|i| {
+                    let pair = if i == stride + changed { ":w :b" } else { seeds[i % stride] };
+                    format!("({pair} {i}) ")
+                }).collect();
+                let run = |filter: &str| {
+                    let q = format!("PREFIX : <urn:> SELECT ?key ?s ?tag ?v WHERE {{
+                        VALUES (?key ?s ?tag) {{ {inputs} }} OPTIONAL {{ {pattern} {filter} }} }}");
+                    rows(query(&snap, &q).unwrap())
+                };
+                assert_eq!(run(""), run("FILTER(!BOUND(?unused))"), "{pattern} {stride} {changed}");
+            }
         }
     }
 }
