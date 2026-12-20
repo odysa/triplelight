@@ -2,6 +2,7 @@
 //! cycles and self-loops, and every combination of bound and unbound endpoints.
 mod closed;
 mod closed_count;
+mod open;
 
 use triplelight::exec::{query, QueryResult};
 use triplelight::storage::MemorySnapshot;

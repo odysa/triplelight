@@ -10,9 +10,18 @@ pub(super) struct Diagnostics {
 impl Diagnostics {
     pub(super) fn begin() -> Option<Self> {
         static LOG: OnceLock<Option<PathBuf>> = OnceLock::new();
+        Self::start(&LOG, "TL_CRJ_CLOSED_LOG")
+    }
+
+    pub(super) fn open() -> Option<Self> {
+        static LOG: OnceLock<Option<PathBuf>> = OnceLock::new();
+        Self::start(&LOG, "TL_CRJ_OPEN_LOG")
+    }
+
+    fn start(log: &'static OnceLock<Option<PathBuf>>, key: &str) -> Option<Self> {
         let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
-        let log = LOG
-            .get_or_init(|| std::env::var_os("TL_CRJ_CLOSED_LOG").map(PathBuf::from))
+        let log = log
+            .get_or_init(|| std::env::var_os(key).map(PathBuf::from))
             .as_ref()
             .map(|p| (p, Instant::now(), String::new()));
         (trace.is_some() || log.is_some()).then_some(Self { trace, log })

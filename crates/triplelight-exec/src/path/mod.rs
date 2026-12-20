@@ -52,6 +52,7 @@ mod edge;
 mod frontier;
 mod links;
 mod product;
+mod sequence;
 mod source;
 mod star;
 mod witness;
@@ -804,6 +805,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     pub(super) fn path_witnesses(&self, left: &GraphPattern, right: &GraphPattern, input: &[Row]) -> Option<Vec<Row>> {
+        if let Some(rows) = self.try_open_rows(left, right, input) { return Some(rows) }
         let (producer, prefix) = match left {
             GraphPattern::Join { left, right } => {
                 let GraphPattern::Bgp { patterns } = left.as_ref() else { return None };
