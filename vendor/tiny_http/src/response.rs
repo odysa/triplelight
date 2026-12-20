@@ -109,6 +109,32 @@ where
     Ok(())
 }
 
+// TripleLight: read a large streaming response straight into the wire frame.
+// One write per read, without an intermediate copy or a drop-time retry of a
+// partially written chunk after a disconnect or a write timeout.
+fn stream_chunked(mut reader: impl Read, mut writer: impl Write, length: Option<usize>) -> IoResult<()> {
+    const MAX_PAYLOAD: usize = 256 * 1024;
+    const PREFIX: usize = 7; // five hex digits and CRLF
+    let payload = length.unwrap_or(MAX_PAYLOAD).clamp(1, MAX_PAYLOAD);
+    let mut buf = vec![0; PREFIX + payload + 2];
+    loop {
+        let count = match reader.read(&mut buf[PREFIX..PREFIX + payload]) {
+            Ok(0) => return writer.write_all(b"0\r\n\r\n"),
+            Ok(n) => n,
+            Err(ref e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => {
+                // Keep the connection framed on a source error, as before.
+                let _ = writer.write_all(b"0\r\n\r\n");
+                return Err(e);
+            }
+        };
+        write!(&mut buf[..PREFIX], "{:05x}\r\n", count)?;
+        let end = PREFIX + count;
+        buf[end..end + 2].copy_from_slice(b"\r\n");
+        writer.write_all(&buf[..end + 2])?;
+    }
+}
+
 fn choose_transfer_encoding(
     status_code: StatusCode,
     request_headers: &[Header],
@@ -431,18 +457,7 @@ where
         if !do_not_send_body {
             match transfer_encoding {
                 Some(TransferEncoding::Chunked) => {
-                    use chunked_transfer::Encoder;
-
-                    // Unknown-length streams can be hundreds of MB. Coalesce
-                    // short reads into fewer writes. chunked_transfer 1.x
-                    // reserves four hexadecimal digits for a chunk length.
-                    // Leave slack for the extra CRLF when Drop retries a
-                    // failed write after a client disconnects.
-                    let mut writer = match data_length {
-                        Some(_) => Encoder::new(writer),
-                        None => Encoder::with_chunks_size(writer, 56 * 1024),
-                    };
-                    io::copy(&mut reader, &mut writer)?;
+                    stream_chunked(reader, writer, data_length)?;
                 }
 
                 Some(TransferEncoding::Identity) => {

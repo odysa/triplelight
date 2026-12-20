@@ -658,6 +658,7 @@ impl Dictionary for DiskSnapshot {
             DictionaryBackend::Unified(unified) => Ok(unified.find_term(term.to_string().as_bytes())?.map(|v| v.0)),
         }
     }
+    fn iri_ids_in_text_order(&self) -> bool { matches!(self.dictionary, DictionaryBackend::Unified(_)) }
     /// Only the unified dictionary (`RDFSNAP4` and later) keeps a kind's IDs in term-text order; the legacy and
     /// two-file layouts number terms in load order.
     fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> {
@@ -953,6 +954,7 @@ impl Dictionary for DiskGraph {
     #[cfg(feature = "rdf-12")]
     fn triple_term_parts(&self, id: TermId) -> Result<Option<[TermId; 3]>, StorageError> { self.snap.triple_term_parts(id) }
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { self.snap.lookup(term) }
+    fn iri_ids_in_text_order(&self) -> bool { self.snap.iri_ids_in_text_order() }
     fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> { self.snap.literal_text_bound(text, strict) }
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> { self.snap.resolve(id) }
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>)) -> Result<(), StorageError> { self.snap.with_term(id, f) }

@@ -1022,7 +1022,7 @@ fn finalize_pairs(
         let mut row = self.empty_row();
         let mut winners = Vec::new();
         phase::sort(|| rank.select(
-            pairs,
+            self.snap, pairs,
             |expr, l, r| {
                 let (l, r) = (intern_count(l), intern_count(r));
                 for &i in &left.out_cols { row[i] = l; }
