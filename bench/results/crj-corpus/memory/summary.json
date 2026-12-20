@@ -1,0 +1,1698 @@
+{
+  "format": "crj-memory-refusals-v1",
+  "evidence_sha256": "7fb2e236844025e08d584137d75969c49fe5f5bfec0239b90312e12462cc219b",
+  "refs": {
+    "crj-support/independent": "88c1476dbe1df6f7b3786a37d8540070608d1e87a915397a373e4238b93c2784",
+    "crj-bridge/independent": "3ffe493deaa798b1f04fea6451683a033fa8c2c8884cf2d9c4ab643bbfe21999",
+    "crj-closed/independent": "88c657f9d046f9b74c48a0ea44fef2884f739571d0af2effab9ec7fb03870c47",
+    "crj-closed/oversize-hdt": "0dc60bdc40bcc7704da14c91b6785f44336c76ad2f3dbdc20115e29863e0d9d5",
+    "crj-open/independent-700k": "2885df75ddcc4a271fcd5abd2d78513030f6adbf8390bf0ccb34ba8eea8fce0d"
+  },
+  "denominator": 752,
+  "common_all": 751,
+  "over": 411,
+  "controls": {
+    "available": 588,
+    "exact": {
+      "oversized_rows": 96,
+      "ok": 224,
+      "unsupported_bnode": 1
+    }
+  },
+  "references": {
+    "c2rpqs/273": {
+      "rows": 1445,
+      "kind": "typed"
+    },
+    "c2rpqs/304": {
+      "rows": 250612228,
+      "kind": "count"
+    },
+    "paths/201": {
+      "rows": 92,
+      "kind": "typed"
+    },
+    "paths/155": {
+      "rows": 654777,
+      "kind": "count"
+    },
+    "c2rpqs/6": {
+      "rows": 0,
+      "kind": "typed"
+    },
+    "paths/152": {
+      "rows": 364795290,
+      "kind": "count"
+    },
+    "paths/144": {
+      "rows": 28205549,
+      "kind": "count"
+    },
+    "paths/143": {
+      "rows": 39251,
+      "kind": "blank_nodes"
+    },
+    "c2rpqs/217": {
+      "rows": 183,
+      "kind": "typed"
+    },
+    "c2rpqs/152": {
+      "rows": 0,
+      "kind": "typed"
+    }
+  },
+  "motif_ablation": {
+    "1": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 3428
+    },
+    "2": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 12186
+    },
+    "4": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 17654
+    },
+    "8": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 30303
+    },
+    "16": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 37984
+    },
+    "32": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 59722
+    },
+    "64": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 86417
+    },
+    "128": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 100135
+    },
+    "256": {
+      "prefix": 1487,
+      "centers": 14,
+      "neighbor_probes": 450,
+      "diagonal": 637,
+      "lower": 100135
+    }
+  },
+  "classes": {
+    "unresolved": 334,
+    "exact_product": 193,
+    "star_witness": 72,
+    "exact_empty": 1,
+    "mandatory_or_edge": 138,
+    "correlated_witness": 1,
+    "independent_typed": 5,
+    "independent_over": 2,
+    "identity_witness": 5,
+    "independent_blank_nodes": 1
+  },
+  "profiles": {
+    "c2rpqs": {
+      "slots": 94,
+      "disconnected": 69,
+      "over": 34,
+      "classes": {
+        "unresolved": 56,
+        "independent_typed": 4,
+        "independent_over": 1,
+        "mandatory_or_edge": 26,
+        "star_witness": 7
+      }
+    },
+    "multiple_bgps": {
+      "slots": 369,
+      "disconnected": 346,
+      "over": 242,
+      "classes": {
+        "exact_product": 190,
+        "star_witness": 51,
+        "exact_empty": 1,
+        "unresolved": 126,
+        "correlated_witness": 1
+      }
+    },
+    "opts": {
+      "slots": 232,
+      "disconnected": 115,
+      "over": 100,
+      "classes": {
+        "unresolved": 132,
+        "mandatory_or_edge": 86,
+        "star_witness": 14
+      }
+    },
+    "paths": {
+      "slots": 54,
+      "disconnected": 0,
+      "over": 32,
+      "classes": {
+        "mandatory_or_edge": 26,
+        "unresolved": 20,
+        "identity_witness": 5,
+        "independent_typed": 1,
+        "independent_over": 1,
+        "independent_blank_nodes": 1
+      }
+    },
+    "single_bgps": {
+      "slots": 3,
+      "disconnected": 0,
+      "over": 3,
+      "classes": {
+        "exact_product": 3
+      }
+    }
+  },
+  "exposure": {
+    "full-crj1-ids-meeting": {
+      "all": {
+        "states": {
+          "memory_limit": 752
+        },
+        "wall": {
+          "n": 752,
+          "sum_ns": 833675757497,
+          "p50_ns": 7915892,
+          "p95_ns": 7568819550,
+          "p99_ns": 15465423462
+        }
+      },
+      "over": {
+        "states": {
+          "memory_limit": 411
+        },
+        "wall": {
+          "n": 411,
+          "sum_ns": 538785704110,
+          "p50_ns": 3271613,
+          "p95_ns": 14831347772,
+          "p99_ns": 15598319986
+        }
+      },
+      "by_class": {
+        "correlated_witness": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 50930003837,
+            "p50_ns": 50930003837,
+            "p95_ns": 50930003837,
+            "p99_ns": 50930003837
+          }
+        },
+        "exact_empty": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 3105302,
+            "p50_ns": 3105302,
+            "p95_ns": 3105302,
+            "p99_ns": 3105302
+          }
+        },
+        "exact_product": {
+          "states": {
+            "memory_limit": 193
+          },
+          "wall": {
+            "n": 193,
+            "sum_ns": 3169143805,
+            "p50_ns": 1382393,
+            "p95_ns": 50791190,
+            "p99_ns": 500846828
+          }
+        },
+        "identity_witness": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 74895690593,
+            "p50_ns": 14986167758,
+            "p95_ns": 15317649240,
+            "p99_ns": 15317649240
+          }
+        },
+        "independent_blank_nodes": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 14995222275,
+            "p50_ns": 14995222275,
+            "p95_ns": 14995222275,
+            "p99_ns": 14995222275
+          }
+        },
+        "independent_over": {
+          "states": {
+            "memory_limit": 2
+          },
+          "wall": {
+            "n": 2,
+            "sum_ns": 23092136826,
+            "p50_ns": 8260789054,
+            "p95_ns": 14831347772,
+            "p99_ns": 14831347772
+          }
+        },
+        "independent_typed": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 2767683651,
+            "p50_ns": 453091,
+            "p95_ns": 2756513053,
+            "p99_ns": 2756513053
+          }
+        },
+        "mandatory_or_edge": {
+          "states": {
+            "memory_limit": 138
+          },
+          "wall": {
+            "n": 138,
+            "sum_ns": 376999050186,
+            "p50_ns": 6553093,
+            "p95_ns": 15459651030,
+            "p99_ns": 23824439582
+          }
+        },
+        "star_witness": {
+          "states": {
+            "memory_limit": 72
+          },
+          "wall": {
+            "n": 72,
+            "sum_ns": 9699678863,
+            "p50_ns": 11204944,
+            "p95_ns": 555992803,
+            "p99_ns": 4022022151
+          }
+        },
+        "unresolved": {
+          "states": {
+            "memory_limit": 334
+          },
+          "wall": {
+            "n": 334,
+            "sum_ns": 277124042159,
+            "p50_ns": 22584313,
+            "p95_ns": 5789240011,
+            "p99_ns": 14897529430
+          }
+        }
+      }
+    },
+    "full-crj1-http-meeting": {
+      "all": {
+        "states": {
+          "memory_limit": 752
+        },
+        "wall": {
+          "n": 752,
+          "sum_ns": 767906450028,
+          "p50_ns": 8543217,
+          "p95_ns": 7345523280,
+          "p99_ns": 13534694996
+        }
+      },
+      "over": {
+        "states": {
+          "memory_limit": 411
+        },
+        "wall": {
+          "n": 411,
+          "sum_ns": 491998943166,
+          "p50_ns": 3677732,
+          "p95_ns": 13223052971,
+          "p99_ns": 13594917479
+        }
+      },
+      "by_class": {
+        "correlated_witness": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 55238877504,
+            "p50_ns": 55238877504,
+            "p95_ns": 55238877504,
+            "p99_ns": 55238877504
+          }
+        },
+        "exact_empty": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 5758822,
+            "p50_ns": 5758822,
+            "p95_ns": 5758822,
+            "p99_ns": 5758822
+          }
+        },
+        "exact_product": {
+          "states": {
+            "memory_limit": 193
+          },
+          "wall": {
+            "n": 193,
+            "sum_ns": 3285808020,
+            "p50_ns": 2145621,
+            "p95_ns": 39838573,
+            "p99_ns": 453658959
+          }
+        },
+        "identity_witness": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 66610539512,
+            "p50_ns": 13371631351,
+            "p95_ns": 13449846460,
+            "p99_ns": 13449846460
+          }
+        },
+        "independent_blank_nodes": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 13386118051,
+            "p50_ns": 13386118051,
+            "p95_ns": 13386118051,
+            "p99_ns": 13386118051
+          }
+        },
+        "independent_over": {
+          "states": {
+            "memory_limit": 2
+          },
+          "wall": {
+            "n": 2,
+            "sum_ns": 21364211284,
+            "p50_ns": 8014841643,
+            "p95_ns": 13349369641,
+            "p99_ns": 13349369641
+          }
+        },
+        "independent_typed": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 2735985389,
+            "p50_ns": 1756184,
+            "p95_ns": 2714160284,
+            "p99_ns": 2714160284
+          }
+        },
+        "mandatory_or_edge": {
+          "states": {
+            "memory_limit": 138
+          },
+          "wall": {
+            "n": 138,
+            "sum_ns": 335830715459,
+            "p50_ns": 7193009,
+            "p95_ns": 13497838065,
+            "p99_ns": 19616829794
+          }
+        },
+        "star_witness": {
+          "states": {
+            "memory_limit": 72
+          },
+          "wall": {
+            "n": 72,
+            "sum_ns": 9668791387,
+            "p50_ns": 11440594,
+            "p95_ns": 570424354,
+            "p99_ns": 3683057888
+          }
+        },
+        "unresolved": {
+          "states": {
+            "memory_limit": 334
+          },
+          "wall": {
+            "n": 334,
+            "sum_ns": 259779644600,
+            "p50_ns": 23003050,
+            "p95_ns": 5684999062,
+            "p99_ns": 13147189725
+          }
+        }
+      }
+    },
+    "full-crjmain-ids-base": {
+      "all": {
+        "states": {
+          "memory_limit": 751,
+          "timeout": 1
+        },
+        "wall": {
+          "n": 752,
+          "sum_ns": 922818955609,
+          "p50_ns": 10971554,
+          "p95_ns": 7376936367,
+          "p99_ns": 20465082180
+        }
+      },
+      "over": {
+        "states": {
+          "memory_limit": 410,
+          "timeout": 1
+        },
+        "wall": {
+          "n": 411,
+          "sum_ns": 605056296852,
+          "p50_ns": 3661217,
+          "p95_ns": 14561464857,
+          "p99_ns": 21740605386
+        }
+      },
+      "by_class": {
+        "correlated_witness": {
+          "states": {
+            "timeout": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 60004373949,
+            "p50_ns": 60004373949,
+            "p95_ns": 60004373949,
+            "p99_ns": 60004373949
+          }
+        },
+        "exact_empty": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 3073585,
+            "p50_ns": 3073585,
+            "p95_ns": 3073585,
+            "p99_ns": 3073585
+          }
+        },
+        "exact_product": {
+          "states": {
+            "memory_limit": 193
+          },
+          "wall": {
+            "n": 193,
+            "sum_ns": 3302584788,
+            "p50_ns": 1751112,
+            "p95_ns": 52687681,
+            "p99_ns": 496186154
+          }
+        },
+        "identity_witness": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 79652474544,
+            "p50_ns": 14884793973,
+            "p95_ns": 19918379030,
+            "p99_ns": 19918379030
+          }
+        },
+        "independent_blank_nodes": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 18554763254,
+            "p50_ns": 18554763254,
+            "p95_ns": 18554763254,
+            "p99_ns": 18554763254
+          }
+        },
+        "independent_over": {
+          "states": {
+            "memory_limit": 2
+          },
+          "wall": {
+            "n": 2,
+            "sum_ns": 23686514624,
+            "p50_ns": 8232919956,
+            "p95_ns": 15453594668,
+            "p99_ns": 15453594668
+          }
+        },
+        "independent_typed": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 2654015444,
+            "p50_ns": 455883,
+            "p95_ns": 2642273039,
+            "p99_ns": 2642273039
+          }
+        },
+        "mandatory_or_edge": {
+          "states": {
+            "memory_limit": 138
+          },
+          "wall": {
+            "n": 138,
+            "sum_ns": 428385821041,
+            "p50_ns": 10173878,
+            "p95_ns": 19150210917,
+            "p99_ns": 30883848780
+          }
+        },
+        "star_witness": {
+          "states": {
+            "memory_limit": 72
+          },
+          "wall": {
+            "n": 72,
+            "sum_ns": 10024527906,
+            "p50_ns": 13423411,
+            "p95_ns": 558376366,
+            "p99_ns": 3970420057
+          }
+        },
+        "unresolved": {
+          "states": {
+            "memory_limit": 334
+          },
+          "wall": {
+            "n": 334,
+            "sum_ns": 296550806474,
+            "p50_ns": 27436702,
+            "p95_ns": 5889313008,
+            "p99_ns": 17124900412
+          }
+        }
+      }
+    },
+    "full-crjmain-http-base": {
+      "all": {
+        "states": {
+          "memory_limit": 752
+        },
+        "wall": {
+          "n": 752,
+          "sum_ns": 776471369141,
+          "p50_ns": 9528911,
+          "p95_ns": 7898733451,
+          "p99_ns": 14052396214
+        }
+      },
+      "over": {
+        "states": {
+          "memory_limit": 411
+        },
+        "wall": {
+          "n": 411,
+          "sum_ns": 494960473877,
+          "p50_ns": 4369026,
+          "p95_ns": 13723396347,
+          "p99_ns": 14278538610
+        }
+      },
+      "by_class": {
+        "correlated_witness": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 46554534317,
+            "p50_ns": 46554534317,
+            "p95_ns": 46554534317,
+            "p99_ns": 46554534317
+          }
+        },
+        "exact_empty": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 13361182,
+            "p50_ns": 13361182,
+            "p95_ns": 13361182,
+            "p99_ns": 13361182
+          }
+        },
+        "exact_product": {
+          "states": {
+            "memory_limit": 193
+          },
+          "wall": {
+            "n": 193,
+            "sum_ns": 3387847567,
+            "p50_ns": 2475689,
+            "p95_ns": 41890626,
+            "p99_ns": 457501136
+          }
+        },
+        "identity_witness": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 69970753169,
+            "p50_ns": 14032908271,
+            "p95_ns": 14407771343,
+            "p99_ns": 14407771343
+          }
+        },
+        "independent_blank_nodes": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 13599890879,
+            "p50_ns": 13599890879,
+            "p95_ns": 13599890879,
+            "p99_ns": 13599890879
+          }
+        },
+        "independent_over": {
+          "states": {
+            "memory_limit": 2
+          },
+          "wall": {
+            "n": 2,
+            "sum_ns": 21676539607,
+            "p50_ns": 7971563112,
+            "p95_ns": 13704976495,
+            "p99_ns": 13704976495
+          }
+        },
+        "independent_typed": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 2707672452,
+            "p50_ns": 1981616,
+            "p95_ns": 2685864136,
+            "p99_ns": 2685864136
+          }
+        },
+        "mandatory_or_edge": {
+          "states": {
+            "memory_limit": 138
+          },
+          "wall": {
+            "n": 138,
+            "sum_ns": 343615327136,
+            "p50_ns": 8960022,
+            "p95_ns": 13947125637,
+            "p99_ns": 18970644870
+          }
+        },
+        "star_witness": {
+          "states": {
+            "memory_limit": 72
+          },
+          "wall": {
+            "n": 72,
+            "sum_ns": 9755472081,
+            "p50_ns": 13480927,
+            "p95_ns": 580235355,
+            "p99_ns": 3625580107
+          }
+        },
+        "unresolved": {
+          "states": {
+            "memory_limit": 334
+          },
+          "wall": {
+            "n": 334,
+            "sum_ns": 265189970751,
+            "p50_ns": 23769296,
+            "p95_ns": 5828073627,
+            "p99_ns": 13800726120
+          }
+        }
+      }
+    },
+    "full-crjobserve-ids-observe": {
+      "all": {
+        "states": {
+          "memory_limit": 751,
+          "timeout": 1
+        },
+        "wall": {
+          "n": 752,
+          "sum_ns": 811276420366,
+          "p50_ns": 8804137,
+          "p95_ns": 7617095078,
+          "p99_ns": 14574327931
+        }
+      },
+      "over": {
+        "states": {
+          "memory_limit": 410,
+          "timeout": 1
+        },
+        "wall": {
+          "n": 411,
+          "sum_ns": 523799540808,
+          "p50_ns": 3220737,
+          "p95_ns": 14132509238,
+          "p99_ns": 14716390003
+        }
+      },
+      "by_class": {
+        "correlated_witness": {
+          "states": {
+            "timeout": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 60001604484,
+            "p50_ns": 60001604484,
+            "p95_ns": 60001604484,
+            "p99_ns": 60001604484
+          }
+        },
+        "exact_empty": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 2957121,
+            "p50_ns": 2957121,
+            "p95_ns": 2957121,
+            "p99_ns": 2957121
+          }
+        },
+        "exact_product": {
+          "states": {
+            "memory_limit": 193
+          },
+          "wall": {
+            "n": 193,
+            "sum_ns": 3194937401,
+            "p50_ns": 1377810,
+            "p95_ns": 47355417,
+            "p99_ns": 491415168
+          }
+        },
+        "identity_witness": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 70966482445,
+            "p50_ns": 14201502073,
+            "p95_ns": 14523409510,
+            "p99_ns": 14523409510
+          }
+        },
+        "independent_blank_nodes": {
+          "states": {
+            "memory_limit": 1
+          },
+          "wall": {
+            "n": 1,
+            "sum_ns": 14206245314,
+            "p50_ns": 14206245314,
+            "p95_ns": 14206245314,
+            "p99_ns": 14206245314
+          }
+        },
+        "independent_over": {
+          "states": {
+            "memory_limit": 2
+          },
+          "wall": {
+            "n": 2,
+            "sum_ns": 22200090671,
+            "p50_ns": 8042523635,
+            "p95_ns": 14157567036,
+            "p99_ns": 14157567036
+          }
+        },
+        "independent_typed": {
+          "states": {
+            "memory_limit": 5
+          },
+          "wall": {
+            "n": 5,
+            "sum_ns": 2636208814,
+            "p50_ns": 518854,
+            "p95_ns": 2623835646,
+            "p99_ns": 2623835646
+          }
+        },
+        "mandatory_or_edge": {
+          "states": {
+            "memory_limit": 138
+          },
+          "wall": {
+            "n": 138,
+            "sum_ns": 357629622572,
+            "p50_ns": 8094171,
+            "p95_ns": 14544658410,
+            "p99_ns": 20013116977
+          }
+        },
+        "star_witness": {
+          "states": {
+            "memory_limit": 72
+          },
+          "wall": {
+            "n": 72,
+            "sum_ns": 9806803235,
+            "p50_ns": 12127470,
+            "p95_ns": 525702349,
+            "p99_ns": 3965805889
+          }
+        },
+        "unresolved": {
+          "states": {
+            "memory_limit": 334
+          },
+          "wall": {
+            "n": 334,
+            "sum_ns": 270631468309,
+            "p50_ns": 23742188,
+            "p95_ns": 5830491509,
+            "p99_ns": 14260300969
+          }
+        }
+      }
+    }
+  },
+  "labels": {
+    "c2rpqs/308": "unresolved",
+    "multiple_bgps/586": "exact_product",
+    "opts/221": "unresolved",
+    "c2rpqs/446": "unresolved",
+    "multiple_bgps/100": "star_witness",
+    "multiple_bgps/171": "exact_empty",
+    "opts/184": "mandatory_or_edge",
+    "opts/55": "star_witness",
+    "opts/295": "mandatory_or_edge",
+    "opts/103": "unresolved",
+    "multiple_bgps/7": "exact_product",
+    "multiple_bgps/538": "exact_product",
+    "c2rpqs/295": "unresolved",
+    "paths/447": "mandatory_or_edge",
+    "multiple_bgps/541": "exact_product",
+    "opts/17": "star_witness",
+    "opts/82": "unresolved",
+    "opts/92": "unresolved",
+    "multiple_bgps/566": "exact_product",
+    "multiple_bgps/443": "exact_product",
+    "multiple_bgps/160": "star_witness",
+    "opts/37": "unresolved",
+    "multiple_bgps/322": "exact_product",
+    "opts/91": "unresolved",
+    "multiple_bgps/184": "star_witness",
+    "opts/24": "mandatory_or_edge",
+    "paths/188": "mandatory_or_edge",
+    "multiple_bgps/219": "unresolved",
+    "paths/120": "unresolved",
+    "multiple_bgps/562": "exact_product",
+    "multiple_bgps/327": "unresolved",
+    "opts/369": "star_witness",
+    "opts/10": "unresolved",
+    "multiple_bgps/120": "star_witness",
+    "c2rpqs/225": "unresolved",
+    "opts/249": "unresolved",
+    "multiple_bgps/273": "correlated_witness",
+    "paths/653": "mandatory_or_edge",
+    "opts/173": "unresolved",
+    "multiple_bgps/402": "exact_product",
+    "opts/457": "mandatory_or_edge",
+    "multiple_bgps/154": "exact_product",
+    "multiple_bgps/218": "exact_product",
+    "multiple_bgps/414": "exact_product",
+    "opts/316": "unresolved",
+    "multiple_bgps/374": "unresolved",
+    "opts/114": "mandatory_or_edge",
+    "opts/490": "unresolved",
+    "c2rpqs/273": "independent_typed",
+    "multiple_bgps/245": "exact_product",
+    "multiple_bgps/420": "exact_product",
+    "opts/476": "unresolved",
+    "multiple_bgps/338": "unresolved",
+    "multiple_bgps/594": "unresolved",
+    "multiple_bgps/98": "exact_product",
+    "paths/200": "unresolved",
+    "c2rpqs/304": "independent_over",
+    "multiple_bgps/222": "exact_product",
+    "c2rpqs/184": "unresolved",
+    "multiple_bgps/657": "exact_product",
+    "opts/159": "mandatory_or_edge",
+    "multiple_bgps/266": "exact_product",
+    "multiple_bgps/90": "exact_product",
+    "c2rpqs/454": "mandatory_or_edge",
+    "paths/142": "identity_witness",
+    "multiple_bgps/69": "exact_product",
+    "opts/157": "mandatory_or_edge",
+    "multiple_bgps/671": "star_witness",
+    "multiple_bgps/482": "unresolved",
+    "multiple_bgps/279": "star_witness",
+    "c2rpqs/524": "mandatory_or_edge",
+    "multiple_bgps/49": "exact_product",
+    "multiple_bgps/197": "exact_product",
+    "c2rpqs/290": "unresolved",
+    "multiple_bgps/194": "unresolved",
+    "c2rpqs/138": "unresolved",
+    "c2rpqs/243": "mandatory_or_edge",
+    "c2rpqs/269": "mandatory_or_edge",
+    "multiple_bgps/608": "exact_product",
+    "c2rpqs/309": "mandatory_or_edge",
+    "opts/233": "mandatory_or_edge",
+    "opts/174": "unresolved",
+    "multiple_bgps/4": "exact_product",
+    "c2rpqs/496": "mandatory_or_edge",
+    "opts/345": "mandatory_or_edge",
+    "multiple_bgps/81": "unresolved",
+    "multiple_bgps/275": "exact_product",
+    "single_bgps/102": "exact_product",
+    "opts/179": "unresolved",
+    "multiple_bgps/645": "exact_product",
+    "multiple_bgps/670": "unresolved",
+    "c2rpqs/455": "unresolved",
+    "multiple_bgps/643": "exact_product",
+    "opts/462": "mandatory_or_edge",
+    "opts/41": "mandatory_or_edge",
+    "opts/107": "unresolved",
+    "multiple_bgps/263": "exact_product",
+    "paths/308": "mandatory_or_edge",
+    "multiple_bgps/400": "exact_product",
+    "multiple_bgps/406": "exact_product",
+    "multiple_bgps/325": "exact_product",
+    "multiple_bgps/64": "star_witness",
+    "multiple_bgps/34": "star_witness",
+    "opts/227": "unresolved",
+    "opts/26": "unresolved",
+    "multiple_bgps/659": "unresolved",
+    "multiple_bgps/220": "unresolved",
+    "multiple_bgps/426": "star_witness",
+    "c2rpqs/342": "mandatory_or_edge",
+    "multiple_bgps/80": "star_witness",
+    "multiple_bgps/290": "unresolved",
+    "opts/447": "unresolved",
+    "multiple_bgps/463": "exact_product",
+    "multiple_bgps/660": "exact_product",
+    "multiple_bgps/428": "unresolved",
+    "multiple_bgps/416": "exact_product",
+    "multiple_bgps/60": "unresolved",
+    "multiple_bgps/375": "unresolved",
+    "multiple_bgps/421": "exact_product",
+    "paths/621": "unresolved",
+    "multiple_bgps/617": "star_witness",
+    "c2rpqs/178": "star_witness",
+    "multiple_bgps/175": "exact_product",
+    "multiple_bgps/561": "exact_product",
+    "c2rpqs/525": "mandatory_or_edge",
+    "opts/299": "mandatory_or_edge",
+    "c2rpqs/313": "unresolved",
+    "multiple_bgps/581": "exact_product",
+    "multiple_bgps/193": "unresolved",
+    "opts/287": "unresolved",
+    "opts/13": "unresolved",
+    "c2rpqs/105": "star_witness",
+    "c2rpqs/495": "mandatory_or_edge",
+    "opts/237": "unresolved",
+    "opts/144": "mandatory_or_edge",
+    "multiple_bgps/104": "exact_product",
+    "opts/83": "star_witness",
+    "multiple_bgps/33": "star_witness",
+    "opts/8": "unresolved",
+    "opts/106": "unresolved",
+    "multiple_bgps/82": "unresolved",
+    "opts/86": "unresolved",
+    "opts/467": "mandatory_or_edge",
+    "paths/630": "mandatory_or_edge",
+    "multiple_bgps/535": "exact_product",
+    "opts/368": "mandatory_or_edge",
+    "multiple_bgps/214": "unresolved",
+    "opts/136": "unresolved",
+    "multiple_bgps/633": "unresolved",
+    "multiple_bgps/30": "unresolved",
+    "opts/217": "mandatory_or_edge",
+    "c2rpqs/265": "unresolved",
+    "opts/214": "mandatory_or_edge",
+    "multiple_bgps/88": "exact_product",
+    "opts/354": "unresolved",
+    "paths/557": "unresolved",
+    "opts/238": "unresolved",
+    "multiple_bgps/111": "star_witness",
+    "c2rpqs/536": "unresolved",
+    "paths/114": "identity_witness",
+    "opts/245": "unresolved",
+    "c2rpqs/438": "mandatory_or_edge",
+    "c2rpqs/432": "unresolved",
+    "multiple_bgps/231": "exact_product",
+    "multiple_bgps/235": "exact_product",
+    "multiple_bgps/365": "exact_product",
+    "multiple_bgps/27": "unresolved",
+    "multiple_bgps/163": "star_witness",
+    "multiple_bgps/255": "unresolved",
+    "multiple_bgps/359": "unresolved",
+    "multiple_bgps/108": "unresolved",
+    "multiple_bgps/281": "unresolved",
+    "opts/145": "mandatory_or_edge",
+    "opts/30": "unresolved",
+    "c2rpqs/183": "unresolved",
+    "multiple_bgps/115": "unresolved",
+    "multiple_bgps/410": "exact_product",
+    "multiple_bgps/205": "exact_product",
+    "paths/197": "mandatory_or_edge",
+    "opts/63": "mandatory_or_edge",
+    "multiple_bgps/256": "unresolved",
+    "opts/16": "unresolved",
+    "opts/294": "mandatory_or_edge",
+    "paths/422": "mandatory_or_edge",
+    "opts/119": "mandatory_or_edge",
+    "multiple_bgps/607": "exact_product",
+    "paths/214": "mandatory_or_edge",
+    "multiple_bgps/639": "star_witness",
+    "multiple_bgps/109": "unresolved",
+    "multiple_bgps/223": "exact_product",
+    "paths/626": "mandatory_or_edge",
+    "opts/36": "unresolved",
+    "multiple_bgps/8": "star_witness",
+    "opts/284": "unresolved",
+    "multiple_bgps/614": "unresolved",
+    "opts/252": "mandatory_or_edge",
+    "multiple_bgps/574": "unresolved",
+    "opts/120": "mandatory_or_edge",
+    "opts/186": "mandatory_or_edge",
+    "opts/32": "unresolved",
+    "paths/134": "unresolved",
+    "multiple_bgps/612": "exact_product",
+    "multiple_bgps/32": "exact_product",
+    "single_bgps/214": "exact_product",
+    "paths/606": "unresolved",
+    "multiple_bgps/190": "unresolved",
+    "opts/101": "unresolved",
+    "multiple_bgps/67": "exact_product",
+    "multiple_bgps/63": "exact_product",
+    "opts/286": "unresolved",
+    "multiple_bgps/370": "exact_product",
+    "multiple_bgps/507": "exact_product",
+    "c2rpqs/303": "unresolved",
+    "multiple_bgps/672": "unresolved",
+    "multiple_bgps/278": "exact_product",
+    "multiple_bgps/19": "unresolved",
+    "paths/450": "mandatory_or_edge",
+    "opts/56": "unresolved",
+    "c2rpqs/452": "mandatory_or_edge",
+    "multiple_bgps/62": "exact_product",
+    "opts/80": "unresolved",
+    "multiple_bgps/293": "star_witness",
+    "opts/222": "unresolved",
+    "opts/461": "mandatory_or_edge",
+    "opts/165": "unresolved",
+    "multiple_bgps/509": "exact_product",
+    "opts/355": "unresolved",
+    "multiple_bgps/44": "unresolved",
+    "opts/236": "mandatory_or_edge",
+    "multiple_bgps/306": "star_witness",
+    "opts/255": "unresolved",
+    "opts/362": "unresolved",
+    "opts/487": "mandatory_or_edge",
+    "multiple_bgps/138": "unresolved",
+    "c2rpqs/509": "unresolved",
+    "multiple_bgps/107": "unresolved",
+    "multiple_bgps/445": "unresolved",
+    "c2rpqs/170": "unresolved",
+    "opts/29": "unresolved",
+    "opts/305": "star_witness",
+    "c2rpqs/459": "unresolved",
+    "opts/147": "mandatory_or_edge",
+    "multiple_bgps/149": "unresolved",
+    "multiple_bgps/361": "exact_product",
+    "multiple_bgps/213": "unresolved",
+    "opts/23": "mandatory_or_edge",
+    "opts/232": "star_witness",
+    "opts/4": "unresolved",
+    "multiple_bgps/301": "exact_product",
+    "multiple_bgps/53": "unresolved",
+    "paths/133": "unresolved",
+    "multiple_bgps/230": "exact_product",
+    "c2rpqs/266": "unresolved",
+    "opts/215": "mandatory_or_edge",
+    "multiple_bgps/653": "exact_product",
+    "multiple_bgps/191": "star_witness",
+    "paths/406": "mandatory_or_edge",
+    "opts/185": "mandatory_or_edge",
+    "multiple_bgps/269": "exact_product",
+    "opts/329": "unresolved",
+    "c2rpqs/331": "unresolved",
+    "multiple_bgps/226": "star_witness",
+    "opts/315": "unresolved",
+    "opts/244": "mandatory_or_edge",
+    "paths/341": "mandatory_or_edge",
+    "opts/152": "mandatory_or_edge",
+    "opts/206": "unresolved",
+    "multiple_bgps/565": "exact_product",
+    "opts/31": "unresolved",
+    "multiple_bgps/158": "unresolved",
+    "multiple_bgps/198": "exact_product",
+    "multiple_bgps/128": "exact_product",
+    "multiple_bgps/498": "unresolved",
+    "multiple_bgps/557": "exact_product",
+    "multiple_bgps/510": "exact_product",
+    "multiple_bgps/415": "exact_product",
+    "multiple_bgps/84": "star_witness",
+    "multiple_bgps/448": "exact_product",
+    "paths/405": "identity_witness",
+    "opts/346": "mandatory_or_edge",
+    "paths/193": "mandatory_or_edge",
+    "multiple_bgps/678": "unresolved",
+    "multiple_bgps/243": "exact_product",
+    "opts/166": "unresolved",
+    "multiple_bgps/315": "exact_product",
+    "paths/290": "mandatory_or_edge",
+    "multiple_bgps/462": "exact_product",
+    "opts/231": "unresolved",
+    "opts/224": "unresolved",
+    "multiple_bgps/142": "unresolved",
+    "opts/200": "unresolved",
+    "multiple_bgps/580": "unresolved",
+    "multiple_bgps/369": "exact_product",
+    "multiple_bgps/24": "star_witness",
+    "multiple_bgps/453": "star_witness",
+    "multiple_bgps/651": "unresolved",
+    "opts/181": "star_witness",
+    "multiple_bgps/663": "exact_product",
+    "c2rpqs/175": "mandatory_or_edge",
+    "opts/67": "unresolved",
+    "multiple_bgps/225": "unresolved",
+    "opts/211": "star_witness",
+    "opts/242": "unresolved",
+    "opts/90": "unresolved",
+    "multiple_bgps/320": "exact_product",
+    "paths/124": "unresolved",
+    "paths/201": "independent_typed",
+    "opts/89": "unresolved",
+    "multiple_bgps/240": "exact_product",
+    "multiple_bgps/449": "unresolved",
+    "multiple_bgps/329": "exact_product",
+    "opts/220": "unresolved",
+    "multiple_bgps/40": "unresolved",
+    "multiple_bgps/72": "unresolved",
+    "multiple_bgps/46": "star_witness",
+    "multiple_bgps/331": "exact_product",
+    "multiple_bgps/172": "exact_product",
+    "multiple_bgps/398": "exact_product",
+    "multiple_bgps/113": "unresolved",
+    "multiple_bgps/139": "unresolved",
+    "opts/12": "mandatory_or_edge",
+    "c2rpqs/276": "unresolved",
+    "multiple_bgps/56": "exact_product",
+    "multiple_bgps/9": "exact_product",
+    "multiple_bgps/159": "exact_product",
+    "paths/601": "mandatory_or_edge",
+    "multiple_bgps/610": "exact_product",
+    "multiple_bgps/408": "exact_product",
+    "multiple_bgps/652": "star_witness",
+    "multiple_bgps/96": "exact_product",
+    "opts/248": "unresolved",
+    "opts/7": "unresolved",
+    "multiple_bgps/66": "unresolved",
+    "paths/155": "independent_over",
+    "paths/451": "mandatory_or_edge",
+    "multiple_bgps/372": "exact_product",
+    "opts/219": "unresolved",
+    "opts/381": "mandatory_or_edge",
+    "c2rpqs/174": "mandatory_or_edge",
+    "opts/468": "mandatory_or_edge",
+    "c2rpqs/150": "unresolved",
+    "paths/132": "unresolved",
+    "c2rpqs/430": "mandatory_or_edge",
+    "multiple_bgps/554": "exact_product",
+    "c2rpqs/161": "unresolved",
+    "opts/38": "unresolved",
+    "opts/99": "unresolved",
+    "multiple_bgps/78": "unresolved",
+    "opts/122": "unresolved",
+    "multiple_bgps/152": "unresolved",
+    "multiple_bgps/407": "unresolved",
+    "opts/85": "unresolved",
+    "multiple_bgps/432": "unresolved",
+    "multiple_bgps/274": "exact_product",
+    "multiple_bgps/399": "unresolved",
+    "multiple_bgps/83": "unresolved",
+    "multiple_bgps/602": "star_witness",
+    "opts/51": "unresolved",
+    "opts/187": "mandatory_or_edge",
+    "opts/132": "unresolved",
+    "opts/48": "unresolved",
+    "multiple_bgps/537": "exact_product",
+    "multiple_bgps/311": "exact_product",
+    "opts/483": "unresolved",
+    "multiple_bgps/404": "exact_product",
+    "c2rpqs/321": "mandatory_or_edge",
+    "multiple_bgps/429": "unresolved",
+    "multiple_bgps/543": "exact_product",
+    "paths/202": "unresolved",
+    "multiple_bgps/307": "star_witness",
+    "opts/176": "unresolved",
+    "multiple_bgps/366": "exact_product",
+    "multiple_bgps/363": "exact_product",
+    "multiple_bgps/615": "exact_product",
+    "multiple_bgps/521": "star_witness",
+    "c2rpqs/6": "independent_typed",
+    "multiple_bgps/91": "unresolved",
+    "multiple_bgps/71": "unresolved",
+    "multiple_bgps/132": "exact_product",
+    "opts/456": "unresolved",
+    "opts/241": "unresolved",
+    "multiple_bgps/79": "exact_product",
+    "multiple_bgps/616": "exact_product",
+    "paths/185": "mandatory_or_edge",
+    "multiple_bgps/508": "exact_product",
+    "opts/498": "mandatory_or_edge",
+    "opts/148": "star_witness",
+    "c2rpqs/436": "unresolved",
+    "paths/152": "identity_witness",
+    "opts/133": "unresolved",
+    "opts/353": "unresolved",
+    "opts/105": "unresolved",
+    "opts/253": "mandatory_or_edge",
+    "opts/375": "mandatory_or_edge",
+    "multiple_bgps/168": "unresolved",
+    "opts/100": "unresolved",
+    "multiple_bgps/503": "unresolved",
+    "opts/463": "mandatory_or_edge",
+    "multiple_bgps/637": "unresolved",
+    "opts/46": "mandatory_or_edge",
+    "multiple_bgps/176": "exact_product",
+    "multiple_bgps/129": "unresolved",
+    "multiple_bgps/259": "exact_product",
+    "multiple_bgps/252": "exact_product",
+    "multiple_bgps/36": "unresolved",
+    "c2rpqs/311": "star_witness",
+    "multiple_bgps/669": "unresolved",
+    "paths/623": "unresolved",
+    "opts/64": "mandatory_or_edge",
+    "multiple_bgps/70": "exact_product",
+    "multiple_bgps/377": "unresolved",
+    "opts/486": "unresolved",
+    "multiple_bgps/636": "exact_product",
+    "opts/334": "mandatory_or_edge",
+    "opts/300": "mandatory_or_edge",
+    "multiple_bgps/304": "star_witness",
+    "paths/208": "unresolved",
+    "multiple_bgps/433": "unresolved",
+    "multiple_bgps/221": "exact_product",
+    "multiple_bgps/257": "exact_product",
+    "multiple_bgps/500": "exact_product",
+    "multiple_bgps/241": "unresolved",
+    "opts/71": "mandatory_or_edge",
+    "multiple_bgps/583": "exact_product",
+    "opts/482": "mandatory_or_edge",
+    "multiple_bgps/284": "unresolved",
+    "multiple_bgps/117": "unresolved",
+    "multiple_bgps/397": "exact_product",
+    "opts/358": "unresolved",
+    "opts/251": "unresolved",
+    "multiple_bgps/475": "exact_product",
+    "multiple_bgps/387": "star_witness",
+    "multiple_bgps/321": "exact_product",
+    "multiple_bgps/260": "exact_product",
+    "opts/322": "mandatory_or_edge",
+    "opts/493": "mandatory_or_edge",
+    "opts/489": "mandatory_or_edge",
+    "multiple_bgps/312": "exact_product",
+    "opts/19": "unresolved",
+    "opts/121": "mandatory_or_edge",
+    "multiple_bgps/127": "exact_product",
+    "multiple_bgps/65": "star_witness",
+    "paths/212": "unresolved",
+    "multiple_bgps/215": "star_witness",
+    "multiple_bgps/244": "unresolved",
+    "c2rpqs/267": "unresolved",
+    "c2rpqs/312": "star_witness",
+    "multiple_bgps/681": "exact_product",
+    "c2rpqs/529": "mandatory_or_edge",
+    "multiple_bgps/75": "unresolved",
+    "opts/84": "unresolved",
+    "opts/81": "unresolved",
+    "multiple_bgps/442": "star_witness",
+    "multiple_bgps/291": "exact_product",
+    "multiple_bgps/251": "exact_product",
+    "opts/445": "mandatory_or_edge",
+    "multiple_bgps/155": "unresolved",
+    "c2rpqs/451": "mandatory_or_edge",
+    "multiple_bgps/310": "exact_product",
+    "multiple_bgps/335": "exact_product",
+    "multiple_bgps/73": "unresolved",
+    "c2rpqs/462": "unresolved",
+    "multiple_bgps/368": "exact_product",
+    "multiple_bgps/239": "exact_product",
+    "opts/269": "unresolved",
+    "opts/175": "mandatory_or_edge",
+    "opts/151": "mandatory_or_edge",
+    "multiple_bgps/460": "unresolved",
+    "opts/296": "mandatory_or_edge",
+    "c2rpqs/433": "unresolved",
+    "multiple_bgps/157": "exact_product",
+    "multiple_bgps/444": "exact_product",
+    "opts/177": "unresolved",
+    "c2rpqs/483": "mandatory_or_edge",
+    "multiple_bgps/313": "unresolved",
+    "c2rpqs/522": "unresolved",
+    "c2rpqs/443": "unresolved",
+    "multiple_bgps/454": "unresolved",
+    "c2rpqs/179": "star_witness",
+    "c2rpqs/293": "mandatory_or_edge",
+    "multiple_bgps/544": "exact_product",
+    "opts/34": "unresolved",
+    "opts/466": "mandatory_or_edge",
+    "multiple_bgps/539": "exact_product",
+    "c2rpqs/271": "mandatory_or_edge",
+    "paths/144": "mandatory_or_edge",
+    "opts/191": "mandatory_or_edge",
+    "multiple_bgps/292": "exact_product",
+    "c2rpqs/275": "unresolved",
+    "multiple_bgps/153": "unresolved",
+    "multiple_bgps/85": "exact_product",
+    "c2rpqs/325": "unresolved",
+    "c2rpqs/294": "unresolved",
+    "opts/234": "mandatory_or_edge",
+    "multiple_bgps/57": "unresolved",
+    "multiple_bgps/268": "exact_product",
+    "multiple_bgps/48": "star_witness",
+    "multiple_bgps/341": "exact_product",
+    "c2rpqs/227": "unresolved",
+    "paths/232": "mandatory_or_edge",
+    "opts/350": "unresolved",
+    "opts/33": "unresolved",
+    "opts/195": "mandatory_or_edge",
+    "multiple_bgps/364": "exact_product",
+    "multiple_bgps/189": "exact_product",
+    "multiple_bgps/640": "unresolved",
+    "opts/198": "unresolved",
+    "multiple_bgps/45": "unresolved",
+    "multiple_bgps/401": "exact_product",
+    "c2rpqs/453": "mandatory_or_edge",
+    "multiple_bgps/635": "unresolved",
+    "multiple_bgps/124": "exact_product",
+    "multiple_bgps/248": "unresolved",
+    "multiple_bgps/47": "unresolved",
+    "opts/6": "unresolved",
+    "opts/331": "unresolved",
+    "opts/192": "unresolved",
+    "opts/25": "unresolved",
+    "single_bgps/123": "exact_product",
+    "multiple_bgps/664": "exact_product",
+    "opts/65": "mandatory_or_edge",
+    "multiple_bgps/609": "unresolved",
+    "paths/143": "independent_blank_nodes",
+    "multiple_bgps/87": "exact_product",
+    "c2rpqs/151": "unresolved",
+    "opts/188": "mandatory_or_edge",
+    "opts/28": "unresolved",
+    "c2rpqs/217": "independent_typed",
+    "paths/128": "unresolved",
+    "opts/143": "unresolved",
+    "opts/201": "unresolved",
+    "opts/5": "unresolved",
+    "multiple_bgps/271": "star_witness",
+    "multiple_bgps/37": "unresolved",
+    "opts/146": "mandatory_or_edge",
+    "c2rpqs/464": "unresolved",
+    "paths/183": "mandatory_or_edge",
+    "multiple_bgps/297": "unresolved",
+    "opts/113": "unresolved",
+    "multiple_bgps/611": "exact_product",
+    "opts/256": "unresolved",
+    "multiple_bgps/192": "exact_product",
+    "multiple_bgps/490": "exact_product",
+    "multiple_bgps/661": "exact_product",
+    "multiple_bgps/43": "star_witness",
+    "opts/464": "mandatory_or_edge",
+    "multiple_bgps/114": "unresolved",
+    "multiple_bgps/623": "exact_product",
+    "opts/59": "unresolved",
+    "multiple_bgps/472": "exact_product",
+    "opts/342": "unresolved",
+    "multiple_bgps/118": "unresolved",
+    "multiple_bgps/621": "exact_product",
+    "opts/340": "unresolved",
+    "multiple_bgps/16": "unresolved",
+    "opts/40": "unresolved",
+    "multiple_bgps/41": "unresolved",
+    "opts/158": "mandatory_or_edge",
+    "opts/250": "unresolved",
+    "multiple_bgps/55": "star_witness",
+    "opts/118": "mandatory_or_edge",
+    "multiple_bgps/337": "unresolved",
+    "c2rpqs/480": "unresolved",
+    "multiple_bgps/556": "exact_product",
+    "multiple_bgps/378": "unresolved",
+    "multiple_bgps/51": "exact_product",
+    "multiple_bgps/624": "exact_product",
+    "paths/319": "mandatory_or_edge",
+    "opts/247": "unresolved",
+    "opts/109": "mandatory_or_edge",
+    "c2rpqs/328": "mandatory_or_edge",
+    "c2rpqs/253": "mandatory_or_edge",
+    "multiple_bgps/532": "exact_product",
+    "multiple_bgps/517": "unresolved",
+    "multiple_bgps/116": "unresolved",
+    "opts/293": "unresolved",
+    "opts/317": "unresolved",
+    "opts/469": "mandatory_or_edge",
+    "multiple_bgps/403": "exact_product",
+    "multiple_bgps/642": "exact_product",
+    "opts/62": "unresolved",
+    "c2rpqs/229": "unresolved",
+    "multiple_bgps/25": "unresolved",
+    "opts/209": "star_witness",
+    "multiple_bgps/309": "unresolved",
+    "opts/223": "unresolved",
+    "opts/471": "unresolved",
+    "multiple_bgps/196": "exact_product",
+    "c2rpqs/469": "unresolved",
+    "paths/540": "unresolved",
+    "c2rpqs/346": "unresolved",
+    "paths/131": "mandatory_or_edge",
+    "multiple_bgps/233": "unresolved",
+    "opts/127": "unresolved",
+    "paths/650": "identity_witness",
+    "multiple_bgps/254": "star_witness",
+    "opts/58": "mandatory_or_edge",
+    "multiple_bgps/654": "exact_product",
+    "opts/70": "mandatory_or_edge",
+    "multiple_bgps/418": "exact_product",
+    "multiple_bgps/452": "star_witness",
+    "multiple_bgps/250": "unresolved",
+    "multiple_bgps/422": "star_witness",
+    "opts/216": "mandatory_or_edge",
+    "c2rpqs/147": "star_witness",
+    "multiple_bgps/411": "exact_product",
+    "c2rpqs/176": "unresolved",
+    "multiple_bgps/141": "star_witness",
+    "c2rpqs/173": "unresolved",
+    "multiple_bgps/553": "unresolved",
+    "multiple_bgps/137": "unresolved",
+    "c2rpqs/486": "mandatory_or_edge",
+    "multiple_bgps/101": "star_witness",
+    "c2rpqs/260": "mandatory_or_edge",
+    "c2rpqs/177": "star_witness",
+    "opts/298": "mandatory_or_edge",
+    "opts/139": "unresolved",
+    "opts/60": "unresolved",
+    "paths/352": "mandatory_or_edge",
+    "c2rpqs/338": "unresolved",
+    "c2rpqs/487": "unresolved",
+    "opts/3": "unresolved",
+    "opts/88": "mandatory_or_edge",
+    "multiple_bgps/618": "unresolved",
+    "opts/297": "mandatory_or_edge",
+    "paths/186": "unresolved",
+    "opts/78": "unresolved",
+    "c2rpqs/532": "unresolved",
+    "multiple_bgps/495": "exact_product",
+    "c2rpqs/428": "unresolved",
+    "multiple_bgps/265": "exact_product",
+    "multiple_bgps/333": "star_witness",
+    "multiple_bgps/178": "exact_product",
+    "multiple_bgps/605": "unresolved",
+    "multiple_bgps/89": "exact_product",
+    "multiple_bgps/493": "exact_product",
+    "multiple_bgps/97": "exact_product",
+    "opts/343": "unresolved",
+    "c2rpqs/281": "unresolved",
+    "opts/35": "unresolved",
+    "opts/9": "unresolved",
+    "opts/465": "mandatory_or_edge",
+    "c2rpqs/498": "mandatory_or_edge",
+    "c2rpqs/159": "unresolved",
+    "c2rpqs/340": "unresolved",
+    "opts/239": "unresolved",
+    "opts/218": "unresolved",
+    "opts/473": "unresolved",
+    "multiple_bgps/419": "exact_product",
+    "opts/204": "star_witness",
+    "c2rpqs/468": "unresolved",
+    "opts/183": "unresolved",
+    "multiple_bgps/487": "star_witness",
+    "multiple_bgps/174": "exact_product",
+    "multiple_bgps/440": "unresolved",
+    "multiple_bgps/68": "unresolved",
+    "c2rpqs/314": "unresolved",
+    "opts/75": "mandatory_or_edge",
+    "opts/351": "unresolved",
+    "opts/14": "star_witness",
+    "multiple_bgps/332": "unresolved",
+    "opts/163": "mandatory_or_edge",
+    "multiple_bgps/330": "exact_product",
+    "multiple_bgps/54": "unresolved",
+    "multiple_bgps/277": "exact_product",
+    "multiple_bgps/94": "star_witness",
+    "opts/205": "star_witness",
+    "c2rpqs/192": "unresolved",
+    "multiple_bgps/39": "unresolved",
+    "multiple_bgps/121": "unresolved",
+    "c2rpqs/152": "independent_typed",
+    "multiple_bgps/106": "exact_product",
+    "multiple_bgps/38": "unresolved",
+    "multiple_bgps/467": "exact_product",
+    "c2rpqs/232": "unresolved",
+    "c2rpqs/478": "unresolved",
+    "multiple_bgps/441": "star_witness",
+    "multiple_bgps/237": "unresolved",
+    "opts/319": "mandatory_or_edge",
+    "multiple_bgps/342": "exact_product",
+    "multiple_bgps/59": "unresolved",
+    "multiple_bgps/86": "exact_product",
+    "multiple_bgps/413": "exact_product",
+    "multiple_bgps/675": "unresolved",
+    "paths/189": "unresolved",
+    "opts/240": "unresolved",
+    "paths/622": "unresolved",
+    "multiple_bgps/522": "exact_product",
+    "multiple_bgps/481": "exact_product",
+    "multiple_bgps/227": "exact_product",
+    "c2rpqs/180": "unresolved",
+    "multiple_bgps/461": "exact_product",
+    "multiple_bgps/638": "unresolved",
+    "opts/69": "mandatory_or_edge",
+    "opts/54": "unresolved",
+    "multiple_bgps/28": "exact_product",
+    "opts/189": "unresolved",
+    "multiple_bgps/492": "exact_product",
+    "multiple_bgps/436": "star_witness",
+    "multiple_bgps/576": "exact_product",
+    "multiple_bgps/641": "exact_product",
+    "multiple_bgps/471": "exact_product",
+    "opts/104": "star_witness",
+    "multiple_bgps/201": "unresolved",
+    "multiple_bgps/296": "exact_product",
+    "paths/420": "mandatory_or_edge",
+    "multiple_bgps/242": "star_witness",
+    "multiple_bgps/6": "exact_product",
+    "opts/264": "unresolved",
+    "multiple_bgps/497": "unresolved",
+    "paths/207": "unresolved",
+    "multiple_bgps/317": "star_witness",
+    "multiple_bgps/542": "exact_product",
+    "opts/66": "mandatory_or_edge",
+    "c2rpqs/326": "unresolved",
+    "multiple_bgps/285": "star_witness",
+    "opts/332": "unresolved",
+    "opts/182": "unresolved",
+    "c2rpqs/296": "unresolved",
+    "multiple_bgps/232": "unresolved",
+    "multiple_bgps/246": "exact_product",
+    "multiple_bgps/430": "unresolved",
+    "paths/633": "mandatory_or_edge",
+    "opts/243": "mandatory_or_edge",
+    "multiple_bgps/340": "star_witness",
+    "opts/135": "unresolved",
+    "multiple_bgps/518": "unresolved",
+    "multiple_bgps/58": "exact_product",
+    "multiple_bgps/95": "exact_product",
+    "multiple_bgps/668": "exact_product",
+    "multiple_bgps/234": "unresolved",
+    "opts/61": "mandatory_or_edge",
+    "multiple_bgps/229": "exact_product",
+    "multiple_bgps/570": "exact_product",
+    "multiple_bgps/125": "unresolved",
+    "paths/184": "unresolved",
+    "multiple_bgps/112": "unresolved",
+    "multiple_bgps/575": "exact_product",
+    "multiple_bgps/647": "unresolved",
+    "opts/352": "unresolved",
+    "multiple_bgps/534": "exact_product",
+    "opts/210": "unresolved",
+    "opts/156": "mandatory_or_edge",
+    "multiple_bgps/417": "exact_product",
+    "opts/477": "mandatory_or_edge",
+    "paths/129": "mandatory_or_edge",
+    "multiple_bgps/606": "exact_product",
+    "opts/276": "mandatory_or_edge",
+    "opts/138": "mandatory_or_edge",
+    "c2rpqs/460": "unresolved",
+    "opts/134": "unresolved",
+    "opts/27": "unresolved"
+  }
+}
