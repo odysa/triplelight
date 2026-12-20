@@ -8,7 +8,10 @@ use super::{
     Charge, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting, Tail,
     TermId, tracing,
 };
-use crate::disk_index::{BLOCK_ROWS, invalid, reader::TailFrame};
+use crate::disk_index::{
+    BLOCK_ROWS, invalid,
+    reader::{TailFrame, TailRange},
+};
 use std::{
     io,
     ops::Range,
@@ -20,6 +23,8 @@ const MAX_FRAME: usize = BLOCK_ROWS as usize;
 // Includes two nested 256 KiB coalescing buffers, both optional source
 // windows, candidate and survivor masks, target ranges and frame scratch.
 // Seven optional final frames add at most 7 × 256 × 16 payload bytes.
+// The optional read planner uses at most 2,048 states, each at most
+// 72 bytes, with the frontier dropped before the target read buffer.
 const SCRATCH: usize = 1 << 20;
 
 #[derive(Clone, Copy)]
@@ -475,32 +480,30 @@ impl<'a> Interval<'a> {
             boundary.replay(windows, &mut push);
         }
         let last = windows.last().map_or(0, |run| run.end);
-        for run in windows.drain(..).filter(|run| !run.is_empty()) {
-            let start = (run.start as u64 * BLOCK_ROWS).max(self.prefix.rows.start);
-            let end = (run.end as u64 * BLOCK_ROWS).min(self.prefix.rows.end);
-            self.visits += run.len() as u64;
-            let mut next = run.start;
-            let frames = self.index.fold_tail(
-                self.prefix.key,
-                start..end,
-                self.prefix.pool.mode != Retention::Decoded,
-                check,
-                |frame| {
-                    next += 1;
-                    if more
-                        && next == last
-                        && let Some(boundary) = &mut self.boundary
-                    {
-                        return boundary.capture(last - 1, frame, &mut push);
-                    }
-                    frame.words(|word, bits| {
-                        push(word, bits);
-                        Ok(())
-                    })
-                },
-            )?;
-            self.direct += frames;
+        let mut remaining: usize = windows.iter().map(Range::len).sum();
+        self.visits += remaining as u64;
+        if remaining == 0 {
+            return Ok(());
         }
+        self.direct += self.index.fold_tail(
+            self.prefix.key,
+            TailRange::Filtered(self.prefix.rows.clone(), windows),
+            self.prefix.pool.mode != Retention::Decoded,
+            check,
+            |frame| {
+                remaining -= 1;
+                if more
+                    && remaining == 0
+                    && let Some(boundary) = &mut self.boundary
+                {
+                    return boundary.capture(last - 1, frame, &mut push);
+                }
+                frame.words(|word, bits| {
+                    push(word, bits);
+                    Ok(())
+                })
+            },
+        )?;
         Ok(())
     }
 
