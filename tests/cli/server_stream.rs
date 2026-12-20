@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::server_spawn::spawn_server;
 
-/// Enough rows to span several serialization windows (4,096 x threads x 4 single-column rows) on any machine we run on.
+/// Enough rows to span several serialization windows (at most 128K rows each) on any machine we run on.
 const ROWS: usize = 450_000;
 
 struct Server(Child, u16, std::path::PathBuf);
@@ -89,4 +89,25 @@ fn errors_before_the_first_byte_keep_their_status() {
     let (head, body) = body_of(&query(server.1, "1.1", "SELECT ?s WHERE { ?s <urn:absent> ?o }"));
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert_eq!(String::from_utf8(body).unwrap(), r#"{"head":{"vars":["s"]},"results":{"bindings":[]}}"#);
+}
+
+/// Simulate a disconnected client while the HTTP encoder holds a full chunk.
+/// Its drop-time flush must also tolerate the failed write.
+#[test]
+fn failed_stream_write_returns_an_error_without_panicking() {
+    struct BrokenSocket;
+    impl Write for BrokenSocket {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if bytes.len() > 1024 {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            } else {
+                Ok(bytes.len())
+            }
+        }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+    let body = std::io::repeat(b'x').take(256 * 1024);
+    let response = tiny_http::Response::new(tiny_http::StatusCode(200), vec![], body, None, None);
+    let error = response.raw_print(BrokenSocket, tiny_http::HTTPVersion(1, 1), &[], false, None).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
 }

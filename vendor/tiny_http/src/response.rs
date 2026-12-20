@@ -433,7 +433,15 @@ where
                 Some(TransferEncoding::Chunked) => {
                     use chunked_transfer::Encoder;
 
-                    let mut writer = Encoder::new(writer);
+                    // Unknown-length streams can be hundreds of MB. Coalesce
+                    // short reads into fewer writes. chunked_transfer 1.x
+                    // reserves four hexadecimal digits for a chunk length.
+                    // Leave slack for the extra CRLF when Drop retries a
+                    // failed write after a client disconnects.
+                    let mut writer = match data_length {
+                        Some(_) => Encoder::new(writer),
+                        None => Encoder::with_chunks_size(writer, 56 * 1024),
+                    };
                     io::copy(&mut reader, &mut writer)?;
                 }
 
