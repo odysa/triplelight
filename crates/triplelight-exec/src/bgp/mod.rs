@@ -240,7 +240,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
     fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut Consumer<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let union = post.distinct.as_mut().and_then(|d| d.union(self, pat, bound, rows));
+        let union = post.distinct.as_mut().and_then(|d| d.union(self.snap, pat, bound, rows, || self.check()));
         let fused = union.is_some();
         let (mut out, access) = match union {
             Some(out) => (out, "witness-union"),

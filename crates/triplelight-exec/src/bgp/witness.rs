@@ -72,7 +72,7 @@ impl Witnesses {
     /// occur in any filter, including one still waiting for the free endpoint.
     /// Thus two equal outputs here also agree on every pending filter.
     pub(super) fn union<S: super::Snapshot + ?Sized>(
-        &mut self, bgp: &super::Bgp<'_, S>, pat: &[Slot; 3], bound: &HashSet<usize>, rows: &[TermId],
+        &mut self, snap: &S, pat: &[Slot; 3], bound: &HashSet<usize>, rows: &[TermId], check: impl Fn(),
     ) -> Option<Vec<TermId>> {
         use super::{Perm, UNBOUND, storage_failure};
         let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = *pat else { return None };
@@ -88,14 +88,14 @@ impl Witnesses {
         }) { return None }
         if rows.chunks_exact(w).any(|row| row[free] != UNBOUND) { return None }
 
-        let mut probe = bgp.snap.probe(perm);
+        let mut probe = snap.probe(perm);
         let mut keys = KeySet::new(1 << 15);
         let mut out = Vec::new();
         let mut visited = 0usize;
         for row in rows.chunks_exact(w) {
-            bgp.check();
+            check();
             probe.visit(&[p, row[key]], &mut |id| {
-                if visited.is_multiple_of(4096) { bgp.check() }
+                if visited.is_multiple_of(4096) { check() }
                 visited += 1;
                 // Past the cap, let the final DISTINCT deal with any duplicates.
                 if out.len() >= MAX_KEYS.saturating_mul(w) || keys.insert(id) {
