@@ -3,6 +3,8 @@
 //! become rows. Keep the left-to-right order of the chosen index scans.
 //! All state here is speculative until the last pair has been decided.
 
+mod labels;
+
 use crate::{
     Ctx, Row, UNBOUND,
     bgp::choose_perm,
@@ -179,8 +181,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             target,
             count: 0,
         };
-        let result = self.produce_demands(patterns, input, &mut batch);
-        batch.crj.finish(batch.count);
+        let result = if let Some(plan) = self.domain_plan(patterns, [source, target]) {
+            self.domain_filter(plan, &input[0], &mut batch)
+        } else {
+            self.produce_demands(patterns, input, &mut batch)
+        };
+        batch.crj.finish_producer(batch.count, result.is_some());
         result
     }
 

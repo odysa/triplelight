@@ -39,14 +39,18 @@ def controls(arm):
     diagonal = arm.removeprefix("diagonal-") if arm.startswith("diagonal-") else None
     support = arm.removeprefix("support-") if arm.startswith("support-") else None
     bridge = arm.removeprefix("bridge-") if arm.startswith("bridge-") else None
+    domain = arm.removeprefix("domain-") if arm.startswith("domain-") else None
     closed = arm.removeprefix("closed-") if arm.startswith("closed-") else None
     factor = FACTORS.get(arm)
     slots, retire = None, False
     if arm in ("integrated", "extended"):
         return dict(crj="auto", factor=None, diagonal=None, strip=None, strip_retire=False,
-                    support="bits", closed="components", bridge="bits" if arm == "extended" else None)
+                    support="bits", closed="components", domain=None, bridge="bits" if arm == "extended" else None)
     if support is not None:
         require(support in ("bits", "scalar"), "unknown support policy")
+    elif domain is not None:
+        require(domain in ("bits", "scalar"), "unknown endpoint domain policy")
+        factor = "1"
     elif bridge is not None:
         require(bridge in ("bits", "scalar"), "unknown bridge policy")
     elif closed is not None:
@@ -64,12 +68,12 @@ def controls(arm):
         require(arm == "auto" or arm in POLICIES or arm in FACTORS, "unknown policy")
     if arm in ("main", "disabled"):
         crj = None
-    elif support or closed or bridge or diagonal is not None or arm == "meeting_filter":
+    elif support or closed or bridge or domain or diagonal is not None or arm == "meeting_filter":
         crj = "meeting"
     else:
         crj = "paired" if factor else arm
     return dict(crj=crj, factor=factor, diagonal=diagonal, strip=slots, strip_retire=retire,
-                support=support, closed=closed, bridge=bridge)
+                support=support, closed=closed, bridge=bridge, domain=domain)
 
 
 def inputs(args):
@@ -171,7 +175,7 @@ def run(args):
                 logs = {}
                 channels = {"dispatch": ("events", True), "factor": ("factor", args.factor or args.crj == "auto"),
                             "support": ("support", args.support), "closed": ("closed", args.closed),
-                            "bridge": ("bridge", args.bridge)}
+                            "bridge": ("bridge", args.bridge), "domain": ("domain", args.domain)}
                 for key, (file, enabled) in channels.items():
                     target = None
                     if args.diagnostics and enabled:
@@ -207,7 +211,7 @@ def main(argv=None):
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
     p.add_argument("--policies", nargs="+", default=list(POLICIES),
-                   help="Standard policies, auto, integrated, extended, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                   help="Standard policies, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):

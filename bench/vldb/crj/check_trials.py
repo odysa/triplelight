@@ -19,7 +19,7 @@ def check_settings(settings, recorded):
     expected = settings
     if recorded == expected:
         return
-    for group in (("bridge",), ("support", "closed")):
+    for group in (("domain",), ("bridge",), ("support", "closed")):
         require(all(controls[k] is None for controls in expected.values() for k in group),
                 "missing active policy controls")
         expected = {arm: {k: v for k, v in values.items() if k not in group}
