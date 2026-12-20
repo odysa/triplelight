@@ -132,6 +132,7 @@ pub(super) struct Meter {
     filter_ns: u128,
     group_ns: u128,
     replay_ns: u128,
+    replay_bytes: usize,
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
@@ -178,8 +179,9 @@ impl Meter {
         if let Some(t) = started { self.filter_ns = t.elapsed().as_nanos() }
     }
 
-    pub(super) fn grouped(&mut self, started: Option<Instant>) {
+    pub(super) fn grouped(&mut self, started: Option<Instant>, index: Option<&super::replay::Replay>) {
         if let Some(t) = started { self.group_ns = t.elapsed().as_nanos() }
+        self.replay_bytes = index.map_or(0, super::replay::Replay::bytes);
     }
 
     pub(super) fn replayed(&mut self, started: Option<Instant>) {
@@ -384,6 +386,10 @@ impl Meter {
                 write!(&mut product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
                     self.filter_ns, self.group_ns, self.replay_ns).unwrap();
             }
+            if matches!(mode, Mode::Ordinal { .. }) {
+                use std::fmt::Write;
+                write!(&mut product, ",\"replay_bytes\":{}", self.replay_bytes).unwrap();
+            }
             if self.factor_request != 0 {
                 use std::fmt::Write;
                 write!(&mut product, ",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes).unwrap();
@@ -406,19 +412,19 @@ impl Meter {
                 let [absent, no, yes] = self.citations;
                 write!(&mut product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
             }
-            if let Mode::Sink { .. } = mode {
+            if matches!(mode, Mode::Sink { .. } | Mode::Ordinal { .. }) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sink_frames\":{},\"sink_live\":{},\"sink_max_depth\":{},\
                     \"sink_cycles\":{},\"sink_max_members\":{},\"sink_max_roles\":{},\"sink_roles\":{},\"sink_components\":{}",
                     self.sink_frames, self.sink_live, self.sink_max_depth, self.sink_cycles, self.sink_max_members,
                     self.sink_max_roles, self.events, self.rounds).unwrap();
             }
-            if matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. }) {
+            if matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. } | Mode::Ordinal { .. }) {
                 use std::fmt::Write;
                 let [no, yes] = self.rectangles;
                 write!(&mut product, ",\"rect_no\":{no},\"rect_yes\":{yes}").unwrap();
             }
-            if mode.frontier().is_some() || matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
+            if mode.frontier().is_some() || matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. } | Mode::Ordinal { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }
