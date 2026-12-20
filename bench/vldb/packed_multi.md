@@ -266,3 +266,47 @@ answer and permits stopping. A connected query stops after the first C + 1
 rows. A lower bound is never a completed answer or an exact cardinality.
 The matrix replays the factor arithmetic and distinguishes typed matches,
 failures above the row cap and failures within it.
+
+## Bounded reuse across batch boundaries
+
+The separate experimental `carry` policy retains only the final checked
+frame's masks for each target. The record belongs to one target occurrence
+in the current join. It is never put in the posting cache. Even a 256-row
+fallback frame emits at most 256 mask fragments. Seven targets therefore
+retain at most 28 KiB of mask payload inside the existing 1 MiB scratch
+reservation. The source needs no such record. A failed replacement drops
+the previous rank before processing any potentially invalid bits.
+
+The overlap argument above gives a stronger bound with this policy. If
+the next nonempty window begins on the last rank already read, reapply
+the saved masks and remove that rank from the window. If it begins later,
+no visited rank can recur. A batch fully served by replay leaves the same
+record available, and a batch that skips this target cannot change it.
+When a new rank is read, all subsequent candidates are bounded below by
+the rank of the last such read. This proves by induction that every
+target block is fetched at most once, even under feedback reordering.
+For the target's new reads the bound becomes
+
+    V ≤ min(B, 2D)
+
+The entire frame is retained because a later batch may set different
+bits in a word split across the boundary. Filtering each source bit against
+the same target occurrence preserves the original result without emitting
+duplicates. The same limitations on prefix discovery and physical I/O
+apply. The finite checker also removes exactly these boundary overlaps
+and verifies that no target rank is then read twice.
+
+Use `--filter carry` with the same two-list cases as `--filter fence`.
+Use `--multi carry` with the same larger cases as `--multi feedback`.
+These set `TL_PACKED_FILTER` and `TL_PACKED_MULTI`, respectively.
+The multi-list feedback score uses reads plus replays to preserve the
+logical request counts that determine future target order. It never uses
+the lower physical-read count to give a target a better score.
+
+Run both arms with `--diagnostics`, then invoke
+`python3 bench/vldb/packed_carry.py CONTROL.json CARRY.json CHECK.json`.
+The checker compares the source and target populations, feedback counters
+and answer checks. It verifies that each saved logical read has one replay
+and that the new reads never exceed the available target blocks. These
+are counters from a separate HTTP pass. They cannot establish a speedup,
+a cold page cache or an embedded-mode dispatch count.
