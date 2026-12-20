@@ -91,6 +91,7 @@ def summarize(run, validated, observer, refs, issues):
     stats = cohort.evaluate(run, observer, refs, oracle, issues, refs.copy(), sizes, validated, v3.SOURCES[label])
     stats["exposure"] = ext.exposure.job(run, validated)
     stats["pairs"] = comparisons(meta, groups, phase)
+    ext.exposure.completion_bounds(stats, meta, groups)
     if meta["diagnostics"]:
         for arm, rows in groups.items():
             normalized = {r["id"]: dict(status=r["status"], **ext.normalized(r, CHANNELS)) for r in rows}

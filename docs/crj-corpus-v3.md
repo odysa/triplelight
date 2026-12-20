@@ -96,6 +96,13 @@ launches, checking and shutdown for all policies together. The latter
 use second-resolution job markers. Neither rate estimates concurrent
 server capacity.
 
+The [subgroup sensitivity analysis](crj-corpus-extensions.md) also
+applies here. Use the expanded 180 s horizon when charging failures.
+The joint startup budget covers one entire job. The reproducible
+appendix includes all four whole-launch choices per block, single-ID
+omissions where defined, and a separate row for every timed pair,
+including those with no common successful answer.
+
 ## Work accounting and limits
 
 The [evidence checker](../bench/vldb/crj/corpus_v3_pack.py) keeps
@@ -161,4 +168,5 @@ python3 -B "$c/corpus_v3.py" "$b" --write-inputs "$inputs"
 python3 -B "$c/corpus_v3_pack.py" "$campaign" "$b" "$tag"
 python3 -B "$c/corpus_v3.py" "$b" > "$b/v3/summary.json"
 python3 -B "$c/corpus_v3.py" "$b" --complete --verify "$b/v3/summary.json"
+python3 -B "$c/corpus_trial_tables.py" "$b/v3/summary.json" --verify "$b/v3/tables.md"
 ```

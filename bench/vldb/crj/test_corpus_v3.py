@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import corpus
 import corpus_extended as ext
+import corpus_trial_tables as tables
 import corpus_v3 as review
 import corpus_v3_controls as v3
 import corpus_v3_pack as pack
@@ -82,6 +83,11 @@ class Experimental(unittest.TestCase):
             self.assertIn("dispatch", result["issues"])
             self.assertIsNone(groups["costs-crj467-price1-ids"]["pricing"]["comparisons"]["paired"]["profile"])
             self.assertEqual(groups["bridgeTime-crj467-domain3-http"]["arms"]["main"]["hdt_matches"], 0)
+            bridge = groups["bridgeTime-crj467-domain3-http"]["pairs"]["main/extended"]
+            self.assertEqual(bridge["restricted_wait"]["arms"]["control"]["wait_ns"], 720 * 10**9)
+            self.assertEqual(bridge["restricted_wait"]["interval_ns"]["startup"], [0, 0])
+            self.assertIn("memory_limit→memory_limit 4", "\n".join(tables.panels(
+                "bridgeTime", groups["bridgeTime-crj467-domain3-http"])))
             late = next(iter(v3.WD1))
             (folder / "v3" / (late + ".json.gz")).write_bytes(gzip.compress(encoded(self.make(late))))
             with self.assertRaisesRegex(ValueError, "unexpected WD2"):
@@ -101,6 +107,8 @@ class Experimental(unittest.TestCase):
         self.assertEqual(sum(r["attempts"] for r in groups.values()), 1520)
         self.assertEqual(sum(r["exposure"]["starts"] for r in groups.values()), 184)
         self.assertEqual(groups["pricedTime-crj467-price1-http"]["timing"]["control"], "meeting")
+        price = groups["pricedTime-crj467-price1-http"]["pairs"]["meeting/union-meeting"]
+        self.assertEqual(price["restricted_wait"]["horizon_ns"], 180 * 10**9)
         self.assertEqual(groups["extraTime-crj467-domain3-ids"]["timing"]["excluded"], ["c2rpqs/217"])
         pair = groups["extraTime-crj467-domain3-http"]["pairs"]["support-scalar/support-bits"]
         self.assertEqual(pair["timing"]["common"], list(ext.SUPPORT_KEYS))
