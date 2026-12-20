@@ -3,7 +3,7 @@
 //! The one-bit policies catch up before each round. Sorted postings
 //! can also prove that a physical gap contains no deciding event.
 use super::super::protocol::Opening;
-use super::{HighWater, Meter, Pair, Proof, Side, Space, TermId};
+use super::{HighWater, Meter, Pair, Proof, Record, Side, Space, Table, TermId};
 
 /// Keep the ordinary cursor layout unchanged. The bitmap is allocated
 /// on the first deferral, with one bit per opened root of this role.
@@ -40,17 +40,23 @@ impl Owed {
 /// The scheduler owns all virtual progress. A Side knows only paid events.
 #[derive(Default)]
 pub(super) struct Ledger {
-    one: [Owed; 2],
-    delayed: Vec<Lag>,
+    bits: [Owed; 2],
+    counted: Option<Table<Lag>>,
 }
 
 /// A fixed opening direction needs state only on the other side.
 /// Zero degree denotes an unqueried bound. We count only after a
 /// positive arrival, so a real bound is always nonzero.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Lag {
+    id: u32,
     pending: u32,
     degree: u32,
+}
+
+impl Record for Lag {
+    type Key = u32;
+    fn key(&self) -> u32 { self.id }
 }
 
 pub(super) struct Pivot {
@@ -96,18 +102,23 @@ impl Pivot {
 }
 
 impl Ledger {
-    fn remember(&mut self, id: usize, lag: Lag, space: &mut Space<'_>) -> Option<()> {
-        if id >= self.delayed.len() {
-            if lag.pending == 0 && lag.degree == 0 { return Some(()) }
-            if id >= self.delayed.capacity() {
-                space.grow(&mut self.delayed, (id + 1).checked_next_power_of_two()?)?;
-            }
-            while id >= self.delayed.len() {
-                space.check();
-                self.delayed.resize((id + 1).min(self.delayed.len() + 4096), Lag::default());
-            }
+    /// A batch has one immutable policy. For a fixed opening, a single
+    /// role can owe events, so the bitmaps distinguish gaps one and two.
+    /// Only a root that used a count needs a wider record.
+    fn take_lag(&mut self, id: u32) -> Lag {
+        if let Some(table) = &self.counted && let Some(slot) = table.find(id) { return *table.get(slot) }
+        let pending = if self.bits[0].take(id) { 1 } else { 2 * u32::from(self.bits[1].take(id)) };
+        Lag { id, pending, degree: 0 }
+    }
+
+    fn remember(&mut self, lag: Lag, space: &mut Space<'_>) -> Option<()> {
+        if lag.degree != 0 {
+            let table = self.counted.get_or_insert_with(Table::new);
+            let (slot, fresh) = table.intern(lag, space)?;
+            if !fresh { table.edit(slot).pending = lag.pending }
+        } else if lag.pending != 0 {
+            self.bits.get_mut((lag.pending - 1) as usize)?.postpone(lag.id, space)?;
         }
-        self.delayed[id] = lag;
         Some(())
     }
 
@@ -122,14 +133,15 @@ impl Ledger {
         if pivot.meet && sides[0].intersects(f, sides[1], r, space) {
             return Some(Proof::Meet);
         }
-        // These bits remain empty for the fixed-direction fence policies.
-        // In every one-bit policy, catch up before a new round.
-        for reverse in [false, true] {
-            let i = usize::from(reverse);
-            if self.one[i].take(pivot.ids[i]) {
-                meter.repay();
-                if let Some(proof) = pivot.pay(reverse, &mut sides, meter, space)? {
-                    return Some(proof);
+        // In every one-bit policy, catch up before selecting the opener.
+        if !matches!(pivot.opening, Opening::Fence { .. }) {
+            for reverse in [false, true] {
+                let i = usize::from(reverse);
+                if self.bits[i].take(pivot.ids[i]) {
+                    meter.repay();
+                    if let Some(proof) = pivot.pay(reverse, &mut sides, meter, space)? {
+                        return Some(proof);
+                    }
                 }
             }
         }
@@ -142,13 +154,13 @@ impl Ledger {
                     < sides[0].degree(pivot.predicate, pivot.pair.0, meter)
             }
             Opening::Fence { reverse, degree } => {
-                let id = pivot.ids[usize::from(!reverse)] as usize;
+                let id = pivot.ids[usize::from(!reverse)];
                 let mut sweep = Sweep {
                     reverse, degree, high: HighWater::default(),
-                    lag: self.delayed.get(id).copied().unwrap_or_default(),
+                    lag: self.take_lag(id),
                 };
                 let proof = sweep.resolve(&pivot, &mut sides, meter, space)?;
-                self.remember(id, sweep.lag, space)?;
+                self.remember(sweep.lag, space)?;
                 return Some(proof)
             }
         };
@@ -156,7 +168,7 @@ impl Ledger {
             meter.round(space);
             if let Some(proof) = pivot.pay(first_reverse, &mut sides, meter, space)? {
                 let i = usize::from(!first_reverse);
-                self.one[i].postpone(pivot.ids[i], space)?;
+                self.bits[i].postpone(pivot.ids[i], space)?;
                 meter.defer();
                 return Some(proof);
             }
@@ -194,7 +206,10 @@ impl Sweep {
             self.lag.degree = u32::try_from(degree).unwrap_or(u32::MAX);
             meter.fence_count();
         }
-        (paid.checked_add(u64::from(gap))? <= u64::from(self.lag.degree)).then_some(true)
+        // The list end itself is harmless if another expansion is known.
+        // Never extend the fence to a neighbor from the next posting.
+        let safe = self.lag.degree.saturating_add(u32::from(queued));
+        (paid.checked_add(u64::from(gap))? <= u64::from(safe)).then_some(true)
     }
 
     fn resolve(
