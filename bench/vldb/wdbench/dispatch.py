@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import tempfile
 
-STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting", "auto")
+STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting",
+              "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct", "auto")
 COUNTERS = ("rows", "sources", "targets", "pairs", "events", "edges", "seeks", "rounds", "scheduler_ns")
 
 

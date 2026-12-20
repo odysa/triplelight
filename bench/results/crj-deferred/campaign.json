@@ -1,0 +1,70 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "7f59c2d62de9745357b095b5f1affe5eda805a6611d009d868d2318d73bb3e2c",
+      "release": "3702df3e6d9e79a51f8ee5ec4e340b7d4fb025793a10bf8912c8cdb3d532b2b3"
+    },
+    "ids": {
+      "main": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a",
+      "release": "a0d879ca69c90e48e3669b6167092219998e0d48cc33e43a4ca1efa3924df132"
+    }
+  },
+  "fixtures": {
+    "held": {
+      "split": "held",
+      "arms": [
+        "main",
+        "disabled",
+        "heuristic",
+        "paired",
+        "defer-direct",
+        "meeting",
+        "defer-forward",
+        "defer-reverse",
+        "defer-reuse",
+        "defer-degree"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tiny": {
+      "split": "tiny",
+      "arms": [
+        "main",
+        "disabled",
+        "heuristic",
+        "paired",
+        "defer-direct",
+        "meeting",
+        "defer-forward",
+        "defer-reverse",
+        "defer-reuse",
+        "defer-degree"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "train": {
+      "split": "train",
+      "arms": [
+        "main",
+        "disabled",
+        "heuristic",
+        "paired",
+        "defer-direct",
+        "meeting",
+        "defer-forward",
+        "defer-reverse",
+        "defer-reuse",
+        "defer-degree"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    }
+  }
+}

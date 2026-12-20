@@ -1,0 +1,273 @@
+{
+  "census": {
+    "direct": {
+      "deadlines": 589824,
+      "eager": 992052,
+      "exclusions": 10832,
+      "fenced": 865369,
+      "max_lag": 2,
+      "one_bit": 868820,
+      "schedules": 119808,
+      "strict": 3414
+    },
+    "graphs": 512,
+    "meeting": {
+      "deadlines": 589824,
+      "eager": 694164,
+      "exclusions": 2106,
+      "fenced": 593939,
+      "max_lag": 2,
+      "one_bit": 595211,
+      "schedules": 119808,
+      "strict": 1272
+    },
+    "orders": 234
+  },
+  "examples": {
+    "early_meeting": {
+      "arbitrary_lag": 32,
+      "eager": 32,
+      "fenced": 32,
+      "forward": 32,
+      "max_lag": 0,
+      "opt": 17,
+      "reverse": 32,
+      "terminal": 32
+    },
+    "empty_sources": {
+      "arbitrary_lag": 16,
+      "eager": 32,
+      "fenced": 17,
+      "forward": 31,
+      "max_lag": 15,
+      "opt": 16,
+      "reverse": 32,
+      "terminal": 31
+    },
+    "n": 16,
+    "out_star": {
+      "arbitrary_lag": 16,
+      "eager": 32,
+      "fenced": 16,
+      "forward": 16,
+      "max_lag": 1,
+      "opt": 16,
+      "reverse": 31,
+      "terminal": 16
+    },
+    "twins": [
+      {
+        "arbitrary_lag": 1,
+        "eager": 2,
+        "fenced": 2,
+        "forward": 2,
+        "max_lag": 0,
+        "opt": 1,
+        "reverse": 1,
+        "terminal": 1
+      },
+      {
+        "arbitrary_lag": 1,
+        "eager": 2,
+        "fenced": 1,
+        "forward": 1,
+        "max_lag": 1,
+        "opt": 1,
+        "reverse": 2,
+        "terminal": 1
+      }
+    ]
+  },
+  "family": [
+    {
+      "costs": {
+        "arbitrary_lag": 2,
+        "eager": 4,
+        "fenced": 4,
+        "forward": 4,
+        "max_lag": 1,
+        "opt": 2,
+        "reverse": 2,
+        "terminal": 2
+      },
+      "fresh_sum": 14,
+      "n": 2,
+      "strings": 4
+    },
+    {
+      "costs": {
+        "arbitrary_lag": 4,
+        "eager": 8,
+        "fenced": 8,
+        "forward": 8,
+        "max_lag": 1,
+        "opt": 4,
+        "reverse": 4,
+        "terminal": 4
+      },
+      "fresh_sum": 124,
+      "n": 4,
+      "strings": 16
+    },
+    {
+      "costs": {
+        "arbitrary_lag": 8,
+        "eager": 16,
+        "fenced": 16,
+        "forward": 16,
+        "max_lag": 1,
+        "opt": 8,
+        "reverse": 8,
+        "terminal": 8
+      },
+      "fresh_sum": 4088,
+      "n": 8,
+      "strings": 256
+    },
+    {
+      "costs": {
+        "arbitrary_lag": 10,
+        "eager": 20,
+        "fenced": 20,
+        "forward": 20,
+        "max_lag": 1,
+        "opt": 10,
+        "reverse": 10,
+        "terminal": 10
+      },
+      "fresh_sum": 20470,
+      "n": 10,
+      "strings": 1024
+    }
+  ],
+  "fresh_direct": {
+    "arbitrary_lag": 3,
+    "eager": 6,
+    "fenced": 6,
+    "forward": 6,
+    "fresh": [
+      6,
+      5,
+      6,
+      5,
+      5,
+      4,
+      5,
+      4,
+      6,
+      5,
+      6,
+      5,
+      4,
+      3,
+      4,
+      3
+    ],
+    "fresh_sum_16": 76,
+    "max_lag": 1,
+    "opt": 3,
+    "reverse": 3,
+    "terminal": 3
+  },
+  "fresh_meeting": {
+    "arbitrary_lag": 3,
+    "eager": 6,
+    "fenced": 6,
+    "forward": 6,
+    "fresh": [
+      6,
+      5,
+      6,
+      5,
+      5,
+      4,
+      5,
+      4,
+      6,
+      5,
+      6,
+      5,
+      4,
+      3,
+      4,
+      3
+    ],
+    "fresh_sum_16": 76,
+    "max_lag": 1,
+    "opt": 3,
+    "reverse": 3,
+    "terminal": 3
+  },
+  "lag_twins": [
+    {
+      "degree": 2,
+      "early_witnesses": 0,
+      "forward": [
+        1,
+        2
+      ],
+      "h": 1,
+      "lag_opt": 1,
+      "reverse": [
+        2,
+        1
+      ]
+    },
+    {
+      "degree": 3,
+      "early_witnesses": 2,
+      "forward": [
+        3,
+        4
+      ],
+      "h": 2,
+      "lag_opt": 2,
+      "reverse": [
+        4,
+        3
+      ]
+    },
+    {
+      "degree": 5,
+      "early_witnesses": 6,
+      "forward": [
+        7,
+        8
+      ],
+      "h": 4,
+      "lag_opt": 4,
+      "reverse": [
+        8,
+        7
+      ]
+    },
+    {
+      "degree": 9,
+      "early_witnesses": 14,
+      "forward": [
+        15,
+        16
+      ],
+      "h": 8,
+      "lag_opt": 8,
+      "reverse": [
+        16,
+        15
+      ]
+    },
+    {
+      "degree": 17,
+      "early_witnesses": 30,
+      "forward": [
+        31,
+        32
+      ],
+      "h": 16,
+      "lag_opt": 16,
+      "reverse": [
+        32,
+        31
+      ]
+    }
+  ]
+}

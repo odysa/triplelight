@@ -384,7 +384,7 @@ mod tests {
     fn options(mode: Mode) -> Config { Config { mode, log: None, trace: None } }
 
     #[test]
-    fn all_three_node_graphs_and_six_schedulers_match_positive_and_nullable_closures() {
+    fn all_three_node_graphs_and_schedulers_match_positive_and_nullable_closures() {
         let vertices = [1, 1 << 56, u64::MAX];
         for bits in 0..512 {
             let mut edges = Vec::new();
@@ -404,17 +404,38 @@ mod tests {
             let graph = Triples::new(&edges);
             for inverse in [false, true] {
                 for zero in [false, true] {
-                    for mode in [Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent] {
+                    use protocol::Opening::*;
+                    let mut reference = [[(0,0,0,0); 12]; 2];
+                    for mode in [
+                        Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
+                        Mode::Deferred(Forward), Mode::Deferred(Reverse), Mode::Deferred(Degree),
+                        Mode::Deferred(Reuse), Mode::Deferred(Direct),
+                    ] {
                         let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
-                        for k in [0, 1, 3, 5, 2, 2, 8, 6, 4, 7, 0, 5] {
+                        for (step, k) in [0, 1, 3, 5, 2, 2, 8, 6, 4, 7, 0, 5].into_iter().enumerate() {
                             let (i, j) = (k / 3, k % 3);
                             let (x, y) = if inverse { (j, i) } else { (i, j) };
                             let incident = edges.iter().any(|e| e[0] == vertices[i] || e[2] == vertices[i]);
                             let expected = (reach[x] & (1 << y) != 0) || (zero && i == j && incident);
                             let got = batch.test(TermId(vertices[i]), TermId(vertices[j]));
                             assert_eq!(got, Some(expected), "{bits} {k} {mode:?} {inverse} {zero}");
+                            let work = batch.meter.work();
+                            match mode {
+                                Mode::Paired => reference[0][step] = work,
+                                Mode::Meeting => reference[1][step] = work,
+                                Mode::Deferred(policy) => {
+                                    let (events, rounds, seeks, edges) = work;
+                                    let control = reference[usize::from(policy != Direct)][step];
+                                    let (deferred, repaid) = batch.meter.balance();
+                                    assert!(repaid <= deferred);
+                                    assert_eq!(events + (deferred - repaid), 2 * rounds);
+                                    assert_eq!(rounds, control.1);
+                                    assert!(seeks <= control.2 && edges <= control.3);
+                                }
+                                _ => {}
+                            }
                         }
                         assert_eq!(batch.verdicts.len(), 9);
                         let (events, rounds, seeks, _) = batch.meter.work();
@@ -440,6 +461,46 @@ mod tests {
             for x in 1..=1000 { assert_eq!(batch.test(TermId(x), TermId(1001)), Some(false)) }
             let (events, _, seeks, edges) = batch.meter.work();
             assert_eq!((events, seeks, edges), (expected, expected, 0), "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_later_demand_must_collect_a_deferred_failure_before_the_next_round() {
+        use protocol::Opening;
+        let graph = Triples::new(&[]);
+        for first in [Opening::Forward, Opening::Direct, Opening::Reverse, Opening::Reuse, Opening::Degree] {
+            let cfg = options(Mode::Deferred(first));
+            let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+            for x in 1..=1025 {
+                assert_eq!(batch.test(TermId(x), TermId(2000)), Some(false));
+                let (events, rounds, _, _) = batch.meter.work();
+                assert_eq!(rounds, 1);
+                assert_eq!(events, if x == 1 || first == Opening::Reverse { 1 } else { 2 });
+            }
+        }
+    }
+
+    #[test]
+    fn a_matching_can_leave_one_deferred_event_per_pivot_across_word_boundaries() {
+        use protocol::Opening;
+        let graph = Triples::new(&[]);
+        for first in [Opening::Forward, Opening::Reverse] {
+            let cfg = options(Mode::Deferred(first));
+            let budget = MemoryBudget::new(8 << 20);
+            let mut batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
+            for x in 1..=1025 {
+                assert_eq!(batch.test(TermId(x), TermId(2000 + x)), Some(false));
+            }
+            assert_eq!(batch.meter.balance(), (1025, 0));
+            assert_eq!(batch.meter.work(), (1025, 1025, 1025, 0));
+            for x in (1..=1025).rev() {
+                let (s, t) = if first == Opening::Forward { (4000 + x, 2000 + x) } else { (x, 4000 + x) };
+                assert_eq!(batch.test(TermId(s), TermId(t)), Some(false));
+            }
+            assert_eq!(batch.meter.balance(), (1025, 1025));
+            assert_eq!(batch.meter.work(), (2050, 1025, 2050, 0));
+            batch.finish(2050);
+            assert_eq!(budget.used(), 0);
         }
     }
 

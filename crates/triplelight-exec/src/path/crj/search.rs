@@ -1,6 +1,8 @@
 //! All searches in one direction share a visited directory. A discovered
 //! vertex is also its queue entry. Each root owns a linked subsequence in
 //! discovery order, independently of how other searches are interleaved.
+mod deferred;
+
 use super::labels::Labels;
 use super::index::{END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
@@ -200,6 +202,11 @@ impl<'g> Side<'g> {
         None
     }
 
+    /// Compare progress without exposing either cursor to the scheduler.
+    fn further(&self, id: u32, other: &Self, there: u32) -> bool {
+        self.roots.get(id).work > other.roots.get(there).work
+    }
+
     fn intersects(&self, id: u32, other: &Self, there: u32, space: &Space<'_>) -> bool {
         if self.roots.get(id).len > other.roots.get(there).len {
             return other.intersects(there, self, id, space)
@@ -210,6 +217,7 @@ impl<'g> Side<'g> {
 
 pub(super) struct Searches<'g> {
     p: Option<TermId>,
+    debts: deferred::Ledger,
     forward: Side<'g>,
     reverse: Side<'g>,
     domain: Option<(Box<dyn Probe + 'g>, Box<dyn Probe + 'g>)>,
@@ -219,6 +227,7 @@ impl<'g> Searches<'g> {
     pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool) -> Self {
         let (f, r) = if inverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
         Self {
+            debts: deferred::Ledger::default(),
             p, forward: Side::new(g.probe(f)), reverse: Side::new(g.probe(r)),
             domain: zero.then(|| (g.probe(Perm::Spo), g.probe(Perm::Osp))),
         }
@@ -284,6 +293,10 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
+        if let Mode::Deferred(opening) = mode {
+            let pivot = deferred::Pivot::new(pair, p, (f, r), opening);
+            return self.debts.resolve(pivot, [&mut self.forward, &mut self.reverse], meter, space);
+        }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
         if mode == Mode::Meeting && self.forward.intersects(f, &self.reverse, r, space) {

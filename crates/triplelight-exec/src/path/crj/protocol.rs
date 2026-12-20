@@ -6,7 +6,12 @@ use crate::model::TermId;
 pub(super) type Pair = (TermId, TermId);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Mode { Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two }
+pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mode {
+    Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
+}
 
 impl Mode {
     fn parse(name: &str) -> Option<Self> {
@@ -19,6 +24,11 @@ impl Mode {
             "paired" => Self::Paired,
             "meeting" => Self::Meeting,
             "auto" => Self::Auto,
+            "defer-forward" => Self::Deferred(Opening::Forward),
+            "defer-reverse" => Self::Deferred(Opening::Reverse),
+            "defer-reuse" => Self::Deferred(Opening::Reuse),
+            "defer-degree" => Self::Deferred(Opening::Degree),
+            "defer-direct" => Self::Deferred(Opening::Direct),
             _ => return None,
         })
     }
@@ -33,6 +43,11 @@ impl Mode {
             Self::Paired => "paired",
             Self::Meeting => "meeting",
             Self::Auto => "auto",
+            Self::Deferred(Opening::Forward) => "defer-forward",
+            Self::Deferred(Opening::Reverse) => "defer-reverse",
+            Self::Deferred(Opening::Reuse) => "defer-reuse",
+            Self::Deferred(Opening::Degree) => "defer-degree",
+            Self::Deferred(Opening::Direct) => "defer-direct",
             // A factor-specific rule requested through the pair API only.
             Self::Hub => "hub",
             Self::Two => "two",

@@ -18,6 +18,8 @@ from run import Budget, TRIPLES, check_body, graph, session
 from prepare import cases, digest
 from run_queries import canonical
 
+# Registering a research mode must not silently expand a frozen comparison.
+DEFAULT_POLICIES = ("main", "disabled", "forward", "reverse", "heuristic", "independent", "paired", "meeting")
 POLICIES = ("main", "disabled", *STRATEGIES[1:-1])
 FACTORS = {"filter": "1", "retire": "retire", "hub": "hub", "matching": "matching",
            "two": "two", "two_matched": "two_matched"}
@@ -210,7 +212,7 @@ def main(argv=None):
         p.add_argument("--" + field, type=Path, required=True)
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
-    p.add_argument("--policies", nargs="+", default=list(POLICIES),
+    p.add_argument("--policies", nargs="+", default=list(DEFAULT_POLICIES),
                    help="Standard policies, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
