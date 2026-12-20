@@ -244,6 +244,36 @@ impl Snapshot for CountingSnap {
     }
 }
 
+#[test]
+fn member_cursor_reuses_gaps_and_restarts_after_backward_keys() {
+    let mut triples: Vec<_> = (1..=5000u64)
+        .flat_map(|i| [[3 * i, 1000, 17], [17, 1001, 3 * i]])
+        .collect();
+    // Only the subject list has a successor beyond the last regular key.
+    triples.push([u64::MAX, 1000, 17]);
+    let snap = CountingSnap::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    let keys = [1, 2, 3, 2, 1, 3, 4, 5, 6, 5, 4, 6, 99_999, u64::MAX, 80_000, 9];
+    let n = 3 * MORSEL + 33;
+    let rows: Vec<_> = (0..n).flat_map(|i| [TermId(keys[i % keys.len()]), TermId(i as u64 + 1)]).collect();
+    for pat in [
+        [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Const(Some(TermId(17)))],
+        [Slot::Const(Some(TermId(17))), Slot::Const(Some(TermId(1001))), Slot::Var(0)],
+    ] {
+        let expected = bgp.extend_seq(&pat, &rows);
+        snap.probe_seeks.store(0, std::sync::atomic::Ordering::Relaxed);
+        let (out, access) = bgp.extend_via(&pat, &rows);
+        assert_eq!(access, "member-cursor");
+        assert_eq!(out, expected);
+        assert!(snap.probe_seeks.load(std::sync::atomic::Ordering::Relaxed) < n / 2);
+
+        let mut partial = rows.clone();
+        partial[10] = UNBOUND;
+        assert!(bgp.extend_member_cursor(&pat, &partial).is_none());
+        assert_eq!(bgp.extend(&pat, &partial), bgp.extend_seq(&pat, &partial));
+    }
+}
+
 fn sorted_rows(flat: &[TermId], w: usize) -> Vec<Vec<TermId>> {
     let mut out: Vec<Vec<TermId>> = flat.chunks_exact(w).map(|r| r.to_vec()).collect();
     out.sort();
@@ -396,7 +426,7 @@ fn leapfrog_parallel_level0_small_list_and_multiway_match_greedy() {
 }
 
 #[test]
-fn leapfrog_uses_matching_rows_and_tail_for_scan_and_small_lists() {
+fn leapfrog_and_membership_use_matching_rows_and_tail() {
     struct ZeroCopySnap { inner: Triples, use_tail: bool, tails: Vec<(Perm, Vec<[TermId; 2]>)> }
     impl ZeroCopySnap {
         fn rows(&self, perm: Perm, prefix: &[TermId]) -> Option<(usize, usize, &[[TermId; 3]])> {
@@ -443,6 +473,8 @@ fn leapfrog_uses_matching_rows_and_tail_for_scan_and_small_lists() {
     for use_tail in [false, true] {
         let snap = ZeroCopySnap { inner: Triples::new(&t), use_tail, tails: tails.clone() };
         let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let input: Vec<_> = (0..100).flat_map(|i| [TermId(1 + i * 7 % 45), UNBOUND]).collect();
+        assert_eq!(bgp.extend_member_cursor(&pats[0], &input).unwrap(), bgp.extend_seq(&pats[0], &input));
         assert_eq!(sorted_rows(&bgp.leapfrog(&pats, &[UNBOUND; 2], Some(vec![0, 1])), 2), sorted_rows(&bgp.eval_greedy(&pats, &[], vec![UNBOUND; 2], &mut noop, None), 2));
         assert_eq!(sorted_rows(&bgp.leapfrog(&leaf, &[UNBOUND; 2], Some(vec![0, 1])), 2), sorted_rows(&bgp.eval_greedy(&leaf, &[], vec![UNBOUND; 2], &mut noop, None), 2));
     }

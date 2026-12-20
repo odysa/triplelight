@@ -1,0 +1,8 @@
+dataset bsbm100m
+generator bsbmtools-v0.2.zip sha256 40f5e59baadec3af0014b7647989d3e0fc0476af25e84a4bc9d7f8cd81520aaa
+command generate -fc -pc 284826 -s nt -fn bsbm100m -dir td_data-bsbm100m
+wall_s 220
+bytes 26213833602
+lines 100000748
+sha256 9f72d493f1a8040558afdeb5b719dae9037625bb4911b36387a44746097707ba
+finished 2026-12-20T02:00:28Z

@@ -377,3 +377,30 @@ fn a_star_of_center_lists_counts_their_intersection() {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+#[test]
+fn distinct_solutions_count_variables_and_keep_witness_multiplicity_for_plain_count() {
+    use triplelight::exec::{Options, query_with};
+    let snap = graph();
+    // The same object x is witnessed by two subjects. For two p steps
+    // sharing a subject, b contributes a second (x,x) mapping.
+    for (body, distinct, total) in [
+        ("[] :p ?o", 3, 4),
+        ("?s :p []", 2, 4),
+        ("[] :p []", 1, 4),
+        ("[] :missing []", 0, 0),
+        ("?s :p ?o", 4, 4),
+        ("_:x :p ?o . _:x :p ?v", 9, 10),
+        ("?s :p/^:p ?o", 4, 6),
+        ("{ [] :p ?_o } UNION { [] :p ?_o }", 3, 8),
+        ("VALUES (?u ?v) { (:x UNDEF) (UNDEF :x) (:x UNDEF) }", 2, 3),
+    ] {
+        let q = format!("PREFIX : <urn:> SELECT (COUNT(DISTINCT *) AS ?d) (COUNT(*) AS ?n) WHERE {{ {body} }}");
+        for (general_group, count_pushdown) in [(false, true), (false, false), (true, false)] {
+            let opts = Options { general_group, count_pushdown, ..Default::default() };
+            let QueryResult::Solutions { rows, .. } = query_with(&snap, &q, &opts).unwrap() else { panic!("{q}") };
+            let want: Vec<_> = [distinct, total].map(|n| Some(Term::from(triplelight_rdf::Literal::from(i64::from(n))))).into();
+            assert_eq!(rows, [want], "{q}, general={general_group}, pushdown={count_pushdown}");
+        }
+    }
+}

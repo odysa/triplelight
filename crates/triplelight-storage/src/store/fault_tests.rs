@@ -520,8 +520,8 @@ fn a_departed_writer_costs_one_capped_gather_at_most() {
 }
 
 /// A follower whose record a finished batch did not cover (#105): when the leader steps down it wakes, finds its
-/// record not yet durable and nobody leading, and leads the next batch itself, at once rather than on the 20 ms
-/// safety timeout. Twenty rounds, and no wait may end on that timeout.
+/// record not yet durable and nobody leading, and leads the next batch itself. The test stretches only the
+/// instrumented wait's safety timeout so a lost signal cannot look like a successful notification.
 #[test]
 fn a_follower_left_out_of_a_batch_leads_the_next() {
     let dir = scratch("left-out");
@@ -529,25 +529,30 @@ fn a_follower_left_out_of_a_batch_leads_the_next() {
     store.commit_dataset(&record(Kind::Default, 0)).unwrap();
     let mut waits = Vec::new();
     for k in 1..=20 {
-        // Stand in for a leader: hold the WAL lock, leading, while a writer enqueues and starts waiting.
+        // The test leader's batch is durable. Stage its publication before the
+        // writer starts, so only the step-down can notify this follower.
         let w = store.wal.lock().unwrap();
         store.pending.lock().unwrap().leading = true;
-        let writer = { let store = std::sync::Arc::clone(&store); std::thread::spawn(move || store.commit_dataset(&record(Kind::Default, k))) };
-        while store.pending.lock().unwrap().records == 0 { std::thread::yield_now() }
-        std::thread::sleep(std::time::Duration::from_millis(2)); // the writer is waiting on `flushed` now
-        // The stand-in's batch ends without the writer's record: publish only what was durable, then step down.
         let durable = store.durable.load(std::sync::atomic::Ordering::SeqCst);
         store.publish_durable(durable, store.snapshot());
-        let t = std::time::Instant::now();
+        let (ready, entered) = std::sync::mpsc::channel();
+        *store.before_wait.lock().unwrap() = Some(ready);
+        let writer = {
+            let store = std::sync::Arc::clone(&store);
+            std::thread::spawn(move || store.commit_dataset(&record(Kind::Default, k)))
+        };
+        // The writer signals while holding pending. end_leading takes that
+        // same lock, so it cannot step down until the writer releases it to wait.
+        let t = entered.recv_timeout(std::time::Duration::from_secs(2)).expect("follower never entered the wait");
         store.end_leading(w);
         writer.join().unwrap().unwrap();
-        waits.push(t.elapsed());
+        let elapsed = t.elapsed();
+        assert!(elapsed < std::time::Duration::from_secs(2), "missed step-down notification: {elapsed:?}");
+        waits.push(elapsed);
         assert!(store.durable.load(std::sync::atomic::Ordering::SeqCst) > durable);
     }
     waits.sort();
-    // Woken by the stand-in stepping down, never by the safety timeout (a wait that times out while a leader is
-    // still marked leading counts in `timeout_wakes`), and promptly: the median includes the follower's own fsync.
-    assert_eq!(store.timeout_wakes.load(std::sync::atomic::Ordering::SeqCst), 0, "a follower slept to the safety timeout");
+    // Preserve the latency guard, including the follower's own fsync.
     assert!(waits[waits.len() / 2] < std::time::Duration::from_millis(100), "median wait {:?}", waits[waits.len() / 2]);
     drop(store);
     let reopened = open(Format::NTriples, &dir).unwrap();

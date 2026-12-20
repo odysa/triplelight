@@ -122,7 +122,33 @@ impl IdSolutions {
         if let Some(stop) = interrupt { stop.check(); }
         let width = self.width();
         if width == 1 && self.scratch.is_empty() && !ids.contains(&UNBOUND) {
-            return dict.with_terms(ids, &mut |i, term| rows[i] = vec![Some(term.into_owned())]);
+            // Resolve the common IRI variant once per run, including singleton
+            // runs. Leave the per-row copy free of term tag checks.
+            let fill = |batch: &mut [Vec<Option<Term>>], term: triplelight_rdf::TermRef<'_>| {
+                if let triplelight_rdf::TermRef::NamedNode(node) = term {
+                    for row in batch { *row = vec![Some(Term::NamedNode(node.into_owned()))]; }
+                } else {
+                    for row in batch { *row = vec![Some(term.into_owned())]; }
+                }
+            };
+            // Check up to 32 adjacent pairs spread over the batch. Unique
+            // projections skip the full run count. A sampling miss just
+            // leaves the original IDs for the dictionary to read directly.
+            let repeated = ids.windows(2).step_by(1 + ids.len() / 32).any(|p| p[0] == p[1]);
+            let runs = if repeated { 1 + ids.windows(2).filter(|p| p[0] != p[1]).count() } else { ids.len() };
+            if runs > ids.len() / 2 {
+                return dict.with_terms(ids, &mut |i, term| fill(std::slice::from_mut(&mut rows[i]), term));
+            }
+            // Index runs only when that at least halves lookups. Callbacks
+            // may be reordered, so each key needs its original row range.
+            let mut starts = Vec::with_capacity(runs + 1);
+            let mut keys = Vec::with_capacity(runs);
+            starts.push(0);
+            for run in ids.chunk_by(|a, b| a == b) {
+                keys.push(run[0]);
+                starts.push(starts.last().unwrap() + run.len());
+            }
+            return dict.with_terms(&keys, &mut |i, term| fill(&mut rows[starts[i]..starts[i + 1]], term));
         }
 
         // Fill one column at a time. Each row gets exactly one push per column
@@ -946,8 +972,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
         let limit = self.order_limit.take();
-        let alias = self.order_alias(inner, expression, &input);
-        if let (Some(expr::order::Limit::Rows(top)), Some(bound)) = (limit, alias)
+        let direct = match limit {
+            Some(expr::order::Limit::Rows(top)) => Some(top),
+            _ => None,
+        };
+        let alias = self.order_alias(inner, expression, &input, direct);
+        if let (Some(top), Some(bound)) = (direct, alias)
             && self.budget.is_none()
             && let Some(result) = self.try_ranked_groups(inner, expression, bound, top, &input)
         {
@@ -966,11 +996,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         inner: &'p GraphPattern,
         keys: &[OrderExpression],
         input: &[Row],
+        limit: Option<usize>,
     ) -> Option<(&'p Expression, usize)> {
         let GraphPattern::Extend { inner, variable, expression } = inner else { return None };
-        if !keys.iter().any(|key| match key {
+        let uses_expression = keys.iter().any(|key| match key {
             OrderExpression::Asc(e) | OrderExpression::Desc(e) => e == expression,
-        }) || impure(expression) {
+        });
+        // A grouped join can also rank by the alias name, or rank by
+        // the group key alone and compute the alias only for winners.
+        let grouped = matches!(limit, Some(1..=512)) && self.budget.is_none()
+            && matches!(inner.as_ref(), GraphPattern::Join { .. })
+            && matches!(keys.first(), Some(OrderExpression::Asc(Expression::Variable(_))
+                | OrderExpression::Desc(Expression::Variable(_))));
+        if (!uses_expression && !grouped) || impure(expression) {
             return None;
         }
         let col = self.var(variable);
@@ -1925,4 +1963,49 @@ fn rename_var(t: &TriplePattern, from: &Variable, to: &Variable) -> TriplePatter
     };
     let pp = match &t.predicate { NamedNodePattern::Variable(v) if v == from => NamedNodePattern::Variable(to.clone()), p => p.clone() };
     TriplePattern { subject: tp(&t.subject), predicate: pp, object: tp(&t.object) }
+}
+
+#[test]
+fn owned_projection_scatters_reversed_runs_across_batch_boundaries() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use triplelight_rdf::{Literal, NamedNode, TermRef};
+
+    struct Reversed {
+        terms: [Term; 2],
+        decoded: AtomicUsize,
+    }
+    impl Dictionary for Reversed {
+        fn lookup(&self, _: &Term) -> Result<Option<TermId>, StorageError> { unreachable!() }
+        fn resolve(&self, _: TermId) -> Result<Term, StorageError> { unreachable!() }
+        fn with_term(&self, _: TermId, _: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { unreachable!() }
+        fn with_terms(&self, ids: &[TermId], emit: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> {
+            self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
+            for (i, &id) in ids.iter().enumerate().rev() {
+                emit(i, self.terms[id.0 as usize - 1].as_ref());
+            }
+            Ok(())
+        }
+    }
+    let dict = Reversed {
+        terms: [NamedNode::new_unchecked("urn:example").into(), Literal::new_simple_literal("x").into()],
+        decoded: AtomicUsize::new(0),
+    };
+    let mut ids = vec![TermId(1); 8200];
+    ids[2..4099].fill(TermId(2));
+    ids[8193..].fill(TermId(2));
+    let sol = IdSolutions {
+        vars: vec![Variable::new_unchecked("x")],
+        ids: ids.clone(),
+        rows: ids.len(),
+        scratch: HashMap::new(),
+    };
+    let QueryResult::Solutions { rows, .. } = sol.decode(&dict) else { unreachable!() };
+    assert_eq!(rows.len(), ids.len());
+    for (row, id) in rows.iter().zip(ids) {
+        assert_eq!(row.len(), 1);
+        assert_eq!(row[0].as_ref(), Some(&dict.terms[id.0 as usize - 1]));
+    }
+    // Each of the three 4096-row batches, including the short last one,
+    // contains two independent runs. A crossing run is read by both workers.
+    assert_eq!(dict.decoded.load(Ordering::Relaxed), 6);
 }
