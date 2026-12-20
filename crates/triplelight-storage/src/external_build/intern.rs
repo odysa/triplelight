@@ -7,6 +7,9 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 
 const LOCALS: u64 = 1 << 56;
+// Even at the maximum 128 MiB run, 16-byte entries alone limit a run
+// to 2^23 hints. A byte of the hash filters collisions before touching text.
+const POSITION: u32 = 0x00ff_ffff;
 
 fn hash(mut bytes: &[u8]) -> u64 {
     const K: u64 = 0x517cc1b727220a95;
@@ -66,16 +69,32 @@ impl Shard {
         if text.len() > MAX_TERM || text.contains(&0) {
             return Err(bad("invalid or oversized encoded RDF term"));
         }
-        let slot = (((hash(text) >> 32) * self.hints.len() as u64) >> 32) as usize;
-        if let Some(&hint) = self.hints.get(slot)
-            && let Some(local) = b.pending_local(hint, text)
-        {
-            // Only pending records can hit, so even on enormous inputs this
-            // distance never exceeds the number of entries in one sort run.
-            let distance = self.next - local;
-            self.lookback = self.lookback.max(distance);
-            return u32::try_from(distance)
-                .map_err(|_| bad("dedup reference exceeds scratch width"));
+        let key = hash(text);
+        let tag = (key as u32) << 24;
+        let index = |part: u32| ((u64::from(part) * self.hints.len() as u64) >> 32) as usize;
+        let first = index((key >> 32) as u32);
+        let second = index(key as u32);
+        // Use the first empty slot. When both are occupied, alternate victims
+        // so a hot group sharing one slot can still settle into the others.
+        let mut slot = if self.next & 1 == 0 { first } else { second };
+        for i in [first, second] {
+            let Some(&hint) = self.hints.get(i) else {
+                break;
+            };
+            if hint == 0 {
+                slot = i;
+                break;
+            }
+            if hint & !POSITION == tag
+                && let Some(local) = b.pending_local(hint & POSITION, text)
+            {
+                // Only pending records can hit, so even on enormous inputs this
+                // distance never exceeds the number of entries in one sort run.
+                let distance = self.next - local;
+                self.lookback = self.lookback.max(distance);
+                return u32::try_from(distance)
+                    .map_err(|_| bad("dedup reference exceeds scratch width"));
+            }
         }
         #[cfg(feature = "rdf-12")]
         if term.starts_with("<<(") {
@@ -89,7 +108,7 @@ impl Shard {
         let hint = b.push_assignment(text, self.prefix | local, 0)?;
         self.sorted_bytes += (text.len() + 10) as u64;
         if let Some(entry) = self.hints.get_mut(slot) {
-            *entry = hint;
+            *entry = if hint <= POSITION { tag | hint } else { 0 };
         }
         Ok(0)
     }
@@ -159,6 +178,49 @@ mod tests {
     use crate::external_build::{FREE_POS, FREE_ROW};
 
     #[test]
+    fn a_hot_colliding_group_keeps_independent_secondary_slots() {
+        // Find six terms that would evict each other in a direct-mapped table.
+        // Generate them here so the test also works on big-endian machines.
+        let mut terms = Vec::new();
+        let mut used = [false; 64];
+        used[0] = true;
+        for i in 0..10000 {
+            let text = format!("<urn:item-{i}>");
+            let key = hash(text.as_bytes());
+            let second = (key as u32 >> 26) as usize;
+            if key >> 58 == 0 && !used[second] {
+                terms.push(text);
+                used[second] = true;
+                if terms.len() == 6 {
+                    break;
+                }
+            }
+        }
+        assert_eq!(terms.len(), 6);
+        let mut shard = Shard::new(0, used.len() * size_of::<u32>(), 4096).unwrap();
+        let mut b = Builder::new(&std::env::temp_dir()).unwrap();
+        for pass in 0..100 {
+            for (i, text) in terms.iter().enumerate() {
+                let distance = shard.intern(&mut b, text).unwrap();
+                assert_eq!(distance as usize, if pass == 0 { 0 } else { 6 - i });
+            }
+        }
+        assert_eq!(shard.next, 6);
+
+        // A high-cardinality prefix can leave every slot occupied by a
+        // previous run. The same group should converge again after a few misses.
+        shard.hints.fill(u32::MAX);
+        for _ in 0..6 {
+            for text in &terms {
+                shard.intern(&mut b, text).unwrap();
+            }
+        }
+        for text in &terms {
+            assert_ne!(shard.intern(&mut b, text).unwrap(), 0);
+        }
+    }
+
+    #[test]
     fn lookback_covers_only_the_longest_reuse() {
         let mut b = Builder::new(&std::env::temp_dir()).unwrap();
         let mut shard = Shard::new(1, 4096, 4096).unwrap();
@@ -177,20 +239,25 @@ mod tests {
     fn collisions_and_stale_hints_never_alias_terms() {
         let mut b = Builder::new(&std::env::temp_dir()).unwrap();
         let mut shard = Shard::new(7, size_of::<u32>(), 4096).unwrap();
-        for (text, code) in [("A", 0), ("A", 1), ("B", 0), ("A", 0), ("A", 1)] {
+        // Same length, single slot and same tag on either byte order. Only
+        // the comparison of the complete RDF text distinguishes these terms.
+        let (a, other) = ("<urn:aa>", "<urn:ab>");
+        assert_eq!(hash(a.as_bytes()) as u8, hash(other.as_bytes()) as u8);
+        for (text, code) in [(a, 0), (a, 1), (other, 0), (a, 0), (a, 1)] {
             assert_eq!(shard.intern(&mut b, text).unwrap(), code);
         }
         // The third record of a fresh run can be an RDF 1.2 part whose text
         // matches the previous hint. It has no valid row assignment.
         b.terms.finish().unwrap();
-        let mut part = b"A\0".to_vec();
+        let mut part = a.as_bytes().to_vec();
+        part.push(0);
         part.extend_from_slice(&FREE_ROW.to_be_bytes());
         part.push(FREE_POS);
         for _ in 0..3 {
             b.terms.push_slice(&part).unwrap();
         }
-        assert_eq!(shard.intern(&mut b, "A").unwrap(), 0);
-        assert_eq!(shard.intern(&mut b, "A").unwrap(), 1);
+        assert_eq!(shard.intern(&mut b, a).unwrap(), 0);
+        assert_eq!(shard.intern(&mut b, a).unwrap(), 1);
         assert!(shard.intern(&mut b, "A\0").is_err());
         shard.next = LOCALS;
         let err = shard.intern(&mut b, "B").unwrap_err();
