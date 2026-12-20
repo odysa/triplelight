@@ -2,7 +2,7 @@
 //! one-or-more links, only a vertex on a directed cycle can contribute.
 //! Work on the intersection of the predicate's subject and object IDs.
 //! No incoming/outgoing edge of a cycle can leave this candidate set.
-use crate::{MemoryBudget, storage_failure};
+use crate::{MemoryBudget, UNBOUND, storage_failure};
 use crate::model::TermId;
 use crate::storage::Probe;
 
@@ -15,7 +15,8 @@ struct Frame {
 struct Mark {
     stack: usize,
     successor: usize,
-    cyclic: bool,
+    // The representative rank of a cyclic component, if any.
+    component: usize,
 }
 
 /// A mark belongs to a candidate ID. The active stack keeps unresolved
@@ -30,7 +31,7 @@ impl Search {
     fn new(size: usize, check: &impl Fn()) -> Self {
         let marks = (0..size).map(|i| {
             if i.is_multiple_of(4096) { check() }
-            Mark { stack: usize::MAX, successor: i, cyclic: false }
+            Mark { stack: usize::MAX, successor: i, component: usize::MAX }
         }).collect();
         Self { marks, active: Vec::with_capacity(size), path: Vec::with_capacity(size) }
     }
@@ -49,11 +50,12 @@ impl Search {
     fn close(&mut self, check: &impl Fn()) {
         let frame = self.path.pop().unwrap();
         if frame.index == frame.low {
+            let representative = self.active[frame.index];
             let multi = self.active.len() > frame.index + 1;
             for (n, rank) in self.active.drain(frame.index..).enumerate() {
                 if n != 0 && n.is_multiple_of(4096) { check() }
                 self.marks[rank].stack = usize::MAX;
-                self.marks[rank].cyclic |= multi;
+                if multi { self.marks[rank].component = representative }
             }
         } else {
             let parent = self.path.last_mut().unwrap();
@@ -102,7 +104,7 @@ impl Search {
 
     fn follow(&mut self, rank: usize) {
         let frame = self.path.last_mut().unwrap();
-        if self.active[frame.index] == rank { self.marks[rank].cyclic = true }
+        if self.active[frame.index] == rank { self.marks[rank].component = rank }
         if self.marks[rank].successor == rank { self.open(rank, self.active[0]) }
         else { frame.low = frame.low.min(self.marks[rank].stack) }
     }
@@ -121,20 +123,41 @@ impl Search {
         }
     }
 
-    fn compact(self, ids: &mut Vec<TermId>, check: &impl Fn()) {
+    fn compact(self, ids: &mut Vec<TermId>, mut label: impl FnMut(usize), check: &impl Fn()) {
         let mut verdicts = self.marks.into_iter().enumerate();
         ids.retain(|_| {
             let (i, mark) = verdicts.next().unwrap();
             if i.is_multiple_of(4096) { check() }
-            mark.cyclic
+            if mark.component == usize::MAX { return false }
+            label(mark.component);
+            true
         });
     }
+}
+
+/// Intersect the two sorted endpoints without enumerating adjacency lists.
+pub(super) fn candidates(
+    p: TermId, forward: &mut dyn Probe, backward: &mut dyn Probe,
+    mut emit: impl FnMut(TermId) -> Option<()>, check: impl Fn(),
+) -> Option<()> {
+    let mut target = UNBOUND;
+    while let Some(x) = forward.seek(&[p], target).unwrap_or_else(|e| storage_failure(e)) {
+        check();
+        let Some(y) = backward.seek(&[p], x).unwrap_or_else(|e| storage_failure(e)) else { break };
+        if y == x {
+            emit(x)?;
+            let Some(next) = x.0.checked_add(1) else { break };
+            target = TermId(next);
+        } else { target = y }
+    }
+    Some(())
 }
 
 /// Iterative Tarjan search over sorted candidate IDs. The stack index
 /// substitutes for discovery time while a vertex remains unresolved.
 pub(super) fn retain(
-    ids: &mut Vec<TermId>, p: TermId, edges: &mut dyn Probe, budget: Option<&MemoryBudget>, check: impl Fn(),
+    ids: &mut Vec<TermId>, p: TermId, edges: &mut dyn Probe, budget: Option<&MemoryBudget>,
+    label: impl FnMut(usize), check: impl Fn(),
 ) -> Option<()> {
     // The candidate count bounds both stacks. Preflight the full
     // workspace before allocating it. Tiny budgets may still admit the
@@ -144,7 +167,7 @@ pub(super) fn retain(
     let _scratch = match budget { Some(b) => Some(b.try_charge(bytes).ok()?), None => None };
     let mut search = Search::new(ids.len(), &check);
     search.run(ids, p, edges, &check);
-    search.compact(ids, &check);
+    search.compact(ids, label, &check);
     Some(())
 }
 
@@ -173,7 +196,7 @@ mod tests {
 
     fn cycles(graph: &mut Graph) -> Vec<TermId> {
         let mut ids: Vec<_> = (0..graph.edges.len()).map(id).collect();
-        retain(&mut ids, TermId(1), graph, None, || {}).unwrap();
+        retain(&mut ids, TermId(1), graph, None, |_| {}, || {}).unwrap();
         ids
     }
 

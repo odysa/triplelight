@@ -1,0 +1,80 @@
+{
+  "source_commit": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "source_sha256": {
+    "single_bgps": "9cc37e9fab345adde151f04c3596c26cd716c049f1141cfb232f6cdfee53aa24",
+    "multiple_bgps": "eda026a5b75018ce0c425d555bf357ddc3af361311ca7d84d9c8fb5ca583d348",
+    "opts": "e6f8d1a24df1af3893f3f7ce4a372c494f5d101133ce5398b59fbd79988f5c7a",
+    "paths": "d2a1aa87a2b256d22b71765648b7136eaa7942a8aa737e0b933e5106d2a81cec",
+    "c2rpqs": "a3fa446a74c3c05a901708f41616d6d7861ddab7f082ce6107caeba372a7c233"
+  },
+  "suite": "closed-links-v1",
+  "query_sha256": {
+    "paths/201": "8abf892e00f0de7ddeffb0ff5db02d9450fda56db4a485deac3e3a48bc247726"
+  },
+  "dataset": "10.5281/zenodo.13741626",
+  "graph_variant": "derived-55-v1",
+  "expected_triples": 1253567798,
+  "expected_subjects": 92498623,
+  "timestamp": "2026-12-20T14:46:51Z",
+  "heap_mib": 768,
+  "artifacts_sha256": {
+    "classes/HdtIndex.class": "3f2f1eaae7bbed6e05f7c33f7a98e7f3b15c4d090da8a8a676a49ca428e59e7e",
+    "classes/HdtReference$1.class": "d7f37ff2da391b210249a186aa6a195db34f95b5a48ec38cc6cbf7d057251f8b",
+    "classes/HdtReference$Body.class": "4ad32cdd8de2ef502244dfcc55da7903ea2d3da05e832140b2c72804534a0757",
+    "classes/HdtReference$Limit.class": "b447f7344463c14c2254f6cb65dc3e3ad649579fe7e3db6d77c407f99bcab615",
+    "classes/HdtReference.class": "b51a42482ad2d9f7afd2510812783cbee05463a319d7bfdaf30ced3bde3719f6",
+    "classes/HdtSensitivity$Excluded.class": "08a0257f1b8ad42b9e13af727e37d1cffe425538e478ed99080c1dc93ac68f7e",
+    "classes/HdtSensitivity.class": "5afc911e88c57aa0a1d0947130d15922a9ffe7f72e714b66c980181fee7382ed",
+    "classes/HdtVariant$View.class": "2cd4c9e9298b1fa80d119cbb48008ee11c446a67f367cd47dc6ec8b89313dc26",
+    "classes/HdtVariant.class": "b2e625009fe867e6c0cbe6c81d8ec49e9d76f46c9743f9588e4e9490911cc43c",
+    "classes/TinyHdt.class": "2643beea05d8ce9030b9e003cd64e8690788fcb3069c05328f2679f2fe0a3b3b",
+    "lib/collection-0.7.jar": "e50cbc8379325ee17e8127eed7eb88fb70b94ba16e5e3d97e12401a1fc248fb8",
+    "lib/commons-cli-1.5.0.jar": "bc8bb01fc0fad250385706e20f927ddcff6173f6339b387dc879237752567ac6",
+    "lib/commons-codec-1.15.jar": "b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63",
+    "lib/commons-compress-1.21.jar": "6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a",
+    "lib/commons-csv-1.9.0.jar": "c418d6aab4db4f1f70983d355de8d7c1e755c754820a92294da2e5f5081022cc",
+    "lib/commons-io-2.11.0.jar": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908",
+    "lib/commons-lang3-3.12.0.jar": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e",
+    "lib/hdt-api-3.0.10.jar": "f734029592904ad57065f6f665f5c548a8c9e142d1a5e8def245d0a6d112b002",
+    "lib/hdt-java-core-3.0.10.jar": "16d565a0801e1765214b0059cb0745a36b65d9ecb719a198e75b8767a0241515",
+    "lib/hdt-jena-3.0.10.jar": "62fadcc65f2b2d42d87724a4a0c6d36322eeb334fdb014be84937948b0e9a3a2",
+    "lib/httpclient-4.5.13.jar": "6fe9026a566c6a5001608cf3fc32196641f6c1e5e1986d1037ccdbd5f31ef743",
+    "lib/httpclient-cache-4.5.13.jar": "66cefdee7475985256af680bf3ae7cd5d7d42e8fdeb939a6277922e1bdeed43a",
+    "lib/httpcore-4.4.13.jar": "e06e89d40943245fcfa39ec537cdbfce3762aecde8f9c597780d2b00c2b43424",
+    "lib/jackson-annotations-2.13.0.jar": "81f9724d8843e8b08f8f6c0609e7a2b030d00c34861c4ac7e2099a7235047d6f",
+    "lib/jackson-core-2.13.0.jar": "348bc59b348df2e807b356f1d62d2afb41a974073328abc773eb0932b855d2c8",
+    "lib/jackson-databind-2.13.0.jar": "9c826d27176268777adcf97e1c6e2051c7e33a7aaa2c370c2e8c6077fd9da3f4",
+    "lib/jakarta.json-2.0.1.jar": "52539b39498b86ca9910b0eacc608a8c78de8db3842caa84bc87169372202cc0",
+    "lib/javax.annotation-api-1.3.2.jar": "e04ba5195bcd555dc95650f7cc614d151e4bcd52d29a10b8aa2197f3ab89ab9b",
+    "lib/jcl-over-slf4j-1.7.32.jar": "60f3bda5922e3912889cca1311d1b227753610bf60cb4e5e914e8b2eaa0326b4",
+    "lib/jcommander-1.78.jar": "7891debb84b5f83e9bd57593ebece3399abbe0fd938cf306b3534c57913b9615",
+    "lib/jena-arq-4.3.2.jar": "4ac1a74066bc0bff912299cb607873302418216622153a80174c676c0a55c4b0",
+    "lib/jena-base-4.3.2.jar": "79b29ea05febecd2c2b984d295841fe2ef6c8196340b7c1b7d7b4a5f525b2d25",
+    "lib/jena-core-4.3.2.jar": "63d0fc0219f7c607c356429c26423ed2788f9972ae19390d3fd37206942babbf",
+    "lib/jena-iri-4.3.2.jar": "21257f3484e750a67b9629ad97a182f4e8f9c60a677ae49d282938af3e0ca606",
+    "lib/jena-shaded-guava-4.3.2.jar": "5fcf3806027cf1696e2d6fe07bc520ddacdab276c176d6bcc095ca855ea5338a",
+    "lib/jsonld-java-0.13.3.jar": "ea4ad58f2a52abd7e60a518b8e9e7a9c3a898afd30787116e5a6e7422fe7481c",
+    "lib/libthrift-0.15.0.jar": "e9c47420147cbb87a6df08bc36da04e2be1561967b5ef82d2f3ef9ec090d85d0",
+    "lib/protobuf-java-3.17.3.jar": "4ac549b192694141958049f060a1c826a33342f619e108ced8c17d9877f5e3ed",
+    "lib/slf4j-api-1.7.30.jar": "cdba07964d1bb40a0761485c6b1e8c2f8fd9eb1d19c53928ac0d7f9510105c57",
+    "lib/slf4j-nop-1.7.30.jar": "2d550dcefaea23d223b72027dbc7cbdb7327676ccefdd9cfe49cf9ea8e9ac8e0",
+    "lib/titanium-json-ld-1.1.0.jar": "6f495b0ee50349670c3728c60b48e5c0d23e412e9b985128760cae62c0b44bae",
+    "lib/xz-1.6.jar": "a594643d73cc01928cf6ca5ce100e094ea9d73af760a5d4fb6b75fa673ecec96"
+  },
+  "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+  "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+  "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f",
+  "sources": {
+    "HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+    "HdtClosed.java": "8fdbb60b9e63897fe68ea50991e007b954c536f376c212ede98e0a3f66837b7c"
+  },
+  "java": "openjdk version \"21.0.11\" 2026-04-21",
+  "engine": "HDT two-pass domain reduction, two-link prefixes and full reverse BFS",
+  "answers": {
+    "paths/201": [
+      92,
+      "6fa019138faa3840848914901c9ec2e396ce48f142d20b01a26286449819440f"
+    ]
+  }
+}
