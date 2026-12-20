@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from check_trials import percentile, summarize
-from trials import checksum, schedule
+from trials import checksum, schedule, controls
 
 
 class CheckTrials(unittest.TestCase):
@@ -40,6 +40,19 @@ class CheckTrials(unittest.TestCase):
             samples.pop(1)
             with self.assertRaisesRegex(ValueError, "reordered"):
                 review()
+
+    def test_independent_variants(self):
+        for arm in ("retire", "hub", "two"):
+            self.assertEqual(controls(arm + "+@13"), dict(crj="paired", factor=arm, strip=13,
+                                                         strip_retire=True, diagonal=None))
+            self.assertFalse(controls(arm + "@2")["strip_retire"])
+        for arm in ("matching@8", "retire@1", "two@02", "hub+@0", "diagonal-all", "paired@2"):
+            with self.assertRaises(ValueError):
+                controls(arm)
+        self.assertEqual(controls("diagonal-walk")["crj"], "meeting")
+        self.assertEqual(controls("meeting_filter")["factor"], "1")
+        self.assertIsNone(controls("meeting")["diagonal"])
+        self.assertIsNone(controls("disabled")["strip"])
 
     def test_nearest_rank(self):
         self.assertEqual(percentile([i*1_000_000 for i in range(1, 101)], 99), 99)

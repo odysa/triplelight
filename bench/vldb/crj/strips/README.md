@@ -1,0 +1,88 @@
+# Replaying a bounded product
+
+Use this checker only on private synthetic fixtures. It expands up to
+65,536 distinct cells and 500,000 offline events. The online trace limit
+is 4,096 pivots and 65,536 events. A skipped batch remains in the report.
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/strips -t .
+python3 -B -m bench.vldb.crj.strips graph.json traces.jsonl --factors independent.jsonl
+```
+
+The graph contains `nodes`, directed `edges` in the stored orientation and
+`predicate_known=true`. Each independent input fixture contains the original
+ordered, distinct `source_ids` and `target_ids`. Optional `source_weights`
+and `target_weights` default to one. An optional integer `count` must be the
+weighted number of matching pairs. Derive these fields independently from
+the source graph. The operator's own factor log cannot establish that the
+correct IDs were requested.
+
+The positive-closure trace keeps the version 1 pivot, decision and event
+fields and adds `v=2`, `slots`, `transposed` and `strips`. Each strip record
+is the cumulative number of rounds, cumulative number of pivots and the
+count contributed by that strip. The original inverse flag and transposition
+flag compose by exclusive or. All event and pivot keys use execution roles.
+The verifier reconstructs every paid round, including second events and
+repeated work, with fresh reference cursors per strip. It checks that every
+omitted cell has a valid one-sided or permitted exterior certificate under
+those paid prefixes. The original endpoint union stays fixed.
+
+The whole-product cut gives `opt`. The sum of exact separate strip cuts is
+`strip_opt`. For every role and root, let $u_v$ be its global cut length.
+The sum of $\min(u_v, x)$ over all final residency lengths $x$ is
+`truncated`. Each paired round spends at least one still-needed increment
+of some $u_v$ on that residency. Every occurrence is charged again on
+replay. Therefore $W\le2\min(\text{strip_opt},\text{truncated})$.
+The report also checks the orientation-dependent upper bound
+$2(U_c+q U_r)$ for $q$ strips, streamed optimum $U_r$ and kept-side
+optimum $U_c$. With no purchased events the ratio is null.
+
+This checks the existence of a legal schedule using the recorded pivots
+and declared number of root slots. Physical allocation peaks, processor
+time and the producer's internal order of bulk additions require separate
+measurements. Publication reports should include coverage alongside any
+finite competitive ratios. Never publish graph exports, query text or raw
+traces from a private dataset.
+
+## Generate and verify worker transcripts
+
+Build the binaries from the candidate checkout and use the following
+commands from the driver checkout. The executable directory must contain
+a server-enabled `triplelight`, embedded `wdbench-ids` and the tiny
+`crj-graph` exporter. A separate `--exporter` path can provide the latter.
+The revision is supplied by the builder. File hashes identify the actual
+binaries used. These are instrumented correctness checks.
+
+```sh
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --release --locked --features server --bin triplelight
+cargo build --release --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bin wdbench-ids --bin crj-graph
+release="$CARGO_TARGET_DIR/release"
+revision=$(git rev-parse HEAD)
+private=$(mktemp -d)
+driver=bench/vldb/crj/replay_products.py
+python3 -B "$driver" "$private/labels" labels.json --release "$release" --revision "$revision" \
+  --families common decoy --sizes 16 128 4096 --policies two_matched
+python3 -B "$driver" "$private/small" small.json --release "$release" --revision "$revision" \
+  --families common decoy split negative inverse diagonal skew transposed replay \
+  --sizes 16 --policies retire hub matching two two_matched
+python3 -B "$driver" "$private/strip4" strip4.json --release "$release" --revision "$revision" \
+  --families common decoy split negative inverse diagonal skew transposed replay \
+  --sizes 13 --strip 4 --policies retire hub two
+```
+
+Each generated store contains exactly one marked product. The graph
+exporter reads the link predicate and the two independent axes separately.
+The driver checks the unmodified snapshot manifest, compares the candidate
+factor fixture with both exported axes, and checks the full typed count
+against the generated answer. It replays both HTTP and embedded workers,
+with a new process per arm. The transposed case swaps the path endpoints
+and inverts the predicate in the skew fixture. For size $n$, the replay
+fixture has $n$ empty rows and $n-1$ columns, each with $n$ incoming edges
+from other vertices. Size 13 reproduces the four-strip, 104-event loss.
+
+The summary and the private scratch directory must both be new paths.
+The latter contains all input and worker data, including exceptions.
+Only the summary is intended for publication. The driver exits nonzero
+for any unverified arm, even if the answer was correct but the trace was
+omitted or the oracle hit a resource cap.

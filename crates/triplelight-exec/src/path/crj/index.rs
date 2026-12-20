@@ -120,10 +120,39 @@ impl<T: Record> Table<T> {
     }
 
     pub(super) fn clear(&mut self, space: &Space<'_>) {
+        // A long first sweep can leave a large table for tiny later ones.
+        // Remove in reverse insertion order. Even after rehash, no earlier
+        // record probed through a slot installed later, so no tombstones.
+        if self.len() < self.slots.len() / 16 {
+            for i in (0..self.len()).rev() {
+                if i.is_multiple_of(4096) { space.check() }
+                let slot = self.slot(self.records[i].key());
+                debug_assert_eq!(self.slots[slot] as usize, i);
+                self.slots[slot] = END;
+            }
+            self.records.clear();
+            return
+        }
         self.records.clear();
         for chunk in self.slots.chunks_mut(4096) {
             space.check();
             chunk.fill(END);
+        }
+    }
+
+    /// Clear a finished row or strip. Keep small buffers hot, but release
+    /// oversized ones and return their charges before the next residency.
+    /// Otherwise one large frontier can force all later, tiny rows to
+    /// clear its entire hash table.
+    pub(super) fn recycle(&mut self, space: &mut Space<'_>) {
+        if self.slots.len() <= 256 {
+            self.clear(space);
+        } else {
+            let bytes = self.records.capacity() * size_of::<T>()
+                + self.slots.capacity() * size_of::<u32>();
+            self.records = Vec::new();
+            self.slots = Vec::new();
+            space.resize(space.bytes - bytes as u64).expect("a smaller reservation always fits");
         }
     }
 }
