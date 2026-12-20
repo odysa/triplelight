@@ -1134,6 +1134,7 @@ fn group_test<'b>(
         }
     }
     let keyed = expr.is_some_and(|e| reads_value(e, side.key_col, &self.vars));
+    let lexical = expr.and_then(|e| self.lexical_test(e));
     let counted = expr.is_some_and(|e| crate::expr_vars(e).iter()
         .any(|v| self.vars.get(v).is_some_and(|col| side.agg_cols.contains(col))));
     let mut memo = crate::id_hash::FastMap::default();
@@ -1141,7 +1142,7 @@ fn group_test<'b>(
     (keyed, move |key, n| {
         let (Some(expr), Some(row)) = (expr, row.as_mut()) else { return true };
         row[side.key_col] = key;
-        if !counted { return self.ebv(expr, row) }
+        if !counted { return lexical.as_ref().map_or_else(|| self.ebv(expr, row), |accepts| accepts(row)) }
         // A key-dependent EBV cannot be cached by count. Its literal ID can.
         let cached = memo.get(&n).copied();
         let id = match cached {

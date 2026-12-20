@@ -1,5 +1,7 @@
-//! Pushed FILTER conjuncts over a BGP's flat rows (`eval_bgp_flat`): each one runs as soon as its variables are
-//! bound, through an ID comparison where the conjunct allows one and the memoized evaluator otherwise.
+//! FILTER execution for materialized solutions and pushed BGP conjuncts.
+//! The caller provides the row layout. This module selects the predicate
+//! evaluator and owns the batch-local caches and correlated EXISTS plans.
+use crate::{distributive, memo_safe, walk_sort_and_aggregate_exprs, walk_vars};
 use crate::{expr, id_hash, impure, phase, Ctx, Row, UNBOUND};
 use crate::model::TermId;
 use crate::sparql::{Expression, GraphPattern};
@@ -70,6 +72,24 @@ fn retain_rows(rows: &mut Vec<TermId>, w: usize, mut keep: impl FnMut(&[TermId])
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Evaluate an expression over a batch, evaluating volatile operands
+    /// separately for every occurrence on the scalar path.
+    pub(crate) fn filter_solutions(&self, expr: &Expression, rows: Vec<Row>) -> Vec<Row> {
+        if let Some(out) = self.exists_batch(expr, &rows) { return out }
+        if let Some(accepts) = self.lexical_test(expr) {
+            return phase::filter(|| rows.into_iter().filter(|row| accepts(row)).collect());
+        }
+        // Numeric comparisons (a HAVING over aggregate results, #121) on numbers, each distinct ID decoded once; a row
+        // the numeric path cannot evaluate takes `ebv`.
+        let fast = expr::NumFilter::compile(expr, &self.vars);
+        let mut nums: id_hash::IdMap<Option<expr::Num>> = id_hash::IdMap::default();
+        let mut val = |id: TermId| *nums.entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
+        phase::filter(|| rows.into_iter().filter(|r| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+            Some(Ok(b)) => b == Some(true),
+            _ => self.ebv(expr, r),
+        }).collect())
+    }
+
     /// Applies each not-yet-applied filter whose variables are all bound, keeping rows whose filter is true.
     pub(crate) fn apply_filters(&self, rows: &mut Vec<TermId>, w: usize, filters: &[(&Expression, Vec<usize>)], bound: &HashSet<usize>, applied: &mut [bool], numeric_memo: &mut id_hash::IdMap<Option<expr::Num>>) {
         phase::filter(|| for (k, (e, vs)) in filters.iter().enumerate() {
@@ -96,6 +116,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }, || self.check());
                 continue;
             }
+            let lexical = self.lexical_test(e);
             let fast = expr::NumFilter::compile(e, &self.vars);
             let mut val = |id: TermId| {
                 if let Some(&n) = numeric_memo.get(&id) { return n }
@@ -105,7 +126,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             };
             let evaluate = |r: &[TermId]| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                 Some(Ok(b)) => b == Some(true),
-                _ => eval_ebv(r),
+                _ => lexical.as_ref().map_or_else(|| eval_ebv(r), |accepts| accepts(r)),
             };
             // A full filter decision avoids decoding, arithmetic and any
             // general fallback on hits. Numeric pair keys cover repeated
@@ -137,7 +158,39 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Some((col, self.lookup(&Term::NamedNode(n.clone())), eq))
     }
 
-    pub(crate) fn exists_batch_distributive(&self, p: &GraphPattern, neg: bool, rows: &[Row], key: &[usize]) -> Vec<Row> {
+    /// `FILTER [NOT] EXISTS { P }` with deduplicated key probing: identifies the variables referenced by `P`
+    /// (`needed_slots`), deduplicates input rows by those slot values without per-row `Vec<TermId>` allocations for
+    /// 0/1/2-slot keys, and evaluates `P` once per distinct key. When `P` is distributive, all rows bind the same
+    /// subset of `needed_slots`, and there are at least 64 rows, all distinct keys are evaluated in a single batched
+    /// semi-/anti-join; otherwise each distinct key (including `UNBOUND` values) is probed once and memoized locally.
+    pub(crate) fn exists_batch(&self, expr: &Expression, rows: &[Row]) -> Option<Vec<Row>> {
+        let (neg, p) = match expr {
+            Expression::Exists(p) => (false, &**p),
+            Expression::Not(e) => match &**e { Expression::Exists(p) => (true, &**p), _ => return None },
+            _ => return None,
+        };
+        if !memo_safe(p) { return None }
+        if rows.is_empty() { return Some(Vec::new()) }
+        let mut names = Vec::new();
+        walk_vars(p, &mut names);
+        walk_sort_and_aggregate_exprs(p, &mut names);
+        let w = rows[0].len();
+        let needed_slots: Vec<usize> = names.iter().filter_map(|n| self.vars.get(n).copied()).filter(|&i| i < w).collect();
+        if needed_slots.is_empty() {
+            let matched = !self.eval(p, vec![self.empty_row()]).is_empty();
+            return Some(if matched != neg { rows.to_vec() } else { Vec::new() });
+        }
+        if rows.len() >= 64 && distributive(p) {
+            let key: Vec<usize> = needed_slots.iter().copied().filter(|&i| rows[0][i] != UNBOUND).collect();
+            let uniform = rows.iter().all(|r| needed_slots.iter().all(|&i| (r[i] != UNBOUND) == key.contains(&i)));
+            if uniform {
+                return Some(self.exists_batch_distributive(p, neg, rows, &key));
+            }
+        }
+        Some(self.exists_batch_dedup(p, neg, rows, &needed_slots))
+    }
+
+    fn exists_batch_distributive(&self, p: &GraphPattern, neg: bool, rows: &[Row], key: &[usize]) -> Vec<Row> {
         match key {
             [] => {
                 let matched = !self.eval(p, vec![self.empty_row()]).is_empty();
@@ -200,7 +253,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
     }
 
-    pub(crate) fn exists_batch_dedup(&self, p: &GraphPattern, neg: bool, rows: &[Row], needed_slots: &[usize]) -> Vec<Row> {
+    fn exists_batch_dedup(&self, p: &GraphPattern, neg: bool, rows: &[Row], needed_slots: &[usize]) -> Vec<Row> {
         let mut out = Vec::new();
         match needed_slots {
             &[c0] => {
