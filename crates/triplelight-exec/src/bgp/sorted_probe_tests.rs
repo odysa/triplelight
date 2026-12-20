@@ -863,3 +863,42 @@ fn product_guards_mixed_bindings_self_loops_and_single_rows() {
     let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cancelled.extend(&pat, &[UNBOUND; 4])));
     assert!(stop.unwrap_err().is::<crate::limits::Interrupted>());
 }
+
+#[test]
+fn disconnected_equalities_scan_once_and_charge_only_matching_rows() {
+    let snap = Triples::new(&[
+        [1, 1, 1], [2, 2, 2], [1, 1, 4], [1, 2, 1], [4, 1, 1], [2, 1, 8], [5, 6, 7],
+    ]);
+    // Preserve duplicate inputs, holes and unrelated columns in their original order.
+    let rows: Vec<_> = [7, 13, 7].into_iter().flat_map(|x| {
+        [TermId(x), UNBOUND, UNBOUND, TermId(17)]
+    }).collect();
+    let c = |id| Slot::Const(Some(TermId(id)));
+    let v = Slot::Var;
+    let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    for pat in [
+        [v(2), c(1), v(2)], [v(2), v(2), c(1)], [c(1), v(2), v(2)],
+        [v(2), v(1), v(2)], [v(1), v(2), v(2)], [v(2), v(2), v(1)],
+        [v(2), v(2), v(2)], [v(2), c(6), v(2)],
+    ] {
+        let expected = bgp.extend_seq(&pat, &rows);
+        let bytes = (rows.len() + expected.len()) as u64 * 8;
+        let limit = crate::MemoryBudget::new(bytes);
+        let exact = Bgp { budget: Some(&limit), ..bgp };
+        for plan in [&bgp, &exact] {
+            snap.scans.store(0, AtomicOrdering::Relaxed);
+            assert_eq!(plan.extend_via(&pat, &rows), (expected.clone(), "product"), "{pat:?}");
+            assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 1);
+        }
+        if !expected.is_empty() {
+            let limit = crate::MemoryBudget::new(bytes - 1);
+            let tight = Bgp { budget: Some(&limit), ..bgp };
+            let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tight.extend(&pat, &rows)));
+            assert!(stop.unwrap_err().is::<crate::OverBudgetStop>());
+        }
+        let mut mixed = rows.clone();
+        mixed[6] = TermId(1);
+        assert!(bgp.extend_product(&pat, &mixed).is_none());
+        assert_eq!(bgp.extend(&pat, &mixed), bgp.extend_seq(&pat, &mixed));
+    }
+}
