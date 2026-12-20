@@ -2,6 +2,7 @@
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 mod degree;
 mod flat;
+mod product;
 mod spokes;
 mod triangle;
 mod witness;
@@ -378,6 +379,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn extend_via(&self, pat: &[Slot; 3], rows: &[TermId]) -> (Vec<TermId>, &'static str) {
         let w = self.w;
         if let Some(out) = self.extend_range(pat, rows) { return (out, "range") }
+        if let Some(out) = self.extend_product(pat, rows) { return (out, "product") }
         if let Some(out) = self.extend_member_set(pat, rows) { return (out, "member-set") }
         if let Some(out) = self.extend_merge(pat, rows) { return (out, "merge") }
         if let Some(out) = self.extend_sort_merge(pat, rows) { return (out, "sort-merge") }
@@ -860,6 +862,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         // Which key columns bind new variables, and which must equal an already-bound value (repeated variable).
         for batch in self.snap.scan(perm, &prefix[..n]) {
+            self.check();
+            self.check_budget(out.len());
             let batch = batch.unwrap_or_else(|e| storage_failure(e));
             #[allow(clippy::needless_range_loop)] // columnar batch: one row across several columns
             for i in 0..batch.len() { push_extension(out, row, pat, &order, n, |k| batch.cols[k][i]); }
