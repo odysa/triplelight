@@ -700,6 +700,10 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
         -> Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>, std::io::Error> {
         self.inner.functional_column(p, max_rows, check)
     }
+    fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<triplelight_core::column::PredicateColumn>>, std::io::Error> {
+        self.inner.predicate_column(p, max_rows, check)
+    }
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> { self.inner.object_memo() }
     fn wide_tables(&self) -> Option<&dyn TableCatalog> { (!self.tables.is_empty()).then_some(&self.tables) }
 }

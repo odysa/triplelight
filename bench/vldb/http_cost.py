@@ -101,19 +101,22 @@ def stop(proc):
     raise TimeoutError("server did not stop")
 
 
-def measure(binary, store, name, query, runs, expected, validate):
+def measure_start(binary, store, name, query, count, expected=None, answer=None):
+    """Drain count requests on one fresh server and validate their complete response bodies."""
+    if count < 1:
+        raise ValueError("need a positive request count")
     request = urllib.parse.urlencode({"query": query}).encode()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     cmd = [binary, "serve", store, str(port), "--disk", "--cache-mb=6144", "--no-stats"]
     # run_queries.server uses Popen.wait, which would reap the usage we need.
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL)
+    proc = subprocess.Popen(cmd, env=dict(os.environ, TRIPLELIGHT_HOST="127.0.0.1"), stdout=subprocess.DEVNULL)
     samples = []
     wire = expected
     try:
         ready(proc, port)
-        for i in range(runs + 2):
+        for i in range(count):
             elapsed, body = drain(port, request)
             samples.append(elapsed)
             digest = hashlib.sha256(body).hexdigest()
@@ -122,7 +125,7 @@ def measure(binary, store, name, query, runs, expected, validate):
             elif digest != wire:
                 raise RuntimeError(f"wire mismatch for {name}, request {i + 1}: {digest} vs {wire}")
             # Retain one checked response for typed validation after the server exits.
-            if i < runs + 1:
+            if i + 1 < count:
                 del body
         # wait4 on Linux can include the benchmark driver's RSS between fork and exec.
         image_peak = linux_peak(proc.pid)
@@ -131,13 +134,18 @@ def measure(binary, store, name, query, runs, expected, validate):
         if proc.returncode is None:
             proc.kill()
             proc.wait()
-    # Parsing and sorting a million rows can take seconds. Do this only
-    # after the last server in the ABBA block, outside all four samples.
-    if validate and canonical(body, False) != ANSWERS[name]:
+    if answer is not None and canonical(body, False) != answer:
         raise RuntimeError(f"typed answer mismatch for {name}")
     sample = server_usage(usage, len(samples), image_peak)
-    sample.update(warmup_ms=samples[:2], timed_ms=samples[2:], median_ms=statistics.median(samples[2:]),
-                  bytes=len(body), responses_checked=len(samples))
+    sample.update(bytes=len(body), responses_checked=len(samples))
+    return wire, sample, samples
+
+
+def measure(binary, store, name, query, runs, expected, validate):
+    # Parse and sort only after the last server in the ABBA block.
+    wire, sample, samples = measure_start(binary, store, name, query, runs + 2, expected,
+                                         ANSWERS[name] if validate else None)
+    sample.update(warmup_ms=samples[:2], timed_ms=samples[2:], median_ms=statistics.median(samples[2:]))
     return wire, sample
 
 

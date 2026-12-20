@@ -284,6 +284,24 @@ def grouped_order():
     ]
 
 
+def grouped_slices():
+    """Compare group-key ordering, a named score and count-only filters."""
+    cases = grouped_order()
+    q = cases[0][1]
+    inner = q.split("ORDER BY")[0]
+    alias = "ORDER BY DESC(?ratio) ?product LIMIT 10"
+    return cases + [
+        ("named_score", inner + alias),
+        ("key_offset", inner + "ORDER BY ?product OFFSET 33 LIMIT 27"),
+        ("key_desc", inner + "ORDER BY DESC(?product) LIMIT 10"),
+        ("key_error", inner.replace("?monthBeforeCount AS", "(?monthBeforeCount - ?monthBeforeCount) AS")
+                      + "ORDER BY ?product LIMIT 10"),
+        ("count_window", inner.replace(" > 0)", " > 1 && COUNT(?review) < 6)") + alias),
+        ("count_error", inner.replace(" > 0)", " / 0 > 1)") + alias),
+        ("key_having_control", inner.replace(" > 0)", " > 2 && BOUND(?product))") + alias),
+    ]
+
+
 if __name__ == "__main__":
     import sys
 

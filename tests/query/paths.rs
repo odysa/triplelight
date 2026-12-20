@@ -157,3 +157,30 @@ fn csr_paths_match_seeks_row_for_row() {
         }
     }
 }
+
+#[test]
+fn a_constant_anchors_zero_length_paths_even_after_a_join() {
+    // The path with a term endpoint contributes its identity row independently
+    // of the input multiset. VALUES preserves duplicates of that identity.
+    for p in [":p?", ":p*", "^:p*", "(:p?)+", "(:p|:q)*"] {
+        for pattern in [format!("?x {p} :absent"), format!(":absent {p} ?x")] {
+            let q = format!("SELECT ?x WHERE {{ VALUES ?x {{ :absent :other :absent }} {pattern} }}");
+            assert_eq!(rows(&q), v(&["<absent>", "<absent>"]), "{q}");
+        }
+    }
+    // A sequence expands to two paths joined on a fresh variable.
+    assert!(ask("ASK { :absent :p*/:q? :absent }"));
+    assert!(!ask("ASK { :absent :p*/:q? :other }"));
+    assert_eq!(rows("SELECT * WHERE { :absent :p?/(:q*|:r*) :absent }"), v(&["", ""]));
+    assert_eq!(rows("SELECT ?x WHERE { ?x :p*/:q* :absent }"), v(&[]));
+    for q in ["?x :p* ?m . ?m :q* :absent", "?m :q* :absent . ?x :p* ?m"] {
+        assert_eq!(rows(&format!("SELECT ?x WHERE {{ {q} }}")), v(&[]));
+    }
+    assert_eq!(rows("SELECT ?x WHERE { VALUES ?x { :absent } ?x :p+ :absent }"), v(&[]));
+    // With two variable endpoints the path's identities still range over nodes(G).
+    assert_eq!(rows("SELECT ?x WHERE { VALUES (?x ?y) { (:absent :absent) } ?x :p* ?y }"), v(&[]));
+    assert_eq!(rows("SELECT ?x WHERE { VALUES ?x { :absent } ?x :p* ?y }"), v(&[]));
+    // An IRI that occurs only in predicate position is not a graph node.
+    assert_eq!(rows("SELECT ?x WHERE { VALUES ?x { :p } ?x :p? :p }"), v(&["<p>"]));
+    assert_eq!(rows("SELECT ?x WHERE { VALUES ?x { :p } ?x :p? ?y }"), v(&[]));
+}

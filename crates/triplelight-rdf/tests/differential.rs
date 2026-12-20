@@ -202,3 +202,19 @@ fn term_parsing_agrees() {
         }
     }
 }
+
+#[test]
+fn literal_runs_round_trip_all_unicode_scalars_and_escaped_boundaries() {
+    let text: String = (0..=0x10ffff).filter_map(char::from_u32).collect();
+    for value in [text.as_str(), "普通😀", "ａｂｃ", "\u{fffe}\u{ffff}", "\u{7f}a\n\"\\😀", ""] {
+        let ours = tl::Literal::new_simple_literal(value);
+        let printed = ours.to_string();
+        assert_eq!(printed, oxrdf::Literal::new_simple_literal(value).to_string());
+        assert_eq!(printed.parse::<tl::Literal>().unwrap(), ours);
+    }
+    let escaped = r#""短\u0061\U0001F600\"下一行\\\t"@zh"#;
+    assert_eq!(escaped.parse::<tl::Literal>().unwrap().to_string(), escaped.parse::<oxrdf::Literal>().unwrap().to_string());
+    for bad in ["\"abc", "\"\\", "\"\\u00", "\"\\U00110000\"", "\"é\\z\""] {
+        assert!(bad.parse::<tl::Literal>().is_err());
+    }
+}

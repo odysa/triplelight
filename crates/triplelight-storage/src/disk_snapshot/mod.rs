@@ -719,7 +719,11 @@ impl Dictionary for DiskSnapshot {
 impl Snapshot for DiskSnapshot {
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
         -> io::Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>> {
-        self.columns.get(self.index(Perm::Pso), p, max_rows, check)
+        Ok(self.columns.get(self.index(Perm::Pso), p, max_rows, check, false)?.and_then(|c| c.functional()))
+    }
+    fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> io::Result<Option<std::sync::Arc<triplelight_core::column::PredicateColumn>>> {
+        self.columns.get(self.index(Perm::Pso), p, max_rows, check, true)
     }
     fn has_rdf12_terms(&self) -> bool { self.rdf12 }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> {
@@ -818,13 +822,6 @@ struct Derived<'a>(&'a DiskSnapshot, Perm);
 impl triplelight_core::storage::Probe for Derived<'_> {
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
-}
-impl triplelight_core::storage::Probe for super::disk_index::Cursor<'_, 3> {
-    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> io::Result<()> {
-        self.visit_tail(prefix, emit)
-    }
-    fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { super::disk_index::Cursor::count(self, prefix) }
-    fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.seek_value(prefix, target) }
 }
 impl super::derived_order::KeptOrders for DiskSnapshot {
     fn scratch_dir(&self) -> &std::path::Path { &self.dir }
