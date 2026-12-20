@@ -95,6 +95,8 @@ def embedded(proc, query, cap, mode="ids"):
 def worker_env(args):
     """No experiment options or trace destinations leak from the parent."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("TRIPLELIGHT_", "TL_CRJ"))}
+    if getattr(args, "disjoint", None):
+        env["TL_CRJ_DISJOINT"] = args.disjoint
     if not getattr(args, "crj", None):
         return env
     env["TL_CRJ"] = args.crj
