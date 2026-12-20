@@ -430,6 +430,12 @@ fn distinct_solution_groups_match_general_across_spill_and_unbound_keys() {
              (SUM(DISTINCT (?v + 1)) AS ?sum) WHERE {
              VALUES (?k ?g ?v ?u) { (2 1 10 5) (1 1 20 5) (2 1 10 6) (2 UNDEF 30 4) (2 1 40 6) }
            } GROUP BY ?g ?k"#,
+        r#"SELECT ?g ?k (COUNT(*) AS ?n) (COUNT(?v) AS ?count) (COUNT(DISTINCT ?v) AS ?d) WHERE {
+             VALUES (?k ?v ?g) { (1 UNDEF 1) (2 2 1) (2 2 1) (3 2 1) (3 UNDEF 1) (4 UNDEF 1) (5 1 1) }
+           } GROUP BY ?g ?k"#,
+        r#"SELECT ?g ?k ?z (COUNT(*) AS ?n) (SUM(?v) AS ?sum) WHERE {
+             VALUES (?k ?v ?g ?z) { (1 2 1 1) (2 3 1 1) (3 2 1 1) (2 2 1 1) (2 1 1 UNDEF) }
+           } GROUP BY ?z ?g ?k"#,
         r#"SELECT ?g ?k (COUNT(*) AS ?n) (SUM(?v + 1) AS ?sum) WHERE {
              VALUES (?k ?v ?g) { (2 10 1) (1 20 1) (2 10 1) (2 30 UNDEF) (2 40 1) }
            } GROUP BY ?g ?k"#,

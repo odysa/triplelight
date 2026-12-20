@@ -104,6 +104,7 @@ enum GroupIndex<'r> {
     Empty,
     Single(usize, IdMap<usize>, Option<(TermId, usize)>),
     Run(std::ops::Range<usize>, FastMap<&'r [TermId], usize>),
+    Pair([usize; 2], FastMap<[TermId; 2], usize>),
     Sparse(Vec<usize>, FastMap<Vec<TermId>, usize>, Vec<TermId>),
 }
 
@@ -116,6 +117,8 @@ impl<'r> GroupIndex<'r> {
             [] => Self::Empty,
             [col] => Self::Single(*col, IdMap::default(), None),
             [a, .., b] if b - a + 1 == slots.len() => Self::Run(*a..b + 1, FastMap::default()),
+            // A sparse pair fits inline without allocating a key vector.
+            [a, b] => Self::Pair([*a, *b], FastMap::default()),
             _ => Self::Sparse(slots, FastMap::default(), Vec::with_capacity(columns.len())),
         }
     }
@@ -132,6 +135,7 @@ impl<'r> GroupIndex<'r> {
                 group
             }
             Self::Run(range, map) => *map.entry(&row[range.clone()]).or_insert(next),
+            Self::Pair([a, b], map) => *map.entry([row[*a], row[*b]]).or_insert(next),
             Self::Sparse(columns, map, key) => {
                 key.clear();
                 key.extend(columns.iter().map(|&i| row[i]));
@@ -1084,14 +1088,27 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             groups.push((&[], fresh(), fresh_seen()));
             poisoned.extend(std::iter::repeat_n(false, specs.len()));
         }
+        // The first rows and states are sufficient to materialize the
+        // results. Release the index and argument caches before allocating output.
+        drop((index, nums, terms, expr_memos));
         let nspec = specs.len();
+        // Consecutive groups often have the same count. Reuse the previous
+        // ID per aggregate instead of allocating and hashing its lexical form.
+        let mut previous = vec![None; nspec];
+        let mut count_id = |i: usize, n: u64| {
+            if let Some((last, id)) = previous[i] && last == n { return id }
+            let id = self.intern(&Literal::from(n as i64).into());
+            previous[i] = Some((n, id));
+            id
+        };
         groups.into_iter().enumerate().map(|(gi, (first, states, _))| {
+            if gi.is_multiple_of(4096) { self.check() }
             let mut out = self.empty_row();
             for &ki in kidx { out[ki] = first[ki]; }
             for (si, (s, st)) in specs.iter().zip(states).enumerate() {
                 let v: Option<TermId> = match (st, s.kind) {
-                    (State::CountAll(n, set), _) => Some(self.intern(&Literal::from(set.map_or(n, |s| s.len() as u64) as i64).into())),
-                    (State::Count(n), _) => Some(self.intern(&Literal::from(n as i64).into())),
+                    (State::CountAll(n, set), _) => Some(count_id(si, set.map_or(n, |s| s.len() as u64))),
+                    (State::Count(n), _) => Some(count_id(si, n)),
                     (State::Sum(acc, _), Kind::Sum) => acc.map(|a| self.intern(&a.term())),
                     (State::Sum(acc, n), _) => {
                         // AVG: 0 for an empty group, else sum / n with `arith('/')` typing.
