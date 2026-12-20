@@ -76,26 +76,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     if mode != "owned" {
         return Err("need owned mode".into());
     }
-    let mut schedule = passes::Passes::new(files, runs)?;
+    let schedule = passes::Passes::new(files, runs)?;
     let started = Instant::now();
     let store = Store::open_read_only(store)?;
     eprintln!("Oxigraph read-only open in {:?}", started.elapsed());
     let output = Path::new(output);
     fs::create_dir(output)?;
 
-    for (index, sample) in schedule.turns() {
-        let text = &schedule.requests[index];
-        let start = Instant::now();
-        let answer = Answer::query(&store, text)?;
-        let count = answer.rows.len();
-        let ns = start.elapsed().as_nanos();
-        if schedule.export(index, || answer.fingerprint()) {
-            answer.export(&output.join(format!("{index}-{sample}.json")))?;
-        }
-        let before_drop = Instant::now();
-        drop(answer);
-        let drop_ns = before_drop.elapsed().as_nanos();
-        println!("{index} {sample} {count} {ns} {drop_ns}");
-    }
-    Ok(())
+    schedule.run(
+        output,
+        |text| {
+            let answer = Answer::query(&store, text)?;
+            let count = answer.rows.len();
+            Ok((answer, count))
+        },
+        Answer::fingerprint,
+        |answer, path| Ok(answer.export(path)?),
+    )
 }

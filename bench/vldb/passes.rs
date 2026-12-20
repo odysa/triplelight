@@ -4,9 +4,13 @@
 use std::collections::HashSet;
 use std::error::Error;
 use std::fs;
+use std::path::Path;
+use std::time::Instant;
+
+type BenchResult<T> = Result<T, Box<dyn Error>>;
 
 pub struct Passes {
-    pub requests: Vec<String>,
+    requests: Vec<String>,
     breadth_first: bool,
     samples: usize,
     count: usize,
@@ -42,7 +46,33 @@ impl Passes {
         })
     }
 
-    pub fn turns(&self) -> impl Iterator<Item = (usize, usize)> + use<> {
+    /// Match both timing boundaries across engines. Only the query and
+    /// full row consumption belong in the primary measurement. Serialization,
+    /// comparison and file I/O precede a separate destructor timer.
+    pub fn run<T>(
+        mut self,
+        output: &Path,
+        query: impl Fn(&str) -> BenchResult<(T, usize)>,
+        fingerprint: impl Fn(&T) -> u64,
+        export: impl Fn(&T, &Path) -> BenchResult<()>,
+    ) -> BenchResult<()> {
+        for (index, sample) in self.turns() {
+            let text = &self.requests[index];
+            let start = Instant::now();
+            let (answer, count) = query(text)?;
+            let ns = start.elapsed().as_nanos();
+            if self.export(index, || fingerprint(&answer)) {
+                export(&answer, &output.join(format!("{index}-{sample}.json")))?;
+            }
+            let before_drop = Instant::now();
+            drop(answer);
+            let drop_ns = before_drop.elapsed().as_nanos();
+            println!("{index} {sample} {count} {ns} {drop_ns}");
+        }
+        Ok(())
+    }
+
+    fn turns(&self) -> impl Iterator<Item = (usize, usize)> + use<> {
         let queries = self.requests.len();
         let samples = self.samples;
         let passes = self.breadth_first;
@@ -57,7 +87,7 @@ impl Passes {
 
     // Always export both results in the paired protocol. In the legacy
     // protocol only distinct fingerprints need exporting per process.
-    pub fn export(&mut self, index: usize, fingerprint: impl FnOnce() -> u64) -> bool {
+    fn export(&mut self, index: usize, fingerprint: impl FnOnce() -> u64) -> bool {
         self.breadth_first || self.seen[index].insert(fingerprint())
     }
 }
