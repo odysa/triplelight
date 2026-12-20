@@ -45,6 +45,7 @@
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
 mod choice;
+mod crj;
 mod cycles;
 mod edge;
 mod frontier;
@@ -262,11 +263,13 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
     }
 
     pub(super) fn eval_path(&self, subject: &TermPattern, path: &Ppe, object: &TermPattern, input: Vec<Row>) -> Vec<Row> {
-        if input.is_empty() { return input }
+        if input.is_empty() { crj::skipped(0, "empty"); return input }
         let (Some(s), Some(o)) = (self.endpoint(subject), self.endpoint(object)) else {
+            crj::skipped(input.len(), "invalid");
             return Vec::new();
         };
         let p = self.resolve_path(path);
+        crj::observe(self, s, &p, o, &input);
         let mut input = input;
         let out = if self.filter_reachable(s, &p, o, &mut input) {
             input
