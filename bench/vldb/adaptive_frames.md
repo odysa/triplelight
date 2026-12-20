@@ -486,3 +486,52 @@ time scanning with a fresh decoded cache and then immediately repeating.
 It checks the full ordered digest, scans the actual slice descriptors
 independently and verifies both the saved reads and additional bytes
 against the counters. It leaves the OS page cache unchanged.
+
+## Querying shared POS stores
+
+The local [query harness](pos_queries.py) takes a file with one simple
+IRI-only triple per line and matching stores under `STORES/ARM/db`.
+It builds an independent mapping from fixed predicate/object pairs
+to subject sets. For 12 groups it first takes the six largest sets and
+then prefers six more with a nonempty intersection with another pair,
+falling back to the largest unused sets. Ties use lexical order. Each
+group yields a lookup, a count, an exclusion filter, an intersection
+with a distinct pair and a UNION adding one deliberate duplicate.
+Each projected bag is checked by type, count and SHA-256 of the sorted
+values with duplicates retained. Count results must have the XSD integer
+datatype. This narrow oracle does not implement general RDF parsing.
+
+Use release builds from the same checkout. The `@128` suffix means
+opening the original store with a 128-byte read coalescing limit.
+Other arms set this limit to zero. The example assumes that the source
+files and stores from the [slice pilot](../../docs/adaptive-frames-v1/README.md)
+have already been prepared.
+
+```sh
+export CARGO_TARGET_DIR="$PWD/target" RAYON_NUM_THREADS=2
+cargo build --release --locked --features server --bin triplelight
+cargo build --release --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bin wdbench-ids
+python3 bench/vldb/pos_queries.py "$CARGO_TARGET_DIR/release" bsbm.nt "$STORES/bsbm" \
+  --label bsbm --arms v5 all balance slice slice@128 > bsbm.jsonl
+python3 bench/vldb/pos_queries.py "$CARGO_TARGET_DIR/release" interleaved.nt "$STORES/interleaved" \
+  --label interleaved --arms v5 balanceV5 sliceV5 sliceV5@128 > interleaved.jsonl
+python3 bench/vldb/pos_query_summary.py docs/adaptive-frames-v1/slice-builds.jsonl \
+  bsbm.jsonl interleaved.jsonl
+```
+
+For each query the harness rotates the trial order, runs each arm once
+and then repeats in reverse order. Each process serves one first request
+and an immediate repetition, after a graph cardinality check. HTTP uses
+local TCP with a new connection and includes getting the typed response.
+The embedded Rust ID clock stops before conversion to typed JSON. Process
+startup and verification are outside both clocks. The OS cache is
+uncontrolled. The two passes characterize application state only.
+
+The summary script accepts plain or gzip JSONL, checks source and POS
+file hashes against the corresponding successful build receipts, and
+requires complete HTTP and embedded pairs per observed variant. It
+checks the typed answer digests, expected and observed counts and worker
+IDs before emitting statistics. A failed request remains in the raw
+stream and prevents a complete table. Each row uses nearest-rank
+percentiles in nanoseconds. Its reciprocal mean is a serial service rate,
+excluding the interval between requests, startup and answer checking.

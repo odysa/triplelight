@@ -475,3 +475,53 @@ visible even without a change to the physical requests. The traces
 measure repeated scans with an uncontrolled OS cache. A setting that
 helps here can hurt random reads or force additional page faults.
 Coalescing remains off by default.
+
+## Local HTTP and embedded answer checks
+
+The [first preflight](slice-query-preflight.jsonl.gz) includes 16 failed
+worker starts. The CLI binary had been built without the server feature.
+It exited before executing any timed SPARQL. That trial used four cases
+per group and no duplicate UNION. Rebuilding with `--features server`
+and replaying the final five cases per group passed 40 HTTP checks.
+The embedded ID worker passed the same 40 checks. All subsequent
+measurements use the corrected executables.
+
+The [query harness](../../bench/vldb/pos_queries.py) reads the BSBM
+prefix and interleaving inputs directly to compute expected result bags.
+It tests 12 pairs per input, each with a lookup, COUNT, exclusion,
+intersection and UNION. Six BSBM intersections return 75 distinct
+subjects each. The other six and all interleaving intersections return
+no rows. Each UNION adds one duplicate, so a set-only comparison would
+miss an incorrect DISTINCT. The [replay instructions](../../bench/vldb/adaptive_frames.md#querying-shared-pos-stores)
+describe the source restriction, exact commands, rotation and timing.
+
+All [4,320 measured requests](slice-queries.jsonl.gz) completed and
+matched the typed oracle, with 2,160 checks per mode and 5,659,632
+projected bindings in total. The [full table](slice-query-summary.csv)
+gives p50, p95, p99, summed clock time and reciprocal mean service time.
+The summary below reports median microseconds over 120 requests per
+cell. A first request follows a graph cardinality check in a new
+process. A repeat immediately follows the same query in that process.
+
+| Input | Arm | First HTTP | Repeat HTTP | First IDs | Repeat IDs |
+| --- | --- | ---: | ---: | ---: | ---: |
+| BSBM | v5 | 855.8 | 535.2 | 195.0 | 48.0 |
+| BSBM | all | 860.5 | 562.2 | 195.8 | 44.6 |
+| BSBM | balance | 809.6 | 559.5 | 201.8 | 46.7 |
+| BSBM | slice | 839.8 | 557.3 | 206.0 | 47.5 |
+| BSBM | slice@128 | 824.5 | 551.2 | 206.4 | 48.0 |
+| Interleaved | v5 | 1,002.5 | 831.1 | 224.3 | 59.2 |
+| Interleaved | balanceV5 | 1,032.4 | 828.0 | 254.3 | 56.3 |
+| Interleaved | sliceV5 | 1,045.0 | 801.8 | 250.2 | 57.0 |
+| Interleaved | sliceV5@128 | 1,030.6 | 821.4 | 246.7 | 56.5 |
+
+The BSBM scan result does not transfer reliably to application latency.
+Coalescing reduced the first HTTP median by 1.8% relative to the same
+slice store and barely changed its embedded median. Relative to V5,
+first embedded medians increased by 5.9% on BSBM and 10.0% on the
+interleaved input with coalescing. The BSBM repeat HTTP p99 reached
+3.99 ms for slice@128 versus 0.91 ms for V5. The slowest HTTP request
+was 14.98 ms on a repeated balance lookup. These observations remain
+in the table. The host was shared, query sizes are uneven, and p99
+uses the second slowest request per cell. These measurements cannot
+establish a tail regression rate or a safe default threshold.
