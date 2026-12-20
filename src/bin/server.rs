@@ -170,7 +170,10 @@ struct JsonBody {
 impl JsonBody {
     fn respond(self, req: tiny_http::Request) {
         let header = tiny_http::Header::from_bytes("Content-Type", "application/sparql-results+json").unwrap();
-        let _ = req.respond(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], self, None, None));
+        // Completed windows know their size. Small answers can use
+        // Content-Length without first joining the fragments into a string.
+        let length = self.windows.is_none().then(|| self.chunks.iter().map(String::len).sum());
+        let _ = req.respond(tiny_http::Response::new(tiny_http::StatusCode(200), vec![header], self, length, None));
     }
 }
 
