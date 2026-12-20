@@ -286,6 +286,7 @@ mod tests {
                     [s + 2 * n, 101, 1],
                     [s * 5, 102, 1],
                     [1, 103, s],
+                    [1, 104, n - 1 + s],
                 ]
             })
             .collect();
@@ -311,8 +312,10 @@ mod tests {
         assert_eq!(bgp.count_star(&sparse, 3), (matches, matches));
         // Both sides contain n at an inclusive endpoint. Its large outgoing
         // degree prevents encoding but must be retained by ordinary probes.
-        let touching = [outgoing(100, 0), inbound];
-        assert_eq!(bgp.count_star(&touching, 3), (n + 255, n));
+        let endpoint = [Slot::Var(1), Slot::Const(Some(TermId(104))), Slot::Var(3)];
+        let touching = [outgoing(100, 0), endpoint];
+        assert_eq!(bgp.count_star(&touching, 3), (256, 1));
+        assert_eq!(bgp.project_star_center(&touching, 3, true), [TermId(n)]);
         for rows in [5 * n, MAX_ROWS] {
             assert!(
                 Star::build(&snap, &[(n, left), (rows, outgoing(102, 1))], 3, &|| {}).is_none()
