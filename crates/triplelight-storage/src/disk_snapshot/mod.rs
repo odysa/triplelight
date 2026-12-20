@@ -1,6 +1,7 @@
 //! Read-only disk-backed snapshot with an in-memory dictionary and bounded index caches.
 //! Snapshot files must remain immutable while open.
 mod columns;
+mod membership;
 mod text_index;
 
 use super::disk_index::{DiskIndex, write_index};
@@ -309,11 +310,12 @@ impl DiskSnapshot {
         };
         let kept = |slot: usize| orders & (1 << slot) != 0;
         let order_count = orders.count_ones() as usize;
-        // Cache shares: three for the dictionary and one per kept order file (9, or 15 with the six quad orders, for
-        // a six-order base), so a base that keeps fewer orders gives the rest more cache instead of leaving it unused.
-        let shares = 3 + order_count + if named_graphs { order_count } else { 0 };
-        // RDFSNAP5: the RDFSNAP4 identities, then six quad orders and the catalog.
-        let mut expected = vec![[0u8; 32]; if version == 3 { 2 } else { 1 } + order_count + if named_graphs { order_count + 1 } else { 0 } + usize::from(version == 7)];
+        // Every kept triple and quad order and the RDFSNAP7 parts table have a block
+        // cache. Give each one share and the dictionary three. The catalog has no cache.
+        let index_count = order_count * (1 + usize::from(named_graphs)) + usize::from(version == 7);
+        let shares = 3 + index_count;
+        let dictionaries = if version == 3 { 2 } else { 1 };
+        let mut expected = vec![[0u8; 32]; dictionaries + index_count + usize::from(named_graphs)];
         let last = expected.len() - 1;
         for (i, item) in expected.iter_mut().enumerate() {
             match manifest.read_exact(item) {
@@ -393,7 +395,7 @@ impl DiskSnapshot {
         };
         // RDFSNAP7: the triple-term parts table, the last identity.
         let triple_terms = if version == 7 {
-            let index = DiskIndex::<4>::open(dir.join(TRIPLE_TERMS_FILE))?;
+            let index = DiskIndex::<4>::open_with_share(dir.join(TRIPLE_TERMS_FILE), shares)?;
             if Some(&index.identity()) != identities.next() {
                 return Err(bad("triple-term table checksum mismatch"));
             }
@@ -487,10 +489,7 @@ impl DiskSnapshot {
             }
         }
         // Phase 2.
-        self.indexes.par_iter().flatten().try_for_each(|index| -> io::Result<()> {
-            index.clear_cache()?;
-            index.validate()
-        })?;
+        self.indexes.par_iter().flatten().try_for_each(DiskIndex::validate)?;
         let rows = self.index(Perm::Spo).len();
         if self.indexes.iter().flatten().any(|index| index.len() != rows) {
             return Err(bad("permutation row counts differ"));
@@ -529,10 +528,7 @@ impl DiskSnapshot {
     fn verify_named(&self) -> io::Result<()> {
         use rayon::prelude::*;
         let Some(named) = &self.named else { return Ok(()) };
-        named.quads.par_iter().flatten().try_for_each(|index| -> io::Result<()> {
-            index.clear_cache()?;
-            index.validate()
-        })?;
+        named.quads.par_iter().flatten().try_for_each(DiskIndex::validate)?;
         let base = named.quads[0].as_ref().expect("a base keeps GSPO");
         if named.quads.iter().flatten().any(|q| q.len() != base.len()) {
             return Err(bad("quad index counts differ"));
@@ -586,7 +582,7 @@ impl DiskSnapshot {
     pub fn verify_permutations(&self) -> io::Result<()> {
         use rayon::prelude::*;
         const CHUNK_BLOCKS: usize = 64;
-        let base = self.index(Perm::Spo);
+        let base = membership::Membership::new(self.index(Perm::Spo))?;
         let tasks: Vec<(Perm, usize, usize)> = Perm::ALL
             .into_iter()
             .filter(|&perm| perm != Perm::Spo)
@@ -662,6 +658,7 @@ impl Dictionary for DiskSnapshot {
             DictionaryBackend::Unified(unified) => Ok(unified.find_term(term.to_string().as_bytes())?.map(|v| v.0)),
         }
     }
+    fn iri_ids_in_text_order(&self) -> bool { matches!(self.dictionary, DictionaryBackend::Unified(_)) }
     /// Only the unified dictionary (`RDFSNAP4` and later) keeps a kind's IDs in term-text order; the legacy and
     /// two-file layouts number terms in load order.
     fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> {
@@ -752,7 +749,7 @@ impl Snapshot for DiskSnapshot {
     fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> {
         let index = self.index(Perm::Spo);
         let len = index.len();
-        let blocks = len.div_ceil(STATS_INDEX_BLOCK_ROWS);
+        let blocks = len.div_ceil(crate::disk_index::BLOCK_ROWS);
         let target_shards = (blocks / STATS_BLOCKS_PER_SHARD).clamp(1, STATS_MAX_SHARDS) as usize;
         if target_shards == 1 {
             return vec![Box::new(move || self.scan_for_stats())];
@@ -875,7 +872,6 @@ fn scan_positions(index: &DiskIndex, range: std::ops::Range<u64>) -> Box<dyn Ite
     }))
 }
 
-const STATS_INDEX_BLOCK_ROWS: u64 = 256;
 const STATS_BLOCKS_PER_SHARD: u64 = 64;
 const STATS_MAX_SHARDS: u64 = 32;
 
@@ -954,6 +950,7 @@ impl Dictionary for DiskGraph {
     #[cfg(feature = "rdf-12")]
     fn triple_term_parts(&self, id: TermId) -> Result<Option<[TermId; 3]>, StorageError> { self.snap.triple_term_parts(id) }
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> { self.snap.lookup(term) }
+    fn iri_ids_in_text_order(&self) -> bool { self.snap.iri_ids_in_text_order() }
     fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> { self.snap.literal_text_bound(text, strict) }
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> { self.snap.resolve(id) }
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>)) -> Result<(), StorageError> { self.snap.with_term(id, f) }
@@ -1032,6 +1029,28 @@ pub(super) fn adaptive(dir: &Path, source: Option<&Path>, workers: usize) -> io:
 mod tests {
     use super::*;
     use triplelight_rdf::{Literal, NamedNode, Triple};
+    #[cfg(feature = "rdf-12")]
+    #[test]
+    fn rdf12_parts_table_has_a_cache_share() {
+        use crate::model::{Change, DatasetChange, GraphTarget};
+        let iri = |s: &str| NamedNode::new(format!("urn:{s}")).unwrap();
+        let term = Term::Triple(Box::new(Triple::new(iri("s"), iri("p"), iri("o"))));
+        let t = Triple::new(iri("who"), iri("says"), term);
+        let plain = crate::store::Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([t.clone()])));
+        let named = plain.with_dataset_changes(&[DatasetChange::Quad(GraphTarget::Named(iri("g")), Change::Insert, t)]).unwrap().0;
+        let dir = std::env::temp_dir().join(format!("rdf-parts-cache-{}", std::process::id()));
+        for (orders, source, shares) in [(REQUIRED_ORDERS, &plain, 8), (ALL_ORDERS, &named, 16)] {
+            let _ = fs::remove_dir_all(&dir);
+            crate::external_build::from_dataset_keeping(&dir, source, orders).unwrap();
+            let disk = DiskSnapshot::open(&dir).unwrap();
+            disk.verify().unwrap();
+            let bytes = crate::disk_index::cache_budget_mb().saturating_mul(1 << 20) / shares / 16;
+            let capacity = |width: usize| (bytes / crate::disk_index::BLOCK_ROWS as usize / width / 8).max(1);
+            assert_eq!(disk.index(Perm::Spo).shard_capacity(), capacity(3));
+            assert_eq!(disk.triple_terms.as_ref().unwrap().shard_capacity(), capacity(4));
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
     /// bases alike, whatever this process's build setting.
     #[test]

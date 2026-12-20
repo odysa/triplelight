@@ -40,6 +40,52 @@ fn embedded_update_snapshot_and_reopen() {
 }
 
 #[test]
+fn ordered_iri_slices_keep_prefixes_duplicates_and_delta_terms() {
+    use std::fmt::Write;
+    use triplelight_rdf::Term;
+
+    fn values(result: QueryResult) -> Vec<String> {
+        let QueryResult::Solutions { rows, .. } = result else { panic!("expected rows") };
+        rows.into_iter().map(|row| match row.into_iter().next().flatten().unwrap() {
+            Term::NamedNode(n) => n.as_str().to_owned(),
+            other => panic!("expected IRI, got {other}"),
+        }).collect()
+    }
+
+    let dir = temp("iri-order");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let nt = dir.join("data.nt");
+    let mut data = String::new();
+    let mut names = Vec::new();
+    for i in 0..9400 {
+        let name = format!("urn:product{}", (i * 1117) % 7501);
+        writeln!(data, "<urn:r{i}> <urn:p> <{name}> .").unwrap();
+        names.push(name);
+    }
+    names.sort();
+    std::fs::write(&nt, data).unwrap();
+    let db = Database::open_with(dir.join("db"), DatabaseOptions { initial: Some(nt), ..Default::default() }).unwrap();
+    let held = db.read();
+    let first = "SELECT ?o WHERE { ?row <urn:p> ?o } ORDER BY ?o LIMIT 23";
+    assert_eq!(values(held.query(first).unwrap()), names[..23]);
+    let offset = "SELECT (?o AS ?label) WHERE { ?row <urn:p> ?o } ORDER BY ?label OFFSET 9 LIMIT 16";
+    assert_eq!(values(db.query(offset).unwrap()), names[9..25]);
+    let reverse = "SELECT ?o WHERE { ?row <urn:p> ?o } ORDER BY DESC(?o) LIMIT 10";
+    assert_eq!(values(db.query(reverse).unwrap()), names.iter().rev().take(10).cloned().collect::<Vec<_>>());
+    let update = "INSERT DATA { <urn:new> <urn:p> <urn:product!> }";
+    assert_eq!(db.update(update).unwrap(), 1);
+    assert_eq!(values(held.query(first).unwrap()), names[..23]);
+    names.insert(0, "urn:product!".into());
+    assert_eq!(values(db.query(first).unwrap()), names[..23]);
+    drop(held);
+    db.compact().unwrap();
+    assert_eq!(values(db.query(first).unwrap()), names[..23]);
+    drop(db);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn exclusive_open_and_recovery() {
     let _serial = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
     let dir = temp("lock");
