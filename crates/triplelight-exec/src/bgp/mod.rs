@@ -5,12 +5,14 @@ mod degree;
 mod expansion;
 mod flat;
 mod product;
+mod selection;
 mod spokes;
 mod triangle;
 mod witness;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
 use self::expansion::Expansion;
 use super::{storage_failure, UNBOUND};
+use selection::Selection;
 use super::plan_trace::Trace;
 use super::pattern::{vars_of, Slot};
 use super::pattern::range::{ObjRange, Ranges};
@@ -237,9 +239,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
-    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
+    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut PostJoin<'_>, selection: &mut Option<Selection<'_>>, trace: Option<&mut Trace>) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let (mut out, access) = self.extend_via(pat, rows);
+        let (mut out, access) = if selection.is_some() && let Some(out) = self.extend_selected(pat, rows, bound, selection) {
+            (out, "path-membership")
+        } else { self.extend_via(pat, rows) };
         let extended = out.len();
         let step_bytes = (rows.len() + out.len()) as u64 * 8;
         if let Some(b) = self.budget && step_bytes > b.available() {
@@ -255,10 +259,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
     /// their variables are bound).
     pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_greedy_with(pats, leaves, false, rows, post, trace)
+        self.eval_greedy_with(pats, leaves, false, rows, post, &mut None, trace)
     }
 
-    fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut PostJoin<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut PostJoin<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let w = self.w;
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
@@ -284,7 +288,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                         .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
             };
             let pi = remaining.remove(k);
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+            // Early removal could change the sample used to choose the
+            // next pattern. Wait until there is at most one choice.
+            let active = if remaining.len() <= 1 { &mut *selection } else { &mut None };
+            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, active, trace.as_deref_mut());
         }
         if sampled_steps > 0 && let Some(trace) = trace {
             trace.note("sampled_steps", sampled_steps);
@@ -292,11 +299,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         rows
     }
 
-    pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut PostJoin<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
+        self.eval_order_with(pats, order, rows, post, &mut None, trace)
+    }
+
+    fn eval_order_with(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut PostJoin<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
         for &pi in order {
             if rows.is_empty() { break }
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, selection, trace.as_deref_mut());
         }
         rows
     }

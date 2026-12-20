@@ -15,6 +15,10 @@ Use `--ordered` only when the row order is deterministic and part of the
 comparison. Match both the row count and the digest against a trusted
 answer for the same query, graph and ordering policy.
 
+For large captured files with compact IRI bindings, the optional
+[Rust verifier](iri_verify/README.md) uses the same typed digest and
+replays other JSON shapes through this verifier.
+
 ## Example
 
 Run from the checkout root with Python 3.10 or newer. This synthetic

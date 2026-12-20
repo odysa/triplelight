@@ -1,0 +1,71 @@
+{
+  "items": 480000,
+  "triples": 1444096,
+  "data_sha256": "88d5aa0f966731660f617560ccb273bf881104d827cdf800173bb251660a80f7",
+  "answers": {
+    "index": [
+      1,
+      "786b2194ec1f97006321a27339b30b1abda9850c3d43c240fa2b0fb032f3d875"
+    ],
+    "filter": [
+      1,
+      "786b2194ec1f97006321a27339b30b1abda9850c3d43c240fa2b0fb032f3d875"
+    ],
+    "overlap": [
+      1,
+      "1963b0b518e550e1f5d7d52febecaaaccf93332eb5af5b94e0b5bfaca3845a7e"
+    ],
+    "projected": [
+      1,
+      "574e99fb0222eb8f8f03a14c18ae282a47179ae62c8e4ca8a762c16a6390f182"
+    ],
+    "one-key": [
+      1,
+      "5531bcbb0f1e90e9c57356fa9f5b87228e7f11660aa541f895a650ffcc6ee09d"
+    ],
+    "scalar": [
+      1,
+      "06a990231881b0df8c33921bb1bf0bf9916780c41c08c101ffb3c88a21d74d86"
+    ],
+    "groups": [
+      512,
+      "59e78246ab5a10c67ca8c6a0ba4fd1e21b0d72e9065c172a31b6e1323b1a1e9e"
+    ],
+    "singleton": [
+      17,
+      "6be06fd90799a5eac7c1529ba4e8b9bc8ef184335090e314f5526c193c839db2"
+    ],
+    "repeated": [
+      17,
+      "aa7c4b23f5c3b4417e1262bc03220e3961a11f16a59f4ed3f0d6d18cecb2c88e"
+    ],
+    "overlap-size": [
+      1,
+      "3f60886c1f5fe8aff7289044560d7065f1033fdd309e982f324cbd8d39cff7bf"
+    ],
+    "low-size": [
+      1,
+      "856a1ae2b8be82d0c2d512560082cca3935c9defb19e068466368b4b48436182"
+    ],
+    "values-size": [
+      1,
+      "6ff797e50810289c76e93de665fd4d4d4f85be3a79355d14b4c74f48ab86f8bd"
+    ],
+    "flat": [
+      8704,
+      "26adf970e451339aaf39d3312113cd6fb1a19d0846ece600849e885dc300906a"
+    ],
+    "materialized": [
+      8704,
+      "26adf970e451339aaf39d3312113cd6fb1a19d0846ece600849e885dc300906a"
+    ],
+    "sparse": [
+      1088,
+      "2e7e0016c1d764e978d263d3603482938b2760fa31a132335b073a73e879f1d5"
+    ],
+    "complete": [
+      4096,
+      "52b30693bc2bccbf7172735efe887ee624c6b3296d8eb6aed7272bf30beaca9c"
+    ]
+  }
+}
