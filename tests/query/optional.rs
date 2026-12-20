@@ -227,6 +227,27 @@ mod stops {
     }
 
     #[test]
+    fn optional_conjunction_skips_ground_tests_and_reuses_both_tails() {
+        let ground = Observed::new(graph());
+        let q = "PREFIX : <urn:> SELECT ?s ?o WHERE {
+            VALUES (?s ?o) { (:a :u) (:a :v) (:b :v) }
+            OPTIONAL { ?s :p ?o . ?s :p ?s . ?s :p :u } }";
+        assert_eq!(rows(query(&ground, q).unwrap()).len(), 3);
+        assert_eq!(ground.scans.load(Relaxed) + ground.seeks.load(Relaxed) + ground.counts.load(Relaxed), 0);
+
+        let repeated = Observed::new(graph());
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ VALUES ?s {{ {} }}
+            OPTIONAL {{ ?s :p ?x . ?s :p ?y }} }}", ":a ".repeat(512));
+        let answer = rows(query(&repeated, &q).unwrap());
+        assert_eq!(answer.len(), 2048);
+        assert_eq!(repeated.seeks.load(Relaxed), 7);
+        let budget = MemoryBudget::new(60_000);
+        let error = query_with(&repeated, &q, &Options { memory_budget: Some(&budget), ..Options::default() });
+        assert!(matches!(error, Err(e) if e.kind == QueryErrorKind::ResourceLimit));
+        assert_eq!(budget.used(), 0);
+    }
+
+    #[test]
     fn one_right_column_needs_no_scan_for_bound_rows_and_one_for_all_holes() {
         let bound = Observed::new(graph());
         let select = |values: &str| format!("PREFIX : <urn:> SELECT * WHERE {{
@@ -337,5 +358,46 @@ mod stops {
         assert_eq!(query_with(&snap, q, &opts).unwrap_err().kind, QueryErrorKind::Cancelled);
         assert!((2..=4097).contains(&snap.seeks.load(Relaxed)));
         assert_eq!(budget.used(), 0);
+    }
+}
+
+#[test]
+fn optional_arms_form_one_product_or_exactly_one_unchanged_row() {
+    let iris = ["urn:a", "urn:b"].map(|x| NamedNode::new(x).unwrap());
+    for mask in 0..256 {
+        let snap = MemorySnapshot::from_triples((0..8).filter(|i| mask & (1 << i) != 0).map(|i| {
+            Triple::new(iris[i / 4].clone(), iris[i / 2 % 2].clone(), iris[i % 2].clone())
+        }));
+        for first in ["?k :a ?x", "?x :a ?k"] {
+            for second in ["?k :b ?y", "?y :b ?k"] {
+                // Distinct payloads on adjacent equal centers must survive
+                // replay. Opposite degrees exercise both greedy orders.
+                let run = |filter: &str| {
+                    let q = format!("PREFIX : <urn:> SELECT ?k ?tag ?x ?y WHERE {{
+                        VALUES (?k ?tag) {{ (:a 0) (:a 1) (:a 1) }}
+                        OPTIONAL {{ {first} . {second} {filter} }} }}");
+                    rows(query(&snap, &q).unwrap())
+                };
+                assert_eq!(run(""), run("FILTER(!BOUND(?absent))"), "{mask}, {first}, {second}");
+            }
+        }
+    }
+}
+
+#[test]
+fn optional_star_keeps_shared_leaves_partial_bindings_and_unsorted_inputs() {
+    let snap = graph();
+    for pattern in ["?k :p ?x . ?k :p ?y", "?x :p ?k . ?y :p ?k", "?k :p ?x . ?k :p ?x",
+                    "?k :p ?x . ?x :p ?y", "?x :p ?k . ?k :p ?y", "?k :p ?k . ?k :p ?k"] {
+        for input in ["(:a UNDEF) (:b UNDEF) (:c UNDEF) (:d UNDEF)",
+                      "(:b UNDEF) (:a UNDEF) (:c UNDEF) (:a UNDEF)",
+                      "(:u UNDEF) (:u UNDEF) (:u UNDEF)", "(:a :u) (UNDEF :w) (:u UNDEF)"] {
+            let run = |condition: &str| {
+                let q = format!("PREFIX : <urn:> SELECT ?k ?x ?y WHERE {{ VALUES (?k ?x) {{ {input} }}
+                    OPTIONAL {{ {pattern} {condition} }} }} OFFSET 1 LIMIT 5");
+                rows(query(&snap, &q).unwrap())
+            };
+            assert_eq!(run(""), run("FILTER(!BOUND(?unused))"), "{pattern} {input}");
+        }
     }
 }
