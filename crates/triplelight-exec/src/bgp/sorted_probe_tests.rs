@@ -476,6 +476,61 @@ fn parallel_extend_paths_match_serial_output() {
 }
 
 #[test]
+fn short_unary_intersections_preserve_order_multiplicity_and_limits() {
+    let mut triples = Vec::new();
+    // Two long lists, and prefixes just below and above the short cutoff.
+    let cap = CHECK_ROWS as u64;
+    for x in 1..=4 * cap {
+        if x % 3 != 0 { triples.push([x, 500, 600]); }
+        if x <= cap { triples.push([700, 501, 3 * x - 1]); }
+        if x <= cap + 1 { triples.push([x, 502, 600]); }
+    }
+    // The first probe misses. Its successor 5 is the very next candidate,
+    // and the final candidate is beyond the other list.
+    for x in [3, 5, 6, 9, 2000] { triples.push([700, 503, x]); }
+    for x in [5, 7, 8, 9, 10, 12] { triples.push([x, 504, 600]); }
+    let snap = CountingSnap::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+    let p = |id| Slot::Const(Some(TermId(id)));
+    let v = Slot::Var(3);
+    let left = [v, p(500), p(600)];
+    let right = [p(700), p(501), v];
+    let gap = [[p(700), p(503), v], [v, p(504), p(600)]];
+    for (pair, values) in [
+        ([left, right], (1..=cap).map(|x| 3 * x - 1).collect::<Vec<_>>()),
+        (gap, vec![5, 9]),
+        ([gap[0], gap[0]], vec![3, 5, 6, 9, 2000]),
+    ] {
+        let expected: Vec<_> = values.into_iter().map(TermId).collect();
+        for pats in [pair, [pair[1], pair[0]]] {
+            assert!(matches!(bgp.star_plan(&pats, 3), Some(StarPlan::Short(_))));
+            assert_eq!(bgp.project_star_center(&pats, 3, false), expected);
+            assert_eq!(bgp.project_star_center(&pats, 3, true), expected);
+            assert_eq!(bgp.count_star(&pats, 3), (expected.len() as u64, expected.len() as u64));
+        }
+    }
+    let large = [left, [v, p(502), p(600)]];
+    assert!(matches!(bgp.star_plan(&large, 3), Some(StarPlan::General(_))));
+    let expected: Vec<_> = (1..=cap + 1).filter(|x| x % 3 != 0).map(TermId).collect();
+    assert_eq!(bgp.project_star_center(&large, 3, false), expected);
+    assert_eq!(bgp.count_star(&[left, [v, p(999), p(600)]], 3), (0, 0));
+
+    let budget = crate::MemoryBudget::new(8);
+    let tiny = Bgp { budget: Some(&budget), ..bgp };
+    assert_eq!(tiny.count_star(&gap, 3), (2, 2));
+    assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        tiny.project_star_center(&gap, 3, false)
+    })).unwrap_err().is::<crate::OverBudgetStop>());
+
+    let interrupt = crate::Interrupt::new();
+    interrupt.cancel();
+    let cancelled = Bgp { interrupt: Some(&interrupt), ..bgp };
+    assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        cancelled.count_star(&gap, 3)
+    })).unwrap_err().is::<crate::Interrupted>());
+}
+
+#[test]
 fn project_star_center_matches_standard_bgp_bag_multiplicity() {
     let mut t = Vec::new();
     // 120 centers (exercises parallel path >= 64) with varying leaf fanouts and some missing leaves.
@@ -581,6 +636,93 @@ fn count_binary_last_probe_cache_matches_stateless_count() {
     ];
     let expected_dup = (bgp.eval_greedy(&pats_dup, &[], vec![UNBOUND; 2], &mut noop, None).len() / 2) as u64;
     assert_eq!(bgp.count_binary(&pats_dup, Some(&[0, 1])), expected_dup);
+}
+
+#[test]
+fn triangle_intersections_match_leapfrog_in_order_even_with_hubs_and_holes() {
+    let mut triples = Vec::new();
+    let mut expected = Vec::new();
+    let n = LF_PAR_MIN as u64 / 4;
+    // Four seed edges per a, mixed orientations. Only one trailing relation
+    // is at least four times larger. Both sides include >4096-neighbor hubs.
+    for i in 0..n {
+        let a = 100_000 + i;
+        if i % 17 != 1 { triples.push([a, 20, 1]); }
+        for offset in 0..if i == 0 { 5000 } else { 18 } {
+            triples.push([300_000 + i * 2 + offset, 11, a]);
+        }
+        for j in 0..4 {
+            let b = 200_000 + i * 4 + j;
+            triples.push([b, 10, a]);
+            if j != 3 { triples.push([2, 21, b]); }
+            let degree = if i == 2 && j == 1 { 5000 } else if j == 2 { 0 } else { 3 };
+            for offset in 0..degree {
+                let c = 300_000 + i * 2 + j + offset;
+                triples.push([b, 12, c]);
+                if i % 17 != 1 && j != 3 && c % 7 != 0 && c < 305_000
+                    && j + offset < if i == 0 { 5000 } else { 18 }
+                {
+                    expected.extend_from_slice(&[TermId(c), UNBOUND, TermId(b), UNBOUND, TermId(a)]);
+                }
+            }
+        }
+    }
+    for c in 300_000..305_000 {
+        if c % 7 != 0 { triples.push([c, 22, 3]); }
+    }
+    // An alternative unary label is numerous enough to qualify, but spans
+    // more IDs than a bounded bitmap can represent.
+    for i in 0..n { triples.push([100_000 + i, 23, 1]); }
+    triples.push([1 << 50, 23, 1]);
+    // A broad alternative label is checked only after intersection.
+    for c in 300_000..330_000 {
+        if c % 7 != 0 { triples.push([c, 24, 3]); }
+    }
+    let snap = CountingSnap::new(&triples);
+    let p = |id| Slot::Const(Some(TermId(id)));
+    let (a, b, c) = (Slot::Var(4), Slot::Var(2), Slot::Var(0));
+    let pats = [
+        [b, p(10), a], [c, p(11), a], [b, p(12), c],
+        [a, p(20), p(1)], [p(2), p(21), b], [c, p(22), p(3)],
+    ];
+    let bgp = Bgp { snap: &snap, w: 5, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+    let row = [UNBOUND; 5];
+    let counts: Vec<_> = bgp.const_counts(&pats).collect();
+    let (order, plans) = lf_plan(&pats, &counts, Some(vec![4, 2, 0]));
+    assert!(!expected.is_empty());
+    let (out, _) = bgp.triangle(&order, &plans, &counts, Some(&row)).expect("triangle kernel");
+    assert_eq!(out, expected);
+    assert_eq!(bgp.count_leapfrog(&pats, Some(order.clone())), (out.len() / row.len()) as u64);
+
+    let budget = crate::MemoryBudget::new(8 << 20);
+    let ordinary = Bgp { budget: Some(&budget), ..bgp };
+    assert!(ordinary.triangle(&order, &plans, &counts, Some(&row)).is_none());
+    assert_eq!(ordinary.leapfrog(&pats, &row, Some(order.clone())), expected);
+    let duplicate: Vec<_> = pats.iter().copied().chain([pats[1]]).collect();
+    let duplicate_counts: Vec<_> = bgp.const_counts(&duplicate).collect();
+    let (_, duplicate_plans) = lf_plan(&duplicate, &duplicate_counts, Some(order.clone()));
+    assert!(bgp.triangle(&order, &duplicate_plans, &duplicate_counts, Some(&row)).is_none());
+
+    let mut late = pats;
+    late[5] = [c, p(24), p(3)];
+    let late_counts: Vec<_> = bgp.const_counts(&late).collect();
+    let (_, late_plans) = lf_plan(&late, &late_counts, Some(order.clone()));
+    let (late_out, _) = bgp.triangle(&order, &late_plans, &late_counts, Some(&row)).unwrap();
+    assert_eq!(late_out, ordinary.leapfrog(&late, &row, Some(order.clone())));
+    assert_eq!(bgp.count_leapfrog(&late, Some(order.clone())), (late_out.len() / row.len()) as u64);
+
+    let mut sparse = pats;
+    sparse[3] = [a, p(23), p(1)];
+    let sparse_counts: Vec<_> = bgp.const_counts(&sparse).collect();
+    let (_, sparse_plans) = lf_plan(&sparse, &sparse_counts, Some(order.clone()));
+    assert!(bgp.triangle(&order, &sparse_plans, &sparse_counts, Some(&row)).is_none());
+
+    let interrupt = crate::Interrupt::new();
+    interrupt.cancel();
+    let cancelled = Bgp { interrupt: Some(&interrupt), ..bgp };
+    assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        cancelled.triangle(&order, &plans, &counts, None)
+    })).unwrap_err().is::<crate::Interrupted>());
 }
 
 #[test]

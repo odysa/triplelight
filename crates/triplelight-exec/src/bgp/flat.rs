@@ -408,9 +408,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if early.is_empty() && idx.len() == 1 && patterns.len() >= 2 && !self.force_wide_tables {
             let proj_slot = idx[0];
             let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
-            if pats.iter().all(pattern::no_repeated_var)
+            let unary = w == 1 && pats.iter().all(|p| super::unary_key(p, proj_slot).is_some());
+            if unary || (pats.iter().all(pattern::no_repeated_var)
                 && pats.iter().all(|p| matches!(p[1], Slot::Const(_)))
-                && pattern::star_center(&pats) == Some(proj_slot)
+                && pattern::star_center(&pats) == Some(proj_slot))
             {
                 let missing = pats.iter().flatten().any(|s| matches!(s, Slot::Const(None)));
                 let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
@@ -463,10 +464,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             let start_row = start.min(bgp_rows);
             let end_row = length.map_or(bgp_rows, |l| start_row.saturating_add(l).min(bgp_rows));
             out_rows = end_row - start_row;
-            if w == 1 && proj_w == 1 && start_row == 0 {
-                // Single-variable query without OFFSET (e.g. LUBM Q14): reuse `flat` directly with zero copy.
+            if start_row == 0 && idx.iter().copied().eq(0..w) {
+                // Identity projection in slot order: only LIMIT can shorten this buffer.
                 let mut v = flat;
-                v.truncate(end_row);
+                v.truncate(end_row * w);
                 ids = v;
             } else {
                 self.fits((flat.len().saturating_add(out_rows.saturating_mul(proj_w)) as u64).saturating_mul(8));
@@ -700,6 +701,10 @@ mod flat_select_tests {
     fn flat_select_matches_general_path_across_shapes() {
         let snap = fixture_snap();
         let flat_queries = [
+            "SELECT ?p WHERE { ?p <urn:cat> <urn:c0> . ?p <urn:tag> <urn:hot> }",
+            "SELECT DISTINCT ?p WHERE { ?p <urn:tag> <urn:hot> . ?p <urn:cat> <urn:c0> } LIMIT 1 OFFSET 1",
+            "SELECT ?p WHERE { <urn:o0_0> <urn:product> ?p . ?p <urn:cat> <urn:c0> }",
+            "SELECT ?p WHERE { ?p <urn:cat> <urn:absent> . ?p <urn:tag> <urn:hot> }",
             "SELECT ?p WHERE { ?p <urn:cat> ?c }",
             "SELECT ?p ?c WHERE { ?p <urn:cat> ?c . ?p <urn:score> ?s }",
             "SELECT ?p ?c ?s WHERE { ?p <urn:cat> ?c . ?p <urn:score> ?s }",
