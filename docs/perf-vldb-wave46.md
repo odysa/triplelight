@@ -1,13 +1,11 @@
 # Wave 46 · Exact verification one predicate at a time
 
-At a 128 MiB cache target, transposing one predicate at a time reduced
-scratch verification time by 42–46% on three synthetic stores. A single
-oversized predicate took 2.1% longer. Sorting only its endpoints
-eliminated that spill and cut a second, larger spill by one third.
-
-The diagram and space bounds describe the integrated code. The measured
-comparisons below isolate the first two changes, before admitting more
-predicate cursors.
+On WatDiv SF100, verifying the same four-order snapshot with a 128 MiB
+cache target took 4.274 s with the Wave 41 prototype and 2.244 s with
+the new one. Sampled scratch fell from 124.539 MiB to zero. Peak process
+memory rose by 22.4 MiB. The new algorithm checks one predicate at a
+time, so the largest predicate determines the spill size when its
+directory fits. The general fallback still handles larger directories.
 
 ## Where the equality check moved
 
@@ -36,8 +34,8 @@ flowchart TD
 S, P and O denote subject, predicate and object. Filtering a single
 predicate from SPO or SOP gives ordered (S, O) pairs. Doing the same
 for OSP or OPS gives ordered (O, S) pairs. PSO and POS store these two
-sequences in contiguous runs. Checking the two groups independently
-would miss a disagreement between the groups.
+sequences in contiguous runs. The verifier must also prove
+that PSO and POS describe the same triples.
 
 During block validation the verifier records the position immediately
 after each PSO run. For each run it checks the predicate of every row in
@@ -60,9 +58,9 @@ an out-of-range ID by truncation.
 The sort buffer holds 4,194,304 triples or 6,291,456 endpoint pairs.
 At capacity it uses 48 MiB for 8-byte compact pairs or 96 MiB for
 16-byte wide pairs. Compact IDs preserve the base tag and all 29 ordinal
-bits. An oversized predicate needs scratch for its own pairs. The file
-is truncated and reused between such predicates, so peak logical size is
-bounded by the largest run times the pair width.
+bits. An oversized predicate needs scratch for its own pairs. The verifier
+truncates and reuses the file between large predicates, bounding its
+logical size by the largest run times the pair width.
 
 Each active cursor holds one block of 256 pairs. A 48 MiB limit on those
 blocks admits 24,576 compact predicates or 12,288 wide ones. The number
@@ -74,17 +72,35 @@ metadata, decoding buffers and allocator behavior affect process RSS.
 A writable scratch parent outside the snapshot is required even when
 the file stays empty.
 
+## Direct comparison
+
+The six-order grid took 61.8% less time. The single large predicate
+still spilled, but used a third less space. With one more predicate
+than the new limit the fallback took 0.5% longer. On WatDiv SF100, CPU
+time fell by 25.4% and wall time by 47.5%.
+
+[Raw samples](../bench/results/vldb-wave46/direct.json) compare the
+Wave 41 verifier `cc6b0e00` with the complete prototype `e81ea550`.
+This comparison spans changes outside the verifier. The separate
+measurements below isolate the main algorithm changes.
+Each cell shows baseline → candidate. The ratio divides baseline wall
+time by candidate wall time.
+
+| Input | Scratch wall s | CPU s | Peak RSS MiB | Sampled scratch MiB | Ratio |
+|---|---:|---:|---:|---:|---:|
+| 8,604 dense | 3.342 → 1.276 | 3.634 → 1.547 | 86.7 → 55.1 | 50.414 → 0.000 | 2.620× |
+| Single 6.29M | 1.788 → 1.268 | 2.017 → 1.528 | 78.5 → 81.2 | 72.000 → 48.000 | 1.410× |
+| 24,577 dense | 4.395 → 4.416 | 4.386 → 4.411 | 84.8 → 86.6 | 72.003 → 72.003 | 0.995× |
+| WatDiv SF100 | 4.274 → 2.244 | 5.710 → 4.262 | 99.9 → 122.3 | 124.539 → 0.000 | 1.905× |
+
 ## Changes measured separately
 
 ### Sorting one predicate
 
-In every table each cell shows baseline → candidate. The ratio divides
-baseline scratch wall time by candidate scratch wall time.
-
 [Triple transposition](../bench/results/vldb-wave46/vbuffer-vtransposed.json)
 compares `bb6f6da4` → `5ecb1b45`. At this point the sort still holds all
 three IDs. Each cell reports scratch verification except the ordinary wall
-column.
+column. The ratio uses scratch wall time.
 
 | Input | Ordinary wall s | Scratch wall s | CPU s | Peak RSS MiB | Sampled scratch MiB | Ratio |
 |---|---:|---:|---:|---:|---:|---:|
@@ -127,6 +143,51 @@ The larger one still spills. Its largest observed logical file shrank from
 grids moved little. CPU time on the 9,558-predicate fallback rose 1.0%
 even though its median wall time fell 2.0%.
 
+### Compact cursors and direct lookup
+
+[Cursor comparison](../bench/results/vldb-wave46/cursors.json) compares
+`620e0a9d` → `439ccea5`. This step combines storing checked compact
+endpoints with direct indexing and the single-predicate comparison. It
+keeps the earlier limit of 9,557 predicates.
+
+| Input | Scratch wall s | CPU s | Peak RSS MiB | Sampled scratch MiB | Ratio |
+|---|---:|---:|---:|---:|---:|
+| 8,604 dense | 2.596 → 1.294 | 2.866 → 1.568 | 71.2 → 55.1 | 0.000 → 0.000 | 2.007× |
+| 8,604 sparse | 2.644 → 2.318 | 2.960 → 2.626 | 72.3 → 56.1 | 0.000 → 0.000 | 1.141× |
+| 17 dense | 0.188 → 0.155 | 0.249 → 0.214 | 33.1 → 33.1 | 0.000 → 0.000 | 1.211× |
+| Single 4.19M | 1.163 → 1.008 | 2.129 → 1.950 | 74.9 → 74.8 | 0.000 → 0.000 | 1.154× |
+| Single 6.29M | 1.388 → 1.289 | 1.626 → 1.520 | 80.1 → 80.2 | 48.000 → 48.000 | 1.076× |
+| 9,558 dense | 1.607 → 1.569 | 1.722 → 1.718 | 64.7 → 64.5 | 28.002 → 28.002 | 1.025× |
+
+At 8,604 predicates the two grids have identical endpoint relationships.
+The dense IDs allow direct lookup, while sparse IDs need a hash map.
+Both grids used about 16 MiB less peak RSS. Wall time fell by 50.2% on
+the dense grid and 12.3% on the sparse grid. The single-predicate paths
+took 7.1–13.3% less time without changing the amount spilled.
+
+### More predicates at the same active block budget
+
+[Admission comparison](../bench/results/vldb-wave46/threshold.json)
+compares `439ccea5` → `e81ea550`. The 24,576 and 24,577 controls differ
+by exactly one 256-row predicate. The larger grid selects the general
+fallback in both builds.
+
+| Input | Scratch wall s | CPU s | Peak RSS MiB | Sampled scratch MiB | Ratio |
+|---|---:|---:|---:|---:|---:|
+| 8,604 dense | 1.330 → 1.290 | 1.599 → 1.566 | 55.1 → 55.2 | 0.000 → 0.000 | 1.031× |
+| 9,558 dense | 1.602 → 0.417 | 1.707 → 0.501 | 63.8 → 54.1 | 28.002 → 0.000 | 3.842× |
+| 9,558 sparse | 1.675 → 0.731 | 1.964 → 0.863 | 77.7 → 58.2 | 28.002 → 0.000 | 2.290× |
+| 24,576 dense | 4.571 → 1.186 | 4.566 → 1.384 | 84.7 → 87.2 | 72.000 → 0.000 | 3.853× |
+| 24,576 sparse | 4.787 → 2.496 | 5.133 → 2.804 | 84.8 → 88.8 | 72.000 → 0.000 | 1.917× |
+| 24,577 dense | 4.416 → 4.414 | 4.405 → 4.410 | 84.6 → 86.8 | 72.003 → 72.003 | 1.000× |
+
+Admitting the four newly eligible grids reduced wall time by 47.8–74.0%.
+Their peak RSS fell for 9,558 predicates but rose by 2.4–4.0 MiB at
+24,576. Both 24,577-predicate builds used the same scratch space and
+their wall times differed by less than 0.1%. The abrupt change between
+24,576 and 24,577 comes from the bounded cursor array. The fallback
+sorts every other order against SPO.
+
 ## Measured builds and integration
 
 The left column identifies the experimental builds in the receipts.
@@ -146,7 +207,7 @@ match byte for byte. The surrounding code and binary hashes can differ.
 The earlier `bb6f6da4` also corresponds to `72c45174` with one local
 binding moved across allocations in the cursor module. The integrated
 sequence starting at `72c45174` retains that revision's literal
-representation, ordinary IRI decoder and builder. The historical controls include other changes.
+representation, ordinary IRI decoder and builder.
 
 The same campaign also measured [batched dictionary validation](../bench/results/vldb-wave46/vruns-vbatdict.json)
 (`ef84fdb3` → `7b694be4`), [buffer reuse and integration](../bench/results/vldb-wave46/vbatdict-vbuffer.json)
@@ -161,9 +222,11 @@ multiple changes, including the earlier predicate cursors.
 
 ## Protocol
 
-All 208 samples ran on one Linux x86-64 boot with four logical CPUs,
+All 272 samples ran on one Linux x86-64 boot with four logical CPUs,
 four Rayon threads and an explicit 128 MiB cache target. The receipts
-replace the shared boot identifier with its SHA-256 digest.
+replace the shared boot identifier with its SHA-256 digest. Independent
+arm64 rebuilds of all ten generated controls matched each of the
+66 file digests recorded on x86-64.
 
 The [runner](../bench/vldb/verify.py) launches a fresh process for each
 observation, hashes every snapshot file before and after the comparison,
@@ -230,3 +293,41 @@ IRIs in dictionary order, changing ID locality and potentially compressed
 size. The [Wave 41 recipe](perf-vldb-wave41.md#reproduce) identifies the
 three synthetic inputs. The [WatDiv SF100 receipt](../bench/results/vldb-wave22/receipt-watdiv-sf100.json)
 identifies the real generator input and snapshot.
+
+### Check the scratch boundary without sampling
+
+On Linux or macOS, limit the size of each regular file the verifier can
+write. Send its output through pipes so the limit applies to its single
+scratch file. The dense and sparse grids at the cursor limit must pass
+with zero writable bytes. Each spilling case must also fail one byte
+below its expected size. This checks logical file extent outside timing.
+Physical allocation and cumulative I/O can differ.
+
+```bash
+python3 -B - "$B" "$work" <<'PY'
+import errno, resource, signal, subprocess, sys
+from pathlib import Path
+
+binary, work = sys.argv[1], Path(sys.argv[2])
+scratch = work / "scratch"
+
+def verify(name, limit):
+    def restrict():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+
+    run = subprocess.run([binary, "verify", work / name, "--cache-mb=128",
+                          f"--scratch={scratch}"], capture_output=True, preexec_fn=restrict)
+    assert not any(scratch.iterdir())
+    return run
+
+for name, size in [("medium", 0), ("stripes24576", 0), ("big", 0),
+                   ("many", 6_291_712 * 12), ("large", 6_291_473 * 8)]:
+    passed = verify(name, size)
+    assert passed.returncode == 0 and passed.stdout.startswith(b"snapshot verified\n")
+    if size:
+        failed = verify(name, size - 1)
+        assert failed.returncode == 1 and f"os error {errno.EFBIG}".encode() in failed.stderr
+    print(name, size)
+PY
+```
