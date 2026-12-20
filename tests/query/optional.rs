@@ -52,6 +52,40 @@ fn forward_inverse_bound_and_missing_endpoints() {
     compare(&snap, "(1 :a UNDEF) (2 UNDEF :u) (3 UNDEF UNDEF) (4 :missing UNDEF)", "?k :p ?v", 12, true);
 }
 
+#[test]
+fn optional_column_matches_a_filtered_reference_on_every_two_vertex_graph() {
+    let iris = ["urn:a", "urn:b"].map(|x| NamedNode::new(x).unwrap());
+    // One variable in each nonempty subset of the three positions.
+    // The two-node edge universe includes both predicates and self-loops.
+    for mask in 0..256 {
+        let snap = MemorySnapshot::from_triples((0..8).filter(|i| mask & (1 << i) != 0).map(|i| {
+            Triple::new(iris[i / 4].clone(), iris[i / 2 % 2].clone(), iris[i % 2].clone())
+        }));
+        for pattern in ["?v :a :b", ":a ?v :b", ":a :b ?v", "?v ?v :a", "?v :a ?v", ":a ?v ?v", "?v ?v ?v"] {
+            let run = |condition: &str| {
+                let q = format!("PREFIX : <urn:> SELECT * WHERE {{
+                    VALUES (?k ?v) {{ (1 :a) (2 UNDEF) (2 UNDEF) (3 :absent) (4 UNDEF) (5 42) }}
+                    OPTIONAL {{ {pattern} {condition} }} }}");
+                rows(query(&snap, &q).unwrap())
+            };
+            assert_eq!(run(""), run("FILTER(BOUND(?v))"), "mask {mask} pattern {pattern}");
+        }
+    }
+}
+
+#[test]
+fn optional_column_keeps_each_duplicate_and_unbound_row_in_place() {
+    let snap = graph();
+    let values = "(1 :a :u) (2 :b UNDEF) (3 :a :missing) (2 :b UNDEF) (4 :c :u)";
+    compare(&snap, values, ":a :p ?v", 7, false);
+    compare(&snap, values, "?v :p :u", 7, false);
+    compare(&snap, values, "?v :p ?v", 5, false);
+    compare(&snap, values, "?v :absent ?v", 5, false);
+    compare(&snap, values, ":d :p ?v", 7, false);
+    compare(&snap, values, ":a :p :u", 5, false);
+    compare(&snap, values, ":a :p :missing", 5, false);
+}
+
 #[cfg(feature = "rdf-12")]
 #[test]
 fn quoted_terms_as_values_and_structural_patterns() {
@@ -189,6 +223,58 @@ mod stops {
                 if let Some(stop) = &self.interrupt { stop.cancel() }
             }
             self.graph.seek(p, k, t)
+        }
+    }
+
+    #[test]
+    fn one_right_column_needs_no_scan_for_bound_rows_and_one_for_all_holes() {
+        let bound = Observed::new(graph());
+        let select = |values: &str| format!("PREFIX : <urn:> SELECT * WHERE {{
+            VALUES ?v {{ {values} }} OPTIONAL {{ ?v :p ?v }} OPTIONAL {{ :a :p ?v }} }}");
+        let actual = rows(query(&bound, &select(":a :a :missing :c")).unwrap());
+        assert_eq!(actual.len(), 4);
+        assert_eq!(bound.scans.load(Relaxed) + bound.seeks.load(Relaxed) + bound.counts.load(Relaxed), 0);
+
+        let sparse = Observed::new(graph());
+        let values = ":missing UNDEF ".repeat(64);
+        let actual = rows(query(&sparse, &select(&values)).unwrap());
+        assert_eq!(actual.len(), 128);
+        assert!(actual.chunks_exact(2).all(|p| p[0] != p[1]));
+        // Resolving all holes in the first step makes the second redundant.
+        assert_eq!(sparse.scans.load(Relaxed), 1);
+    }
+
+    #[test]
+    fn repeated_free_rows_can_be_rejected_by_exact_single_column_count() {
+        let snap = Observed::new(graph());
+        let values = "1 ".repeat(256);
+        let select = format!("SELECT * WHERE {{ VALUES ?tag {{ {values} }} OPTIONAL {{ <urn:a> <urn:p> ?v }} }}");
+        let budget = MemoryBudget::new(20 << 10);
+        let opts = Options { memory_budget: Some(&budget), ..Default::default() };
+        assert_eq!(query_with(&snap, &select, &opts).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+        assert_eq!(budget.used(), 0);
+        assert_eq!(snap.counts.load(Relaxed), 1);
+        assert_eq!(snap.scans.load(Relaxed), 0);
+    }
+
+    #[test]
+    fn self_join_charges_matches_instead_of_raw_edges_and_releases_on_failure() {
+        let budget = MemoryBudget::new(32 << 10);
+        let opts = Options { memory_budget: Some(&budget), ..Default::default() };
+        let iri = |s| NamedNode::new(format!("urn:{s}")).unwrap();
+        let values = "1 ".repeat(128);
+        let q = format!("SELECT * WHERE {{ VALUES ?tag {{ {values} }} OPTIONAL {{ ?v <urn:p> ?v }} }}");
+        for loops in [0, 1, 2, 64] {
+            let snap = Observed::new(MemorySnapshot::from_triples((0..8192).map(|i|
+                Triple::new(iri(i), NamedNode::new("urn:p").unwrap(), iri(if i < loops { i } else { i+1 })))));
+            let result = query_with(&snap, &q, &opts);
+            if loops == 64 {
+                assert_eq!(result.unwrap_err().kind, QueryErrorKind::ResourceLimit);
+            } else {
+                assert_eq!(rows(result.unwrap()).len(), 128 * loops.max(1));
+            }
+            assert_eq!(snap.scans.load(Relaxed), 1);
+            assert_eq!(budget.used(), 0);
         }
     }
 
