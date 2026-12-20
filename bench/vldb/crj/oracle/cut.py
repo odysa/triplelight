@@ -184,8 +184,11 @@ class PrefixCut:
             chains[root] = chain
         return chains
 
-    def solve(self):
-        value, source_side = self.flow.cut(self.source, self.sink)
+    def solve(self, *, solver=None):
+        if solver is None:
+            value, source_side = self.flow.cut(self.source, self.sink)
+        else:
+            value, source_side = solver(self.flow, self.source, self.sink)
 
         def decode(chains, purchased_side):
             answer = {}
@@ -208,7 +211,7 @@ class PrefixCut:
         return result
 
 
-def minimum(demands):
+def minimum(demands, *, solver=None):
     forward, reverse = {}, {}
     for (s, t), cert in demands.items():
         xs, ys = forward.setdefault(s, set()), reverse.setdefault(t, set())
@@ -219,6 +222,6 @@ def minimum(demands):
     for (s, t), cert in demands.items():
         for x, y in cert.clauses():
             cut.imply(cut.forward[s][x], cut.reverse[t][y])
-    result = cut.solve()
+    result = cut.solve(solver=solver)
     result.check(demands)
     return result
