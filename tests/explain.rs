@@ -109,10 +109,16 @@ fn failed_bgp_restores_phase_depth_for_the_next_explain() {
 fn repeated_optional_child_is_folded_by_algebra_identity() {
     let snapshot = triplelight::storage::MemorySnapshot::from_ntriples(b"<urn:s> <urn:p> <urn:o> .\n".as_slice()).unwrap();
     let values = std::iter::repeat_n("<urn:s>", 1_000).collect::<Vec<_>>().join(" ");
-    let query = format!("SELECT ?s ?o WHERE {{ VALUES ?s {{ {values} }} OPTIONAL {{ ?s <urn:p> ?o }} }}");
-    let report = triplelight::exec::plan_trace::explain(&snapshot, &query, &Default::default()).unwrap();
-    assert!(report.contains("BGP patterns=1 calls=1000"), "{report}");
-    assert!(!report.contains("Operator tree truncated."), "{report}");
+    // A variable predicate still evaluates once per incoming binding.
+    // A fixed edge is probed in a batch. Both must account for every
+    // duplicate input in one operator node in the observed plan.
+    for (predicate, calls) in [("?p", 1_000), ("<urn:p>", 1)] {
+        let query = format!("SELECT ?s ?o WHERE {{ VALUES ?s {{ {values} }} OPTIONAL {{ ?s {predicate} ?o }} }}");
+        let report = triplelight::exec::plan_trace::explain(&snapshot, &query, &Default::default()).unwrap();
+        let expected = format!("BGP patterns=1 calls={calls} bindings_in=1000 rows_out=1000 ");
+        assert_eq!(report.matches(&expected).count(), 1, "{report}");
+        assert!(!report.contains("Operator tree truncated."), "{report}");
+    }
 }
 
 #[test]

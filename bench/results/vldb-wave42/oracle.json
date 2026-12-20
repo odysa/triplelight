@@ -1,0 +1,82 @@
+{
+  "items": 240000,
+  "rdf_sha256": "fce39330d355ca681e9c70547ad195965f856e4153f1592bf083f0eaaf053a72",
+  "answers": {
+    "leaf": [
+      1,
+      "f5301e6d88db02e58f74ff3a23bddd257b90f08c021485c3f3039ca8f3a58a53"
+    ],
+    "small": [
+      1,
+      "cadd7c6f6d43a6fa49e5ea13a9008c55d54d550a3e62bd04589e213a76874024"
+    ],
+    "forward-small": [
+      1,
+      "cadd7c6f6d43a6fa49e5ea13a9008c55d54d550a3e62bd04589e213a76874024"
+    ],
+    "middle": [
+      1,
+      "09bc1e072f8ffc6a2b5cc246166a40e45d3467fdd8c21562c66d1b25e8b0a1be"
+    ],
+    "dense": [
+      1,
+      "6f77e45db34c8ba892fae2de7e9101ff9c115ff68e0c255fa401269c6d1fb51a"
+    ],
+    "forward-dense": [
+      1,
+      "6f77e45db34c8ba892fae2de7e9101ff9c115ff68e0c255fa401269c6d1fb51a"
+    ],
+    "cycle": [
+      1,
+      "6daad5caff244ddf4d9891ee4d6c1948ec1a77c5fb2b48a245b94325d6e28a19"
+    ],
+    "missing": [
+      1,
+      "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+    ],
+    "positive": [
+      1,
+      "29d9bea745903ded0bf3594f9a776434ba094900f1d3988bfec493a4985206ba"
+    ],
+    "optional": [
+      1,
+      "24198712c1047114cf316e6f4d752e42028181e7d3437ded761381146faeae6b"
+    ],
+    "subject": [
+      1,
+      "cadd7c6f6d43a6fa49e5ea13a9008c55d54d550a3e62bd04589e213a76874024"
+    ],
+    "tiny": [
+      1,
+      "8a7641fe86eb1f36efa3767072dff0090d5b944fad7afdfbdb1bf9a4b6fb8136"
+    ],
+    "direct": [
+      1,
+      "b3fae6d5a20e0324a23554947ecfd071277ed1a3efda413fd7364bfe23078bcb"
+    ],
+    "fan": [
+      17,
+      "497e46f10150dd61acc525b069a043b58c9fb9f7939b4acfd517c0cf247563a7"
+    ],
+    "inverse-fan": [
+      17,
+      "497e46f10150dd61acc525b069a043b58c9fb9f7939b4acfd517c0cf247563a7"
+    ],
+    "chain": [
+      17,
+      "768317b9f58462afaa62532cf1b173df243f0c783c08dab9e7c6f1f4921b010b"
+    ],
+    "joined-subject": [
+      17,
+      "d22c392ed32cf51a7016abb4fc0ba48ba7a57f1a0abdd12240b3eb63270f8ad0"
+    ],
+    "joined-merge": [
+      17,
+      "497e46f10150dd61acc525b069a043b58c9fb9f7939b4acfd517c0cf247563a7"
+    ],
+    "joined-scan": [
+      17,
+      "497e46f10150dd61acc525b069a043b58c9fb9f7939b4acfd517c0cf247563a7"
+    ]
+  }
+}
