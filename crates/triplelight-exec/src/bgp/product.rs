@@ -45,7 +45,14 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
 
         let mut out = Vec::new();
         self.probe_row(pat, &rows[..w], &mut out);
-        if out.is_empty() { return Some(out) }
+        Some(self.repeat_group(rows, out, slots))
+    }
+
+    /// Copy the accepted first group in probe order, replacing only
+    /// newly bound slots for each subsequent input row.
+    pub(super) fn repeat_group(&self, rows: &[TermId], mut out: Vec<TermId>, slots: &[usize]) -> Vec<TermId> {
+        if out.is_empty() { return out }
+        let w = self.w;
         let group = out.len();
         let more = group.saturating_mul(rows.len() / w - 1);
         self.check_budget(rows.len().saturating_add(group).saturating_add(more));
@@ -59,6 +66,6 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                 for &v in slots { out[dest + v] = out[source + v] }
             }
         }
-        Some(out)
+        out
     }
 }
