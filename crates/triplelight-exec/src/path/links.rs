@@ -1,7 +1,6 @@
-//! Oriented predicate alternatives under a closure. An existence test
-//! does not observe discovery order or repeated routes. Seek their
-//! union in ID order, including when locating the next possible source.
-//! An alternative *between* closures retains its bag semantics elsewhere.
+//! Oriented predicate alternatives. Inside a closure the first occurrence
+//! of each directed arm suffices. A separate alternative before a closure
+//! keeps every occurrence, including equal arms and overlapping edges.
 use super::{P, TermId, UNBOUND, oriented, storage_failure};
 use crate::storage::Probe;
 
@@ -17,29 +16,39 @@ pub(super) struct Links {
 
 impl Links {
     pub(super) fn compile(step: &P, reverse: bool) -> Option<Self> {
+        Self::collect(step, reverse, false)
+    }
+
+    pub(super) fn alternatives(path: &P) -> Option<Self> {
+        let (step, reverse) = oriented(path, false);
+        if !matches!(step, P::Alt(..)) { return None }
+        Self::collect(step, reverse, true)
+    }
+
+    fn collect(step: &P, reverse: bool, bag: bool) -> Option<Self> {
         let mut set = Self { arms: [(UNBOUND, false); MAX_ARMS], len: 0 };
-        set.add(step, reverse)?;
+        set.add(step, reverse, bag)?;
         (set.len != 0).then_some(set)
     }
 
-    fn add(&mut self, step: &P, reverse: bool) -> Option<()> {
+    fn add(&mut self, step: &P, reverse: bool, bag: bool) -> Option<()> {
         let (step, reverse) = oriented(step, reverse);
         match step {
             P::Link(None) => {}
             P::Link(Some(id)) => {
                 let key = (*id, reverse);
-                if !self.arms[..self.len].contains(&key) {
+                if bag || !self.arms[..self.len].contains(&key) {
                     *self.arms.get_mut(self.len)? = key;
                     self.len += 1;
                 }
             }
-            P::Alt(a, b) => { self.add(a, reverse)?; self.add(b, reverse)?; }
+            P::Alt(a, b) => { self.add(a, reverse, bag)?; self.add(b, reverse, bag)?; }
             _ => return None,
         }
         Some(())
     }
 
-    /// Distinct links in first-occurrence order for emitting traversals.
+    /// Directed links in expression order for emitting traversals.
     pub(super) fn arms(&self) -> &[(TermId, bool)] { &self.arms[..self.len] }
 
     /// Bound seeks between cancellation checks even for several arms.

@@ -10,14 +10,22 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// A fixed-endpoint closure over a slot produced by the BGP is a
     /// unary selection, with no extra columns or duplicate elimination.
     pub(crate) fn try_path_selection(&self, left: &GraphPattern, right: &GraphPattern, input: &[Row]) -> Option<Vec<Row>> {
-        let (GraphPattern::Bgp { patterns }, GraphPattern::Path { subject, path, object }) = (left, right) else { return None };
+        let GraphPattern::Path { subject, path, object } = right else { return None };
+        let (base, first) = match left {
+            GraphPattern::Join { left, right } if matches!(right.as_ref(), GraphPattern::Path { .. }) => (left.as_ref(), Some(right.as_ref())),
+            _ => (left, None),
+        };
+        let GraphPattern::Bgp { patterns } = base else { return None };
         if patterns.is_empty() || !triple_term_free(patterns)
             || input.len() != 1 || input[0].iter().any(|&id| id != UNBOUND)
         {
             return None;
         }
+        if let Some(rows) = self.path_star(patterns, [Some(right), first], input) { return Some(rows) }
+        if first.is_some() { return None }
         let (key, test) = self.membership_test(subject, path, object)?;
         if !patterns.iter().any(|t| self.slots(t).contains(&Slot::Var(key))) { return None }
+        if let Some(rows) = self.path_product(patterns, input, key, right) { return Some(rows) }
         let flat = self.select_bgp_keys(patterns, key, test);
         let w = self.vars.len();
         let _flat = self.reserve(flat.capacity() as u64 * 8);

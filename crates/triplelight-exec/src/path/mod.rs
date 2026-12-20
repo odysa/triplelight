@@ -44,10 +44,13 @@
 //!
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
+mod choice;
 mod cycles;
 mod frontier;
 mod links;
+mod product;
 mod source;
+mod star;
 
 use links::Links;
 
@@ -521,6 +524,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 out.push(row);
             }
             return out.values;
+        }
+        if input.len() == 1 && let Some(rows) = self.choice_rows(s, p, o, &input[0], None) {
+            return rows;
         }
         let mut out = self.list(self.row_bytes());
         let mut memo = FastMap::default();
@@ -1112,6 +1118,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(super) fn try_path_semijoin(
         &self, left: &GraphPattern, right: &GraphPattern, input: &[Row], need: Option<usize>,
     ) -> Option<Vec<Row>> {
+        if need.is_none() && let GraphPattern::Path { subject, path, object } = left {
+            if !matches!(path, Ppe::Alternative(..) | Ppe::Reverse(_))
+                || input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND)
+            { return None }
+            #[cfg(feature = "rdf-12")]
+            if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
+            return self.choice_rows(self.endpoint(subject)?, &self.resolve_path(path), self.endpoint(object)?, &input[0], Some(right));
+        }
         let GraphPattern::Path { subject, path, object } = right else { return None };
         let GraphPattern::Bgp { patterns } = left else { return None };
         let [edge] = patterns.as_slice() else { return None };
