@@ -667,6 +667,10 @@ impl ReadSnapshot {
     pub fn serialize_ids(&self, ids: &exec::IdSolutions) -> Result<String, DatabaseError> {
         Ok(exec::results::serialize_ids_v(ids, &*self.snapshot, crate::storage::Snapshot::has_rdf12_terms(&*self.snapshot))?)
     }
+    /// Formats the SELECT IDs returned by this snapshot as SPARQL Results CSV or TSV.
+    pub fn serialize_delimited(&self, ids: &exec::IdSolutions, format: exec::results::Delimited) -> Result<String, DatabaseError> {
+        Ok(format.serialize_ids(ids, &*self.snapshot)?.1)
+    }
     /// Writes SELECT or ASK as SPARQL Results JSON to `out`, window by window (see `Database::query_json_to_writer`).
     pub fn query_json_to_writer(&self, sparql: &str, out: &mut dyn std::io::Write) -> Result<(), QueryWriteError> {
         self.query_json_to_writer_with_limits(sparql, exec::Entailment::Simple, exec::QueryLimits::default(), out)

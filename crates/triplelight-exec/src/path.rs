@@ -43,7 +43,9 @@ use super::{storage_failure, Ctx, Row, UNBOUND};
 use crate::model::{Perm, TermId};
 use crate::storage::Snapshot;
 use crate::sparql::PropertyPathExpression as Ppe;
-use crate::sparql::TermPattern;
+use crate::sparql::{GraphPattern, TermPattern};
+use crate::pattern::Slot;
+use crate::{phase, plan_trace};
 use crate::id_hash::{FastMap, FastSet};
 use std::sync::Arc;
 
@@ -342,10 +344,320 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
 /// `q` as one predicate link after peeling `^`s, with the direction a traversal in direction `rev` takes over it.
 fn simple_link(q: &P, rev: bool) -> Option<(TermId, bool)> {
-    match q {
-        P::Link(Some(id)) => Some((*id, rev)),
-        P::Rev(inner) => simple_link(inner, !rev),
-        _ => None,
+    let (P::Link(Some(id)), reverse) = oriented(q, rev) else { return None };
+    Some((*id, reverse))
+}
+
+fn oriented(mut p: &P, mut reverse: bool) -> (&P, bool) {
+    while let P::Rev(inner) = p { p = inner; reverse = !reverse }
+    (p, reverse)
+}
+
+/// A semijoin needs all keys or a fallback. A slice can stop on discovery.
+enum Demand {
+    Complete(usize),
+    First(usize),
+}
+
+/// A simple closure, oriented from the anchor.
+struct Walk {
+    predicate: Option<TermId>,
+    reverse: bool,
+    zero: bool,
+    once: bool,
+}
+
+impl Walk {
+    fn from_path(p: &P, reverse: bool) -> Option<Self> {
+        let (p, reverse) = oriented(p, reverse);
+        let q = match p {
+            P::Star(q) | P::Plus(q) | P::Opt(q) => q,
+            _ => return None,
+        };
+        let (P::Link(predicate), reverse) = oriented(q, reverse) else { return None };
+        Some(Self { predicate: *predicate, reverse, zero: !matches!(p, P::Plus(_)), once: matches!(p, P::Opt(_)) })
+    }
+
+    /// The queue is also the discovered nodes in BFS order. For `+` the
+    /// anchor enters it only via a cycle. Each edge, including duplicates
+    /// of already discovered targets, counts against the work bound.
+    fn reachable<S: Snapshot + ?Sized>(
+        &self, graph: &S, start: TermId, demand: Demand, check: impl Fn(),
+    ) -> Option<(Vec<TermId>, FastSet<TermId>)> {
+        let mut queue = Vec::new();
+        let mut seen = FastSet::default();
+        if self.zero {
+            queue.push(start);
+            seen.insert(start);
+        }
+        let Some(predicate) = self.predicate else { return Some((queue, seen)) };
+        let mut next = queue.len();
+        let mut source = start;
+        let (limit, mut edges) = match demand {
+            Demand::Complete(cap) => (cap, 8 * cap),
+            Demand::First(n) => (n, usize::MAX),
+        };
+        if matches!(demand, Demand::First(_)) && next == limit { return Some((queue, seen)) }
+        let perm = if self.reverse { Perm::Pos } else { Perm::Pso };
+        loop {
+            if next.is_multiple_of(256) { check() }
+            for batch in graph.scan(perm, &[predicate, source]) {
+                check();
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                edges = edges.checked_sub(batch.len())?;
+                for &y in &batch.cols[2] {
+                    if seen.insert(y) {
+                        if queue.len() == limit { return None }
+                        queue.push(y);
+                        if matches!(demand, Demand::First(_)) && queue.len() == limit { return Some((queue, seen)) }
+                    }
+                }
+            }
+            if self.once || next == queue.len() { break }
+            source = queue[next];
+            next += 1;
+        }
+        Some((queue, seen))
+    }
+
+    /// Stream start IDs in exactly the order of all_pairs. Every start
+    /// has a result, so the set of starts remembered never exceeds k.
+    fn starts<S: Snapshot + ?Sized>(&self, graph: &S, check: impl Fn(), mut visit: impl FnMut(TermId) -> bool) {
+        let mut seen = FastSet::default();
+        if self.zero {
+            // First subjects by ID, then objects that were not subjects.
+            for perm in [Perm::Spo, Perm::Osp] {
+                let mut probe = graph.probe(perm);
+                let mut target = UNBOUND;
+                while let Some(x) = probe.seek(&[], target).unwrap_or_else(|e| storage_failure(e)) {
+                    check();
+                    if seen.insert(x) && !visit(x) { return }
+                    let Some(t) = x.0.checked_add(1) else { break };
+                    target = TermId(t);
+                }
+            }
+        } else if let Some(predicate) = self.predicate {
+            // For an inverse link the *first occurrence* of each object
+            // in PSO determines its position, not the POS order.
+            for batch in graph.scan(Perm::Pso, &[predicate]) {
+                check();
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                for &x in &batch.cols[if self.reverse { 2 } else { 1 }] {
+                    if seen.insert(x) && !visit(x) { return }
+                }
+            }
+        }
+    }
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Short LIMIT / OFFSET without materializing the complete closure,
+    /// graph domain or CSR. For two unbound ends, an outer inverse swaps
+    /// output columns while an inner inverse changes the traversal.
+    pub(super) fn first_path(
+        &self, subject: &TermPattern, p: &Ppe, object: &TermPattern, need: usize,
+    ) -> Option<Vec<Row>> {
+        if need == 0 { return Some(Vec::new()) }
+        if need > 4096 { return None }
+        #[cfg(feature = "rdf-12")]
+        if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
+        let (s, o) = (self.endpoint(subject)?, self.endpoint(object)?);
+        let p = self.resolve_path(p);
+        let (anchor, swap, equal, walk) = match (s, o) {
+            (Endpoint::Term(x), Endpoint::Column(_)) => (Some(x), false, false, Walk::from_path(&p, false)?),
+            (Endpoint::Column(_), Endpoint::Term(x)) => (Some(x), true, false, Walk::from_path(&p, true)?),
+            (Endpoint::Column(a), Endpoint::Column(b)) => {
+                let (path, swap) = oriented(&p, false);
+                let walk = Walk::from_path(path, false)?;
+                if a == b && !walk.zero { return None }
+                (None, swap, a == b, walk)
+            }
+            _ => return None,
+        };
+        let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let mut out = Vec::new();
+        on_data!(self, |g| {
+            let mut visit = |x| {
+                let ends = if equal { vec![x] } else {
+                    let demand = Demand::First(need - out.len());
+                    walk.reachable(g, x, demand, || self.check()).expect("prefix never requests fallback").0
+                };
+                for y in ends {
+                    let mut row = self.empty_row();
+                    let (a, b) = if swap { (y, x) } else { (x, y) };
+                    if s.bind(&mut row, a) && o.bind(&mut row, b) { out.push(row) }
+                }
+                out.len() < need
+            };
+            if let Some(x) = anchor { visit(x); } else { walk.starts(g, || self.check(), visit) }
+        });
+        self.fits(out.len() as u64 * self.row_bytes());
+        if let Some(tr) = tr { tr.finish("path-first-k", out.len()) }
+        Some(out)
+    }
+
+    /// A path has no expressions reading outer bindings, so it is always
+    /// safe to pass the left rows into it. When the bounded walk declines,
+    /// run that ordinary join directly to avoid repeating the speculation.
+    pub(super) fn first_path_join(
+        &self, left: &GraphPattern, right: &GraphPattern, input: &[Row], need: usize,
+    ) -> Option<Vec<Row>> {
+        if need > 4096 || !matches!(right, GraphPattern::Path { .. })
+            || !matches!(left, GraphPattern::Bgp { patterns } if patterns.len() == 1) { return None }
+        if need == 0 { return Some(Vec::new()) }
+        Some(self.try_path_semijoin(left, right, input, Some(need)).unwrap_or_else(|| {
+            let mut rows = self.eval(right, self.eval(left, input.to_vec()));
+            rows.truncate(need);
+            rows
+        }))
+    }
+
+    /// Share an anchored closure across a join. For example, `?x :a/:b* :c`
+    /// is a join on a fresh blank node. Each :a edge has exactly one witness
+    /// or none, even if the walk has cycles or several routes to :c. Two :a
+    /// objects for the same ?x are still two edges and produce two rows.
+    ///
+    /// Speculation is bounded. A small first relation may have few distinct
+    /// keys and a very large reverse neighbourhood. If the walk exceeds its
+    /// allowance, discard it and leave the forward evaluation untouched.
+    pub(super) fn try_path_semijoin(
+        &self, left: &GraphPattern, right: &GraphPattern, input: &[Row], need: Option<usize>,
+    ) -> Option<Vec<Row>> {
+        let GraphPattern::Path { subject, path, object } = right else { return None };
+        let GraphPattern::Bgp { patterns } = left else { return None };
+        let [edge] = patterns.as_slice() else { return None };
+        if input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND) { return None }
+        #[cfg(feature = "rdf-12")]
+        if crate::triple_term::has_triple_term(edge)
+            || matches!(subject, TermPattern::Triple(_))
+            || matches!(object, TermPattern::Triple(_)) { return None }
+        let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = self.slots(edge) else { return None };
+        let (key, anchor, backwards) = match (self.endpoint(subject)?, self.endpoint(object)?) {
+            (Endpoint::Column(k), Endpoint::Term(x)) => (k, x, true),
+            (Endpoint::Term(x), Endpoint::Column(k)) => (k, x, false),
+            _ => return None,
+        };
+        if s == o || (key != s && key != o) { return None }
+        let walk = Walk::from_path(&self.resolve_path(path), backwards)?;
+        let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
+        let rows = self.count(Perm::Pso, &[p]);
+        // Bound speculative seeks, and leave space for the output. At
+        // most 64 bytes per reached ID for the queue and hash set.
+        let mut limit = (rows / 16).min(1 << 18);
+        if let Some(b) = self.budget { limit = limit.min(b.available() / 128) }
+        if limit < 4 { return None }
+        let (mut keys, seen) = on_data!(self, |g| walk.reachable(g, anchor, Demand::Complete(limit as usize), || self.check()))?;
+        let _charge = self.reserve(64 * keys.len() as u64);
+        let mut partial = need.is_some();
+        let probe = if keys.len() as u64 * 64 <= rows {
+            if key == s {
+                true
+            } else {
+                // Object probes require a sort back into PSO order.
+                // Count the matches first so a single high-degree key
+                // cannot force a sort of most of the first relation.
+                let cap = (rows / 8).min(1 << 18);
+                let mut index = on_data!(self, |g| g.probe(Perm::Pos));
+                let mut matches = 0;
+                let fits = keys.iter().all(|&x| {
+                    self.check();
+                    let n = index.count(&[p, x]).unwrap_or_else(|e| storage_failure(e));
+                    if n > cap - matches { return false }
+                    matches += n;
+                    true
+                });
+                // If all qualifying rows are needed, whole runs and one
+                // sort cost less than advancing one cursor per output.
+                partial = need.is_some_and(|n| matches > n as u64);
+                fits
+            }
+        } else { false };
+        let out = phase::bgp(|| {
+            let mut out = Vec::new();
+            let mut push = |a, b| {
+                if out.len().is_multiple_of(4096) {
+                    self.check();
+                    self.fits((out.len() as u64 + 1) * self.row_bytes());
+                }
+                let mut row = self.empty_row();
+                row[s] = a;
+                row[o] = b;
+                out.push(row);
+                Some(out.len()) == need
+            };
+            if probe && partial {
+                on_data!(self, |g| first_edges(g, p, &mut keys, key == s, || self.check(), push));
+            } else if probe {
+                keys.sort_unstable();
+                let perm = if key == s { Perm::Pso } else { Perm::Pos };
+                let mut index = on_data!(self, |g| g.probe(perm));
+                for &x in &keys {
+                    self.check();
+                    index.visit(&[p, x], &mut |y| { if key == s { push(x, y); } else { push(y, x); } })
+                        .unwrap_or_else(|e| storage_failure(e));
+                }
+                if key == o { out.sort_unstable_by_key(|row| (row[s], row[o])) }
+            } else {
+                on_data!(self, |g| 'scan: for batch in g.scan(Perm::Pso, &[p]) {
+                    self.check();
+                    let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                    for (&a, &b) in batch.cols[1].iter().zip(&batch.cols[2]) {
+                        if seen.contains(if key == s { &a } else { &b }) && push(a, b) { break 'scan }
+                    }
+                });
+            }
+            out
+        });
+        self.fits(out.len() as u64 * self.row_bytes());
+        if let Some(mut tr) = tr {
+            tr.note("edges", rows);
+            tr.note("keys", keys.len());
+            if let Some(n) = need {
+                tr.note("first", n);
+                if probe && partial && key == o { tr.note("merge", 1) }
+            }
+            tr.finish(if probe { "path-probe" } else { "path-scan" }, out.len());
+        }
+        Some(out)
+    }
+}
+
+/// Prefix of a sparse semijoin in PSO order. Subject keys concatenate.
+/// Object keys are sorted runs of subjects, so merge their heads by
+/// (subject, object). A subject reached through two keys still occurs twice.
+fn first_edges<S: Snapshot + ?Sized>(
+    graph: &S, p: TermId, keys: &mut [TermId], subjects: bool,
+    check: impl Fn(), mut full: impl FnMut(TermId, TermId) -> bool,
+) {
+    if subjects {
+        keys.sort_unstable();
+        for &x in keys.iter() {
+            check();
+            for batch in graph.scan(Perm::Pso, &[p, x]) {
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                for &y in &batch.cols[2] {
+                    if full(x, y) { return }
+                }
+            }
+        }
+        return;
+    }
+    use std::cmp::Reverse;
+    let mut index = graph.probe(Perm::Pos);
+    let mut heads = std::collections::BinaryHeap::with_capacity(keys.len());
+    let mut next = |object, target| {
+        check();
+        let s = index.seek(&[p, object], target).unwrap_or_else(|e| storage_failure(e))?;
+        Some(Reverse((s, object)))
+    };
+    for &o in keys.iter() {
+        if let Some(head) = next(o, UNBOUND) { heads.push(head) }
+    }
+    while let Some(Reverse((s, o))) = heads.pop() {
+        if full(s, o) { return }
+        if let Some(t) = s.0.checked_add(1)
+            && let Some(head) = next(o, TermId(t))
+        { heads.push(head) }
     }
 }
 

@@ -313,11 +313,10 @@ fn catching_query_failure<T>(f: impl FnOnce() -> Result<T, QueryError>) -> Resul
     }
 }
 
-fn run<S: Snapshot>(snap: &S, dataset: Option<&dyn DatasetView>, text: &str, opts: &Options<'_>, extensions: udf::QueryExtensions<'_>) -> Result<QueryResult, QueryError> {
+fn parse_query(text: &str, extensions: udf::QueryExtensions<'_>) -> Result<Query, QueryError> {
     let is_aggregate = |iri: &str| extensions.functions.and_then(|f| f.aggregate(iri)).is_some();
     let lookup = extensions.functions.map(|_| &is_aggregate as &dyn Fn(&str) -> bool);
-    let q = phase::parse(|| crate::sparql::parse_query_with_aggregates(text, None, lookup)).map_err(|e| QueryError::new(QueryErrorKind::Syntax, e.to_string()))?;
-    run_query(snap, dataset, &q, opts, extensions)
+    phase::parse(|| crate::sparql::parse_query_with_aggregates(text, None, lookup)).map_err(|e| QueryError::new(QueryErrorKind::Syntax, e.to_string()))
 }
 
 /// Evaluates `text` against an RDF dataset (task #36): `snap` is the dataset's stored default graph and dictionary,
@@ -353,10 +352,19 @@ pub fn query_with_extensions<S: Snapshot>(
     opts: &Options<'_>,
     extensions: udf::QueryExtensions<'_>,
 ) -> Result<QueryResult, QueryError> {
-    catching_query_failure(|| run(snap, dataset, text, opts, extensions))
+    catching_query_failure(|| run_query(snap, dataset, &parse_query(text, extensions)?, opts, extensions))
 }
 
 fn run_query<S: Snapshot>(snap: &S, dataset: Option<&dyn DatasetView>, q: &Query, opts: &Options<'_>, extensions: udf::QueryExtensions<'_>) -> Result<QueryResult, QueryError> {
+    run_with_select(snap, dataset, q, opts, extensions, run_select)
+}
+
+/// A result consumer may specialize SELECT delivery after the same checks,
+/// graph resolution and variable registration as the ordinary evaluator.
+fn run_with_select<S: Snapshot, T: From<QueryResult>>(
+    snap: &S, dataset: Option<&dyn DatasetView>, q: &Query, opts: &Options<'_>, extensions: udf::QueryExtensions<'_>,
+    select: impl FnOnce(&mut Ctx<'_, S>, &S, &GraphPattern, &Options<'_>) -> Result<T, QueryError>,
+) -> Result<T, QueryError> {
     // Reject what we do not evaluate instead of answering it wrongly (ignored GRAPH, a function that errors per row).
     if let Some(reason) = support::unsupported(q, dataset.is_some(), extensions.functions) { return Err(QueryError::new(QueryErrorKind::Unsupported, reason)) }
     // Direct executor callers may request the linked RDFS provider without an embedded registry.
@@ -387,11 +395,14 @@ fn run_query<S: Snapshot>(snap: &S, dataset: Option<&dyn DatasetView>, q: &Query
     let views = Views::new(provider, snap as &dyn Snapshot, default, dataset, &named).unwrap_or_else(|e| storage_failure(e));
     let mut ctx = Ctx::for_query(snap, dataset, &views, named, q, opts, extensions, path::CsrLimits::default());
     match q {
-        Query::Select { pattern, .. } => run_select(&mut ctx, snap, pattern, opts),
+        Query::Select { pattern, .. } => {
+            ctx.register_all(pattern);
+            return select(&mut ctx, snap, pattern, opts);
+        }
         Query::Ask { pattern, .. } => run_ask(&mut ctx, pattern),
         Query::Construct { template, pattern, .. } => run_construct(&mut ctx, template, pattern),
         Query::Describe { pattern, .. } => run_describe(&mut ctx, pattern),
-    }
+    }.map(T::from)
 }
 
 fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPattern, opts: &Options<'_>) -> Result<QueryResult, QueryError> {
@@ -404,7 +415,6 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         }
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
-    ctx.register_all(pattern);
     let sol = match ctx.try_flat_select(pattern, &vars) {
         Some(sol) => sol,
         None => {
@@ -773,6 +783,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Bgp { patterns } => self.eval_bgp(patterns, input),
             GraphPattern::Join { left, right } => {
                 if let Some(rows) = self.try_shared_count_join(left, right, &input) {
+                    return rows;
+                }
+                if let Some(rows) = self.try_path_semijoin(left, right, &input, None) {
                     return rows;
                 }
                 let l = self.eval(left, input);

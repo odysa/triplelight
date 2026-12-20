@@ -108,18 +108,29 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         (!names.iter().any(|name| name == variable.as_str())).then_some((expression, col))
     }
 
-    /// The first `need` solutions of `p` in index order, when `p` is a one-pattern BGP (optionally under a
-    /// projection) evaluated from a single all-unbound row; `None` for any other shape (the caller evaluates fully).
+    /// First solutions of an unordered BGP scan or property path, optionally projected.
+    /// A more general shape or nonempty incoming binding needs full evaluation.
     fn first_matches(&self, p: &GraphPattern, input: &[Row], need: usize) -> Option<Vec<Row>> {
         if input.len() != 1 || input[0].iter().any(|&x| x != UNBOUND) { return None }
-        let (patterns, keep) = match p {
-            GraphPattern::Bgp { patterns } => (patterns, None),
-            GraphPattern::Project { inner, variables } => match inner.as_ref() {
-                GraphPattern::Bgp { patterns } => (patterns, Some(variables.iter().map(|v| self.var(v)).collect::<HashSet<usize>>())),
-                _ => return None,
-            },
-            _ => return None,
+        let (inner, keep) = match p {
+            GraphPattern::Project { inner, variables } => (inner.as_ref(), Some(variables)),
+            _ => (p, None),
         };
+        let GraphPattern::Bgp { patterns } = inner else {
+            let mut rows = match inner {
+                GraphPattern::Path { subject, path, object } => self.first_path(subject, path, object, need)?,
+                GraphPattern::Join { left, right } => self.first_path_join(left, right, input, need)?,
+                _ => return None,
+            };
+            if let Some(vars) = keep {
+                let cols: HashSet<_> = vars.iter().map(|v| self.var(v)).collect();
+                for row in &mut rows {
+                    for (i, id) in row.iter_mut().enumerate() { if !cols.contains(&i) { *id = UNBOUND } }
+                }
+            }
+            return Some(rows);
+        };
+        let keep = keep.map(|vars| vars.iter().map(|v| self.var(v)).collect::<HashSet<_>>());
         let [t] = patterns.as_slice() else { return None };
         #[cfg(feature = "rdf-12")]
         if triple_term::has_triple_term(t) { return None }
