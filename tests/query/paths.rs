@@ -547,3 +547,76 @@ fn shared_successors_need_one_adjacency_list_and_large_walks_stop_cleanly() {
     assert_eq!(query_with(&snap, q, &Options { memory_budget: Some(&tiny), ..Options::default() }).unwrap_err().kind, QueryErrorKind::ResourceLimit);
     assert_eq!(tiny.used(), 0);
 }
+
+#[test]
+fn reversed_suffix_proofs_preserve_middle_terms_duplicate_routes_and_slices() {
+    use triplelight::exec::{Options, plan_trace};
+    use std::fmt::Write;
+    let mut data = String::from(DATA);
+    for i in 0..20 {
+        // Multiply possible routes but keep two distinct middle terms.
+        writeln!(data, "<http://ex/n{i}> <http://ex/q> <http://ex/a> .").unwrap();
+        writeln!(data, "<http://ex/n{i}> <http://ex/p> <http://ex/n{}> .", (i + 1) % 20).unwrap();
+        writeln!(data, "<http://ex/n{i}> <http://ex/p> <http://ex/leaf{i}> .").unwrap();
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |q: &str| {
+        let (answer, trace) = plan_trace::capture(|| query(&snap, q).unwrap());
+        let QueryResult::Solutions { rows, .. } = answer else { panic!("{q}") };
+        (rows, trace.join("\n"))
+    };
+    for (body, eligible) in [
+        ("?s :p* ?k . ?k :q* :a", true),
+        ("?s :p* ?k . ?k :q+ :a", true),
+        ("?s :p? ?k . ?k :q? :a", true),
+        ("?s :p? ?k . ?k :q :a", true),
+        ("?s :p* ?k . :a :p* ?k", true),
+        ("?s (^:p)* ?k . :n8 :p ?k", true),
+        ("?s (^:p)? ?k . ?k :p* :leaf8", true),
+        ("?s :unknown* ?k . ?k :q? :a", true),
+        ("?s :p* ?k . ?k :unknown* :leaf8", true),
+        ("?s :p* ?k . ?k :q* :absent", false),
+        ("?s :p+ ?k . ?k :q* :a", false),
+        ("?s :p* ?s . ?s :q* :a", false),
+        ("?s :p* ?k . ?s :q* :a", false),
+        ("?s :p* ?k . ?k (:p|:q) :a", false),
+        ("?s :p* ?k . ?k ?pr :a", false),
+        ("?s :p* ?k . ?k :q* ?another", false),
+    ] {
+        let q = |guard: &str| format!("PREFIX : <http://ex/> SELECT ?s ?k WHERE {{ {guard} {body} }}");
+        let (answer, trace) = run(&q(""));
+        let (expected, slow) = run(&q("VALUES ?unused { :unit }"));
+        assert!(!slow.contains("path-witnesses"), "generic reference {body} {slow}");
+        assert_eq!(answer, expected, "{body}");
+        let explanation = plan_trace::explain(&snap, &q(""), &Options::default()).unwrap();
+        assert_eq!(trace.contains("path-witnesses"), eligible, "{body} {explanation}");
+        assert_eq!(run(&format!("{} OFFSET 3 LIMIT 11", q(""))).0, expected.into_iter().skip(3).take(11).collect::<Vec<_>>(), "{body}");
+    }
+    // Sequence syntax hides the middle variable. The projected bag
+    // must still contain all distinct middle-term witnesses.
+    let (answer, trace) = run("PREFIX : <http://ex/> SELECT ?s WHERE { ?s :p*/:q* :a }");
+    assert!(trace.contains("path-witnesses"));
+    assert_eq!(answer.iter().filter(|r| r[0].as_ref().unwrap().to_string() == "<http://ex/n0>").count(), 20);
+}
+
+#[test]
+fn selective_nullable_chain_fits_without_materializing_the_domain() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let mut data = String::from(DATA);
+    for i in 0..4096 {
+        data.push_str(&format!("<urn:s{i}> <urn:unrelated> <urn:o{i}> .\n"));
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let budget = MemoryBudget::new(8192);
+    let run = |q: &str| query_with(&snap, q, &Options { memory_budget: Some(&budget), ..Options::default() });
+    let q = "PREFIX : <http://ex/> SELECT ?s ?k WHERE { ?s :p* ?k . ?k :q* :b }";
+    let QueryResult::Solutions { rows, .. } = run(q).unwrap() else { panic!() };
+    assert_eq!(rows.len(), 6);
+    assert_eq!(budget.used(), 0);
+    let all = "SELECT ?s ?k WHERE { ?s <urn:unrelated>* ?k . ?k <urn:unrelated>* <urn:o1> }";
+    let QueryResult::Solutions { rows, .. } = run(all).unwrap() else { panic!() };
+    assert_eq!(rows.len(), 3);
+    let wide = "SELECT ?s ?k WHERE { ?s <urn:unrelated>* ?k }";
+    assert_eq!(run(wide).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(budget.used(), 0);
+}

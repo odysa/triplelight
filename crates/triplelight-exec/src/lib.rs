@@ -785,6 +785,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 if let Some(rows) = self.try_shared_count_join(left, right, &input) {
                     return rows;
                 }
+                if let Some(rows) = self.path_witnesses(left, right, &input) {
+                    return rows;
+                }
                 if let Some(rows) = self.try_path_semijoin(left, right, &input, None) {
                     return rows;
                 }
