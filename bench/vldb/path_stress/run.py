@@ -70,7 +70,7 @@ def reachable(edges, start, op):
     return result
 
 
-def queries(directory, parents, children, categories, rare):
+def queries(directory, parents, children, categories, rare, *, joined_items=None):
     expected = {}
     directory.mkdir()
 
@@ -109,6 +109,15 @@ def queries(directory, parents, children, categories, rare):
     prefix("fan", "?x :fan+ ?y", ["A"] * 17)
     prefix("inverse-fan", "?y (^:fan)+ ?x", ["A"] * 17)
     prefix("chain", ":I0 :next+ ?x", [f"I{i}" for i in range(6, 23)])
+    if joined_items is not None:
+        # C3501 is a leaf, so projected category terms are identical.
+        # The fan selects only items I0 through I39999. Both endpoints of
+        # this chain are in that range, giving at least 22 matching edges.
+        rows = max(0, min(17, categories[3501] - 5))
+        prefix("joined-subject", "?x :contains ?item . ?x :up* :C3501", ["C3501"] * rows)
+        for name, end in [("joined-merge", 48), ("joined-scan", 719)]:
+            anchor = min(end, joined_items)
+            prefix(name, f"?x :fan ?item . ?item :next* :I{anchor}", ["A"] * 17)
     return expected
 
 
@@ -129,6 +138,7 @@ def main():
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--modes", nargs="+", choices=("http", "owned", "ids"), default=["http", "ids"])
     parser.add_argument("--generate-only", action="store_true")
+    parser.add_argument("--joined-slices", action="store_true", help="also test LIMIT over anchored joins")
     args = parser.parse_args()
     if args.items < 22 or args.runs < 1 or len(set(args.modes)) != len(args.modes):
         parser.error("need at least 22 items, positive runs, and distinct modes")
@@ -137,7 +147,8 @@ def main():
     rdf, suite, store = work / "data.nt", work / "queries", work / "store"
     with rdf.open("wb") as file:
         sha, parents, children, categories, rare = graph(file, args.items)
-    answers = queries(suite, parents, children, categories, rare)
+    answers = queries(suite, parents, children, categories, rare,
+                      joined_items=args.items if args.joined_slices else None)
     oracle = {"items": args.items, "rdf_sha256": sha, "answers": answers}
     (work / "oracle.json").write_text(json.dumps(oracle, indent=2) + "\n")
     if args.generate_only:

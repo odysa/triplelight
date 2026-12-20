@@ -38,6 +38,10 @@ answers or disagreement with the independent Python oracle.
 * Chain returns a deterministic slice of a single-successor path. Fan and
   inverse-fan vary which end starts the walk. Projecting the common hub
   makes every possible slice the same typed multiset regardless of IDs.
+* Add `--joined-slices` to exercise a subject lookup, an object-key merge
+  and a dense scan under the same offset and limit. At the default scale
+  the two fan joins select 49 and 720 chain positions respectively. The
+  engine can choose a different access path at smaller scales.
 
 The shapes intentionally vary which work a physical plan can avoid.
 Timing includes full result consumption. Build time and graph generation

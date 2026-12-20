@@ -29,6 +29,10 @@ class PathStress(unittest.TestCase):
             suite = Path(tmp) / "queries"
             expected = queries(suite, parents, children, categories, rare)
             self.assertEqual(set(expected), {p.stem for p in suite.glob("*.rq")})
+            joined = queries(Path(tmp) / "joined", parents, children, categories, rare, joined_items=100)
+            self.assertEqual(joined["joined-merge"], expected["fan"])
+            self.assertEqual(joined["joined-scan"], expected["fan"])
+            self.assertEqual(joined["joined-subject"][0], 0)
             samples = {k: {"answer": v} for k, v in expected.items()}
             check(expected, samples)
             samples["chain"] = {"answer": expected["fan"]}
