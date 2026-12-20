@@ -319,7 +319,7 @@ impl Builder {
         stream.discard()?;
         checkpoint(1)?;
         let mut assignments = mapping.finish_stream()?;
-        let layout = permutation::TripleLayout::for_terms(unique);
+        let mut layout = permutation::TripleLayout::for_terms(unique);
         let raw = scratch.join(".triples.raw");
         let quad_raw = scratch.join(".quads.raw");
         let mut triples = BufWriter::with_capacity(
@@ -342,7 +342,7 @@ impl Builder {
         if let Some(shards) = dedup_rows {
             // The deduplicating parse reads N-Triples only; it has no quad or graph-name rows to remap.
             if self.quads + self.graph_names > 0 { return Err(bad("deduplicated build with named graphs")) }
-            remap_dedup(&mut assignments, direct, &shards, &mut triples, self.triples, layout)?;
+            remap_dedup(&mut assignments, direct, &shards, &mut triples, self.triples, &mut layout)?;
         } else {
         for row in 0..rows {
             let arity = if row < self.triples { 3 } else if row < self.triples + self.quads { 4 } else { 1 };
@@ -705,7 +705,7 @@ fn decode_local(next: &mut u64, distance: u32) -> io::Result<u64> {
 fn remap_rows(
     sh: &DedupShard,
     out: &mut impl Write,
-    layout: permutation::TripleLayout,
+    layout: &mut permutation::TripleLayout,
     mut translate: impl FnMut(u64, usize) -> io::Result<u64>,
 ) -> io::Result<()> {
     let mut input = BufReader::with_capacity(1 << 20, File::open(&sh.rows)?);
@@ -738,7 +738,7 @@ fn remap_sorted(
     sh: &DedupShard,
     assignments: &mut FixedStream<17>,
     out: &mut impl Write,
-    layout: permutation::TripleLayout,
+    layout: &mut permutation::TripleLayout,
 ) -> io::Result<()> {
     if sh.lookback > sh.locals { return Err(bad("invalid dedup lookback")) }
     let window = usize::try_from(sh.lookback).map_err(|_| bad("dedup lookback overflow"))?;
@@ -766,7 +766,7 @@ fn remap_sorted(
 
 /// Write `.triples.raw` one shard at a time. Use the direct translations if they fit,
 /// otherwise consume the external mapping sort as a bounded stream.
-fn remap_dedup(assignments: &mut FixedStream<17>, direct: Option<DirectMap>, shards: &[DedupShard], out: &mut impl Write, triples: u64, layout: permutation::TripleLayout) -> io::Result<()> {
+fn remap_dedup(assignments: &mut FixedStream<17>, direct: Option<DirectMap>, shards: &[DedupShard], out: &mut impl Write, triples: u64, layout: &mut permutation::TripleLayout) -> io::Result<()> {
     let mut total = 0u64;
     for (shard, sh) in shards.iter().enumerate() {
         if let Some(DirectMap(tables)) = &direct {
@@ -926,7 +926,7 @@ mod tests {
             DedupShard { rows: root.join("empty"), locals: 0, triples: 0, lookback: 0 },
             DedupShard { rows: root.join("rows"), locals: 2, triples: 1, lookback: 2 },
         ];
-        let layout = permutation::TripleLayout::for_terms(2);
+        let mut layout = permutation::TripleLayout::for_terms(2);
         let mut direct = DirectMap::new(&shards, 16).unwrap();
         assert!(DirectMap::new(&shards, 15).is_none());
         let mut sorted = FixedSort::new(&root, 1 << 20).unwrap();
@@ -951,7 +951,7 @@ mod tests {
             fs::write(&shards[0].rows, []).unwrap();
             fs::write(&shards[1].rows, [0u32, 0, 2].map(u32::to_be_bytes).as_flattened()).unwrap();
             let mut raw = Vec::new();
-            remap_dedup(&mut sorted, direct, &shards, &mut raw, 1, layout).map(|_| raw)
+            remap_dedup(&mut sorted, direct, &shards, &mut raw, 1, &mut layout).map(|_| raw)
         };
         assert!(build(DirectMap::new(&shards, 16)).is_err());
         assert_eq!(build(Some(direct)).unwrap(), build(None).unwrap());
@@ -964,7 +964,7 @@ mod tests {
         let triples = 15_000;
         let locals = 2 * triples + 1;
         let sh = DedupShard { rows: root.join("rows"), locals, triples, lookback: 3 };
-        let layout = permutation::TripleLayout::for_terms(locals);
+        let mut layout = permutation::TripleLayout::for_terms(locals);
         let global = |local| (1u64 << 60) | (locals - local - 1);
         let mut sorted = FixedSort::<17>::new(&root, 192 << 10).unwrap();
         for local in (0..locals).rev() {
@@ -984,7 +984,7 @@ mod tests {
         }
         fs::write(&sh.rows, rows).unwrap();
         let mut actual = Vec::new();
-        remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut actual, triples, layout).unwrap();
+        remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut actual, triples, &mut layout).unwrap();
         assert_eq!(actual, expected);
         assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
         fs::remove_dir(root).unwrap();
@@ -1015,7 +1015,7 @@ mod tests {
         };
         for n in [11, 13] {
             fs::write(&sh.rows, vec![0; n]).unwrap();
-            let result = remap_rows(&sh, &mut Vec::new(), permutation::TripleLayout::for_terms(3), |local, _| Ok((1 << 60) | local));
+            let result = remap_rows(&sh, &mut Vec::new(), &mut permutation::TripleLayout::for_terms(3), |local, _| Ok((1 << 60) | local));
             assert!(result.is_err());
         }
         fs::remove_file(sh.rows).unwrap();
@@ -1036,8 +1036,8 @@ mod tests {
                 record[9..].copy_from_slice(&((1 << 60) | id).to_be_bytes());
                 sorted.push(record).unwrap();
             }
-            let layout = permutation::TripleLayout::for_terms(3);
-            remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut Vec::new(), 1, layout)
+            let mut layout = permutation::TripleLayout::for_terms(3);
+            remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut Vec::new(), 1, &mut layout)
         };
         let row = [0, 0, 0];
         let records = [0, 1, 2];
