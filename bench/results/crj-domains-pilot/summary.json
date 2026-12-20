@@ -1,0 +1,2106 @@
+{
+  "large-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 91865088,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 92143616,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 94261248,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 646702,
+          "probe_ns": 482024,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 87830528,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 569294,
+          "probe_ns": 429125,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 39682048,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 562692,
+          "probe_ns": 260028,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 39575552,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 553313,
+          "probe_ns": 263263,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "skew-512",
+      "guard-512",
+      "both-512",
+      "multi-512",
+      "inverse-512",
+      "star-512",
+      "empty-512",
+      "cycle-512",
+      "boundary-512",
+      "overflow-512",
+      "skew-2048",
+      "guard-2048",
+      "both-2048",
+      "multi-2048",
+      "inverse-2048",
+      "star-2048",
+      "empty-2048",
+      "cycle-2048",
+      "boundary-2048",
+      "overflow-2048"
+    ]
+  },
+  "large-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 111710208,
+        "p50_ms": 2.070742,
+        "p95_ms": 64.628164,
+        "p99_ms": 68.536428,
+        "serial_qps": 77.92727701241104,
+        "sum_query_medians_ms": 246.44882475,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 111448064,
+        "p50_ms": 2.04769,
+        "p95_ms": 64.327162,
+        "p99_ms": 67.991484,
+        "serial_qps": 77.93381619707887,
+        "sum_query_medians_ms": 247.21569925,
+        "paired_gm_by_block": [
+          1.0013378,
+          1.00407759
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 104718336,
+        "p50_ms": 0.898037,
+        "p95_ms": 11.563867,
+        "p99_ms": 13.401338,
+        "serial_qps": 331.69243290109813,
+        "sum_query_medians_ms": 51.35512225,
+        "paired_gm_by_block": [
+          2.99798195,
+          2.98003295
+        ]
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 100470784,
+        "p50_ms": 0.733594,
+        "p95_ms": 7.487209,
+        "p99_ms": 8.826175,
+        "serial_qps": 456.90905286414323,
+        "sum_query_medians_ms": 34.625681,
+        "paired_gm_by_block": [
+          3.66659355,
+          3.69535507
+        ]
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 39370752,
+        "p50_ms": 0.612325,
+        "p95_ms": 5.962978,
+        "p99_ms": 6.49835,
+        "serial_qps": 531.88168283987,
+        "sum_query_medians_ms": 29.15479325,
+        "paired_gm_by_block": [
+          4.01833643,
+          4.00720088
+        ]
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 40296448,
+        "p50_ms": 0.51508,
+        "p95_ms": 3.134427,
+        "p99_ms": 3.342945,
+        "serial_qps": 781.1893077955431,
+        "sum_query_medians_ms": 17.8269855,
+        "paired_gm_by_block": [
+          5.23715915,
+          5.27806411
+        ]
+      }
+    },
+    "common": [
+      "skew-512",
+      "guard-512",
+      "both-512",
+      "multi-512",
+      "inverse-512",
+      "star-512",
+      "empty-512",
+      "cycle-512",
+      "boundary-512",
+      "overflow-512",
+      "skew-2048",
+      "guard-2048",
+      "both-2048",
+      "multi-2048",
+      "inverse-2048",
+      "star-2048",
+      "empty-2048",
+      "cycle-2048",
+      "boundary-2048",
+      "overflow-2048"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "skew-512": 0.42563075,
+        "guard-512": 0.33249525,
+        "both-512": 0.311272,
+        "multi-512": 16.24942,
+        "inverse-512": 16.48893125,
+        "star-512": 1.3331395,
+        "empty-512": 11.96938375,
+        "cycle-512": 1.15366175,
+        "boundary-512": 0.732227,
+        "overflow-512": 0.69833875,
+        "skew-2048": 1.70081175,
+        "guard-2048": 1.19516125,
+        "both-2048": 1.040822,
+        "multi-2048": 63.7803035,
+        "inverse-2048": 64.981252,
+        "star-2048": 5.2330895,
+        "empty-2048": 48.08489275,
+        "cycle-2048": 4.93807875,
+        "boundary-2048": 2.936804,
+        "overflow-2048": 2.86310925
+      },
+      "disabled": {
+        "skew-512": 0.41436525,
+        "guard-512": 0.3269545,
+        "both-512": 0.29188875,
+        "multi-512": 16.0855925,
+        "inverse-512": 16.170475,
+        "star-512": 1.35905675,
+        "empty-512": 12.02468575,
+        "cycle-512": 1.1563485,
+        "boundary-512": 0.73274225,
+        "overflow-512": 0.70423825,
+        "skew-2048": 1.68506025,
+        "guard-2048": 1.19493725,
+        "both-2048": 1.049336,
+        "multi-2048": 63.669914,
+        "inverse-2048": 65.4585225,
+        "star-2048": 5.30123625,
+        "empty-2048": 48.791968,
+        "cycle-2048": 4.98351675,
+        "boundary-2048": 2.897557,
+        "overflow-2048": 2.91730375
+      },
+      "meeting": {
+        "skew-512": 0.215487,
+        "guard-512": 0.189116,
+        "both-512": 0.208105,
+        "multi-512": 2.78275725,
+        "inverse-512": 2.76143825,
+        "star-512": 0.5523055,
+        "empty-512": 1.9651735,
+        "cycle-512": 0.37418075,
+        "boundary-512": 0.2962795,
+        "overflow-512": 0.276839,
+        "skew-2048": 0.87966625,
+        "guard-2048": 0.6321885,
+        "both-2048": 0.6041715,
+        "multi-2048": 12.106822,
+        "inverse-2048": 11.52267925,
+        "star-2048": 2.29274725,
+        "empty-2048": 10.2971345,
+        "cycle-2048": 1.56351025,
+        "boundary-2048": 0.94991425,
+        "overflow-2048": 0.88460675
+      },
+      "meeting_filter": {
+        "skew-512": 0.1866125,
+        "guard-512": 0.17308725,
+        "both-512": 0.19133075,
+        "multi-512": 1.9289425,
+        "inverse-512": 1.96801225,
+        "star-512": 0.52215075,
+        "empty-512": 1.29941325,
+        "cycle-512": 0.3783875,
+        "boundary-512": 0.277105,
+        "overflow-512": 0.24867675,
+        "skew-2048": 0.7810075,
+        "guard-2048": 0.54688175,
+        "both-2048": 0.56916975,
+        "multi-2048": 7.42284625,
+        "inverse-2048": 7.5148105,
+        "star-2048": 1.92983675,
+        "empty-2048": 5.82062325,
+        "cycle-2048": 1.35154725,
+        "boundary-2048": 0.77447825,
+        "overflow-2048": 0.74076125
+      },
+      "domain-scalar": {
+        "skew-512": 0.19796775,
+        "guard-512": 0.172255,
+        "both-512": 0.158935,
+        "multi-512": 1.601166,
+        "inverse-512": 1.76063825,
+        "star-512": 0.5441925,
+        "empty-512": 1.22592175,
+        "cycle-512": 0.36657625,
+        "boundary-512": 0.278592,
+        "overflow-512": 0.3247915,
+        "skew-2048": 0.55537575,
+        "guard-2048": 0.4852095,
+        "both-2048": 0.442821,
+        "multi-2048": 5.9346345,
+        "inverse-2048": 6.04730025,
+        "star-2048": 1.6818845,
+        "empty-2048": 4.5568075,
+        "cycle-2048": 1.166792,
+        "boundary-2048": 0.71279325,
+        "overflow-2048": 0.940139
+      },
+      "domain-bits": {
+        "skew-512": 0.16670775,
+        "guard-512": 0.15306025,
+        "both-512": 0.1594845,
+        "multi-512": 0.88408175,
+        "inverse-512": 0.97260575,
+        "star-512": 0.50021475,
+        "empty-512": 0.50810575,
+        "cycle-512": 0.364809,
+        "boundary-512": 0.27377325,
+        "overflow-512": 0.3166885,
+        "skew-2048": 0.48565975,
+        "guard-2048": 0.4273875,
+        "both-2048": 0.3852085,
+        "multi-2048": 3.0091515,
+        "inverse-2048": 3.166949,
+        "star-2048": 1.598736,
+        "empty-2048": 1.75337075,
+        "cycle-2048": 1.06827325,
+        "boundary-2048": 0.58260325,
+        "overflow-2048": 1.05011475
+      }
+    }
+  },
+  "large-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 148578304,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 149069824,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 149856256,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 607643,
+          "probe_ns": 507229,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 128159744,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 622818,
+          "probe_ns": 493521,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 94511104,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 603294,
+          "probe_ns": 254650,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 86941696,
+        "events": {
+          "rows": 663040,
+          "pairs": 2952,
+          "events": 2064,
+          "edges": 374,
+          "rounds": 1032,
+          "seeks": 2064,
+          "scheduler_ns": 589406,
+          "probe_ns": 268513,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "skew-512",
+      "guard-512",
+      "both-512",
+      "multi-512",
+      "inverse-512",
+      "star-512",
+      "empty-512",
+      "cycle-512",
+      "boundary-512",
+      "overflow-512",
+      "skew-2048",
+      "guard-2048",
+      "both-2048",
+      "multi-2048",
+      "inverse-2048",
+      "star-2048",
+      "empty-2048",
+      "cycle-2048",
+      "boundary-2048",
+      "overflow-2048"
+    ]
+  },
+  "large-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 158113792,
+        "p50_ms": 2.95864,
+        "p95_ms": 66.28041,
+        "p99_ms": 67.650097,
+        "serial_qps": 74.30139437433122,
+        "sum_query_medians_ms": 264.8654955,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 153825280,
+        "p50_ms": 3.129875,
+        "p95_ms": 66.549177,
+        "p99_ms": 67.776434,
+        "serial_qps": 74.42035287178705,
+        "sum_query_medians_ms": 265.85659375,
+        "paired_gm_by_block": [
+          1.03191695,
+          0.97403175
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 180539392,
+        "p50_ms": 1.404392,
+        "p95_ms": 13.745559,
+        "p99_ms": 15.270458,
+        "serial_qps": 271.030775912755,
+        "sum_query_medians_ms": 69.98461225,
+        "paired_gm_by_block": [
+          2.18993247,
+          2.19899212
+        ]
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 165986304,
+        "p50_ms": 1.267478,
+        "p95_ms": 9.670497,
+        "p99_ms": 11.575696,
+        "serial_qps": 351.86613126364267,
+        "sum_query_medians_ms": 53.652193,
+        "paired_gm_by_block": [
+          2.52784214,
+          2.56073956
+        ]
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 92020736,
+        "p50_ms": 1.294544,
+        "p95_ms": 7.793068,
+        "p99_ms": 8.348648,
+        "serial_qps": 402.44418843628137,
+        "sum_query_medians_ms": 46.958968,
+        "paired_gm_by_block": [
+          2.75432656,
+          2.73168386
+        ]
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 96088064,
+        "p50_ms": 1.14888,
+        "p95_ms": 4.653873,
+        "p99_ms": 4.929503,
+        "serial_qps": 545.1354429893265,
+        "sum_query_medians_ms": 33.83729,
+        "paired_gm_by_block": [
+          3.3385274,
+          3.27849527
+        ]
+      }
+    },
+    "common": [
+      "skew-512",
+      "guard-512",
+      "both-512",
+      "multi-512",
+      "inverse-512",
+      "star-512",
+      "empty-512",
+      "cycle-512",
+      "boundary-512",
+      "overflow-512",
+      "skew-2048",
+      "guard-2048",
+      "both-2048",
+      "multi-2048",
+      "inverse-2048",
+      "star-2048",
+      "empty-2048",
+      "cycle-2048",
+      "boundary-2048",
+      "overflow-2048"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "skew-512": 1.33962325,
+        "guard-512": 0.851033,
+        "both-512": 0.81079175,
+        "multi-512": 18.363473,
+        "inverse-512": 17.36043425,
+        "star-512": 2.12083375,
+        "empty-512": 12.8677745,
+        "cycle-512": 1.81687575,
+        "boundary-512": 1.30491625,
+        "overflow-512": 1.19574675,
+        "skew-2048": 2.28467175,
+        "guard-2048": 1.73377775,
+        "both-2048": 1.6002385,
+        "multi-2048": 65.640719,
+        "inverse-2048": 66.825039,
+        "star-2048": 6.50086475,
+        "empty-2048": 49.00674025,
+        "cycle-2048": 6.15320675,
+        "boundary-2048": 3.55344625,
+        "overflow-2048": 3.53528925
+      },
+      "disabled": {
+        "skew-512": 1.26810625,
+        "guard-512": 0.8375205,
+        "both-512": 0.83103175,
+        "multi-512": 18.53129125,
+        "inverse-512": 17.606534,
+        "star-512": 2.13081925,
+        "empty-512": 12.862263,
+        "cycle-512": 1.86284475,
+        "boundary-512": 1.23174375,
+        "overflow-512": 1.15118625,
+        "skew-2048": 2.253909,
+        "guard-2048": 1.73976825,
+        "both-2048": 1.59541825,
+        "multi-2048": 66.036966,
+        "inverse-2048": 67.06606825,
+        "star-2048": 6.5494105,
+        "empty-2048": 48.94173475,
+        "cycle-2048": 6.1308965,
+        "boundary-2048": 3.660056,
+        "overflow-2048": 3.5690255
+      },
+      "meeting": {
+        "skew-512": 1.1218765,
+        "guard-512": 0.96360275,
+        "both-512": 0.64554425,
+        "multi-512": 4.90713775,
+        "inverse-512": 4.025191,
+        "star-512": 1.33651925,
+        "empty-512": 2.936588,
+        "cycle-512": 1.0221425,
+        "boundary-512": 0.8132855,
+        "overflow-512": 0.715205,
+        "skew-2048": 1.311824,
+        "guard-2048": 1.1070245,
+        "both-2048": 1.1436215,
+        "multi-2048": 13.92740325,
+        "inverse-2048": 13.69309025,
+        "star-2048": 4.03159825,
+        "empty-2048": 10.9361765,
+        "cycle-2048": 2.4074895,
+        "boundary-2048": 1.53278175,
+        "overflow-2048": 1.40651025
+      },
+      "meeting_filter": {
+        "skew-512": 1.07509475,
+        "guard-512": 1.0732635,
+        "both-512": 0.65210025,
+        "multi-512": 3.7770945,
+        "inverse-512": 3.48561025,
+        "star-512": 1.26626875,
+        "empty-512": 1.961541,
+        "cycle-512": 0.99449375,
+        "boundary-512": 0.7227695,
+        "overflow-512": 0.681038,
+        "skew-2048": 1.1306635,
+        "guard-2048": 0.9760335,
+        "both-2048": 0.99138725,
+        "multi-2048": 9.49169175,
+        "inverse-2048": 9.6828245,
+        "star-2048": 3.48416025,
+        "empty-2048": 7.251745,
+        "cycle-2048": 2.363322,
+        "boundary-2048": 1.34117525,
+        "overflow-2048": 1.24991575
+      },
+      "domain-scalar": {
+        "skew-512": 0.95708975,
+        "guard-512": 0.93088375,
+        "both-512": 0.549492,
+        "multi-512": 3.55680775,
+        "inverse-512": 3.118271,
+        "star-512": 1.37548625,
+        "empty-512": 1.851747,
+        "cycle-512": 1.011373,
+        "boundary-512": 0.7585665,
+        "overflow-512": 0.784221,
+        "skew-2048": 0.98121225,
+        "guard-2048": 0.89736425,
+        "both-2048": 0.862032,
+        "multi-2048": 8.11104225,
+        "inverse-2048": 7.66314375,
+        "star-2048": 3.0594595,
+        "empty-2048": 5.520494,
+        "cycle-2048": 2.3071825,
+        "boundary-2048": 1.176854,
+        "overflow-2048": 1.4862455
+      },
+      "domain-bits": {
+        "skew-512": 0.99878475,
+        "guard-512": 0.91562225,
+        "both-512": 0.57044875,
+        "multi-512": 2.77555475,
+        "inverse-512": 2.3833585,
+        "star-512": 1.335861,
+        "empty-512": 0.98639275,
+        "cycle-512": 0.95422475,
+        "boundary-512": 0.692839,
+        "overflow-512": 0.80301975,
+        "skew-2048": 0.89171075,
+        "guard-2048": 0.830827,
+        "both-2048": 0.80733125,
+        "multi-2048": 4.6874815,
+        "inverse-2048": 4.48919075,
+        "star-2048": 2.953185,
+        "empty-2048": 2.13123525,
+        "cycle-2048": 2.09163875,
+        "boundary-2048": 1.111573,
+        "overflow-2048": 1.4270105
+      }
+    }
+  },
+  "pressure-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 30,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 130568192,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 113885184,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 136704000,
+        "events": {
+          "rows": 38912,
+          "pairs": 74,
+          "events": 52,
+          "edges": 12,
+          "rounds": 26,
+          "seeks": 52,
+          "scheduler_ns": 41784,
+          "probe_ns": 29461,
+          "counts": 0,
+          "eligible": 2,
+          "fallback": 0
+        }
+      },
+      "meeting_filter": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 120049664,
+        "events": {
+          "rows": 38912,
+          "pairs": 74,
+          "events": 52,
+          "edges": 12,
+          "rounds": 26,
+          "seeks": 52,
+          "scheduler_ns": 20873,
+          "probe_ns": 27329,
+          "counts": 0,
+          "eligible": 2,
+          "fallback": 0
+        }
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 79282176,
+        "events": {
+          "rows": 2004992,
+          "pairs": 581,
+          "events": 154,
+          "edges": 24,
+          "rounds": 77,
+          "seeks": 154,
+          "scheduler_ns": 81943,
+          "probe_ns": 19919,
+          "counts": 0,
+          "eligible": 5,
+          "fallback": 0
+        }
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 83447808,
+        "events": {
+          "rows": 2004992,
+          "pairs": 581,
+          "events": 154,
+          "edges": 24,
+          "rounds": 77,
+          "seeks": 154,
+          "scheduler_ns": 90361,
+          "probe_ns": 20415,
+          "counts": 0,
+          "eligible": 5,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "skew-8192",
+      "both-8192"
+    ]
+  },
+  "pressure-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 60,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 109690880,
+        "p50_ms": 5.710008,
+        "p95_ms": 7.107232,
+        "p99_ms": 7.107232,
+        "serial_qps": 154.1661256399195,
+        "sum_query_medians_ms": 12.4495105,
+        "paired_gm_by_block": [
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 111878144,
+        "p50_ms": 5.771851,
+        "p95_ms": 7.221451,
+        "p99_ms": 7.221451,
+        "serial_qps": 149.9561134689419,
+        "sum_query_medians_ms": 12.8049545,
+        "paired_gm_by_block": [
+          0.97226893
+        ]
+      },
+      "meeting": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 103399424,
+        "p50_ms": 3.61474,
+        "p95_ms": 4.051983,
+        "p99_ms": 4.051983,
+        "serial_qps": 250.62520022603886,
+        "sum_query_medians_ms": 7.468124,
+        "paired_gm_by_block": [
+          1.65491747
+        ]
+      },
+      "meeting_filter": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 120127488,
+        "p50_ms": 3.350285,
+        "p95_ms": 3.81785,
+        "p99_ms": 3.81785,
+        "serial_qps": 262.9488676862991,
+        "sum_query_medians_ms": 7.082485,
+        "paired_gm_by_block": [
+          1.74449023
+        ]
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 10
+        },
+        "completed": 5,
+        "hwm_bytes": 83324928,
+        "p50_ms": 2.822929,
+        "p95_ms": 3.74976,
+        "p99_ms": 3.74976,
+        "serial_qps": 296.9140314371092,
+        "sum_query_medians_ms": 6.120919,
+        "paired_gm_by_block": [
+          2.02800856
+        ]
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 10
+        },
+        "completed": 5,
+        "hwm_bytes": 83525632,
+        "p50_ms": 2.821218,
+        "p95_ms": 3.562489,
+        "p99_ms": 3.562489,
+        "serial_qps": 288.30393462074016,
+        "sum_query_medians_ms": 6.190911,
+        "paired_gm_by_block": [
+          1.99659683
+        ]
+      }
+    },
+    "common": [
+      "skew-8192",
+      "both-8192"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 6.991284,
+        "both-8192": 5.4582265
+      },
+      "disabled": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 7.1923245,
+        "both-8192": 5.61263
+      },
+      "meeting": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 3.8333615,
+        "both-8192": 3.6347625
+      },
+      "meeting_filter": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 3.5072925,
+        "both-8192": 3.5751925
+      },
+      "domain-scalar": {
+        "multi-8192": 27.4110465,
+        "inverse-8192": 27.063119,
+        "empty-8192": 20.3665215,
+        "skew-8192": 3.357278,
+        "both-8192": 2.763641
+      },
+      "domain-bits": {
+        "multi-8192": 16.1781465,
+        "inverse-8192": 16.7105865,
+        "empty-8192": 9.083289,
+        "skew-8192": 3.1918535,
+        "both-8192": 2.9990575
+      }
+    }
+  },
+  "pressure-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 30,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 132902912,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 128393216,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 135868416,
+        "events": {
+          "rows": 38912,
+          "pairs": 74,
+          "events": 52,
+          "edges": 12,
+          "rounds": 26,
+          "seeks": 52,
+          "scheduler_ns": 21748,
+          "probe_ns": 31848,
+          "counts": 0,
+          "eligible": 2,
+          "fallback": 0
+        }
+      },
+      "meeting_filter": {
+        "status": {
+          "memory_limit": 3,
+          "ok": 2
+        },
+        "completed": 2,
+        "hwm_bytes": 131170304,
+        "events": {
+          "rows": 38912,
+          "pairs": 74,
+          "events": 52,
+          "edges": 12,
+          "rounds": 26,
+          "seeks": 52,
+          "scheduler_ns": 20932,
+          "probe_ns": 25877,
+          "counts": 0,
+          "eligible": 2,
+          "fallback": 0
+        }
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 85397504,
+        "events": {
+          "rows": 2004992,
+          "pairs": 581,
+          "events": 154,
+          "edges": 24,
+          "rounds": 77,
+          "seeks": 154,
+          "scheduler_ns": 110375,
+          "probe_ns": 19058,
+          "counts": 0,
+          "eligible": 5,
+          "fallback": 0
+        }
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 85655552,
+        "events": {
+          "rows": 2004992,
+          "pairs": 581,
+          "events": 154,
+          "edges": 24,
+          "rounds": 77,
+          "seeks": 154,
+          "scheduler_ns": 80061,
+          "probe_ns": 20148,
+          "counts": 0,
+          "eligible": 5,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "skew-8192",
+      "both-8192"
+    ]
+  },
+  "pressure-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 60,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 130703360,
+        "p50_ms": 6.26989,
+        "p95_ms": 8.208599,
+        "p99_ms": 8.208599,
+        "serial_qps": 137.94825423035564,
+        "sum_query_medians_ms": 14.2412185,
+        "paired_gm_by_block": [
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 133840896,
+        "p50_ms": 6.633845,
+        "p95_ms": 8.124482,
+        "p99_ms": 8.124482,
+        "serial_qps": 136.50601989841428,
+        "sum_query_medians_ms": 14.4211225,
+        "paired_gm_by_block": [
+          0.98459983
+        ]
+      },
+      "meeting": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 138117120,
+        "p50_ms": 4.435578,
+        "p95_ms": 4.596397,
+        "p99_ms": 4.596397,
+        "serial_qps": 217.01370050894053,
+        "sum_query_medians_ms": 8.984633,
+        "paired_gm_by_block": [
+          1.57046697
+        ]
+      },
+      "meeting_filter": {
+        "status": {
+          "memory_limit": 6,
+          "ok": 4
+        },
+        "completed": 2,
+        "hwm_bytes": 131969024,
+        "p50_ms": 4.348413,
+        "p95_ms": 4.698864,
+        "p99_ms": 4.698864,
+        "serial_qps": 223.85735093255056,
+        "sum_query_medians_ms": 8.695502,
+        "paired_gm_by_block": [
+          1.62266349
+        ]
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 10
+        },
+        "completed": 5,
+        "hwm_bytes": 91963392,
+        "p50_ms": 3.783615,
+        "p95_ms": 4.808153,
+        "p99_ms": 4.808153,
+        "serial_qps": 232.94821945446088,
+        "sum_query_medians_ms": 8.3156745,
+        "paired_gm_by_block": [
+          1.70472383
+        ]
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 10
+        },
+        "completed": 5,
+        "hwm_bytes": 89587712,
+        "p50_ms": 3.548943,
+        "p95_ms": 4.350698,
+        "p99_ms": 4.350698,
+        "serial_qps": 250.33747055640194,
+        "sum_query_medians_ms": 7.773951,
+        "paired_gm_by_block": [
+          1.82214446
+        ]
+      }
+    },
+    "common": [
+      "skew-8192",
+      "both-8192"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 8.0854635,
+        "both-8192": 6.155755
+      },
+      "disabled": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 8.0173505,
+        "both-8192": 6.403772
+      },
+      "meeting": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 4.5159875,
+        "both-8192": 4.4686455
+      },
+      "meeting_filter": {
+        "multi-8192": {
+          "memory_limit": 2
+        },
+        "inverse-8192": {
+          "memory_limit": 2
+        },
+        "empty-8192": {
+          "memory_limit": 2
+        },
+        "skew-8192": 4.3470755,
+        "both-8192": 4.3484265
+      },
+      "domain-scalar": {
+        "multi-8192": 32.042173,
+        "inverse-8192": 30.4355805,
+        "empty-8192": 28.384927,
+        "skew-8192": 4.558753,
+        "both-8192": 3.7569215
+      },
+      "domain-bits": {
+        "multi-8192": 20.829082,
+        "inverse-8192": 19.0500075,
+        "empty-8192": 8.820545,
+        "skew-8192": 4.230374,
+        "both-8192": 3.543577
+      }
+    }
+  },
+  "small-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 26656768,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 26718208,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 26808320,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 357218,
+          "probe_ns": 170578,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 24666112,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 403743,
+          "probe_ns": 187307,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 18374656,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 355980,
+          "probe_ns": 127672,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 18325504,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 361766,
+          "probe_ns": 123588,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "skew-16",
+      "guard-16",
+      "both-16",
+      "multi-16",
+      "inverse-16",
+      "star-16",
+      "empty-16",
+      "cycle-16",
+      "boundary-16",
+      "overflow-16",
+      "skew-129",
+      "guard-129",
+      "both-129",
+      "multi-129",
+      "inverse-129",
+      "star-129",
+      "empty-129",
+      "cycle-129",
+      "boundary-129",
+      "overflow-129"
+    ]
+  },
+  "small-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 37240832,
+        "p50_ms": 0.192721,
+        "p95_ms": 3.924457,
+        "p99_ms": 3.980397,
+        "serial_qps": 1163.4109129339727,
+        "sum_query_medians_ms": 14.543745,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 37240832,
+        "p50_ms": 0.204102,
+        "p95_ms": 3.829186,
+        "p99_ms": 3.933439,
+        "serial_qps": 1201.1030089261872,
+        "sum_query_medians_ms": 14.26568,
+        "paired_gm_by_block": [
+          1.03351531,
+          1.03066423
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 37285888,
+        "p50_ms": 0.137522,
+        "p95_ms": 0.728146,
+        "p99_ms": 0.782436,
+        "serial_qps": 3107.0902543822694,
+        "sum_query_medians_ms": 4.146455,
+        "paired_gm_by_block": [
+          1.83227357,
+          1.8794054
+        ]
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 33067008,
+        "p50_ms": 0.136434,
+        "p95_ms": 0.548211,
+        "p99_ms": 0.5906,
+        "serial_qps": 3453.4139068517575,
+        "sum_query_medians_ms": 3.49825425,
+        "paired_gm_by_block": [
+          2.01694384,
+          1.93910005
+        ]
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 18411520,
+        "p50_ms": 0.107593,
+        "p95_ms": 0.475901,
+        "p99_ms": 0.510578,
+        "serial_qps": 3827.656206809286,
+        "sum_query_medians_ms": 3.075131,
+        "paired_gm_by_block": [
+          2.40345059,
+          2.24676136
+        ]
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 18345984,
+        "p50_ms": 0.096186,
+        "p95_ms": 0.286445,
+        "p99_ms": 0.314504,
+        "serial_qps": 4257.071341385087,
+        "sum_query_medians_ms": 2.46697525,
+        "paired_gm_by_block": [
+          2.55600904,
+          2.55112248
+        ]
+      }
+    },
+    "common": [
+      "skew-16",
+      "guard-16",
+      "both-16",
+      "multi-16",
+      "inverse-16",
+      "star-16",
+      "empty-16",
+      "cycle-16",
+      "boundary-16",
+      "overflow-16",
+      "skew-129",
+      "guard-129",
+      "both-129",
+      "multi-129",
+      "inverse-129",
+      "star-129",
+      "empty-129",
+      "cycle-129",
+      "boundary-129",
+      "overflow-129"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "skew-16": 0.06982275,
+        "guard-16": 0.06719875,
+        "both-16": 0.07236425,
+        "multi-16": 0.5646585,
+        "inverse-16": 0.566748,
+        "star-16": 0.10480175,
+        "empty-16": 0.4154935,
+        "cycle-16": 0.09780525,
+        "boundary-16": 0.08632225,
+        "overflow-16": 0.078967,
+        "skew-129": 0.16184575,
+        "guard-129": 0.14830225,
+        "both-129": 0.16678475,
+        "multi-129": 3.87129225,
+        "inverse-129": 3.94413925,
+        "star-129": 0.42275225,
+        "empty-129": 2.9086635,
+        "cycle-129": 0.3274395,
+        "boundary-129": 0.24164025,
+        "overflow-129": 0.22670325
+      },
+      "disabled": {
+        "skew-16": 0.07367475,
+        "guard-16": 0.074076,
+        "both-16": 0.0783145,
+        "multi-16": 0.578043,
+        "inverse-16": 0.56421675,
+        "star-16": 0.09636,
+        "empty-16": 0.398868,
+        "cycle-16": 0.08874,
+        "boundary-16": 0.0770135,
+        "overflow-16": 0.06887375,
+        "skew-129": 0.1483025,
+        "guard-129": 0.14142175,
+        "both-129": 0.1670225,
+        "multi-129": 3.79416625,
+        "inverse-129": 3.897365,
+        "star-129": 0.38333925,
+        "empty-129": 2.87467875,
+        "cycle-129": 0.318847,
+        "boundary-129": 0.21631,
+        "overflow-129": 0.22604675
+      },
+      "meeting": {
+        "skew-16": 0.06428375,
+        "guard-16": 0.06579275,
+        "both-16": 0.06048075,
+        "multi-16": 0.16175075,
+        "inverse-16": 0.180713,
+        "star-16": 0.08324575,
+        "empty-16": 0.160261,
+        "cycle-16": 0.086614,
+        "boundary-16": 0.0626305,
+        "overflow-16": 0.06624,
+        "skew-129": 0.107062,
+        "guard-129": 0.10365225,
+        "both-129": 0.12721525,
+        "multi-129": 0.72368525,
+        "inverse-129": 0.73935375,
+        "star-129": 0.20320375,
+        "empty-129": 0.622398,
+        "cycle-129": 0.14814925,
+        "boundary-129": 0.18790675,
+        "overflow-129": 0.1918165
+      },
+      "meeting_filter": {
+        "skew-16": 0.0661585,
+        "guard-16": 0.0718955,
+        "both-16": 0.06115525,
+        "multi-16": 0.14768375,
+        "inverse-16": 0.14572475,
+        "star-16": 0.08539025,
+        "empty-16": 0.125622,
+        "cycle-16": 0.07964075,
+        "boundary-16": 0.07142325,
+        "overflow-16": 0.0670965,
+        "skew-129": 0.10518975,
+        "guard-129": 0.10760775,
+        "both-129": 0.13738125,
+        "multi-129": 0.549238,
+        "inverse-129": 0.532125,
+        "star-129": 0.19917625,
+        "empty-129": 0.4178685,
+        "cycle-129": 0.15226525,
+        "boundary-129": 0.19614325,
+        "overflow-129": 0.17946875
+      },
+      "domain-scalar": {
+        "skew-16": 0.04594475,
+        "guard-16": 0.04703375,
+        "both-16": 0.042513,
+        "multi-16": 0.12925875,
+        "inverse-16": 0.12677975,
+        "star-16": 0.07833,
+        "empty-16": 0.111444,
+        "cycle-16": 0.0791525,
+        "boundary-16": 0.06632025,
+        "overflow-16": 0.055271,
+        "skew-129": 0.09519175,
+        "guard-129": 0.0857615,
+        "both-129": 0.0832865,
+        "multi-129": 0.46146025,
+        "inverse-129": 0.48455625,
+        "star-129": 0.169315,
+        "empty-129": 0.37258425,
+        "cycle-129": 0.15052325,
+        "boundary-129": 0.1784355,
+        "overflow-129": 0.211969
+      },
+      "domain-bits": {
+        "skew-16": 0.05299,
+        "guard-16": 0.047511,
+        "both-16": 0.04924125,
+        "multi-16": 0.10228175,
+        "inverse-16": 0.10257325,
+        "star-16": 0.07715575,
+        "empty-16": 0.08642175,
+        "cycle-16": 0.0794925,
+        "boundary-16": 0.0664055,
+        "overflow-16": 0.065798,
+        "skew-129": 0.09144775,
+        "guard-129": 0.09048825,
+        "both-129": 0.08594275,
+        "multi-129": 0.281709,
+        "inverse-129": 0.2908195,
+        "star-129": 0.181041,
+        "empty-129": 0.18013775,
+        "cycle-129": 0.13351725,
+        "boundary-129": 0.1836165,
+        "overflow-129": 0.21838475
+      }
+    }
+  },
+  "small-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 49299456,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 58134528,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 56139776,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 431501,
+          "probe_ns": 196924,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 47640576,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 377883,
+          "probe_ns": 188172,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 37363712,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 392338,
+          "probe_ns": 122306,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 20
+        },
+        "completed": 20,
+        "hwm_bytes": 37122048,
+        "events": {
+          "rows": 37557,
+          "pairs": 2154,
+          "events": 1316,
+          "edges": 243,
+          "rounds": 658,
+          "seeks": 1316,
+          "scheduler_ns": 421491,
+          "probe_ns": 122283,
+          "counts": 46,
+          "eligible": 20,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "skew-16",
+      "guard-16",
+      "both-16",
+      "multi-16",
+      "inverse-16",
+      "star-16",
+      "empty-16",
+      "cycle-16",
+      "boundary-16",
+      "overflow-16",
+      "skew-129",
+      "guard-129",
+      "both-129",
+      "multi-129",
+      "inverse-129",
+      "star-129",
+      "empty-129",
+      "cycle-129",
+      "boundary-129",
+      "overflow-129"
+    ]
+  },
+  "small-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 70643712,
+        "p50_ms": 0.673431,
+        "p95_ms": 4.751209,
+        "p99_ms": 6.245899,
+        "serial_qps": 725.6587017954336,
+        "sum_query_medians_ms": 25.259703,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 70832128,
+        "p50_ms": 0.682243,
+        "p95_ms": 4.684611,
+        "p99_ms": 5.34586,
+        "serial_qps": 726.0239506770547,
+        "sum_query_medians_ms": 25.13343175,
+        "paired_gm_by_block": [
+          0.96779723,
+          1.01047971
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 68841472,
+        "p50_ms": 0.590625,
+        "p95_ms": 1.6627,
+        "p99_ms": 2.789437,
+        "serial_qps": 1187.2177430008282,
+        "sum_query_medians_ms": 14.203065,
+        "paired_gm_by_block": [
+          1.34420952,
+          1.34554231
+        ]
+      },
+      "meeting_filter": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 77275136,
+        "p50_ms": 0.571069,
+        "p95_ms": 1.288826,
+        "p99_ms": 2.78743,
+        "serial_qps": 1231.6324472131314,
+        "sum_query_medians_ms": 13.9511645,
+        "paired_gm_by_block": [
+          1.29707544,
+          1.39944606
+        ]
+      },
+      "domain-scalar": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 41541632,
+        "p50_ms": 0.517071,
+        "p95_ms": 1.329126,
+        "p99_ms": 1.606399,
+        "serial_qps": 1395.629034080261,
+        "sum_query_medians_ms": 12.43716925,
+        "paired_gm_by_block": [
+          1.44430621,
+          1.56867427
+        ]
+      },
+      "domain-bits": {
+        "status": {
+          "ok": 320
+        },
+        "completed": 20,
+        "hwm_bytes": 41684992,
+        "p50_ms": 0.497465,
+        "p95_ms": 1.171813,
+        "p99_ms": 1.453727,
+        "serial_qps": 1456.124785137412,
+        "sum_query_medians_ms": 11.92690825,
+        "paired_gm_by_block": [
+          1.52919336,
+          1.57710508
+        ]
+      }
+    },
+    "common": [
+      "skew-16",
+      "guard-16",
+      "both-16",
+      "multi-16",
+      "inverse-16",
+      "star-16",
+      "empty-16",
+      "cycle-16",
+      "boundary-16",
+      "overflow-16",
+      "skew-129",
+      "guard-129",
+      "both-129",
+      "multi-129",
+      "inverse-129",
+      "star-129",
+      "empty-129",
+      "cycle-129",
+      "boundary-129",
+      "overflow-129"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "skew-16": 0.93017,
+        "guard-16": 0.49722575,
+        "both-16": 0.4961235,
+        "multi-16": 1.04506225,
+        "inverse-16": 1.384821,
+        "star-16": 0.49547,
+        "empty-16": 0.86237825,
+        "cycle-16": 0.5040975,
+        "boundary-16": 0.46627775,
+        "overflow-16": 0.438575,
+        "skew-129": 0.57612175,
+        "guard-129": 0.52040975,
+        "both-129": 0.5670025,
+        "multi-129": 4.94434175,
+        "inverse-129": 4.7152835,
+        "star-129": 0.96951225,
+        "empty-129": 3.654358,
+        "cycle-129": 0.84672875,
+        "boundary-129": 0.680804,
+        "overflow-129": 0.66493975
+      },
+      "disabled": {
+        "skew-16": 0.9018055,
+        "guard-16": 0.4665985,
+        "both-16": 0.5191695,
+        "multi-16": 1.01889325,
+        "inverse-16": 1.40439475,
+        "star-16": 0.518048,
+        "empty-16": 0.84167875,
+        "cycle-16": 0.50868975,
+        "boundary-16": 0.455701,
+        "overflow-16": 0.47391275,
+        "skew-129": 0.59064625,
+        "guard-129": 0.5972035,
+        "both-129": 0.57664975,
+        "multi-129": 4.61530325,
+        "inverse-129": 4.7054635,
+        "star-129": 0.99185425,
+        "empty-129": 3.72150625,
+        "cycle-129": 0.85343275,
+        "boundary-129": 0.68306175,
+        "overflow-129": 0.68941875
+      },
+      "meeting": {
+        "skew-16": 0.8982705,
+        "guard-16": 0.45520525,
+        "both-16": 0.47567175,
+        "multi-16": 0.612413,
+        "inverse-16": 0.651202,
+        "star-16": 0.50655725,
+        "empty-16": 0.60011,
+        "cycle-16": 0.50731175,
+        "boundary-16": 0.46976325,
+        "overflow-16": 0.46618725,
+        "skew-129": 0.5185285,
+        "guard-129": 0.513102,
+        "both-129": 0.56309525,
+        "multi-129": 1.7741845,
+        "inverse-129": 1.36452075,
+        "star-129": 0.79120125,
+        "empty-129": 1.1848645,
+        "cycle-129": 0.62637975,
+        "boundary-129": 0.61127,
+        "overflow-129": 0.6132265
+      },
+      "meeting_filter": {
+        "skew-16": 0.943029,
+        "guard-16": 0.46995975,
+        "both-16": 0.5167895,
+        "multi-16": 0.9317145,
+        "inverse-16": 0.61991575,
+        "star-16": 0.48744625,
+        "empty-16": 0.63375475,
+        "cycle-16": 0.48488325,
+        "boundary-16": 0.424702,
+        "overflow-16": 0.43995075,
+        "skew-129": 0.50171225,
+        "guard-129": 0.49271825,
+        "both-129": 0.54745375,
+        "multi-129": 1.149223,
+        "inverse-129": 1.185289,
+        "star-129": 0.849016,
+        "empty-129": 1.35373225,
+        "cycle-129": 0.67979975,
+        "boundary-129": 0.6214465,
+        "overflow-129": 0.61862825
+      },
+      "domain-scalar": {
+        "skew-16": 0.90912575,
+        "guard-16": 0.45129125,
+        "both-16": 0.4346055,
+        "multi-16": 0.577062,
+        "inverse-16": 0.5321585,
+        "star-16": 0.477156,
+        "empty-16": 0.47218225,
+        "cycle-16": 0.486392,
+        "boundary-16": 0.43673475,
+        "overflow-16": 0.43658175,
+        "skew-129": 0.472486,
+        "guard-129": 0.45254475,
+        "both-129": 0.43457125,
+        "multi-129": 1.340359,
+        "inverse-129": 1.11759675,
+        "star-129": 0.737979,
+        "empty-129": 0.84569825,
+        "cycle-129": 0.629723,
+        "boundary-129": 0.57523075,
+        "overflow-129": 0.61769075
+      },
+      "domain-bits": {
+        "skew-16": 0.84638025,
+        "guard-16": 0.421048,
+        "both-16": 0.4239575,
+        "multi-16": 0.5385675,
+        "inverse-16": 0.49622225,
+        "star-16": 0.470256,
+        "empty-16": 0.4588945,
+        "cycle-16": 0.46739525,
+        "boundary-16": 0.42593075,
+        "overflow-16": 0.44480725,
+        "skew-129": 0.46836325,
+        "guard-129": 0.47891475,
+        "both-129": 0.480355,
+        "multi-129": 1.26151075,
+        "inverse-129": 0.99424425,
+        "star-129": 0.76399075,
+        "empty-129": 0.6286095,
+        "cycle-129": 0.6636905,
+        "boundary-129": 0.56656325,
+        "overflow-129": 0.627207
+      }
+    }
+  }
+}

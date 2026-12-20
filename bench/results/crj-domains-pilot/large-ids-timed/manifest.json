@@ -1,0 +1,224 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "domains",
+    "workload_sha256": "a8442d8f148e5b1024f9fe737d380ffff25701f788f371b19c30f2c287da56e3",
+    "graph_sha256": "f39fac1116143f1f7cf3e2af5174287ae3518e04a5447a50319901f88cfc516b"
+  },
+  "expected_triples": 160178,
+  "query_sha256": {
+    "skew-512": "e651466f576360ebb32ec890ad339e5094091b53156bdc0b5b59572eba5612b5",
+    "guard-512": "02302740f385401b4f7baf7704cfa68766771d7c58e08ed5bde0518f5f278187",
+    "both-512": "1d15cf0c65675fdde6104d7004da7c6b91eb33c444e8fc734631e1522e74974f",
+    "multi-512": "fc7262eecea5cd4ef0b8aeec066124a34e1f238a105bcfd4e50bff565396e83e",
+    "inverse-512": "6431ba0512725f5f13434dc4a06a9f5b25574db48220bdd2e96d6ded50ad8030",
+    "star-512": "83ac513a49c600f3350f48c40d867208613704fc256b74506a021aa06ffdb9a6",
+    "empty-512": "14b9a1042c98a245554db1c6d5feab1702de2a9af62845fe87dd6b7095de14d6",
+    "cycle-512": "cbc93a4b38be730d8b439932e40ffbfa2ce5882e7a21f0f17fc8ebb94d594e16",
+    "boundary-512": "98545ac89bb102f2ea93cb6a03804282cb493ee883c46249c787b59132c923c9",
+    "overflow-512": "5c2456c744ab7e6a6103e0395c7ccb978bf04b0a54ec2988d14fd181b1ae847b",
+    "skew-2048": "038f9c8717aee54fc02c4e36b81ea55f18ea38bc7760b703ea4016f264d362fa",
+    "guard-2048": "08892f20cc3b4316a0cd1680adc1b17cffb5310807a7853e4ddd24513e13e61a",
+    "both-2048": "0d129ae974b487e238c95bc068526c364c3d2cd819c82e56037195685334e0a1",
+    "multi-2048": "ad9660f18a9d0877f041b89de4eb1a86ebefe4047f65cf13655698b73f07cf39",
+    "inverse-2048": "933be499f40409f7a3ef4abb178fb9e0dcb299c67d16a26a7947dc51c36fb197",
+    "star-2048": "c64a7da5087c0e1b65fec4eb6d40340b287d8138ad99b22a3c4c5812d8f851a0",
+    "empty-2048": "0334083fdf69641542814e8d53c12b0bdbde824306e5fc7597c70d57107a6b40",
+    "cycle-2048": "da8974f8b9dc3f525c8c7507d6675ca7670fb2d1d5116b4e0e70cd25725089ee",
+    "boundary-2048": "b31c59a0e84078af6fc900227c56610d6bbf17abe15e097a97e5e4dab67374b8",
+    "overflow-2048": "6cd4d7b714322bb5b00e5593d6c0916481ad58f9dd159b98fbb09654b04d641f"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "eaa348ecaa7f2799bfe0d0d20b08c44ed11552aeb0c38a158891b09c2d6c3f73",
+    "release": "66a0a8264d017b7753c2e9fe4687606fd182209eac1e0d39788091d3ff46939e"
+  },
+  "store": "ba9ee1a194f6fc62bb1c6cce6e2f83163cbccce6b581d44a3b24b8066a820f79",
+  "cache_mib": 128,
+  "memory_mib": 128,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 10,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T16:47:25Z",
+  "runs": 3,
+  "warmups": 1,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "meeting_filter"
+    ],
+    [
+      0,
+      "domain-scalar"
+    ],
+    [
+      0,
+      "domain-bits"
+    ],
+    [
+      0,
+      "domain-bits"
+    ],
+    [
+      0,
+      "domain-scalar"
+    ],
+    [
+      0,
+      "meeting_filter"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "main"
+    ],
+    [
+      1,
+      "disabled"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "meeting_filter"
+    ],
+    [
+      1,
+      "domain-scalar"
+    ],
+    [
+      1,
+      "domain-bits"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "domain-bits"
+    ],
+    [
+      1,
+      "domain-scalar"
+    ],
+    [
+      1,
+      "meeting_filter"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "disabled"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "meeting_filter": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "domain-scalar": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "scalar"
+    },
+    "domain-bits": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "bits"
+    }
+  },
+  "factor_policy": {
+    "meeting_filter": "1",
+    "domain-scalar": "1",
+    "domain-bits": "1"
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "domains",
+    "workload_sha256": "b87d4cf3e4bfdd303a5e36732ea1963545dc939e79b3d4abab76d7c5243f3451",
+    "graph_sha256": "8b725ba4d4379c5bf484fd639f2306bd1f53a3118c32d52f8cc7d140a4e6bb8f"
+  },
+  "expected_triples": 317453,
+  "query_sha256": {
+    "multi-8192": "f871ab4e5d81231a576e20033e84777cf2f95d5fbc26d48f44430464450198aa",
+    "inverse-8192": "17313da20441aa54a0ef52543bf6b8d14e5f811e4c4a03e939c87fcd0ec00e0c",
+    "empty-8192": "e5208ad2b00cb94523125f87d19265b4289569e914fae87657b9fc26146fd7cf",
+    "skew-8192": "18f9bda6d278613d56112fd802103d1f8b5dbd009997b01f25346aaeb1945bf5",
+    "both-8192": "e9817569a2d8d3b4ecad5bcb4075bd5a75e93da39c096c442493e6342b808abe"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a",
+    "release": "da8bb8ee736837962f3e43faa84975654cb52aa3120c9d1058a2e6a490847fe2"
+  },
+  "store": "4a580b295df50314577a315af6d044054670181994c3ede1e0403eeff6eb7aad",
+  "cache_mib": 128,
+  "memory_mib": 16,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 10,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T17:07:50Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "meeting_filter"
+    ],
+    [
+      0,
+      "domain-scalar"
+    ],
+    [
+      0,
+      "domain-bits"
+    ],
+    [
+      0,
+      "domain-bits"
+    ],
+    [
+      0,
+      "domain-scalar"
+    ],
+    [
+      0,
+      "meeting_filter"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "main"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "meeting_filter": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "domain-scalar": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "scalar"
+    },
+    "domain-bits": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "bits"
+    }
+  },
+  "factor_policy": {
+    "meeting_filter": "1",
+    "domain-scalar": "1",
+    "domain-bits": "1"
+  }
+}
