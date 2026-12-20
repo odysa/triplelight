@@ -767,3 +767,41 @@ archived menus, run
 ```sh
 python3 bench/vldb/pos_cap_replay.py docs/adaptive-frames-v1
 ```
+
+### Supplemental capped SPARQL checks
+
+The [query receipts](cap-queries.jsonl.gz) use six BSBM prefix arms
+from the final pilot, including the same direct file with two runtime
+gap settings. All 2,880 HTTP and embedded ID answers matched the
+independent typed bag computed from the IRI-only input, including
+duplicate-preserving unions. This is the same 60-query protocol used in
+the [earlier local checks](#local-http-and-embedded-answer-checks).
+The [summary](cap-query-summary.csv) reports each fresh-worker and
+repeat condition separately, including nearest-rank p50, p95, p99,
+total service time and serial service rate. Fresh means an empty
+decoded cache. OS pages were uncontrolled and other work ran on this host.
+These are diagnostic measurements.
+
+| Arm | Fresh HTTP p50 / p95 / p99 ms | Fresh embedded p50 / p95 / p99 µs |
+| --- | ---: | ---: |
+| V5 | 1.009 / 6.731 / 11.493 | 230 / 346 / 417 |
+| Adaptive local | 0.975 / 4.052 / 8.353 | 226 / 347 / 553 |
+| Direct | 0.974 / 3.329 / 5.121 | 235 / 351 / 462 |
+| Direct gap 128 | 1.035 / 4.556 / 11.474 | 234 / 453 / 604 |
+| Cap 500 | 0.968 / 4.244 / 6.474 | 224 / 334 / 452 |
+| Cap 1,000 | 1.026 / 3.710 / 7.047 | 230 / 334 / 380 |
+
+Relative to direct with separate reads, the median paired fresh embedded
+change was −3.6% at cap 500 and −2.7% at cap 1,000. Against V5 the same
+changes were −0.2% and +1.7%. Fresh HTTP paired medians increased by
+2.2% and 3.8% against direct. Repeated HTTP paired medians increased by
+6.2% and 2.6%. Lower scan request counts do not guarantee lower end-to-end
+query latency. Every paired comparison uses the matching query and round.
+The raw trial includes two rounds per query.
+
+```sh
+python3 bench/vldb/pos_queries.py "$RELEASE" bsbm.nt "$STORES/bsbm" \
+  --label bsbm --arms v5 all slice slice@128 cap500 cap1000 > queries.jsonl
+R=docs/adaptive-frames-v1
+python3 bench/vldb/pos_query_summary.py "$R/cap-builds.jsonl.gz" "$R/cap-queries.jsonl.gz"
+```
