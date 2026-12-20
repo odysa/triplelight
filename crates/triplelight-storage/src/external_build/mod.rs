@@ -77,7 +77,11 @@ fn budget_mb() -> usize {
 /// forced, and three times the input fits the build budget. The decision itself is the caller's; this crate's external
 /// writer only reports whether its budget allows the in-memory route.
 pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
-    let bytes = fs::metadata(path)?.len();
+    let metadata = fs::metadata(path)?;
+    // A stream has no size estimate. It also cannot be replayed if an
+    // RDF 1.2 term later forces the scratch-backed representation.
+    if !metadata.is_file() { return Ok(false) }
+    let bytes = metadata.len();
     let budget = (budget_mb() as u128) * 1_048_576;
     // The in-memory path writes all six orders (RDFSNAP3), so any smaller order set takes the external builder.
     let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
@@ -596,7 +600,7 @@ fn read_shard(builder: &mut Builder, scratch: &Path, shard: usize, input: impl B
     Ok(None)
 }
 /// Reuse the parser as final sorter, avoiding an extra worker and merge.
-fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize) -> io::Result<()> {
+fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize, workers: usize) -> io::Result<()> {
     fs::create_dir(dir)?;
     // A single parser can spend one hint per 32 bytes of run, even when
     // reserving two maximum-size merge heads up front would exhaust its share.
@@ -611,11 +615,14 @@ fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize) ->
     let mut builder = Builder::with_terms(terms);
     let rows = if let Some(path) = path {
         let input = BufReader::with_capacity(256 * 1024, File::open(path)?);
-        let size = input.get_ref().metadata()?.len();
+        // Only regular files can reduce the hint table to the source
+        // length. A pipe usually reports zero even with data waiting.
+        let metadata = input.get_ref().metadata()?;
+        let size = if metadata.is_file() { metadata.len() } else { u64::MAX };
         let scratch = builder.scratch_dir().to_path_buf();
         read_shard(&mut builder, &scratch, 0, input, hints, size)?.map(|shard| vec![shard])
     } else { None };
-    builder.finish_rows(dir, budget, rows.map_or(Rows::Occurrences, Rows::Shards), 1)
+    builder.finish_rows(dir, budget, rows.map_or(Rows::Occurrences, Rows::Shards), workers)
 }
 
 pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: usize, dedup: Dedup) -> io::Result<()> {
@@ -624,9 +631,14 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     // The global limit is an advisory allocation target, not an RSS guarantee.
     let budget = budget_mb().saturating_mul(1_048_576);
     let shards = workers.clamp(1, 8).min((budget / MIN_SORT).max(1));
-    if shards == 1 { return single_shard(dir, Some(path), dedup, budget); }
+    let metadata = fs::metadata(path)?;
+    // A pipe has one cursor. Keep the worker allowance for constructing
+    // independent permutations once parsing has finished.
+    if shards == 1 || !metadata.is_file() {
+        return single_shard(dir, Some(path), dedup, budget, shards);
+    }
     let (worker_budget, dedup) = parse_budget(budget / shards, dedup);
-    let size = fs::metadata(path)?.len();
+    let size = metadata.len();
     let mut boundaries = vec![0u64];
     for i in 1..shards {
         boundaries.push(next_line_boundary(path, (size as u128 * i as u128 / shards as u128) as u64, size)?);
@@ -812,7 +824,7 @@ fn remap_dedup(assignments: &mut FixedStream<17>, direct: Option<DirectMap>, sha
 }
 
 pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
-    single_shard(dir, path, Dedup::Off, budget_mb().saturating_mul(1_048_576))
+    single_shard(dir, path, Dedup::Off, budget_mb().saturating_mul(1_048_576), 1)
 }
 
 /// A base of the default graph and every named graph of `source` (task #36): `RDFSNAP5` if it has named graphs,
@@ -926,10 +938,10 @@ mod tests {
         data.push_str("<urn:s0> <urn:p> <<( _:x <urn:inside> \"hi\"@en--ltr )>> .\n");
         fs::write(&path, &data).unwrap();
         let reference = root.join("reference");
-        single_shard(&reference, Some(&path), Dedup::Off, MEMORY).unwrap();
+        single_shard(&reference, Some(&path), Dedup::Off, MEMORY, 1).unwrap();
         for (name, mode) in [("plain", Dedup::Off), ("auto", Dedup::Auto), ("tiny", Dedup::Map(4))] {
             let dir = root.join(name);
-            single_shard(&dir, Some(&path), mode, 1 << 20).unwrap();
+            single_shard(&dir, Some(&path), mode, 1 << 20, 1).unwrap();
             for entry in fs::read_dir(&reference).unwrap() {
                 let file = entry.unwrap().file_name();
                 let expected = fs::read(reference.join(&file)).unwrap();
@@ -940,7 +952,7 @@ mod tests {
         data.push_str("bad triple\n");
         fs::write(&path, data).unwrap();
         let out = root.join("broken");
-        assert!(single_shard(&out, Some(&path), Dedup::Auto, 1 << 20).is_err());
+        assert!(single_shard(&out, Some(&path), Dedup::Auto, 1 << 20, 1).is_err());
         assert_eq!(fs::read_dir(out).unwrap().count(), 0);
         fs::remove_dir_all(root).unwrap();
     }
