@@ -131,3 +131,48 @@ def assistance(graph, n):
         target, = graph.fresh(1)
         graph.edges.update((v, target) for v in [*fan, start, helper])
         yield Batch(f"helper-width-{interval}", n, [(start, target)])
+
+
+def spokes(graph, n):
+    """Fix a bipartite middle and vary the order and completeness of its prior facts."""
+    for name, yes in (("empty", False), ("bridge", True)):
+        starts, targets = graph.fresh(n), graph.fresh(n)
+        u, v = graph.fresh(2)
+        graph.edges.update((s, u) for s in starts)
+        graph.edges.update((v, t) for t in targets)
+        graph.edges.update((u, x) for x in graph.fresh(n))
+        graph.edges.update((y, v) for y in graph.fresh(n))
+        if yes:
+            graph.edges.add((u, v))
+        pairs = [(u, v), *zip(starts, targets)]
+        yield Batch(name+"-early", n, pairs)
+        yield Batch(name+"-late", n, pairs[::-1])
+        yield Batch(name+"-inverse", n, [(b, a) for a, b in pairs], inverse=True)
+
+    for name, width in (("covered", 4), ("hole", 4), ("escape", 5)):
+        starts, targets = graph.fresh(n), graph.fresh(n)
+        left, right = graph.fresh(width), graph.fresh(4)
+        graph.edges.update((s, u) for s in starts for u in left)
+        graph.edges.update((v, t) for v in right for t in targets)
+        for u in left:
+            graph.edges.update((u, x) for x in graph.fresh(n))
+        for v in right:
+            graph.edges.update((y, v) for y in graph.fresh(n))
+        prior = [(u, v) for u in left[:4] for v in right]
+        later = list(zip(starts, targets))
+        if name == "covered":
+            yield Batch("covered", n, prior+later)
+            yield Batch("one-unknown", n, prior[:-1]+later)
+        else:
+            # All observed historical cells are negative. The missing
+            # fact is positive, either inside or beyond a four-slot window.
+            graph.edges.add((left[-1], right[-1]))
+            if name == "hole":
+                prior.pop()
+            yield Batch(name, n, prior+later)
+    # A negative (x,x) for + must not close the two-edge path s->x->t.
+    starts, targets = graph.fresh(n), graph.fresh(n)
+    x, = graph.fresh(1)
+    graph.edges.update((s, x) for s in starts)
+    graph.edges.update((x, t) for t in targets)
+    yield Batch("meeting-before-rectangle", n, [(x, x), *zip(starts, targets)])

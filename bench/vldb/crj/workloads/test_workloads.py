@@ -116,6 +116,14 @@ class Workloads(unittest.TestCase):
         self.assertEqual([c["typed"][0] for c in data["cases"]],
                          [hits for n in sizes for hits in (2, 2, 2, 1, 0, n, 1, 1, 1)])
 
+    def test_spokes_require_all_the_missing_middle_facts(self):
+        sizes = SIZES["spokes"]
+        data = generate(self.root.parent / "spokes", "spokes", sizes)
+        self.assertEqual([c["typed"][0] for c in data["cases"]],
+                         [t for n in sizes for t in (0, 0, 0, n+1, n+1, n+1, 0, 0, n, n, n)])
+        for case in data["cases"]:
+            self.assertTrue(case["eligible"])
+
     def test_frozen_sizes_and_determinism(self):
         self.assertTrue(set(SIZES["train"]).isdisjoint(SIZES["held"]))
         other = self.root.parent / "other"
