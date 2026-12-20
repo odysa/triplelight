@@ -7,7 +7,11 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from run_queries import canonical
+try:
+    from run_queries import canonical
+finally:
+    # Leave the workloads directory ahead of bench/vldb/products.py.
+    sys.path.pop(0)
 
 FAMILIES = ("ring", "loops", "hub", "dense", "bridge", "order", "dag")
 
