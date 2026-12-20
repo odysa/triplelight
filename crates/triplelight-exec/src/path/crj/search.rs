@@ -2,9 +2,12 @@
 //! vertex is also its queue entry. Each root owns a linked subsequence in
 //! discovery order, independently of how other searches are interleaved.
 mod arena;
+mod assist;
 mod deferred;
 mod postings;
+mod spokes;
 
+use super::Earlier;
 use super::labels::Labels;
 use super::index::{END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
@@ -107,10 +110,31 @@ enum Front {
     Stored(Option<TermId>),
 }
 
+/// A batch has one scheduling policy. Its optional byte per role
+/// records either an exposure count or the frozen seed prefix length.
+/// Keeping this separate avoids padding every cursor or arrival.
+#[derive(Default)]
+struct RootBytes(Vec<u8>);
+
+impl RootBytes {
+    fn slot(&mut self, id: u32, space: &mut Space<'_>) -> Option<&mut u8> {
+        let n = id as usize + 1;
+        if n > self.0.capacity() {
+            space.grow(&mut self.0, n.checked_next_power_of_two()?.max(4))?;
+        }
+        while n > self.0.len() {
+            space.check();
+            self.0.resize(n.min(self.0.len() + 4096), 0);
+        }
+        Some(&mut self.0[n - 1])
+    }
+}
+
 struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
     seen: Table<Arrival>,
+    metadata: RootBytes,
     arena: arena::Directory,
     postings: Table<postings::Item>,
     credits: Table<postings::Credit>,
@@ -118,7 +142,7 @@ struct Side<'g> {
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, metadata: RootBytes::default(), roots: Table::new(), seen: Table::new(), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -251,11 +275,14 @@ impl<'g> Side<'g> {
     /// vertex belongs to a closed set that excludes the goal, no future
     /// expansion can reach it. Leave this cursor intact for other goals.
     fn excludes(&self, root: u32, goal: TermId) -> bool {
-        let Some(old) = self.seal else { return false };
         let pending = self.roots.get(root);
-        if pending.next != END || pending.done() { return false }
+        pending.next == END && !pending.done() && self.closed_against(pending.node, goal)
+    }
+
+    fn closed_against(&self, node: TermId, goal: TermId) -> bool {
+        let Some(old) = self.seal else { return false };
         let contains = |v| self.roots.get(old).root == v || self.has(old, v);
-        contains(pending.node) && !contains(goal)
+        contains(node) && !contains(goal)
     }
 
     /// Compose two *nonempty* paths at a previously opened root.
@@ -271,6 +298,53 @@ impl<'g> Side<'g> {
             if pending.next == END && self.exhausted(v) { return Some(Proof::Seal) }
         }
         self.excludes(id, goal).then_some(Proof::Seal)
+    }
+
+    /// At a prefix boundary, every still-possible walk must leave
+    /// through a queued vertex or the unfinished list. A positive
+    /// witness needs only one of these vertices. A negative needs
+    /// every exit covered, possibly by different complete searches.
+    /// A truncated scan can never certify a miss.
+    fn frontier(&self, id: u32, goal: TermId, limit: usize, reverse: bool,
+        earlier: Option<Earlier<'_>>, meter: &mut Meter) -> Option<Proof> {
+        let cursor = self.roots.get(id);
+        debug_assert!(!cursor.done() && !self.has(id, goal));
+        let mut node = cursor.node;
+        let mut next = cursor.next;
+        let mut covered = true;
+        for _ in 0..limit {
+            let opened = if node == cursor.root { None } else { self.lookup(node) };
+            let mut closed = false;
+            if let Some(v) = opened {
+                if self.has(v, goal) { return Some(Proof::Relay) }
+                closed = self.exhausted(v);
+            }
+            closed |= self.closed_against(node, goal);
+            // Every committed demand opened both principals, even for
+            // zero length and absent predicates. Citing policies keep
+            // those directories for the entire batch. The existing probe
+            // therefore rules out a verdict without a second hash lookup.
+            if !closed && opened.is_some() && let Some(prior) = earlier {
+                let answer = prior.lookup(node, goal, reverse);
+                meter.citation(answer);
+                match answer {
+                    Some(true) => return Some(Proof::Relay),
+                    Some(false) => closed = true,
+                    None => (),
+                }
+            }
+            covered &= closed;
+            // A nonempty return to the principal is a discovery but
+            // will never be expanded again.
+            if next != END && self.seen.get(next).value == cursor.root {
+                next = self.seen.get(next).next;
+            }
+            if next == END { return covered.then_some(Proof::Seal) }
+            let entry = self.seen.get(next);
+            node = entry.value;
+            next = entry.next;
+        }
+        None
     }
 
     /// Compare progress without exposing either cursor to the scheduler.
@@ -374,7 +448,7 @@ impl<'g> Searches<'g> {
     }
 
     pub(super) fn resolve(
-        &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, meter: &mut Meter, space: &mut Space<'_>,
+        &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, earlier: Option<Earlier<'_>>, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Proof> {
         let (s, t) = pair;
         let f = self.forward.open(s, mode == Mode::Independent, space)?;
@@ -387,6 +461,13 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
+        if let Mode::Spokes { wide, contacts } = mode {
+            let plan = spokes::Plan::new(pair, p, (f, r), wide, contacts, earlier?);
+            return self.spokes(plan, meter, space);
+        }
+        if let Mode::Assist(policy) = mode {
+            return self.assisted(pair, p, (f, r), (policy, earlier), meter, space);
+        }
         if mode.posts() {
             return self.shared(pair, p, (f, r), mode, meter, space);
         }
@@ -396,7 +477,7 @@ impl<'g> Searches<'g> {
         }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
-        let meeting = matches!(mode, Mode::Meeting | Mode::Residual { meeting: true, .. });
+        let meeting = mode.frontier().is_some() || matches!(mode, Mode::Meeting | Mode::Residual { meeting: true, .. });
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
             return Some(Proof::Meet)
         }
@@ -413,7 +494,14 @@ impl<'g> Searches<'g> {
         loop {
             // A new pending vertex appears only at a list boundary.
             // A new pivot can instead change the goal of a paused list.
-            if let Mode::Residual { relay, .. } = mode {
+            if let Some(limit) = mode.frontier() {
+                if boundary[0] && let Some(proof) = self.forward.frontier(f, t, limit, false, earlier, meter) {
+                    return Some(proof);
+                }
+                if boundary[1] && let Some(proof) = self.reverse.frontier(r, s, limit, true, earlier, meter) {
+                    return Some(proof);
+                }
+            } else if let Mode::Residual { relay, .. } = mode {
                 if boundary[0] && let Some(answer) = self.forward.residual(f, t, relay) {
                     return Some(answer);
                 }
@@ -428,7 +516,7 @@ impl<'g> Searches<'g> {
             // first one settles this pair by discovery or exhaustion.
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
-            if let Mode::Residual { .. } = mode {
+            if mode.frontier().is_some() || matches!(mode, Mode::Residual { .. }) {
                 boundary = [x.is_none(), y.is_none()];
                 if boundary[0] { self.forward.remember(f) }
                 if boundary[1] { self.reverse.remember(r) }
