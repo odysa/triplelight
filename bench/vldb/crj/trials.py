@@ -13,7 +13,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "wdbench"))
-from dispatch import FRAME_POLICIES, STRATEGIES, batches, checksum
+from dispatch import FRAME_POLICIES, FRONTIERS, STRATEGIES, batches, checksum
 from run import Budget, TRIPLES, check_body, graph, session
 from prepare import cases, digest
 from run_queries import canonical
@@ -32,7 +32,6 @@ def require(ok, name):
         raise ValueError(name)
 
 
-FRONTIERS = ("ordered", "bracket", "both", "limited", "rank", "adaptive")
 DIAGONALS = ("base", "walk", "cut", "both", "prune")
 
 
