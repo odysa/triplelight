@@ -51,11 +51,12 @@ def fixture(truths):
     return ("\n".join(lines) + "\n").encode()
 
 
-def capture(payload):
+def capture(payload, *, policy="exact"):
+    require(policy in ("exact", "minimal"), "unknown reuse policy")
     with TemporaryDirectory() as work:
         root = Path(work)
         (root / "inputs.txt").write_bytes(payload)
-        env = os.environ | {"TL_GUARD_CASE_DIR": work, "CARGO_BUILD_JOBS": "1"}
+        env = os.environ | {"TL_GUARD_CASE_DIR": work, "CARGO_BUILD_JOBS": "1", "TL_GUARD_REUSE": policy}
         subprocess.run(["cargo", "test", "--locked", "--offline", "-p", "triplelight-exec", "--lib",
                         TEST, "--", "--ignored", "--exact"], env=env, cwd=ROOT, check=True, stdout=sys.stderr)
         return (root / "seeks.txt").read_bytes()

@@ -81,7 +81,14 @@ fn randomized_bags(options: &Options<'_>) {
 #[test]
 fn disjoint_star_gate() {
     if std::env::var_os("TL_DISJOINT_CHILD").is_none() {
-        for setting in [None, Some("0"), Some("true"), Some("1"), Some("shared")] {
+        for setting in [
+            None,
+            Some("0"),
+            Some("true"),
+            Some("1"),
+            Some("shared"),
+            Some("minimal"),
+        ] {
             let mut command = Command::new(std::env::current_exe().unwrap());
             command
                 .args(["--exact", "disjoint_star::disjoint_star_gate"])
@@ -96,6 +103,7 @@ fn disjoint_star_gate() {
     }
     let enabled = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("1");
     let shared = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("shared");
+    let minimal = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("minimal");
     let mut data: Vec<_> = (0..8)
         .flat_map(|i| {
             let n = i.to_string();
@@ -122,7 +130,13 @@ fn disjoint_star_gate() {
         trace.iter().any(|s| s.contains("strategy=disjoint-shared")),
         shared
     );
-    if enabled || shared {
+    assert_eq!(
+        trace
+            .iter()
+            .any(|s| s.contains("strategy=disjoint-minimal")),
+        minimal
+    );
+    if enabled || shared || minimal {
         assert_eq!(rows(result.unwrap()), 0);
     } else {
         assert_eq!(result.unwrap_err().kind, QueryErrorKind::ResourceLimit);
@@ -181,12 +195,19 @@ fn disjoint_star_gate() {
             1
         );
     }
-    if shared {
-        scoped_rows(&options);
+    if shared || minimal {
+        scoped_rows(
+            &options,
+            if minimal {
+                "strategy=disjoint-minimal"
+            } else {
+                "strategy=disjoint-shared"
+            },
+        );
     }
 }
 
-fn scoped_rows(options: &Options<'_>) {
+fn scoped_rows(options: &Options<'_>, strategy: &str) {
     // Each named graph misses a different spoke. Their set union and the
     // stored default graph are live. The shared independent factor occurs
     // in both named graphs and must appear exactly once in their union.
@@ -218,10 +239,7 @@ fn scoped_rows(options: &Options<'_>) {
         let query = format!("SELECT * WHERE {{ GRAPH {graph} {{ {BODY} }} }}");
         let (answer, trace) = plan_trace::capture(|| run(&query));
         assert_eq!(rows(answer), 0);
-        assert!(
-            trace.iter().any(|s| s.contains("strategy=disjoint-shared")),
-            "{trace:?}"
-        );
+        assert!(trace.iter().any(|s| s.contains(strategy)), "{trace:?}");
     }
     assert_eq!(
         rows(run(&format!(

@@ -10,7 +10,7 @@ const MAX_PATTERNS: usize = 16;
 enum Guard {
     Off,
     Star,
-    Shared,
+    Shared(shared::Reuse),
 }
 
 impl<S: Snapshot + ?Sized> Bgp<'_, S> {
@@ -24,11 +24,15 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         }
         match GUARD.get_or_init(|| match std::env::var("TL_CRJ_DISJOINT").as_deref() {
             Ok("1") => Guard::Star,
-            Ok("shared") => Guard::Shared,
+            Ok("shared") => Guard::Shared(shared::Reuse::Exact),
+            Ok("minimal") => Guard::Shared(shared::Reuse::Minimal),
             _ => Guard::Off,
         }) {
             Guard::Star if default_start && self.empty_star_component(pats) => Some("disjoint-star"),
-            Guard::Shared if self.shared_empty(pats, rows, trace) => Some("disjoint-shared"),
+            Guard::Shared(policy) if self.shared_empty(pats, rows, trace, *policy) => Some(match policy {
+                shared::Reuse::Exact => "disjoint-shared",
+                shared::Reuse::Minimal => "disjoint-minimal",
+            }),
             _ => None,
         }
     }
