@@ -284,13 +284,18 @@ impl<'g> Side<'g> {
         let mut next = cursor.next;
         let mut covered = true;
         for _ in 0..limit {
+            let opened = if node == cursor.root { None } else { self.lookup(node) };
             let mut closed = false;
-            if node != cursor.root && let Some(v) = self.lookup(node) {
+            if let Some(v) = opened {
                 if self.has(v, goal) { return Some(Proof::Relay) }
                 closed = self.exhausted(v);
             }
             closed |= self.closed_against(node, goal);
-            if !closed && node != cursor.root && let Some(prior) = earlier {
+            // Every committed demand opened both principals, even for
+            // zero length and absent predicates. Citing policies keep
+            // those directories for the entire batch. The existing probe
+            // therefore rules out a verdict without a second hash lookup.
+            if !closed && opened.is_some() && let Some(prior) = earlier {
                 let answer = prior.lookup(node, goal, reverse);
                 meter.citation(answer);
                 match answer {
