@@ -80,6 +80,7 @@ jobs:
           python3 -B bench/vldb/crj/reference/disjoint_workers.py bench/results/crj-reference/disjoint-workers.json --verify
           python3 -B -m unittest discover -s bench/vldb/crj/guard_oracle -t .
           python3 -B -m bench.vldb.crj.guard_oracle --verify bench/results/crj-guard-oracle/synthetic.json
+          python3 -B -m bench.vldb.crj.guard_oracle.bridge bench/results/crj-guard-shared --rebuild
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/deadline-meeting.json
           python3 -B bench/vldb/crj/corpus_io.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/io/meeting.json
           python3 -B bench/vldb/crj/corpus_influence.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/influence/meeting.json
