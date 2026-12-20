@@ -149,20 +149,25 @@ impl<'g> Crj<'g> {
     /// Exchange probes once before the first strip. A finished row has
     /// no remaining keys in this strip. Its frontier and verdicts can
     /// expire together, while column prefixes live through the strip.
-    fn begin_strips(&mut self, transposed: bool, strips: usize) {
+    fn begin_strips(&mut self, transposed: bool, strips: usize, retire: bool) {
         if transposed { self.searches.transpose() }
-        self.meter.strip_layout(transposed, strips);
+        self.meter.strip_layout(transposed, strips, retire);
     }
 
-    fn close_row(&mut self) {
-        if self.meter.close_row(self.searches.counts(), self.verdicts.len()) {
+    fn begin_row(&mut self, ordinal: usize) {
+        self.check();
+        self.meter.begin_row(ordinal);
+    }
+
+    fn close_row(&mut self, retired: bool) {
+        if self.meter.close_row(self.searches.counts(), self.verdicts.len(), retired) {
             self.searches.recycle(false, &mut self.space);
             self.verdicts.recycle(&mut self.space);
         }
     }
 
-    fn close_strip(&mut self, count: Option<u64>) -> Option<()> {
-        if count.is_none() { self.close_row() }
+    fn close_strip(&mut self, count: Option<(u64,u64)>) -> Option<()> {
+        if count.is_none() { self.close_row(false) }
         let columns = self.searches.counts().1;
         self.searches.recycle(true, &mut self.space);
         self.meter.close_strip(columns, count, &mut self.space)

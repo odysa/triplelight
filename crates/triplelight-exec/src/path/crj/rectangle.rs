@@ -34,6 +34,12 @@ pub(in crate::path) fn strip_slots() -> Option<usize> {
     })
 }
 
+fn strip_retirement(slots: Option<usize>) -> bool {
+    static RETIRE: OnceLock<bool> = OnceLock::new();
+    slots.is_some()
+        && *RETIRE.get_or_init(|| std::env::var("TL_CRJ_STRIP_RETIRE").as_deref() == Ok("1"))
+}
+
 struct Axis {
     keys: Vec<TermId>,
     mass: Vec<u64>,
@@ -62,11 +68,12 @@ impl Axis {
         axis
     }
 
-    fn band(&self, start: usize, end: usize) -> Band<'_> {
+    fn band(&self, start: usize, end: usize, retire: bool) -> Band<'_> {
         Band {
             keys: &self.keys[start..end],
             mass: &self.mass[start..end],
             rank: &self.rank,
+            suffix: if retire { &self.mass[end..] } else { &[] },
             start,
         }
     }
@@ -74,19 +81,68 @@ impl Axis {
 
 /// A strip borrows the global dictionary so every replay uses exactly
 /// the same definition of an exterior witness. For an arrival scan,
-/// convert the global rank to a local one only inside this strip.
+/// convert a global rank to the current strip or the remaining
+/// suffix. Only a scheduler retiring entire rows lends the suffix.
 #[derive(Clone, Copy)]
 struct Band<'a> {
     keys: &'a [TermId],
     mass: &'a [u64],
     rank: &'a IdMap<usize>,
+    suffix: &'a [u64],
     start: usize,
 }
 
-impl Band<'_> {
-    fn index(&self, key: TermId) -> Option<usize> {
-        let at = self.rank.get(&key)?.checked_sub(self.start)?;
-        (at < self.keys.len()).then_some(at)
+/// When enabled, each row owns a successor rank. Unlinking an
+/// exhausted row and testing membership during a later column scan
+/// both take constant time. The plain schedule allocates no links.
+#[derive(Default)]
+struct LiveRows {
+    links: Vec<usize>,
+    head: usize,
+    current: usize,
+    previous: usize,
+}
+
+impl LiveRows {
+    fn retained(n: usize, check: impl Fn()) -> Option<Self> {
+        let mut rows = Self::default();
+        rows.links.try_reserve_exact(n).ok()?;
+        for i in 0..n {
+            if i.is_multiple_of(4096) {
+                check()
+            }
+            rows.links.push(i + 1);
+        }
+        Some(rows)
+    }
+
+    fn rewind(&mut self) {
+        self.current = self.head;
+        self.previous = NONE;
+    }
+
+    fn pending(&self, rank: usize) -> bool {
+        rank >= self.current && self.links.get(rank) != Some(&NONE)
+    }
+
+    fn advance(&mut self, exhausted: bool) -> bool {
+        let i = self.current;
+        let Some(link) = self.links.get_mut(i) else {
+            self.current += 1;
+            return false;
+        };
+        self.current = *link;
+        if exhausted {
+            *link = NONE;
+            if self.previous == NONE {
+                self.head = self.current
+            } else {
+                self.links[self.previous] = self.current
+            }
+        } else {
+            self.previous = i;
+        }
+        exhausted
     }
 }
 
@@ -195,6 +251,60 @@ struct Tally {
     answers: u64,
     bulk: u64,
     scanned: u64,
+    future: u64,
+}
+
+impl Tally {
+    /// A reverse exhaustion settles only still-live rows. A forward
+    /// exhaustion in a previous strip already paid its entire suffix.
+    fn column(
+        &mut self,
+        batch: &Crj<'_>,
+        rows: &LiveRows,
+        sources: &Axis,
+        target: TermId,
+        weight: u64,
+    ) {
+        for v in batch.arrivals(target, true) {
+            self.scanned += 1;
+            if let Some(&r) = sources.rank.get(&v)
+                && rows.pending(r)
+            {
+                self.answers += sources.mass[r] * weight;
+            }
+        }
+    }
+
+    /// Inside the current strip the selector owns the unpaid cells.
+    /// Every target to its right is still untouched for this row.
+    fn row(
+        &mut self,
+        batch: &Crj<'_>,
+        rows: &LiveRows,
+        sources: &Axis,
+        targets: Band<'_>,
+        unpaid: impl Fn(usize) -> bool,
+    ) {
+        let i = rows.current;
+        for v in batch.arrivals(sources.keys[i], false) {
+            self.scanned += 1;
+            let Some(&rank) = targets.rank.get(&v) else {
+                continue;
+            };
+            let Some(j) = rank.checked_sub(targets.start) else {
+                continue;
+            };
+            if j < targets.keys.len() {
+                if unpaid(j) {
+                    self.answers += sources.mass[i] * targets.mass[j];
+                }
+            } else if let Some(&mass) = targets.suffix.get(j - targets.keys.len()) {
+                let contribution = sources.mass[i] * mass;
+                self.answers += contribution;
+                self.future += contribution;
+            }
+        }
+    }
 }
 
 /// At most one column and one group per target occurrence. Allow
@@ -222,7 +332,12 @@ fn factor_reservation(n: u64, m: u64, strategy: Strategy, slots: Option<usize>) 
     } else {
         256 * total
     };
-    Some(512 + base + extra)
+    let successors = if strip_retirement(slots) {
+        n.max(m) * size_of::<usize>() as u64
+    } else {
+        0
+    };
+    Some(512 + base + extra + successors)
 }
 
 pub(in crate::path) fn count_product(
@@ -252,10 +367,18 @@ pub(in crate::path) fn count_product(
             None => discharge(
                 batch,
                 &sources,
-                targets.band(0, targets.keys.len()),
+                targets.band(0, targets.keys.len(), false),
                 strategy,
+                &mut LiveRows::default(),
             ),
-            Some(k) => strips(batch, &sources, &targets, strategy, k),
+            Some(k) => strips(
+                batch,
+                &sources,
+                &targets,
+                strategy,
+                k,
+                strip_retirement(slots),
+            ),
         }?;
         Some((sources, targets, total))
     });
@@ -276,12 +399,19 @@ fn discharge(
     sources: &Axis,
     targets: Band<'_>,
     strategy: Strategy,
+    live: &mut LiveRows,
 ) -> Option<Tally> {
+    live.rewind();
     match strategy {
-        Strategy::Two | Strategy::TwoMatched => {
-            discharge_two(batch, sources, targets, strategy == Strategy::TwoMatched)
-        }
-        _ => Partition::new(targets, || batch.check()).discharge(batch, sources, targets, strategy),
+        Strategy::Two | Strategy::TwoMatched => discharge_two(
+            batch,
+            sources,
+            targets,
+            strategy == Strategy::TwoMatched,
+            live,
+        ),
+        _ => Partition::new(targets, || batch.check())
+            .discharge(batch, sources, targets, strategy, live),
     }
 }
 
@@ -291,6 +421,7 @@ fn strips(
     right: &Axis,
     strategy: Strategy,
     slots: usize,
+    retire: bool,
 ) -> Option<Tally> {
     let transposed = left.keys.len() < right.keys.len();
     let (rows, cols) = if transposed {
@@ -300,17 +431,26 @@ fn strips(
     };
     let width = slots - 1;
     let n = cols.keys.len();
-    batch.begin_strips(transposed, n.div_ceil(width));
+    batch.begin_strips(transposed, n.div_ceil(width), retire);
+    let mut live = if retire && n != 0 {
+        LiveRows::retained(rows.keys.len(), || batch.check())?
+    } else {
+        LiveRows::default()
+    };
     let mut sum = Tally::default();
     for start in (0..n).step_by(width) {
         batch.check();
-        let band = cols.band(start, n.min(start.saturating_add(width)));
-        let tally = discharge(batch, rows, band, strategy);
-        batch.close_strip(tally.as_ref().map(|t| t.answers))?;
+        let band = cols.band(start, n.min(start.saturating_add(width)), retire);
+        let tally = discharge(batch, rows, band, strategy, &mut live);
+        batch.close_strip(tally.as_ref().map(|t| (t.answers, t.future)))?;
         let t = tally?;
         sum.answers = sum.answers.checked_add(t.answers)?;
         sum.bulk = sum.bulk.checked_add(t.bulk)?;
         sum.scanned = sum.scanned.checked_add(t.scanned)?;
+        sum.future = sum.future.checked_add(t.future)?;
+        if live.head == rows.keys.len() {
+            break;
+        }
     }
     Some(sum)
 }
@@ -322,6 +462,7 @@ impl Partition {
         sources: &Axis,
         targets: Band<'_>,
         strategy: Strategy,
+        live: &mut LiveRows,
     ) -> Option<Tally> {
         let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
         let hub = strategy != Strategy::Retire;
@@ -342,8 +483,9 @@ impl Partition {
             }
         }
         let mut tally = Tally::default();
-        for (i, &s) in sources.keys.iter().enumerate() {
-            batch.check();
+        while let Some(&s) = sources.keys.get(live.current) {
+            let i = live.current;
+            batch.begin_row(i);
             if self.active.is_empty() && self.groups[PENDING].first == NONE {
                 break;
             }
@@ -357,12 +499,12 @@ impl Partition {
                 None
             };
             let mut paid = NONE;
+            let mut done = false;
             loop {
                 let id = self.active.get(cursor).copied().unwrap_or(PENDING);
                 let mut j = self.groups[id].first;
                 let mut suffix = self.groups[id].mass;
                 let mut previous = NONE;
-                let mut done = false;
                 while j != NONE {
                     if label.is_some() && label == self.groups[id].label {
                         let contribution = sources.mass[i] * suffix;
@@ -390,14 +532,7 @@ impl Partition {
                     if reverse {
                         // Own the current cell and every unprocessed row
                         // of this column, even on simultaneous exhaustion.
-                        for v in batch.arrivals(t, true) {
-                            tally.scanned += 1;
-                            if let Some(&r) = sources.rank.get(&v)
-                                && r >= i
-                            {
-                                tally.answers += sources.mass[r] * weight;
-                            }
-                        }
+                        tally.column(batch, live, sources, t, weight);
                         self.detach(j, previous, weight);
                     } else {
                         if answer {
@@ -414,15 +549,10 @@ impl Partition {
                         }
                     }
                     if forward {
-                        for v in batch.arrivals(s, false) {
-                            tally.scanned += 1;
-                            if let Some(k) = targets.index(v) {
-                                let c = &self.columns[k];
-                                if c.group != NONE && c.visited != i && c.group != paid {
-                                    tally.answers += sources.mass[i] * targets.mass[k];
-                                }
-                            }
-                        }
+                        tally.row(batch, live, sources, targets, |k| {
+                            let c = &self.columns[k];
+                            c.group != NONE && c.visited != i && c.group != paid
+                        });
                         done = true;
                         break;
                     }
@@ -440,7 +570,7 @@ impl Partition {
                     break;
                 }
             }
-            batch.close_row();
+            batch.close_row(live.advance(done));
         }
         Some(tally)
     }
@@ -453,6 +583,7 @@ fn discharge_two(
     sources: &Axis,
     targets: Band<'_>,
     matching: bool,
+    live: &mut LiveRows,
 ) -> Option<Tally> {
     let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
     let mut left = vec![Labels::EMPTY; if matching { sources.keys.len() } else { 0 }];
@@ -472,12 +603,14 @@ fn discharge_two(
     }
     let mut tally = Tally::default();
     let mut visited = Vec::with_capacity(right.len());
-    for (i, &s) in sources.keys.iter().enumerate() {
-        batch.check();
+    while let Some(&s) = sources.keys.get(live.current) {
+        let i = live.current;
+        batch.begin_row(i);
         if pending.remaining() == 0 {
             break;
         }
         let mut label = left.get(i).copied().unwrap_or(Labels::EMPTY);
+        let mut done = false;
         loop {
             let Some(j) = pending.take(label) else {
                 let contribution = sources.mass[i] * pending.remaining();
@@ -490,14 +623,7 @@ fn discharge_two(
             let yes = batch.test_two(s, t, &mut label, &mut right[j], outside)?;
             let (forward, reverse) = batch.exhausted(s, t)?;
             if reverse {
-                for v in batch.arrivals(t, true) {
-                    tally.scanned += 1;
-                    if let Some(&r) = sources.rank.get(&v)
-                        && r >= i
-                    {
-                        tally.answers += sources.mass[r] * targets.mass[j];
-                    }
-                }
+                tally.column(batch, live, sources, t, targets.mass[j]);
             } else {
                 if yes {
                     tally.answers += sources.mass[i] * targets.mass[j]
@@ -505,14 +631,8 @@ fn discharge_two(
                 visited.push(j);
             }
             if forward {
-                for v in batch.arrivals(s, false) {
-                    tally.scanned += 1;
-                    if let Some(c) = targets.index(v)
-                        && outstanding[c]
-                    {
-                        tally.answers += sources.mass[i] * targets.mass[c];
-                    }
-                }
+                tally.row(batch, live, sources, targets, |j| outstanding[j]);
+                done = true;
                 break;
             }
         }
@@ -523,7 +643,7 @@ fn discharge_two(
             outstanding[j] = true;
             pending.add(j, right[j], targets.mass[j]);
         }
-        batch.close_row();
+        batch.close_row(live.advance(done));
     }
     Some(tally)
 }
@@ -637,16 +757,28 @@ mod tests {
         };
         let sources = Axis::new(&keys(0), || {});
         let targets = Axis::new(&keys(n), || {});
-        let band = targets.band(0, targets.keys.len());
+        let band = targets.band(0, targets.keys.len(), false);
         let result = Partition::new(band, || {})
-            .discharge(&mut batch, &sources, band, Strategy::Hub)
+            .discharge(
+                &mut batch,
+                &sources,
+                band,
+                Strategy::Hub,
+                &mut LiveRows::default(),
+            )
             .unwrap();
         assert_eq!(result.answers, 9 * n * n);
         assert_eq!(result.bulk, 9 * (n - 1) * (n - 1));
         assert_eq!(batch.calls, 2 * n as usize - 1);
         let mut matched = Crj::new(&graph, positive(false), &cfg, None, 0, None).unwrap();
         let result = Partition::new(band, || {})
-            .discharge(&mut matched, &sources, band, Strategy::Matching)
+            .discharge(
+                &mut matched,
+                &sources,
+                band,
+                Strategy::Matching,
+                &mut LiveRows::default(),
+            )
             .unwrap();
         assert_eq!(result.answers, 9 * n * n);
         assert_eq!(result.bulk, result.answers);

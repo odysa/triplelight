@@ -148,3 +148,137 @@ and live cursor counts. A 32 by 32 complete bipartite fixture also checks that
 a four-cursor run returns 1,024 under a 32 KiB working budget where uncapped
 retention fails after staging. These are logical and reservation checks.
 They establish no elapsed-time speedup or default admission rule.
+
+## Paying a completed row across strip boundaries
+
+A second ablation sets `TL_CRJ_STRIP_RETIRE=1` alongside a valid cap. In
+the first strip where a streamed row exhausts, scan its unique positive
+arrivals once. Within the current strip apply the ordinary unpaid-cell
+test. Also pay every arrival whose global column rank lies *after* the
+strip. Remove this row permanently from a successor list. Every later
+reverse exhaustion checks membership before adding a row's weight. The
+list costs one machine word per streamed key. Reserve against the larger
+raw occurrence count before determining the actual distinct orientation.
+The retired row leaves no live cursor.
+
+**Correctness.** At entry to strip $j$, previous strips are complete, and
+each removed row has all its cells paid or proved negative, including
+those in strip $j$ and beyond. The remaining product for this strip is
+therefore the live rows against its own columns. Reverse exhaustion settles
+the current and remaining live rows of that column. It cannot pay an
+already removed row. Forward exhaustion handles only unpaid cells of this
+strip and the untouched later columns of this row. A positive closure
+records the root only after an actual return path. Every unique arrival
+has one global rank and contributes one product of occurrence weights.
+In a simultaneous exhaustion, the column retires first, excluding the
+current cell from the forward scan. The future columns are disjoint from
+that column. This establishes the invariant for the next strip. Star
+still declines the optimization before staging. Its possible zero-length
+identity is outside this scan rule.
+
+The verifier reports `strip_opt` as the sum of optimal cuts on the active
+products at strip entry, excluding cells already settled across boundaries.
+For each executed strip a copy of the global optimal prefixes on those
+rows and columns certifies its active product. Summing those copy costs
+gives `active_copy`. Each strip still performs legal paired rounds on
+that product and the exterior test keeps the original endpoint union.
+The maximum prefix seen on each role-root certifies the entire product,
+including early settlements. Consequently
+
+$$
+\mathrm{OPT}\le W\le 2\,\text{strip_opt}
+\le 2\,\text{active_copy}\le 2(U_c+qU_r).
+$$
+
+No comparison between the global optimum and the sum of the active
+optima is needed. When every row exhausts in the first strip, $W$ is at
+most twice the global optimum even with only two cursor slots. The
+13-by-12 construction falls from 104 to 26 events at four slots.
+`completed_strips` counts physically executed strips and `skipped_strips`
+counts the remaining strips after early completion. `retired_rows` counts
+unlinked rows. `future_answers` counts their positive **occurrences** paid
+ahead. Version 2 private traces record `strip_retire` and only executed
+strips. The count for a strip includes the suffixes paid during that strip.
+
+## Fixed-order retention theorem
+
+Fix the same row order and the same column order at every execution of
+the product. At a boundary between consecutive columns in a row, use one
+of the following maps on its forward prefix length $x$, where $L$ is
+that row's exhaustion length.
+
+| Map | Retained length |
+|---|---:|
+| Restart | $0$ |
+| Remember exhaustion | $L$ if $x=L$, otherwise $0$ |
+| Carry | $x$ |
+
+These maps are nondecreasing in $x$ and pointwise ordered as shown.
+Within a strip use carry. At its right boundary use restart or remember
+exhaustion. Carrying exhaustion is a mathematical representation of the
+row's completed suffix. It needs only a removed-row marker in the executor.
+
+**Theorem.** For arbitrary fixed monotone certificates and a fixed sweep,
+replacing any of these maps by pointwise higher maps cannot increase the
+total number of paired rounds. This includes merging adjacent strips or
+turning on early row retirement at the same boundaries.
+
+**Proof.** For one cell, let $r(x,y)$ be the least integer $d\ge0$ with
+$C(x+d,y+d)$ true. Extend a finite grid by clipping lengths at exhaustion.
+The outgoing prefixes are $(x+r,y+r)$. For the higher-retention execution,
+suppose the incoming coordinates satisfy $x'\ge x$ and $y'\le y$. Put
+$a=x'-x$, $b=y-y'$ and $r'=r(x',y')$. Monotonicity yields
+$r'\le r+b$ because the additional $b$ catches the second coordinate
+up with the original certificate. Likewise $r\le r'+a$. Hence
+
+$$
+x'+r'\ge x+r,\qquad y'+r'\le y+r.
+$$
+
+The two nonnegative outgoing gaps even sum to $a+b$. Apply the ordered
+boundary maps to the first coordinate. Its order persists. At every cell
+the only dependencies are the preceding column of this row and preceding
+row of this column. A strip-major traversal respects both, so induction
+from zero proves the comparison throughout the grid. Retired rows and
+columns are equivalent to zero-round cells because exhaustion suffices
+everywhere on that axis. Each paired round buys one column event. Summing
+the final column lengths proves the claim.
+
+This is a comparison of online schedules, separate from the covering
+bound against an offline oracle. In the special case of unit thresholds
+the paired updates resemble greedy matching. Vertex-removal arguments for
+greedy matching have prior art, including [Tang, Wu and Zhang, Lemma 2.3](https://eprints.cs.univie.ac.at/6326/1/TowardsABetterUnderstanding.pdf#page=7).
+Here the proof uses arbitrary staircase certificates and explicitly
+ordered prefix-retention maps. Priority for this combination is open.
+
+### Exact limits of the guarantee
+
+The Rust `retire` policy preserves the fixed order, skipping only cells
+already settled by exhaustion. The `hub` and `two` selectors can change the
+order of later pivots when a row is removed. Their general $2q$ guarantee
+still holds. The following verified counterexamples prevent extending
+the stronger conclusion automatically.
+
+| Synthetic test | Plain events | Early retirement events |
+|---|---:|---:|
+| Empty rows, 13 by 12, four slots | 104 | 26 |
+| One adaptive label, 6 by 6, four slots | 48 | 50 |
+| Two adaptive labels, 6 by 6, three slots | 100 | 104 |
+
+Increasing the cap can also **move** boundaries. Take rows 4 through 7,
+columns 8 through 11 and edges $(4,10),(5,10),(1,11),(2,11),(3,11)$.
+For $K=2,3,4,5$ respectively the plain fixed-order sweep uses 26, 20, 24,
+16 events. The early policy uses 24, 20, 22, 16. Width three crosses the
+width-two boundary. Choosing widths $1,2,4,8,\ldots$ gives nested
+partitions for a fixed column order and avoids this effect.
+
+The Rust tests repeat the 24,576 weighted cases with early retirement and
+check both ablations on 512 seeded graphs in both orientations at four
+nested widths. The independent finite check runs with
+`python3 -B -m bench.vldb.crj.strips.retention`. All 160,000 monotone
+two-by-two tables with lengths zero through three admit nine choices of
+the two boundary maps, one per row. Across 1,920,000 adjacent comparisons,
+306,189 have strictly fewer rounds and none increase. Remembering exhaustion
+on both rows improves on restarting both on 5,313 tables. These counts
+describe the specified finite model. No workload frequency or speed claim
+follows.
