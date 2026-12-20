@@ -47,7 +47,9 @@ fn last_link_use_reduces_later_probes_without_losing_distinct_labels() {
     let expected: Vec<_> = (4..96).flat_map(|i| ["A", "B"].map(|l| format!("<urn:s{i:02}> \"{l}\""))).collect();
     let (rows, trace) = select(&snap, &query, None);
     assert_eq!(rows, expected);
-    assert!(trace.contains("witnesses_removed=64"), "{trace}");
+    // Both links from the reference itself are visited before the inequality runs.
+    assert!(trace.contains("witness-union"), "{trace}");
+    assert!(trace.contains("witnesses_removed=65"), "{trace}");
     let sliced = format!("{query} LIMIT 9 OFFSET 7");
     assert_eq!(select(&snap, &sliced, None).0, expected[7..16]);
     let (reference, trace) = select(&snap, &query, Some(&MemoryBudget::new(1 << 20)));

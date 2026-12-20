@@ -39,6 +39,7 @@
 //!
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
+use crate::limits::{Reservation, over_budget};
 use super::{storage_failure, Ctx, Row, UNBOUND};
 use crate::model::{Perm, TermId};
 use crate::storage::Snapshot;
@@ -101,7 +102,7 @@ impl Endpoint {
     }
 }
 
-impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
     fn resolve_path(&self, p: &Ppe) -> P {
         match p {
             Ppe::NamedNode(n) => P::Link(self.lookup(&n.clone().into())),
@@ -118,119 +119,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Calls `f` for every triple matching `prefix` in `perm` (columns in that permutation's key order).
     pub(super) fn scan_each(&self, perm: Perm, prefix: &[TermId], mut f: impl FnMut(TermId, TermId, TermId)) {
         on_data!(self, |g| for batch in g.scan(perm, prefix) {
+            self.check();
             let b = batch.unwrap_or_else(|e| storage_failure(e));
             for i in 0..b.len() { f(b.cols[0][i], b.cols[1][i], b.cols[2][i]) }
         })
     }
 
-    /// Nodes reached from `x` by one traversal of `p` (`rev`: traverse it backwards), as a multiset.
-    fn step(&self, p: &P, rev: bool, x: TermId, out: &mut Vec<TermId>) {
-        match p {
-            P::Link(None) => {}
-            P::Link(Some(id)) => {
-                if rev { self.scan_each(Perm::Pos, &[*id, x], |_, _, s| out.push(s)) }
-                else { self.scan_each(Perm::Spo, &[x, *id], |_, _, o| out.push(o)) }
-            }
-            P::Rev(q) => self.step(q, !rev, x, out),
-            P::Seq(a, b) => {
-                let (first, second) = if rev { (b, a) } else { (a, b) };
-                let mut mid = Vec::new();
-                self.step(first, rev, x, &mut mid);
-                for y in mid { self.step(second, rev, y, out) }
-            }
-            P::Alt(a, b) => { self.step(a, rev, x, out); self.step(b, rev, x, out) }
-            P::Neg(ns) => {
-                let excluded: FastSet<TermId> = ns.iter().flatten().copied().collect();
-                if rev { self.scan_each(Perm::Osp, &[x], |_, s, pr| if !excluded.contains(&pr) { out.push(s) }) }
-                else { self.scan_each(Perm::Spo, &[x], |_, pr, o| if !excluded.contains(&pr) { out.push(o) }) }
-            }
-            P::Star(q) | P::Plus(q) | P::Opt(q) => out.extend(self.closure(p, q, rev, x)),
-        }
-    }
-
-    /// Distinct nodes reachable from `x` by `*` / `+` / `?` over `q`, in discovery order.
-    fn closure(&self, p: &P, q: &P, rev: bool, x: TermId) -> Vec<TermId> {
-        let zero = matches!(p, P::Star(_) | P::Opt(_));
-        let link = if matches!(p, P::Star(_) | P::Plus(_)) { simple_link(q, rev) } else { None };
-        if let Some((id, dir)) = link
-            && let Some(c) = self.csr(id, dir, false)
-        {
-            return self.csr.borrow_mut().closure(&c, x, zero);
-        }
-        let mut seen = FastSet::default();
-        let mut order = Vec::new();
-        if zero { seen.insert(x); order.push(x); }
-        let mut next = Vec::new();
-        self.step(q, rev, x, &mut next);
-        if matches!(p, P::Opt(_)) {
-            for y in next { if seen.insert(y) { order.push(y) } }
-            return order;
-        }
-        let mut frontier = next;
-        while !frontier.is_empty() {
-            let mut grown = Vec::new();
-            for y in frontier {
-                if seen.insert(y) {
-                    order.push(y);
-                    self.step(q, rev, y, &mut grown);
-                }
-            }
-            frontier = grown;
-        }
-        // One seek per expanded node (the start, then every node emitted).
-        if let Some((id, dir)) = link { self.note_seeks(id, dir, order.len() as u64 + 1) }
-        order
-    }
-
-    /// Every (start, end) pair of `p` when neither endpoint is bound, with the same multiplicities as `step`.
-    fn all_pairs(&self, p: &P, out: &mut Vec<(TermId, TermId)>) {
-        match p {
-            P::Link(None) => {}
-            P::Link(Some(id)) => self.scan_each(Perm::Pso, &[*id], |_, s, o| out.push((s, o))),
-            P::Rev(q) => { let mut v = Vec::new(); self.all_pairs(q, &mut v); out.extend(v.into_iter().map(|(a, b)| (b, a))) }
-            P::Seq(a, b) => {
-                let mut first = Vec::new();
-                self.all_pairs(a, &mut first);
-                let mut memo: FastMap<TermId, Vec<TermId>> = FastMap::default();
-                for (x, y) in first {
-                    let ends = memo.entry(y).or_insert_with(|| { let mut v = Vec::new(); self.step(b, false, y, &mut v); v });
-                    out.extend(ends.iter().map(|&z| (x, z)));
-                }
-            }
-            P::Alt(a, b) => { self.all_pairs(a, out); self.all_pairs(b, out) }
-            P::Neg(ns) => {
-                let excluded: FastSet<TermId> = ns.iter().flatten().copied().collect();
-                self.scan_each(Perm::Spo, &[], |s, pr, o| if !excluded.contains(&pr) { out.push((s, o)) })
-            }
-            P::Plus(q) => {
-                if let Some((c, dir)) = simple_link(q, false).and_then(|(id, dir)| Some((self.csr(id, dir, true)?, dir))) {
-                    c.all_pairs(&c.plus_starts(dir), false, out);
-                    return;
-                }
-                // Start nodes are those with at least one outgoing step.
-                let mut firsts = Vec::new();
-                self.all_pairs(q, &mut firsts);
-                let mut starts: Vec<TermId> = firsts.into_iter().map(|(s, _)| s).collect();
-                dedup_keep_order(&mut starts);
-                for (n, x) in starts.into_iter().enumerate() {
-                    if n.is_multiple_of(1024) { self.check() }
-                    out.extend(self.closure(p, q, false, x).into_iter().map(|z| (x, z)))
-                }
-            }
-            P::Star(q) | P::Opt(q) => {
-                let csr = match p { P::Star(_) => simple_link(q, false).and_then(|(id, dir)| self.csr(id, dir, true)), _ => None };
-                if let Some(c) = csr { c.all_pairs(&self.graph_nodes(), true, out); return }
-                for (n, x) in self.graph_nodes().into_iter().enumerate() {
-                    if n.is_multiple_of(1024) { self.check() }
-                    out.extend(self.closure(p, q, false, x).into_iter().map(|z| (x, z)))
-                }
-            }
-        }
-    }
-
     /// The CSR of `p` traversed forward (`rev = false`) or backward over the active graph, or `None` to keep the
     /// seeks (`CsrCache::lookup`; `eager`: an all-pairs closure, which builds without waiting for seeks to add up).
     fn csr(&self, p: TermId, rev: bool, eager: bool) -> Option<Arc<Csr>> {
+        // A budgeted walk uses charged seek queues. The query-local CSR
+        // and parallel pair buffers have their own independent policy.
+        if self.budget.is_some() { return None }
         // Exact: for a FROM union `count` is a merged scan; the cache asks for it once per key.
         self.csr.borrow_mut().lookup(CsrKey::new(p, rev, self.graph_token()), || self.count(Perm::Pso, &[p]), eager, || self.build_csr(p))
     }
@@ -268,21 +168,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         n(Perm::Spo, x) > 0 || n(Perm::Osp, x) > 0
     }
 
-    /// Every subject and object of the graph, once each (the domain of a zero-length path with no bound endpoint).
-    /// Order: the subjects ascending, then the objects that are not subjects, ascending. Both key lists are sorted, so
-    /// the objects are filtered by a merge against the subjects; the two lists are read side by side.
-    fn graph_nodes(&self) -> Vec<TermId> {
-        let (subjects, objects) = on_data!(self, |g| rayon::join(|| g.first_keys(Perm::Spo), || g.first_keys(Perm::Osp)));
-        let (mut nodes, objects) = (subjects.unwrap_or_else(|e| storage_failure(e)), objects.unwrap_or_else(|e| storage_failure(e)));
-        let subjects = nodes.len();
-        let mut i = 0;
-        for o in objects {
-            while i < subjects && nodes[i] < o { i += 1 }
-            if i == subjects || nodes[i] != o { nodes.push(o) }
-        }
-        nodes
-    }
-
     fn endpoint(&self, tp: &TermPattern) -> Option<Endpoint> {
         Some(match tp {
             TermPattern::Variable(v) => Endpoint::Column(self.var(v)),
@@ -299,46 +184,331 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         })
     }
 
+    /// A BGP can test the key as soon as a scan produces it. Its flat
+    /// buffers already have their own reservations.
+    pub(super) fn membership_test<'a>(
+        &'a self, subject: &TermPattern, path: &Ppe, object: &TermPattern,
+    ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a)> {
+        #[cfg(feature = "rdf-12")]
+        if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
+        self.bound_predicate(self.endpoint(subject)?, &self.resolve_path(path), self.endpoint(object)?, 0)
+    }
+
+    /// Compile one operator-local unary test. Reversing the link handles
+    /// a fixed subject and an incoming object. Identity-only requests do
+    /// not allocate proof state or reserve their input a second time.
+    fn bound_predicate<'a>(
+        &'a self, s: Endpoint, p: &P, o: Endpoint, input_bytes: u64,
+    ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a + use<'a, 'ctx, S>)> {
+        let (key, target, mut reverse) = match (s, o) {
+            (Endpoint::Column(k), Endpoint::Term(x)) => (k, x, false),
+            (Endpoint::Term(x), Endpoint::Column(k)) => (k, x, true),
+            _ => return None,
+        };
+        let mut path = p;
+        while let P::Rev(q) = path { reverse = !reverse; path = q; }
+        let (P::Star(q) | P::Plus(q)) = path else { return None };
+        let (id, dir) = simple_link(q, reverse)?;
+        let zero = matches!(path, P::Star(_));
+        let mut state = None;
+        let mut n = 0usize;
+        Some((key, move |x| {
+            if n.is_multiple_of(4096) { self.check() }
+            n += 1;
+            if zero && x == target { return true }
+            let (search, _) = state.get_or_insert_with(|| {
+                let input = if input_bytes == 0 { None } else { self.reserve(input_bytes) };
+                let memory = self.reserve(4 * Membership::NODE_BYTES);
+                (on_data!(self, |g| Membership::new(g, id, dir, target, zero, memory)), input)
+            });
+            search.reaches(x, || self.check())
+        }))
+    }
+
+    fn filter_reachable(&self, s: Endpoint, p: &P, o: Endpoint, rows: &mut Vec<Row>) -> bool {
+        let spare = (rows.capacity() - rows.len()) as u64 * size_of::<Row>() as u64;
+        let bytes = (rows.len() as u64).saturating_mul(self.row_bytes()).saturating_add(spare);
+        let Some((key, mut test)) = self.bound_predicate(s, p, o, bytes) else { return false };
+        for (i, row) in rows.iter().enumerate() {
+            if i.is_multiple_of(4096) { self.check() }
+            if row[key] == UNBOUND { return false }
+        }
+        rows.retain(|row| test(row[key]));
+        self.check();
+        true
+    }
+
     pub(super) fn eval_path(&self, subject: &TermPattern, path: &Ppe, object: &TermPattern, input: Vec<Row>) -> Vec<Row> {
         if input.is_empty() { return input }
         let (Some(s), Some(o)) = (self.endpoint(subject), self.endpoint(object)) else {
             return Vec::new();
         };
         let p = self.resolve_path(path);
-        // SPARQL 1.1 §18.4. Only two variable endpoints restrict the
-        // zero-length identity relation to nodes(G). Every nonempty walk
-        // already witnesses membership at both ends.
+        let mut input = input;
+        let out = if self.filter_reachable(s, &p, o, &mut input) {
+            input
+        } else {
+            self.expand_path(s, &p, o, input)
+        };
+        #[cfg(feature = "rdf-12")]
+        let out = {
+            let mut rows = out;
+            self.unify_path_endpoints([subject, object], &mut rows);
+            rows
+        };
+        out
+    }
+}
+
+/// Charge growth before allocation. If doubling would overshoot the limit,
+/// the last allocation may use just the remaining whole items. A slot for
+/// a materialized binding includes the row's separately allocated IDs.
+struct PathBuffer<'a, T> {
+    values: Vec<T>,
+    charge: Option<Reservation<'a>>,
+    unit: u64,
+}
+
+impl<T> PathBuffer<'_, T> {
+    #[inline]
+    fn push(&mut self, x: T) {
+        if self.values.len() == self.values.capacity() && self.charge.is_some() {
+            self.grow();
+        }
+        self.values.push(x);
+    }
+
+    #[cold]
+    fn grow(&mut self) {
+        let charge = self.charge.as_mut().unwrap();
+        let n = self.values.len();
+        let mut capacity = n.saturating_mul(2).max(4);
+        if let Err(e) = charge.try_resize((capacity as u64).saturating_mul(self.unit)) {
+            let more = e.available / self.unit;
+            if more == 0 { over_budget(e) }
+            capacity = n + more as usize;
+            charge.try_resize(capacity as u64 * self.unit).unwrap_or_else(|e| over_budget(e));
+        }
+        self.values.reserve_exact(capacity - n);
+    }
+
+    fn extend(&mut self, items: impl IntoIterator<Item = T>) {
+        if self.charge.is_none() { self.values.extend(items) }
+        else { for x in items { self.push(x) } }
+    }
+}
+
+type Pair = (TermId, TermId);
+type Bindings = (Option<TermId>, Option<TermId>);
+
+impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    fn list<T>(&self, unit: u64) -> PathBuffer<'a, T> {
+        PathBuffer { values: Vec::new(), charge: self.reserve(0), unit }
+    }
+
+    fn terms(&self) -> PathBuffer<'a, TermId> { self.list(size_of::<TermId>() as u64) }
+
+    /// Nodes reached by one traversal, retaining every sequence witness.
+    fn step(&self, p: &P, rev: bool, x: TermId, out: &mut PathBuffer<'a, TermId>) {
+        match p {
+            P::Link(None) => {}
+            P::Link(Some(id)) => {
+                if rev { self.scan_each(Perm::Pos, &[*id, x], |_, _, s| out.push(s)) }
+                else { self.scan_each(Perm::Spo, &[x, *id], |_, _, o| out.push(o)) }
+            }
+            P::Rev(q) => self.step(q, !rev, x, out),
+            P::Seq(a, b) => {
+                let (first, second) = if rev { (b, a) } else { (a, b) };
+                let mut mid = self.terms();
+                self.step(first, rev, x, &mut mid);
+                for &y in &mid.values { self.step(second, rev, y, out) }
+            }
+            P::Alt(a, b) => { self.step(a, rev, x, out); self.step(b, rev, x, out) }
+            P::Neg(ns) => {
+                let excluded: FastSet<TermId> = ns.iter().flatten().copied().collect();
+                if rev { self.scan_each(Perm::Osp, &[x], |_, s, pr| if !excluded.contains(&pr) { out.push(s) }) }
+                else { self.scan_each(Perm::Spo, &[x], |_, pr, o| if !excluded.contains(&pr) { out.push(o) }) }
+            }
+            P::Star(q) | P::Plus(q) | P::Opt(q) => {
+                let reached = self.closure(p, q, rev, x);
+                out.extend(reached.values.iter().copied());
+            }
+        }
+    }
+
+    /// The discovery order is itself the BFS queue. Only one adjacency
+    /// list is live, even when a whole layer repeats the same successors.
+    fn closure(&self, p: &P, q: &P, rev: bool, x: TermId) -> PathBuffer<'a, TermId> {
+        let zero = matches!(p, P::Star(_) | P::Opt(_));
+        let link = if matches!(p, P::Star(_) | P::Plus(_)) { simple_link(q, rev) } else { None };
+        let mut order = self.list(32); // ID and the corresponding hash-set entry
+        if let Some((id, dir)) = link && let Some(c) = self.csr(id, dir, false) {
+            order.values = self.csr.borrow_mut().closure(&c, x, zero);
+            return order;
+        }
+        let mut seen = FastSet::default();
+        if zero { seen.insert(x); order.push(x); }
+        let mut next = self.terms();
+        let mut head = order.values.len();
+        let mut node = x;
+        loop {
+            self.check();
+            next.values.clear();
+            self.step(q, rev, node, &mut next);
+            for &y in &next.values {
+                if seen.insert(y) { order.push(y) }
+            }
+            if matches!(p, P::Opt(_)) { break }
+            // A cycle in '+' emits x, but x has already been expanded.
+            if order.values.get(head) == Some(&x) { head += 1; }
+            let Some(&y) = order.values.get(head) else { break };
+            head += 1;
+            node = y;
+        }
+        if let Some((id, dir)) = link { self.note_seeks(id, dir, order.values.len() as u64 + 1) }
+        order
+    }
+
+    /// Every pair in the same order and with the same multiplicities as step.
+    fn all_pairs(&self, p: &P, out: &mut PathBuffer<'a, Pair>) {
+        match p {
+            P::Link(None) => {}
+            P::Link(Some(id)) => self.scan_each(Perm::Pso, &[*id], |_, s, o| out.push((s, o))),
+            P::Rev(q) => {
+                // Only swap this arm of an alternative.
+                let start = out.values.len();
+                self.all_pairs(q, out);
+                for (left, right) in &mut out.values[start..] { std::mem::swap(left, right); }
+            }
+            P::Seq(a, b) => {
+                let mut first = self.list(size_of::<Pair>() as u64);
+                self.all_pairs(a, &mut first);
+                let mut memo = FastMap::default();
+                for (i, &(x, y)) in first.values.iter().enumerate() {
+                    if i.is_multiple_of(4096) { self.check() }
+                    if self.budget.is_some() && !memo.contains_key(&y) { memo.clear() }
+                    let ends = memo.entry(y).or_insert_with(|| {
+                        let mut v = self.terms();
+                        self.step(b, false, y, &mut v);
+                        v
+                    });
+                    out.extend(ends.values.iter().map(|&z| (x, z)));
+                }
+            }
+            P::Alt(a, b) => { self.all_pairs(a, out); self.all_pairs(b, out) }
+            P::Neg(ns) => {
+                let excluded: FastSet<TermId> = ns.iter().flatten().copied().collect();
+                self.scan_each(Perm::Spo, &[], |s, pr, o| if !excluded.contains(&pr) { out.push((s, o)) })
+            }
+            P::Plus(q) => {
+                if let Some((c, dir)) = simple_link(q, false).and_then(|(id, dir)| Some((self.csr(id, dir, true)?, dir))) {
+                    c.all_pairs(&c.plus_starts(dir), false, &mut out.values);
+                    return;
+                }
+                let mut starts = self.list(32);
+                {
+                    let mut first = self.list(size_of::<Pair>() as u64);
+                    self.all_pairs(q, &mut first);
+                    let mut seen = FastSet::default();
+                    for &(s, _) in &first.values { if seen.insert(s) { starts.push(s) } }
+                }
+                for &x in &starts.values {
+                    let ends = self.closure(p, q, false, x);
+                    out.extend(ends.values.iter().map(|&z| (x, z)))
+                }
+            }
+            P::Star(q) | P::Opt(q) => {
+                let csr = match p { P::Star(_) => simple_link(q, false).and_then(|(id, dir)| self.csr(id, dir, true)), _ => None };
+                let starts = self.graph_nodes(out.values.capacity() - out.values.len());
+                if let Some(c) = csr { c.all_pairs(&starts.values, true, &mut out.values); return }
+                for &x in &starts.values {
+                    let ends = self.closure(p, q, false, x);
+                    out.extend(ends.values.iter().map(|&z| (x, z)))
+                }
+            }
+        }
+    }
+
+    /// Every subject in ascending order, then non-subject objects in ascending
+    /// order. An unanchored '*' or '?' must emit at least one pair per node.
+    /// Under a budget visit sorted keys incrementally, testing that lower
+    /// bound while reading the domain, before traversing any closures.
+    fn graph_nodes(&self, pair_slots: usize) -> PathBuffer<'a, TermId> {
+        let mut nodes = self.terms();
+        if self.budget.is_none() {
+            let (subjects, objects) = on_data!(self, |g| rayon::join(|| g.first_keys(Perm::Spo), || g.first_keys(Perm::Osp)));
+            nodes.values = subjects.unwrap_or_else(|e| storage_failure(e));
+            let subjects = nodes.values.len();
+            let mut i = 0;
+            for o in objects.unwrap_or_else(|e| storage_failure(e)) {
+                while i < subjects && nodes.values[i] < o { i += 1 }
+                if i == subjects || nodes.values[i] != o { nodes.push(o) }
+            }
+            return nodes;
+        }
+        for perm in [Perm::Spo, Perm::Osp] {
+            let subjects = nodes.values.len();
+            let mut previous = None;
+            let mut i = 0;
+            self.scan_each(perm, &[], |x, _, _| {
+                if previous == Some(x) { return }
+                previous = Some(x);
+                while i < subjects && nodes.values[i] < x { i += 1 }
+                if i == subjects || nodes.values[i] != x {
+                    nodes.push(x);
+                    self.fits(nodes.values.len().saturating_sub(pair_slots) as u64 * size_of::<Pair>() as u64);
+                }
+            });
+        }
+        nodes
+    }
+
+    fn pairs(&self, p: &P, key: Bindings) -> PathBuffer<'a, Pair> {
+        let mut pairs = self.list(size_of::<Pair>() as u64);
+        let mut v = self.terms();
+        match key {
+            (Some(x), right) => {
+                self.step(p, false, x, &mut v);
+                pairs.extend(v.values.iter().filter(|&&z| right.is_none_or(|y| y == z)).map(|&z| (x, z)));
+            }
+            (None, Some(y)) => {
+                self.step(p, true, y, &mut v);
+                pairs.extend(v.values.iter().map(|&z| (z, y)));
+            }
+            (None, None) => self.all_pairs(p, &mut pairs),
+        }
+        pairs
+    }
+
+    fn expand_path(&self, s: Endpoint, p: &P, o: Endpoint, input: Vec<Row>) -> Vec<Row> {
+        // Only two variable endpoints restrict the zero-length identity
+        // relation to nodes(G). Every nonempty walk witnesses membership.
         let nodes_only = matches!((s, o), (Endpoint::Column(_), Endpoint::Column(_))) && p.nullable();
-        let mut out = Vec::new();
-        let mut memo: FastMap<(Option<TermId>, Option<TermId>), Vec<(TermId, TermId)>> = FastMap::default();
+        let _input = self.reserve(input.len() as u64 * self.row_bytes());
+        let mut out = self.list(self.row_bytes());
+        let mut memo = FastMap::default();
         for (n, row) in input.into_iter().enumerate() {
             if n.is_multiple_of(4096) { self.check() }
             let key = (s.value(&row), o.value(&row));
+            // A budgeted walk retains just the last key, including a
+            // disconnected right side replayed for every incoming binding.
+            if self.budget.is_some() && !memo.contains_key(&key) { memo.clear() }
             let pairs = memo.entry(key).or_insert_with(|| {
-                // Check at most one node per traversal, including misses.
-                // all_pairs enumerates the graph domain itself.
                 if nodes_only && let Some(x) = key.0.or(key.1)
                     && (key.0.is_none() || key.1.is_none() || key.0 == key.1)
                     && !self.is_graph_node(x)
                 {
-                    return Vec::new();
+                    return self.list(size_of::<Pair>() as u64);
                 }
-                let mut v = Vec::new();
-                match key {
-                    (Some(x), Some(y)) => { self.step(&p, false, x, &mut v); v.into_iter().filter(|&z| z == y).map(|z| (x, z)).collect() }
-                    (Some(x), None) => { self.step(&p, false, x, &mut v); v.into_iter().map(|z| (x, z)).collect() }
-                    (None, Some(y)) => { self.step(&p, true, y, &mut v); v.into_iter().map(|z| (z, y)).collect() }
-                    (None, None) => { let mut all = Vec::new(); self.all_pairs(&p, &mut all); all }
-                }
+                self.pairs(p, key)
             });
-            for &(a, b) in pairs.iter() {
+            for (i, &(a, b)) in pairs.values.iter().enumerate() {
+                if i.is_multiple_of(4096) { self.check() }
                 let mut r = row.clone();
                 if s.bind(&mut r, a) && o.bind(&mut r, b) { out.push(r) }
             }
         }
-        #[cfg(feature = "rdf-12")]
-        self.unify_path_endpoints([subject, object], &mut out);
-        out
+        out.values
     }
 }
 
@@ -865,9 +1035,208 @@ fn prefix_sum(v: &mut [u32]) {
     for x in v { acc += *x; *x = acc }
 }
 
-fn dedup_keep_order(v: &mut Vec<TermId>) {
-    let mut seen = FastSet::default();
-    v.retain(|x| seen.insert(*x));
+/// A fixed-endpoint closure over already bound rows is an existence test.
+/// A forward DFS and a reverse search take turns, one index seek each.
+/// They share one verdict per node for this operator and active graph.
+///
+/// Each forward node is opened at most once over *all* source bindings.
+/// A witness proves every open DFS node: tree ancestors reach the current
+/// vertex, and each suspended component still on Tarjan's stack has a
+/// back path to one such ancestor. A component popped normally instead
+/// has exhausted all exits without finding a witness. Conversely, once
+/// the reverse queue empties, its discovered set is the exact answer.
+#[derive(Clone, Copy)]
+enum Verdict {
+    Active(usize),
+    No,
+    Yes,
+    /// A successful node also discovered (and queued) in reverse.
+    Reverse,
+}
+
+struct Frame {
+    last: TermId,
+    index: usize,
+    low: usize,
+}
+
+impl Frame {
+    /// The target can be a direct witness even inside a redundant run.
+    fn skip_through(&mut self, mut through: u64, target: TermId) {
+        if self.last < target { through = through.min(target.0 - 1); }
+        self.last = TermId(through);
+    }
+}
+
+struct Membership<'a> {
+    predicate: TermId,
+    target: TermId,
+    forward: Box<dyn crate::storage::Probe + 'a>,
+    backward: Box<dyn crate::storage::Probe + 'a>,
+    verdicts: FastMap<TermId, Verdict>,
+    active: Vec<TermId>,
+    path: Vec<Frame>,
+    queue: std::collections::VecDeque<TermId>,
+    last: TermId,
+    memory: Option<crate::Reservation<'a>>,
+}
+
+impl<'a> Membership<'a> {
+    // Map entry, open frame, active stack and reverse frontier with
+    // headroom for hash load and geometric growth.
+    const NODE_BYTES: u64 = 192;
+
+    fn new<S: Snapshot + ?Sized>(
+        g: &'a S, predicate: TermId, reverse: bool, target: TermId, zero: bool, memory: Option<crate::Reservation<'a>>,
+    ) -> Self {
+        let (f, b) = if reverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
+        let mut search = Self {
+            predicate, target, forward: g.probe(f), backward: g.probe(b),
+            verdicts: FastMap::default(), active: Vec::new(), path: Vec::new(),
+            queue: std::collections::VecDeque::new(), last: UNBOUND, memory,
+        };
+        search.room();
+        search.queue.push_back(target);
+        // For '+' the target is a possible *source* only via a cycle.
+        if zero { search.verdicts.insert(target, Verdict::Reverse); }
+        search
+    }
+
+    /// Reserve before inserting a new vertex. The reverse seed can
+    /// occupy a frontier position without a corresponding '+' verdict.
+    fn room(&mut self) {
+        if let Some(memory) = &mut self.memory {
+            let bytes = Self::NODE_BYTES.saturating_mul((self.verdicts.len() as u64 + 2).max(4));
+            if bytes > memory.bytes() {
+                memory.try_resize(bytes).unwrap_or_else(|e| crate::limits::over_budget(e));
+            }
+        }
+    }
+
+    fn open(&mut self, node: TermId) {
+        self.room();
+        let low = self.active.len();
+        self.verdicts.insert(node, Verdict::Active(low));
+        self.active.push(node);
+        self.path.push(Frame { last: UNBOUND, index: low, low });
+    }
+
+    fn resolve(&mut self, start: usize, verdict: Verdict, check: &impl Fn()) {
+        for (i, node) in self.active.drain(start..).enumerate() {
+            if i != 0 && i.is_multiple_of(4096) { check() }
+            let state = self.verdicts.get_mut(&node).unwrap();
+            if !matches!(state, Verdict::Reverse) { *state = verdict }
+        }
+    }
+
+    fn next(probe: &mut dyn crate::storage::Probe, p: TermId, x: TermId, last: &mut TermId) -> Option<TermId> {
+        // UNBOUND is zero and graph IDs are strictly positive.
+        let from = TermId(last.0.checked_add(1)?);
+        *last = probe.seek(&[p, x], from).unwrap_or_else(|e| storage_failure(e))?;
+        Some(*last)
+    }
+
+    /// A reverse hit can prove an ancestor without proving an active
+    /// descendant. Return the hit's discovery index. Forward search can
+    /// use it when the current vertex is an ancestor of the hit.
+    fn reverse_step(&mut self) -> Option<usize> {
+        let x = self.queue[0];
+        let Some(y) = Self::next(&mut *self.backward, self.predicate, x, &mut self.last) else {
+            self.queue.pop_front();
+            self.last = UNBOUND;
+            return None;
+        };
+        let hit = match self.verdicts.get(&y) {
+            Some(Verdict::Reverse) => return None,
+            Some(Verdict::Active(i)) => Some(*i),
+            Some(Verdict::Yes) => None,
+            Some(Verdict::No) => unreachable!("a completed negative component cannot reach the target"),
+            None => { self.room(); None }
+        };
+        self.verdicts.insert(y, Verdict::Reverse);
+        if y != self.target { self.queue.push_back(y); }
+        hit
+    }
+
+    fn reaches(&mut self, source: TermId, check: impl Fn()) -> bool {
+        if let Some(v) = self.verdicts.get(&source) {
+            return matches!(v, Verdict::Yes | Verdict::Reverse);
+        }
+        if self.queue.is_empty() { return false }
+        check();
+        self.open(source);
+        let (mut lo, mut hi) = (source.0, source.0);
+        let mut proven = 0usize;
+        let mut steps = 0usize;
+        loop {
+            steps += 1;
+            if steps.is_multiple_of(2048) { check() }
+            if let Some(index) = self.reverse_step() { proven = proven.max(index + 1); }
+            if self.queue.is_empty() {
+                // Unmarked vertices have no route to the target. Keep
+                // exact reverse marks even on the interrupted DFS stack.
+                self.resolve(0, Verdict::No, &check);
+                self.path.clear();
+                return matches!(self.verdicts[&source], Verdict::Reverse);
+            }
+            let frame = self.path.last_mut().unwrap();
+            if frame.index < proven {
+                self.resolve(0, Verdict::Yes, &check);
+                self.path.clear();
+                return true;
+            }
+            let x = self.active[frame.index];
+            // A frame at lowlink zero already reaches the root, which
+            // reaches every active vertex. If the unique active IDs fill
+            // an interval, its internal edges cannot add a witness or
+            // lower this lowlink. Stale extrema after pops only prevent
+            // the cardinality equality. No IDs are inferred from order.
+            if frame.low == 0 && hi - lo == self.active.len() as u64 - 1
+                && frame.last.0 >= lo - 1 && frame.last.0 < hi
+            {
+                frame.skip_through(hi, self.target);
+            }
+            let Some(y) = Self::next(&mut *self.forward, self.predicate, x, &mut frame.last) else {
+                let closed = self.path.pop().unwrap();
+                if closed.last == UNBOUND && let Some(parent) = self.path.last_mut()
+                    && let Some(next) = x.0.checked_add(1)
+                {
+                    // No outgoing edge here. A one-key seek proves the same
+                    // for every ID up to the next source of this predicate.
+                    // Skip those sinks in the parent's adjacency, except for
+                    // the target itself, which needs no further edge.
+                    let source = self.forward.seek(&[self.predicate], TermId(next))
+                        .unwrap_or_else(|e| storage_failure(e));
+                    parent.skip_through(source.map_or(u64::MAX, |id| id.0 - 1), self.target);
+                }
+                if closed.index == closed.low {
+                    self.resolve(closed.index, Verdict::No, &check);
+                } else {
+                    let parent = self.path.last_mut().unwrap();
+                    parent.low = parent.low.min(closed.low);
+                }
+                if self.path.is_empty() { return false }
+                continue;
+            };
+            // The nonempty edge into the target also proves '+' when
+            // searching from the target itself.
+            let state = self.verdicts.get(&y);
+            if y == self.target || matches!(state, Some(Verdict::Yes | Verdict::Reverse)) {
+                self.resolve(0, Verdict::Yes, &check);
+                self.path.clear();
+                return true;
+            }
+            match state {
+                Some(Verdict::Active(i)) => frame.low = frame.low.min(*i),
+                Some(_) => {}
+                None => {
+                    lo = lo.min(y.0);
+                    hi = hi.max(y.0);
+                    self.open(y);
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -879,6 +1248,162 @@ mod csr_tests {
     const P2: u64 = 1001;
     /// An ID in no triple (a constant written in the query that is not in the graph).
     const ABSENT: u64 = 9999;
+
+    /// Independent Warshall oracle for every directed graph on three
+    /// nodes, both directions, every source order and all four targets
+    /// (including one term outside the graph).
+    #[test]
+    fn membership_matches_every_three_node_graph() {
+        for bits in 0usize..512 {
+            let mut triples = Vec::new();
+            let mut reachable = [[false; 4]; 4];
+            for (i, row) in reachable[..3].iter_mut().enumerate() {
+                for (j, slot) in row[..3].iter_mut().enumerate() {
+                    if bits & (1 << (3 * i + j)) != 0 {
+                        *slot = true;
+                        triples.push([i as u64 + 1, P1, j as u64 + 1]);
+                    }
+                }
+            }
+            for k in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 {
+                        reachable[i][j] |= reachable[i][k] && reachable[k][j];
+                    }
+                }
+            }
+            let snap = Triples::new(&triples);
+            for reverse in [false, true] {
+                for zero in [false, true] {
+                    for target in 0..4 {
+                        for order in [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]] {
+                            let id = |i: usize| TermId(i as u64 + 1);
+                            let mut search = Membership::new(&snap, TermId(P1), reverse, id(target), zero, None);
+                            for from in order.into_iter().chain([3,2,0,1]) {
+                                let expected = (zero && from == target)
+                                    || if reverse { reachable[target][from] } else { reachable[from][target] };
+                                assert_eq!(search.reaches(id(from), || {}), expected,
+                                    "{bits:b} reverse={reverse} zero={zero} {order:?} {from}->{target}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reverse_hit_does_not_certify_a_dead_descendant() {
+        // While 5 explores 2, reverse search from 10 discovers 5. The
+        // tree edge 5 -> 2 gives no proof in the opposite direction.
+        let graph = Triples::new(&[[1,P1,10], [5,P1,2], [5,P1,10], [2,P1,3], [3,P1,2]]);
+        let mut search = Membership::new(&graph, TermId(P1), false, TermId(10), false, None);
+        for (id, yes) in [(5,true), (2,false), (3,false), (1,true), (10,false)] {
+            assert_eq!(search.reaches(TermId(id), || {}), yes, "{id}");
+        }
+    }
+
+    use std::cell::Cell;
+
+    fn metered<'a>(graph: &'a Triples, reverse: bool, target: u64, calls: &'a Cell<usize>) -> Membership<'a> {
+        use crate::storage::{Probe, StorageError};
+        struct Meter<'a>(Box<dyn Probe + 'a>, &'a Cell<usize>);
+        impl Probe for Meter<'_> {
+            fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(prefix) }
+            fn seek(&mut self, prefix: &[TermId], from: TermId) -> Result<Option<TermId>, StorageError> {
+                self.1.set(self.1.get() + 1);
+                self.0.seek(prefix, from)
+            }
+        }
+        let mut search = Membership::new(graph, TermId(P1), reverse, TermId(target), false, None);
+        search.forward = Box::new(Meter(search.forward, calls));
+        search.backward = Box::new(Meter(search.backward, calls));
+        search
+    }
+
+    #[test]
+    fn a_sink_interval_can_contain_a_direct_witness_or_end_before_an_indirect_one() {
+        for direct in [false, true] {
+            for via in [false, true] {
+                let mut edges: Vec<_> = (100..1124).filter(|&id| direct || id != 900).map(|id| [5000,P1,id]).collect();
+                edges.extend((1..65).map(|id| [id,P1,900]));
+                if via { edges.push([1001,P1,900]); }
+                for reverse in [false, true] {
+                    if reverse { for edge in &mut edges { edge.swap(0, 2) } }
+                    let graph = Triples::new(&edges);
+                    let calls = Cell::new(0usize);
+                    let mut search = metered(&graph, reverse, 900, &calls);
+                    assert_eq!(search.reaches(TermId(5000), || {}), direct || via);
+                    assert!(calls.get() <= 16, "{}", calls.get());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dense_active_interval_skips_internal_edges_without_losing_an_exit() {
+        for exit in [false, true] {
+            let mut edges: Vec<_> = (100..132).flat_map(|x| (100..132).map(move |y| [x,P1,y])).collect();
+            edges.extend((2000..2512).map(|s| [s,P1,5000]));
+            if exit { edges.push([131,P1,5000]); }
+            let graph = Triples::new(&edges);
+            let calls = Cell::new(0usize);
+            let mut search = metered(&graph, false, 5000, &calls);
+            for x in 100..132 {
+                assert_eq!(search.reaches(TermId(x), || {}), exit);
+            }
+            // One back edge, one tree edge and one end marker per vertex,
+            // plus the reverse work. Neither side exhausts its adjacency.
+            assert!(calls.get() <= 32 * 6, "{}", calls.get());
+        }
+    }
+
+    #[test]
+    fn shared_suffix_and_dead_cycle_are_not_walked_per_source() {
+        const TARGET: u64 = 5000;
+        for positive in [false, true] {
+            let mut edges: Vec<_> = (100..148).map(|s| [s,P1,1]).collect();
+            edges.extend((1..32).map(|s| [s,P1,s + 1]));
+            edges.push([32,P1,if positive { TARGET } else { 1 }]);
+            // A full reverse traversal must read 512 unrelated incoming
+            // edges. Forward DFS per distinct source takes >= 48 * 33.
+            edges.extend((2000..2512).map(|s| [s,P1,TARGET]));
+            let graph = Triples::new(&edges);
+            let calls = Cell::new(0usize);
+            let mut search = metered(&graph, false, TARGET, &calls);
+            for id in 100..148 { assert_eq!(search.reaches(TermId(id), || {}), positive) }
+            // At most one edge and an end marker for each of the 80
+            // forward vertices, plus at most as many reverse probes.
+            let before = calls.get();
+            assert!(before <= 320, "{before}");
+            for id in (100..148).rev() { assert_eq!(search.reaches(TermId(id), || {}), positive) }
+            assert_eq!(calls.get(), before);
+        }
+    }
+
+    #[test]
+    fn membership_matches_seek_bfs_on_larger_interlocking_components() {
+        for seed in [13, 210, 0xdcea_2173] {
+            let mut edges = graph(seed);
+            edges.extend([[2, P1, u64::MAX], [u64::MAX, P1, 200]]);
+            let snap = Triples::new(&edges);
+            let c = ctx(&snap, false, CsrLimits::default());
+            for reverse in [false, true] {
+                for zero in [false, true] {
+                    let p = if zero { P::Star(Box::new(link(P1))) } else { P::Plus(Box::new(link(P1))) };
+                    for target in [1, 24, 200, u64::MAX] {
+                        let mut search = Membership::new(&snap, TermId(P1), reverse, TermId(target), zero, None);
+                        for x in (1..=60).rev().chain([200, 210, u64::MAX, ABSENT, 1, 24]) {
+                            let mut ends = c.terms();
+                            c.step(&p, reverse, TermId(x), &mut ends);
+                            assert_eq!(search.reaches(TermId(x), || {}), ends.values.contains(&TermId(target)),
+                                "seed={seed} reverse={reverse} zero={zero} {x}->{target}");
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /// Random graph over nodes 1..=60 with two predicates: cycles, self-loops, nodes 200..=209 only as objects, and
     /// nodes that occur only under the other predicate.
@@ -911,15 +1436,10 @@ mod csr_tests {
     /// Every answer shape of `path` (all pairs; each node and an absent ID as subject and as object), in order.
     fn answers(ctx: &Ctx<'_, Triples>, path: &P) -> Vec<Vec<(TermId, TermId)>> {
         let mut out = Vec::new();
-        let mut all = Vec::new();
-        ctx.all_pairs(path, &mut all);
-        out.push(all);
+        out.push(ctx.pairs(path, (None, None)).values);
         for x in (1..=60).chain(200..210).chain(300..305).chain([ABSENT]).map(TermId) {
-            for rev in [false, true] {
-                let mut v = Vec::new();
-                ctx.step(path, rev, x, &mut v);
-                out.push(v.into_iter().map(|z| (x, z)).collect());
-            }
+            out.push(ctx.pairs(path, (Some(x), None)).values);
+            out.push(ctx.pairs(path, (None, Some(x))).values.into_iter().map(|(z, y)| (y, z)).collect());
         }
         out
     }
