@@ -1,0 +1,82 @@
+WDBench offline regression on invented inputs
+Base commit 64b90207cd3eb87c75e442eb786eef24d36da194
+System Darwin arm64
+Python 3.14.5
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+openjdk version "21.0.11" 2026-04-21
+Java target release 17
+RAYON_NUM_THREADS 1
+
+SHA-256
+1fee853ff1a8db0accca8f2c7be5af77dc9f92dc10d3218ef59bbb90add674a9  triplelight
+fa1f25c193ce590d439bf546dc3980e9627354fdeb9ab59d0311dbcbb16fd5b7  wdbench-ids
+e1e78ec28c89551ab2b76e5d1405b3e4764f71ad2d2eedc6abe38f237802b43b  wdbench-export
+
+Rust workers
+test tests::byte_cap_is_inclusive_and_precedes_hashing_and_writing ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test tests::body_rejects_a_chunk_crossing_the_limit ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Bounded SELECT verifier
+test_cli_file_stdin_comparison_and_failures (__main__.Verifier.test_cli_file_stdin_comparison_and_failures) ... ok
+test_failed_read_after_spilling_abandons_the_answer (__main__.Verifier.test_failed_read_after_spilling_abandons_the_answer) ... ok
+test_fragmented_typed_answers_match_current_canonical (__main__.Verifier.test_fragmented_typed_answers_match_current_canonical) ... ok
+test_limits_are_inclusive_and_count_utf8_bytes (__main__.Verifier.test_limits_are_inclusive_and_count_utf8_bytes) ... ok
+test_multiple_merge_levels_and_live_spill_cap (__main__.Verifier.test_multiple_merge_levels_and_live_spill_cap) ... ok
+test_nonblocking_read_is_not_end_of_input (__main__.Verifier.test_nonblocking_read_is_not_end_of_input) ... ok
+test_rejection_never_returns_a_partial_digest (__main__.Verifier.test_rejection_never_returns_a_partial_digest) ... ok
+test_unterminated_giant_value_stops_after_one_window (__main__.Verifier.test_unterminated_giant_value_stops_after_one_window) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.875s
+
+OK
+
+WDBench harness
+test_different_source_labels_agree_across_four_execution_paths (test_bnodes.Consensus.test_different_source_labels_agree_across_four_execution_paths) ... ok
+test_all_small_multisets_against_permutations (test_bnodes.Equivalence.test_all_small_multisets_against_permutations) ... ok
+test_default_and_incomplete_results_remain_unverified (test_bnodes.Equivalence.test_default_and_incomplete_results_remain_unverified) ... ok
+test_receipt_policy_must_match (test_bnodes.Equivalence.test_receipt_policy_must_match) ... ok
+test_limits_ancestor_and_missing_controller_fail_closed (test_cgroup.Accounting.test_limits_ancestor_and_missing_controller_fail_closed) ... ok
+test_requires_an_actual_delegation_and_both_flags (test_cgroup.Accounting.test_requires_an_actual_delegation_and_both_flags) ... ok
+test_snapshot_and_attachment (test_cgroup.Accounting.test_snapshot_and_attachment) ... ok
+test_oom_timeout_descendants_spills_and_restarts (test_cgroup.Delegated.test_oom_timeout_descendants_spills_and_restarts) ... skipped 'requires an empty Linux cgroup v2 parent'
+test_real_http_and_embedded (test_cgroup.Delegated.test_real_http_and_embedded) ... skipped 'requires an empty Linux cgroup v2 parent'
+test_startup_failure_timeout_and_oom_are_distinct (test_cgroup.Delegated.test_startup_failure_timeout_and_oom_are_distinct) ... skipped 'requires an empty Linux cgroup v2 parent'
+test_exit_without_oom_and_late_kill_accounting (test_cgroup.Lifecycle.test_exit_without_oom_and_late_kill_accounting) ... ok
+test_timeout_in_http_startup_count_is_a_startup_timeout (test_cgroup.Lifecycle.test_timeout_in_http_startup_count_is_a_startup_timeout) ... ok
+test_ambiguous_or_malformed_frames (test_framed.Framing.test_ambiguous_or_malformed_frames) ... ok
+test_every_body_cut_including_the_terminal_chunk (test_framed.Framing.test_every_body_cut_including_the_terminal_chunk) ... ok
+test_pipe_requires_every_announced_byte_even_for_valid_json (test_framed.Framing.test_pipe_requires_every_announced_byte_even_for_valid_json) ... ok
+test_budgets_never_turn_into_partial_success (test_protocol.Engines.test_budgets_never_turn_into_partial_success) ... ok
+test_reference_gate_and_wrong_answer (test_protocol.Engines.test_reference_gate_and_wrong_answer) ... ok
+test_aborted_pipe_restarts_and_is_reaped (test_protocol.Protocol.test_aborted_pipe_restarts_and_is_reaped) ... ok
+test_bags_keep_types_multiplicity_and_unbound_positions (test_protocol.Protocol.test_bags_keep_types_multiplicity_and_unbound_positions) ... ok
+test_gate_preserves_input_and_checks_bytes (test_protocol.Protocol.test_gate_preserves_input_and_checks_bytes) ... ok
+test_original_and_derived_results_are_distinguished (test_protocol.Protocol.test_original_and_derived_results_are_distinguished) ... ok
+test_truncated_and_oversized_http_bodies (test_protocol.Protocol.test_truncated_and_oversized_http_bodies) ... ok
+test_unverified_results_do_not_acquire_a_digest (test_protocol.Protocol.test_unverified_results_do_not_acquire_a_digest) ... ok
+test_unpublished_graph_cannot_become_the_reference (test_reference.Identity.test_unpublished_graph_cannot_become_the_reference) ... ok
+test_engine_deadline (test_reference.Reference.test_engine_deadline) ... ok
+test_typed_complete_bags (test_reference.Reference.test_typed_complete_bags) ... ok
+test_unsupported_and_failed_cases_cannot_yield_digests (test_reference.Reference.test_unsupported_and_failed_cases_cannot_yield_digests) ... ok
+test_multirun_sort_matches_direct_scan_and_rejects_wrong_index (test_reference.ReverseIndex.test_multirun_sort_matches_direct_scan_and_rejects_wrong_index) ... ok
+test_reject_outside_fragment (test_sensitivity.Fragment.test_reject_outside_fragment) ... ok
+test_tree_and_disagreement_fail_closed (test_sensitivity.Fragment.test_tree_and_disagreement_fail_closed) ... ok
+test_checked_mapping_and_counterexamples (test_sensitivity.GraphPair.test_checked_mapping_and_counterexamples) ... ok
+test_mismatch_is_retained_and_wrong_mapping_rejected (test_spool.Engines.test_mismatch_is_retained_and_wrong_mapping_rejected) ... ok
+test_replay_union_caps_and_frozen_primary_files (test_spool.Engines.test_replay_union_caps_and_frozen_primary_files) ... ok
+test_untimed_large_bag_and_unbound_terms (test_spool.Engines.test_untimed_large_bag_and_unbound_terms) ... ok
+test_untimed_rust_export (test_spool.Engines.test_untimed_rust_export) ... ok
+test_ack_is_required_and_the_file_is_always_removed (test_spool.Integrity.test_ack_is_required_and_the_file_is_always_removed) ... ok
+test_missing_or_altered_terminal_bytes_cannot_yield_an_answer (test_spool.Integrity.test_missing_or_altered_terminal_bytes_cannot_yield_an_answer) ... ok
+test_primary_selection_checks_identity_and_all_attempts (test_spool.Integrity.test_primary_selection_checks_identity_and_all_attempts) ... ok
+test_both_directions_and_all_incidences (test_variant.Derived.test_both_directions_and_all_incidences) ... ok
+test_rejects_collisions_and_wrong_source_shape (test_variant.Derived.test_rejects_collisions_and_wrong_source_shape) ... ok
+test_real_plan_is_pinned_to_the_original_bytes (test_variant.Mapping.test_real_plan_is_pinned_to_the_original_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 41 tests in 86.238s
+
+OK (skipped=3)
