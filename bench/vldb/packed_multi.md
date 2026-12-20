@@ -171,7 +171,13 @@ done
 
 The eleven synthetic queries use arithmetic cardinality oracles and one
 typed bag check. The main and off arms separately expose build drift
-and opt-in effects. The fresh-process variant uses `--isolated`. Operating
+and opt-in effects. Add `--prime` to a separate suite to test resident reuse. This prepends
+the same seven ordinary queries in every arm, including main and off.
+The prologue has its own arithmetic checks and its costs stay visible.
+Compare `--multi feedback` against `--multi adaptive` with the same
+prologue and inspect `resident` counters before attributing a benefit.
+Keep prologue and target latencies separate. The fresh-process variant
+uses `--isolated` and excludes the shared-process prologue. Operating
 system page residency remains uncontrolled. HTTP traces run in a separate
 untimed pass. Use `wdbench/packed_dispatch.py --cohort pairs` for the
 timing-free real-query ledger. Cross `--multi off` and `--multi adaptive` with

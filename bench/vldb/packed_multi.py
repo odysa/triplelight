@@ -7,6 +7,12 @@ from math import lcm
 from run_queries import canonical
 
 
+# Existing two- and three-list cases prime all target tails. They have
+# independently checked answers and participate in each comparison arm.
+PRIME = ("01-dense", "03-strided", "04-disjoint", "05-three",
+         "16-sparse-pair", "17-mixed", "19-skew-sparse")
+
+
 def suite(n, namespace, node, gap):
     def count(value):
         row = {"n": {"type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#integer",

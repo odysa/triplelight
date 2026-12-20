@@ -209,6 +209,12 @@ def bench(args):
     needles = info.get("needles", False)
     if dict(suite) != queries(needles) or info["answers"] != answers(info["items"], needles):
         raise ValueError("suite or reference answers changed")
+    if args.prime:
+        if not args.multi or args.isolated:
+            raise ValueError("--prime requires --multi in one process per suite")
+        base = dict(suite)
+        priming = [(name, base[name]) for name in packed_multi.PRIME]
+        priming_answers = {name: info["answers"][name] for name, _ in priming}
     if args.multi:
         if not needles or args.seed:
             raise ValueError("multi-list suite requires --needles and excludes --seed")
@@ -222,6 +228,10 @@ def bench(args):
         if chosen != {k for k, _ in suite}:
             raise ValueError("unrecognized query")
         info["answers"] = {k: info["answers"][k] for k, _ in suite}
+    if args.prime:
+        suite = priming + suite
+        info["answers"] = priming_answers | info["answers"]
+        info["prologue"] = list(priming_answers)
     arms = ["off"] if "off" in args.arms else []
     if args.seed:
         arms.append("plain")
@@ -331,6 +341,8 @@ def main():
                      help="apply a bounded streaming filter to small or skewed tail pairs")
     run.add_argument("--multi", choices=("off", "window", "feedback", "adaptive"),
                      help="multi-list shrinking mask suite using the --needles fixture")
+    run.add_argument("--prime", action="store_true",
+                     help="run the same seven ordinary posting queries before every multi-list arm")
     run.add_argument("--borrow", action="store_true", help="allow one scratch loan from a sibling index")
     run.add_argument("--seed", choices=("packed", "adaptive"),
                      help="use multi-column seed suite and include a plain intersection control")
