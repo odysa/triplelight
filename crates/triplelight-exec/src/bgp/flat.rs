@@ -356,6 +356,35 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
+    /// With a single empty input, a complete binding identifies one
+    /// matching triple per pattern. The stored RDF graph is a set, so
+    /// even a repeated pattern cannot multiply that binding. A filter
+    /// can only remove solutions. Extra unbound projection slots are fine.
+    /// Leave graph views and internal witnesses to ordinary deduplication.
+    pub(crate) fn unique_bgp_rows(&self, patterns: &[TriplePattern], projection: Option<&[Variable]>) -> bool {
+        if self.data.get().is_some() { return false }
+        let kept = projection.map(|vars| {
+            let mut slots = vec![false; self.vars.len()];
+            for v in vars { slots[self.var(v)] = true }
+            slots
+        });
+        let visible = |v: &Variable| {
+            !sparql::is_internal_variable(v.as_str())
+                && kept.as_ref().is_none_or(|slots| slots[self.var(v)])
+        };
+        let identified = |tp: &TermPattern| match tp {
+            TermPattern::Variable(v) => visible(v),
+            TermPattern::NamedNode(_) | TermPattern::Literal(_) => true,
+            TermPattern::BlankNode(_) => false,
+            #[cfg(feature = "rdf-12")]
+            TermPattern::Triple(_) => false,
+        };
+        patterns.iter().all(|t| {
+            identified(&t.subject) && identified(&t.object)
+                && !matches!(&t.predicate, NamedNodePattern::Variable(v) if !visible(v))
+        })
+    }
+
     /// Zero-explosion flat fast path for `SELECT` over `[Slice] -> [Distinct|Reduced] -> Project -> (Bgp | Filter(Bgp))`
     /// on the default graph: evaluates the BGP directly into a flat `Vec<TermId>` and projects into `IdSolutions`
     /// without materializing `Vec<Row>`.
@@ -474,7 +503,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let mut ids;
         let out_rows;
 
-        if distinct_node.is_none() {
+        if distinct_node.is_none() || self.unique_bgp_rows(patterns, Some(vars)) {
+            if let Some(op) = distinct_op { op.finish(bgp_rows) }
             let start_row = start.min(bgp_rows);
             let end_row = length.map_or(bgp_rows, |l| start_row.saturating_add(l).min(bgp_rows));
             out_rows = end_row - start_row;

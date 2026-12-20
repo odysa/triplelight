@@ -585,30 +585,37 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Fast GROUP BY directly over a flat row buffer (`flat.chunks_exact(w)`) without materializing `Vec<Row>`.
-    fn try_fast_group_flat(
+    fn fast_group_flat(
         &self,
         flat: &[TermId],
         w: usize,
-        keys: &[Variable],
+        kidx: &[usize],
+        specs: &[Spec<'_>],
         aggs: &[(Variable, AggregateExpression)],
-    ) -> Option<Vec<Row>> {
-        let specs = self.parse_fast_specs(aggs)?;
-        let kidx: Vec<usize> = keys.iter().map(|v| self.var(v)).collect();
-        if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(&kidx, &specs, aggs) {
-            return Some(self.count_one_key_flat(flat, w, key_col, value_col, &out_cols));
+    ) -> Vec<Row> {
+        if kidx.is_empty() && !specs.is_empty()
+            && specs.iter().all(|s| matches!(s.kind, Kind::CountAll { distinct: false }))
+        {
+            let mut row = self.empty_row();
+            let n = self.intern(&Literal::from((flat.len() / w) as i64).into());
+            for s in specs { row[s.out] = n }
+            return vec![row];
+        }
+        if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, specs, aggs) {
+            return self.count_one_key_flat(flat, w, key_col, value_col, &out_cols);
         }
         if flat.len() / w >= PARALLEL_COUNT_THRESHOLD && rayon::current_num_threads() >= 2 {
-            if Self::all_non_distinct_var_count(&specs) {
-                return Some(self.count_multi_parallel_flat(flat, w, &kidx, &specs));
+            if Self::all_non_distinct_var_count(specs) {
+                return self.count_multi_parallel_flat(flat, w, kidx, specs);
             }
-            if let [key_col] = kidx.as_slice()
-                && Self::all_non_distinct_var_count_sum_avg(&specs)
-                && let Some(out) = self.try_parallel_exact_sum_avg_flat(flat, w, *key_col, &specs)
+            if let [key_col] = kidx
+                && Self::all_non_distinct_var_count_sum_avg(specs)
+                && let Some(out) = self.try_parallel_exact_sum_avg_flat(flat, w, *key_col, specs)
             {
-                return Some(out);
+                return out;
             }
         }
-        Some(self.fast_group_iter(flat.chunks_exact(w), &kidx, &specs))
+        self.fast_group_iter(flat.chunks_exact(w), kidx, specs)
     }
 
     /// Whether every aggregate is a non-DISTINCT bare-variable `COUNT(*)` / `COUNT(?v)` / `SUM(?v)` / `AVG(?v)`.

@@ -25,7 +25,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// `try_fast_group` supports `(keys, aggs)`; `Err(input)` (unchanged) otherwise.
     pub(super) fn try_flat_count_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Result<Vec<Row>, Vec<Row>> {
         if self.general_group || self.vars.is_empty() { return Err(input) }
-        let Some(specs) = self.parse_fast_specs(aggs) else { return Err(input) };
+        let Some(mut specs) = self.parse_fast_specs(aggs) else { return Err(input) };
         let (patterns, filter) = match inner {
             GraphPattern::Bgp { patterns } => (patterns, None),
             GraphPattern::Filter { expr, inner } => match inner.as_ref() {
@@ -65,6 +65,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             bgp_operator.finish(out.len());
             return Ok(out);
         }
+        // A complete variable mapping occurs once in this BGP. Other
+        // DISTINCT arguments still need their own value sets.
+        if specs.iter().any(|s| matches!(s.kind, Kind::CountAll { distinct: true }))
+            && input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND)
+            && self.unique_bgp_rows(patterns, None)
+        {
+            for spec in &mut specs {
+                if matches!(spec.kind, Kind::CountAll { distinct: true }) {
+                    spec.kind = Kind::CountAll { distinct: false };
+                    spec.distinct = false;
+                }
+            }
+        }
         let flat = self.eval_bgp_filtered_flat(patterns, input, &early);
         let rows_out = flat.len() / w;
         bgp_operator.finish(rows_out);
@@ -75,8 +88,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if (kidx.is_empty() || !self.forced_spill(rows_out))
             && let Some(out) = phase::group(|| {
                 self.in_memory_or_spill(!kidx.is_empty(), || {
-                    self.try_fast_group_flat(&flat, w, keys, aggs)
-                        .expect("fast group specs already validated")
+                    self.fast_group_flat(&flat, w, &kidx, &specs, aggs)
                 })
             })
         {
