@@ -36,9 +36,12 @@ impl<'a> ExpansionBudget<'a> {
         let payload = (n as u64).saturating_mul(self.row_bytes - HEADER);
         let capacity = out.capacity();
         let grow = if self.minimum > capacity {
-            // Leave room for the payload of each spare slot too.
-            let room = (budget.available() / self.row_bytes) as usize;
-            (self.minimum - capacity).max(capacity.min(room))
+            // The batch may fill old spare slots and cross capacity.
+            // Charge all payloads and only the missing headers first.
+            let missing = self.minimum - capacity;
+            let required = payload.saturating_add(missing as u64 * HEADER);
+            let spare = (budget.available().saturating_sub(required) / self.row_bytes) as usize;
+            missing + capacity.saturating_sub(missing).min(spare)
         } else { 0 };
         let bytes = live.bytes().saturating_add(payload).saturating_add(grow as u64 * HEADER);
         live.try_resize(bytes).unwrap_or_else(|e| crate::limits::over_budget(e));
@@ -204,5 +207,30 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         self.check();
         (out, matched)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_batch_can_fill_spare_headers_and_cross_capacity_at_the_limit() {
+        let left = vec![vec![UNBOUND; 2]; 4];
+        let row_bytes = HEADER + 2 * size_of::<TermId>() as u64;
+        let bytes = 9 * row_bytes + left.capacity() as u64 * HEADER;
+        let memory = MemoryBudget::new(bytes);
+        {
+            let (mut budget, mut out) = ExpansionBudget::allocate(&left, row_bytes, Some(&memory));
+            // Four required rows. The next one doubles capacity to eight.
+            budget.extra(&mut out, 1);
+            assert_eq!(out.capacity(), 8);
+            // Four new payloads need only one more header. The nine rows
+            // plus input headers fit exactly, without optional spare slots.
+            budget.extra(&mut out, 4);
+            assert_eq!(out.capacity(), 9);
+            assert_eq!(memory.used(), bytes);
+        }
+        assert_eq!(memory.used(), 0);
     }
 }
