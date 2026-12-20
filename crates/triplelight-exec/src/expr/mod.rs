@@ -498,20 +498,7 @@ fn call(
         Function::UCase => { let t = a(0)?; let x = strlit(&t)?.value().to_uppercase(); Some(like(&t, x)) }
         Function::LCase => { let t = a(0)?; let x = strlit(&t)?.value().to_lowercase(); Some(like(&t, x)) }
         Function::Contains | Function::StrStarts | Function::StrEnds
-        | Function::StrBefore | Function::StrAfter => {
-            // Evaluate both operands once. These five functions share the
-            // same argument rules, including direction on tagged strings.
-            let (source, needle) = (a(0)?, a(1)?);
-            let (x, y) = (strlit(&source)?, strlit(&needle)?);
-            if !lexical::compatible(x.as_ref(), y.as_ref()) { return None }
-            let (x, y) = (x.value(), y.value());
-            if let Some(op) = lexical::StringOp::compile(f) {
-                return Some(bool_term(op.compare(x, y)));
-            }
-            // A miss loses the tag. A match keeps it even on an empty result.
-            let Some((before, after)) = x.split_once(y) else { return Some(simple("")) };
-            Some(like(&source, if matches!(f, Function::StrBefore) { before } else { after }.to_owned()))
-        }
+        | Function::StrBefore | Function::StrAfter => lexical::scalar(f, &a(0)?, &a(1)?),
         // The result keeps a language tag only if every argument has that same tag (§17.4.3.12).
         Function::Concat => {
             let mut out = String::new();
