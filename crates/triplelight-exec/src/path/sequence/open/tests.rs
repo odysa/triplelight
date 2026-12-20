@@ -2,9 +2,10 @@ use super::*;
 use crate::{Interrupt, MemoryBudget, bgp::sorted_probe_tests::Triples};
 use orbit::Method;
 
-const METHODS: [Method; 4] = [
+const METHODS: [Method; 5] = [
     Method::Chain,
     Method::Cover,
+    Method::Recover,
     Method::Reciprocal,
     Method::Orbit,
 ];
@@ -173,6 +174,7 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
         Plan::Orbit(Method::Orbit),
         Plan::Orbit(Method::Chain),
         Plan::Orbit(Method::Cover),
+        Plan::Orbit(Method::Recover),
         Plan::Orbit(Method::Reciprocal),
         Plan::Compact,
         Plan::Lazy,
@@ -367,7 +369,7 @@ fn a_long_private_chain_and_a_closed_cycle_fit_without_their_vertex_sets() {
             budget: Some(&budget),
             interrupt: None,
         };
-        for method in [Method::Chain, Method::Cover, Method::Orbit] {
+        for method in [Method::Chain, Method::Cover, Method::Recover, Method::Orbit] {
             assert_eq!(shape(false).orbit(&scope, 3, method, None), Some(2 * n + 1));
             assert_eq!(budget.used(), 0);
         }
@@ -424,5 +426,49 @@ fn a_nonreciprocal_neighbor_and_partial_cover_cannot_inherit_a_count() {
         // R(1) = R(2) = {1, 2, max}. R(3) additionally contains 3 and 4.
         assert_eq!(shape(false).orbit(&scope, 4, method, None), Some(16));
         assert!(shape(false).orbit(&scope, u64::MAX, method, None).is_none());
+    }
+}
+
+#[test]
+fn a_single_residual_key_can_be_recovered_without_replaying_the_cycle() {
+    // Distinct incoming keys are 1..=100 plus the largest possible key.
+    // A 512-byte budget cannot fit the cycle's compact posting frontier.
+    let mut data = Vec::new();
+    for id in 1..=100 {
+        data.extend([[id, 8, id % 100 + 1], [id, 9, 500]]);
+    }
+    data.extend([[101, 8, u64::MAX], [u64::MAX, 9, 501], [u64::MAX, 9, 502]]);
+    let graph = Triples::new(&data);
+    let budget = MemoryBudget::new(512);
+    let scope = Scope {
+        graph: &graph,
+        budget: Some(&budget),
+        interrupt: None,
+    };
+    let query = shape(false);
+    assert_eq!(query.orbit(&scope, 102, Method::Cover, None), None);
+    for method in [Method::Recover, Method::Orbit] {
+        assert_eq!(query.orbit(&scope, 102, method, None), Some(10_004));
+        assert_eq!(budget.used(), 0);
+    }
+
+    // Two missing keys cannot be combined using their exclusive-or. Their
+    // apparent singleton under XOR is itself a genuine covered key.
+    data.extend([[102, 8, u64::MAX - 1], [u64::MAX - 1, 9, 503]]);
+    let both = Triples::new(&data);
+    for method in [Method::Recover, Method::Orbit] {
+        let tight = Scope {
+            graph: &both,
+            ..scope
+        };
+        assert_eq!(query.orbit(&tight, 103, method, None), None);
+        let loose = Scope {
+            budget: None,
+            ..tight
+        };
+        // The compact work guard may also decline. The fallback must
+        // return the original bag, including both disjoint witnesses.
+        assert_eq!(query.aggregate(&loose, Plan::Orbit(method)), Some(10_006));
+        assert_eq!(budget.used(), 0);
     }
 }
