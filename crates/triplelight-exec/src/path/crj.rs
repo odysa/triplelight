@@ -590,6 +590,28 @@ mod tests {
     }
 
     #[test]
+    fn four_empty_exits_seal_but_a_hidden_fifth_can_reach_the_goal() {
+        let mut edges = vec![[1,8,500], [500,8,999]];
+        for root in [1, 101] {
+            edges.extend((2..=5).map(|v| [root,8,v]));
+        }
+        edges.extend((7..=95).map(|v| [v,8,999]));
+        let g = Triples::new(&edges);
+        for mode in [Mode::Frontier, Mode::WideFrontier, Mode::Assist(Assistance::GuardedQuarter)] {
+            let cfg = options(mode);
+            let mut batch = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            for v in 2..=5 {
+                assert_eq!(batch.test(TermId(v), TermId(999)), Some(false));
+            }
+            assert_eq!(batch.meter.residuals(), (0, 0));
+            assert_eq!(batch.test(TermId(101), TermId(999)), Some(false));
+            assert_eq!(batch.meter.residuals(), (1, 0));
+            assert_eq!(batch.test(TermId(1), TermId(999)), Some(true));
+            assert_eq!(batch.meter.residuals().0, 1);
+        }
+    }
+
+    #[test]
     fn active_relay_tradeoff_has_simultaneous_finite_tight_examples() {
         // The first inactive round cannot charge an auxiliary event.
         // After that both roles can spend every tick at rate 1/d.
