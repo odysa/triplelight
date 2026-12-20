@@ -20,6 +20,8 @@ import org.apache.jena.sparql.path.P_Inverse;
 import org.apache.jena.sparql.path.P_Link;
 import org.apache.jena.sparql.path.P_OneOrMore1;
 import org.apache.jena.sparql.path.P_Seq;
+import org.apache.jena.sparql.path.P_ZeroOrMore1;
+import org.apache.jena.sparql.path.P_ZeroOrOne;
 import org.apache.jena.sparql.syntax.Element;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementOptional;
@@ -28,6 +30,7 @@ import org.apache.jena.sparql.syntax.ElementTriplesBlock;
 import org.rdfhdt.hdt.hdt.HDTManager;
 import org.rdfhdt.hdt.triples.TripleID;
 
+import static org.rdfhdt.hdt.enums.TripleComponentRole.OBJECT;
 import static org.rdfhdt.hdt.enums.TripleComponentRole.PREDICATE;
 
 /** Inspect numeric incidences and syntax only. No SPARQL evaluation or term output. */
@@ -41,11 +44,12 @@ public final class HdtSensitivity {
         }
     }
 
-    private static String affected(String[] args) throws Exception {
+    private String affected(String[] args) throws Exception {
         var objects = new HashSet<Long>();
         var seen = new HashSet<TripleID>();
         var predicates = new HashSet<Long>();
         var hashes = new TreeSet<String>();
+        var old = new TreeSet<String>();
         try (var hdt = HDTManager.mapHDT(Path.of(args[0]))) {
             HdtIndex.load(hdt, Path.of(args[1]));
             var terms = hdt.getDictionary();
@@ -55,10 +59,16 @@ public final class HdtSensitivity {
                     || (subjects > 0 && subjects != terms.getNsubjects())) {
                 throw new IllegalArgumentException("unexpected HDT dimensions");
             }
-            for (int i = 4; i < args.length; i++) {
+            for (int i = anchored ? 5 : 4; i < args.length; i++) {
                 long id = Long.parseLong(args[i]);
                 if (id <= terms.getNshared() || id > terms.getNobjects() || !objects.add(id)) {
                     throw new IllegalArgumentException("expected distinct object-only IDs");
+                }
+                if (anchored) {
+                    String term = terms.idToString(id, OBJECT).toString();
+                    if (terms.stringToId(term, OBJECT) != id || !old.add(hash(term))) {
+                        throw new IllegalStateException("ambiguous object");
+                    }
                 }
                 var reverse = triples.search(new TripleID(0, 0, id));
                 long remaining = reverse.estimatedNumResults();
@@ -83,7 +93,8 @@ public final class HdtSensitivity {
             }
         }
         if (objects.size() != 55 || seen.size() != 56) throw new IllegalStateException("wrong incidence counts");
-        return objects.size() + " " + seen.size() + " " + String.join(" ", hashes);
+        return objects.size() + " " + seen.size() + " " + String.join(" ", hashes)
+            + (anchored ? " | " + String.join(" ", old) : "");
     }
 
     // Canonical, unambiguous tree representation shared only by specification
@@ -92,6 +103,11 @@ public final class HdtSensitivity {
     private static final Pattern VAR = Pattern.compile("x[0-9]+");
     private static final class Excluded extends RuntimeException {}
     private final StringBuilder tree = new StringBuilder();
+    private final boolean anchored;
+
+    private HdtSensitivity(boolean anchored) {
+        this.anchored = anchored;
+    }
 
     private static String term(Node node, boolean predicate) {
         if (node.isURI() && IRI.matcher(node.getURI()).matches()) return "<" + node.getURI() + ">";
@@ -99,11 +115,13 @@ public final class HdtSensitivity {
         throw new Excluded();
     }
 
-    private static String path(org.apache.jena.sparql.path.Path p) {
+    private String path(org.apache.jena.sparql.path.Path p) {
         if (p instanceof P_Link link) return term(link.getNode(), true);
         if (p instanceof P_Seq seq) return "S(" + path(seq.getLeft()) + "," + path(seq.getRight()) + ")";
         if (p instanceof P_Alt alt) return "A(" + path(alt.getLeft()) + "," + path(alt.getRight()) + ")";
         if (p instanceof P_OneOrMore1 plus) return "P(" + path(plus.getSubPath()) + ")";
+        if (anchored && p instanceof P_ZeroOrMore1 star) return "Z(" + path(star.getSubPath()) + ")";
+        if (anchored && p instanceof P_ZeroOrOne single) return "Q(" + path(single.getSubPath()) + ")";
         if (p instanceof P_Inverse inv) return "I(" + path(inv.getSubPath()) + ")";
         throw new Excluded();
     }
@@ -143,11 +161,12 @@ public final class HdtSensitivity {
     public static void main(String[] args) throws Exception {
         PrintStream out = System.out;
         System.setOut(new PrintStream(OutputStream.nullOutputStream()));
-        out.println(affected(args));
+        boolean anchored = args[4].equals("--anchored");
+        out.println(new HdtSensitivity(anchored).affected(args));
         var input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         for (String line; (line = input.readLine()) != null;) {
             try {
-                out.println(new HdtSensitivity().inspect(line));
+                out.println(new HdtSensitivity(anchored).inspect(line));
             } catch (Excluded | QueryParseException e) {
                 out.println("excluded");
             }

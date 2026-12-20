@@ -110,3 +110,10 @@ The test command separately evaluates 25 invented queries on two tiny
 explicit graphs. It also checks the equivalent read-only dictionary
 view. All 14 disjoint controls have equal typed bags and the other 11
 controls illustrate possible changes.
+
+## Optional analysis of nullable paths
+
+Pass `--anchored` with newly compiled Java classes to apply the
+[mandatory path analysis](../../../docs/perf-vldb-wave64.md). It extends
+the scope to 2,573 patterns, with the same assumptions about the mapped
+objects. The default command retains the original grammar and receipt.
