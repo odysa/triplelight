@@ -112,3 +112,43 @@ counterpart, projection duplicates, OPTIONAL left rows, named GRAPH
 and FROM views. A reproducible 128-case randomized test computes each
 projected multiplicity independently from four degrees. No claim about
 whole-corpus speed follows from those checks.
+
+## Serial worker check on the billion-triple base
+
+[Eight fresh workers](../bench/results/crj-reference/disjoint-workers.json)
+execute the same pinned full request. For each limit policy the driver
+starts embedded off, embedded on, HTTP off and HTTP on in that order.
+Every process checks the 1,253,567,798-triple graph before the request.
+Startup and validation are outside its query meter. The private source
+never enters the artifact. The standard worker launcher strips optimizer
+environment variables, so an identical shell shim sets the one test
+switch after sanitization in the enabled arm only.
+
+| Policy | Rows | Body | Timeout | Embedded off | Embedded on | HTTP off | HTTP on |
+| --- | ---: | ---: | ---: | --- | --- | --- | --- |
+| Standard | 100,000 | 32 MiB | 60 s | Memory limit | Empty bag | Memory limit | Empty bag |
+| Expanded | 1,000,000 | 512 MiB | 180 s | Memory limit | Empty bag | Memory limit | Empty bag |
+
+All four successes match the independent digest above, checked with
+both the ordinary full-body verifier and the streaming SELECT parser.
+The projection names are part of that digest. The four controls remain
+resource refusals. These are local unoptimized Rust builds with one
+Rayon thread, a 16 MiB index cache, a 1 GiB logical query budget and no
+Linux cgroup. The same executable serves each interface across both
+policies and settings. The historical source was `18763b1e`. The two
+guard method bodies remained byte-identical when integrated into the
+Cartesian product module. Local clocks are diagnostic only. Cache state,
+startup, build profile and other work on the host preclude a performance
+comparison or an inference about other queries.
+
+```sh
+probe=bench/vldb/crj/reference/disjoint_workers.py
+python3 -B "$probe" bench/results/crj-reference/disjoint-workers.json --verify
+python3 -B -m unittest discover -s bench/vldb/crj/reference -p 'test_disjoint*.py'
+
+# For a new serial capture from the private inputs.
+cargo build --locked --features server --bin triplelight
+cargo build --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bin wdbench-ids
+python3 -B "$probe" fresh-disjoint.json --source "$SOURCE" --store "$STORE" \
+  --http target/debug/triplelight --ids bench/vldb/wdbench/target/debug/wdbench-ids
+```
