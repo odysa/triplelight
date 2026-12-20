@@ -117,24 +117,6 @@ impl Objects {
     }
 }
 
-/// Check every offset, including the middle of a block. The reduction
-/// lets the compiler verify consecutive subjects several lanes at a time.
-fn follows(base: TermId, start: usize, subjects: &[TermId]) -> bool {
-    if base
-        .0
-        .checked_add((start + subjects.len() - 1) as u64)
-        .is_none()
-    {
-        return false;
-    }
-    let next = base.0 + start as u64;
-    subjects
-        .iter()
-        .enumerate()
-        .fold(0, |diff, (i, s)| diff | (s.0 ^ (next + i as u64)))
-        == 0
-}
-
 /// A scan produces only encoded data. The caller chooses whether to
 /// install a point lookup, a contraction column or neither.
 pub(super) enum Encoded {
@@ -182,7 +164,7 @@ pub(super) fn scan(
         if let Some(codes) = &mut flat
             && let Some(budget) = objects.layout_budget(n)
             && codes.len() + n <= max_span.min(budget / 4)
-            && follows(base, codes.len(), subjects)
+            && base.continues(codes.len(), subjects)
         {
             for &o in values {
                 if o.0 == 0 {

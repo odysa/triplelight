@@ -1,5 +1,4 @@
 //! Scratch-backed lexicographic byte-record sorter for bounded-memory ingestion.
-//! This is a building block; it is not yet wired into snapshot creation.
 use std::{
     cmp::Reverse,
     collections::BinaryHeap,
@@ -38,27 +37,35 @@ pub(super) struct ExternalSort {
     used: usize,
     run_budget: usize,
     max_record: usize,
-    /// Memory the merge heads may use (the `memory_bytes` given at construction).
+    /// Merge target. A single parser still needs at least two merge heads.
     merge_budget: usize,
     /// Largest record pushed or imported so far; merge heads are sized from it, not from `max_record`.
     observed_max: usize,
-    fan_in: usize,
     next: u64,
     runs: Vec<PathBuf>,
 }
 impl ExternalSort {
+    /// Two maximum-length merge records, their readers and heap entries.
+    pub(super) const fn minimum_merge_bytes(max_record: usize) -> usize {
+        max_record.saturating_add(BUF + 128).saturating_mul(2)
+    }
     /// `memory_bytes` bounds run payloads and merge heads (file buffers and
     /// allocator overhead are additional). Scratch is private and removed on drop.
     pub(super) fn new(parent: &Path, memory_bytes: usize, max_record: usize) -> io::Result<Self> {
+        let minimum = Self::minimum_merge_bytes(max_record);
+        if minimum == usize::MAX || memory_bytes < minimum {
+            return Err(bad("sort budget too small for merge"));
+        }
+        Self::with_target(parent, memory_bytes, max_record)
+    }
+    /// One parser can spend less than two maximum terms on ordinary runs.
+    /// A larger legal record spills alone and forces at least a two-way merge.
+    pub(super) fn with_target(parent: &Path, memory_bytes: usize, max_record: usize) -> io::Result<Self> {
         if max_record == 0 || max_record > u32::MAX as usize {
             return Err(bad("invalid maximum record size"));
         }
-        let per_head = max_record
-            .checked_add(BUF + 128)
-            .ok_or_else(|| bad("sort budget overflow"))?;
-        let fan_in = (memory_bytes / per_head).min(FAN_IN);
-        if fan_in < 2 {
-            return Err(bad("sort budget too small for merge"));
+        if memory_bytes == 0 {
+            return Err(bad("sort target must be nonzero"));
         }
         let dir = loop {
             let n = NONCE.fetch_add(1, Ordering::Relaxed);
@@ -78,11 +85,11 @@ impl ExternalSort {
             max_record,
             merge_budget: memory_bytes,
             observed_max: 0,
-            fan_in,
             next: 0,
             runs: Vec::new(),
         })
     }
+
     /// Private scratch directory shared with the consumer of the sorted stream.
     pub(super) fn scratch_dir(&self) -> &Path {
         &self.dir
@@ -101,14 +108,20 @@ impl ExternalSort {
             .len()
             .checked_add(std::mem::size_of::<Entry>())
             .ok_or_else(|| bad("record size overflow"))?;
-        if cost > self.run_budget {
-            return Err(bad("sort record exceeds run budget"));
-        }
         if !self.entries.is_empty()
             && (self.used.saturating_add(cost) > self.run_budget
                 || self.arena.len().saturating_add(record.len()) > u32::MAX as usize)
         {
             self.flush()?;
+        }
+        self.observed_max = self.observed_max.max(record.len());
+        if cost > self.run_budget {
+            // Do not grow the arena to the size of a single exceptional term.
+            let path = self.path();
+            let mut file = OpenOptions::new().write(true).create_new(true).open(&path)?;
+            write_record(&mut file, record)?;
+            self.runs.push(path);
+            return Ok(());
         }
         let off = u32::try_from(self.arena.len()).map_err(|_| bad("record size overflow"))?;
         let len = u32::try_from(record.len()).map_err(|_| bad("record size overflow"))?;
@@ -118,15 +131,14 @@ impl ExternalSort {
             off,
             len,
         });
-        self.observed_max = self.observed_max.max(record.len());
         self.used += cost;
         Ok(())
     }
     pub(super) fn push(&mut self, record: Vec<u8>) -> io::Result<()> {
         self.push_slice(&record)
     }
-    /// A one-based hint into the current run. A flush reuses the positions, so
-    /// callers must check the record itself before relying on a match.
+    /// A one-based hint into the current run or zero for a singleton spill.
+    /// A flush reuses positions. Check the record itself before relying on a match.
     pub(super) fn push_with_hint(&mut self, record: &[u8]) -> io::Result<u32> {
         self.push_slice(record)?;
         u32::try_from(self.entries.len()).map_err(|_| bad("sort run too large for record hint"))
@@ -192,11 +204,11 @@ impl ExternalSort {
         self.observed_max = self.observed_max.max(shard.observed_max);
         Ok(())
     }
-    /// Merge width: heads are sized for the largest record actually seen, never narrower than the construction-time
-    /// width (which assumed `max_record`).
+    /// Use the largest record actually seen. At least two heads are needed
+    /// to make progress, even when a single term exceeds the target.
     fn merge_width(&self) -> usize {
-        let per_head = self.observed_max.saturating_add(BUF + 128).max(1);
-        (self.merge_budget / per_head).min(FAN_IN).max(self.fan_in)
+        let per_head = self.observed_max.saturating_add(BUF + 128);
+        (self.merge_budget / per_head).clamp(2, FAN_IN)
     }
     fn io_buf_capacity(&self, width: usize) -> usize {
         (self.merge_budget / width.max(1) / 4).clamp(BUF, IO_BUF)
@@ -214,7 +226,7 @@ impl ExternalSort {
                     // A lone run is already sorted; move it instead of copying it through a merge.
                     fs::rename(only, &path)?;
                 } else {
-                    merge(group, &path, self.max_record, buf_cap)?;
+                    merge(group, &path, self.observed_max, buf_cap)?;
                     // Free this group's inputs now, not after the whole round, so a round does not hold both its
                     // inputs and its outputs. A failure leaves files only in the private scratch directory, which
                     // `Drop` removes.
@@ -250,7 +262,8 @@ impl ExternalSort {
     pub(super) fn finish_stream(&mut self) -> io::Result<SortedStream<'_>> {
         let width = self.merge_width();
         self.prepare_merge(width)?;
-        let max = self.max_record;
+        // Reject damaged lengths before allocating a larger head than budgeted.
+        let max = self.observed_max;
         let buf_cap = self.io_buf_capacity(width);
         let mut readers = self
             .runs
@@ -280,7 +293,7 @@ impl SortedStream<'_> {
             return Ok(false);
         };
         std::mem::swap(out, &mut record);
-        if read_record_into(&mut self.readers[i], &mut record, self.sort.max_record)? {
+        if read_record_into(&mut self.readers[i], &mut record, self.sort.observed_max)? {
             self.heap.push(Reverse((record, i)));
         }
         Ok(true)
@@ -368,6 +381,36 @@ fn merge(paths: &[PathBuf], dest: &Path, max: usize, buf_cap: usize) -> io::Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn advisory_runs_spill_a_large_record_once_and_invalidate_its_hint() {
+        let mut sort = ExternalSort::with_target(&std::env::temp_dir(), 64 << 10, 1 << 20).unwrap();
+        let large = vec![b'm'; 1 << 20];
+        let first = sort.push_with_hint(b"z").unwrap();
+        assert!(sort.merge_width() > 2);
+        assert_eq!(sort.push_with_hint(&large).unwrap(), 0);
+        assert!(sort.pending_record(first).is_none());
+        assert_eq!(sort.merge_width(), 2);
+        assert!(sort.arena.capacity() < large.len());
+        assert_eq!(sort.push_with_hint(b"a").unwrap(), first);
+        assert_eq!(sort.push_with_hint(&large).unwrap(), 0);
+        assert!(sort.push_slice(&vec![b'x'; large.len() + 1]).is_err());
+        let mut stream = sort.finish_stream().unwrap();
+        let rows = drain(&mut stream);
+        assert_eq!(rows, [b"a".to_vec(), large.clone(), large, b"z".to_vec()]);
+        stream.discard().unwrap();
+        assert_eq!(fs::read_dir(sort.scratch_dir()).unwrap().count(), 0);
+    }
+    #[test]
+    fn a_corrupt_run_cannot_grow_a_merge_head_beyond_the_observed_maximum() {
+        let mut sort = ExternalSort::with_target(&std::env::temp_dir(), 64 << 10, 1 << 20).unwrap();
+        sort.push_slice(b"a").unwrap();
+        sort.finish_shard(1).unwrap();
+        let mut file = OpenOptions::new().write(true).open(&sort.runs[0]).unwrap();
+        file.write_all(&(1u32 << 20).to_le_bytes()).unwrap();
+        drop(file);
+        let err = sort.finish_stream().err().unwrap();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+    }
     #[test]
     fn hints_name_only_entries_in_the_current_run() {
         let mut sort = ExternalSort::new(&std::env::temp_dir(), 20_000, 1000).unwrap();
@@ -458,7 +501,7 @@ mod tests {
         let parent = std::env::temp_dir();
         let mut sort = ExternalSort::new(&parent, 60_000, 1000).unwrap();
         sort.run_budget = 128;
-        sort.fan_in = 3;
+        sort.merge_budget = 3 * (BUF + 128 + 4);
         // 10 small runs: groups of 3, 3, 3 and a lone run, then another round.
         let mut expected = Vec::new();
         for i in (0..400u32).rev() {
@@ -504,10 +547,8 @@ mod tests {
             let mut b = ExternalSort::new(&parent, 60_000, 1000).unwrap();
             a.run_budget = 96;
             b.run_budget = 96;
-            a.fan_in = 3;
-            b.fan_in = 3;
-            a.merge_budget = 0; // keep the narrow width so more than one round is needed
-            b.merge_budget = 0;
+            a.merge_budget = 3 * (BUF + 128 + 4);
+            b.merge_budget = a.merge_budget;
             let expected = push_all(&mut a, count);
             push_all(&mut b, count);
             let path = a.finish().unwrap();
@@ -532,7 +573,8 @@ mod tests {
     fn merge_width_follows_the_largest_record_seen() {
         let parent = std::env::temp_dir();
         let mut sort = ExternalSort::new(&parent, 128 * 1024 * 1024, 16 * 1024 * 1024 + 10).unwrap();
-        assert_eq!(sort.fan_in, 7, "construction assumes the worst-case record");
+        let minimum = ExternalSort::minimum_merge_bytes(sort.max_record);
+        assert!(ExternalSort::new(&parent, minimum - 1, sort.max_record).is_err());
         sort.push(vec![1; 100]).unwrap();
         assert_eq!(sort.merge_width(), FAN_IN, "small records allow the full width");
         sort.push(vec![2; 15 * 1024 * 1024]).unwrap();

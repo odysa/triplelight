@@ -107,14 +107,110 @@ type Resp = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 /// while it is read, so the first bytes leave before the rest of the rows are decoded and the body is never held whole.
 enum Reply { Whole(Resp), Stream(Box<JsonReply>) }
 
+type WriteJob<'a> = Box<dyn FnOnce() + Send + 'a>;
+
+/// An idle writer can take a multi-window response so a query worker can
+/// serve another request. Zero-capacity channels keep completed results
+/// out of queues. If all writers are busy, the query worker writes inline.
+#[derive(Clone)]
+struct Writers<'a> {
+    slots: Vec<std::sync::mpsc::SyncSender<WriteJob<'a>>>,
+    writing: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    inline_limit: usize,
+}
+
+impl<'a> Writers<'a> {
+    fn start(scope: &'a std::thread::Scope<'a, '_>, workers: usize) -> Self {
+        let mut senders = Vec::new();
+        // Bound the number of extra live snapshots and result buffers,
+        // including on hosts with many cores.
+        for _ in 0..workers.min(4) {
+            let (tx, rx) = std::sync::mpsc::sync_channel::<WriteJob<'a>>(0);
+            let writer = std::thread::Builder::new().spawn_scoped(scope, move || {
+                for job in rx { job() }
+            });
+            if writer.is_err() { break }
+            senders.push(tx);
+        }
+        Self {
+            slots: senders,
+            writing: Default::default(),
+            inline_limit: workers.saturating_sub(1),
+        }
+    }
+
+    fn respond<S>(&self, reply: Box<JsonReply>, req: tiny_http::Request, snap: S)
+    where
+        S: std::ops::Deref + Send + 'a,
+        S::Target: triplelight::storage::Snapshot + Sized,
+    {
+        // Only hand off responses known to stream. HTTP/1.0 and explicit
+        // transfer preferences can require tiny-http to buffer an entire
+        // unknown-length body, so keep those under the query worker bound.
+        if self.slots.is_empty() || !reply.handoff || *req.http_version() <= (1, 0)
+            || req.headers().iter().any(|h| h.field.equiv("TE"))
+        {
+            return reply.respond(req, &*snap);
+        }
+        self.submit(Box::new(move || reply.respond(req, &*snap)));
+    }
+
+    fn submit(&self, mut job: WriteJob<'a>) {
+        use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+        use std::sync::mpsc::TrySendError::{Disconnected, Full};
+        // Ordinary streams finish on their query workers. Only transfer a
+        // response when one more writer could occupy the last query worker.
+        // The count carries no data and is just a scheduling hint.
+        struct Active<'c>(&'c AtomicUsize);
+        impl Drop for Active<'_> {
+            fn drop(&mut self) { self.0.fetch_sub(1, Relaxed); }
+        }
+        let active = self.writing.fetch_add(1, Relaxed);
+        let _active = Active(&self.writing);
+        if active < self.inline_limit { return job() }
+        for tx in &self.slots {
+            match tx.try_send(job) {
+                Ok(()) => return,
+                Err(Full(f) | Disconnected(f)) => job = f,
+            }
+        }
+        job();
+    }
+}
+
+/// Reserve capacity for incoming queries only when requested. Isolated
+/// streams may retain extra snapshots and increase large response latency.
+fn isolate_streams(args: &[String], memory: Option<u64>) -> bool {
+    memory.is_none() && args.iter().any(|a| a == "--isolate-streams")
+}
+
+/// Both server modes use the same limits on running queries and writes.
+fn query_workers<'a>(
+    scope: &'a std::thread::Scope<'a, '_>,
+    workers: usize,
+    isolate: bool,
+    run: impl FnOnce(Writers<'a>) + Copy + Send + 'a,
+) {
+    let writers = Writers::start(scope, if isolate { workers } else { 0 });
+    for _ in 0..workers {
+        let writers = writers.clone();
+        scope.spawn(move || run(writers));
+    }
+}
+
 struct JsonReply {
     content_type: &'static str,
     stream: Option<IdsJsonStream<triplelight::exec::IdSolutions>>,
     first: std::collections::VecDeque<String>,
+    handoff: bool,
 }
 
 impl JsonReply {
-    fn prepare(sol: triplelight::exec::IdSolutions, snap: &impl triplelight::storage::Snapshot) -> std::io::Result<Self> {
+    fn prepare(sol: triplelight::exec::IdSolutions, snap: &impl triplelight::storage::Snapshot, budget: Option<&MemoryBudget>) -> std::io::Result<Self> {
+        // Both server modes keep budgeted queries and computed terms on their
+        // query workers. A scratch term may own an arbitrarily large value.
+        let simple = budget.is_none() && sol.scratch.capacity() == 0;
+        let ids = sol.ids.capacity() * size_of::<triplelight::model::TermId>();
         // Read the head and the first window before the status line, so a
         // dictionary failure there still answers 500.
         let mut stream = IdsJsonStream::new(sol, snap.has_rdf12_terms());
@@ -130,7 +226,13 @@ impl JsonReply {
             if let Some(trailer) = stream.next_chunks(snap)? { first.extend(trailer); }
             None
         };
-        Ok(Self { content_type, stream, first })
+        // Limit the ID vector and first window retained by each extra writer.
+        // Later windows vary with literal sizes, and snapshots can pin an old
+        // generation during compaction. This is not a process memory limit.
+        const MAX_HANDOFF_BYTES: usize = 32 << 20;
+        let handoff = simple && stream.is_some()
+            && first.iter().fold(ids, |n, s| n.saturating_add(s.capacity())) <= MAX_HANDOFF_BYTES;
+        Ok(Self { content_type, stream, first, handoff })
     }
 
     fn respond(self, req: tiny_http::Request, snap: &impl triplelight::storage::Snapshot) {
@@ -266,7 +368,7 @@ fn answer<S: triplelight::storage::Snapshot>(snap: &S, q: &str, opts: &Options<'
             let streaming = before.is_none() && phases.is_none() && derived.is_none();
             let (ct, b) = match r {
                 QueryResult::Ids(sol) if streaming => {
-                    return match JsonReply::prepare(sol, snap) {
+                    return match JsonReply::prepare(sol, snap, opts.memory_budget) {
                         Ok(reply) => Reply::Stream(Box::new(reply)),
                         Err(e) => Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
                     };
@@ -361,7 +463,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
     let (server, store, stats, refresh) = (&server, &store, &stats, &refresh);
-    std::thread::scope(|scope| for _ in 0..workers { scope.spawn(move || {
+    std::thread::scope(|scope| query_workers(scope, workers, isolate_streams(args, memory), move |writers| {
         for mut req in server.incoming_requests() {
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("");
@@ -426,13 +528,13 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
                         let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(&*snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { r.respond(req, &*snap); continue } }
+                        match answer(&*snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { writers.respond(r, req, snap); continue } }
                     }
                 }
             };
             let _ = req.respond(resp);
         }
-    }); });
+    }));
 }
 
 /// Requests answered before their body was read (#123): an unauthorized update, or a declared body over the limit.
@@ -606,7 +708,7 @@ fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
                     Err(e) => eprintln!("statistics failed ({e}); continuing with greedy join order"),
                 }
             }); }
-            for _ in 0..workers { scope.spawn(move || {
+            query_workers(scope, workers, isolate_streams(args, memory), move |writers| {
             for mut req in server.incoming_requests() {
                 let url = req.url().to_string();
                 if url.split('?').next() == Some("/explain") {
@@ -632,12 +734,87 @@ fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
                         let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
-                        match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { r.respond(req, snap); continue } }
+                        match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { writers.respond(r, req, snap); continue } }
                     }
                 };
                 let _ = req.respond(resp);
             }
-            }); } });
+            }); });
+}
+
+#[cfg(test)]
+#[test]
+fn handoff_limits_the_retained_result_and_respects_query_budgets() {
+    let snap = triplelight::storage::MemorySnapshot::from_ntriples(
+        b"<http://example.org/a/long/enough/resource/name> <urn:p> <urn:o> .\n".as_slice(),
+    ).unwrap();
+    let q = "SELECT ?s WHERE { ?s <urn:p> ?o }";
+    let rows = |query: &str, n| {
+        let opts = Options { raw_ids: true, ..Default::default() };
+        let QueryResult::Ids(mut sol) = query_with(&snap, query, &opts).unwrap() else { panic!() };
+        assert_eq!(sol.ids.len(), 1);
+        sol.ids.resize(n, sol.ids[0]);
+        sol.rows = n;
+        sol
+    };
+    let multi = 131_073; // more than the largest row window
+    assert!(!JsonReply::prepare(rows(q, 1), &snap, None).unwrap().handoff);
+    assert!(JsonReply::prepare(rows(q, 1_200_000), &snap, None).unwrap().handoff);
+    let budget = MemoryBudget::new(256 << 20);
+    assert!(!JsonReply::prepare(rows(q, multi), &snap, Some(&budget)).unwrap().handoff);
+    let computed = rows("SELECT ?s WHERE { VALUES ?s { \"computed\" } }", multi);
+    assert!(!computed.scratch.is_empty());
+    assert!(!JsonReply::prepare(computed, &snap, None).unwrap().handoff);
+    // A short result can retain a large allocation. The vector alone fits
+    // exactly, but its first window takes it over the handoff threshold.
+    let mut retained = rows(q, multi);
+    retained.ids.reserve_exact((32 << 20) / size_of::<triplelight::model::TermId>() - multi);
+    assert!(!JsonReply::prepare(retained, &snap, None).unwrap().handoff);
+}
+
+#[cfg(test)]
+#[test]
+fn stream_isolation_is_explicit_and_budgeted_execution_stays_inline() {
+    let args = ["--isolate-streams".to_owned()];
+    assert!(!isolate_streams(&[], None));
+    assert!(isolate_streams(&args, None));
+    assert!(!isolate_streams(&args, Some(1024)));
+    std::thread::scope(|scope| {
+        query_workers(scope, 2, false, |writers| assert!(writers.slots.is_empty()));
+        query_workers(scope, 2, true, |writers| assert_eq!(writers.slots.len(), 2));
+    });
+}
+
+#[cfg(test)]
+#[test]
+fn one_stream_leaves_the_other_worker_free_without_a_handoff() {
+    use std::{sync::mpsc::channel, thread};
+    thread::scope(|scope| {
+        let writers = Writers::start(scope, 2);
+        for _ in 0..3 {
+            let (done, completed) = channel();
+            writers.submit(Box::new(move || done.send(thread::current().id()).unwrap()));
+            assert_eq!(completed.try_recv().unwrap(), thread::current().id());
+        }
+    });
+}
+
+#[cfg(test)]
+#[test]
+fn occupied_writers_apply_backpressure_without_queueing_a_response() {
+    use std::sync::mpsc::channel;
+    use std::thread;
+    thread::scope(|scope| {
+        let writers = Writers::start(scope, 1);
+        let (release, wait) = channel::<()>();
+        // Sending to a rendezvous channel waits for the writer to take
+        // the first job. Hold it there until the second job has returned.
+        writers.slots[0].send(Box::new(move || { let _ = wait.recv(); })).unwrap();
+        let (done, completed) = channel();
+        writers.submit(Box::new(move || done.send(thread::current().id()).unwrap()));
+        assert_eq!(completed.try_recv().unwrap(), thread::current().id());
+        drop(release);
+    });
 }
 
 #[cfg(test)]
