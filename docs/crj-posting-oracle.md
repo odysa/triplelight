@@ -1966,3 +1966,167 @@ python3 -B -m "$s" project "$PRIVATE/spokes.jsonl" "$WORKER" \
     "$PRIVATE/spoke-worker/probe" --revision e3fcee753313bb380856af72d18b6cd5131fd384 \
     > "$PRIVATE/spoke-runs.jsonl"
 ```
+
+## Blind scheduling across demand orders
+
+Suppose the entire finite demand table is known. The graph is initially
+hidden. A scheduler can advance deterministic endpoint streams and inspect
+all deliveries retained so far. It can finalize demands in any order.
+Every citation must still point to an **already finalized** demanded pair.
+Stable row replay restores multiplicities and the input order. There is no
+charge for finding a table entry in this graph-delivery model.
+
+Write $D^*_w=\min_\pi D_w(\pi)$ for the best directional prefix plan
+over all permutations of the distinct pairs. A plan can choose its order
+and prefixes with full graph knowledge. It must supply the same proofs as
+before, with that permutation determining the earlier facts. In particular
+a cycle of unsupported citations cannot stand in for a proof. The following
+[policy](../bench/vldb/crj/postings/sink.py) needs no graph advice.
+
+1. Start a depth-first search at the earliest unfinished pair in input
+   order. On entry to any pair, check the zero rule, then ordinary
+   direct, meeting and exhaustion proofs. Then test its delivered seed
+   windows against the table. Probe $U\times\{t\}$, $\{s\}\times V$,
+   then $U\times V$ in forward-major discovery order. A complete axis
+   works even if the opposite cursor has never advanced. As before,
+   a diagonal contact would already imply a direct or meeting witness.
+2. If any visited pair can be certified, finalize that one pair, discard
+   the traversal and restart. Otherwise its outgoing links go to every
+   **unfinished demanded** contact just inspected. Include contacts
+   from incomplete lists. Their signs need not be known. An absent
+   demand gives no link and cannot count toward an all-false cover.
+3. Use [Tarjan's strongly connected components algorithm](https://doi.org/10.1137/0201010)
+   until its first component pops. This is a sink among all unfinished
+   pairs. Any outgoing link would have been explored, and no other
+   component has popped yet. Take the members in pop order. Visit each
+   member's forward and then reverse role, keeping the first occurrence
+   of each distinct oriented root. Deliver one next token to each such
+   root, even if one step is already decisive. Restart.
+
+Each traversal sees an immutable state. Thus early exit on any available
+proof needs no incremental maintenance of the dependency graph. There
+is no speculative acceptance of unresolved contacts.
+
+### Charging against every order
+
+Let $R$ count component rounds, $d_i$ count distinct oriented roots of
+the chosen component at round $i$, $d=\max_i d_i$ (zero if empty) and
+$E=\sum_i d_i$. For the realized finalization order $\hat\pi$,
+
+$$
+ R \le D^*_w \le D_w(\hat\pi) \le E \le dR \le dD^*_w.
+$$
+
+**Proof.** Fix any feasible ordered plan, independently of the online
+traversal. Consider the first member of the chosen component in that
+plan's order. If neither of its planned principal prefixes extends the
+corresponding current one, all the plan's required physical witnesses,
+seed contacts and permanent list-end flags are already visible. Each
+earlier fact the plan uses is either finalized by the algorithm or
+appears as an unfinished outgoing link. Such a link stays inside the
+sink, contradicting the choice of first member. All required facts must
+therefore be finalized, in which case the traversal would have found
+a proof and exited. Hence the plan contains at least one of this
+round's next tokens.
+
+The tokens are disjoint across rounds because every listed role advances
+once, including when it belongs to several members. So $R$ lower-bounds
+every plan. Conversely the realized prefixes and finalization order
+themselves form a plan. This proves the inequalities. Every unresolved
+pair has two live principal streams, as exhaustion alone would suffice.
+The finite process must therefore terminate.
+
+If all selected components are singletons the ratio is at most two.
+With cycles, $E/R$ gives a possibly much sharper retrospective bound
+than the largest $d_i$. One can also use the minimum of $E$ and the
+optimum for **any** fixed order as an upper bound on $D^*_w$. These
+are bounds on total work for the distinct batch. They assume access to
+the full table of requests, unlike an online arrival model.
+
+### Traversal cost and interruption
+
+With $m$ distinct pairs, each visited frame makes at most $w^2+2w$
+table probes. Retaining only links to demanded pairs needs
+$O(m(1+w)^2)$ space in the worst traversal, plus retained BFS state.
+No table of all pairs of role roots is needed. There are $m+R$
+traversals and at most $m(m+R)$ frame entries. The cost of checking
+ordinary meetings against retained arrivals is additional. A good
+event bound alone does not imply a good CPU or memory bound.
+
+A limit before a round leaves the disjoint-row lower bound intact.
+If execution stops within a round, include its full set of candidate
+tokens once in the lower-bound argument. They are disjoint from all
+earlier rows and the actual deliveries in that last round are at most
+its size. The work already spent is thus still bounded by $dD^*_w$,
+including that candidate row in $d$. A retry from scratch must add its
+own cost. For instance a fresh ordinary paired schedule adds at most
+$2B$, which may be unbounded relative to $D^*_w$ on the bridge family.
+The [checker](../bench/vldb/crj/postings/test_sink.py) raises a limit
+error instead of emitting a partial answer or claiming a successful run.
+
+### Hidden exit lower bound
+
+For $2\le k\le L$, demand $(h_i,t)$ for each of $k$ distinct vertices
+in cyclic order. The posting of $h_i$ starts with $h_{i+1\bmod k}$,
+continues with $L-2$ private leaves, and ends in a single edge. Exactly
+one hidden winner ends in $t$. Every other posting ends in a shared
+dead end. Give $t$ another $kL$ parents with no incoming edges, ordered
+before every $h_i$ in the reverse posting. Select IDs so all posting
+orders agree with ascending ID. All answers are positive.
+
+$D^*_w=L+k-1$ at any positive width. Expose the winning edge with
+$L$ deliveries, then cite around the cycle in predecessor order for
+one delivery per other source. For the reverse inequality, until
+the $(kL+1)$st reverse token no reverse prefix helps. Every source
+needs a forward delivery, and the first proof needs at least $L$
+on its principal stream. The reverse alternative costs at least as much.
+
+The blind policy first has $k$ singleton rounds, discovering one
+dependency at a time. It then takes $L-1$ cycle rounds of $k+1$ roles
+each. After a direct proof at the winner all other rows follow by
+citation. Thus $R=k+L-1$ and $E=2k+(k+1)(L-1)$. The ratio approaches
+$k+1$ at fixed $k$ as $L$ grows. With $k=16,L=256$ the policy pays
+4,367 against 271 deliveries.
+
+The linear dependence is intrinsic to this access model. Even a policy
+that can advance roles individually must expose an exit before it can
+give the first proof. Until a hit, terminal-edge tests follow a fixed
+miss transcript for a deterministic policy. Each distinct tested
+posting costs at least $L$ deliveries, even if reached through a
+different source. The reverse alternative costs more than $kL$.
+Placing the winner last forces at least $kL$. With a uniformly hidden
+winner the mean cost is at least $(k+1)L/2$, by summing its possible
+positions in the miss order. If the policy switches to the reverse
+alternative, it pays at least as much for every remaining position.
+Averaging this argument over random tapes gives a fixed input with at
+least that expected cost for every always-correct randomized policy.
+For $L=k^2$ this is an $\Omega(k)$ ratio even at width one. The proof
+excludes arbitrary graph probes, order advice and inferences from a
+promise that all answers are positive.
+
+### Finite all-order checks
+
+The [independent enumerator](../bench/vldb/crj/postings/sink_checks.py)
+constructs literal prefix certificates for each set of earlier facts
+and solves the directional cut for every permutation. It checks that
+every charged row intersects each resulting optimum and that the
+realized order is feasible. The [receipts](../bench/results/crj-posting-oracle/sink/checks.json)
+cover both path closures, both orientations and widths one and four.
+
+| Graph family | Instances | Permutations evaluated | Charged rows | Non-singleton rows | Largest observed ratio |
+|---|---:|---:|---:|---:|---:|
+| All three-vertex graphs, four-pair stencil above | 4,096 | 98,304 | 9,016 | 0 | 2 |
+| Two disjoint two-cycles with optional loops and bridges | 2,048 | 4,096 | 8,312 | 3,128 | 20/9 |
+
+The second family has mandatory edges $0\leftrightarrow1$ and
+$2\leftrightarrow3$, any subset of the four self-loops and four edges
+from the first cycle to the second, and demands $(0,2),(1,3)$. The
+checker separately tests every winner in the hidden-exit families at
+$k=2,4,8,16$ and $L=k^2$. Additional tests cover missing predicates,
+duplicates, empty batches, off-graph identities, returns, partial lists
+and simultaneous advancement of a shared role.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_sink
+python3 -B -m bench.vldb.crj.postings.sink_checks | cmp - "$r/sink/checks.json"
+```

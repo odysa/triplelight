@@ -1,0 +1,108 @@
+{
+  "coupled_cycles": {
+    "charged_rows": 8312,
+    "cycle_rows": 3128,
+    "instances": 2048,
+    "largest_ratio": "20/9",
+    "max_roots": 4,
+    "orders": 4096
+  },
+  "exhaustive": {
+    "charged_rows": 9016,
+    "cycle_rows": 0,
+    "instances": 4096,
+    "largest_ratio": "2",
+    "max_roots": 2,
+    "orders": 98304
+  },
+  "wheels": [
+    {
+      "events": 13,
+      "k": 2,
+      "length": 4,
+      "max_roots": 3,
+      "optimum": 5,
+      "randomized_lower": "6/5",
+      "ratio": "13/5",
+      "rounds": 5,
+      "width": 1
+    },
+    {
+      "events": 13,
+      "k": 2,
+      "length": 4,
+      "max_roots": 3,
+      "optimum": 5,
+      "randomized_lower": "6/5",
+      "ratio": "13/5",
+      "rounds": 5,
+      "width": 4
+    },
+    {
+      "events": 83,
+      "k": 4,
+      "length": 16,
+      "max_roots": 5,
+      "optimum": 19,
+      "randomized_lower": "40/19",
+      "ratio": "83/19",
+      "rounds": 19,
+      "width": 1
+    },
+    {
+      "events": 83,
+      "k": 4,
+      "length": 16,
+      "max_roots": 5,
+      "optimum": 19,
+      "randomized_lower": "40/19",
+      "ratio": "83/19",
+      "rounds": 19,
+      "width": 4
+    },
+    {
+      "events": 583,
+      "k": 8,
+      "length": 64,
+      "max_roots": 9,
+      "optimum": 71,
+      "randomized_lower": "288/71",
+      "ratio": "583/71",
+      "rounds": 71,
+      "width": 1
+    },
+    {
+      "events": 583,
+      "k": 8,
+      "length": 64,
+      "max_roots": 9,
+      "optimum": 71,
+      "randomized_lower": "288/71",
+      "ratio": "583/71",
+      "rounds": 71,
+      "width": 4
+    },
+    {
+      "events": 4367,
+      "k": 16,
+      "length": 256,
+      "max_roots": 17,
+      "optimum": 271,
+      "randomized_lower": "2176/271",
+      "ratio": "4367/271",
+      "rounds": 271,
+      "width": 1
+    },
+    {
+      "events": 4367,
+      "k": 16,
+      "length": 256,
+      "max_roots": 17,
+      "optimum": 271,
+      "randomized_lower": "2176/271",
+      "ratio": "4367/271",
+      "rounds": 271,
+      "width": 4
+    }
+  ]
+}
