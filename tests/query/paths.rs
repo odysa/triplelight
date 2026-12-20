@@ -547,6 +547,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
             self.graph.seek(p, k, from)
         }
     }
+    let source = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :peer ?y . ?x :via* ?m . ?m :finish+ :goal }";
     let product = "PREFIX : <urn:> SELECT * WHERE { ?a :entry :tag . ?j :edge ?x . ?x :via* :x0 }";
     let star = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 }";
     let pair = "PREFIX : <urn:> SELECT ?x ?i WHERE { ?i :edge ?x . ?x :via* :x0 }";
@@ -554,7 +555,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     let mixed = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?j :peer ?z . ?x :via* :x0 }";
     let spokes = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?i :peer ?z . ?x :via* :x0 }";
     for q in [
-        product, star, pair, hidden, spokes, mixed,
+        product, star, pair, hidden, spokes, mixed, source,
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x (:p|^:q)+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
@@ -563,7 +564,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     ] {
         for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
             let snap = Meter {
-                graph: if q == product { path_product_graph() } else if [star, pair, hidden, spokes, mixed].contains(&q) { path_star_graph() }
+                graph: if q == product { path_product_graph() } else if [star, pair, hidden, spokes, mixed, source].contains(&q) { path_star_graph() }
                     else { MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap() },
                 interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
                 seeks: 0.into(),
@@ -1141,6 +1142,8 @@ fn path_star_graph() -> MemorySnapshot {
 <urn:s0> <urn:support> <urn:anchor> .
 <urn:s2> <urn:support> <urn:s0> .
 <urn:x1> <urn:only> <urn:ok> .
+<urn:x0> <urn:finish> <urn:goal> .
+<urn:x1> <urn:finish> <urn:goal> .
 "#);
     MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap()
 }
@@ -1487,4 +1490,100 @@ fn binder_restriction_can_precede_a_path_and_a_product_under_budget() {
     assert_eq!(run("all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
     let QueryResult::Solutions { rows, .. } = run("finish").unwrap() else { panic!("SELECT") };
     assert_eq!(rows.len(), 48 * (2 + 2 * 2 + 2));
+}
+
+#[test]
+fn sparse_witness_probes_preserve_middle_order_and_hidden_multiplicity() {
+    use triplelight::exec::{Options, plan_trace, query_with};
+    use triplelight::opt::Stats;
+    let graph = path_star_graph();
+    let stats = Stats::from_snapshot(&graph).unwrap();
+    for stats in [None, Some(&stats)] {
+        let opts = Options { stats, ..Default::default() };
+        let run = |body: &str, suffix: &str| {
+            let q = format!("PREFIX : <urn:> SELECT ?i ?x ?y ?m ?free WHERE {{ {body} }} {suffix}");
+            let (result, trace) = plan_trace::capture(|| query_with(&graph, &q, &opts).unwrap());
+            let QueryResult::Solutions { rows, .. } = result else { panic!("SELECT") };
+            (rows, trace.join("\n"))
+        };
+        for (edges, path, count, probed) in [
+            ("?i :edge ?x", "?x :via* ?m . ?m :finish+ :goal", 9, true),
+            ("?x :all ?i", "?m (^:via)* ?x . ?m :finish :goal", 5, true),
+            ("?i :edge ?x . ?i :leaf ?y", "?x :via* ?m . ?m :finish+ :goal", 21, true),
+            ("?i :peer ?y . ?i :edge ?x", "?x :via*/:finish+ :goal", 14, true),
+            ("?y :support :anchor . ?i :edge ?x", "?x :via* ?m . ?m :finish+ :goal", 9, true),
+            ("?i :edge ?x . :x1 :via ?y", "?x :via*/:finish+ :goal", 18, true),
+            (":catalog :member ?i . ?i :edge ?x", "?x :via? ?m . ?m :finish :goal", 7, true),
+            ("?i :edge ?x . ?i :edge ?x", "?x :via* ?m . ?m :finish+ :goal", 9, false),
+            ("?i :hub ?x", "?x :via* ?m . ?m :finish+ :goal", 512, false),
+            ("VALUES ?i { :s0 :s0 } ?i :edge ?x", "?x :via* ?m . ?m :finish+ :goal", 10, false),
+        ] {
+            let body = format!("{edges} . {path}");
+            // Only rewrite the path. The same predicate in the producer
+            // must remain an ordinary BGP edge for its original order.
+            let reference = format!("{edges} . {}", path.replace(":via", "(:via|:missing)"));
+            let (expected, ordinary) = run(&reference, "");
+            assert!(!ordinary.contains("path-source-probe"), "{ordinary}");
+            let (rows, plan) = run(&body, "");
+            assert_eq!(plan.contains("path-source-probe"), probed, "{body}: {plan}");
+            assert_eq!(rows.len(), count, "{body}");
+            assert_eq!(rows, expected, "{body}");
+            assert_eq!(run(&body, "OFFSET 2 LIMIT 5").0,
+                       rows.into_iter().skip(2).take(5).collect::<Vec<_>>(), "{body}");
+        }
+        // A leading inverse companion would be ordered by its leaf.
+        let inverse = "?y :owner ?i . ?i :edge ?x . ?x :via* ?m . ?m :finish+ :goal";
+        assert_eq!(run(inverse, "").0, run(&inverse.replace(":via", "(:via|:missing)"), "").0);
+    }
+}
+
+#[test]
+fn sparse_witness_pairs_precede_wide_scans_within_budget() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let graph = path_star_graph();
+    let budget = MemoryBudget::new(12288);
+    let run = |leaf: &str| {
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{
+            ?i :edge ?x . ?i :{leaf} ?y . ?x :via* ?m . ?m :finish+ :goal
+        }}");
+        let result = query_with(&graph, &q, &Options { memory_budget: Some(&budget), ..Default::default() });
+        assert_eq!(budget.used(), 0);
+        result
+    };
+    assert_eq!(run("wide").unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    let QueryResult::Solutions { rows, .. } = run("peer").unwrap() else { panic!("SELECT") };
+    assert_eq!(rows.len(), 14);
+}
+
+#[test]
+fn a_depleted_sparse_replay_discards_every_provisional_row() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, plan_trace, query_with};
+    let mut nt = String::from("<urn:a> <urn:end> <urn:goal> .\n<urn:b> <urn:end> <urn:goal> .\n");
+    for i in 0..512 {
+        let x = match i { 0 => "a", 1 => "branch", _ => "unrelated" };
+        writeln!(nt, "<urn:i{i}> <urn:edge> <urn:{x}> .").unwrap();
+    }
+    // Both proofs fit. Only forward replay sees the dead edges, and
+    // the second run exceeds the 512 visits allowed by this producer.
+    for (p, n) in [("near", 480), ("late", 600)] {
+        for key in ["a", "b"] { writeln!(nt, "<urn:branch> <urn:{p}> <urn:{key}> .").unwrap() }
+        for i in 0..n { writeln!(nt, "<urn:branch> <urn:{p}> <urn:dead{i}> .").unwrap() }
+    }
+    let graph = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+    let memory = MemoryBudget::new(256 * 1024);
+    let run = |p: &str| {
+        let q = format!("PREFIX : <urn:> SELECT ?i ?x WHERE {{ ?i :edge ?x . ?x :{p}*/:end+ :goal }}");
+        let opts = Options { memory_budget: Some(&memory), ..Default::default() };
+        let (answer, trace) = plan_trace::capture(|| query_with(&graph, &q, &opts).unwrap());
+        assert_eq!(memory.used(), 0);
+        let QueryResult::Solutions { rows, .. } = answer else { panic!("SELECT") };
+        assert!(trace.iter().any(|s| s.contains("strategy=path-source-probe ")));
+        assert_eq!(trace.iter().any(|s| s.contains("strategy=path-sources ")), p == "near");
+        rows
+    };
+    let expected = run("near");
+    assert_eq!(expected.len(), 3);
+    assert_eq!(expected[1], expected[2]);
+    assert_eq!(run("late"), expected);
 }
