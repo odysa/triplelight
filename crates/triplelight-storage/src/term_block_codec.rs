@@ -542,7 +542,7 @@ fn parse_entry_fast(
 
 /// Decode a complete bounded block into a flat-arena `DecodedBlock`. `lean` as for `encode`.
 ///
-/// `canonical`: run full `Term::from_str` validation and require every term to re-serialize to exactly its stored text.
+/// `canonical`: validate every term and require its stored text to equal its canonical rendering.
 /// The read path (block-cache misses on SHA-256-verified blocks) skips it and uses structural framing; `verify`
 /// (`check_text_order`) runs it on every block.
 pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Result<DecodedBlock> {
@@ -614,7 +614,16 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
         let nt_start_u32 = u32::try_from(nt_start).map_err(|_| bad("term block too large"))?;
         let nt_end_u32 = u32::try_from(nt_end).map_err(|_| bad("term block too large"))?;
         let strval = std::str::from_utf8(&nt_arena[nt_start..nt_end]).map_err(|_| bad("invalid term UTF-8"))?;
-        let meta = if canonical {
+        // A raw IRI's canonical rendering is exactly '<', its validated
+        // bytes, then '>'. NamedNodeRef runs the same full IRI grammar as
+        // NamedNode without allocating or reformatting the accepted text.
+        // Escaped spellings and RDF 1.2 triple terms still use the parser.
+        let meta = if canonical
+            && let Some(iri) = strval.strip_prefix('<').and_then(|s| s.strip_suffix('>'))
+            && NamedNodeRef::new(iri).is_ok()
+        {
+            EntryMeta { nt_start: nt_start_u32, nt_end: nt_end_u32, a: 0, b: 0, c: 0, kind: EntryKind::IriInline }
+        } else if canonical {
             let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;
             canonical_buf.clear();
             let _ = write!(&mut canonical_buf, "{term}");
@@ -719,6 +728,35 @@ mod tests {
         assert!(get_varint(&[0x81, 0x00], &mut pos).is_err());
         assert!(encode(&[(TermId(5), iri(1)), (TermId(5), iri(2))], true).is_err(), "IDs must ascend in a lean block");
     }
+    #[test]
+    fn canonical_iris_match_full_parsing_and_rendering() {
+        let check = |text: &str| {
+            let expected = text.parse::<Term>().ok().filter(|term| term.to_string() == text);
+            let mut block = vec![1, 0];
+            for value in [1 << 60, 0, text.len() as u64] {
+                put_varint(&mut block, value);
+            }
+            block.extend_from_slice(text.as_bytes());
+            let actual = decode_block(&block, true, true).ok();
+            assert_eq!(actual.as_ref().map(|b| b.term_ref(0).into_owned()), expected, "{text:?}");
+            if let Some(b) = actual {
+                assert!(b.unescaped.is_empty(), "{text:?}");
+            }
+        };
+        for value in [
+            "<>", "<relative>", "<urn:>", "<urn:é>", "<urn:a#b#c>", "<urn:a%2F>",
+            "<http://[2001:db8::1]>", "<http://[invalid]>", "<urn:a><urn:b>",
+            r"<urn:\u0041>", r"<urn:\U00000041>", "<urn:%>", " <urn:a>", "<urn:a> ",
+        ] {
+            check(value);
+        }
+        for byte in 0..=127u8 {
+            for separator in ['/', ':', '?', '#', '%', '>', '\\'] {
+                check(&format!("<http://x{separator}{}1>", char::from(byte)));
+            }
+        }
+    }
+
     #[test]
     fn noncanonical_text_is_refused_only_when_canonical_is_checked() {
         // `"a"^^xsd:string` parses, but serializes as `"a"`: text an older or a buggy writer could have stored.

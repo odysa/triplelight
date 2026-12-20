@@ -1,8 +1,9 @@
 //! Scratch storage and sorting for the external builder's index permutations.
 use super::bad;
 use crate::{
+    base_format::{COMPACT_TERMS as PAYLOADS, compact_id, expand_id},
     disk_index::{self, DiskIndex, write_index_seekable},
-    fixed_sort::{FixedSort, FixedStream},
+    fixed_sort::FixedSort,
     model::{Perm, TermId},
 };
 use std::{
@@ -11,38 +12,58 @@ use std::{
     path::Path,
 };
 
-const PAYLOADS: u64 = 1 << 28;
-
-/// The dictionary assigns consecutive ordinals, tagged in the high four bits. If all
-/// ordinals fit in 28 bits, remove the 32 intervening zero bits. Big-endian order
+/// The base dictionary assigns consecutive ordinals under tags 1 through 4.
+/// Three bits retain these tags, leaving 29 for the ordinal. Big-endian order
 /// and equality are unchanged. Only the raw scratch file and sort runs use this layout.
 #[derive(Clone, Copy)]
 pub(super) struct TripleLayout {
     compact: bool,
+    ordered: u8,
+    previous: [u64; 3],
 }
 impl TripleLayout {
     pub(super) fn for_terms(count: u64) -> Self {
         Self {
             compact: count <= PAYLOADS,
+            ordered: crate::ALL_ORDERS,
+            previous: [0; 3],
         }
     }
-    pub(super) fn write(self, out: &mut impl Write, ids: [u64; 3]) -> io::Result<()> {
+    fn is_ordered(&self, perm: Perm) -> bool {
+        self.ordered & (1 << perm as u8) != 0
+    }
+    /// Track all still-ordered permutations across shard boundaries. Only a
+    /// decrease in some column can rule one out. Duplicates preserve order.
+    fn observe(&mut self, ids: [u64; 3]) {
+        if self.ordered == 0 {
+            return;
+        }
+        let prev = self.previous;
+        if ids[0] < prev[0] || ids[1] < prev[1] || ids[2] < prev[2] {
+            for perm in Perm::ALL {
+                let key = |row: [u64; 3]| perm.order().map(|i| row[i]);
+                if self.is_ordered(perm) && key(ids) < key(prev) {
+                    self.ordered &= !(1 << perm as u8);
+                }
+            }
+        }
+        self.previous = ids;
+    }
+    pub(super) fn write(&mut self, out: &mut impl Write, ids: [u64; 3]) -> io::Result<()> {
         if self.compact {
             let mut row = [[0; 4]; 3];
             for (id, field) in ids.into_iter().zip(&mut row) {
-                if id & ((1 << 60) - 1) >= PAYLOADS {
-                    return Err(bad("dictionary ordinal exceeds scratch width"));
-                }
-                let packed = ((id >> 60) << 28) as u32 | (id as u32);
+                let packed = compact_id(id).ok_or_else(|| bad("dictionary ID exceeds scratch width"))?;
                 *field = packed.to_be_bytes();
             }
-            out.write_all(row.as_flattened())
+            out.write_all(row.as_flattened())?;
         } else {
             for id in ids {
                 out.write_all(&id.to_be_bytes())?
             }
-            Ok(())
         }
+        self.observe(ids);
+        Ok(())
     }
     pub(super) fn build(
         self,
@@ -54,9 +75,9 @@ impl TripleLayout {
         run_budget: usize,
     ) -> io::Result<[u8; 32]> {
         if self.compact {
-            build_index::<3, 12>(dir, raw, count, name, run_budget, perm.order())
+            build_index::<3, 12>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm))
         } else {
-            build_index::<3, 24>(dir, raw, count, name, run_budget, perm.order())
+            build_index::<3, 24>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm))
         }
     }
 }
@@ -71,7 +92,7 @@ pub(super) fn build_quad(
     run_budget: usize,
 ) -> io::Result<[u8; 32]> {
     let [a, b, c] = perm.order();
-    build_index::<4, 32>(dir, raw, count, name, run_budget, [0, a + 1, b + 1, c + 1])
+    build_index::<4, 32>(dir, raw, count, name, run_budget, [0, a + 1, b + 1, c + 1], false)
 }
 
 /// The smallest run that keeps the same number of spills. Preserve room for
@@ -94,34 +115,62 @@ fn build_index<const N: usize, const W: usize>(
     name: &str,
     run_budget: usize,
     order: [usize; N],
+    ordered: bool,
 ) -> io::Result<[u8; 32]>
 where
     disk_index::Width<N>: disk_index::SupportedWidth<N>,
 {
     const { assert!(W == 8 * N || W == 4 * N) };
-    let width = W / N;
     let scratch = raw.parent().ok_or_else(|| bad("missing permutation scratch directory"))?;
-    let mut sorter = FixedSort::<W>::new(scratch, balanced_budget::<W>(count, run_budget))?;
     let mut input = BufReader::with_capacity(256 * 1024, File::open(raw)?);
-    let mut row = [0u8; W];
-    let mut key = [0u8; W];
-    for _ in 0..count {
+    let expected = count.checked_mul(W as u64).ok_or_else(|| bad("permutation size overflow"))?;
+    let actual = input.get_ref().metadata()?.len();
+    if actual < expected {
+        return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "short permutation input"));
+    }
+    if actual > expected {
+        return Err(bad("extra permutation records"));
+    }
+    let records = (0..count).map(move |_| {
+        // Keep the field width constant in the row loop, even if this
+        // closure is compiled separately from its consumer.
+        let width = W / N;
+        let mut row = [0u8; W];
+        let mut key = [0u8; W];
         input.read_exact(&mut row)?;
         for (dest, source) in order.into_iter().enumerate() {
             key[dest * width..(dest + 1) * width]
                 .copy_from_slice(&row[source * width..(source + 1) * width]);
         }
-        sorter.push(key)?;
-    }
-    drop(input);
-    let rows = UniqueRows::<N, W>::new(sorter.finish_stream()?);
+        Ok(key)
+    });
     let path = dir.join(name);
+    if ordered {
+        return write_index::<N, W>(&path, records);
+    }
+    let mut sorter = FixedSort::<W>::new(scratch, balanced_budget::<W>(count, run_budget))?;
+    for record in records {
+        sorter.push(record?)?;
+    }
+    write_index::<N, W>(&path, sorter.finish_stream()?)
+}
+
+/// Both paths deduplicate equal neighbors and enforce strict order in the
+/// seekable index encoder, including when scratch data has been damaged.
+fn write_index<const N: usize, const W: usize>(
+    path: &Path,
+    stream: impl Iterator<Item = io::Result<[u8; W]>>,
+) -> io::Result<[u8; 32]>
+where
+    disk_index::Width<N>: disk_index::SupportedWidth<N>,
+{
+    let rows = UniqueRows::<N, W, _>::new(stream);
     let mut output = BufWriter::with_capacity(
         256 * 1024,
         OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&path)?,
+            .open(path)?,
     );
     write_index_seekable(&mut output, rows)?;
     output.flush()?;
@@ -129,14 +178,14 @@ where
     drop(output);
     Ok(DiskIndex::<N>::open(path)?.identity())
 }
-/// The distinct rows of a sorted `FixedStream<W>` of big-endian records, decoded without allocation.
-struct UniqueRows<const N: usize, const W: usize> {
-    stream: FixedStream<W>,
+/// The distinct rows of a sorted stream of big-endian records, decoded without allocation.
+struct UniqueRows<const N: usize, const W: usize, S> {
+    stream: S,
     previous: Option<[u8; W]>,
     done: bool,
 }
-impl<const N: usize, const W: usize> UniqueRows<N, W> {
-    fn new(stream: FixedStream<W>) -> Self {
+impl<const N: usize, const W: usize, S> UniqueRows<N, W, S> {
+    fn new(stream: S) -> Self {
         Self {
             stream,
             previous: None,
@@ -144,7 +193,7 @@ impl<const N: usize, const W: usize> UniqueRows<N, W> {
         }
     }
 }
-impl<const N: usize, const W: usize> Iterator for UniqueRows<N, W> {
+impl<const N: usize, const W: usize, S: Iterator<Item = io::Result<[u8; W]>>> Iterator for UniqueRows<N, W, S> {
     type Item = io::Result<[TermId; N]>;
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {
@@ -158,10 +207,8 @@ impl<const N: usize, const W: usize> Iterator for UniqueRows<N, W> {
                     }
                     let row = std::array::from_fn(|i| {
                         if W == 4 * N {
-                            let packed =
-                                u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
-                                    as u64;
-                            TermId(((packed >> 28) << 60) | (packed & (PAYLOADS - 1)))
+                            let packed = u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
+                            TermId(expand_id(packed))
                         } else {
                             TermId(u64::from_be_bytes(
                                 bytes[i * 8..i * 8 + 8].try_into().unwrap(),
@@ -190,6 +237,80 @@ mod tests {
     use std::fs;
 
     #[test]
+    fn observed_orders_match_lexicographic_comparisons() {
+        // Each column can decrease, stay equal or increase independently.
+        let prev = [2, 5, 8];
+        for s in 1..=3 {
+            for p in 4..=6 {
+                for o in 7..=9 {
+                    let mut layout = TripleLayout::for_terms(9);
+                    let next = [s, p, o];
+                    for row in [prev, prev, next, next] {
+                        layout.write(&mut io::sink(), row).unwrap();
+                    }
+                    for perm in Perm::ALL {
+                        let [a, b, c] = perm.order();
+                        let expected = (prev[a], prev[b], prev[c]) <= (next[a], next[b], next[c]);
+                        assert_eq!(layout.is_ordered(perm), expected, "{next:?} {perm:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ordered_and_spilled_indexes_agree_with_duplicates_and_partial_order() {
+        let dir = std::env::temp_dir().join(format!("triplelight-direct-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let raw = dir.join("raw");
+        let count = 20_000;
+        for terms in [PAYLOADS, PAYLOADS + 1] {
+            let mut layout = TripleLayout::for_terms(terms);
+            let mut data = Vec::new();
+            // Objects restart at every subject, so only three orders survive.
+            for i in 0..count {
+                let ids = [(1 << 60) | (i / 100), 1 << 60, (3 << 60) | (i % 100 / 2)];
+                layout.write(&mut data, ids).unwrap();
+            }
+            fs::write(&raw, &data).unwrap();
+            for perm in Perm::ALL {
+                assert_eq!(layout.is_ordered(perm), matches!(perm, Perm::Spo | Perm::Sop | Perm::Pso));
+                let mut forced = layout;
+                forced.ordered = 0;
+                let a = layout.build(&dir, &raw, count, "detected", perm, 192 << 10).unwrap();
+                let b = forced.build(&dir, &raw, count, "sorted", perm, 192 << 10).unwrap();
+                assert_eq!(a, b);
+                assert_eq!(fs::read(dir.join("detected")).unwrap(), fs::read(dir.join("sorted")).unwrap());
+                fs::remove_file(dir.join("detected")).unwrap();
+                fs::remove_file(dir.join("sorted")).unwrap();
+            }
+            layout.write(&mut data, [1 << 60, 1 << 60, 3 << 60]).unwrap();
+            assert_eq!(layout.ordered, 0, "a final inversion must revoke all remaining orders");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn direct_stream_rejects_truncated_extra_or_reordered_scratch() {
+        let dir = std::env::temp_dir().join(format!("triplelight-raw-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let raw = dir.join("raw");
+        let mut layout = TripleLayout::for_terms(3);
+        let mut data = Vec::new();
+        for n in 1..=2 {
+            layout.write(&mut data, [n, n, n]).unwrap();
+        }
+        let build = |count| layout.build(&dir, &raw, count, "spo", Perm::Spo, 192 << 10);
+        fs::write(&raw, &data).unwrap();
+        assert_eq!(build(3).unwrap_err().kind(), io::ErrorKind::UnexpectedEof);
+        assert_eq!(build(1).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        data.rotate_left(12);
+        fs::write(&raw, data).unwrap();
+        assert_eq!(build(2).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn balanced_runs_preserve_the_spill_count_without_growing_the_budget() {
         for budget in [192 << 10, 8 << 20, 32 << 20, 128 << 20] {
             let capacity = (budget / 12) as u64;
@@ -204,11 +325,33 @@ mod tests {
     }
 
     #[test]
+    fn compact_layout_covers_large_dictionaries_without_truncating_the_tag() {
+        use crate::model::id_tag;
+
+        let mut layout = TripleLayout::for_terms(1 << 29);
+        assert!(layout.compact);
+        assert!(!TripleLayout::for_terms((1 << 29) + 1).compact);
+        let mut bytes = Vec::new();
+        let ids = [
+            (id_tag::IRI << 60) | (1 << 28),
+            (id_tag::LITERAL << 60) | ((1 << 29) - 1),
+            id_tag::TRIPLE_TERM << 60,
+        ];
+        layout.write(&mut bytes, ids).unwrap();
+        let record: [u8; 12] = bytes.try_into().unwrap();
+        let mut rows = UniqueRows::<3, 12, _>::new(std::iter::once(Ok(record)));
+        assert_eq!(rows.next().unwrap().unwrap(), ids.map(TermId));
+        for id in [id_tag::DELTA << 60, (id_tag::IRI << 60) | (1 << 29)] {
+            assert!(layout.write(&mut Vec::new(), [id; 3]).is_err());
+        }
+    }
+
+    #[test]
     fn compact_and_full_sort_runs_produce_identical_indexes() {
         let dir = std::env::temp_dir().join(format!("triplelight-sort-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
-        let narrow = TripleLayout::for_terms(PAYLOADS);
-        let wide = TripleLayout::for_terms(PAYLOADS + 1);
+        let mut narrow = TripleLayout::for_terms(PAYLOADS);
+        let mut wide = TripleLayout::for_terms(PAYLOADS + 1);
         assert!(narrow.write(&mut Vec::new(), [PAYLOADS; 3]).is_err());
         let mut compact = Vec::new();
         let mut full = Vec::new();

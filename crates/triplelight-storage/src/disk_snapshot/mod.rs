@@ -2,6 +2,7 @@
 //! Snapshot files must remain immutable while open.
 mod columns;
 mod membership;
+mod partitioned;
 mod text_index;
 
 use super::disk_index::{DiskIndex, write_index};
@@ -429,6 +430,17 @@ impl DiskSnapshot {
     /// 4. References: every ID in SPO resolves in the dictionary. Because of phases 2 and 3 this covers every ID in
     ///    every order. Do not reorder these phases.
     pub fn verify(&self) -> io::Result<()> {
+        self.verify_inner(None)
+    }
+    /// Exhaustively verify using a temporary file in an existing directory outside
+    /// the snapshot. This trades up to 12 bytes per triple (24 for wide IDs) of
+    /// scratch for sequential reads when the SPO order exceeds its cache share.
+    /// Named graph and dictionary checks are the same as in [Self::verify].
+    pub fn verify_with_scratch(&self, scratch: impl AsRef<Path>) -> io::Result<()> {
+        let file = partitioned::private_file(scratch.as_ref(), &self.dir)?;
+        self.verify_inner(Some(&file))
+    }
+    fn verify_inner(&self, scratch: Option<&File>) -> io::Result<()> {
         use rayon::prelude::*;
         let mut kind_ranges: [Option<(u64, u64)>; 5] = [None; 5];
         if let DictionaryBackend::Unified(unified) = &self.dictionary {
@@ -488,22 +500,26 @@ impl DiskSnapshot {
                 return Err(bad("dictionary index count mismatch"));
             }
         }
-        // Phase 2.
-        self.indexes.par_iter().flatten().try_for_each(DiskIndex::validate)?;
-        let rows = self.index(Perm::Spo).len();
-        if self.indexes.iter().flatten().any(|index| index.len() != rows) {
-            return Err(bad("permutation row counts differ"));
+        // Phases 2 and 3. Both paths validate every index and check row
+        // counts before comparing permutations with SPO.
+        let spo = self.index(Perm::Spo);
+        if let Some(file) = scratch {
+            let orders: Vec<_> = Perm::ALL.into_iter().filter(|&p| p != Perm::Spo)
+                .filter_map(|p| self.kept(p).map(|index| (p, index))).collect();
+            partitioned::verify(file, spo, &orders)?;
+        } else {
+            self.indexes.par_iter().flatten().try_for_each(DiskIndex::validate)?;
+            if self.indexes.iter().flatten().any(|index| index.len() != spo.len()) {
+                return Err(bad("permutation row counts differ"));
+            }
+            self.verify_permutations()?;
         }
-        // Phase 3.
-        self.verify_permutations()?;
         // Phase 4: SPO only, skipping an ID equal to the previous row's in the same column.
         // For unified dictionaries whose kinds have dense contiguous ID intervals (verified in phase 1),
         // membership is an exact range check; otherwise fall back to `with_term`.
-        let spo = self.index(Perm::Spo);
         let mut last = [None; 3];
-        for block_id in 0..spo.block_count() {
-            let rows = spo.block(block_id as u64)?;
-            for row in rows.iter() {
+        let mut check_ids = |rows: &[[TermId; 3]]| -> io::Result<()> {
+            for row in rows {
                 for (k, &id) in row.iter().enumerate() {
                     if last[k] != Some(id) {
                         let kind = crate::model::id_tag::of(id) as usize;
@@ -519,6 +535,14 @@ impl DiskSnapshot {
                         last[k] = Some(id);
                     }
                 }
+            }
+            Ok(())
+        };
+        if scratch.is_some() {
+            spo.visit_uncached(0..spo.block_count(), check_ids)?;
+        } else {
+            for block_id in 0..spo.block_count() {
+                check_ids(&spo.block(block_id as u64)?)?;
             }
         }
         self.verify_named()
@@ -1041,6 +1065,7 @@ mod tests {
             crate::external_build::from_dataset_keeping(&dir, source, orders).unwrap();
             let disk = DiskSnapshot::open(&dir).unwrap();
             disk.verify().unwrap();
+            disk.verify_with_scratch(dir.parent().unwrap()).unwrap();
             let bytes = crate::disk_index::cache_budget_mb().saturating_mul(1 << 20) / shares / 16;
             let capacity = |width: usize| (bytes / crate::disk_index::BLOCK_ROWS as usize / width / 8).max(1);
             assert_eq!(disk.index(Perm::Spo).shard_capacity(), capacity(3));
@@ -1311,6 +1336,7 @@ mod tests {
         assert_eq!(&fs::read(dir.join("MANIFEST")).unwrap()[..8], b"RDFSNAP5");
         let disk = std::sync::Arc::new(DiskSnapshot::open(&dir).unwrap());
         disk.verify().unwrap();
+        disk.verify_with_scratch(&parent).unwrap();
         let rows_as_text = |view: &dyn Snapshot, perm: Perm| -> Vec<String> {
             let mut v = Vec::new();
             for b in view.scan(perm, &[]) {
@@ -1389,6 +1415,7 @@ mod tests {
         fs::write(dir.join("MANIFEST"), &manifest).unwrap();
         let reopened = DiskSnapshot::open(&dir).unwrap();
         assert!(reopened.verify().is_err());
+        assert!(reopened.verify_with_scratch(&parent).is_err());
         fs::remove_dir_all(parent).unwrap();
     }
 
@@ -1637,6 +1664,7 @@ mod tests {
     fn verify_error(dir: &Path) -> String {
         let disk = DiskSnapshot::open(dir).unwrap();
         let err = disk.verify().expect_err("verify must fail").to_string();
+        disk.verify_with_scratch(dir.parent().unwrap()).expect_err("external verification must also fail");
         drop(disk);
         fs::remove_dir_all(dir).unwrap();
         err
@@ -1825,10 +1853,14 @@ mod tests {
         )]);
         let dir = std::env::temp_dir().join(format!("rdf-disk-lazy-{}", std::process::id()));
         DiskSnapshot::create(&dir, &source).unwrap();
+        let cached = DiskSnapshot::open(&dir).unwrap();
+        cached.verify().unwrap();
         let path = dir.join("spo");
         let mut bytes = fs::read(&path).unwrap();
         bytes[24] ^= 1;
         fs::write(path, bytes).unwrap();
+        assert!(cached.verify_with_scratch(dir.parent().unwrap()).is_err());
+        drop(cached);
         let disk = DiskSnapshot::open(&dir).unwrap();
         assert!(disk.verify().is_err());
         assert!(disk.scan(Perm::Spo, &[]).next().unwrap().is_err());
