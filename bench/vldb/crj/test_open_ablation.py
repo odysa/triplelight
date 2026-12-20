@@ -7,8 +7,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from open_ablation import EXPERIMENTS, POLICIES, PROFILES, generate, plan
-from open_metrics import ORBIT_TAGS, check_event, check_sample
+from open_ablation import EXPERIMENTS, POLICIES, PROFILES, SUITES, generate, plan
+from open_metrics import ORBIT_TAGS, TRANSPOSE_TAGS, check_event, check_sample
 from replay_campaign import check_fixture
 from trials import checksum, controls, schedule
 
@@ -39,6 +39,39 @@ class OpenAblation(unittest.TestCase):
             factor = 1 if stage == "diagnostics" else 2 * 2 * (1 + 3)
             attempts[stage] += queries[profile] * len(arms) * factor
         self.assertEqual(attempts, dict(diagnostics=2340, timed=20160))
+
+    def test_sparse_projection_schedule(self):
+        profiles = ("default", "pressure", "transpose", "spray")
+        with tempfile.TemporaryDirectory() as tmp:
+            counts = {key: len(generate(Path(tmp) / key, **SUITES[key])["cases"]) for key in profiles}
+        self.assertEqual(counts, dict(default=28, pressure=5, transpose=30, spray=4))
+        arms = ("main", "disabled", "open-count", "open-compact", "open-orbit", *TRANSPOSE_TAGS)
+        attempts = Counter()
+        for suite, _, _, stage in plan(profiles, ["ids", "http"], [1, 8], ["diagnostics", "timed"]):
+            attempts[stage] += counts[suite] * len(arms) * (1 if stage == "diagnostics" else 16)
+        self.assertEqual(attempts, dict(diagnostics=2144, timed=19456))
+
+    def test_sparse_posting_projection_rejects_work_or_attribution_drift(self):
+        expected = dict(step=128, suffix=3, overlap=1, rows=387, projection=dict(keys=1, edges=1),
+                        work=dict(active_rows=2, max_active=2, pivot_values=127, residual_values=1))
+        case, settings = dict(expected=expected), dict(diagnostics=True, memory_mib=1)
+        event = dict(v=1, elapsed_ns=1, strategy="open-transpose", rows=1, suffix_edges=3,
+                     multiplicity=387, overlap_keys=1, transpose_keys=1, transpose_edges=1,
+                     transpose_passes=2, transpose_visits=1, transpose_bytes=16,
+                     transpose_frontier=64, transpose_declined=False, induced_seeks=0,
+                     transpose_probes=12, pivot_bytes=64, membership_seeks=1, shifted=1,
+                     pivot_declined=False, fallback=False, **expected["work"])
+        sample = dict(status="ok", arm="open-transpose", open_stats=[event])
+        check_sample(sample, case, settings)
+        for corrupt in (dict(transpose_probes=0), dict(transpose_probes=999),
+                        dict(transpose_keys=0), dict(transpose_bytes=32), dict(transpose_visits=0),
+                        dict(transpose_passes=1), dict(transpose_frontier=65), dict(induced_seeks=3),
+                        dict(transpose_declined=0), dict(transpose_declined=True)):
+            with self.assertRaises(ValueError):
+                check_sample(dict(sample, open_stats=[dict(event, **corrupt)]), case, settings)
+        for policy in ("open-selective", "open-hybrid", "open-compact"):
+            with self.assertRaises(ValueError):
+                check_sample(dict(sample, arm=policy), case, settings)
 
     def test_cover_must_be_complete_or_resolve_a_single_remainder(self):
         answer = dict(step=4, suffix=4, overlap=4, rows=11,

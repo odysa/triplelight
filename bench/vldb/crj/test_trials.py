@@ -84,7 +84,7 @@ class CheckTrials(unittest.TestCase):
     def test_open_policy_is_explicit_and_older_inactive_controls_remain_replayable(self):
         meeting = controls("meeting")
         self.assertIsNone(meeting["open"])
-        for plan in ("witness", "overlap", "count", "pivot", "lazy", "compact", "chain", "cover", "recover", "reciprocal", "orbit"):
+        for plan in ("witness", "overlap", "count", "pivot", "lazy", "compact", "chain", "cover", "recover", "reciprocal", "orbit", "transpose", "selective", "hybrid"):
             self.assertEqual(controls("open-" + plan), dict(meeting, open=plan))
         for invalid in ("open-", "open-off", "open-unknown"):
             with self.assertRaises(ValueError):

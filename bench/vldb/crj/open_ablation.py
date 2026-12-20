@@ -10,9 +10,9 @@ import sys
 
 from check_trials import inspect, summarize
 import trials
-from workloads.open_counts import ORBIT_FAMILIES, generate
+from workloads.open_counts import ORBIT_FAMILIES, PROJECTION_FAMILIES, generate
 
-from open_metrics import ORBIT_TAGS, check_sample
+from open_metrics import ORBIT_TAGS, TRANSPOSE_TAGS, check_sample
 
 PROFILES = {
     "default": dict(sizes=[16, 192], fanout=3),
@@ -21,17 +21,21 @@ PROFILES = {
                      directions=("forward",)),
 }
 EXPERIMENTS = PROFILES | {"orbit": dict(sizes=[16, 192], fanout=3, families=ORBIT_FAMILIES)}
+SUITES = EXPERIMENTS | {
+    "transpose": dict(sizes=[16, 128, 192], fanout=3, families=PROJECTION_FAMILIES),
+    "spray": dict(sizes=[32768, 65537], fanout=3, families=("spray",)),
+}
 POLICIES = ("main", "disabled", "open-witness", "open-overlap",
             "open-count", "open-pivot", "open-lazy", "open-compact")
 
 
 def plan(profiles, modes, caps, passes):
-    """Separate diagnostic workers and timing. Only pressure is timed at 1 MiB."""
+    """Separate diagnostic workers and timing. Only pressure and spray are timed at 1 MiB."""
     for profile in profiles:
         for mode in modes:
             for cap in caps:
                 for stage in passes:
-                    if profile != "pressure" and stage == "timed" and cap == 1:
+                    if profile not in ("pressure", "spray") and stage == "timed" and cap == 1:
                         continue
                     yield profile, mode, cap, stage
 
@@ -63,7 +67,7 @@ def validate(suite, trial):
 
 
 def build(exe, suite, profile):
-    generate(suite, **EXPERIMENTS[profile])
+    generate(suite, **SUITES[profile])
     store = suite / "store"
     with (suite / "build.log").open("xb") as log:
         subprocess.run([exe, "build-disk", suite / "graph.nt", store, "--build-external",
@@ -118,7 +122,7 @@ def main():
         parser.add_argument("--" + field, required=True, type=Path)
     for field, choices in (("profiles", tuple(PROFILES)), ("modes", ("ids", "http")),
                            ("passes", ("diagnostics", "timed")), ("policies", POLICIES)):
-        options = {"profiles": tuple(EXPERIMENTS), "policies": POLICIES + ORBIT_TAGS}.get(field, choices)
+        options = {"profiles": tuple(SUITES), "policies": POLICIES + ORBIT_TAGS + TRANSPOSE_TAGS}.get(field, choices)
         parser.add_argument("--" + field, choices=options, nargs="+", default=list(choices))
     parser.add_argument("--memory-mb", type=int, nargs="+", default=[1, 8])
     parser.add_argument("--cgroup-parent", type=Path)

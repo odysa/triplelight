@@ -16,12 +16,31 @@ FAMILIES = ("disjoint", "leaf", "domain", "overlap", "split", "chain", "cycle")
 EXTRA_EDGES = {"cycle-noise": (("a", "u"),), "cycle-miss": (("a", "u"),),
                "cycle-gap": (("a", "u"), ("b", "v")), "cycle-fan": (("a", "u"), ("b", "u"))}
 ORBIT_FAMILIES = ("weighted-chain", *EXTRA_EDGES, "lasso", "late-fork", "oneway")
+PROJECTION_FAMILIES = ("spaced", "rare", "broadcast", "repeat", "spray")
+ALL_FAMILIES = FAMILIES + ORBIT_FAMILIES + PROJECTION_FAMILIES
 DIRECTIONS = ("forward", "reverse")
 
 
 def steps(family, n):
     """Logical arcs in the direction of the path, before physical reversal."""
-    if family == "disjoint":
+    if family == "spray":
+        yield "a", "x"
+        for j in range(n):
+            yield "x", f"h{j}"
+    elif family in PROJECTION_FAMILIES:
+        # Interleave candidate step targets and ordinary leaves in lexical
+        # order. Each h sees n leaves or n continuing predecessors.
+        for i in range(n):
+            x, hub = f"x{i:05d}", f"h{i}"
+            yield f"a{i}", x
+            if family != "broadcast":
+                yield x, hub
+            if family == "repeat":
+                yield hub, f"t{i}"
+            for j in range(n):
+                source = f"x{j:05d}" if family == "broadcast" else f"x{j:05d}l{i}"
+                yield source, hub
+    elif family == "disjoint":
         for i in range(n):
             yield f"s{i}", f"d{i}"
     elif family in ("leaf", "domain"):
@@ -61,7 +80,14 @@ def steps(family, n):
 def tails(family, n, fanout):
     # Distinct middle witnesses can share y0. The separate z has only
     # the reflexive witness, even when every step vertex lies on a cycle.
+    if family == "repeat":
+        raise ValueError("suffix is the step itself")
     yield "z", "y0"
+    if family in PROJECTION_FAMILIES:
+        for i in range(1 if family in ("rare", "spray") else n):
+            for j in range(fanout):
+                yield f"h{i}", f"y{j}"
+        return
     if family in ("weighted-chain", "lasso", *EXTRA_EDGES):
         for i in range(n):
             for y in range(1 + i % fanout):
@@ -123,7 +149,44 @@ def orbit_expected(family, n, fanout):
                 rows=sum(x[0] * x[1] for x in rows), work=work)
 
 
-def expected(family, n, fanout):
+def projection_expected(family, n, fanout, direction):
+    if family == "repeat":
+        edges = n * (n + 3)
+        if direction == "reverse":
+            # Targets of the logical step are sources of the stored suffix.
+            # x, h and t have suffix degrees 1, n+1, 1 and reach sizes 2, n+3, n+4.
+            overlap = 3*n
+            total = n * (2 + (n + 1) * (n + 3) + n + 4)
+            work = dict(visited=n*(2*n+9), max_visited=n+4, active_rows=6*n, max_active=3,
+                        pivot_values=n*(2*n+3), residual_values=3*n,
+                        lower_rows=n*((n+1)*(n+2)+4), witnesses=n*(2*n+9))
+        else:
+            overlap = 2*n
+            total = n * (2*n+6)
+            work = dict(visited=n*(n+5), max_visited=n+3, active_rows=3*n, max_active=2,
+                        pivot_values=n*(n+2), residual_values=n, lower_rows=n*(2*n+5), witnesses=total)
+        return dict(step=edges, step_keys=3*n, suffix=edges, overlap=overlap, rows=total,
+                    work=work, projection=dict(keys=2*n, edges=2*n))
+    roots = 1 if family in ("rare", "spray") else n
+    if family == "spray":
+        edges, keys, reached, active, pivot = n+1, n+1, 3, 2, 1
+        projection = dict(keys=1, edges=n)
+    elif family == "broadcast":
+        edges, keys, reached, active, pivot = n*(n+1), 2*n, 2*n+1, n+1, n
+        projection = dict(keys=n, edges=n*n)
+    else:
+        edges, keys, reached, active, pivot = n*(n+2), 2*n, n+3, 2, n+1
+        projection = dict(keys=n, edges=n)
+    work = dict(visited=roots*reached, max_visited=reached, active_rows=roots*active,
+                max_active=active, pivot_values=roots*pivot, residual_values=roots*(active-1),
+                lower_rows=1+roots*fanout*(1+pivot), witnesses=1+roots*reached)
+    return dict(step=edges, step_keys=keys, suffix=1+roots*fanout, overlap=roots,
+                rows=1+roots*reached*fanout, work=work, projection=projection)
+
+
+def expected(family, n, fanout, direction="forward"):
+    if family in PROJECTION_FAMILIES:
+        return projection_expected(family, n, fanout, direction)
     if family in ORBIT_FAMILIES:
         return orbit_expected(family, n, fanout)
     # Each family has uniform reach size across all overlapping roots.
@@ -163,9 +226,11 @@ def expected(family, n, fanout):
 def query(family, n, fanout, direction):
     name = f"{family}-{n}-{direction}"
     p, q = f"<urn:step:{name}>", f"<urn:suffix:{name}>"
+    if family == "repeat":
+        q = p
     step = f"(^{p})" if direction == "reverse" else p
     request = f"SELECT (COUNT(*) AS ?count) WHERE {{ ?s {step}*/{q} ?y }}".encode()
-    truth = expected(family, n, fanout)
+    truth = expected(family, n, fanout, direction)
     if truth["rows"] >= 1 << 64:
         raise ValueError("choose a count representable in u64")
     cell = dict(type="literal", value=str(truth["rows"]), datatype="http://www.w3.org/2001/XMLSchema#integer")
@@ -180,7 +245,7 @@ def query(family, n, fanout, direction):
 def generate(folder, sizes, fanout=3, families=FAMILIES, directions=DIRECTIONS):
     if any(not values or len(set(values)) != len(values) for values in (sizes, families, directions)):
         raise ValueError("nonempty lists of unique values required")
-    if min(sizes) < 2 or fanout < 1 or not set(families) <= set(FAMILIES + ORBIT_FAMILIES) or not set(directions) <= set(DIRECTIONS):
+    if min(sizes) < 2 or fanout < 1 or not set(families) <= set(ALL_FAMILIES) or not set(directions) <= set(DIRECTIONS):
         raise ValueError("sizes >= 2, fanout >= 1 and known variants required")
     plans = [query(family, n, fanout, direction)
              for n in sizes for family in families for direction in directions]
@@ -193,7 +258,10 @@ def generate(folder, sizes, fanout=3, families=FAMILIES, directions=DIRECTIONS):
         for p, q, text, case in plans:
             (queries / (case["id"] + ".rq")).write_bytes(text)
             n, family = case["n"], case["family"]
-            for pred, relation in ((p, steps(family, n)), (q, tails(family, n, fanout))):
+            relations = [(p, steps(family, n))]
+            if p != q:
+                relations.append((q, tails(family, n, fanout)))
+            for pred, relation in relations:
                 for s, t in relation:
                     if pred == p and case["direction"] == "reverse":
                         s, t = t, s
@@ -213,7 +281,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--sizes", type=int, nargs="+", default=[16, 192])
     parser.add_argument("--fanout", type=int, default=3)
-    parser.add_argument("--families", choices=FAMILIES + ORBIT_FAMILIES, nargs="+", default=list(FAMILIES))
+    parser.add_argument("--families", choices=ALL_FAMILIES, nargs="+", default=list(FAMILIES))
     parser.add_argument("--directions", choices=DIRECTIONS, nargs="+", default=list(DIRECTIONS))
     args = parser.parse_args()
     suite = generate(args.output, args.sizes, args.fanout, args.families, args.directions)

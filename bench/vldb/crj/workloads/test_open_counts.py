@@ -38,10 +38,26 @@ class OpenCounts(unittest.TestCase):
                         truth = enumerate_paths(set(oc.steps(family, n)), set(oc.tails(family, n, fanout)))
                         self.assertEqual(oc.expected(family, n, fanout), truth)
 
+    def test_projected_domains_and_repeated_predicates(self):
+        for family in oc.PROJECTION_FAMILIES:
+            for n in (2, 3, 6):
+                for direction in oc.DIRECTIONS:
+                    with self.subTest(family=family, n=n, direction=direction):
+                        arcs = set(oc.steps(family, n))
+                        if family == "repeat":
+                            suffix = arcs if direction == "forward" else {(y, x) for x, y in arcs}
+                        else:
+                            suffix = set(oc.tails(family, n, 3))
+                        expected = oc.expected(family, n, 3, direction)
+                        sources = {s for s, _ in arcs} & {t for _, t in arcs}
+                        edges = sum(s in sources for s, _ in arcs)
+                        self.assertEqual(expected.pop("projection"), dict(keys=len(sources), edges=edges))
+                        self.assertEqual(expected, enumerate_paths(arcs, suffix))
+
     def test_freeze_physical_reversal_and_typed_queries(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "one"
-            all_families = oc.FAMILIES + oc.ORBIT_FAMILIES
+            all_families = oc.ALL_FAMILIES
             meta = oc.generate(folder, [4], families=all_families)
             self.assertEqual(meta, oc.generate(Path(tmp) / "two", [4], families=all_families))
             graph = (folder / "graph.nt").read_bytes()
@@ -60,9 +76,12 @@ class OpenCounts(unittest.TestCase):
                 self.assertEqual(case["typed"], case["ordered"])
                 self.assertEqual(case["typed"][0], 1)
                 step = relations[f"<urn:step:{name}>"]
+                suffix = step if case["family"] == "repeat" else relations[f"<urn:suffix:{name}>"]
                 if b"^" in text:
                     step = {(y, x) for x, y in step}
-                self.assertEqual(case["expected"], enumerate_paths(step, relations[f"<urn:suffix:{name}>"]))
+                expected = dict(case["expected"])
+                expected.pop("projection", None)
+                self.assertEqual(expected, enumerate_paths(step, suffix))
 
     def test_refuse_duplicate_or_overflowing_plans_before_writing(self):
         for sizes, fanout in (([1], 1), ([4, 4], 3), ([2], 0), ([1 << 32], 1)):
