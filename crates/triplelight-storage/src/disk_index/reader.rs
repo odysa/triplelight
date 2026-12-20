@@ -82,6 +82,10 @@ where
                 )
             {
                 super::shared::project(source, bytes, n, codec, out)?;
+            } else if let Some(source) = &self.osp
+                && self.partial_pos && super::balance::has_donor(bytes)
+            {
+                super::balance::project(source, bytes, n, codec, out)?;
             } else {
                 codec.decode_into(bytes, n, out)?;
             }

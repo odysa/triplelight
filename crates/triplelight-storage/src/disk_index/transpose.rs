@@ -6,7 +6,7 @@
 //! If every row of a logical POS block is a contiguous OSP interval, the
 //! block can instead name that interval. A reference checksums both source
 //! frames, including any unprojected rows. No references to references.
-use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared};
+use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, balance, invalid, shared};
 use crate::{block_codec, model::TermId};
 use sha2::{Digest, Sha256};
 type HashMap<K, V> = std::collections::HashMap<K, V, BlockIdBuildHasher>;
@@ -25,15 +25,31 @@ pub(crate) enum PosLayout {
     Transpose,
     Share,
     Filter,
+    Budget(u32),
+    Balance(u32),
 }
 
 impl PosLayout {
-    pub(crate) fn selected() -> Option<Self> {
-        match std::env::var("TL_SHARED_POS").as_deref() {
+    pub(crate) fn selected() -> io::Result<Option<Self>> {
+        let rate = || {
+            let value = std::env::var_os("TL_POS_READS_PER_K");
+            balance::read_rate(value.as_ref().map(|s| s.to_string_lossy()).as_deref())
+        };
+        Ok(match std::env::var("TL_SHARED_POS").as_deref() {
             Ok("transpose") => Some(Self::Transpose),
             Ok("share") => Some(Self::Share),
             Ok("filter") => Some(Self::Filter),
+            Ok("budget") => Some(Self::Budget(rate()?)),
+            Ok("balance") => Some(Self::Balance(rate()?)),
             _ => None,
+        })
+    }
+
+    fn format(self) -> shared::Projection {
+        match self {
+            Self::Transpose | Self::Share => shared::Projection::Direct,
+            Self::Filter | Self::Budget(_) => shared::Projection::Filtered,
+            Self::Balance(_) => shared::Projection::Partial,
         }
     }
 }
@@ -76,6 +92,7 @@ struct Partial {
     first: u64,
     filled: usize,
     contiguous: bool,
+    edges: balance::Edges,
 }
 
 impl Partial {
@@ -85,6 +102,7 @@ impl Partial {
             first: 0,
             filled: 0,
             contiguous: true,
+            edges: balance::Edges::default(),
         }
     }
     fn push(&mut self, dest: usize, rank: u64, row: Key) {
@@ -127,7 +145,7 @@ pub(crate) fn transpose_pos(
     // Local frames and borrowed OSP frames share a decoder, selected
     // solely by the projection header, including after process restart.
     let adaptive = osp.codec == Some(Format::Adaptive);
-    let magic = shared::magic(adaptive, layout == PosLayout::Filter);
+    let magic = layout.format().magic(adaptive);
     let version = if adaptive { IndexVersion::current::<3>() } else { IndexVersion::V5 };
     header[..8].copy_from_slice(magic);
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());
@@ -146,34 +164,50 @@ pub(crate) fn transpose_pos(
             let n = (osp.len() - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
             let b = partial.entry(id).or_insert_with(Partial::empty);
             b.push((pos % BLOCK_ROWS) as usize, rank, [p, o, s]);
+            if matches!(layout, PosLayout::Balance(_)) {
+                b.edges.observe(b.first, rank);
+            }
             rank += 1;
             if b.filled == n {
                 let rows = &b.rows[..n];
-                let local;
                 let borrowed;
                 let filtered;
                 let span = rank - b.first;
-                let bytes: &[u8] = if b.contiguous && layout != PosLayout::Transpose {
+                let homogeneous = rows[0][0] == rows[n - 1][0];
+                let whole: Option<&[u8]> = if b.contiguous && layout != PosLayout::Transpose {
                     borrowed = osp.reference(b.first, n);
-                    &borrowed
-                } else if layout == PosLayout::Filter
-                    && rows[0][0] == rows[n - 1][0]
+                    Some(&borrowed)
+                } else if layout.format() != shared::Projection::Direct
+                    && homogeneous
                     && span > n as u64
                     && span <= 2 * BLOCK_ROWS - b.first % BLOCK_ROWS
                 {
                     // Every occurrence of this predicate in the interval
                     // was scattered here, in increasing OSP rank.
                     filtered = osp.filtered_reference(b.first, span as usize);
-                    &filtered
+                    Some(&filtered)
                 } else {
-                    local = version.encode(rows)?;
-                    &local
+                    None
                 };
-                out.write_all(bytes)?;
+                let bytes = match layout {
+                    PosLayout::Budget(rate) | PosLayout::Balance(rate) => {
+                        let donors = if homogeneous && matches!(layout, PosLayout::Balance(_)) {
+                            b.edges.donors(&osp, b.first, rank - 1)
+                        } else {
+                            None
+                        };
+                        balance::choose(rate, rows, version, whole, donors)?
+                    }
+                    _ => match whole {
+                        Some(reference) => std::borrow::Cow::Borrowed(reference),
+                        None => std::borrow::Cow::Owned(version.encode(rows)?),
+                    },
+                };
+                out.write_all(&bytes)?;
                 for term in rows[n - 1] {
                     directory.extend_from_slice(&term.0.to_le_bytes())
                 }
-                directory.extend_from_slice(&block_codec::crc32c(bytes).to_le_bytes());
+                directory.extend_from_slice(&block_codec::crc32c(&bytes).to_le_bytes());
                 directory.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
                 directory.extend_from_slice(&id.to_le_bytes());
                 partial.remove(&id);
@@ -235,7 +269,10 @@ mod tests {
                 })
                 .collect();
             let rows = prepare(&dir, &keys);
-            for mode in [PosLayout::Transpose, PosLayout::Share, PosLayout::Filter] {
+            for mode in [
+                PosLayout::Transpose, PosLayout::Share, PosLayout::Filter, PosLayout::Budget(1000),
+                PosLayout::Balance(0), PosLayout::Balance(1000), PosLayout::Balance(u32::MAX),
+            ] {
                 let identity = transpose_pos(&dir, mode, 4 << 20).unwrap().unwrap();
                 let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();
                 assert_eq!(pos.identity(), identity);
@@ -312,7 +349,7 @@ mod tests {
         let bytes = fs::read(dir.join("pos")).unwrap();
         let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert!(index.blocks.iter().all(|b| b.length as usize == shared::FILTER_REFERENCE));
-        assert_eq!(&bytes[..8], shared::magic(index.codec == Some(Format::Adaptive), true));
+        assert_eq!(&bytes[..8], shared::Projection::Filtered.magic(index.codec == Some(Format::Adaptive)));
         index.validate().unwrap();
         for (i, row) in rows.iter().enumerate() {
             assert_eq!(index.get(i as u64).unwrap(), *row);
@@ -327,6 +364,85 @@ mod tests {
         for span in [0u16, 256, 509, 510, 512, 513, u16::MAX] {
             descriptor[shared::REFERENCE..].copy_from_slice(&span.to_le_bytes());
             assert!(shared::project(&file, &descriptor, ROWS, codec, &mut decoded).is_err());
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn one_endpoint_can_be_cheaper_even_when_the_middle_cannot_be_shared() {
+        let dir = std::env::temp_dir().join(format!("tl-edges-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        for wide in [false, true] {
+            for suffix in [false, true] {
+                // 255 hits on one side and one on the other. In the wide
+                // case there is a gap of an entire intervening OSP block
+                // and an extra interruption inside the high-density donor.
+                let len = if wide { 768 } else { 512 };
+                let keys: Vec<_> = (0..len).map(|i| {
+                    let rank = if suffix { len - 1 - i } else { i };
+                    let selected = if wide {
+                        (1..=255).contains(&rank) && rank != 128 || (512..514).contains(&rank)
+                    } else {
+                        (1..=256).contains(&rank)
+                    };
+                    [if selected { 1 } else { 2 }, 1, 1 + i * 1009]
+                }).collect();
+                let rows = prepare(&dir, &keys);
+                let materialized = IndexVersion::current::<3>().encode(&rows[..ROWS]).unwrap();
+                let mut last_stored = 0;
+                let mut last_read = usize::MAX;
+                for rate in [0, 250, 500, 1000, 2000, 6000, u32::MAX] {
+                    transpose_pos(&dir, PosLayout::Balance(rate), 1 << 20).unwrap().unwrap();
+                    let bytes = fs::read(dir.join("pos")).unwrap();
+                    let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+                    index.validate().unwrap();
+                    let mut actual = Vec::new();
+                    index.visit_uncached(0..index.block_count(), |part| {
+                        actual.extend_from_slice(part);
+                        Ok(())
+                    }).unwrap();
+                    assert_eq!(actual, rows);
+                    let meta = index.blocks[0];
+                    let start = meta.offset as usize;
+                    let block = &bytes[start..start + meta.length as usize];
+                    let size = |at| u16::from_le_bytes(block[at..at + 2].try_into().unwrap()) as usize;
+                    let source = if block.len() < 27 {
+                        size(10) + size(16)
+                    } else if balance::has_donor(block) {
+                        size(block.len() - 7)
+                    } else {
+                        0
+                    };
+                    // A higher price on misses cannot increase requested bytes
+                    // or decrease stored bytes for the same candidates.
+                    assert!(block.len() >= last_stored && block.len() <= materialized.len());
+                    assert!(block.len() + source <= last_read);
+                    last_stored = block.len();
+                    last_read = block.len() + source;
+                    if rate == 1000 {
+                        assert_eq!(block[24], if suffix { 255 } else { 254 });
+                        let file = File::open(dir.join("osp")).unwrap();
+                        let mut decoded = Vec::<Key>::new();
+                        let codec = index.codec.unwrap();
+                        for at in [0, 8, 10, 12, 16] {
+                            let mut corrupt = block.to_vec();
+                            corrupt[block.len() - 17 + at] ^= 1;
+                            assert!(balance::project(&file, &corrupt, ROWS, codec, &mut decoded).is_err());
+                        }
+                        let mut wrong_format = bytes.clone();
+                        let magic = shared::Projection::Filtered.magic(codec == Format::Adaptive);
+                        wrong_format[..8].copy_from_slice(magic);
+                        let end = bytes.len() - 32;
+                        let digest = Sha256::new().chain_update(&wrong_format[..24])
+                            .chain_update(&wrong_format[end - 36 * index.block_count()..end]).finalize();
+                        wrong_format[end..].copy_from_slice(&digest);
+                        let legacy = dir.join("legacy");
+                        fs::write(&legacy, wrong_format).unwrap();
+                        assert!(DiskIndex::<3>::open(&legacy).unwrap().validate().is_err());
+                    }
+                    fs::remove_file(dir.join("pos")).unwrap();
+                }
+            }
         }
         fs::remove_dir_all(dir).unwrap();
     }

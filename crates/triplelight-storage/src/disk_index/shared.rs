@@ -9,30 +9,45 @@ const MAGIC: &[u8; 8] = b"RDFPOS01";
 const ADAPTIVE: &[u8; 8] = b"RDFPOS02";
 const FILTERED: &[u8; 8] = b"RDFPOS03";
 const FILTERED_ADAPTIVE: &[u8; 8] = b"RDFPOS04";
+const PARTIAL: &[u8; 8] = b"RDFPOS05";
+const PARTIAL_ADAPTIVE: &[u8; 8] = b"RDFPOS06";
 pub(super) const REFERENCE: usize = 22;
 pub(super) const FILTER_REFERENCE: usize = REFERENCE + 2;
 
-pub(super) fn magic(adaptive: bool, filtered: bool) -> &'static [u8; 8] {
-    match (adaptive, filtered) {
-        (false, false) => MAGIC,
-        (true, false) => ADAPTIVE,
-        (false, true) => FILTERED,
-        (true, true) => FILTERED_ADAPTIVE,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Projection {
+    Direct,
+    Filtered,
+    Partial,
+}
+
+impl Projection {
+    pub(super) fn magic(self, adaptive: bool) -> &'static [u8; 8] {
+        match (self, adaptive) {
+            (Self::Direct, false) => MAGIC,
+            (Self::Direct, true) => ADAPTIVE,
+            (Self::Filtered, false) => FILTERED,
+            (Self::Filtered, true) => FILTERED_ADAPTIVE,
+            (Self::Partial, false) => PARTIAL,
+            (Self::Partial, true) => PARTIAL_ADAPTIVE,
+        }
     }
 }
 
-pub(super) fn format(magic: &[u8]) -> Option<(Format, bool)> {
+pub(super) fn format(magic: &[u8]) -> Option<(Format, Projection)> {
     match magic {
-        m if m == MAGIC => Some((Format::Rotated, false)),
-        m if m == ADAPTIVE => Some((Format::Adaptive, false)),
-        m if m == FILTERED => Some((Format::Rotated, true)),
-        m if m == FILTERED_ADAPTIVE => Some((Format::Adaptive, true)),
+        m if m == MAGIC => Some((Format::Rotated, Projection::Direct)),
+        m if m == ADAPTIVE => Some((Format::Adaptive, Projection::Direct)),
+        m if m == FILTERED => Some((Format::Rotated, Projection::Filtered)),
+        m if m == FILTERED_ADAPTIVE => Some((Format::Adaptive, Projection::Filtered)),
+        m if m == PARTIAL => Some((Format::Rotated, Projection::Partial)),
+        m if m == PARTIAL_ADAPTIVE => Some((Format::Adaptive, Projection::Partial)),
         _ => None,
     }
 }
 
 const ROWS: usize = BLOCK_ROWS as usize;
-const MAX_BYTES: usize = 27 + ROWS * 24;
+pub(super) const MAX_BYTES: usize = 27 + ROWS * 24;
 impl DiskIndex<3> {
     pub(super) fn projection_source(path: &Path) -> io::Result<Option<Self>> {
         let idx = Self::open(path)?;

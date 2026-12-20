@@ -19,6 +19,7 @@ import sys
 HEADER = struct.Struct("<8sQQ")
 DIRECTORY = struct.Struct("<QQQIQ")
 REFERENCE = struct.Struct("<QBBHIHI")
+PARTIAL = struct.Struct("<QBBHIB")
 ROW = struct.Struct("<QQQ")
 MASK = (1 << 64) - 1
 BLOCK = 256
@@ -124,9 +125,10 @@ class Index:
         with path.open("rb") as source:
             data = self.data = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
         self.magic, self.count, width = HEADER.unpack_from(data)
-        self.filtered = self.magic in (b"RDFPOS03", b"RDFPOS04")
+        self.partial = self.magic in (b"RDFPOS05", b"RDFPOS06")
+        self.filtered = self.partial or self.magic in (b"RDFPOS03", b"RDFPOS04")
         self.projected = self.filtered or self.magic in (b"RDFPOS01", b"RDFPOS02")
-        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04")
+        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06")
         check(width == BLOCK and (self.magic in (b"RDFIDX05", b"RDFIDX06")
               or (self.projected and path.name == "pos")), f"{path} unsupported format")
         n = self.blocks = (self.count + BLOCK - 1) // BLOCK
@@ -164,18 +166,22 @@ class Index:
     def entry(self, i):
         return DIRECTORY.unpack_from(self.data, self.start + DIRECTORY.size * self.slots[i])
 
-    def project(self, payload, count):
+    def source(self, offset):
         if self.osp is None:
             self.osp = Index(self.path.with_name("osp"), self.stack)
             check(self.osp.count == self.count and self.osp.adaptive == self.adaptive, "wrong OSP version")
         osp = self.osp
+        first = bisect_left(osp.offsets, offset)
+        check(first < osp.blocks and osp.offsets[first] == offset, "not an OSP frame boundary")
+        return osp, first
+
+    def project(self, payload, count):
         offset, skip, last, length1, crc1, length2, crc2 = REFERENCE.unpack_from(payload)
         span = count
         if len(payload) > REFERENCE.size:
             span = struct.unpack_from("<H", payload, REFERENCE.size)[0]
             check(count < span <= 2 * BLOCK - skip, "bad filtered span")
-        first = bisect_left(osp.offsets, offset)
-        check(first < osp.blocks and osp.offsets[first] == offset, "not an OSP frame boundary")
+        osp, first = self.source(offset)
         parts = [(length1, crc1)]
         if skip + span > BLOCK:
             parts.append((length2, crc2))
@@ -195,6 +201,23 @@ class Index:
             check(len(selection) == count, "wrong filtered cardinality")
         return [(p, o, s) for o, s, p in selection]
 
+    def combine(self, payload, count):
+        check(len(payload) >= 27 + PARTIAL.size, "partial frame too short")
+        offset, cut, last, size, crc, hits = PARTIAL.unpack_from(payload, len(payload) - PARTIAL.size)
+        prefix = payload[24] == 254
+        check(0 < hits < count and cut <= last and (not prefix or last == BLOCK - 1), "bad partial cut")
+        osp, i = self.source(offset)
+        check(osp.entry(i)[3:] == (crc, size), "partial OSP descriptor mismatch")
+        source = osp.read(i)
+        check(len(source) == last + 1, "partial OSP count mismatch")
+        local = decode(payload[:24] + bytes(1) + payload[25:-PARTIAL.size], count - hits, self.adaptive)
+        predicate = local[0][0]
+        check(source[cut][2] == predicate, "partial endpoint mismatch")
+        selected = source[cut:] if prefix else source[:cut + 1]
+        borrowed = [(p, o, s) for o, s, p in selected if p == predicate]
+        check(len(borrowed) == hits, "wrong partial cardinality")
+        return borrowed + local if prefix else local + borrowed
+
     def read(self, i):
         entry = self.entry(i)
         length = entry[4] & 0xFFFFFFFF
@@ -204,6 +227,8 @@ class Index:
         count = min(BLOCK, self.count - i * BLOCK)
         if self.projected and length < 27:
             rows = self.project(payload, count)
+        elif self.partial and payload[24] in (254, 255):
+            rows = self.combine(payload, count)
         else:
             rows = decode(payload, count, self.adaptive)
         prev = self.entry(i - 1)[:3] if i else (0, 0, 0)

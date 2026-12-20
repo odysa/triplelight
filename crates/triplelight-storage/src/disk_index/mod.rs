@@ -3,6 +3,7 @@
 mod tail;
 mod packed;
 mod shared;
+mod balance;
 mod transpose;
 pub(crate) use transpose::{PosLayout, transpose_pos};
 
@@ -615,6 +616,7 @@ pub struct DiskIndex<const N: usize = 3> {
     epoch: AtomicU64,
     file: File,
     osp: Option<File>,
+    partial_pos: bool,
     rows: u64,
     identity: [u8; 32],
     /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
@@ -721,7 +723,10 @@ where
             entries.resize(block_count, BlockMeta { offset: 0, length: 0, checksum: 0 });
             last_keys.resize(block_count, [TermId(0); N]);
         }
-        let mut osp = None;
+        // A partial reference has the same range of sizes as an inline
+        // frame, so its format binds the sibling at open time.
+        let partial_pos = pos.is_some_and(|(_, kind)| kind == shared::Projection::Partial);
+        let mut osp = partial_pos.then(|| File::open(path.as_ref().with_file_name("osp"))).transpose()?;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;
             let last = decode_row::<N>(&item[..w]);
@@ -750,7 +755,7 @@ where
             };
             let codec_header = super::block_codec::header_len(N) as u64;
             if projection && len == shared::REFERENCE as u64
-                || pos.is_some_and(|(_, filtered)| filtered) && len == shared::FILTER_REFERENCE as u64
+                || pos.is_some_and(|(_, kind)| kind != shared::Projection::Direct) && len == shared::FILTER_REFERENCE as u64
             {
                 if osp.is_none() {
                     let sibling = path.as_ref().with_file_name("osp");
@@ -796,6 +801,7 @@ where
             epoch: AtomicU64::new(0),
             file,
             osp,
+            partial_pos,
             rows,
             trace_slot,
             identity: footer,
