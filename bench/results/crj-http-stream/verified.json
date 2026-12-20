@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "protocol": "http-stream-verification-v1",
+    "query": "c2rpqs/143",
+    "query_sha256": "fa9a8f507419fa082fe7072fdc2813efee50a1f2e479da817d47102d1b9918ed",
+    "reference_sha256": "8137214ea35e989659e3e8205b624ed244a4c79a59ebe356b948a3cf1a8b81da",
+    "store_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "threads": 2,
+    "budgets": {
+      "normal_bytes": 33554432,
+      "normal_rows": 100000,
+      "verify_bytes": 536870912,
+      "verify_rows": 1000000,
+      "scratch_bytes": 134217728,
+      "request_bytes": 16777216,
+      "deadline_s": 182
+    },
+    "server": {
+      "cache_mb": 1024,
+      "memory_mb": 1024,
+      "timeout": 180,
+      "grace": 2,
+      "startup_timeout": 200,
+      "expected_triples": 1253567798,
+      "crj": "meeting"
+    }
+  },
+  "binary_sha256": "fe267e39a23fe80c015b3ac7ef7f0176626164753a6e65a7bc07b571a6bf4cde",
+  "request_bytes": 181,
+  "response": {
+    "status": "verified",
+    "http_status": 200,
+    "received_bytes": 149585107,
+    "frame_boundary": 33479078,
+    "terminal": true,
+    "normal_limit": "oversized_bytes",
+    "typed": [
+      709993,
+      "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+    ],
+    "bytes": 149585107,
+    "wire_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+    "ordered": false,
+    "spill_bytes_peak": 10118474
+  },
+  "live_at_close": true,
+  "dispatch": [
+    {
+      "meeting": true,
+      "active": true,
+      "fallback": false,
+      "rows": 15207731,
+      "pairs": 413014,
+      "sources": 16096,
+      "targets": 16096,
+      "rounds": 323579,
+      "events": 647158,
+      "edges": 402522,
+      "seeks": 647158,
+      "peak_bytes": 764115768
+    }
+  ],
+  "os": "Darwin",
+  "client_rss_bytes": 61489152,
+  "child_rss_bytes": 2697904128
+}

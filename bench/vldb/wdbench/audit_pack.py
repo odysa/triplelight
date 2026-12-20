@@ -154,6 +154,8 @@ def reference(meta, rows, selected, graph):
 
 
 def candidate(meta, rows, selected, leaves, summary, prior):
+    require("http_drain" not in meta and all("drain" not in r for r in rows),
+            "experimental drain receipts require separate analysis")
     require(meta["manifest_sha256"] == STORE and meta["stats"] is False and
             meta["graph_check"] == "cardinality only", "candidate graph or stats")
     budgets = {k: meta[k] for k in ("cache_mib", "memory_mib", "cgroup_v2", "rayon_num_threads")}
