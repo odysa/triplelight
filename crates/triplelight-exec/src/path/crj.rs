@@ -610,6 +610,21 @@ mod tests {
     }
 
     #[test]
+    fn wider_spokes_can_stop_too_early_to_prepay_later_demands() {
+        // Shift the seven-vertex example by one to leave zero unbound.
+        let g = Triples::new(&[[1,8,2], [1,8,3], [1,8,6], [3,8,4], [4,8,7], [5,8,7], [6,8,7]]);
+        for (wide, expected) in [(false, [2,8,8,8]), (true, [2,6,8,10])] {
+            let cfg = options(Mode::Spokes { wide });
+            let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+            let cumulative = [(3,4), (1,7), (1,6), (6,7)].map(|(s,t)| {
+                assert_eq!(b.test(TermId(s), TermId(t)), Some(true));
+                b.meter.work().0
+            });
+            assert_eq!(cumulative, expected);
+        }
+    }
+
+    #[test]
     fn spoke_cuts_do_not_confuse_a_meeting_with_a_nonempty_cycle() {
         let g = Triples::new(&[[1,8,2], [2,8,3]]);
         for wide in [false, true] {
