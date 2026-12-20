@@ -154,3 +154,38 @@ fn source_error_keeps_the_written_prefix_framed() {
     assert_eq!(body_of(&output).1, b"{");
     assert!(output.ends_with(b"0\r\n\r\n"));
 }
+
+#[cfg(feature = "rdf-12")]
+#[test]
+fn file_servers_advertise_the_rdf_version_of_their_snapshot() {
+    use std::process::Command;
+    for (disk, trace) in [(false, false), (true, false), (true, true)] {
+        for directional in [false, true] {
+            let dir = std::env::temp_dir().join(format!(
+                "tl-stream-version-{disk}-{directional}-{trace}-{}", std::process::id()
+            ));
+            std::fs::create_dir(&dir).unwrap();
+            let data = dir.join("data.nt");
+            let suffix = if directional { "--ltr" } else { "" };
+            std::fs::write(&data, format!("<urn:s> <urn:p> \"hello\"@en{suffix} .\n")).unwrap();
+            let source = if disk {
+                let base = dir.join("base");
+                assert!(Command::new(env!("CARGO_BIN_EXE_triplelight"))
+                    .arg("build-disk").arg(&data).arg(&base).status().unwrap().success());
+                base
+            } else { data };
+            let flags: &[&str] = if disk { &["--disk", "--no-stats"] } else { &["--no-stats"] };
+            // Traced queries collect JSON eagerly. They must agree with the streamed path.
+            let env: &[(&str, &str)] = if trace { &[("TRIPLELIGHT_TRACE_PHASES", "1")] } else { &[] };
+            let (port, child) = super::server_spawn::spawn("serve", &source, flags, env, Duration::from_secs(60));
+            let server = Server(child, port, dir);
+            let (head, body) = body_of(&query(server.1, "1.1", "SELECT ?v WHERE { ?s <urn:p> ?v }"));
+            assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+            let json = String::from_utf8(body).unwrap();
+            assert!(json.contains(r#""value":"hello""#), "{json}");
+            assert_eq!(json.contains(r#""its:dir":"ltr""#), directional, "{json}");
+            assert_eq!(json.contains(r#""version":"1.2""#), directional, "{json}");
+            assert_eq!(head.to_lowercase().contains("version=1.2"), directional, "{head}");
+        }
+    }
+}
