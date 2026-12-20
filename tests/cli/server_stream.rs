@@ -31,9 +31,13 @@ fn start(name: &str, rows: usize) -> Server {
 }
 
 fn query(port: u16, version: &str, q: &str) -> Vec<u8> {
+    query_with_accept(port, version, q, "application/sparql-results+json")
+}
+
+fn query_with_accept(port: u16, version: &str, q: &str, accept: &str) -> Vec<u8> {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(120))).unwrap();
-    write!(s, "POST /sparql HTTP/{version}\r\nHost: localhost\r\nContent-Type: application/sparql-query\r\nAccept: application/sparql-results+json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{q}", q.len()).unwrap();
+    write!(s, "POST /sparql HTTP/{version}\r\nHost: localhost\r\nContent-Type: application/sparql-query\r\nAccept: {accept}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{q}", q.len()).unwrap();
     let mut r = Vec::new();
     s.read_to_end(&mut r).unwrap();
     r
@@ -79,6 +83,29 @@ fn a_large_json_answer_is_chunked_complete_and_identical_over_http_1_0() {
     assert!(head10.starts_with("HTTP/1.1 200") || head10.starts_with("HTTP/1.0 200"), "{head10}");
     assert!(!head10.to_ascii_lowercase().contains("transfer-encoding: chunked"), "{head10}");
     assert_eq!(identity, chunked);
+}
+
+#[test]
+fn delimited_negotiation_preserves_exact_fields_and_non_select_formats() {
+    let server = start("delimited", 2);
+    let post = |accept, query| body_of(&query_with_accept(server.1, "1.1", query, accept));
+    let q = r#"SELECT ?s ?o ?text ?missing WHERE {
+        ?s <urn:p> ?o VALUES (?text ?missing) { ("a,\"b\"\n\tα"@fr UNDEF) }
+    } ORDER BY DESC(?s)"#;
+    let (head, body) = post("text/csv, text/tab-separated-values;q=0.8", q);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.to_ascii_lowercase().contains("content-type: text/csv; charset=utf-8\r\n"), "{head}");
+    assert_eq!(body, "s,o,text,missing\r\nurn:s1,v1,\"a,\"\"b\"\"\n\tα\",\r\nurn:s0,v0,\"a,\"\"b\"\"\n\tα\",\r\n".as_bytes());
+    let (head, body) = post("text/csv;q=0, TEXT/TAB-SEPARATED-VALUES", q);
+    assert!(head.to_ascii_lowercase().contains("content-type: text/tab-separated-values; charset=utf-8\r\n"), "{head}");
+    assert_eq!(body, "?s\t?o\t?text\t?missing\n<urn:s1>\t\"v1\"\t\"a,\\\"b\\\"\\n\\tα\"@fr\t\n<urn:s0>\t\"v0\"\t\"a,\\\"b\\\"\\n\\tα\"@fr\t\n".as_bytes());
+    let (head, body) = post("text/csv", "ASK { ?s <urn:p> ?o }");
+    assert!(head.contains("application/sparql-results+json"), "{head}");
+    assert_eq!(body, br#"{"head":{},"boolean":true}"#);
+    let (head, body) = post("text/tab-separated-values", "CONSTRUCT { <urn:s0> <urn:p> ?o } WHERE { <urn:s0> <urn:p> ?o }");
+    assert!(head.contains("application/n-triples"), "{head}");
+    assert_eq!(body, b"<urn:s0> <urn:p> \"v0\" .\n");
+    assert!(post("text/csv", "SELECT ?s WHERE {").0.starts_with("HTTP/1.1 400"));
 }
 
 #[test]
