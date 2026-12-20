@@ -5,11 +5,11 @@ import json
 import os
 from pathlib import Path
 import platform
-import shlex
 import tempfile
 
 from closed_probe import (TRIPLES, additions, cases, check_body, digest, graph, manifest,
                           session, typed_count)
+from dispatch import FRAME_POLICIES
 
 IDS = ("c2rpqs/124", "c2rpqs/127", "c2rpqs/234", "c2rpqs/143")
 REFERENCE = Path(__file__).resolve().parents[3] / "results/crj-reference/independent-v1.json"
@@ -47,12 +47,9 @@ def run(args):
         print(json.dumps(header, separators=(",", ":")), file=stream, flush=True)
         root = Path(tmp)
         args.dispatch_path = root / "dispatch.jsonl"
-        wrapper = root / "worker"
-        wrapper.write_text("#!/bin/sh\n" + f"export TL_CRJ_FRAME={shlex.quote(args.policy)}\n"
-                           + ("export TL_CRJ_FRAME_ORDER=1\n" if args.verify_order else "")
-                           + f'exec {shlex.quote(str(args.binary.resolve()))} "$@"\n')
-        wrapper.chmod(0o700)
-        with session("ids", wrapper, args) as worker:
+        args.frame = None if args.policy == "off" else args.policy
+        args.frame_order = args.verify_order
+        with session("ids", args.binary.resolve(), args) as worker:
             offsets = {}
             for case in selected:
                 text = query(case)
@@ -78,7 +75,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     for key in ("store", "source", "binary", "output"):
         ap.add_argument(key, type=Path)
-    ap.add_argument("--policy", default="off", choices=("off", "control", "advance", "packed", "range", "direct", "meeting"))
+    ap.add_argument("--policy", default="off", choices=("off", *FRAME_POLICIES))
     ap.add_argument("--verify-order", action="store_true")
     ap.add_argument("--repeat", type=int, default=1, choices=range(1, 5))
     run(ap.parse_args())
