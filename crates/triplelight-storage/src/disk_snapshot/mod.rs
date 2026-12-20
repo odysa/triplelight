@@ -818,16 +818,6 @@ impl triplelight_core::storage::Probe for Derived<'_> {
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }
-impl triplelight_core::storage::Probe for super::disk_index::Cursor<'_, 3> {
-    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> io::Result<()> {
-        self.visit_tail(prefix, emit)
-    }
-    fn collect_tail(&mut self, prefix: &[TermId; 2], limit: usize, out: &mut Vec<TermId>) -> io::Result<bool> {
-        self.bounded_tail(prefix, limit, out)
-    }
-    fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { super::disk_index::Cursor::count(self, prefix) }
-    fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.seek_value(prefix, target) }
-}
 impl super::derived_order::KeptOrders for DiskSnapshot {
     fn scratch_dir(&self) -> &std::path::Path { &self.dir }
     fn has(&self, perm: Perm) -> bool { self.kept(perm).is_some() }

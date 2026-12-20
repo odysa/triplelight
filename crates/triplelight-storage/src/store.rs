@@ -44,6 +44,7 @@ use std::sync::{Arc, Mutex, RwLock};
 mod group_commit;
 pub mod wide_tables;
 mod packed_ids;
+mod overlay_probe;
 mod named;
 #[cfg(unix)]
 pub(crate) mod text_postings;
@@ -281,30 +282,9 @@ impl Snapshot for Overlay {
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
         // With no changes in this order, `count` and `seek` are the base's own answers.
         if self.delta.adds[slot(perm)].is_empty() && self.delta.dels[slot(perm)].is_empty() { return self.base.probe(perm) }
-        Box::new(OverlayProbe(self, perm, self.base.probe(perm)))
+        overlay_probe::merged(self, perm, &self.delta, self.base.probe(perm))
     }
 }
-/// `Overlay::probe` with changes in the order: each probe merges them, as `count` / `seek` do.
-struct OverlayProbe<'a>(&'a Overlay, Perm, Box<dyn triplelight_core::storage::Probe + 'a>);
-impl triplelight_core::storage::Probe for OverlayProbe<'_> {
-    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
-        if self.0.delta.untouched(self.1, prefix) { return self.2.visit(prefix, emit); }
-        for batch in self.0.scan(self.1, prefix) {
-            for &id in &batch?.cols[2] { emit(id); }
-        }
-        Ok(())
-    }
-    fn collect_tail(&mut self, prefix: &[TermId; 2], limit: usize, out: &mut Vec<TermId>) -> Result<bool, StorageError> {
-        if self.0.delta.untouched(self.1, prefix) { return self.2.collect_tail(prefix, limit, out); }
-        out.clear();
-        if self.0.count(self.1, prefix)? > limit as u64 { return Ok(false) }
-        self.visit(prefix, &mut |id| out.push(id))?;
-        Ok(true)
-    }
-    fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
-    fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
-}
-
 /// `base` with the sorted rows `adds` added and `dels` removed (one order; `adds` absent from `base`, `dels` present
 /// in it): the scan, count and seek that the default graph and every stored named graph share.
 fn merged_scan<'a>(base: &'a dyn Snapshot, adds: &'a [[TermId; 3]], dels: &'a [[TermId; 3]], perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {

@@ -100,6 +100,12 @@ pub trait Probe {
         }
         Ok(true)
     }
+    /// Optional fused intersection of a prefix's tail with a strictly ascending
+    /// candidate set. Emit each match in order. Return false without emitting
+    /// when unsupported. Discard any partial output on error.
+    fn intersect_tail(&mut self, _prefix: &[TermId; 2], _keys: &[TermId], _emit: &mut dyn FnMut(TermId)) -> Result<bool, StorageError> {
+        Ok(false)
+    }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError>;
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError>;
 }
