@@ -72,27 +72,51 @@ pub(super) fn encode<const N: usize>(rows: &[[TermId; N]], rotate: bool) -> io::
         if width == 0 {
             continue;
         }
-        let mut acc = 0u128;
-        let mut bits = 0usize;
-        for &value in &values[col][..count] {
-            acc |= (value as u128) << bits;
-            bits += width;
-            if bits >= 64 {
-                out.extend_from_slice(&(acc as u64).to_le_bytes());
-                acc >>= 64;
-                bits -= 64;
-            }
-        }
-        while bits >= 8 {
-            out.push(acc as u8);
-            acc >>= 8;
-            bits -= 8;
-        }
-        if bits != 0 {
-            out.push(acc as u8);
-        }
+        pack(&values[col][..count], width, &mut out);
     }
     Ok(out)
+}
+
+fn pack(values: &[u64], width: usize, out: &mut Vec<u8>) {
+    let mut acc = 0u128;
+    let mut bits = 0usize;
+    let mut append = |value: u64, len: usize| {
+        acc |= u128::from(value) << bits;
+        bits += len;
+        if bits >= 64 {
+            out.extend_from_slice(&(acc as u64).to_le_bytes());
+            acc >>= 64;
+            bits -= 64;
+        }
+    };
+    // Group up to one machine word per shift into the accumulator.
+    // Each value already fits its width, including in the partial tail.
+    let tail = if width <= 16 {
+        let (groups, tail) = values.as_chunks::<4>();
+        for &[a, b, c, d] in groups {
+            append((a | b << width) | ((c | d << width) << (2 * width)), 4 * width);
+        }
+        tail
+    } else if width <= 32 {
+        let (pairs, tail) = values.as_chunks::<2>();
+        for &[a, b] in pairs {
+            append(a | b << width, 2 * width);
+        }
+        tail
+    } else {
+        values
+    };
+    for &value in tail {
+        append(value, width);
+    }
+    while bits >= 8 {
+        out.push(acc as u8);
+        acc >>= 8;
+        bits -= 8;
+    }
+    if bits != 0 {
+        out.push(acc as u8);
+    }
 }
 
 #[inline(always)]
@@ -145,6 +169,23 @@ fn unpack_column<const N: usize, const DELTA: bool, const CHECKED: bool>(
         64 => {
             for (row, &chunk) in rows.iter_mut().zip(slice.as_chunks::<8>().0) {
                 let delta = u64::from_le_bytes(chunk);
+                emit::<N, DELTA, CHECKED>(row, col, &mut state, delta)?;
+            }
+        }
+        // At most seven leading bits and 57 payload bits fit a u64.
+        // Clamp the last window to the end of this lane, so the final
+        // extraction cannot borrow a byte from the next one.
+        1..=57 if slice.len() >= 8 => {
+            let mask = (1u64 << width) - 1;
+            let padding = rows.len() * width % 8;
+            if padding != 0 && slice[slice.len() - 1] >> padding != 0 {
+                return Err(invalid("nonzero compressed padding"));
+            }
+            for (i, row) in rows.iter_mut().enumerate() {
+                let bit = i * width;
+                let start = (bit / 8).min(slice.len() - 8);
+                let word = u64::from_le_bytes(slice[start..start + 8].try_into().unwrap());
+                let delta = (word >> (bit - start * 8)) & mask;
                 emit::<N, DELTA, CHECKED>(row, col, &mut state, delta)?;
             }
         }
@@ -369,6 +410,39 @@ pub(super) fn decode<const N: usize>(data: &[u8], count: usize, rotate: bool) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packed_bytes_match_an_independent_bit_stream_at_every_width() {
+        let mut rng = 0x87a36d484beab101u64;
+        for width in 1..=64usize {
+            for count in [1, 2, 3, 4, 5, 7, 8, 9, 63, 64, 65, 253, 254, 255, 256] {
+                let mut expected = vec![0u8; (count * width).div_ceil(8)];
+                let mut values = Vec::new();
+                for i in 0..count {
+                    rng ^= rng << 13;
+                    rng ^= rng >> 7;
+                    rng ^= rng << 17;
+                    let value = rng >> (64 - width);
+                    values.push(value);
+                    for j in 0..width {
+                        let bit = i * width + j;
+                        expected[bit / 8] |= ((value >> j) as u8 & 1) << (bit % 8);
+                    }
+                }
+                let mut actual = Vec::new();
+                pack(&values, width, &mut actual);
+                assert_eq!(actual, expected, "width {width}, count {count}");
+                let mut rows = vec![[TermId(0)]; count];
+                unpack_column::<1, false, true>(&actual, &mut rows, 0, 0, width).unwrap();
+                assert!(rows.iter().zip(values).all(|(r, v)| r[0].0 == v));
+                if count * width % 8 != 0 {
+                    *actual.last_mut().unwrap() |= 0x80;
+                    assert!(unpack_column::<1, false, true>(&actual, &mut rows, 0, 0, width).is_err());
+                }
+            }
+        }
+    }
+
     #[test]
     fn diverse_lengths_and_cross_byte_fields_round_trip() {
         let mut rng = 0x9e3779b97f4a7c15u64;
