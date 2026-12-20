@@ -281,3 +281,63 @@ fn short_path_slices_are_exact_prefixes_of_full_evaluation() {
         }
     }
 }
+
+#[test]
+fn limited_walks_preserve_sequence_witnesses_and_release_every_reservation() {
+    use triplelight::exec::{MemoryBudget, Options, query_with};
+    let snap = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let budget = MemoryBudget::new(1 << 20);
+    let held = budget.try_charge(97).unwrap();
+    for pattern in [
+        "?s :p* ?o", "?s :p+ ?s", "?s (^:p)? ?o", "?s ^(:p*) ?o",
+        "?s (:p+|^(:q*)) ?o", "?s (:p*/:p?) ?o", "?s (:p|:q)+ ?o",
+        "?s (:p?/:q*) :b", ":a (:r/:s)+ ?o", "?s (!:q)+ ?o",
+        "VALUES ?s { :a :a :b :a UNDEF } ?s :p+ ?o",
+        "VALUES ?o { :b :b :x2 :zzz } ?s (:p?|:q*) ?o",
+        "?s :q ?m . ?m :p+ ?o", "?s :p* ?m . ?m :p+ ?o",
+    ] {
+        let q = format!("PREFIX : <http://ex/> SELECT * WHERE {{ {pattern} }}");
+        let run = |memory_budget| {
+            let out = query_with(&snap, &q, &Options { memory_budget, ..Options::default() }).unwrap();
+            let QueryResult::Solutions { rows, .. } = out else { panic!("{pattern}") };
+            rows
+        };
+        assert_eq!(run(Some(&budget)), run(None), "{pattern}");
+        assert_eq!(budget.used(), held.bytes(), "{pattern}");
+    }
+}
+
+#[test]
+fn shared_successors_need_one_adjacency_list_and_large_walks_stop_cleanly() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    use std::fmt::Write;
+    let mut data = String::new();
+    for i in 0..128 {
+        writeln!(data, "<urn:start> <urn:p> <urn:a{i}> .").unwrap();
+        writeln!(data, "<urn:b{i}> <urn:p> <urn:end> .").unwrap();
+        for j in 0..128 {
+            writeln!(data, "<urn:a{i}> <urn:p> <urn:b{j}> .").unwrap();
+        }
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    // The middle layer has 16,384 edges but only 128 new nodes.
+    let budget = MemoryBudget::new(64 << 10);
+    let run = |q: &str| query_with(&snap, q, &Options { memory_budget: Some(&budget), ..Options::default() });
+    for q in [
+        "SELECT * WHERE { ?s <urn:p>* ?o }",
+        "SELECT * WHERE { ?s (<urn:p>*/<urn:p>*) ?o }",
+        "SELECT * WHERE { ?s (<urn:p>+|^<urn:p>+) ?o }",
+        "SELECT * WHERE { <urn:start> (<urn:p>/<urn:p>) ?o }",
+        "SELECT * WHERE { ?s <urn:p> ?o . ?x <urn:none>* <urn:other> }",
+    ] {
+        assert_eq!(run(q).unwrap_err().kind, QueryErrorKind::ResourceLimit, "{q}");
+        assert_eq!(budget.used(), 0);
+    }
+    let QueryResult::Solutions { rows, .. } = run("SELECT * WHERE { <urn:start> <urn:p>+ ?o }").unwrap() else { panic!() };
+    assert_eq!(rows.len(), 257);
+    assert_eq!(budget.used(), 0);
+    let tiny = MemoryBudget::new(512);
+    let q = "SELECT * WHERE { ?s <urn:absent>* ?o }";
+    assert_eq!(query_with(&snap, q, &Options { memory_budget: Some(&tiny), ..Options::default() }).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(tiny.used(), 0);
+}
