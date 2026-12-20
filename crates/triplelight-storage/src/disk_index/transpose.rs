@@ -6,7 +6,7 @@
 //! If every row of a logical POS block is a contiguous OSP interval, the
 //! block can instead name that interval. A reference checksums both source
 //! frames, including any unprojected rows. No references to references.
-use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, HEADER, invalid, shared::MAGIC};
+use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared};
 use crate::{block_codec, model::TermId};
 use sha2::{Digest, Sha256};
 type HashMap<K, V> = std::collections::HashMap<K, V, BlockIdBuildHasher>;
@@ -106,7 +106,14 @@ pub(crate) fn transpose_pos(
             .open(&path)?,
     );
     let mut header = [0; HEADER as usize];
-    header[..8].copy_from_slice(MAGIC);
+    // Local frames and borrowed OSP frames share a decoder, selected
+    // solely by the projection header, including after process restart.
+    let (magic, version) = match osp.codec {
+        Some(Format::Adaptive) => (shared::ADAPTIVE, IndexVersion::current::<3>()),
+        Some(Format::Rotated(packing)) => (shared::MAGIC, IndexVersion::V5(packing)),
+        _ => return Err(invalid("unsupported OSP projection source")),
+    };
+    header[..8].copy_from_slice(magic);
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
     out.write_all(&header)?;
@@ -132,7 +139,7 @@ pub(crate) fn transpose_pos(
                     borrowed = osp.reference(b.first, n);
                     &borrowed
                 } else {
-                    local = block_codec::encode(rows, true)?;
+                    local = version.encode(rows)?;
                     &local
                 };
                 out.write_all(bytes)?;
@@ -220,6 +227,49 @@ mod tests {
                 fs::remove_file(dir.join("pos")).unwrap();
             }
         }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn adaptive_osp_frames_can_be_referenced_across_original_frame_boundaries() {
+        let dir = std::env::temp_dir().join(format!("tl-adaptive-pos-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        // Within the second predicate the same ordering is shared, with
+        // a row preceding the run in OSP and following it in POS.
+        let mut osp: Vec<_> = (1..=1039u64)
+            .map(|i| [1, i, if i == 1 { 2 } else { 1 }].map(TermId))
+            .collect();
+        let mut pso: Vec<_> = osp.iter().map(|&[o,s,p]| [p,s,o]).collect();
+        pso.sort_unstable();
+        for (name, rows) in [("osp", &osp), ("pso", &pso)] {
+            crate::disk_index::write_index_format(
+                File::create(dir.join(name)).unwrap(),
+                rows.len() as u64,
+                rows.iter().copied().map(Ok),
+                IndexVersion::V6(block_codec::Policy::All),
+            ).unwrap();
+        }
+        let bytes = fs::read(dir.join("osp")).unwrap();
+        assert_eq!(&bytes[..8], b"RDFIDX06");
+        assert!(bytes[HEADER as usize + 25] > 64);
+        transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
+        let bytes = fs::read(dir.join("pos")).unwrap();
+        assert_eq!(&bytes[..8], b"RDFPOS02");
+        let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+        assert_eq!(index.blocks[0].length as usize, shared::REFERENCE);
+        assert_ne!(index.blocks.last().unwrap().length as usize, shared::REFERENCE);
+        for row in &mut osp {
+            *row = [row[2], row[0], row[1]];
+        }
+        osp.sort_unstable();
+        index.validate().unwrap();
+        for (i, row) in osp.iter().enumerate() {
+            assert_eq!(index.get(i as u64).unwrap(), *row);
+        }
+        let source = OpenOptions::new().write(true).open(dir.join("osp")).unwrap();
+        let offset = HEADER + 27;
+        source.write_all_at(&[0xff], offset).unwrap();
+        assert!(index.validate().is_err());
         fs::remove_dir_all(dir).unwrap();
     }
 

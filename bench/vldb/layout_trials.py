@@ -26,19 +26,54 @@ from worker import session
 # Existing immutable snapshots are never opened for writing. A complete
 # palindrome gives each arm the same average position within a block.
 FILES = ("MANIFEST", "dictionary.unified", "spo", "pso", "osp", "pos")
-SWITCHES = ("TL_SHARED_POS", "TL_ADAPTIVE", "TL_PACKED_LAYOUT", "TL_PACKED_JOIN")
 EXECUTABLES = ("triplelight", "wdbench-ids")
 NAMES = {
     "main": ("main", "off", "off"),
     "control": ("share", "off", "off"),
     "transpose": ("share", "transpose", "off"),
     "shared": ("share", "share", "off"),
+    "packing_control": ("fast", "off", "off"),
     "packing": ("fast", "off", "off"),
     "gap": ("adaptive", "off", "gap"),
     "dictionary": ("adaptive", "off", "dict"),
     "adaptive": ("adaptive", "off", "all"),
     "combined": ("adaptive", "share", "all"),
 }
+
+
+def settings(arm):
+    """Use the same switch at build time and when a fresh reader opens the index."""
+    value = "1" if arm == "packing" else "0"
+    return {stage: {"TL_FAST_V5": value} for stage in ("build", "query")}
+
+
+def formats(arm):
+    _, share, adaptive = NAMES[arm]
+    magic = "RDFIDX05" if adaptive == "off" else "RDFIDX06"
+    versions = dict.fromkeys(FILES[2:], magic)
+    if share != "off":
+        versions["pos"] = "RDFPOS01" if adaptive == "off" else "RDFPOS02"
+    return versions
+
+
+def check_pair(releases):
+    if "packing_control" in releases:
+        require("packing" in releases, "missing fast V5 arm")
+        pair = releases["packing_control"]
+        for row in releases.values():
+            require(set(row) == set(EXECUTABLES) and all(len(bytes.fromhex(h)) == 32 for h in row.values()),
+                    "missing worker identity")
+        require(all(releases["main"][exe] != pair[exe] for exe in EXECUTABLES), "main must be a separate build")
+        for arm, hashes in releases.items():
+            if NAMES[arm][0] in ("fast", "adaptive"):
+                require(hashes == pair, "packing and adaptive workers must use identical executables")
+
+
+def verify_samples(snapshots, windows):
+    from verify_frames import compare
+    selection = dict(prefix=None, samples=windows, width=2, seed=44)
+    return {name: [compare(snapshots["main"], db, perm, selection) for perm in FILES[2:]]
+            for name, db in snapshots.items() if name != "main"}
 
 
 def require(predicate, reason):
@@ -54,11 +89,13 @@ def schedule(names, blocks):
 
 
 @contextmanager
-def controls(share, adaptive, scratch):
+def controls(share, adaptive, scratch, extra=None):
     saved = os.environ.copy()
     try:
-        for key in SWITCHES:
-            os.environ.pop(key, None)
+        for key in saved:
+            if key.startswith(("TL_", "TRIPLELIGHT_")):
+                os.environ.pop(key, None)
+        os.environ.update(extra or {})
         os.environ.update(TL_SHARED_POS=share, TL_ADAPTIVE=adaptive, TMPDIR=str(scratch),
                           TRIPLELIGHT_SCRATCH_DIR=str(scratch))
         yield
@@ -123,14 +160,16 @@ def build(args, directory, release, arm):
     result["verify"] = measure(arm, [binary, "verify", target, f"--scratch={directory}"])
     files = store_files(target, 4)
     cardinalities = set()
+    versions = {}
     for name in ("spo", "pso", "osp", "pos"):
         with (target / name).open("rb") as f:
             header = f.read(16)
         require(header[:6] in [b"RDFIDX", b"RDFPOS"], "unknown layout")
+        versions[name] = header[:8].decode("ascii")
         cardinalities.add(int.from_bytes(header[8:], "little"))
     require(cardinalities == {args.expected_triples}, "wrong graph size")
     size = sum(v["bytes"] for v in files.values())
-    result.update(files=files, store_bytes=size, bytes_per_triple=size / args.expected_triples,
+    result.update(files=files, formats=versions, store_bytes=size, bytes_per_triple=size / args.expected_triples,
                   triples_per_s=args.expected_triples / result["wall_s"])
     return result
 
@@ -140,7 +179,7 @@ def parity(ledger, name, files):
     if "main" in ledger:
         baseline = ledger["main"]
         require(files["dictionary.unified"] == baseline["dictionary.unified"], "dictionary drift")
-        if name in ("control", "packing"):
+        if name in ("control", "packing_control", "packing"):
             require(baseline == files, "lossless arm changed files")
         if name in ("shared", "transpose"):
             for perm in ("spo", "pso", "osp"):
@@ -237,12 +276,14 @@ def trial(args):
                     releases={k: {exe: sha256(release / exe) for exe in EXECUTABLES}
                               for k, release in releases.items()},
                     policies={arm: NAMES[arm] for arm in args.arms},
+                    settings={arm: settings(arm) for arm in args.arms}, frame_windows=args.frame_windows,
                     builds=list(schedule(args.arms, args.blocks)), query_blocks=args.query_blocks,
                     runs=args.runs, threads=int(os.environ["RAYON_NUM_THREADS"]), builders=args.builders,
                     cache_mib=args.cache_mb, memory_mib=args.memory_mb, build_mib=args.build_memory,
                     stats=False, max_bytes=args.max_bytes, max_rows=args.max_rows, timeout_s=args.timeout,
                     grace_s=args.grace, suite=args.suite,
                     query_sha256={k: hash_bytes(q.encode()).hexdigest() for k, q in queries})
+    check_pair(manifest["releases"])
     (args.output / "setup.json").write_text(json.dumps(manifest, indent=2) + "\n")
     ledger, answers, snapshots = {}, {}, {}
     with tempfile.TemporaryDirectory(dir=args.work) as work, (args.output / "samples.jsonl").open("x") as log:
@@ -255,9 +296,10 @@ def trial(args):
             directory = Path(work) / str(i)
             directory.mkdir()
             _, sharing, encoding = NAMES[arm]
-            with controls(sharing, encoding, directory):
+            with controls(sharing, encoding, directory, settings(arm)["build"]):
                 data = build(args, directory, releases[arm], arm)
             emit(dict(kind="build", block=block, arm=arm, **data))
+            require(data["formats"] == formats(arm), f"{arm} built the wrong index version")
             parity(ledger, arm, data["files"])
             snapshots.setdefault(arm, directory / "db")
         for mode in ("ids", "http"):
@@ -266,8 +308,11 @@ def trial(args):
                 print(mode, block, arm, flush=True)
                 for name, text in queries:
                     tag = dict(kind="query", block=block, arm=arm, query=name)
-                    with controls("off", "off", work):
+                    with controls("off", "off", work, settings(arm)["query"]):
                         drain(args, releases[arm], snapshots[arm], mode, text, tag, answers, emit)
+        if args.frame_windows:
+            checks = verify_samples(snapshots, args.frame_windows)
+            (args.output / "frames.json").write_text(json.dumps(checks, indent=2) + "\n")
         for arm, db in snapshots.items():
             require(ledger[arm] == store_files(db, 4), "base changed during run")
     require(boot_id() == boot, "boot changed")
@@ -284,6 +329,7 @@ def main():
     p.add_argument("suite")
     p.add_argument("expected_triples", type=int)
     p.add_argument("output", type=Path)
+    p.add_argument("--frame-windows", type=int, default=0, help="check two-frame windows after timing")
     for name in ("main", "share", "fast", "adaptive", "work"):
         p.add_argument("--" + name, type=Path)
     p.add_argument("--arms", nargs="+", choices=NAMES, required=True)
@@ -293,7 +339,7 @@ def main():
         p.add_argument("--" + field, type=int, default=default)
     a = p.parse_args()
     a.startup_timeout = 300
-    require(min(a.runs, a.interval, a.blocks, a.builders) > 0 and a.query_blocks >= 0, "bad trial settings")
+    require(min(a.runs, a.interval, a.blocks, a.builders) > 0 and min(a.frame_windows, a.query_blocks) >= 0, "bad trial settings")
     trial(a)
 
 
