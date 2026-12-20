@@ -240,6 +240,13 @@ impl Runs {
         Some(TermId(self.origin + u64::from(y)))
     }
 
+    /// Seek a monotone stream of candidates without restarting the
+    /// binary search at the first FOR lane for each live bit.
+    pub(super) fn monotone(&self) -> impl FnMut(TermId) -> Option<TermId> + '_ {
+        let mut at = (0, 0);
+        move |x| self.advance(&mut at, x)
+    }
+
     pub(super) fn seek(&self, t: TermId) -> Option<TermId> {
         self.advance(&mut (0, 0), t)
     }

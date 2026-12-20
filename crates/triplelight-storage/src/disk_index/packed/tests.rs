@@ -128,14 +128,10 @@ fn overlap_across_unaligned_blocks_all_versions_and_modes() {
                         .collect::<Vec<_>>();
                     let mut seen = vec![];
                     let count =
-                        DiskIndex::intersect_tails(lists(), &|| {}, Some(&mut |x| seen.push(x)))
-                            .unwrap();
+                        intersect_tails(lists(), &|| {}, Some(&mut |x| seen.push(x))).unwrap();
                     assert_eq!(seen, expected);
                     assert_eq!(count, Some(expected.len() as u64));
-                    assert_eq!(
-                        DiskIndex::intersect_tails(lists(), &|| {}, None).unwrap(),
-                        count
-                    );
+                    assert_eq!(intersect_tails(lists(), &|| {}, None).unwrap(), count);
                 }
                 let pool = idx.packed.as_ref().unwrap();
                 assert_eq!(
@@ -163,7 +159,7 @@ fn disjoint_mixed_indexes_and_skew_are_safe() {
     for k in [2, 3, 4] {
         let plans = [(&idx, key(1)), (&idx, key(k))];
         assert_eq!(
-            DiskIndex::intersect_tails(plans.into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap(),
+            intersect_tails(plans.into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap(),
             None
         );
         assert!(
@@ -178,21 +174,21 @@ fn disjoint_mixed_indexes_and_skew_are_safe() {
     for (k, n) in [(1, 0), (2, 512)] {
         let plans = [(&idx, key(1)), (&other, key(k))];
         assert_eq!(
-            DiskIndex::intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
+            intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
             Some(n)
         );
     }
     assert_eq!(
-        DiskIndex::intersect_tails([(&idx, key(1)); 9].into_iter(), &|| {}, None).unwrap(),
+        intersect_tails([(&idx, key(1)); 9].into_iter(), &|| {}, None).unwrap(),
         None
     );
     assert_eq!(
-        DiskIndex::intersect_tails([(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
+        intersect_tails([(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
         None
     );
     let (tiny, _) = index(&b, Some(IndexVersion::V5), Mode::Full, 128);
     assert_eq!(
-        DiskIndex::intersect_tails(pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        intersect_tails(pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
         None
     );
 }
@@ -211,7 +207,7 @@ fn resident_successor_filter_and_collection_agree_with_cursor_across_long_gap() 
         idx.packed.as_mut().unwrap().shape = shape;
         let expected = xs.iter().copied().map(TermId).collect::<Vec<_>>();
         assert_eq!(
-            DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+            intersect_tails(pair(&idx), &|| {}, None).unwrap(),
             Some(xs.len() as u64)
         );
         let mut probe = idx.query_probe();
@@ -277,7 +273,7 @@ fn malformed_frames_and_cancellation_never_publish_partial_masks() {
         let calls = Cell::new(0);
         assert!(
             catch_unwind(AssertUnwindSafe(|| {
-                let _ = DiskIndex::intersect_tails(
+                let _ = intersect_tails(
                     pair(&idx),
                     &|| {
                         calls.set(calls.get() + 1);
@@ -292,7 +288,7 @@ fn malformed_frames_and_cancellation_never_publish_partial_masks() {
         assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
 
         assert_eq!(
-            DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+            intersect_tails(pair(&idx), &|| {}, None).unwrap(),
             Some(4096)
         );
         let b = idx.blocks[3];
@@ -302,7 +298,7 @@ fn malformed_frames_and_cancellation_never_publish_partial_masks() {
         file.write_all_at(&dirty, b.offset).unwrap();
         idx.clear_cache().unwrap();
         let run = |index: &DiskIndex| {
-            DiskIndex::intersect_tails(pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
+            intersect_tails(pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
         };
         let err = run(&idx);
         assert!(err.to_string().contains("checksum"));
@@ -329,7 +325,7 @@ fn eviction_and_clear_respect_pinned_charges_and_racing_readers() {
                 for k in start..48 {
                     let plans = [(index, key(k)), (index, key(k + 1))];
                     assert_eq!(
-                        DiskIndex::intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
+                        intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
                         Some(1024)
                     );
                 }
@@ -376,14 +372,10 @@ fn mixed_sparse_and_dense_leapfrog_matches_independent_integer_intersection() {
                 })
                 .map(TermId)
                 .collect();
-            let count =
-                DiskIndex::intersect_tails(plans(), &|| {}, Some(&mut |x| out.push(x))).unwrap();
+            let count = intersect_tails(plans(), &|| {}, Some(&mut |x| out.push(x))).unwrap();
             assert_eq!(out, expected);
             assert_eq!(count, Some(expected.len() as u64));
-            assert_eq!(
-                DiskIndex::intersect_tails(plans(), &|| {}, None).unwrap(),
-                count
-            );
+            assert_eq!(intersect_tails(plans(), &|| {}, None).unwrap(), count);
         }
     }
     let pool = idx.packed.as_ref().unwrap();
@@ -413,8 +405,7 @@ fn sparse_edges_singletons_wide_holes_and_overwide_fallback() {
         let mut output = vec![];
         let plans = [(&idx, key(2)), (&idx, key(3))];
         assert_eq!(
-            DiskIndex::intersect_tails(plans.into_iter(), &|| {}, Some(&mut |x| output.push(x.0)))
-                .unwrap(),
+            intersect_tails(plans.into_iter(), &|| {}, Some(&mut |x| output.push(x.0))).unwrap(),
             Some(n as u64)
         );
         assert_eq!(output, xs);
@@ -432,7 +423,7 @@ fn sparse_edges_singletons_wide_holes_and_overwide_fallback() {
     let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 17);
     idx.packed.as_mut().unwrap().shape = Shape::Sparse;
     assert_eq!(
-        DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap(),
         None
     );
 }
@@ -445,7 +436,7 @@ fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
     let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
     idx.packed.as_mut().unwrap().shape = Shape::Sparse;
     idx.last_keys[2][2].0 += 1;
-    let err = DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
+    let err = intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidData);
     let pool = idx.packed.as_ref().unwrap();
     assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
@@ -492,12 +483,9 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
             let pool = Pool::new(Mode::Full, shape, 1 << 20);
             idx.packed = Some(Box::new(pool));
             let mut out = vec![];
-            let result = DiskIndex::intersect_tails(
-                arms(&idx).into_iter(),
-                &|| {},
-                Some(&mut |x| out.push(x.0)),
-            )
-            .unwrap();
+            let result =
+                intersect_tails(arms(&idx).into_iter(), &|| {}, Some(&mut |x| out.push(x.0)))
+                    .unwrap();
             assert_eq!(result, Some(n / 2));
             assert!(out.into_iter().eq((1..=n / 2).map(|i| i * 6)));
         }
@@ -513,8 +501,7 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
         file.write_all_at(&[b[0] ^ 1], at).unwrap();
         idx.clear_cache().unwrap();
         let result =
-            DiskIndex::intersect_tails(arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
-                .unwrap_err();
+            intersect_tails(arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap_err();
         assert_eq!(result.kind(), ErrorKind::InvalidData);
         assert!(result.to_string().contains("checksum"));
         fs::remove_file(dir.join("pos")).unwrap();
@@ -552,19 +539,11 @@ fn fence_filter_keeps_split_words_in_order_and_releases_its_transient_budget() {
                 for [first, second] in [[1, 2], [2, 1]] {
                     let mut seen = Vec::new();
                     let pair = [(&idx, key(first)), (&idx, key(second))];
-                    let count = DiskIndex::filter_pair(
-                        mode,
-                        pair,
-                        &|| {},
-                        &mut Some(&mut |x| seen.push(x)),
-                    )
-                    .unwrap();
+                    let count =
+                        filter::pair(mode, pair, &|| {}, &mut Some(&mut |x| seen.push(x))).unwrap();
                     assert_eq!(seen, expected);
                     assert_eq!(count, Some(expected.len() as u64));
-                    assert_eq!(
-                        DiskIndex::filter_pair(mode, pair, &|| {}, &mut None).unwrap(),
-                        count
-                    );
+                    assert_eq!(filter::pair(mode, pair, &|| {}, &mut None).unwrap(), count);
                 }
             }
             let pool = idx.packed.as_ref().unwrap();
@@ -594,7 +573,7 @@ fn only_fence_excluded_blocks_are_skipped_and_referenced_corruption_fails() {
     damage(51);
     let mut seen = Vec::new();
     assert_eq!(
-        DiskIndex::filter_pair(
+        filter::pair(
             filter::Mode::Fence,
             pair,
             &|| {},
@@ -605,14 +584,14 @@ fn only_fence_excluded_blocks_are_skipped_and_referenced_corruption_fails() {
     );
     assert_eq!(seen, left.map(TermId).collect::<Vec<_>>());
     assert_eq!(
-        DiskIndex::filter_pair(filter::Mode::Sweep, pair, &|| {}, &mut None)
+        filter::pair(filter::Mode::Sweep, pair, &|| {}, &mut None)
             .unwrap_err()
             .kind(),
         ErrorKind::InvalidData
     );
     damage(125);
     assert_eq!(
-        DiskIndex::filter_pair(filter::Mode::Fence, pair, &|| {}, &mut None)
+        filter::pair(filter::Mode::Fence, pair, &|| {}, &mut None)
             .unwrap_err()
             .kind(),
         ErrorKind::InvalidData
@@ -627,7 +606,7 @@ fn unequal_filter_declines_without_emission_or_eviction_and_releases_on_stop() {
     let (tiny, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 128);
     let lists = [(&tiny, key(1)), (&tiny, key(2))];
     assert_eq!(
-        DiskIndex::filter_pair(
+        filter::pair(
             filter::Mode::Fence,
             lists,
             &|| {},
@@ -640,7 +619,7 @@ fn unequal_filter_declines_without_emission_or_eviction_and_releases_on_stop() {
     let pair = [(&idx, key(1)), (&idx, key(2))];
     let count = Cell::new(0);
     let cancelled = catch_unwind(AssertUnwindSafe(|| {
-        let _ = DiskIndex::filter_pair(
+        let _ = filter::pair(
             filter::Mode::Fence,
             pair,
             &|| {
@@ -669,7 +648,7 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
         let pair = [(&idx, key(3)), (&idx, key(1))];
         let expected = scattered.step_by(2).map(TermId).collect::<Vec<_>>();
         let mut seen = Vec::new();
-        let n = DiskIndex::filter_pair(
+        let n = filter::pair(
             filter::Mode::Adaptive,
             pair,
             &|| {},
@@ -684,7 +663,7 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
         assert!(held < pool.limit);
         let other = [(&idx, key(2)), (&idx, key(3))];
         let mut seen = Vec::new();
-        let n = DiskIndex::filter_pair(
+        let n = filter::pair(
             filter::Mode::Adaptive,
             other,
             &|| {},
@@ -703,7 +682,7 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
 
         // A local cluster does not justify converting the entire target.
         assert_eq!(
-            DiskIndex::filter_pair(filter::Mode::Adaptive, other, &|| {}, &mut None).unwrap(),
+            filter::pair(filter::Mode::Adaptive, other, &|| {}, &mut None).unwrap(),
             n
         );
         assert!(pool.lookup(key(3)).unwrap().is_none());
@@ -718,7 +697,7 @@ fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial
     let (idx, file) = index(&data, Some(IndexVersion::V5), Mode::Stream, 2 << 20);
     let pair = [(&idx, key(1)), (&idx, key(2))];
     assert_eq!(
-        DiskIndex::filter_pair(
+        filter::pair(
             filter::Mode::Adaptive,
             pair,
             &|| {},
@@ -728,7 +707,7 @@ fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial
         None
     );
     assert_eq!(
-        DiskIndex::filter_pair(filter::Mode::Target, pair, &|| {}, &mut None).unwrap(),
+        filter::pair(filter::Mode::Target, pair, &|| {}, &mut None).unwrap(),
         Some(33)
     );
     let at = idx.blocks[60].offset + 1;
@@ -736,7 +715,7 @@ fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial
     file.read_exact_at(&mut byte, at).unwrap();
     file.write_all_at(&[byte[0] ^ 1], at).unwrap();
     assert_eq!(
-        DiskIndex::filter_pair(
+        filter::pair(
             filter::Mode::Target,
             pair,
             &|| {},
@@ -764,11 +743,11 @@ fn hybrid_retries_rejected_bitmaps_only_with_enough_demand_for_fences() {
     let pool = idx.packed.as_ref().unwrap();
     let pair = [(&idx, key(1)), (&idx, key(3))];
     assert_eq!(
-        DiskIndex::filter_pair(filter::Mode::Adaptive, pair, &|| {}, &mut None).unwrap(),
+        filter::pair(filter::Mode::Adaptive, pair, &|| {}, &mut None).unwrap(),
         None
     );
     let mut seen = Vec::new();
-    let n = DiskIndex::filter_pair(
+    let n = filter::pair(
         filter::Mode::Hybrid,
         pair,
         &|| {},
@@ -782,7 +761,7 @@ fn hybrid_retries_rejected_bitmaps_only_with_enough_demand_for_fences() {
     );
     let thin = [(&idx, key(3)), (&idx, key(2))];
     assert_eq!(
-        DiskIndex::filter_pair(
+        filter::pair(
             filter::Mode::Hybrid,
             thin,
             &|| {},
@@ -792,4 +771,104 @@ fn hybrid_retries_rejected_bitmaps_only_with_enough_demand_for_fences() {
         None
     );
     assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn multiway_shrinking_masks_preserve_order_duplicates_and_extreme_ids() {
+    use super::filter::Multi as Strategy;
+    let count = 131_026u64;
+    for start in [45, u64::MAX - count + 1] {
+        let series = |step| (0..count).step_by(step).map(|i| start + i);
+        let data = rows(1, series(31))
+            .chain(rows(2, series(2)))
+            .chain(rows(3, series(1)))
+            .chain(rows(4, series(3)))
+            .chain(rows(5, (1..count).step_by(2).map(|i| start + i)))
+            .collect::<Vec<_>>();
+        let mut indexes = [
+            index(&data, Some(IndexVersion::V5), Mode::Full, 4 << 20).0,
+            index(&data, Some(IndexVersion::V4), Mode::Full, 4 << 20).0,
+        ];
+        indexes[1].packed.as_mut().unwrap().shape = Shape::Sparse;
+        for idx in &indexes {
+            for prefix in [2, 3] {
+                let plan = idx.plan(key(prefix), &|| {}).unwrap().unwrap();
+                idx.project(plan, &|| {}).unwrap().unwrap();
+            }
+            assert!(
+                idx.packed
+                    .as_ref()
+                    .unwrap()
+                    .lookup(key(3))
+                    .unwrap()
+                    .is_some()
+            );
+        }
+        let [a, b] = &indexes;
+        for ids in [
+            [4, 2, 3, 1, 2],
+            [1, 3, 2, 4, 3],
+            [5, 4, 1, 3, 2],
+            [2, 4, 3, 4, 1],
+        ] {
+            let inputs: Vec<_> = ids
+                .into_iter()
+                .enumerate()
+                .map(|(i, x)| (if i % 2 == 0 { a } else { b }, key(x)))
+                .collect();
+            let expected: Vec<_> = series(31 * 2 * 3)
+                .filter(|_| !ids.contains(&5))
+                .map(TermId)
+                .collect();
+            for policy in [Strategy::Window, Strategy::Feedback, Strategy::Adaptive] {
+                let mut got = Vec::new();
+                let n =
+                    filter::many(policy, &inputs, &|| {}, &mut Some(&mut |x| got.push(x))).unwrap();
+                assert_eq!(got, expected);
+                assert_eq!(n, Some(expected.len() as u64));
+                assert_eq!(filter::many(policy, &inputs, &|| {}, &mut None).unwrap(), n);
+            }
+        }
+    }
+}
+
+#[test]
+fn multiway_no_emission_on_decline_and_charges_return_on_cancel_or_corruption() {
+    use super::filter::Multi as Strategy;
+    let data = rows(1, (1..=8192).step_by(32))
+        .chain(rows(2, 1..=8192))
+        .chain(rows(3, 1..=8192))
+        .collect::<Vec<_>>();
+    let run = |idx: &DiskIndex, check: &dyn Fn()| {
+        let inputs = [1, 2, 3].map(|i| (idx, key(i)));
+        filter::many(
+            Strategy::Feedback,
+            &inputs,
+            check,
+            &mut Some(&mut |_| panic!("early result")),
+        )
+    };
+    let (small, _) = index(&data, Some(IndexVersion::V5), Mode::Full, (1 << 20) - 1);
+    assert_eq!(run(&small, &|| {}).unwrap(), None);
+    let (idx, file) = index(&data, Some(IndexVersion::V5), Mode::Full, 2 << 20);
+    let pool = idx.packed.as_ref().unwrap();
+    let before = pool.available.load(Ordering::Relaxed);
+    let cancelled = catch_unwind(AssertUnwindSafe(|| {
+        let _ = run(&idx, &|| {
+            if pool.available.load(Ordering::Relaxed) < before {
+                panic!("cancel")
+            }
+        });
+    }));
+    assert!(cancelled.is_err());
+    assert_eq!(pool.available.load(Ordering::Relaxed), before);
+    let at = idx.blocks[44].offset + 1;
+    let mut byte = [0; 1];
+    file.read_exact_at(&mut byte, at).unwrap();
+    file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    assert_eq!(
+        run(&idx, &|| {}).unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(pool.available.load(Ordering::Relaxed), before);
 }

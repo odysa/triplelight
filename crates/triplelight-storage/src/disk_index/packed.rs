@@ -442,61 +442,6 @@ impl DiskIndex<3> {
         }))
     }
 
-    pub(crate) fn intersect_tails<'a>(
-        mut lists: impl ExactSizeIterator<Item = (&'a Self, Key)>,
-        check: &dyn Fn(),
-        mut emit: Option<&mut dyn FnMut(TermId)>,
-    ) -> io::Result<Option<u64>> {
-        if lists.len() == 2
-            && let Some(mode) = filter::configured()
-        {
-            let pair = [lists.next().unwrap(), lists.next().unwrap()];
-            if let Some(n) = DiskIndex::filter_pair(mode, pair, check, &mut emit)? {
-                return Ok(Some(n));
-            }
-            return Self::intersect_postings(pair.into_iter(), check, emit);
-        }
-        Self::intersect_postings(lists, check, emit)
-    }
-
-    fn intersect_postings<'a>(
-        lists: impl ExactSizeIterator<Item = (&'a Self, Key)>,
-        check: &dyn Fn(),
-        emit: Option<&mut dyn FnMut(TermId)>,
-    ) -> io::Result<Option<u64>> {
-        if !(2..=LISTS).contains(&lists.len()) {
-            return Ok(None);
-        }
-        // Check all spans before unpacking any frame. Avoid scanning a
-        // giant prefix when the shorter arm is cheaper to seek.
-        let mut plans = Vec::with_capacity(lists.len());
-        for (index, key) in lists {
-            check();
-            let Some(plan) = index.plan(key, check)? else {
-                return Ok(None);
-            };
-            plans.push((index, plan));
-        }
-        let shortest = plans.iter().map(|(_, p)| p.rows()).min().unwrap();
-        if plans.iter().any(|(_, plan)| {
-            matches!(plan, Plan::Scan { .. }) && plan.rows() > shortest.saturating_mul(16)
-        }) {
-            return Ok(None);
-        }
-        let mut pinned = Vec::with_capacity(plans.len());
-        for (index, plan) in plans {
-            let Some(posting) = index.project(plan, check)? else {
-                return Ok(None);
-            };
-            pinned.push(posting);
-        }
-        Ok(Some(Tail::common(
-            pinned.iter().map(|p| &p.tail),
-            check,
-            emit,
-        )))
-    }
-
     pub(crate) fn query_probe(&self) -> Box<dyn Probe + '_> {
         if let Some(pool) = &self.packed
             && pool.mode == Mode::Full
@@ -506,6 +451,72 @@ impl DiskIndex<3> {
         }
         Box::new(self.cursor())
     }
+}
+
+/// Plan the intersection above the permutation layer. No single index
+/// owns the join or controls the other inputs' frame or cache lifetimes.
+pub(crate) fn intersect_tails<'a>(
+    mut lists: impl ExactSizeIterator<Item = (&'a DiskIndex<3>, Key)>,
+    check: &dyn Fn(),
+    mut emit: Option<&mut dyn FnMut(TermId)>,
+) -> io::Result<Option<u64>> {
+    if (3..=LISTS).contains(&lists.len())
+        && let Some(mode) = filter::configured_multi()
+    {
+        let inputs: Vec<_> = lists.collect();
+        if let Some(n) = filter::many(mode, &inputs, check, &mut emit)? {
+            return Ok(Some(n));
+        }
+        return intersect_postings(inputs.into_iter(), check, emit);
+    }
+    if lists.len() == 2
+        && let Some(mode) = filter::configured()
+    {
+        let pair = [lists.next().unwrap(), lists.next().unwrap()];
+        if let Some(n) = filter::pair(mode, pair, check, &mut emit)? {
+            return Ok(Some(n));
+        }
+        return intersect_postings(pair.into_iter(), check, emit);
+    }
+    intersect_postings(lists, check, emit)
+}
+
+fn intersect_postings<'a>(
+    lists: impl ExactSizeIterator<Item = (&'a DiskIndex<3>, Key)>,
+    check: &dyn Fn(),
+    emit: Option<&mut dyn FnMut(TermId)>,
+) -> io::Result<Option<u64>> {
+    if !(2..=LISTS).contains(&lists.len()) {
+        return Ok(None);
+    }
+    // Check all spans before unpacking any frame. Avoid scanning a
+    // giant prefix when the shorter arm is cheaper to seek.
+    let mut plans = Vec::with_capacity(lists.len());
+    for (index, key) in lists {
+        check();
+        let Some(plan) = index.plan(key, check)? else {
+            return Ok(None);
+        };
+        plans.push((index, plan));
+    }
+    let shortest = plans.iter().map(|(_, p)| p.rows()).min().unwrap();
+    if plans.iter().any(|(_, plan)| {
+        matches!(plan, Plan::Scan { .. }) && plan.rows() > shortest.saturating_mul(16)
+    }) {
+        return Ok(None);
+    }
+    let mut pinned = Vec::with_capacity(plans.len());
+    for (index, plan) in plans {
+        let Some(posting) = index.project(plan, check)? else {
+            return Ok(None);
+        };
+        pinned.push(posting);
+    }
+    Ok(Some(Tail::common(
+        pinned.iter().map(|p| &p.tail),
+        check,
+        emit,
+    )))
 }
 
 // A resident posting accelerates any cursor. The adapter has no access

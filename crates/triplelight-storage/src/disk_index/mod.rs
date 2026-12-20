@@ -5,6 +5,7 @@ mod shared;
 mod transpose;
 pub(crate) use transpose::transpose_pos;
 mod packed;
+pub(crate) use packed::intersect_tails;
 
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
