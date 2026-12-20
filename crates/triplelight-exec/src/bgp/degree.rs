@@ -593,7 +593,7 @@ mod tests {
                 &patterns,
                 &[3, 0, 1, 2, 4],
                 vec![crate::UNBOUND; 6],
-                &mut |_, _, _| {},
+                &mut |_, _| {},
                 None,
             );
             let mut bag: Vec<_> = rows.as_chunks::<6>().0.iter().map(|r| r[3]).collect();
