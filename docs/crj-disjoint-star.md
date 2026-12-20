@@ -7,8 +7,10 @@ a subject under another. Even very long lists can have disjoint support.
 
 The experiment is off by default. Run a fresh process with
 `TL_CRJ_DISJOINT=1` and a query working-memory budget to opt in. The
-setting is read once, separately from `TL_CRJ`. All other values leave
-the ordinary plan in place. This is an executor experiment. Both Rust
+setting is read once, separately from `TL_CRJ`. The separate
+[`shared` protocol](crj-disjoint-shared.md) extends the check to active
+graph views and partial bindings. Other settings leave the ordinary
+plan in place. This is an executor experiment. Both Rust
 and HTTP workers keep their original row, byte, time and memory limits.
 
 ```mermaid
@@ -29,7 +31,7 @@ flowchart LR
 
 ## Scope
 
-The [preflight](../crates/triplelight-exec/src/bgp/product.rs) runs
+The [preflight](../crates/triplelight-exec/src/bgp/product/mod.rs) runs
 at the [flat BGP boundary](../crates/triplelight-exec/src/bgp/flat.rs).
 An already chosen wide table takes precedence. The input must be one
 empty binding with no pushed filter, fused membership test or selected
