@@ -472,3 +472,32 @@ fn a_single_residual_key_can_be_recovered_without_replaying_the_cycle() {
         assert_eq!(budget.used(), 0);
     }
 }
+
+#[test]
+fn two_tails_sharing_a_cycle_straddle_brent_checkpoint_boundaries() {
+    let query = shape(false);
+    let budget = MemoryBudget::new(512);
+    for n in [64, 65, 128, 129] {
+        // The first tail certifies itself and the entire cycle. Recover
+        // the other tail, whose reverse walk traverses the same cycle.
+        let mut data = vec![[3, 8, 1], [3, 8, 2], [1, 9, 500], [2, 9, 500]];
+        for i in 0..n {
+            data.extend([[3 + i, 8, 3 + (i + 1) % n], [3 + i, 9, 500]]);
+        }
+        let graph = Triples::new(&data);
+        let scope = Scope {
+            graph: &graph,
+            budget: Some(&budget),
+            interrupt: None,
+        };
+        let expected = n * n + 2 * (n + 1);
+        for method in [Method::Recover, Method::Orbit] {
+            assert_eq!(
+                query.orbit(&scope, n + 2, method, None),
+                (n % 2 == 0).then_some(expected),
+                "cycle {n}"
+            );
+            assert_eq!(budget.used(), 0);
+        }
+    }
+}
