@@ -90,6 +90,9 @@ impl ProjectedBgp {
 const MORSEL: usize = 1024;
 /// Input rows from which a probe join sorts its rows by the probe key first (`Bgp::sorted_probe`).
 const SORTED_PROBE_MIN_ROWS: usize = 16 * 1024;
+/// A pair cursor tolerates occasional restarts between increasing key runs.
+/// More than 16 restarts per 1,024-row morsel leaves locality to sort-then-probe.
+const CURSOR_MIN_RUN: usize = 64;
 /// Cost of one index probe (a seek plus a short range read) in scanned rows, for choosing between one probe per input
 /// row and one scan of the whole range (`extend_hash`'s semi-join).
 const PROBE_ROWS: u64 = 20;
@@ -362,8 +365,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if let Some(out) = self.extend_merge(pat, rows) { return (out, "merge") }
         if let Some(out) = self.extend_sort_merge(pat, rows) { return (out, "sort-merge") }
         if let Some(out) = self.extend_hash(pat, rows) { return (out, "hash") }
-        if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
         if let Some(out) = self.extend_pairs(pat, rows) { return (out, "cursor") }
+        if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
         if rows.len() / w.max(1) >= 2 * MORSEL {
             let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).map(|c| self.extend_seq(pat, c)).collect();
             (parts.concat(), "probe-par")
@@ -686,10 +689,23 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let w = self.w;
         if s == o || w == 0 || rows.len() / w < 32 { return None; }
         let (key, free, perm) = if rows[s] == UNBOUND { (o, s, Perm::Pos) } else { (s, o, Perm::Pso) };
-        if rows.chunks_exact(w).any(|r| r[key] == UNBOUND || r[free] != UNBOUND) { return None; }
+        // A union of posting lists is often already ordered within each list.
+        // Count cursor restarts while validating the binding shape. When there
+        // are many, keep the sort-and-gather path for its better block locality.
+        let n = rows.len() / w;
+        let can_sort = self.sorted_probe && (SORTED_PROBE_MIN_ROWS..=u32::MAX as usize).contains(&n);
+        let mut restarts = 0;
+        let mut previous = rows[key];
+        for row in rows.chunks_exact(w) {
+            if row[key] == UNBOUND || row[free] != UNBOUND { return None }
+            if can_sort && row[key] < previous {
+                restarts += 1;
+                if restarts > n / CURSOR_MIN_RUN { return None }
+            }
+            previous = row[key];
+        }
         // A functional predicate admits one direct lookup per bound subject.
         // Avoid constructing a whole column to accelerate a handful of probes.
-        let n = rows.len() / w;
         if perm == Perm::Pso && self.budget.is_none() && n >= 8192
             && let Some(column) = self.snap.functional_column(p, (n as u64).saturating_mul(128), &|| self.check()).unwrap_or_else(|e| storage_failure(e))
         {
