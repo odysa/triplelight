@@ -546,7 +546,11 @@ fn fence_filter_keeps_split_words_in_order_and_releases_its_transient_budget() {
             Some(IndexVersion::V5),
         ] {
             let (idx, _) = index(&data, version, Mode::Full, 2 << 20);
-            for mode in [filter::Mode::Fence, filter::Mode::Sweep] {
+            for mode in [
+                filter::Mode::Fence,
+                filter::Mode::Carry,
+                filter::Mode::Sweep,
+            ] {
                 for [first, second] in [[1, 2], [2, 1]] {
                     let mut seen = Vec::new();
                     let pair = [(&idx, key(first)), (&idx, key(second))];
@@ -844,7 +848,12 @@ fn multiway_shrinking_masks_preserve_order_duplicates_and_extreme_ids() {
                 .filter(|_| !ids.contains(&5))
                 .map(TermId)
                 .collect();
-            for policy in [Strategy::Window, Strategy::Feedback, Strategy::Adaptive] {
+            for policy in [
+                Strategy::Window,
+                Strategy::Feedback,
+                Strategy::Carry,
+                Strategy::Adaptive,
+            ] {
                 let mut got = Vec::new();
                 let n = filter::many(
                     &[],

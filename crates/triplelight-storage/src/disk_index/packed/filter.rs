@@ -6,7 +6,7 @@ use super::{
     Charge, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting, Tail,
     TermId, tracing,
 };
-use crate::disk_index::{BLOCK_ROWS, invalid};
+use crate::disk_index::{BLOCK_ROWS, invalid, reader::TailFrame};
 use std::{
     io,
     ops::Range,
@@ -17,12 +17,14 @@ const WORDS: usize = 1024;
 const MAX_FRAME: usize = BLOCK_ROWS as usize;
 // Includes two nested 256 KiB coalescing buffers, both optional source
 // windows, candidate and survivor masks, target ranges and frame scratch.
+// Seven optional final frames add at most 7 × 256 × 16 payload bytes.
 const SCRATCH: usize = 1 << 20;
 
 #[derive(Clone, Copy)]
 pub(super) enum Mode {
     Sweep,
     Fence,
+    Carry,
     Target,
     Adaptive,
     Hybrid,
@@ -33,6 +35,7 @@ pub(super) fn configured() -> Option<Mode> {
     *ON.get_or_init(|| match std::env::var("TL_PACKED_FILTER").as_deref() {
         Ok("sweep") => Some(Mode::Sweep),
         Ok("fence") => Some(Mode::Fence),
+        Ok("carry") => Some(Mode::Carry),
         Ok("target") => Some(Mode::Target),
         Ok("adaptive") => Some(Mode::Adaptive),
         Ok("hybrid") => Some(Mode::Hybrid),
@@ -83,6 +86,7 @@ fn scratch(owner: &Pool, lenders: &[Option<DiskIndex<3>>]) -> io::Result<Option<
 struct Batch {
     candidates: Vec<(u64, u64)>,
     at: usize,
+    more: bool,
 }
 
 impl Batch {
@@ -90,6 +94,7 @@ impl Batch {
         Self {
             candidates: Vec::with_capacity(WORDS),
             at: 0,
+            more: false,
         }
     }
 
@@ -131,6 +136,7 @@ impl Batch {
     fn clear(&mut self) {
         self.candidates.clear();
         self.at = 0;
+        self.more = false;
     }
 }
 
@@ -162,6 +168,7 @@ fn adaptive(n: u64, frames: u64, span: u64, retain: bool) -> Option<Mode> {
 pub(super) enum Multi {
     Window,
     Feedback,
+    Carry,
     Adaptive,
 }
 
@@ -170,6 +177,7 @@ pub(super) fn configured_multi() -> Option<Multi> {
     *ON.get_or_init(|| match std::env::var("TL_PACKED_MULTI").as_deref() {
         Ok("window") => Some(Multi::Window),
         Ok("feedback") => Some(Multi::Feedback),
+        Ok("carry") => Some(Multi::Carry),
         Ok("adaptive") => Some(Multi::Adaptive),
         _ => None,
     })
@@ -327,10 +335,56 @@ impl Prefix<'_> {
     }
 }
 
+/// A later source batch can revisit only the last target frame reached
+/// by its predecessor. The saved masks cover the whole checked frame,
+/// including IDs higher than the previous batch's highest live bit.
+#[derive(Default)]
+struct Boundary {
+    page: Option<usize>,
+    masks: Vec<(u64, u64)>,
+    replays: u64,
+}
+
+impl Boundary {
+    fn replay(&mut self, windows: &mut [Range<usize>], mut add: impl FnMut(u64, u64)) {
+        if let Some(first) = windows.first_mut()
+            && Some(first.start) == self.page
+        {
+            for &(word, bits) in &self.masks {
+                add(word, bits);
+            }
+            first.start += 1;
+            self.replays += 1;
+        }
+    }
+
+    fn capture(
+        &mut self,
+        page: usize,
+        frame: TailFrame<'_>,
+        mut add: impl FnMut(u64, u64),
+    ) -> io::Result<()> {
+        self.page = None;
+        self.masks.clear();
+        self.masks.reserve_exact(MAX_FRAME);
+        frame.words(|word, bits| {
+            if self.masks.len() == MAX_FRAME {
+                return Err(invalid("excess boundary masks"));
+            }
+            self.masks.push((word, bits));
+            add(word, bits);
+            Ok(())
+        })?;
+        self.page = Some(page);
+        Ok(())
+    }
+}
+
 struct Interval<'a> {
     index: &'a DiskIndex<3>,
     prefix: Prefix<'a>,
     cached: Option<Arc<Posting>>,
+    boundary: Option<Boundary>,
     eliminated: u64,
     visits: u64,
     direct: usize,
@@ -347,6 +401,7 @@ impl<'a> Interval<'a> {
             prefix,
             rank,
             cached: None,
+            boundary: None,
             eliminated: 0,
             visits: 0,
             direct: 0,
@@ -361,6 +416,7 @@ impl<'a> Interval<'a> {
         mut flush: impl FnMut(&mut Batch) -> io::Result<()>,
     ) -> io::Result<usize> {
         let mut batch = Batch::new();
+        let mut remaining = self.prefix.fences.len();
         let frames = self.index.fold_tail(
             self.prefix.key,
             self.prefix.rows.clone(),
@@ -368,7 +424,9 @@ impl<'a> Interval<'a> {
             check,
             |frame| {
                 frame.words(|word, bits| batch.push(word, bits))?;
+                remaining -= 1;
                 if batch.full() {
+                    batch.more = remaining != 0;
                     flush(&mut batch)?;
                     batch.clear();
                 }
@@ -381,11 +439,17 @@ impl<'a> Interval<'a> {
         Ok(frames)
     }
 
-    /// Score only complete previous batches. A one-observation prior
-    /// keeps comparisons defined before the first physical access.
+    fn replays(&self) -> u64 {
+        self.boundary.as_ref().map_or(0, |b| b.replays)
+    }
+
+    /// Score the same logical requests as feedback without carry. A
+    /// replay avoids a read and leaves the next batch order unchanged.
     fn efficiency(&self, other: &Self) -> std::cmp::Ordering {
-        let left = (1 + u128::from(self.eliminated)) * (1 + u128::from(other.visits));
-        let right = (1 + u128::from(other.eliminated)) * (1 + u128::from(self.visits));
+        let left =
+            (1 + u128::from(self.eliminated)) * (1 + u128::from(other.visits + other.replays()));
+        let right =
+            (1 + u128::from(other.eliminated)) * (1 + u128::from(self.visits + self.replays()));
         right.cmp(&left)
     }
 
@@ -400,20 +464,36 @@ impl<'a> Interval<'a> {
         mut accept: impl FnMut(usize, u64, u64),
     ) -> io::Result<()> {
         self.prefix.windows(&batch.candidates, mode, windows);
-        for run in windows.drain(..) {
+        let more = batch.more;
+        let mut push = |word, bits| {
+            if let Some(mask) = batch.overlap(word, bits) {
+                accept(batch.at, word, mask);
+            }
+        };
+        if let Some(boundary) = &mut self.boundary {
+            boundary.replay(windows, &mut push);
+        }
+        let last = windows.last().map_or(0, |run| run.end);
+        for run in windows.drain(..).filter(|run| !run.is_empty()) {
             let start = (run.start as u64 * BLOCK_ROWS).max(self.prefix.rows.start);
             let end = (run.end as u64 * BLOCK_ROWS).min(self.prefix.rows.end);
             self.visits += run.len() as u64;
+            let mut next = run.start;
             let frames = self.index.fold_tail(
                 self.prefix.key,
                 start..end,
                 self.prefix.pool.mode != Retention::Decoded,
                 check,
                 |frame| {
+                    next += 1;
+                    if more
+                        && next == last
+                        && let Some(boundary) = &mut self.boundary
+                    {
+                        return boundary.capture(last - 1, frame, &mut push);
+                    }
                     frame.words(|word, bits| {
-                        if let Some(mask) = batch.overlap(word, bits) {
-                            accept(batch.at, word, mask);
-                        }
+                        push(word, bits);
                         Ok(())
                     })
                 },
@@ -474,9 +554,11 @@ pub(super) fn many(
     let Some(_guard) = scratch(source.prefix.pool, lenders)? else {
         return Ok(None);
     };
-    if matches!(mode, Multi::Adaptive) {
-        for side in &mut *rest {
+    for side in &mut *rest {
+        if matches!(mode, Multi::Adaptive) {
             side.cached = side.prefix.pool.lookup(side.prefix.key)?;
+        } else if matches!(mode, Multi::Carry) {
+            side.boundary = Some(Boundary::default());
         }
     }
     let mut windows = Vec::with_capacity(WORDS);
@@ -512,6 +594,11 @@ pub(super) fn many(
         let policy = match mode {
             Multi::Window => "window",
             Multi::Feedback => "feedback",
+            Multi::Carry => {
+                let replays = rest.iter().map(Interval::replays).sum::<u64>();
+                eprintln!("packed_carry replays={replays}");
+                "carry"
+            }
             Multi::Adaptive => "adaptive",
         };
         let resident = rest.iter().filter(|s| s.cached.is_some()).count();
@@ -638,6 +725,9 @@ pub(super) fn pair(
     let Some(_scratch) = scratch(pt, lenders)? else {
         return Ok(None);
     };
+    if matches!(route, Mode::Carry) {
+        probe.boundary = Some(Boundary::default());
+    }
     let mut windows = Vec::with_capacity(WORDS);
     let mut count = 0;
     let source_direct = scan.drive(check, |batch| {
@@ -646,10 +736,13 @@ pub(super) fn pair(
         })
     })?;
     if tracing() {
-        let kind = if matches!(route, Mode::Sweep) {
-            "sweep"
-        } else {
-            "fence"
+        let kind = match route {
+            Mode::Sweep => "sweep",
+            Mode::Carry => {
+                eprintln!("packed_carry replays={}", probe.replays());
+                "carry"
+            }
+            _ => "fence",
         };
         let direct = source_direct + probe.direct;
         let visited = probe.visits;
@@ -665,6 +758,48 @@ pub(super) fn pair(
 mod tests {
     use super::super::Shape;
     use super::*;
+
+    #[test]
+    fn carry_replays_only_the_previous_rank_and_discards_a_failed_replacement() {
+        let rows: Vec<_> = (1..=BLOCK_ROWS)
+            .map(|n| [TermId(1), TermId(3), TermId(n)])
+            .collect();
+        let bytes = crate::block_codec::encode(&rows, false).unwrap();
+        let valid = TailFrame::Packed {
+            bytes: &bytes,
+            prev: None,
+            last: rows[MAX_FRAME - 1],
+        };
+        let mut boundary = Boundary::default();
+        let mut actual = vec![];
+        boundary
+            .capture(7, valid, |word, bits| actual.push((word, bits)))
+            .unwrap();
+        assert_eq!(
+            actual
+                .iter()
+                .map(|(_, bits)| bits.count_ones())
+                .sum::<u32>(),
+            MAX_FRAME as u32
+        );
+        let mut runs = vec![7..9, 11..15];
+        let mut replayed = vec![];
+        boundary.replay(&mut runs, |word, bits| replayed.push((word, bits)));
+        assert_eq!(actual, replayed);
+        assert_eq!(runs, [8..9, 11..15]);
+        boundary.replay(&mut runs, |_, _| panic!("wrong target rank"));
+        assert_eq!(boundary.replays, 1);
+
+        let invalid = TailFrame::Packed {
+            bytes: &bytes,
+            prev: None,
+            last: rows[MAX_FRAME - 2],
+        };
+        assert!(boundary.capture(8, invalid, |_, _| {}).is_err());
+        assert!(boundary.page.is_none());
+        boundary.replay(&mut runs, |_, _| panic!("partial frame reused"));
+        assert_eq!(boundary.replays, 1);
+    }
 
     #[test]
     fn frame_budget_holds_at_every_prefix_alignment_and_both_id_extremes() {
