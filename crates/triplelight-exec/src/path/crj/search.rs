@@ -97,11 +97,12 @@ struct Side<'g> {
     roots: Table<Cursor>,
     seen: Table<Arrival>,
     postings: Table<postings::Item>,
+    credits: Table<postings::Credit>,
     seal: Option<u32>,
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), postings: Table::new(), seal: None } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), postings: Table::new(), credits: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -332,7 +333,7 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
-        if matches!(mode, Mode::Shared { .. } | Mode::Seal { .. }) {
+        if matches!(mode, Mode::Shared { .. } | Mode::Seal { .. } | Mode::Weighted { .. }) {
             return self.shared(pair, p, (f, r), mode, meter, space);
         }
         if let Mode::Deferred(opening) = mode {

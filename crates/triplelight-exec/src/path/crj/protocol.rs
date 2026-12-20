@@ -6,12 +6,16 @@ use crate::model::TermId;
 pub(super) type Pair = (TermId, TermId);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Price { One = 1, Four = 4, Sixteen = 16 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
+    Weighted { meeting: bool, price: Price },
     Shared { meeting: bool, advance: bool },
 }
 
@@ -31,6 +35,12 @@ impl Mode {
             "defer-reuse" => Self::Deferred(Opening::Reuse),
             "defer-degree" => Self::Deferred(Opening::Degree),
             "defer-direct" => Self::Deferred(Opening::Direct),
+            "weighted1-paired" => Self::Weighted { meeting: false, price: Price::One },
+            "weighted1-meeting" => Self::Weighted { meeting: true, price: Price::One },
+            "weighted4-paired" => Self::Weighted { meeting: false, price: Price::Four },
+            "weighted4-meeting" => Self::Weighted { meeting: true, price: Price::Four },
+            "weighted16-paired" => Self::Weighted { meeting: false, price: Price::Sixteen },
+            "weighted16-meeting" => Self::Weighted { meeting: true, price: Price::Sixteen },
             "seal-paired" => Self::Seal { meeting: false },
             "seal-meeting" => Self::Seal { meeting: true },
             "memo-paired" => Self::Shared { meeting: false, advance: false },
@@ -56,6 +66,12 @@ impl Mode {
             Self::Deferred(Opening::Reuse) => "defer-reuse",
             Self::Deferred(Opening::Degree) => "defer-degree",
             Self::Deferred(Opening::Direct) => "defer-direct",
+            Self::Weighted { meeting: false, price: Price::One } => "weighted1-paired",
+            Self::Weighted { meeting: true, price: Price::One } => "weighted1-meeting",
+            Self::Weighted { meeting: false, price: Price::Four } => "weighted4-paired",
+            Self::Weighted { meeting: true, price: Price::Four } => "weighted4-meeting",
+            Self::Weighted { meeting: false, price: Price::Sixteen } => "weighted16-paired",
+            Self::Weighted { meeting: true, price: Price::Sixteen } => "weighted16-meeting",
             Self::Seal { meeting: false } => "seal-paired",
             Self::Seal { meeting: true } => "seal-meeting",
             Self::Shared { meeting: false, advance: false } => "memo-paired",

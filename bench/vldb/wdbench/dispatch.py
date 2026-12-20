@@ -7,6 +7,9 @@ import tempfile
 
 STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting",
               "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct",
+              "weighted1-paired", "weighted1-meeting",
+              "weighted4-paired", "weighted4-meeting",
+              "weighted16-paired", "weighted16-meeting",
               "memo-paired", "memo-meeting", "union-paired", "union-meeting", "seal-paired", "seal-meeting", "auto")
 COUNTERS = ("rows", "sources", "targets", "pairs", "events", "edges", "seeks", "rounds", "scheduler_ns")
 

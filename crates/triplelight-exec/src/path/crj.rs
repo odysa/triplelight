@@ -410,6 +410,12 @@ mod tests {
                         Mode::Shared { meeting: true, advance: false },
                         Mode::Shared { meeting: false, advance: true },
                         Mode::Shared { meeting: true, advance: true },
+                        Mode::Weighted { meeting: true, price: protocol::Price::One },
+                        Mode::Weighted { meeting: false, price: protocol::Price::One },
+                        Mode::Weighted { meeting: true, price: protocol::Price::Four },
+                        Mode::Weighted { meeting: false, price: protocol::Price::Four },
+                        Mode::Weighted { meeting: true, price: protocol::Price::Sixteen },
+                        Mode::Weighted { meeting: false, price: protocol::Price::Sixteen },
                         Mode::Seal { meeting: false }, Mode::Seal { meeting: true },
                     ] {
                         let cfg = options(mode);
@@ -437,6 +443,14 @@ mod tests {
                                         let control = reference[usize::from(meeting)][step];
                                         assert_eq!((events, rounds, edges), (control.0, control.1, control.3));
                                     }
+                                }
+                                Mode::Weighted { price, .. } => {
+                                    let (items, _) = batch.meter.purchases();
+                                    let (dual, funded) = batch.meter.funding();
+                                    let (events, rounds, seeks, _) = work;
+                                    assert!(seeks <= items && items <= funded);
+                                    assert!(rounds <= events && events <= 2 * rounds);
+                                    assert!(price as u128 * u128::from(funded) + u128::from(events) <= 2 * dual);
                                 }
                                 Mode::Seal { meeting } => {
                                     let (items, edge_items) = batch.meter.purchases();
