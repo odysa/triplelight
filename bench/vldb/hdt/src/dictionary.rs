@@ -101,17 +101,43 @@ impl Section {
     }
 }
 
-pub(super) fn terms<R: BufRead>(
-    mut reader: R,
-    tail: &Cell<Option<(R, [usize; 4])>>,
-    mut variant: Option<Variant>,
-) -> io::Result<impl Iterator<Item = io::Result<Term>>> {
-    let control = ControlInfo::read(&mut reader).map_err(bad)?;
+fn check_control(reader: &mut impl BufRead) -> io::Result<()> {
+    let control = ControlInfo::read(reader).map_err(bad)?;
     if control.control_type != ControlType::Dictionary
         || control.format != "<http://purl.org/HDT/hdt#dictionaryFour>"
     {
         return Err(bad("expected an HDT four-section dictionary"));
     }
+    Ok(())
+}
+
+/// Visit all four sections before RDF parsing or any dataset substitutions.
+/// For a release comparison, match the HDT field bytes exactly.
+pub(super) fn visit_raw(
+    reader: &mut impl BufRead,
+    expected: [usize; 4],
+    mut visit: impl FnMut(&[u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    check_control(reader)?;
+    for count in expected {
+        let mut section = Section::read(reader)?;
+        if section.count != count {
+            return Err(bad("unexpected HDT section size"));
+        }
+        for _ in 0..count {
+            visit(section.take(reader)?.as_bytes())?;
+        }
+        section.finish(reader)?;
+    }
+    Ok(())
+}
+
+pub(super) fn terms<R: BufRead>(
+    mut reader: R,
+    tail: &Cell<Option<(R, [usize; 4])>>,
+    mut variant: Option<Variant>,
+) -> io::Result<impl Iterator<Item = io::Result<Term>>> {
+    check_control(&mut reader)?;
     let mut section = Section::read(&mut reader)?;
     let mut source = Some(reader);
     let mut counts = [0; 4];
