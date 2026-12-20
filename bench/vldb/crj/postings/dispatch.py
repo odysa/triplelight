@@ -38,31 +38,44 @@ def _protocol(weighted, balanced):
     return 1, POLICIES, (None,)
 
 
-def validate(ledger, forecasts, weighted=False, balanced=False):
-    """Verify the redacted public ledger against the independent model and HDT evidence."""
+def check_runs(ledger, version, modes, metrics):
+    """Check coverage, public shape, typed HDT identity and physical counts."""
     ref = reference()["answers"]
-    version, modes, prices = _protocol(weighted, balanced)
     if (set(ledger) != {"version", "revision", "worker_sha256", "inputs", "runs"}
             or type(ledger["version"]) is not int or ledger["version"] != version
             or not re.fullmatch("[0-9a-f]{40}", ledger["revision"])
             or not _signature(ledger["worker_sha256"]) or set(ledger["inputs"]) != set(modes)
             or not all(map(_signature, ledger["inputs"].values()))):
         raise ValueError("invalid dispatch metadata")
-    index = {(r["id"], r["model"], r.get("alpha")): r for r in forecasts}
     expected = {(ident, arm) for ident in ref for arm in modes}
-    keys = {(k, m, a) for k in ref for m in ("paired", "meeting") for a in prices}
-    if len(index) != len(forecasts) or set(index) != keys:
-        raise ValueError("incomplete forecast coverage")
     for row in ledger["runs"]:
         key, policy = row["id"], row["policy"]
         if (key, policy) not in expected:
             raise ValueError("unexpected or duplicate worker run")
         expected.remove((key, policy))
-        fields = SHAPE + _metrics(policy) + PROBES
+        fields = SHAPE + metrics(policy) + PROBES
         if (set(row) != {"id", "policy", "typed", *fields}
                 or any(type(row[k]) is not int or row[k] < 0 for k in fields)
                 or row["typed"] != ref[key] or type(row["typed"][0]) is not int):
             raise ValueError("invalid counters or independent typed answer mismatch")
+        # These particular inputs have no free domain probes or maximal
+        # predecessor IDs. This equality is an observation about this cohort.
+        if row["counts"] or row["seeks"] != row.get("items", row["events"]):
+            raise ValueError("unexpected probe counts on frozen cohort")
+    if expected:
+        raise ValueError("missing worker runs")
+
+
+def validate(ledger, forecasts, weighted=False, balanced=False):
+    """Verify the redacted public ledger against the independent model and HDT evidence."""
+    version, modes, prices = _protocol(weighted, balanced)
+    check_runs(ledger, version, modes, _metrics)
+    index = {(r["id"], r["model"], r.get("alpha")): r for r in forecasts}
+    keys = {(k, m, a) for k in reference()["answers"] for m in ("paired", "meeting") for a in prices}
+    if len(index) != len(forecasts) or set(index) != keys:
+        raise ValueError("incomplete forecast coverage")
+    for row in ledger["runs"]:
+        key, policy = row["id"], row["policy"]
         model = policy.split("-")[-1]
         if weighted and f"weighted{row['alpha']}-{model}" != policy:
             raise ValueError("worker price disagrees with policy")
@@ -73,16 +86,10 @@ def validate(ledger, forecasts, weighted=False, balanced=False):
         if (any(row[k] != forecast[k] for k in SHAPE)
                 or any(row[k] != arm[k] for k in _metrics(policy) if k != "alpha")):
             raise ValueError("worker and posting replay disagree")
-        # These particular inputs have no free domain probes or maximal
-        # predecessor IDs. This equality is an observation about this cohort.
-        if row["counts"] or row["seeks"] != row.get("items", row["events"]):
-            raise ValueError("unexpected probe counts on frozen cohort")
-    if expected:
-        raise ValueError("missing worker runs")
 
 
-def collect(forecasts, binary, prefix, revision, weighted=False, balanced=False):
-    version, modes, _ = _protocol(weighted, balanced)
+def project(binary, prefix, revision, version, modes, metrics):
+    """Read private probe files into a fixed allowlist of public fields."""
     ledger = dict(version=version, revision=revision, worker_sha256=digest(binary.read_bytes()),
                   inputs={}, runs=[])
     for policy in modes:
@@ -95,9 +102,15 @@ def collect(forecasts, binary, prefix, revision, weighted=False, balanced=False)
             if (batch["strategy"] != policy or batch["fallback"] is not False
                     or batch["predicate_known"] is not True or batch["inverse"] is not False):
                 raise ValueError("unexpected policy, orientation, or fallback")
-            fields = SHAPE + _metrics(policy) + PROBES
+            fields = SHAPE + metrics(policy) + PROBES
             ledger["runs"].append(dict(id=attempt["id"], policy=policy, typed=attempt["typed"],
                                        **{k: batch[k] for k in fields}))
+    return ledger
+
+
+def collect(forecasts, binary, prefix, revision, weighted=False, balanced=False):
+    version, modes, _ = _protocol(weighted, balanced)
+    ledger = project(binary, prefix, revision, version, modes, _metrics)
     validate(ledger, forecasts, weighted, balanced)
     return ledger
 

@@ -1581,3 +1581,127 @@ weighted optimum is inferred from the unit-cost solver.
 python3 -B -m unittest bench.vldb.crj.postings.test_relay
 python3 -B -m bench.vldb.crj.postings.relay_checks | cmp - "$r/relay-checks.json"
 ```
+
+## Comparing passive, paced and guarded workers on the frozen ten
+
+This [ledger](../bench/results/crj-posting-oracle/relay/) compares worker
+counters with an [independent simulation](../bench/vldb/crj/postings/relay_dispatch.py).
+It covers 160 successful runs, one per strategy per query. Each replay
+first checks the exact ordinary trace at its frozen digest, then runs
+the corresponding policy on the same ordered pairs and disk adjacency.
+Every verdict matches the ordinary replay. Worker result counts and typed
+digests agree with the independent HDT reference. Each worker's event,
+edge, round, relay, guard, exposure, auxiliary step and citation counts,
+where emitted, agree with the simulation. No eligible batch fell back.
+On this cohort physical seek counts equal events. The timing and data
+structures needed per event can differ substantially.
+
+The records use four opt-in revisions, independently of later integration.
+
+| Ledger | Worker commit | Evidence |
+|---|---|---|
+| relay | `b09ac5f90380ad13d1e87045fc55317ba410835f` | [Closure and passive relay](../bench/results/crj-posting-oracle/relay/relay.jsonl) |
+| assist | `09dbc461019ae9c449faf77016c9333c4e4a5d80` | [First contact](../bench/results/crj-posting-oracle/relay/assist.jsonl) |
+| frontier | `deac314db805069e7c4cc3351cc6824a72f8e923` | [Several pending exits](../bench/results/crj-posting-oracle/relay/frontier.jsonl) |
+| cited | `24bb50bc5e3125eb87695814fb533561289bf473` | [Earlier verdicts](../bench/results/crj-posting-oracle/relay/cited.jsonl) |
+
+Frontier modes test at a new pivot and after a completed list on the
+relevant side. Scan up to four or sixteen unexpanded vertices, including
+the current one, skipping the already scheduled seed on a nonempty
+return. A retained positive at any inspected exit suffices. A negative
+requires *all* pending exits, including those beyond a truncated scan,
+to have been checked and covered. The worker uses direct exhaustion at
+that exit's root or a remembered closed set excluding the goal. The latter
+comes from the completed root with the largest nonempty discovery count
+seen so far, keeping the first on ties. Guarded modes use four exits plus
+the fixed first helper every 1, 4 or 16 eligible exposures.
+
+Cited modes additionally look up each unresolved non-seed exit $v$ in
+the table of strictly earlier final decisions. For forward search use
+$(v,t)$, for reverse use $(s,v)$. A positive certifies a composition
+with the physical path to that exit. A negative closes just that exit.
+This is sound by induction on decision order, including earlier results
+that used the same rule. Earlier direct hits are tested first and a
+negative scan must still be complete. A newly allocated slot, the
+current decision and speculative future answers are ineligible. A
+citation adds no physical delivery and cannot itself create a physically
+exhausted guard.
+
+The table sums ten runs per policy. Opened root counts include auxiliary
+roots. The principal-only totals are 16,432 forward and 17,751 reverse.
+The [predictions](../bench/results/crj-posting-oracle/relay/predictions.jsonl)
+keep the principal counts at batch level and opened counts within each
+policy, mirroring the worker's `sources` and `targets`.
+
+| Policy | Events | Edges | Positive relays | Seals | Auxiliary events | Forward roots | Reverse roots |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| closure-paired | 610,014 | 376,069 | 0 | 15,834 | 0 | 16,432 | 17,751 |
+| closure-meeting | 606,908 | 373,931 | 0 | 15,769 | 0 | 16,432 | 17,751 |
+| relay-paired | 481,972 | 290,975 | 558 | 31,192 | 0 | 16,432 | 17,751 |
+| relay-meeting | 481,670 | 290,800 | 187 | 31,180 | 0 | 16,432 | 17,751 |
+| assist-paired | 705,786 | 431,017 | 255 | 0 | 86,074 | 17,457 | 20,365 |
+| assist-meeting | 704,846 | 430,430 | 98 | 0 | 85,540 | 17,455 | 20,366 |
+| assist-half | 692,529 | 425,377 | 91 | 0 | 57,465 | 17,477 | 20,456 |
+| assist-quarter | 681,608 | 420,548 | 83 | 0 | 33,874 | 17,492 | 20,499 |
+| frontier4 | 391,204 | 229,824 | 280 | 43,752 | 0 | 16,432 | 17,751 |
+| frontier16 | 378,934 | 222,128 | 311 | 46,804 | 0 | 16,432 | 17,751 |
+| guarded | 345,052 | 199,281 | 552 | 81,639 | 69,282 | 17,524 | 20,190 |
+| guarded4 | 352,887 | 206,575 | 419 | 57,397 | 28,711 | 17,550 | 20,347 |
+| guarded16 | 371,318 | 217,920 | 325 | 44,470 | 8,852 | 17,553 | 20,388 |
+| cited4 | 381,054 | 223,237 | 335 | 44,767 | 0 | 16,432 | 17,751 |
+| cited16 | 369,340 | 215,940 | 371 | 47,350 | 0 | 16,432 | 17,751 |
+| guarded-cited | 342,247 | 197,502 | 559 | 83,219 | 68,955 | 17,525 | 20,197 |
+
+Ordinary meeting consumed 666,578 events and its summed prefix optimum
+was 409,593. Some stronger certificate models can beat the latter.
+The ordinary optimum is therefore unsuitable as their lower bound.
+The original round upper bound still applies whenever the preflight
+detects every ordinary proof. Likewise, extra shortcuts preserve the
+paced upper bounds against first-contact plans provided every first
+contact proof is still tested and unfinished exposures still count.
+
+Pure assistance spends more events than ordinary meeting on these ten.
+Guarded cuts 136,618 events from relay-meeting, but 136,274 of this
+difference comes from `c2rpqs/143`. Each wins five queries. Adding
+citations to guarded saves 2,805 more events overall, improving three,
+tying three and regressing four. Excluding `c2rpqs/143`, it *adds* 1,680.
+These are pooled counts on a small fixed cohort. They do not support a
+general latency ranking or a default change.
+
+| Policy | Citation misses | Prior negative | Prior positive | Predicted misses at unopened roots |
+|---|---:|---:|---:|---:|
+| cited4 | 321,480 | 2,607 | 29 | 299,770 |
+| cited16 | 794,409 | 3,184 | 29 | 752,260 |
+| guarded-cited | 214,452 | 1,742 | 13 | 187,498 |
+
+The last column is a replay-only diagnostic. In these retaining workers
+every earlier decision opened both principals, even a zero-cost answer.
+Thus a missing same-role root proves that a lookup would miss. The
+measured cited commit made those lookups. Counts include unsuccessful
+attempts inside scans that never completed a proof.
+
+### Reproducing the dispatch ledger
+
+The public checker reads only redacted records. Regenerating the
+forecasts uses the same private captures and reader as the earlier
+reproduction. Keep the worker checkout separate from the checker.
+Each private probe uses a fresh output directory. Supply the worker
+built from the exact revision of the chosen label in the table.
+Repeat capture and projection for each of the four labels. Binary and
+run file digests vary across builds. Never publish the probe files or
+the graph reader's private responses.
+
+```sh
+d=bench.vldb.crj.postings.relay_dispatch
+python3 -B -m unittest bench.vldb.crj.postings.test_frontier
+python3 -B -m "$d" report
+python3 -B -m "$d" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/predictions.jsonl"
+cmp "$PRIVATE/predictions.jsonl" "$r/relay/predictions.jsonl"
+
+label=cited
+revision=24bb50bc5e3125eb87695814fb533561289bf473
+python3 -B -m "$d" capture "$label" "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/$label"
+python3 -B -m "$d" project "$label" "$PRIVATE/predictions.jsonl" \
+    "$WORKER" "$PRIVATE/$label/probe" --revision "$revision" > "$PRIVATE/$label.jsonl"
+```
