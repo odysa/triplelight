@@ -48,7 +48,7 @@ class SinkCases(unittest.TestCase):
         graph = Graph(range(4), [(0, 1), (1, 0), (2, 3), (3, 2)])
         for width in (1, 4):
             c, optimum, _ = check(graph, [(0, 2), (1, 3)], True, False, width)
-            self.assertEqual((c.rounds, c.events, optimum), (5, 16, 8))
+            self.assertEqual((c.rounds, c.events, c.edges, optimum), (5, 16, 8, 8))
             self.assertEqual((c.cycle_rounds, c.max_scc, c.max_roots), (3, 2, 4))
             self.assertEqual((c.citation_miss, c.live), (21, 7))
 

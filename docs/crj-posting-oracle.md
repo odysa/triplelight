@@ -2180,3 +2180,58 @@ python3 -B -m "$s" --ablate project "$PRIVATE/ablate.jsonl" "$WORKER" \
     "$PRIVATE/ablate-worker/probe" --revision b7d9cd4931c572cfeeb9d786565ff817b10eb525 \
     > "$PRIVATE/ablate-runs.jsonl"
 ```
+
+## Independent sink replay
+
+The [five-arm ledger](../bench/results/crj-posting-oracle/sink/runs.jsonl)
+covers the ten frozen batches on worker
+`87cae88ea6e894e8087413adf04b22248e0c39c9`. The
+[model](../bench/vldb/crj/postings/sink_dispatch.py) starts from
+first-distinct input order and ordinary trace commitments. It detects
+meetings independently by computing intersections from scratch. The Rust
+worker tracks incremental arrival marks on revisits. All 50 attempts
+completed, with no fallback, identical typed answers, and matching
+[logical counters](../bench/results/crj-posting-oracle/sink/predictions.jsonl).
+The three controls reproduced their earlier work counts.
+
+| Width | Fixed-order events | Sink events | Sink edges | Component rounds | Frame visits | Contact probes | Live contacts |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 587,922 | 561,578 | 339,118 | 280,677 | 721,146 | 883,742 | 32,335 |
+| 4 | 571,764 | 541,232 | 323,232 | 270,504 | 723,387 | 3,531,283 | 60,835 |
+
+Both widths reduced deliveries on nine batches and tied on
+`c2rpqs/234`. At width four the reduction was 5.34% from the fixed
+order and 18.80% from ordinary meeting. Query `c2rpqs/143` accounted
+for 26,686 of the 30,532 deliveries saved over fixed order. Width
+four itself incurred 22 and 46 more deliveries than width one on
+`c2rpqs/129` and `c2rpqs/133` respectively.
+
+There were 112 non-singleton rounds at each width, all on
+`c2rpqs/143`. The maxima were three members, four distinct roles,
+and DFS depths 11 and 14 at widths one and four respectively. Across
+each ten-batch sum, $E/R$ is below 2.001, a certificate against the
+sum of the best per-batch arbitrary-order prefix costs. This is a
+worst-case bound. The realized ratio can be smaller.
+
+| Width | Misses including live | Final false | Final true | Negative covers | Joint negatives | Joint positives |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 798,865 | 84,649 | 228 | 8,165 | 48 | 2 |
+| 4 | 3,347,860 | 183,080 | 343 | 11,056 | 60 | 7 |
+
+A live contact is a successful lookup of an unfinished demand. It
+still counts as a miss for prior facts. Contact probes now include
+all non-diagonal candidates on each visit, even when the contact's
+role has never opened. This is substantially more table traffic
+than fixed order. Any latency claim requires separate measurement.
+
+```sh
+s=bench.vldb.crj.postings.sink_dispatch
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/sink.jsonl"
+cmp "$PRIVATE/sink.jsonl" "$r/sink/predictions.jsonl"
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/sink-worker"
+python3 -B -m "$s" project "$PRIVATE/sink.jsonl" "$WORKER" \
+    "$PRIVATE/sink-worker/probe" --revision 87cae88ea6e894e8087413adf04b22248e0c39c9 \
+    > "$PRIVATE/sink-runs.jsonl"
+```
