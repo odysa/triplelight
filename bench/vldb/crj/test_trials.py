@@ -51,6 +51,7 @@ class CheckTrials(unittest.TestCase):
                 controls(arm)
         self.assertEqual(controls("auto"), dict(crj="auto", factor=None, strip=None,
                                                strip_retire=False, diagonal=None, support=None, closed=None))
+        self.assertEqual(controls("integrated"), dict(controls("auto"), support="bits", closed="components"))
         self.assertIsNone(controls("meeting")["support"])
         self.assertIsNone(controls("disabled")["closed"])
         self.assertEqual(controls("support-bits")["support"], "bits")

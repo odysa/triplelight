@@ -41,10 +41,13 @@ def controls(arm):
     closed = arm.removeprefix("closed-") if arm.startswith("closed-") else None
     factor = FACTORS.get(arm)
     slots, retire = None, False
+    if arm == "integrated":
+        return dict(crj="auto", factor=None, diagonal=None, strip=None, strip_retire=False,
+                    support="bits", closed="components")
     if support is not None:
         require(support in ("bits", "scalar"), "unknown support policy")
     elif closed is not None:
-        require(closed in ("domain", "vertices", "components", "count"), "unknown closed policy")
+        require(closed in ("domain", "vertices", "components"), "unknown closed policy")
     elif strip:
         slots = int(strip[3])
         require(slots >= 2, "a capped search needs at least two slots")
@@ -199,7 +202,7 @@ def main(argv=None):
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
     p.add_argument("--policies", nargs="+", default=list(POLICIES),
-                   help="Standard policies, auto, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                   help="Standard policies, auto, integrated, support-{scalar,bits}, closed-{domain,vertices,components}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):
