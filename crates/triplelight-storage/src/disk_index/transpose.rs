@@ -1,13 +1,14 @@
 //! Build a POS projection of an immutable OSP stream. Within a predicate,
 //! OSP is already in (object, subject) order. PSO supplies exact bucket
 //! boundaries. Scatter to one partial block per predicate and flush full
-//! blocks immediately. The directory maps physical order back to POS.
+//! blocks immediately or in bounded runs. The directory restores POS order.
 //!
 //! If every row of a logical POS block is a contiguous OSP interval, the
 //! block can instead name that interval. A reference checksums both source
 //! frames, including any unprojected rows. No references to references.
 use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, balance, invalid, shared};
-use crate::{block_codec, model::TermId};
+mod output;
+use crate::model::TermId;
 use sha2::{Digest, Sha256};
 type HashMap<K, V> = std::collections::HashMap<K, V, BlockIdBuildHasher>;
 use std::{
@@ -151,7 +152,7 @@ pub(crate) fn transpose_pos(
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
     out.write_all(&header)?;
-    let mut directory = Vec::with_capacity(osp.block_count() * 36);
+    let mut frames = output::Output::new(&mut out, osp.block_count(), &ranges, budget, output::group_bytes()?);
     let mut partial = HashMap::<u32, Partial>::default();
     let mut rank = 0;
     osp.visit_uncached(0..osp.block_count(), |rows| {
@@ -203,18 +204,13 @@ pub(crate) fn transpose_pos(
                         None => std::borrow::Cow::Owned(version.encode(rows)?),
                     },
                 };
-                out.write_all(&bytes)?;
-                for term in rows[n - 1] {
-                    directory.extend_from_slice(&term.0.to_le_bytes())
-                }
-                directory.extend_from_slice(&block_codec::crc32c(&bytes).to_le_bytes());
-                directory.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-                directory.extend_from_slice(&id.to_le_bytes());
+                frames.push(id, rows, &bytes)?;
                 partial.remove(&id);
             }
         }
         Ok(())
     })?;
+    let directory = frames.finish()?;
     if !partial.is_empty()
         || ranges.values().any(|r| !r.is_empty())
         || directory.len() != osp.block_count() * 36
@@ -310,7 +306,7 @@ mod tests {
                 File::create(dir.join(name)).unwrap(),
                 rows.len() as u64,
                 rows.iter().copied().map(Ok),
-                IndexVersion::V6(block_codec::Policy::All),
+                IndexVersion::V6(crate::block_codec::Policy::All),
             ).unwrap();
         }
         let bytes = fs::read(dir.join("osp")).unwrap();
