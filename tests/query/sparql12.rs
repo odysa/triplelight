@@ -218,3 +218,25 @@ fn insert_and_delete_data_with_triple_terms() {
     assert_eq!(n(&db, "SELECT ?o WHERE { <urn:a> <urn:says> <<( <urn:b> <urn:p> ?o )>> }"), 0);
     assert_eq!(db.update("DELETE { ?s <urn:copy> <<( ?s <urn:said> ?t )>> } WHERE { ?s <urn:copy> <<( ?s <urn:said> ?t )>> }").unwrap(), 2);
 }
+
+#[test]
+fn string_arguments_require_direction_only_for_tagged_needles() {
+    let data = store(r#"<urn:s> <urn:p> "abc"@en--rtl ."#);
+    for (op, needle) in [("CONTAINS", "b"), ("STRSTARTS", "a"), ("STRENDS", "c")] {
+        for (tag, valid) in [("", true), ("@en--rtl", true), ("@en--ltr", false), ("@en", false), ("@fr--rtl", false)] {
+            let arg = format!(r#""{needle}"{tag}"#);
+            assert_eq!(one(&format!(r#"{op}("abc"@en--rtl, {arg})"#)), if valid { T } else { "-" });
+            for (prefix, want) in [("", valid), ("!", false)] {
+                let query = format!("SELECT ?s WHERE {{ ?s <urn:p> ?v . FILTER({prefix}{op}(?v, {arg})) }}");
+                assert_eq!(rows(&data, &query).len(), usize::from(want), "{query}");
+            }
+        }
+    }
+    for (op, text) in [("STRBEFORE", "a"), ("STRAFTER", "c")] {
+        let expr = |tag: &str| one(&format!(r#"{op}("abc"@en--rtl, "b"{tag})"#));
+        assert_eq!(expr(""), format!(r#""{text}"@en--rtl"#));
+        assert_eq!(expr("@en--rtl"), expr(""));
+        assert_eq!(expr("@en--ltr"), "-");
+        assert_eq!(expr("@en"), "-");
+    }
+}

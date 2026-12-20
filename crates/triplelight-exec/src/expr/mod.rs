@@ -473,13 +473,6 @@ fn call(
     let s = |i: usize| -> Option<String> { sl(i).map(|x| x.0) };
     // A plain string: simple or xsd:string, no language tag (STRDT / STRLANG lexical forms).
     let plain = |i: usize| -> Option<String> { match sl(i)? { (x, None) => Some(x), _ => None } };
-    // §17.4.3.1.1 argument compatibility: both plain, the same language tag, or a tagged first and a plain second.
-    let compat = |l1: &Option<String>, l2: &Option<String>| match (l1, l2) {
-        (_, None) => true,
-        (Some(x), Some(y)) => x.eq_ignore_ascii_case(y),
-        (None, Some(_)) => false,
-    };
-    // A result string carrying the first argument's language tag (or plain).
     match f {
         Function::Str => Some(simple(string_value(&a(0)?)?)),
         Function::Lang => Some(simple(lit(&a(0)?)?.language().unwrap_or(""))),
@@ -504,21 +497,20 @@ fn call(
         Function::StrLen => Some(Literal::from(s(0)?.chars().count() as i64).into()),
         Function::UCase => { let t = a(0)?; let x = strlit(&t)?.value().to_uppercase(); Some(like(&t, x)) }
         Function::LCase => { let t = a(0)?; let x = strlit(&t)?.value().to_lowercase(); Some(like(&t, x)) }
-        Function::Contains | Function::StrStarts | Function::StrEnds => {
-            let ((x, lx), (y, ly)) = (sl(0)?, sl(1)?);
-            if !compat(&lx, &ly) { return None }
-            Some(bool_term(lexical::StringOp::compile(f)?.compare(&x, &y)))
-        }
-        // No match gives the empty simple literal; a match keeps the first argument's language tag (§17.4.3.7/8).
-        Function::StrBefore => {
-            let ((x, lx), (y, ly)) = (sl(0)?, sl(1)?);
-            if !compat(&lx, &ly) || !same_dir(&a(0)?, &a(1)?) { return None }
-            Some(match x.find(&y) { Some(i) => like(&a(0)?, x[..i].to_string()), None => simple("") })
-        }
-        Function::StrAfter => {
-            let ((x, lx), (y, ly)) = (sl(0)?, sl(1)?);
-            if !compat(&lx, &ly) || !same_dir(&a(0)?, &a(1)?) { return None }
-            Some(match x.find(&y) { Some(i) => like(&a(0)?, x[i + y.len()..].to_string()), None => simple("") })
+        Function::Contains | Function::StrStarts | Function::StrEnds
+        | Function::StrBefore | Function::StrAfter => {
+            // Evaluate both operands once. These five functions share the
+            // same argument rules, including direction on tagged strings.
+            let (source, needle) = (a(0)?, a(1)?);
+            let (x, y) = (strlit(&source)?, strlit(&needle)?);
+            if !lexical::compatible(x.as_ref(), y.as_ref()) { return None }
+            let (x, y) = (x.value(), y.value());
+            if let Some(op) = lexical::StringOp::compile(f) {
+                return Some(bool_term(op.compare(x, y)));
+            }
+            // A miss loses the tag. A match keeps it even on an empty result.
+            let Some((before, after)) = x.split_once(y) else { return Some(simple("")) };
+            Some(like(&source, if matches!(f, Function::StrBefore) { before } else { after }.to_owned()))
         }
         // The result keeps a language tag only if every argument has that same tag (§17.4.3.12).
         Function::Concat => {

@@ -5,7 +5,19 @@ use crate::model::{TermId, id_tag};
 use crate::sparql::{Expression, Function};
 use crate::storage::Snapshot;
 use crate::{Ctx, UNBOUND, storage_failure};
-use triplelight_rdf::{TermRef, vocab::xsd};
+use triplelight_rdf::{LiteralRef, TermRef, vocab::xsd};
+
+/// Both operands have already been checked for string type. A plain
+/// needle works with any string. A tagged needle needs the same tag
+/// and, for RDF 1.2, the same base direction (§17.4.3.1.1).
+pub(super) fn compatible(source: LiteralRef<'_>, needle: LiteralRef<'_>) -> bool {
+    let Some(tag) = needle.language() else { return true };
+    #[cfg(feature = "rdf-12")]
+    if source.direction() != needle.direction() {
+        return false;
+    }
+    source.language().is_some_and(|lang| lang.eq_ignore_ascii_case(tag))
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum StringOp {
@@ -59,22 +71,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let col = *self.vars.get(var.as_str())?;
         let accepts = move |term: TermRef<'_>| {
-            let (value, language) = match term {
-                TermRef::NamedNode(n) if cast => (n.as_str(), None),
-                TermRef::Literal(l) if cast => (l.value(), None),
-                TermRef::Literal(l) if l.datatype() == xsd::STRING || l.language().is_some() => {
-                    (l.value(), l.language())
-                }
+            let source = match term {
+                TermRef::NamedNode(n) if cast => LiteralRef::new_simple_literal(n.as_str()),
+                TermRef::Literal(l) if cast => LiteralRef::new_simple_literal(l.value()),
+                TermRef::Literal(l) if l.datatype() == xsd::STRING || l.language().is_some() => l,
                 _ => return false,
             };
-            // A tagged needle requires the same language on the source.
-            // STR always produces an untagged string.
-            if let Some(tag) = needle.language()
-                && language.is_none_or(|lang| !lang.eq_ignore_ascii_case(tag))
-            {
-                return false;
-            }
-            op.compare(value, needle.value()) != negate
+            compatible(source, needle.as_ref()) && op.compare(source.value(), needle.value()) != negate
         };
         Some(move |row: &[TermId]| {
             let id = row[col];
