@@ -2236,6 +2236,62 @@ python3 -B -m "$s" project "$PRIVATE/sink.jsonl" "$WORKER" \
     > "$PRIVATE/sink-runs.jsonl"
 ```
 
+### Continuing through a singleton
+
+A width-one or width-four `solo` traversal can stay on a visited pair
+with no live links. Advance its two principals and check ordinary proofs
+and new seed contacts until a proof or a live dependency appears.
+Commit the proof immediately. With a new live link, discard the DFS and
+restart from the earliest unfinished ordinal. With live links already
+present at the initial check, follow the ordinary sink algorithm.
+
+**Guarantee.** While the pair lacks a proof and has no live link it
+constitutes a singleton sink, even if another stack frame now has a
+proof. The charging argument applies to each individual round. Neither
+the fact table nor the eligibility of existing seed contacts changes
+during such a continuation. Testing each new contact once and retaining
+the three negative-cover flags suffices. Thus the $w^2+2w$ bound on
+probes per frame includes the entire continuation. The policy may
+change the order because an ancestor's proof can be delayed.
+
+The [independent forecasts](../bench/results/crj-posting-oracle/solo/predictions.jsonl)
+match all [70 worker attempts](../bench/results/crj-posting-oracle/solo/runs.jsonl)
+at `8f6589ac10023674618aa41445c0376ec1982805`, including the five fresh
+controls, typed answers and absence of fallback.
+
+| Policy | Events | Edges | Rounds | Frames | Probes | Live | Negative covers | Relays |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| solo1 | 561,918 | 339,317 | 280,847 | 424,425 | 67,235 | 9,909 | 8,106 | 224 |
+| solo4 | 541,288 | 323,292 | 270,532 | 431,427 | 271,941 | 25,692 | 11,044 | 341 |
+
+Both reduced total table lookups by over 92%, at the cost of 340 and
+56 additional graph deliveries. At width four the differences were
+$-2,+6,-56,+108$ deliveries on `129`, `133`, `123` and `143`, respectively,
+with six ties. Both widths still had 112 non-singleton rounds with
+at most four roles. The same [literal all-order tests](../bench/results/crj-posting-oracle/solo/checks.json)
+pass on both graph families.
+
+A five-vertex counterexample uses edges $0\to4$, $1\to1,2$ and
+$2\to1,4$ with positive-length demands $(2,4),(1,3),(1,4)$.
+At either width, ordinary sink needs six events and four probes.
+Continuation needs eight events and eight or nine probes. Conversely
+with edges $0\to5$, $1\to3,4$, $2\to1,5$ and demands
+$(2,5),(1,4),(1,5)$, continuation reduces twelve deliveries to ten.
+The best directional prices are five and six respectively.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.sink_checks --solo | cmp - "$r/solo/checks.json"
+s=bench.vldb.crj.postings.sink_dispatch
+python3 -B -m "$s" --solo report
+python3 -B -m "$s" --solo forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/solo.jsonl"
+cmp "$PRIVATE/solo.jsonl" "$r/solo/predictions.jsonl"
+python3 -B -m "$s" --solo capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/solo-worker"
+python3 -B -m "$s" --solo project "$PRIVATE/solo.jsonl" "$WORKER" \
+    "$PRIVATE/solo-worker/probe" --revision 8f6589ac10023674618aa41445c0376ec1982805 \
+    > "$PRIVATE/solo-runs.jsonl"
+```
+
 ## When an optimal order can be computed with advice
 
 Consider the subproblem with one common target $t$ and a set of distinct

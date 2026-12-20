@@ -29,7 +29,10 @@ class Counters:
     rect_no: int = 0
 
 
-def _preflight(f, r, index, answers, stats):
+_RESTART = object()
+
+
+def _preflight(f, r, index, answers, stats, possible, old):
     ordinary = verdict(f, r, not f.arrived.isdisjoint(r.arrived))
     if ordinary is not None:
         return ordinary[1], ()
@@ -43,17 +46,21 @@ def _preflight(f, r, index, answers, stats):
         ((f.root,), targets, r.complete),
         (sources, targets, f.complete and r.complete),
     )):
-        for pair in product(left, right):
+        m, n = old
+        for i, j in product(range(len(left)), range(len(right))):
+            if (kind == 0 and i < m) or (kind == 1 and j < n) or (kind == 2 and i < m and j < n):
+                continue
+            pair = left[i], right[j]
             stats.probes += 1
             rank = index.get(pair)
             if rank is None:
                 stats.citation_miss += 1
-                complete = False
+                possible[kind] = False
             elif answers[rank] is None:
                 stats.live += 1
                 stats.citation_miss += 1
                 links.append(rank)
-                complete = False
+                possible[kind] = False
             elif answers[rank]:
                 stats.citation_yes += 1
                 stats.relayed += 1
@@ -61,7 +68,7 @@ def _preflight(f, r, index, answers, stats):
                 return True, ()
             else:
                 stats.citation_no += 1
-        covers.append(complete)
+        covers.append(complete and possible[kind])
     if any(covers):
         stats.sealed += 1
         stats.rect_no += not any(covers[:2])
@@ -103,7 +110,8 @@ def _explore(start, inspect):
     return solved, ()
 
 
-def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, limit=2_000_000, visits=8_000_000):
+def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, solo=False,
+        limit=2_000_000, visits=8_000_000):
     """Answers are inserted in proof order. The caller replays its original rows."""
     if type(width) is not int or width < 1:
         raise ValueError("expected a positive integral width")
@@ -132,18 +140,22 @@ def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, limit=2
             sources[s] = Seed(s, a)
         if t not in targets:
             targets[t] = Seed(t, b)
-        return _preflight(sources[s], targets[t], index, answers, stats)
+        f, r = sources[s], targets[t]
+        possible, old = [True]*3, (0, 0)
+        proof, links = _preflight(f, r, index, answers, stats, possible, old)
+        if not solo or proof is not None or links:
+            return proof, links
+        # This vertex itself remains a sink until its first unresolved contact.
+        while True:
+            old = len(f.first), len(r.first)
+            advance((i,))
+            proof, links = _preflight(f, r, index, answers, stats, possible, old)
+            if proof is not None:
+                return proof, ()
+            if links:
+                return _RESTART, ()
 
-    start = 0
-    while start < len(demands):
-        if answers[start] is not None:
-            start += 1
-            continue
-        solved, sink = _explore(start, inspect)
-        if solved is not None:
-            i, value = solved
-            answers[i] = result[demands[i]] = value
-            continue
+    def advance(sink):
         roots = {}
         for i in sink:
             s, t = demands[i]
@@ -165,6 +177,19 @@ def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, limit=2
         for key in selected:
             neighbor, _ = roots[key].advance(width)
             stats.edges += neighbor is not None
+
+    start = 0
+    while start < len(demands):
+        if answers[start] is not None:
+            start += 1
+            continue
+        solved, sink = _explore(start, inspect)
+        if solved is None:
+            advance(sink)
+        else:
+            i, value = solved
+            if value is not _RESTART:
+                answers[i] = result[demands[i]] = value
     min_progress = 2 if finance is None else 1
     if not min_progress*stats.rounds <= stats.events <= stats.max_roots*stats.rounds:
         raise ArithmeticError("invalid exposure charge")

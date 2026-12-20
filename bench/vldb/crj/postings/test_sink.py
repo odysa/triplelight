@@ -66,6 +66,20 @@ class SinkCases(unittest.TestCase):
         self.assertEqual(list(result), rows[::-1])
         self.assertEqual((c.rect_yes, c.rounds, c.max_roots), (1, 2, 2))
 
+    def test_solo_can_save_or_add_a_round(self):
+        worse = Graph(range(5), [(0, 4), (1, 1), (1, 2), (2, 1), (2, 4)])
+        better = Graph(range(6), [(0, 5), (2, 1), (2, 5), (1, 3), (1, 4)])
+        for graph, rows, first, second, best in (
+            (worse, [(2, 4), (1, 3), (1, 4)], 6, 8, 5),
+            (better, [(2, 5), (1, 4), (1, 5)], 12, 10, 6),
+        ):
+            for width in (1, 4):
+                a, _ = run(graph, rows, True, False, width)
+                b, optimum, _ = check(graph, rows, True, False, width, solo=True)
+                self.assertEqual((a.events, b.events, optimum), (first, second, best))
+                self.assertLess(b.visits, a.visits)
+                self.assertEqual(b.probes > a.probes, first < second)
+
     def test_visit_and_delivery_limits_never_return_partial_answers(self):
         g, rows = wheel(3, 5, 2)
         for kw in (dict(limit=0), dict(limit=7), dict(visits=1)):

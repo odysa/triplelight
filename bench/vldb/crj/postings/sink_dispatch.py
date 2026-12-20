@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from dataclasses import fields
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -20,24 +21,27 @@ from .wdbench import wdbench
 REVISION = "87cae88ea6e894e8087413adf04b22248e0c39c9"
 WIDTHS = {"sink1": 1, "sink4": 4}
 MODES = (*WIDTHS, *CONTROLS)
+SOLO_REVISION = "8f6589ac10023674618aa41445c0376ec1982805"
+SOLO = {"solo1": 1, "solo4": 4}
+SOLO_MODES = (*SOLO, *MODES)
 MAPPING = dict(sink_frames="visits", sink_live="live", sink_components="rounds",
                sink_cycles="cycle_rounds", sink_roles="events", sink_max_roles="max_roots",
                sink_max_members="max_scc", sink_max_depth="max_depth")
 
 
 def metrics(mode):
-    return basic_metrics(mode) + (tuple(MAPPING) if mode in WIDTHS else ())
+    return basic_metrics(mode) + (() if mode in CONTROLS else tuple(MAPPING))
 
 
-def replay(graph, obj, **_):
+def replay(graph, obj, *, solo=False, **_):
     audit = Transcript(obj, graph)
     rows = pairs(obj["pairs"])
     if not audit.meeting or audit.advance or len(rows) != len(set(rows)):
         raise ValueError("expected the original first-distinct meeting batch")
     memo = control(graph, rows, obj["plus"], obj["inverse"], meeting=True, advance=False, audit=audit)
     predictions = {}
-    for mode, width in WIDTHS.items():
-        c, answers = run(graph, rows, obj["plus"], obj["inverse"], width)
+    for mode, width in (SOLO if solo else WIDTHS).items():
+        c, answers = run(graph, rows, obj["plus"], obj["inverse"], width, solo=solo)
         if answers != memo.answers:
             raise ArithmeticError("sink answers differ from meeting")
         predictions[mode] = vars(c)
@@ -45,13 +49,13 @@ def replay(graph, obj, **_):
                 predictions=predictions)
 
 
-def validate_counts(c, pairs, positive, width, ceiling):
+def validate_counts(c, pairs, positive, width, ceiling, solo):
     if (set(c) != {f.name for f in fields(Counters)}
             or any(type(v) is not int or v < 0 for v in c.values())):
         raise ValueError("invalid sink fields")
     rounds, cycles, visits = c["rounds"], c["cycle_rounds"], c["visits"]
     if (not cycles <= rounds <= min(ceiling, c["events"])
-            or not pairs+rounds <= visits <= pairs*(pairs+rounds)
+            or not pairs+(cycles if solo else rounds) <= visits <= pairs*(pairs+rounds)
             or not 1 <= c["max_depth"] <= pairs
             or not int(rounds > 0) <= c["max_scc"] <= pairs
             or (cycles > 0) != (c["max_scc"] > 1)
@@ -66,33 +70,36 @@ def validate_counts(c, pairs, positive, width, ceiling):
         raise ValueError("inconsistent sink schedule")
 
 
-def validate(records):
+def validate(records, solo=False):
     control_cases = fixed(lines(RESULTS / "spokes" / "predictions.jsonl"))
+    prior = validate(lines(RESULTS / "sink" / "predictions.jsonl")) if solo else {}
+    modes = SOLO if solo else WIDTHS
     index = {}
     for row, ref in zip(records, control_cases.values(), strict=True):
         if (set(row) != set(ref)
                 or any(row[k] != v or type(row[k]) is not type(v) for k, v in ref.items()
                        if k not in ("reader_requests", "predictions"))
                 or type(row["reader_requests"]) is not int or row["reader_requests"] < 0
-                or set(row["predictions"]) != set(WIDTHS)):
+                or set(row["predictions"]) != set(modes)):
             raise ValueError("unexpected sink trace or coverage")
-        comparison = {"meeting": ref["memo"]}
-        for mode, width in WIDTHS.items():
+        comparison = dict(prior[row["id"]][1]) if solo else {"meeting": ref["memo"]}
+        for mode, width in modes.items():
             old = ref["predictions"][f"spokes{width}"]
             comparison[f"spokes{width}"] = old["counts"]
             c = row["predictions"][mode]
-            validate_counts(c, row["pairs"], row["positive"], width, old["optimum"]["lower"])
+            validate_counts(c, row["pairs"], row["positive"], width, old["optimum"]["lower"], solo)
             comparison[mode] = {k: c[MAPPING.get(k, k)] for k in metrics(mode)}
         index[row["id"]] = row, comparison
     return index
 
 
-def compare(records, ledger):
-    check_runs(ledger, 7, MODES, metrics)
-    if ledger["revision"] != REVISION:
+def compare(records, ledger, solo=False):
+    modes = SOLO_MODES if solo else MODES
+    check_runs(ledger, 8 if solo else 7, modes, metrics)
+    if ledger["revision"] != (SOLO_REVISION if solo else REVISION):
         raise ValueError("unexpected sink worker")
-    index = validate(records)
-    totals = {m: Counter() for m in MODES}
+    index = validate(records, solo)
+    totals = {m: Counter() for m in modes}
     for row in ledger["runs"]:
         meta, comparison = index[row["id"]]
         mode = row["policy"]
@@ -107,6 +114,7 @@ def compare(records, ledger):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--solo", action="store_true")
     commands = parser.add_subparsers(required=True, dest="action")
     private = commands.add_parser("forecast")
     for name in ("source", "store", "reader", "original", "expanded"):
@@ -119,25 +127,26 @@ def main():
         redact.add_argument(name, type=Path)
     redact.add_argument("--revision", required=True)
     check = commands.add_parser("report")
-    check.add_argument("--directory", type=Path, default=RESULTS / "sink")
+    check.add_argument("--directory", type=Path)
     args = parser.parse_args()
+    modes = SOLO_MODES if args.solo else MODES
     if args.action == "forecast":
         args.group, args.policy, args.prices = "both", "meeting", None
-        for row in wdbench(args, None, evaluate=replay):
+        for row in wdbench(args, None, evaluate=partial(replay, solo=args.solo)):
             print(json.dumps(row, sort_keys=True), flush=True)
     elif args.action == "capture":
         os.umask(0o077)
         os.environ["RAYON_NUM_THREADS"] = "2"
-        capture(args, MODES)
+        capture(args, modes)
     elif args.action == "project":
-        ledger = project(args.binary, args.prefix, args.revision, 7, MODES, metrics)
-        compare(lines(args.forecasts), ledger)
+        ledger = project(args.binary, args.prefix, args.revision, 8 if args.solo else 7, modes, metrics)
+        compare(lines(args.forecasts), ledger, args.solo)
         runs = ledger.pop("runs")
         for row in [ledger, *runs]:
             print(json.dumps(row, sort_keys=True))
     else:
-        directory = args.directory
-        totals = compare(lines(directory / "predictions.jsonl"), read_ledger(directory / "runs.jsonl"))
+        directory = args.directory or RESULTS / ("solo" if args.solo else "sink")
+        totals = compare(lines(directory / "predictions.jsonl"), read_ledger(directory / "runs.jsonl"), args.solo)
         print(json.dumps(totals, sort_keys=True, indent=2))
 
 

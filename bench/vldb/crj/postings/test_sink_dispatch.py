@@ -34,3 +34,19 @@ class PublicSink(unittest.TestCase):
             changed[-1]["predictions"]["sink1"][key] = 10**12
             with self.assertRaises(ValueError):
                 validate(changed)
+
+    def test_continuation_matches_both_fresh_baselines(self):
+        folder = RESULTS / "solo"
+        runs = read_ledger(folder / "runs.jsonl")
+        cases = lines(folder / "predictions.jsonl")
+        totals = compare(cases, runs, solo=True)
+        self.assertEqual(len(runs["runs"]), 70)
+        for w, delta in ((1, 340), (4, 56)):
+            old, new = totals[f"sink{w}"], totals[f"solo{w}"]
+            self.assertEqual(new["events"]-old["events"], delta)
+            self.assertLess(new["citation_miss"], old["citation_miss"])
+        with self.assertRaises(ValueError):
+            compare(cases, runs)
+        cases[-1]["predictions"]["solo4"]["visits"] = 0
+        with self.assertRaises(ValueError):
+            validate(cases, True)

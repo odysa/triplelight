@@ -47,7 +47,7 @@ def orders(graph, rows, plus, inverse, width, *, cap=7, objective=minimum):
         yield order, objective(certs)
 
 
-def check(graph, rows, plus, inverse, width):
+def check(graph, rows, plus, inverse, width, *, solo=False):
     truth = offline(graph, rows, plus, inverse).decisions
     ledger = []
 
@@ -56,10 +56,11 @@ def check(graph, rows, plus, inverse, width):
             raise ArithmeticError("bad component charge")
         ledger.append(tokens)
 
-    c, observed = run(graph, rows, plus, inverse, width, charge=charge)
+    c, observed = run(graph, rows, plus, inverse, width, charge=charge, solo=solo)
     flat = [token for group in ledger for token in group]
     if (truth != observed or len(flat) != c.events or len(flat) != len(set(flat))
-            or len(ledger) != c.rounds or max(map(len, ledger), default=0) != c.max_roots):
+            or len(ledger) != c.rounds or max(map(len, ledger), default=0) != c.max_roots
+            or c.probes > c.visits*width*(width+2)):
         raise ArithmeticError("incorrect answers or reused tokens")
     costs = []
     observed_cost = None
@@ -77,13 +78,13 @@ def check(graph, rows, plus, inverse, width):
     return c, best, len(costs)
 
 
-def exhaustive(n_nodes, requests, fixed, arcs):
+def exhaustive(n_nodes, requests, fixed, arcs, *, solo=False):
     n = plans = rows = cycles = width_seen = 0
     worst = Fraction()
     for mask in range(1 << len(arcs)):
         graph = Graph(range(n_nodes), fixed + [a for i, a in enumerate(arcs) if mask >> i & 1])
         for inv, plus, width in product((False, True), (False, True), (1, 4)):
-            c, optimum, count = check(graph, requests, plus, inv, width)
+            c, optimum, count = check(graph, requests, plus, inv, width, solo=solo)
             n += 1
             plans += count
             cycles += c.cycle_rounds
@@ -133,13 +134,19 @@ def hidden(k, length, width):
                 randomized_lower=str(Fraction((k+1)*length, 2*c.rounds)))
 
 
-def audit():
-    tiny = exhaustive(3, [(1, 2), (0, 0), (1, 0), (0, 2)], [], list(product(range(3), repeat=2)))
+def audit(*, solo=False):
+    tiny = exhaustive(3, [(1, 2), (0, 0), (1, 0), (0, 2)], [], list(product(range(3), repeat=2)), solo=solo)
     joint = exhaustive(4, [(0, 2), (1, 3)], [(0, 1), (1, 0), (2, 3), (3, 2)],
-                       [(i, i) for i in range(4)] + list(product((0, 1), (2, 3))))
-    return dict(exhaustive=tiny, coupled_cycles=joint,
-                wheels=[hidden(k, k*k, w) for k, w in product((2, 4, 8, 16), (1, 4))])
+                       [(i, i) for i in range(4)] + list(product((0, 1), (2, 3))), solo=solo)
+    result = dict(exhaustive=tiny, coupled_cycles=joint)
+    if not solo:
+        result["wheels"] = [hidden(k, k*k, w) for k, w in product((2, 4, 8, 16), (1, 4))]
+    return result
 
 
 if __name__ == "__main__":
-    print(json.dumps(audit(), indent=2, sort_keys=True))
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--solo", action="store_true")
+    print(json.dumps(audit(solo=parser.parse_args().solo), indent=2, sort_keys=True))
