@@ -316,7 +316,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch "))
+                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry "))
                         save()
 
 
@@ -337,9 +337,9 @@ def main():
                      help="run a separate untimed HTTP trace after all timings")
     run.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
     run.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=["adaptive"])
-    run.add_argument("--filter", choices=("sweep", "fence", "target", "adaptive", "hybrid"),
+    run.add_argument("--filter", choices=("sweep", "fence", "carry", "target", "adaptive", "hybrid"),
                      help="apply a bounded streaming filter to small or skewed tail pairs")
-    run.add_argument("--multi", choices=("off", "window", "feedback", "adaptive"),
+    run.add_argument("--multi", choices=("off", "window", "feedback", "carry", "adaptive"),
                      help="multi-list shrinking mask suite using the --needles fixture")
     run.add_argument("--prime", action="store_true",
                      help="run the same seven ordinary posting queries before every multi-list arm")

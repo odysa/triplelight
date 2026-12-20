@@ -77,12 +77,15 @@ def events(raw):
             rb"packed_tail action=(build|hit) shape=(dense|sparse) rows=\d+ bytes=\d+ "
             rb"direct_frames=(\d+) osp_frames=(\d+) gap_frames=(\d+)", line)
         filtered = re.fullmatch(
-            rb"packed_filter mode=(sweep|fence|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
+            rb"packed_filter mode=(sweep|fence|carry|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
             rb"direct_frames=(\d+)", line)
         multi = re.fullmatch(
-            rb"packed_multi policy=(window|feedback|adaptive) input_rows=\d+ rounds=(\d+) changes=(\d+) "
+            rb"packed_multi policy=(window|feedback|carry|adaptive) input_rows=\d+ rounds=(\d+) changes=(\d+) "
             rb"resident=(\d+) target_blocks=(\d+) visits=(\d+) direct_frames=(\d+)", line)
         scratch = re.fullmatch(rb"packed_scratch source=(local|borrowed|declined) requested=1048576", line)
+        replay = re.fullmatch(rb"packed_carry replays=(\d+)", line)
+        if replay and int(replay[1]):
+            counts["frames.replays"] += int(replay[1])
         if scratch:
             counts["scratch." + scratch[1].decode()] += 1
         if multi:
@@ -210,9 +213,9 @@ def main():
     parser.add_argument("--ids", type=Path)
     parser.add_argument("--http", type=Path)
     parser.add_argument("--reference", type=Path)
-    parser.add_argument("--filter", choices=("off", "sweep", "fence", "target", "adaptive", "hybrid"), default="off")
+    parser.add_argument("--filter", choices=("off", "sweep", "fence", "carry", "target", "adaptive", "hybrid"), default="off")
     parser.add_argument("--order", choices=("off", "guarded", "pair"), default="off")
-    parser.add_argument("--multi", choices=("off", "window", "feedback", "adaptive"), default="off")
+    parser.add_argument("--multi", choices=("off", "window", "feedback", "carry", "adaptive"), default="off")
     parser.add_argument("--borrow", action="store_true", help="allow one scratch loan from a sibling index")
     parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     parser.add_argument("--cohort", choices=("single", "multi", "pairs", "all"), default="pairs")

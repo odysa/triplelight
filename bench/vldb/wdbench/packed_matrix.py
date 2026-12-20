@@ -26,9 +26,10 @@ def summary(records, arm, multi, borrow):
         require(arm != "off" or not events, "disabled control dispatched")
         require(arm != "plain" or all(k.startswith("seed.") for k in events), "plain control read masks")
         require(borrow or not events.get("scratch.borrowed"), "unrequested quota loan")
+        require(not {"filter.carry", "frames.replays"} & events.keys(), "unexpected frame carry")
         active = {k for k in events if k.startswith("multi.")}
         require(not active or (multi == "adaptive" and events.get("multi.adaptive")
-                               and not {"multi.window", "multi.feedback"} & active),
+                               and not {"multi.window", "multi.feedback", "multi.carry"} & active),
                 "unexpected multi-list policy")
         calls.update(events)
         hits = [k for k, n in events.items() if n and not k.startswith("frames.")]
