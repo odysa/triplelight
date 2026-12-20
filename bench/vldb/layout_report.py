@@ -8,7 +8,7 @@ from math import ceil, isclose
 from pathlib import Path
 from statistics import median
 
-from layout_trials import FILES, NAMES, load_queries, parity, require, schedule
+from layout_trials import FILES, NAMES, check_pair, formats, load_queries, parity, require, schedule, settings
 
 
 def verify_build(row, triples, ledger):
@@ -62,6 +62,9 @@ def sequence(meta):
     policies = meta["policies"]
     names = list(policies)
     require(names and names[0] == "main" and set(meta["releases"]) == set(names), "missing baseline")
+    if "settings" in meta or "packing_control" in names:
+        require(meta.get("settings") == {name: settings(name) for name in names}, "unexpected environment switches")
+    check_pair(meta["releases"])
     tools = {}
     for name, config in policies.items():
         require(tuple(config) == NAMES[name], "unexpected policy")
@@ -79,6 +82,8 @@ def read_samples(meta, records):
     for block, arm in meta["builds"]:
         row = next(records, None)
         require(row and (row["kind"], row["block"], row["arm"]) == ("build", block, arm), "missing build")
+        if "settings" in meta:
+            require(row.get("formats") == formats(arm), "incorrect physical format")
         verify_build(row, meta["triples"], ledger)
         builds[arm].append(row)
     summary = dict(builds={name: build_summary(rows, meta["triples"]) for name, rows in builds.items()})
@@ -121,13 +126,41 @@ def read_samples(meta, records):
     return summary
 
 
+def validate_frames(frames, meta, sample_count):
+    from verify_frames import BLOCK, windows
+    require(set(frames) == set(meta["policies"]) - {"main"}, "missing decoded comparison")
+    triples = meta["triples"]
+    blocks = (triples + BLOCK - 1) // BLOCK
+    selected = [i for part in windows(blocks, None, sample_count, 2, 44) for i in part]
+    rows = sum(min(BLOCK, triples - i*BLOCK) for i in selected)
+    seen = {}
+    for name, checks in frames.items():
+        require([x["order"] for x in checks] == list(FILES[2:]), "missing decoded order")
+        for result in checks:
+            require(result["rows"] == triples and result["checked_rows"] == rows
+                    and result["checked_blocks"] == len(selected) and result["full"] == (len(selected) == blocks),
+                    "invalid frame coverage")
+            format_id = formats(name)[result["order"]]
+            require(result["formats"] == ["RDFIDX05", format_id], "layout control did not take effect")
+            digest = result["checked_sha256"]
+            require(len(bytes.fromhex(digest)) == 32 and seen.setdefault(result["order"], digest) == digest,
+                    "decoded ID mismatch")
+
+
 def report(root):
     seals = json.loads((root / "complete.json").read_bytes())
-    require(set(seals) == {"samples.jsonl", "setup.json"}, "incomplete receipt")
+    base = {"samples.jsonl", "setup.json"}
+    require(set(seals) in [base, base | {"frames.json"}], "incomplete receipt")
     for name, expected in seals.items():
         require(sha256((root / name).read_bytes()).hexdigest() == expected, "changed receipt")
     meta = json.loads((root / "setup.json").read_bytes())
     require(meta["format"] == "layout-ablation-v1" and meta["boot"], "invalid manifest")
+    windows = meta.get("frame_windows", 0)
+    require(isinstance(windows, int) and windows >= 0 and ("frames.json" in seals) == bool(windows),
+            "missing frame check")
+    if windows:
+        frames = json.loads((root / "frames.json").read_bytes())
+        validate_frames(frames, meta, windows)
     pins = {name: sha256(" ".join(s.splitlines()).encode()).hexdigest()
             for name, s in load_queries(meta["suite"])}
     require(list(pins.items()) == list(meta["query_sha256"].items()), "workload drift")

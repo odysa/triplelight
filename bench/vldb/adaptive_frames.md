@@ -198,3 +198,31 @@ Peak RSS includes the input sample and runtime. Allocation capacities
 describe the returned vectors, excluding stack space and allocator
 overhead. The sum of encoded capacities measures cumulative output
 allocation across a pass. Only one encoded result is live at a time.
+
+## Paired Linux layout trial
+
+Use two dedicated build targets for the baseline and candidate. Each
+release directory must contain its own `triplelight` and `wdbench-ids`.
+The candidate executable pair is reused for both `--fast` and `--adaptive`.
+Use a synthetic benchmark name matching the input file. For example,
+
+```sh
+RAYON_NUM_THREADS=4 python3 bench/vldb/layout_trials.py "$INPUT" synthetic:lubm "$TRIPLES" "$OUTPUT" \
+  --main "$BASE" --fast "$CANDIDATE" --adaptive "$CANDIDATE" --work "$WORK" \
+  --arms main packing_control packing gap dictionary adaptive combined --frame-windows 1024
+python3 bench/vldb/layout_report.py "$OUTPUT"
+```
+
+The driver clears inherited `TL_*` and `TRIPLELIGHT_*` options. Both the
+build and fresh process environments set `TL_FAST_V5=1` only for
+`packing` and explicitly use 0 in all other arms. The V6 codec always
+uses grouped bit operations. Thus compare `packing_control` with `packing`
+to isolate the V5 change. Compare `packing` with each adaptive writer
+to isolate encoding, and `adaptive` with `combined` to isolate projection.
+The setup records both switches and executable hashes. The driver requires
+separate main executables and identical candidate binaries for all six
+arms. The report checks all file hashes on both V5 controls against main,
+index headers on every build, independent ordered samples after timing,
+and the typed answer comparisons. Preserve the build revisions and
+compiler commands alongside the report. A binary hash alone does not
+identify its source revision.

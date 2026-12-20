@@ -1,12 +1,16 @@
 """Reject plausible but incomplete or unpaired physical-layout evidence."""
 from copy import deepcopy
 import json
+import os
+from unittest.mock import patch
+from types import SimpleNamespace
 from pathlib import Path
 import unittest
 from tempfile import TemporaryDirectory
 
-from layout_report import read_samples, report
-from layout_trials import FILES, NAMES, schedule
+from layout_report import read_samples, report, sequence, validate_frames
+from layout_trials import EXECUTABLES, FILES, NAMES, controls, formats, parity, schedule, settings
+from worker import worker_env
 
 
 class LayoutReceipt(unittest.TestCase):
@@ -33,6 +37,64 @@ class LayoutReceipt(unittest.TestCase):
 
     def run_check(self):
         return read_samples(deepcopy(self.meta), iter(deepcopy(self.ledger)))
+
+    def test_v5_switch_scoped_to_fresh_workers(self):
+        inherited = {"TL_FAST_V5": "1", "TL_CRJ": "x", "TL_POS_CALLS_PER_K": "1",
+                     "TRIPLELIGHT_SCRATCH_DIR": "inherited"}
+        with patch.dict(os.environ, inherited):
+            with controls("off", "off", "root"):
+                self.assertNotIn("TL_FAST_V5", os.environ)
+            for name in NAMES:
+                for stage in ("build", "query"):
+                    with controls("off", "off", "root", settings(name)[stage]):
+                        worker = worker_env(SimpleNamespace())
+                        self.assertEqual(worker["TL_FAST_V5"], "1" if name == "packing" else "0")
+                        self.assertNotIn("TL_CRJ", os.environ)
+                        self.assertNotIn("TL_POS_CALLS_PER_K", os.environ)
+                        self.assertEqual(os.environ["TRIPLELIGHT_SCRATCH_DIR"], "root")
+                    self.assertEqual({k: os.environ[k] for k in inherited}, inherited)
+
+    def test_packing_pair_and_adaptive_identity(self):
+        names = ["main", "packing_control", "packing", "gap", "dictionary", "adaptive", "combined"]
+        meta = dict(self.meta, policies={a: list(NAMES[a]) for a in names},
+                    settings={a: settings(a) for a in names}, builds=[list(i) for i in schedule(names, 1)],
+                    releases={a: dict.fromkeys(EXECUTABLES, ("a" if a == "main" else "b")*64) for a in names})
+        self.assertEqual(sequence(meta), names)
+        for name in names[1:]:
+            changed = deepcopy(meta)
+            changed["releases"][name]["wdbench-ids"] = "c"*64
+            with self.assertRaises(RuntimeError):
+                sequence(changed)
+        for stage in ("build", "query"):
+            changed = deepcopy(meta)
+            changed["settings"]["packing"][stage]["TL_FAST_V5"] = "0"
+            with self.assertRaisesRegex(RuntimeError, "environment"):
+                sequence(changed)
+        changed = deepcopy(meta)
+        changed["releases"]["main"]["triplelight"] = "b"*64
+        with self.assertRaisesRegex(RuntimeError, "separate"):
+            sequence(changed)
+        del meta["settings"]
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta)
+        with self.assertRaisesRegex(RuntimeError, "lossless"):
+            parity({"main": {"dictionary.unified": 1, "spo": 1}}, "packing_control",
+                   {"dictionary.unified": 1, "spo": 2})
+
+    def test_frame_selection_and_wire_labels(self):
+        names = ["main", "packing_control", "packing", "adaptive", "combined"]
+        meta = dict(policies=dict.fromkeys(names), triples=1099)
+        frames = {arm: [dict(order=k, rows=1099, checked_rows=331, checked_blocks=2,
+                             full=False, checked_sha256="a"*64, formats=["RDFIDX05", v])
+                        for k, v in formats(arm).items()] for arm in names[1:]}
+        self.assertEqual(frames["combined"][-1]["formats"], ["RDFIDX05", "RDFPOS02"])
+        validate_frames(frames, meta, 1)
+        for field, value in [("checked_blocks", 1), ("checked_rows", 500), ("checked_sha256", "b"*64),
+                             ("formats", ["RDFIDX05", "RDFIDX06"])]:
+            changed = deepcopy(frames)
+            changed["combined"][-1][field] = value
+            with self.assertRaises(RuntimeError):
+                validate_frames(changed, meta, 1)
 
     def test_separates_worker_reads_and_startup(self):
         results = self.run_check()
