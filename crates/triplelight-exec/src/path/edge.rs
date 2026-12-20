@@ -165,12 +165,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         .unwrap_or_else(|e| storage_failure(e));
                 }
                 if key == o && keys.len() > 1 {
-                    let mut n = 0usize;
-                    out.values.sort_unstable_by_key(|row| {
-                        if n.is_multiple_of(4096) { self.check() }
-                        n += 1;
-                        order(row)
-                    });
+                    // Counting key extractions has a measurable cost in
+                    // a sort. A caller without an interrupt needs no poll.
+                    if self.interrupt.is_none() {
+                        out.values.sort_unstable_by_key(order);
+                    } else {
+                        let mut n = 0usize;
+                        out.values.sort_unstable_by_key(|row| {
+                            if n.is_multiple_of(4096) { self.check() }
+                            n += 1;
+                            order(row)
+                        });
+                    }
                 }
             } else {
                 on_data!(self, |g| 'scan: for batch in g.scan(Perm::Pso, &[p]) {
