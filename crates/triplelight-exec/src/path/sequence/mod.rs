@@ -36,7 +36,7 @@ impl<'a, S: Snapshot + ?Sized> Scope<'a, S> {
 /// A buffer belongs solely to this speculation. Before growth reserve both
 /// allocations. Any refusal drops the entire stage, including prior output.
 impl<T> PathBuffer<'_, T> {
-    fn stage_capacity(&mut self, capacity: usize) -> Option<()> {
+    pub(in crate::path) fn stage_capacity(&mut self, capacity: usize) -> Option<()> {
         let old = self.values.capacity();
         if capacity <= old {
             return Some(());
@@ -54,7 +54,7 @@ impl<T> PathBuffer<'_, T> {
         Some(())
     }
 
-    fn stage(&mut self, make: impl FnOnce() -> T) -> Option<()> {
+    pub(in crate::path) fn stage(&mut self, make: impl FnOnce() -> T) -> Option<()> {
         if self.values.len() == self.values.capacity() {
             self.stage_capacity(self.values.len().checked_mul(2)?.max(4))?;
         }
