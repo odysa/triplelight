@@ -133,6 +133,10 @@ class PublishedAttribution(unittest.TestCase):
             self.assertEqual(len(rows), 2658)
             self.assertEqual([int(r["position"]) for r in rows], list(range(1, 2659)))
             report = result["comparisons"][mode]
+            checked = {r["case"] for r in rows if r["gate_jena_match"] == "1" or r["link_hdt_match"] == "1"}
+            self.assertEqual(len(checked), report["answers"]["independent"])
+            self.assertEqual(len(checked), 22)
+            self.assertEqual(report["answers"]["rows_checked"], 87783)
             wire = 0
             for row in rows:
                 diff = int(row["candidate_wall_ns"]) - int(row["control_wall_ns"])

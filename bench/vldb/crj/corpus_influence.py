@@ -95,7 +95,23 @@ def compare(control, candidate, active):
                 strata=strata, omissions=influence)
 
 
-def ledger(pair, active, static, combined, observer=None):
+def independent(pair, runs, references):
+    """Count the union of independently typed slots once across the reference engines."""
+    left, right = pair
+    common = {k for k in left.slots if left.slots[k].status == right.slots[k].status == "ok"}
+    results = [next(iter(runs[j.tag]["evidence"]["modes"].values()))["outcomes"] for j in pair]
+    matched = {}
+    for label, ref in references.items():
+        matched[label] = {k for k in common if isinstance(ref.get(k), list)}
+        require(all(ref[k] == results[0][k] == results[1][k] for k in matched[label]), "independent answer")
+    checked = set.union(*matched.values())
+    return dict(typed=len(common), independent=len(checked), overlap=sum(map(len, matched.values())) - len(checked),
+                checked_by={name: sorted(keys) for name, keys in matched.items()},
+                unreferenced=len(common - checked), rows_checked=sum(results[0][k][0] for k in checked),
+                rows_unreferenced=sum(results[0][k][0] for k in common - checked))
+
+
+def ledger(pair, active, static, combined, checked, observer=None):
     a, b = pair
     cols = ("ids_ratio_ppm", "http_ratio_ppm", "combined_ppm", "ids_over_http_factor_ppm")
     lines = []
@@ -104,6 +120,7 @@ def ledger(pair, active, static, combined, observer=None):
         delta = changes(left, right)
         row = dict(case=k, position=position, active=int(k in active), witness=int(k == WITNESS),
                    static_sites=len(static[k]["sites"]), static_both=int(any(s.endswith("/both") for s in static[k]["sites"])))
+        row.update({label + "_match": int(k in keys) for label, keys in checked.items()})
         for label, values in (("control", asdict(left)), ("candidate", asdict(right)), ("delta", delta)):
             row.update({f"{label}_{field}": v for field, v in values.items()})
         if observer:
@@ -128,6 +145,7 @@ def ledger(pair, active, static, combined, observer=None):
 
 def analyze(folder, runs, hashes, policy, source=None):
     checked = order.report(runs, hashes, policy)
+    references, sources = corpus.reference_sets(None)
     require(checked["comparisons"], "no paired sweeps")
     active = [k for k, batches in runs[corpus.OBSERVER]["observations"].items() if any(b["eligible"] for b in batches)]
     static = cp.pinned(cp.RESULTS / "crj-reference/static.json", corpus.observe.STATIC_SHA256)["records"]
@@ -142,6 +160,7 @@ def analyze(folder, runs, hashes, policy, source=None):
         left, right = pairs[mode] = tuple(phases.Job(folder, runs, t) for t in tags)
         jobs.update({r.tag: r.audit for r in (left, right)})
         comparisons[mode] = compare(left, right, active)
+        comparisons[mode]["answers"] = independent(pairs[mode], runs, references)
         if mode == "ids":
             observer = phases.Job(folder, runs, corpus.OBSERVER)
             sequence = checked["sequence"]
@@ -155,10 +174,12 @@ def analyze(folder, runs, hashes, policy, source=None):
         cross["first_modes"] = checked["order_sensitivity"]["first_modes"]
         cross["restart_models"] = {side: restart_sensitivity(pairs["http"][i], pairs["ids"][i])
                                    for i, side in enumerate(("control", "candidate"))}
-    tables = {m: ledger(pair, active, static, combined, observer if m == "ids" else None) for m, pair in pairs.items()}
+    tables = {m: ledger(pair, active, static, combined, comparisons[m]["answers"]["checked_by"],
+                        observer if m == "ids" else None) for m, pair in pairs.items()}
     result = dict(format="crj-influence-v1", policy=policy, active=active, jobs=jobs, comparisons=comparisons,
                   cross_interface=cross, pending=checked["pending"], packs_sha256=checked["packs_sha256"],
-                  static_sha256=corpus.observe.STATIC_SHA256, ledger_tsv_sha256={m: digest(r) for m, r in tables.items()})
+                  static_sha256=corpus.observe.STATIC_SHA256, reference_sha256=sources,
+                  ledger_tsv_sha256={m: digest(r) for m, r in tables.items()})
     return result, tables
 
 
