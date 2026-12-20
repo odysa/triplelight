@@ -125,6 +125,14 @@ answer is exported through the bounded JSON writer after the ID timer stops.
 Only complete answers have a typed digest. Exclude failed and oversized
 observations from successful latency measurements and show their counts.
 
+### Optional Linux worker isolation
+
+Use the [delegated cgroup v2 protocol](cgroup.md) to limit each HTTP
+server or Rust ID worker and its descendants. Pass both
+`--cgroup-parent DIR` and `--cgroup-memory-mb N` to `run.py`. Keep this
+whole-worker limit separate from the query budget, cache and answer caps.
+The controller and answer checker stay outside the worker cgroup.
+
 ## Verification and receipts
 
 `receipt.json` records inputs, hashes and budgets. `samples.jsonl` is flushed

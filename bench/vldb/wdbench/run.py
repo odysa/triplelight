@@ -15,6 +15,7 @@ from prepare import cases, digest, manifest
 from worker import session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cgroup_v2 import Budget
 from run_queries import canonical
 
 DATASET = "10.5281/zenodo.13741626"
@@ -203,6 +204,8 @@ def run(args):
     )
     if args.blank_node_check:
         receipt["blank_node_check"] = args.blank_node_check
+    if args.cgroup:
+        receipt["cgroup_v2"] = args.cgroup.controls
     expected = reference(args.reference, receipt)
     args.output.mkdir()
     (args.output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
@@ -252,6 +255,8 @@ def main(argv=None):
     parser.add_argument("--startup-timeout", type=float, default=300)
     parser.add_argument("--memory-mb", type=int, default=1024)
     parser.add_argument("--cache-mb", type=int, default=6144)
+    parser.add_argument("--cgroup-parent", type=Path, help="delegated Linux cgroup v2 parent")
+    parser.add_argument("--cgroup-memory-mb", type=int, help="hard budget in MiB per worker, no swap")
     parser.add_argument("--max-rows", type=int, default=100_000)
     parser.add_argument("--max-bytes", type=int, default=32 << 20)
     parser.add_argument("--reference", type=Path, help="frozen independent typed answer digests")
@@ -267,6 +272,14 @@ def main(argv=None):
         parser.error("use finite positive deadlines and nonnegative grace")
     if min(args.max_bytes, args.max_rows, args.memory_mb, args.cache_mb) < 1:
         parser.error("budgets must be positive")
+    if (args.cgroup_parent is None) != (args.cgroup_memory_mb is None):
+        parser.error("provide --cgroup-parent and --cgroup-memory-mb together")
+    args.cgroup = None
+    if args.cgroup_parent is not None:
+        try:
+            args.cgroup = Budget(args.cgroup_parent, args.cgroup_memory_mb)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     return run(args)
 
 

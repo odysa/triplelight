@@ -102,6 +102,7 @@ class Worker:
         self.args = args
         self.scratch = scratch
         self.proc = None
+        self.leaf = self.spill = self.ready = None
         self.starts = 0
         self.wall_limit = args.timeout + args.grace
 
@@ -125,9 +126,27 @@ class Worker:
         else:
             command = self.pipe_command()
             stream = subprocess.PIPE
-        self.proc = subprocess.Popen(command, stdin=stream, stdout=stream, stderr=subprocess.DEVNULL, env=env)
         self.starts += 1
-        with deadline(args.startup_timeout):
+        if getattr(args, "cgroup", None):
+            self.leaf = args.cgroup.create()
+        try:
+            if self.leaf:
+                self.spill = tempfile.TemporaryDirectory(dir=self.scratch)
+                env["TRIPLELIGHT_SCRATCH_DIR"] = self.spill.name
+                command = self.leaf.command(command)
+            self.proc = subprocess.Popen(command, stdin=stream, stdout=stream, stderr=subprocess.DEVNULL, env=env)
+            self.await_ready()
+            if self.leaf:
+                self.ready = self.leaf.snapshot(self.proc)
+        except Exception as exc:
+            if self.leaf:
+                timed_out = isinstance(exc, (TimeoutError, DeadlineExceeded))
+                reason = self.stop("startup_timeout" if timed_out else "startup_failure")
+                raise RuntimeError(f"{self.mode} {reason}") from exc
+            raise
+
+    def await_ready(self):
+        with deadline(self.args.startup_timeout):
             if self.mode == "http":
                 count = self.http_count()
             else:
@@ -135,7 +154,7 @@ class Worker:
                 if len(fields) != 2 or fields[0] != b"ready" or not fields[1].isdigit():
                     raise RuntimeError(f"{self.mode} worker failed startup verification")
                 count = int(fields[1])
-            if count != args.expected_triples:
+            if count != self.args.expected_triples:
                 raise RuntimeError(f"wrong store cardinality ({count})")
             if self.proc.poll() is not None:
                 raise RuntimeError("worker exited during startup")
@@ -151,14 +170,36 @@ class Worker:
         else:
             raise RuntimeError("HTTP process did not start")
         record, body = post(self.port, b"SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }", 4096, self.wall_limit)
+        if record["status"] == "timeout":
+            raise TimeoutError("HTTP startup count timed out")
         if record["status"] != "ok":
             raise RuntimeError("HTTP startup count failed")
         return int(json.loads(body)["results"]["bindings"][0]["n"]["value"])
 
-    def stop(self):
-        if self.proc is None:
-            return
+    def stop(self, reason="complete"):
         proc, self.proc = self.proc, None
+        if proc is not None:
+            self.reap(proc)
+        if self.leaf:
+            leaf, self.leaf = self.leaf, None
+            try:
+                final = leaf.close()
+                if final["oom_kill"]:
+                    reason = "worker_oom" if self.ready else "startup_oom"
+                segment = dict(mode=self.mode, start=self.starts, reason=reason,
+                               worker_exit=proc.returncode if proc else None,
+                               controls=leaf.controls, ready=self.ready, final=final)
+                with (self.args.output / "cgroups.jsonl").open("a") as out:
+                    print(json.dumps(segment, separators=(",", ":")), file=out)
+            finally:
+                self.ready = None
+                if self.spill:
+                    self.spill.cleanup()
+                    self.spill = None
+        return reason
+
+    @staticmethod
+    def reap(proc):
         if proc.poll() is None:
             proc.terminate()
             try:
@@ -174,8 +215,11 @@ class Worker:
                     pass
 
     def ask(self, query):
+        if self.leaf and self.proc.poll() is not None:
+            self.stop("exited_between_requests")
         if self.proc is None:
             self.start()
+        before = self.leaf.snapshot(self.proc) if self.leaf else None
         started = time.perf_counter_ns()
         try:
             with deadline(self.wall_limit):
@@ -183,20 +227,24 @@ class Worker:
                     result, body = post(self.port, query, self.args.max_bytes, self.wall_limit)
                 else:
                     result, body = embedded(self.proc, query, self.args.max_bytes, self.mode)
-            result.update(wall_ns=time.perf_counter_ns() - started, start=self.starts)
-            return result, body
         except (DeadlineExceeded, TimeoutError):
-            status = "client_timeout"
+            result, body = {"status": "client_timeout", "aborted": True}, None
         except Oversized:
-            status = "oversized_bytes"
+            result, body = {"status": "oversized_bytes", "aborted": True}, None
         except (OSError, ValueError, EOFError, http.client.HTTPException):
-            status = "transport_error"
-        elapsed = time.perf_counter_ns() - started
-        # Aborted reads may leave work in flight or a partial frame in stdout.
-        exited = self.proc.poll()
-        self.stop()
-        return {"status": status, "wall_ns": elapsed, "start": self.starts,
-                "aborted": True, "worker_exit": exited}, None
+            result, body = {"status": "transport_error", "aborted": True}, None
+        result.update(wall_ns=time.perf_counter_ns() - started, start=self.starts)
+        if self.leaf:
+            after = self.leaf.snapshot(None if result.get("aborted") else self.proc)
+            result["cgroup"] = self.leaf.change(before, after)
+            if after["oom_kill"]:
+                result.update(status="worker_oom", aborted=True)
+                body = None
+        if result.get("aborted"):
+            # Aborted reads may leave work in flight. Recheck OOM counters after reap.
+            result["worker_exit"] = self.proc.poll()
+            result["status"] = self.stop(result["status"])
+        return result, body
 
 
 @contextmanager
@@ -205,5 +253,8 @@ def session(mode, binary, args, worker_type=Worker):
         worker = worker_type(mode, binary, args, scratch)
         try:
             yield worker
-        finally:
+        except BaseException:
+            worker.stop("interrupted")
+            raise
+        else:
             worker.stop()
