@@ -57,9 +57,12 @@ impl<'a> SubjectRuns<'a> {
         if bytes > spare {
             return Ok(None);
         }
+        let Ok(offsets) = usize::try_from(width + 2) else {
+            return Ok(None);
+        };
         let mut starts = Vec::new();
         let mut blocks = Vec::new();
-        if starts.try_reserve_exact((width + 2) as usize).is_err()
+        if starts.try_reserve_exact(offsets).is_err()
             || blocks.try_reserve_exact(index.block_count()).is_err()
         {
             return Ok(None);
