@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 
+from .factor_trace import assess_factor
 from .graph import Graph, LimitExceeded, pairs
 from .replay import assess
 
@@ -18,11 +19,16 @@ def check_case(batch, case):
         raise ValueError("trace flags disagree with fixture manifest")
 
 
-def report(graph_path, source, mode, manifest=None):
+def report(graph_path, source, mode, manifest=None, factors=None):
     raw = graph_path.read_bytes()
     obj = json.loads(raw)
     graph = Graph(obj["nodes"], obj["edges"], obj.get("predicate_known", True))
     cases = None
+    if factors:
+        if mode != "replay" or manifest:
+            raise ValueError("factors require replay without a manifest")
+        factor_bytes = factors.read_bytes()
+        fixtures = factor_bytes.splitlines()
     if manifest:
         if mode != "replay":
             raise ValueError("the fixture manifest applies only to actual traces")
@@ -38,6 +44,11 @@ def report(graph_path, source, mode, manifest=None):
             batches += 1
             try:
                 batch = json.loads(line)
+                if factors:
+                    if i >= len(fixtures):
+                        raise ValueError("missing factor fixture")
+                    rows.append(assess_factor(graph, batch, json.loads(fixtures[i]), i))
+                    continue
                 active = graph
                 if cases is not None:
                     if i >= len(cases):
@@ -60,6 +71,11 @@ def report(graph_path, source, mode, manifest=None):
         if batches != len(cases):
             raise ValueError("missing trace batch")
         result["manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
+    if factors:
+        if batches != len(fixtures):
+            raise ValueError("missing factor trace")
+        result["factors_sha256"] = hashlib.sha256(factor_bytes).hexdigest()
+        result["row_kind"] = "factor_occurrences"
     return result
 
 
@@ -69,13 +85,14 @@ def main():
     parser.add_argument("graph", type=Path)
     parser.add_argument("source", type=Path)
     parser.add_argument("--manifest", type=Path, help="check every eligible fixture in order, including absent predicates")
+    parser.add_argument("--factors", type=Path, help="check paired or hub pivots against complete factor products")
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--revision")
     args = parser.parse_args()
     if args.revision and not re.fullmatch("[0-9a-f]{40}", args.revision):
         parser.error("supply the full commit ID")
     try:
-        result = report(args.graph, args.source, args.mode, args.manifest)
+        result = report(args.graph, args.source, args.mode, args.manifest, args.factors)
         if args.binary:
             result["binary_sha256"] = hashlib.sha256(args.binary.read_bytes()).hexdigest()
         if args.revision:

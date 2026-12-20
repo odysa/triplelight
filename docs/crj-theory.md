@@ -438,6 +438,43 @@ measured executable and its supplied full revision. A trace can verify only
 the demands it contains. Typed result, multiplicity, cancellation, memory,
 and complete eligibility checks remain necessary outside the oracle.
 
+### Verifying an implicit product
+
+For a paired or first-exterior (`hub`) trace of explicit pivots, supply a
+separate fixture line per trace in the same order. Use the **original**
+ordered distinct IDs including every retired and skipped root. Positive
+integer weights default to one. An optional integer `count` is an assertion
+about the weighted result. Use a fixture independent of candidate decisions.
+
+```json
+{"source_ids":[1,2],"target_ids":[3,4],"source_weights":[2,3],"target_weights":[4,5],"count":45}
+```
+
+```sh
+python3 -B -m bench.vldb.crj.oracle replay graph.json pivots.jsonl --factors factors.jsonl
+```
+
+For example, the fixture above has count 45 when both sources have an edge to
+a common exterior vertex and it has edges to both targets. The verifier
+reconstructs the pivot events using the fixed union of endpoint IDs. It
+also checks the **entire** product with a second calculation. From the
+replayed prefix events, collect direct endpoint arrivals, free diagonals,
+exhaustions and first-exterior labels. Each common known label induces a
+disjoint product. Sum the products of left and right weight totals by label
+and add matching points outside them once. For coverage, restrict to
+unexhausted rows and columns. Sum the corresponding **unweighted** group
+products plus distinct decided points outside them, including false free
+diagonals. This subset of certified cells must have cardinality equal to the
+product of the remaining dimensions. Every other cell has an exhausted
+side. An absent predicate is settled by identity alone.
+
+This checks terminal certificate coverage in expected linear input plus
+event work. The separate offline comparator can be more expensive and uses
+all demands, including omitted pivots. The report distinguishes explicit
+pivots, distinct demands and occurrence counts. A pivot trace cannot establish
+the exact instant a bulk group was discharged or the producer's arithmetic
+on omitted cells. Compare the emitted result independently.
+
 ## Relationship to earlier work
 
 * [Near-Optimal Bidirectional Search](https://arxiv.org/abs/1703.03868)

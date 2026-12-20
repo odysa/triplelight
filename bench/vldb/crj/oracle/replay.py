@@ -29,9 +29,9 @@ def verdict(f, r, met):
     return None
 
 
-def simulate(graph, rows, plus, inverse, strategy, max_events=65_536):
+def simulate(graph, rows, plus, inverse, strategy, max_events=65_536, *, endpoints=None):
     """Use online cursors only. In particular, this has no access to the offline profiles."""
-    if strategy not in STRATEGIES:
+    if strategy not in STRATEGIES and not (strategy == "hub" and endpoints is not None):
         raise ValueError("unknown scheduling strategy")
     forward, reverse = graph.orient(inverse)
     demands = list(dict.fromkeys(rows))
@@ -39,6 +39,7 @@ def simulate(graph, rows, plus, inverse, strategy, max_events=65_536):
     zero = [[s, t, value] for (s, t), value in free.items()]
     decisions = [[0, s, t, "zero", value] for s, t, value in zero]
     cursors, events = {}, []
+    labels = {}
     rounds = 0
     for s, t in demands:
         if (s, t) in free:
@@ -50,6 +51,8 @@ def simulate(graph, rows, plus, inverse, strategy, max_events=65_536):
                 cursors[role, root] = Cursor(root, edges)
         f, r = cursors["f", s], cursors["r", t]
         met = strategy == "meeting" and not f.arrived.isdisjoint(r.arrived)
+        if strategy == "hub":
+            met = f in labels and labels[f] == labels.get(r)
         roles = direction(strategy, len(forward.get(s, ())), len(reverse.get(t, ())))
         while (answer := verdict(f, r, met)) is None:
             rounds += 1
@@ -62,6 +65,10 @@ def simulate(graph, rows, plus, inverse, strategy, max_events=65_536):
                 events.append([rounds, s, t, role, current.root, current.length, v, current.done])
                 if strategy == "meeting" and v is not None and peer.seen(v):
                     met = True
+                if strategy == "hub" and v is not None and v not in endpoints:
+                    met = labels.setdefault(current, v) == labels.get(peer)
+        if strategy == "hub" and answer[0] == "meet":
+            answer = "hub", True
         decisions.append([rounds, s, t, *answer])
     return dict(v=1, strategy=strategy, plus=plus, inverse=inverse, predicate_known=graph.known,
                 pairs=[list(p) for p in demands], zero=zero, events=events, decisions=decisions)
