@@ -8,6 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
+crc = "=3.4.0"
 hdt = { version = "=0.8.0", default-features = false }
 triplelight-storage = { path = "../../../crates/triplelight-storage" }
 triplelight-rdf = { path = "../../../crates/triplelight-rdf" }

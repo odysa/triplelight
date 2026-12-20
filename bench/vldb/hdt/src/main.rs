@@ -1,5 +1,7 @@
 //! Convert a trusted four-section SPO HDT benchmark through the dictionary API.
 //! No HDT implementation or search index is linked into the database itself.
+mod objects;
+
 use hdt::Hdt;
 use hdt::containers::{Bitmap, ControlInfo, ControlType, Sequence};
 use hdt::four_sect_dict::FourSectDict;
@@ -92,23 +94,18 @@ impl Domains {
 // The two bitmaps delimit objects of one (S,P) pair and predicates of one
 // subject. This scan needs only the encoded lists. Building HDT's reverse
 // search index would allocate a sort record for each triple.
-struct List {
-    ends: Bitmap,
-    values: Sequence,
-}
-
-impl List {
-    fn check(&self, groups: usize) -> io::Result<()> {
-        let n = self.values.entries;
-        if n == 0
-            || self.ends.len() != n.next_multiple_of(64)
-            || self.ends.num_ones() != groups
-            || !self.ends.at_last_sibling(n - 1)
-        {
-            return Err(bad("inconsistent HDT adjacency list"));
-        }
-        Ok(())
+fn check_ends(ends: &Bitmap, n: usize, groups: usize) -> io::Result<()> {
+    if n == 0
+        || Some(ends.len()) != n.checked_next_multiple_of(64)
+        || ends.num_ones() != groups
+        // The bitmap reader pads to whole words. A padding bit must
+        // never stand in for a missing boundary inside the list.
+        || (n < ends.len() && ends.rank(n) != groups)
+        || !ends.at_last_sibling(n - 1)
+    {
+        return Err(bad("inconsistent HDT adjacency list"));
     }
+    Ok(())
 }
 
 fn edges(
@@ -125,38 +122,26 @@ fn edges(
     }
     let y = Bitmap::read(&mut reader).map_err(bad)?;
     let z = Bitmap::read(&mut reader).map_err(bad)?;
-    let predicates = List {
-        ends: y,
-        values: Sequence::read(&mut reader).map_err(bad)?,
-    };
-    let objects = List {
-        ends: z,
-        values: Sequence::read(&mut reader).map_err(bad)?,
-    };
-    if !reader.fill_buf()?.is_empty() {
-        return Err(bad("trailing HDT bytes"));
-    }
-    predicates.check(domains.subjects)?;
-    objects.check(predicates.values.entries)?;
-    let n = objects.values.entries;
+    let predicates = Sequence::read(&mut reader).map_err(bad)?;
+    let objects = objects::Objects::read(reader)?;
+    let n = objects.remaining();
+    check_ends(&y, predicates.entries, domains.subjects)?;
+    check_ends(&z, n, predicates.entries)?;
     if expected.is_some_and(|m| m != n) {
         return Err(bad(format!("expected {expected:?} triples, found {n}")));
     }
-    eprintln!(
-        "{} predicate groups, {n} triples",
-        predicates.values.entries
-    );
+    eprintln!("{} predicate groups, {n} triples", predicates.entries);
     let (mut subject, mut pair) = (0, 0);
     let mut previous = None;
-    Ok((0..n).map(move |i| {
-        let row = domains.codes(subject, predicates.values.get(pair), objects.values.get(i))?;
+    Ok(objects.enumerate().map(move |(i, object)| {
+        let row = domains.codes(subject, predicates.get(pair), object?)?;
         // The translation preserves the order of each HDT role. Require
         // strict SPO order before deduplication can mask a duplicate.
         if previous.replace(row).is_some_and(|prev| prev >= row) {
             return Err(bad("HDT triples not in strict SPO order"));
         }
-        if objects.ends.at_last_sibling(i) {
-            subject += usize::from(predicates.ends.at_last_sibling(pair));
+        if z.at_last_sibling(i) {
+            subject += usize::from(y.at_last_sibling(pair));
             pair += 1;
         }
         Ok(row)
@@ -293,6 +278,58 @@ mod tests {
             fs::write(&hdt, bytes).unwrap();
             let target = dir.join(name);
             assert!(import(&hdt, &target, 1, None).is_err());
+            assert!(!target.join("MANIFEST").exists());
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn padding_cannot_substitute_for_a_list_end() {
+        assert!(check_ends(&Bitmap::new(&[0b101]), 3, 2).is_ok());
+        assert!(check_ends(&Bitmap::new(&[0b1100]), 3, 2).is_err());
+        assert!(check_ends(&Bitmap::new(&[1 << 63]), 64, 1).is_ok());
+    }
+
+    #[test]
+    fn failed_final_chunk_or_tuple_cannot_publish() {
+        // One (subject, predicate) list long enough to have emitted a
+        // complete chunk before either failure is visible.
+        let count = 20_003;
+        let mut bytes = Vec::new();
+        ControlInfo::global().write(&mut bytes).unwrap();
+        ControlInfo::header(0).write(&mut bytes).unwrap();
+        let values: Vec<_> = (1..=count).map(|i| format!("urn:o{i:05}")).collect();
+        FourSectDict {
+            shared: DictSectPFC::compress_iter([], 0, 16),
+            subjects: DictSectPFC::compress_iter(["urn:s"], 1, 16),
+            predicates: DictSectPFC::compress_iter(["urn:p"], 1, 16),
+            objects: DictSectPFC::compress_iter(values.iter().map(String::as_str), count, 16),
+        }
+        .write(&mut bytes)
+        .unwrap();
+        ControlInfo::bitmap_triples(1, count as u32)
+            .write(&mut bytes)
+            .unwrap();
+        Bitmap::new(&[1]).write(&mut bytes).unwrap();
+        let mut ends = vec![0; count.div_ceil(64)];
+        ends[(count - 1) / 64] = 1 << ((count - 1) % 64);
+        Bitmap::new(&ends).write(&mut bytes).unwrap();
+        Sequence::new([1]).write(&mut bytes).unwrap();
+        let mut ids: Vec<_> = (1..=count).collect();
+        let mut valid = bytes.clone();
+        Sequence::new(&ids).write(&mut valid).unwrap();
+        let dir = std::env::temp_dir().join(format!("tl-hdt-late-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let input = dir.join("long.hdt");
+        fs::write(&input, &valid).unwrap();
+        import(&input, &dir.join("control"), 1, Some(count)).unwrap();
+        *valid.last_mut().unwrap() ^= 1;
+        ids[count - 1] += 1;
+        Sequence::new(&ids).write(&mut bytes).unwrap();
+        for (case, data) in [("crc", valid), ("final-id", bytes)] {
+            fs::write(&input, data).unwrap();
+            let target = dir.join(case);
+            assert!(import(&input, &target, 1, Some(count)).is_err());
             assert!(!target.join("MANIFEST").exists());
         }
         fs::remove_dir_all(dir).unwrap();

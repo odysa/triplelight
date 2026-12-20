@@ -807,6 +807,7 @@ dependencies = [
 name = "triplelight-import-hdt"
 version = "0.1.0"
 dependencies = [
+ "crc",
  "hdt",
  "mimalloc",
  "triplelight-rdf",
