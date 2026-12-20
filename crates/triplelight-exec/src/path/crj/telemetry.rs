@@ -124,6 +124,12 @@ pub(super) struct Meter {
     discount: u128,
     same_key: u64,
     free_rounds: u64,
+    anchors: u64,
+    max_streak: u32,
+    merges: u64,
+    transfers: [u64; 2],
+    descents: u64,
+    excluded: u64,
     rectangles: [u64; 2],
     dual: u128,
     alpha_max: u32,
@@ -317,6 +323,22 @@ impl Meter {
         self.sink_max_depth = self.sink_max_depth.max(depth as u64);
     }
 
+    pub(super) fn anchor(&mut self, streak: u32) {
+        self.anchors += 1;
+        self.max_streak = self.max_streak.max(streak);
+    }
+
+    #[cfg(test)]
+    pub(super) fn representative_rounds(&self) -> (u64, u32) { (self.anchors, self.max_streak) }
+
+    pub(super) fn union(&mut self) { self.merges += 1 }
+    pub(super) fn descent(&mut self) { self.descents += 1 }
+
+    #[cfg(test)]
+    pub(super) fn cycles(&self) -> (u64, [u64; 2], u64, u64) {
+        (self.merges, self.transfers, self.descents, self.excluded)
+    }
+
     pub(super) fn sink_link(&mut self) { self.sink_live += 1 }
 
     pub(super) fn bid(&mut self, delta: u32, offers: usize, cells: usize, discount: u64) {
@@ -373,6 +395,8 @@ impl Meter {
     }
 
     pub(super) fn decide(&mut self, pair: Pair, proof: Proof, space: &mut Space<'_>) -> Option<()> {
+        if let Proof::Equivalent(sign) = proof { self.transfers[usize::from(sign)] += 1 }
+        self.excluded += u64::from(matches!(proof, Proof::Descent));
         self.relayed += u64::from(matches!(proof, Proof::Relay));
         self.sealed += u64::from(matches!(proof, Proof::Seal));
         if let Some(t) = &mut self.trace {
@@ -449,7 +473,15 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"alpha\":{},\"alpha_max\":{},\"dual\":{},\"funded\":{}", price as u8, self.alpha_max, self.dual, self.funded).unwrap();
             }
-            if let Mode::Bid { tariff, .. } = mode {
+            if let Mode::Cycle { .. } = mode {
+                use std::fmt::Write;
+                let [no, yes] = self.transfers;
+                write!(&mut product, ",\"anchors\":{},\"full_rounds\":{},\"max_streak\":{}",
+                    self.anchors, self.rounds - self.anchors, self.max_streak).unwrap();
+                write!(&mut product, ",\"unions\":{},\"transfer_no\":{no},\"transfer_yes\":{yes},\"descent_groups\":{},\"descent_no\":{}",
+                    self.merges, self.descents, self.excluded).unwrap();
+            }
+            if let Some(tariff) = mode.tariff() {
                 use std::fmt::Write;
                 let (alpha, beta) = tariff.prices();
                 let paid = u128::from(alpha) * u128::from(self.events - self.reused)
@@ -464,7 +496,7 @@ impl Meter {
                     write!(&mut product, ",\"unread_credit\":{}", credit - paid).unwrap();
                 }
             }
-            if mode.posts() || matches!(mode, Mode::Bid { .. }) {
+            if mode.posts() || mode.tariff().is_some() {
                 use std::fmt::Write;
                 write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
                        self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();

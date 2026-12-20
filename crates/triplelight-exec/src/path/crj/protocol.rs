@@ -67,7 +67,11 @@ impl Tariff {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Cycle { Transfer, Descent, Both, Priced, Anchor, Reserve }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
+    Cycle { wide: bool, rule: Cycle },
     Bid { wide: bool, tariff: Tariff },
     Sink { wide: bool, solo: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
@@ -79,8 +83,16 @@ pub(super) enum Mode {
 }
 
 impl Mode {
+    pub(super) fn tariff(self) -> Option<Tariff> {
+        match self {
+            Self::Cycle { rule: Cycle::Priced, .. } => Some(Tariff::Four),
+            Self::Bid { tariff, .. } => Some(tariff),
+            _ => None,
+        }
+    }
+
     pub(super) fn staged(self) -> bool {
-        matches!(self, Self::Sink { .. } | Self::Bid { .. })
+        matches!(self, Self::Sink { .. } | Self::Bid { .. } | Self::Cycle { .. })
     }
 
     pub(super) fn cites(self) -> bool {
@@ -138,6 +150,18 @@ impl Mode {
             "bid4-1" => Self::Bid { wide: true, tariff: Tariff::Equal },
             "bid4-4" => Self::Bid { wide: true, tariff: Tariff::Four },
             "bid4-16" => Self::Bid { wide: true, tariff: Tariff::Sixteen },
+            "cycle-transfer1" => Self::Cycle { wide: false, rule: Cycle::Transfer },
+            "cycle-descent1" => Self::Cycle { wide: false, rule: Cycle::Descent },
+            "cycle-both1" => Self::Cycle { wide: false, rule: Cycle::Both },
+            "cycle-priced1" => Self::Cycle { wide: false, rule: Cycle::Priced },
+            "cycle-anchor1" => Self::Cycle { wide: false, rule: Cycle::Anchor },
+            "cycle-reserve1" => Self::Cycle { wide: false, rule: Cycle::Reserve },
+            "cycle-transfer4" => Self::Cycle { wide: true, rule: Cycle::Transfer },
+            "cycle-descent4" => Self::Cycle { wide: true, rule: Cycle::Descent },
+            "cycle-both4" => Self::Cycle { wide: true, rule: Cycle::Both },
+            "cycle-priced4" => Self::Cycle { wide: true, rule: Cycle::Priced },
+            "cycle-anchor4" => Self::Cycle { wide: true, rule: Cycle::Anchor },
+            "cycle-reserve4" => Self::Cycle { wide: true, rule: Cycle::Reserve },
             "sink1" => Self::Sink { wide: false, solo: false },
             "solo1" => Self::Sink { wide: false, solo: true },
             "sink4" => Self::Sink { wide: true, solo: false },
@@ -185,6 +209,18 @@ impl Mode {
             Self::Bid { wide: true, tariff: Tariff::Equal } => "bid4-1",
             Self::Bid { wide: true, tariff: Tariff::Four } => "bid4-4",
             Self::Bid { wide: true, tariff: Tariff::Sixteen } => "bid4-16",
+            Self::Cycle { wide: false, rule: Cycle::Transfer } => "cycle-transfer1",
+            Self::Cycle { wide: false, rule: Cycle::Descent } => "cycle-descent1",
+            Self::Cycle { wide: false, rule: Cycle::Both } => "cycle-both1",
+            Self::Cycle { wide: false, rule: Cycle::Priced } => "cycle-priced1",
+            Self::Cycle { wide: false, rule: Cycle::Anchor } => "cycle-anchor1",
+            Self::Cycle { wide: false, rule: Cycle::Reserve } => "cycle-reserve1",
+            Self::Cycle { wide: true, rule: Cycle::Transfer } => "cycle-transfer4",
+            Self::Cycle { wide: true, rule: Cycle::Descent } => "cycle-descent4",
+            Self::Cycle { wide: true, rule: Cycle::Both } => "cycle-both4",
+            Self::Cycle { wide: true, rule: Cycle::Priced } => "cycle-priced4",
+            Self::Cycle { wide: true, rule: Cycle::Anchor } => "cycle-anchor4",
+            Self::Cycle { wide: true, rule: Cycle::Reserve } => "cycle-reserve4",
             Self::Sink { wide: false, solo: false } => "sink1",
             Self::Sink { wide: false, solo: true } => "solo1",
             Self::Sink { wide: true, solo: false } => "sink4",
@@ -264,13 +300,15 @@ pub(super) fn config() -> Option<&'static Config> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Proof { Zero(bool), Forward, Reverse, Meet, Hub, Exhaust, Seal, Relay }
+pub(super) enum Proof { Zero(bool), Equivalent(bool), Descent, Forward, Reverse, Meet, Hub, Exhaust, Seal, Relay }
 
 impl Proof {
-    pub(super) fn yes(self) -> bool { !matches!(self, Self::Zero(false) | Self::Exhaust | Self::Seal) }
+    pub(super) fn yes(self) -> bool { !matches!(self, Self::Zero(false) | Self::Equivalent(false) | Self::Descent | Self::Exhaust | Self::Seal) }
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Zero(_) => "zero",
+            Self::Equivalent(_) => "equivalent",
+            Self::Descent => "descent",
             Self::Forward => "forward",
             Self::Reverse => "reverse",
             Self::Meet => "meet",

@@ -12,6 +12,8 @@ STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "pair
               "assist-paired", "assist-meeting", "assist-half", "assist-quarter",
               "frontier4", "frontier16", "guarded", "guarded4", "guarded16",
               "cited4", "cited16", "guarded-cited", "spokes1", "spokes4", "sink1", "sink4",
+              "cycle-transfer1", "cycle-descent1", "cycle-both1", "cycle-priced1", "cycle-anchor1", "cycle-reserve1",
+              "cycle-transfer4", "cycle-descent4", "cycle-both4", "cycle-priced4", "cycle-anchor4", "cycle-reserve4",
               "bid1-events", "bid1-items", "bid1-1", "bid1-4", "bid1-16",
               "bid4-events", "bid4-items", "bid4-1", "bid4-4", "bid4-16", "solo1", "solo4",
               "seed-axis1", "seed-axis4", "seed-cross1", "seed-cross4",
