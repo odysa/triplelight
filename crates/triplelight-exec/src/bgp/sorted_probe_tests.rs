@@ -1,10 +1,11 @@
 use super::*;
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 use crate::storage::{Dictionary, StorageError};
 use triplelight_rdf::{Term, TermRef};
 
 /// Triples in every key order, scanned from sorted arrays: just enough of a store for `extend` (and for the
 /// path tests in `path.rs`).
-pub(crate) struct Triples { by_perm: Vec<(Perm, Vec<[TermId; 3]>)> }
+pub(crate) struct Triples { scans: AtomicUsize, by_perm: Vec<(Perm, Vec<[TermId; 3]>)> }
 impl Triples {
     pub(crate) fn new(t: &[[u64; 3]]) -> Self {
         let by_perm = Perm::ALL.into_iter().map(|perm| {
@@ -14,7 +15,7 @@ impl Triples {
             rows.dedup();
             (perm, rows)
         }).collect();
-        Self { by_perm }
+        Self { scans: AtomicUsize::new(0), by_perm }
     }
     fn matching(&self, perm: Perm, prefix: &[TermId]) -> Vec<[TermId; 3]> {
         let rows = &self.by_perm.iter().find(|(p, _)| *p == perm).unwrap().1;
@@ -31,6 +32,7 @@ impl Dictionary for Triples {
 }
 impl Snapshot for Triples {
     fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
+        self.scans.fetch_add(1, AtomicOrdering::Relaxed);
         let mut b = TripleBatch::default();
         for r in self.matching(perm, prefix) {
             for (i, id) in r.into_iter().enumerate() { b.cols[i].push(id) }
@@ -776,4 +778,59 @@ fn leapfrog_rechecks_every_other_iterator_after_a_middle_seek_advances() {
         assert_eq!(bgp.leapfrog(&pats[..n], &[UNBOUND], None), expected, "{n} lists");
         assert_eq!(bgp.count_leapfrog(&pats[..n], None), expected.len() as u64);
     }
+}
+
+#[test]
+fn disconnected_product_scans_once_and_checks_the_whole_budget_before_reading() {
+    let snap = Triples::new(&[[1, 9, 5], [1, 9, 3], [4, 9, 4], [2, 8, 3]]);
+    let rows: Vec<_> = [13, 7, 13].into_iter().flat_map(|x| [TermId(x), UNBOUND, UNBOUND, UNBOUND]).collect();
+    let c = |id| Slot::Const(Some(TermId(id)));
+    let v = Slot::Var;
+    for (pat, matches) in [
+        ([v(2), c(9), v(1)], 3), ([v(2), v(1), v(3)], 4),
+        ([c(1), v(2), c(5)], 1), ([v(2), c(9), c(3)], 1),
+        ([c(1), c(9), v(1)], 2), ([c(1), c(7), v(3)], 0),
+    ] {
+        let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+        let expected = bgp.extend_seq(&pat, &rows);
+        assert_eq!(expected.len(), matches * rows.len());
+        snap.scans.store(0, AtomicOrdering::Relaxed);
+        assert_eq!(bgp.extend_via(&pat, &rows), (expected.clone(), "product"));
+        assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 1);
+        let bytes = (rows.len() + expected.len()) as u64 * 8;
+        let limit = crate::MemoryBudget::new(bytes);
+        let exact = Bgp { budget: Some(&limit), ..bgp };
+        assert_eq!(exact.extend(&pat, &rows), expected);
+        let limit = crate::MemoryBudget::new(bytes - 1);
+        let tight = Bgp { budget: Some(&limit), ..bgp };
+        snap.scans.store(0, AtomicOrdering::Relaxed);
+        let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tight.extend(&pat, &rows)));
+        assert!(stop.unwrap_err().is::<crate::OverBudgetStop>());
+        assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 0);
+    }
+}
+
+#[test]
+fn product_guards_mixed_bindings_self_loops_and_single_rows() {
+    let snap = Triples::new(&[[1, 9, 5], [4, 9, 4]]);
+    let p = Slot::Const(Some(TermId(9)));
+    let rows = [UNBOUND, UNBOUND, TermId(1), UNBOUND];
+    let pat = [Slot::Var(0), p, Slot::Var(1)];
+    let eq = [Slot::Var(0), p, Slot::Var(0)];
+    let limit = crate::MemoryBudget::new(40);
+    let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: true, interrupt: None, budget: Some(&limit) };
+    assert!(bgp.extend_product(&pat, &rows).is_none());
+    assert!(bgp.extend_product(&eq, &rows[..2]).is_none());
+    assert_eq!(bgp.extend(&eq, &rows[..2]), [TermId(4), UNBOUND]);
+    snap.scans.store(0, AtomicOrdering::Relaxed);
+    let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| bgp.extend(&pat, &rows[..2])));
+    assert!(stop.unwrap_err().is::<crate::OverBudgetStop>());
+    assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 0);
+    let normal = Bgp { budget: None, ..bgp };
+    assert_eq!(normal.extend(&pat, &rows), normal.extend_seq(&pat, &rows));
+    let interrupt = crate::Interrupt::new();
+    interrupt.cancel();
+    let cancelled = Bgp { interrupt: Some(&interrupt), ..normal };
+    let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cancelled.extend(&pat, &[UNBOUND; 4])));
+    assert!(stop.unwrap_err().is::<crate::limits::Interrupted>());
 }

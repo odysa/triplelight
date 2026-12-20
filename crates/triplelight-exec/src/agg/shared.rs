@@ -158,8 +158,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         self.shared_groups(left, right, input, None)
     }
 
-    /// Fuse only a fresh numeric alias used as the first key. Later keys
-    /// and HAVING must also be decidable on the compact group state.
+    /// A fresh numeric alias and any HAVING tests must be decidable
+    /// on the compact group state. The group key may itself be the order.
     pub(crate) fn try_ranked_groups(
         &self,
         inner: &GraphPattern,
@@ -212,7 +212,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     if let Some(rank) = rank
         && (!rank.accepts(left_spec.key_col, &left_spec.out_cols, &right_spec.out_cols)
             || [&left_spec, &right_spec].iter().any(|side| {
-                side.having.is_some_and(|e| !self.is_positive_count_check(e, &side.agg_cols))
+                // parse_side already checked purity. A count-only test is
+                // independent of both the group key and the opposite side.
+                side.having.is_some_and(|e| crate::expr_vars(e).iter().any(|name| {
+                    self.vars.get(name).is_none_or(|col| !side.agg_cols.contains(col))
+                }))
             }))
     {
         return None;
@@ -244,25 +248,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     if key_is_object && total_rows >= PAR_MIN_ROWS
         && let Some((keys, values)) = self.column_pair(p_key, p_val)
+        // Each key occurs at most once per subject, so even overlapping
+        // filters contribute at most one increment per value edge per half.
+        && u32::try_from(values.edge_bound()).is_ok()
         && keys.aligned(&values).map_or_else(|| keys.edge_bound().saturating_add(values.edge_bound()), |(k, _)| k.len()) as u64 <= total_rows.saturating_mul(32)
     {
         let out = phase::group(|| {
-            let masks = values.translate(|id| {
-                Some(work.binary_search_by_key(&id, |w| w.val).map_or(0, |i| work[i].mask))
+            // Add the two counts in one word. The edge bound rules out
+            // carry across the halves during both local folds and merges.
+            let weights = values.translate(|id| {
+                let mask = work.binary_search_by_key(&id, |w| w.val).map_or(0, |i| work[i].mask);
+                Some(u64::from(mask & 1) | (u64::from(mask >> 1) << 32))
             }).unwrap();
-            let counts = self.fold_aligned::<[u64; 2]>(
-                &keys, &values,
-                |a, code| {
-                    let mask = masks[code];
-                    a[0] += u64::from(mask & 1);
-                    a[1] += u64::from(mask >> 1);
-                },
-                |a, b| { a[0] += b[0]; a[1] += b[1]; },
+            let counts = self.fold_aligned::<u64>(
+                &keys, &values, |a, code| *a += weights[code], |a, b| *a += b,
             );
             self.finalize_pairs(
-                keys.groups(counts)
-                    .filter(|(_, [l, r])| *l != 0 && *r != 0)
-                    .map(|(key, [l, r])| (key, l, r)),
+                keys.groups(counts).filter_map(|(key, packed)| {
+                    let (l, r) = (packed & u64::from(u32::MAX), packed >> 32);
+                    (l > 0 && r > 0).then_some((key, l, r))
+                }),
                 &left_spec, &right_spec, rank,
             )
         });
@@ -1020,8 +1025,9 @@ fn finalize_pairs(
 
     if let Some(rank) = rank {
         let mut row = self.empty_row();
-        let mut winners = Vec::new();
-        phase::sort(|| rank.select(
+        let mut keep_left = self.count_test(left_having, &left.agg_cols);
+        let mut keep_right = self.count_test(right_having, &right.agg_cols);
+        let winners = phase::sort(|| rank.select(
             self.snap, pairs,
             |expr, l, r| {
                 let (l, r) = (intern_count(l), intern_count(r));
@@ -1031,7 +1037,7 @@ fn finalize_pairs(
             },
             |id| self.resolve(id),
             || self.check(),
-            |key, l, r, col, value| winners.push((key, l, r, col, value)),
+            |l, r| keep_left(l) && keep_right(r),
         ));
         return winners.into_iter().map(|(key, l, r, col, value)| {
             let mut out = self.empty_row();
@@ -1085,6 +1091,22 @@ fn finalize_pairs(
         out.push(row);
     }
     out
+}
+
+/// Evaluate the original effective boolean value, including numeric errors.
+/// Scope and determinism have been checked by the ranked-join admission test.
+fn count_test<'b>(&'b self, expr: Option<&'b Expression>, cols: &'b [usize]) -> impl FnMut(u64) -> bool + 'b {
+    let mut memo = crate::id_hash::FastMap::default();
+    let mut row = expr.map(|_| self.empty_row());
+    move |n| {
+        let (Some(expr), Some(row)) = (expr, row.as_mut()) else { return true };
+        if let Some(&result) = memo.get(&n) { return result }
+        let id = self.intern(&Literal::new_typed_literal(n.to_string(), xsd::INTEGER).into());
+        for &i in cols { row[i] = id; }
+        let result = self.ebv(expr, row);
+        if memo.len() < 4096 { memo.insert(n, result); }
+        result
+    }
 }
 
 /// True when `expr` is `COUNT > 0`, `0 < COUNT`, `COUNT >= 1`, or `1 <= COUNT` over one of `agg_cols`,
@@ -1476,7 +1498,14 @@ mod tests {
                     if !include {
                         continue;
                     }
-                    let reps = 1 + ((p + month as usize) % 3);
+                    // Include repeated small pairs and counts right at
+                    // the boundary (15 and 16) of the direct lookup.
+                    let reps = match p {
+                        0 | 1 => usize::from(day == 1),
+                        2 => usize::from(day <= 7 + month % 2),
+                        3 => usize::from(day <= 8),
+                        _ => 1 + ((p + month as usize) % 3),
+                    };
                     for _ in 0..reps {
                         let rev = iri(&format!(
                             "http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/instances/dataFromRatingSite1/Review{rid}"
@@ -1528,7 +1557,15 @@ mod tests {
             (query.replace(ratio, "(?monthCount / (?monthCount - ?monthCount))"), true),
             (query.replace(ratio, "(1.75 - ?monthBeforeCount)"), true),
             (query.replace(" ?product LIMIT 10", " DESC(?product) LIMIT 10"), true),
-            (query.replace(" > 0)", " > 2)"), false),
+            (query.replace(" > 0)", " > 2)"), true),
+            (query.replace(" > 0)", " > 999999)"), true),
+            (query.replace(" > 0)", " > 1 && COUNT(?review) < 5)"), true),
+            (query.replace(" > 0)", " / 0 > 1)"), true),
+            (query.replace(" > 0)", " > 1 && BOUND(?product))"), false),
+            (query.replace(&format!("DESC({ratio})"), "DESC(?ratio)"), true),
+            (format!("{}ORDER BY ?product OFFSET 3 LIMIT 7", query.split_once("ORDER BY").unwrap().0), true),
+            (format!("{}ORDER BY DESC(?product) LIMIT 10", query.split_once("ORDER BY").unwrap().0), true),
+            (format!("{}ORDER BY ?monthCount ?product LIMIT 10", query.split_once("ORDER BY").unwrap().0), false),
             (query.replace(" ?product LIMIT 10", " ?monthBeforeCount ?product LIMIT 10"), false),
             (query.replace("LIMIT 10", "LIMIT 513"), false),
         ] {

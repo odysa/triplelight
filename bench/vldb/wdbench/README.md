@@ -6,13 +6,29 @@ repeated-run design for performance rankings.
 
 ## Scope and provenance
 
-The target graph is the [Zenodo HDT release](https://doi.org/10.5281/zenodo.13741626)
+The input is the [Zenodo HDT release](https://doi.org/10.5281/zenodo.13741626)
 with 1,253,567,798 triples. The [registered A3 plan](../../../docs/eval-plan/PLAN.md)
 uses the Figshare graph, whose [loader](../../eval/datasets.sh) checks
 1,257,169,959 source lines. Keep the two evaluations separate. The HDT run
 cannot satisfy A3 without an equivalence proof. The harness checks the triple
 count and records the base manifest hash. Retain the import receipt separately
 to substantiate provenance and graph identity.
+
+The original HDT contains 54 object IRIs rejected by the RDF parser and
+one literal with an invalid language tag. The candidate graph is
+`derived-55-v1`. [The mapping](variant.json) names all 55 one-based HDT
+object IDs including the shared prefix. The language-tagged literal keeps
+its lexical form with private tag `x-wdbench`. Each malformed IRI maps to
+the reserved prefix followed by its base-ten object ID. Check the source
+hash, substitution counts and absence of collisions during conversion.
+Record the resulting snapshot hash. No substitution is made in an answer.
+
+The Java worker reads the original graph. Its comparisons to the
+derived graph have `cross_variant=true` in the candidate receipt. These
+are diagnostics only. Report every mismatch, including those caused by
+the mapping. Agreement on a query does not prove graph equivalence.
+An independent engine loaded with the same derived data must supply
+the same mapping hash for a within-variant comparison.
 
 The [upstream query revision](https://github.com/MillenniumDB/WDBench/tree/6767ee2612ad0cde510c3e2791f4ad7acf7794ab)
 is pinned by commit and five SHA-256 checksums. The upstream README attributes
@@ -94,7 +110,7 @@ HTTP body. Check `start` in the samples for cache resets. The filesystem
 cache may be warm. Memory settings are MiB. The engine budget covers
 tracked working memory. Allow separate space for caches, result buffers,
 JSON parsing and spills under `TMPDIR`. The output budgets bound accepted
-answers, not total memory use. An answer with exactly the row cap can pass
+answers. Other memory use can exceed these budgets. An answer with exactly the row cap can pass
 because the engine was asked for every match.
 
 | Field | Interpretation |
@@ -129,7 +145,8 @@ an independent reference.
 
 For external verification, pass `--private-rq "$work/rq"` to preparation.
 Run the exact bytes on an independently verified engine over the same
-graph. Add `dataset` set to `10.5281/zenodo.13741626` and an `answers`
+graph. Add `dataset` set to `10.5281/zenodo.13741626`, `hdt_sha256`,
+`graph_variant`, `mapping_sha256` for a derived base, and an `answers`
 object to a copy of the preparation manifest. Each answer key is its
 `category/id`, with the two-element value returned by `canonical` for a
 complete SPARQL JSON response. Omit unavailable answers. Freeze that file

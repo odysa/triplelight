@@ -43,6 +43,26 @@ class Fixture(unittest.TestCase):
 
 
 class Protocol(Fixture):
+    def test_original_and_derived_results_are_distinguished(self):
+        receipt = dict(run.graph(False), source_commit="pinned", query_sha256={})
+        ref = self.root / "reference.json"
+        data = dict(dataset=run.DATASET, source_commit="pinned", answers={})
+        ref.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            run.reference(ref, receipt)
+        data["hdt_sha256"] = receipt["source_hdt_sha256"]
+        ref.write_text(json.dumps(data))
+        run.reference(ref, receipt)
+        self.assertTrue(receipt["cross_variant"])
+        data.update(graph_variant=receipt["graph_variant"])
+        ref.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "mapping"):
+            run.reference(ref, receipt)
+        data.update(mapping_sha256=receipt["mapping_sha256"])
+        ref.write_text(json.dumps(data))
+        run.reference(ref, receipt)
+        self.assertFalse(receipt["cross_variant"])
+
     def test_gate_preserves_input_and_checks_bytes(self):
         source = [b" ?x1 <urn:p," + str(i).encode() + b"> ?x2 .  " for i in range(8)]
         path = self.patterns(*source)
