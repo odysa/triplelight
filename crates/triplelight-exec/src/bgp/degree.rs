@@ -1,7 +1,7 @@
 //! Subject stars need degrees, not leaf values. Align the smaller PSO
 //! ranges by subject and probe much larger edges only at surviving IDs.
 use super::{
-    PAR_STAR_CHUNK, PAR_STAR_MIN_CANDIDATES, Perm, Slot, Snapshot, TermId, TripleBatch,
+    CHECK_ROWS, PAR_STAR_CHUNK, PAR_STAR_MIN_CANDIDATES, Perm, Slot, Snapshot, TermId, TripleBatch,
     checked_count, checked_count_product, storage_failure,
 };
 use crate::storage::StorageError;
@@ -198,6 +198,11 @@ impl Star {
                         .collect::<Vec<_>>();
                     let mut degrees = [0u64; 8];
                     'subject: for (i, n) in products.iter_mut().enumerate() {
+                        // Cold probes can touch a new block at every subject.
+                        // Poll at the same interval as the general star join.
+                        if i != 0 && i.is_multiple_of(CHECK_ROWS * 16) {
+                            check();
+                        }
                         if *n == 0 {
                             continue;
                         }
@@ -426,11 +431,21 @@ mod tests {
             ..join(&snap)
         };
         let mut patterns = vec![outgoing(102, 2), outgoing(101, 1), outgoing(100, 0)];
-        let Some(StarPlan::Degrees(star)) = bgp.star_plan(&patterns, 3) else {
+        let Some(StarPlan::Degrees(mut star)) = bgp.star_plan(&patterns, 3) else {
             panic!("expected hybrid star")
         };
         assert_eq!(star.columns.len(), 2);
         assert_eq!(star.probes, [(TermId(102), 1)]);
+        // A single probe chunk must remain interruptible after it starts.
+        star.len = PAR_STAR_CHUNK;
+        let interrupt = crate::Interrupt::new();
+        let stop = catch_unwind(AssertUnwindSafe(|| {
+            star.count(&snap, &|| {
+                interrupt.check();
+                interrupt.cancel();
+            })
+        }));
+        assert!(stop.unwrap_err().is::<crate::Interrupted>());
         assert_eq!(bgp.project_star_center(&patterns, 3, false), expected);
         let count = expected.len() as u64;
         let prefix = expected.partition_point(|s| s.0 <= n) as u64;
