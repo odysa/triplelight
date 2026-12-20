@@ -1,0 +1,33 @@
+{
+  "seed": 44,
+  "samples": 1024,
+  "triples": 1253567798,
+  "pos_identity": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+  "osp_identity": "7dcd4a64688ed4336179df707787c1f47824db99f19e1e10be43ef50af51de25",
+  "categories": {
+    "interrupted": {
+      "blocks": 339,
+      "original_bytes": 313889,
+      "source_bytes": 786402,
+      "source_frames": 678,
+      "projected_bytes": 8136,
+      "saved_bytes": 305753
+    },
+    "wide": {
+      "blocks": 288,
+      "original_bytes": 330944,
+      "source_bytes": 0,
+      "source_frames": 0,
+      "projected_bytes": 330944,
+      "saved_bytes": 0
+    },
+    "contiguous": {
+      "blocks": 397,
+      "original_bytes": 310943,
+      "source_bytes": 595299,
+      "source_frames": 793,
+      "projected_bytes": 8734,
+      "saved_bytes": 302209
+    }
+  }
+}

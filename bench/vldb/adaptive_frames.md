@@ -148,3 +148,47 @@ file envelope and partial final frame. Encoding and decoding times are
 in-memory totals in nanoseconds. The V5 control uses the same optimized
 bit primitives as the experimental policies. Only whole-store builds and
 queries can establish end-to-end gains.
+
+## Predicate-filtered intervals
+
+`TL_SHARED_POS=filter` retains the 22-byte contiguous references and adds
+a second case during POS scatter. Consider a logical POS block of `n` rows
+with a single predicate `p`. Let `a` and `b` be the OSP ranks of the first
+and last rows contributing to the block. Restricted to `p`, OSP and POS
+both order the pairs lexicographically by object and subject. Each row of
+that predicate in the source interval therefore belongs to this block.
+The two endpoints and predicate selection recover the block exactly.
+
+The writer stores a 24-byte reference if the interval contains extra
+predicates but fits in at most two source frames. Its first 22 bytes use
+the contiguous reference layout for the entire source interval. Its final
+little-endian u16 gives the inclusive span `b − a + 1`. The predicate is
+implicit in the first selected row. The reader verifies both complete
+source frame checksums, filters the span, checks the last predicate,
+requires exactly `n` rows and verifies the directory's final key. The new
+POS headers are `RDFPOS03` for V5 and `RDFPOS04` for V6. Earlier versions
+reject the new descriptor. Mixed-predicate or wider interrupted blocks
+retain their local payload.
+
+A short descriptor can amplify reads. For a single lookup, the application
+requests the descriptor and one or two entire source frames. Adjacent
+references can read the same source frame again. To count qualifying
+intervals independently, use the original unprojected POS and OSP indexes.
+To measure actual read requests, scan the physical indexes in release mode.
+
+```sh
+python3 bench/vldb/pos_intervals.py "$WORK/v5" --samples 1024 --seed 44
+TL_ADAPTIVE=all TL_SHARED_POS=filter "$TL" build-disk "$INPUT" "$WORK/filter" --build-external --orders=4
+python3 bench/vldb/verify_frames.py "$WORK/v5" "$WORK/filter"
+TRIPLELIGHT_TRACE_BLOCK_CACHE=1 cargo run --release --locked --example pos_projection_probe -- \
+  "$WORK/v5" "$WORK/all" "$WORK/both" "$WORK/filter"
+```
+
+The probe scans the POS index twice per store in argument order with a
+64 MiB decoded cache budget shared across snapshot components. It reports
+requested payload bytes and reads separately for POS and OSP, with an
+ordered row digest. The first pass starts with an empty decoded cache.
+The second may still miss if the working set exceeds that cache. Neither
+pass flushes the operating system page cache. Hashing and index opening
+are excluded from scan time. This is an embedded storage probe. Measure
+SPARQL latency and HTTP throughput separately.

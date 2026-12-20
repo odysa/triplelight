@@ -98,3 +98,63 @@ failed while opening the manifest with `UnexpectedEof`. The triple projection
 had removed the named-graph GPOS job too. The correction applies the
 projection exclusion only to the default graph's triple jobs. The local
 pilot stores above have no named graphs.
+
+## Follow-up on interrupted predicate runs
+
+The independent census command `python3 bench/vldb/pos_intervals.py STORE`
+selects 1,024 stratified POS frames from the original V5 index. For each
+homogeneous predicate whose endpoints fall in one or two OSP frames it
+checks that stable filtering yields exactly the POS rows. The percentages
+below are potential **POS payload** savings. They use the original POS
+payload as denominator and exclude its unchanged directory. The final
+column compares source frame bytes plus 24-byte descriptors against local
+payload bytes for the interrupted subset alone.
+
+| Store | Contiguous blocks | Interrupted blocks | Contiguous saving | Additional saving | Interrupted read ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [LUBM-100](intervals-lubm.json) | 525 | 165 | 43.13% | 12.78% | 2.32× |
+| [BSBM](intervals-bsbm.json) | 555 | 66 | 46.11% | 8.51% | 2.13× |
+| [WDBench](intervals-wd.json) | 397 | 339 | 31.62% | 31.99% | 2.53× |
+
+Commit `41a88c1d` enables `TL_SHARED_POS=filter` as a separate experiment.
+The [30 additional builds](filtered-builds.jsonl) repeat the four small
+inputs and add a 65,537-row interleaving control. Its construction is
+deterministic.
+
+```python
+with open("interleaved.nt", "w") as stream:
+    for i in range(65537):
+        p = 2 if i % 8 == 0 else 1
+        stream.write(f"<urn:s{i:05}> <urn:p{p}> <urn:o{i // 4096:02}> .\n")
+```
+
+The release [POS probe](../../examples/pos_projection_probe.rs) ran in
+the order V5, adaptive, contiguous sharing, filtered sharing, adaptive
+with contiguous sharing, adaptive with filtered sharing. All 30 native
+verifications and complete Python comparisons passed. All 60 POS scan
+digests agreed within inputs. [Read traces](reads.csv) include one pass
+from an empty decoded cache and a second pass with zero payload reads on
+these small stores. Operating-system cache state was uncontrolled.
+
+| Interleaving control | Complete store B | POS file B | First scan POS + OSP bytes |
+| --- | ---: | ---: | ---: |
+| V5 | 665,838 | 92,023 | 82,715 |
+| Adaptive | 494,574 | 34,935 | 25,627 |
+| Contiguous | 665,833 | 92,018 | 82,737 |
+| Filtered | 600,649 | 26,834 | 158,673 |
+| Adaptive + contiguous | 494,569 | 34,930 | 25,649 |
+| Adaptive + filtered | 479,337 | 19,698 | 51,633 |
+
+Filtering reduced POS storage by 43.6% relative to adaptive contiguous
+sharing but doubled application-requested bytes on the first scan.
+The other four pilot inputs had no additional space savings over contiguous
+sharing. The layout stays experimental.
+
+Two tests initially failed when the entire RDF 1.2 storage suite was run
+with both experimental writers enabled. A compatibility fixture required
+V5 even when the selected writer emitted V6. A permutation corruption
+fixture changed a referenced OSP frame and hit the shared checksum before
+its intended logical consistency check. The compatibility test now checks
+the exact version requested. The corruption test first materializes the
+same POS contents independently, leaving the original logical rejection
+assertion intact. The projection tests separately exercise stale donors.
