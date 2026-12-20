@@ -28,11 +28,16 @@ fn packed_len(count: usize, width: u8) -> usize {
 /// V5 cost model. If all tags agree, rotation only shifts the span left.
 fn baseline(values: &[u64], first: bool) -> io::Result<(u64, u8)> {
     if first {
+        // Accumulate the order check alongside the width reduction. A
+        // wrapped difference is discarded before it can reach a frame.
         let mut max = 0;
+        let mut backwards = false;
         for &[a, b] in values.array_windows() {
-            max |= b
-                .checked_sub(a)
-                .ok_or_else(|| invalid("unsorted first column"))?;
+            max |= b.wrapping_sub(a);
+            backwards |= b < a;
+        }
+        if backwards {
+            return Err(invalid("unsorted first column"));
         }
         return Ok((values[0], bit_width(max)));
     }
@@ -53,19 +58,30 @@ fn baseline(values: &[u64], first: bool) -> io::Result<(u64, u8)> {
     Ok((lo, width))
 }
 
-/// Interleave two counters per bucket to avoid serial increments on long
-/// runs. Their sum prices every possible width. A backwards
-/// step crosses a prefix boundary and always needs an absolute restart.
+/// Independent counters break serial increments on long runs of equal
+/// gaps. At most 255 differences contribute to any sum, including the
+/// short tail. A backwards step always needs an absolute restart.
 fn gap_plan(values: &[u64], mut best: usize) -> Option<(u8, usize)> {
-    let mut hist = [[0u16; 65]; 2];
-    for (i, &[a, b]) in values.array_windows().enumerate() {
-        let delta = b.checked_sub(a).unwrap_or(u64::MAX);
-        hist[i & 1][usize::from(bit_width(delta))] += 1;
+    let mut hist = [[0_u8; 65]; 4];
+    let mut prev = values[0];
+    let (chunks, tail) = values[1..].as_chunks::<4>();
+    let mut count = |buckets: &mut [u8; 65], v: u64| {
+        let d = v.checked_sub(prev).unwrap_or(u64::MAX);
+        buckets[usize::from(bit_width(d))] += 1;
+        prev = v;
+    };
+    for chunk in chunks {
+        for (buckets, &v) in hist.iter_mut().zip(chunk) {
+            count(buckets, v);
+        }
+    }
+    for &v in tail {
+        count(&mut hist[0], v);
     }
     let mut chosen = None;
     let mut restarts = values.len() - 1;
     for width in 0..63 {
-        let frequency = hist[0][width] + hist[1][width];
+        let frequency = hist.iter().map(|h| h[width]).sum::<u8>();
         let fixed = 1 + packed_len(values.len(), width as u8);
         if fixed >= best {
             break;
@@ -86,19 +102,19 @@ fn gap_plan(values: &[u64], mut best: usize) -> Option<(u8, usize)> {
 /// One stack-resident table, at most a quarter full. Symbols are deterministic
 /// first-occurrence ordinals, independent of slot order and hash collisions.
 fn symbolize(values: &[u64], symbols: &mut [u64], codes: &mut [u64]) -> Option<usize> {
+    // Store one-based ordinals. The existing symbol array resolves
+    // collisions without a second 4 KiB table of keys.
     let mut entries = [0_u8; 512];
-    let mut keys = [0_u64; 512];
     let mut n = 0;
     for (&value, code) in values.iter().zip(codes) {
         let mut slot = (value.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 55) as usize;
-        while keys[slot] != value && entries[slot] != 0 {
+        while entries[slot] != 0 && symbols[usize::from(entries[slot] - 1)] != value {
             slot = (slot + 1) & 511;
         }
         if entries[slot] == 0 {
             *symbols.get_mut(n)? = value;
             n += 1;
             entries[slot] = n as u8;
-            keys[slot] = value;
         }
         *code = u64::from(entries[slot] - 1);
     }
@@ -201,6 +217,15 @@ impl Policy {
         out.resize(header_len(N), 0);
         let mut buffer = [0; ROWS];
         for col in 0..N {
+            // Equal endpoints are common on a leading column. Check
+            // the entire lane before skipping its copy and cost model.
+            let start = rows[0][col].0;
+            if start == rows[rows.len() - 1][col].0
+                && rows.iter().fold(0, |acc, row| acc | (row[col].0 ^ start)) == 0
+            {
+                out[col * 8..col * 8 + 8].copy_from_slice(&start.to_le_bytes());
+                continue;
+            }
             let values = &mut buffer[..rows.len()];
             for (v, row) in values.iter_mut().zip(rows) {
                 *v = row[col].0;

@@ -149,3 +149,67 @@ fn malformed_adaptive_lanes_are_rejected_before_returning_any_rows() {
     payload[11..19].copy_from_slice(&u64::MAX.to_le_bytes());
     assert!(g(&payload).is_err());
 }
+
+#[test]
+fn gap_histogram_agrees_with_direct_width_search() {
+    for n in 1..=ROWS {
+        for values in [
+            vec![42; n],
+            (0..n as u64).collect(),
+            (0..n as u64).rev().collect(),
+            (0..n as u64)
+                .map(|i| (i % 17).wrapping_mul(1 << (i % 64)))
+                .collect(),
+        ] {
+            let best = 8 * n;
+            let direct = (0..=62)
+                .map(|width| {
+                    let resets = values
+                        .array_windows()
+                        .filter(|&&[a, b]| b < a || b - a >= 1 << width)
+                        .count();
+                    (width, 1 + packed_len(n, width) + RESTART * resets)
+                })
+                .filter(|&(_, size)| size < best)
+                .min_by_key(|&(_, size)| size);
+            assert_eq!(gap_plan(&values, best), direct);
+        }
+    }
+}
+
+#[test]
+fn equal_endpoints_do_not_hide_intermediate_values_or_order_errors() {
+    for col in 0..3 {
+        let mut rows = [[TermId(1); 3]; 256];
+        rows[128][col] = TermId(u64::MAX);
+        let encoded = Policy::All.encode(&rows);
+        if col == 0 {
+            assert!(encoded.is_err());
+        } else {
+            assert_eq!(decode(&encoded.unwrap(), rows.len()).unwrap(), rows);
+        }
+    }
+}
+
+#[test]
+fn collisions_preserve_first_occurrence_ordinals_up_to_the_symbol_limit() {
+    let mut symbols = [0; MAX_SYMBOLS];
+    let mut codes = [0; ROWS];
+    let values: Vec<_> = (1..)
+        .filter(|&v: &u64| v.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 55 == 0)
+        .take(MAX_SYMBOLS + 1)
+        .collect();
+    let repeated: Vec<_> = values[..MAX_SYMBOLS]
+        .iter()
+        .copied()
+        .cycle()
+        .take(ROWS)
+        .collect();
+    assert_eq!(
+        symbolize(&repeated, &mut symbols, &mut codes),
+        Some(MAX_SYMBOLS)
+    );
+    assert_eq!(symbols, values[..MAX_SYMBOLS]);
+    assert_eq!(codes, std::array::from_fn(|i| (i % MAX_SYMBOLS) as u64));
+    assert_eq!(symbolize(&values, &mut symbols, &mut codes), None);
+}
