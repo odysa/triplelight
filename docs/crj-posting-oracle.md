@@ -798,3 +798,110 @@ python3 -B -m bench.vldb.crj.postings.dispatch "$PRIVATE/balanced.jsonl" "$WORKE
     "$PRIVATE/balanced/probe" --balanced --revision 8410c57193ff663b1d01ca26b9eb13a406cb7b08 \
     > "$PRIVATE/balanced-ledger.json"
 ```
+
+## A negative certificate using only observed edges
+
+The aggregate phase totals lose the identity of shared obligations.
+The [observed-edge proof](../bench/vldb/crj/postings/closure.py) keeps a
+subgraph $H$. Insert every delivered edge in the orientation of the query,
+reversing reverse-cursor events. Count each edge just once. Skip all free
+preflight answers. This proof needs the negative verdicts and the actual
+delivered discoveries. It never requests a further adjacency. As with the
+other offline comparisons, verifying that the inputs and verdicts are
+authentic remains a separate task.
+
+For each remaining negative $(s,t)$, every direct or meeting certificate
+must exhaust the forward root $s$ or the reverse root $t$. Exhaustion
+requires all vertices reachable in that role in $H$, including its seed.
+Each such vertex $v$ requires at least $d_H(v)+1$ distinct cells in that
+role, where the degree is oriented and the unit accounts for the list end.
+
+**Proposition 8.** The minimum posting cost of this necessary negative
+subproblem equals a cut on two copies of $H$. It lower-bounds $U^*$.
+
+**Proof.** Forward purchases are sink-side and reverse purchases
+source-side. Add a forward-to-reverse implication per negative and cost
+$d_H(v)+1$ per selected vertex copy. For each $u\to v$ of $H$, add the
+infinite arc $v\to u$ in both copies. This requires forward successors of
+selected forward vertices and reverse predecessors of selected reverse
+vertices. A valid negative proof selects its exhaustion closures, paying
+at least this much even for edges discovered using the opposite role.
+Conversely, any finite cut selects closed sets containing at least one
+required root per demand. Exhausting just those roots in $H$ incurs at
+most the cut cost. This proves equality for the subproblem. Edges outside
+$H$ or additional positive obligations can increase the true optimum.
+
+A compact alternative pairs mandatory vertices directly. Each record
+$(i,u,v,w)$ identifies the negative demand at position $i$, a vertex
+reached from its source, one reached backwards from its target, and a
+positive integer weight. Either endpoint obligation pays for its vertex.
+Require total incident weight at each role-vertex to be at most its degree
+plus one. Summing records lower-bounds every solution. The verifier checks
+membership and capacities in one pass. The greedy generator uses only
+already retained discoveries plus the seed and exhausts at least one
+remaining capacity per record, so support is at most twice the number of
+vertices. This verifier consumes a private witness stream. The published
+evidence contains counts and totals only.
+
+For mixed prices attach one extra choice node per eligible root. Its price
+is $\beta$ times a lower bound on its private work. Choosing it forces its
+shared seed node. Shared vertex prices are scaled by $\alpha$, and the
+negative clauses join the choice nodes. The first private bound sums
+oriented degree plus one over that cursor's discovered vertices and seed.
+A stronger bound continues from its pending queue in $H$, adding each
+newly required vertex once per root. The combined allowance for this
+continuation equals the number of delivered events over the whole run.
+A stopped walk only weakens its bound. Zero-price terms may be omitted.
+
+**Scope of a seal.** A guard that physically exhausts a search pays for
+its entire reachable closure. If another frontier is covered by such
+closures in the same role, its remaining events can be delivered
+virtually without adding postings. The posting cut is still a lower
+bound. Private delivery prices cannot be extended this way. For example
+let three starts point to a common hub with three leaves. A disjoint chain
+$b_0\to b_1\to b_2\to b_3$ ends in edges to three ordered targets.
+The request $b_0\to t_3$ exposes those edges in nine forward events.
+On the three disjoint start-to-target requests the first forward search
+exhausts in nine events and the other two seal at the hub after two events
+each. Total deliveries are 22. Yet every direct negative proof requires
+nine events per pair, and the observed negative-only private cut gives 27.
+The [regression](../bench/vldb/crj/postings/test_negative.py) checks this
+difference explicitly.
+
+### Observed-edge results
+
+[Private cohort aggregates](../bench/results/crj-posting-oracle/closure/report.json) ·
+[Per-query counters](../bench/results/crj-posting-oracle/closure/wdbench.jsonl) ·
+[Enumeration](../bench/results/crj-posting-oracle/closure/exhaustive.json)
+
+The untimed replay at `20ca1f3e06fca21611adc818c4a2af6fc9e0bf0f`
+reproduces the same balanced rows and ordered-reader request counts.
+Across the paired arm the greedy packing gives 35,018 with 25,028
+records, about 91.8% of the exact posting optimum. The posting cut gives
+37,121, about 97.3%. The corresponding meeting counts are 35,026 with
+25,029 records, and 37,129 from the cut. Seen-only delivery lower bounds
+are 140,625 and 140,034. Continuing through known edges improves both.
+
+| Evaluation prices (α, β) | Paired lower | Paired optimum | Meeting lower | Meeting optimum |
+|---|---:|---:|---:|---:|
+| (1, 0) | 37,121 | 38,149 | 37,129 | 38,149 |
+| (0, 1) | 258,749 | 410,929 | 258,449 | 409,593 |
+| (1, 1) | 319,254 | 478,316 | 318,900 | 477,158 |
+| (4, 1) | 498,174 | 652,060 | 497,692 | 650,838 |
+| (16, 1) | 1,155,242 | 1,188,887 | 1,155,546 | 1,188,863 |
+
+For paired 143 there were 32,056 observed edges and 404,307 negative
+demands. The posting cut had 65,350 nodes and 533,767 arcs. The private
+completion visited 262,676 known edges. All pending walks fit the
+allowance on this query. Those work counts exclude cache lookups, solver
+time and proof verification. The public checker revalidates aggregate
+consistency. Regenerating the per-edge checks needs the private inputs.
+The exhaustive test covers 20,480 comparisons, all without a violation.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.negative | cmp - "$r/closure/report.json"
+python3 -B -m bench.vldb.crj.postings.negative --exhaustive | cmp - "$r/closure/exhaustive.json"
+python3 -B -m bench.vldb.crj.postings wdbench "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" --closure --flow "$PRIVATE/push" > "$PRIVATE/closure.jsonl"
+cmp "$PRIVATE/closure.jsonl" "$r/closure/wdbench.jsonl"
+```
