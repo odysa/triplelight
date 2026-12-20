@@ -330,3 +330,69 @@ for mode in ('ids', 'http'):
     assert len(samples) == 48
 PY
 ```
+
+## On-demand posting discovery
+
+The `lazy` arm replaces global step-target enumeration with one indexed
+successor stream per induced search. For a pending key `u`, locate its
+next predecessor `x` at or above the current bound. Seek the step-target
+domain at `x`. If its successor is `x`, admit that vertex once and
+continue strictly after it. If the successor is larger, advance the
+posting bound to that value. No smaller skipped value can belong to the
+domain. If either stream ends, no further intersection is possible.
+Thus every active posting is discovered exactly once per root by the
+same induced-closure argument as `pivot`. Non-target leaves still
+contribute via the posting union.
+
+A queue and hash table cover the current active set. The memory charge
+is 256 bytes plus 64 per admitted slot, allowing for a queue ID, a
+residual heap entry and hash-table slack. The slot limit is the minimum
+of 65,536, the number of step edges and what the query budget allows.
+The shared work guard spends one unit per posting search and per
+residual pop. The operand remains opt-in via `TL_CRJ_OPEN=lazy`.
+Refusal discards this attempt, then tries the same scalar and row plans.
+
+The independent [fully decoded BFS](crj-open-reference.md) explains
+why 155 fits under pressure. Its maximum reachable set has 124,952
+vertices. Only 2,393 have an incoming posting. By contrast the step
+has 130,881 HDT targets in the shared-role dictionary alone. A complete
+target array and a complete visited set both include many unnecessary
+keys. Under 1 MiB the lazy arm reserved 1,048,512 bytes for a maximum
+of 16,379 active slots. It performed 283,562 induced seeks and 10,954
+pivot membership seeks, with 282,208 values still processed by the
+residual merge. On 144 the maximum active set has only 125 keys,
+but indexed discovery took 525,908 induced seeks.
+
+The [embedded](../bench/results/crj-open/lazy/ids) and
+[HTTP](../bench/results/crj-open/lazy/http) sweeps used the binaries
+from `d7f0ca2d71c21c3eab3caf34d003f347ff7d7f6f` and checker
+`b83b3423a8d4a6c56352f455809670a81241a95e`. Each mode recorded
+40 exact typed counts and 14 memory refusals. All 36 lazy attempts
+across modes succeeded without scalar fallback. No original projection
+is included in this sweep. Each table cell counts completed derived
+queries out of 12, combining two modes, two repeats and three queries.
+
+| Budget | Scalar | Dense pivot | On demand |
+|---|---:|---:|---:|
+| 1 MiB | 4 | 8 | 12 |
+| 8 MiB | 4 | 8 | 12 |
+| 1,024 MiB | 8 | 12 | 12 |
+
+The higher completion count came at a CPU cost on some inputs.
+For example, at 1 MiB the second request for 144 took 191.0 ms embedded
+and 258.7 ms over HTTP on `lazy`, versus 144.0 ms and 148.4 ms on
+`pivot`. The order was fixed, two observations per cell were taken on
+a shared machine and diagnostics were enabled. This establishes a
+memory feasibility result. Any latency comparison needs the controlled
+mirrored trials.
+
+To repeat against the same derived graph and expanded reference,
+choose `mode` and its corresponding `worker`, and a fresh `out`.
+
+```bash
+for cap in 1 8 1024; do
+    python3 -B bench/vldb/crj/reference/open/probe.py "$store" "$wdbench" "$worker" \
+        bench/results/crj-open/work-700k.json "$out/${cap}m.jsonl" --mode "$mode" \
+        --forms count --memory-mb "$cap" --arms count pivot lazy --repeat 2
+done
+```
