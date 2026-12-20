@@ -17,6 +17,14 @@ use std::num::NonZeroU32;
 /// first exterior in constant time. Ordinals remain stable across growth.
 pub(super) type Mark = Option<NonZeroU32>;
 
+/// Local to one pivot. If the opener has left its initial posting, scan
+/// its retained discoveries once and then inspect only new arrivals.
+#[derive(Default)]
+struct HighWater {
+    through: Mark,
+    max: u64,
+}
+
 pub(super) enum Hub<'a> {
     First {
         source: &'a mut Mark,
@@ -253,6 +261,29 @@ impl<'g> Side<'g> {
     /// Compare progress without exposing either cursor to the scheduler.
     fn further(&self, id: u32, other: &Self, there: u32) -> bool {
         self.roots.get(id).work > other.roots.get(there).work
+    }
+
+    /// On the initial posting only, every next neighbor is strictly above
+    /// last. Rule out both a direct hit and a meeting with the opener.
+    /// Return the paid rank and whether an immediate end cannot exhaust.
+    fn fence(
+        &self, id: u32, opener: &Self, there: u32, high: &mut HighWater, space: &Space<'_>,
+    ) -> Option<(u64, bool)> {
+        let c = self.roots.get(id);
+        if c.node != c.root || c.last == UNBOUND { return None }
+        let other = opener.roots.get(there);
+        if other.root > c.last || other.last > c.last { return None }
+        if other.node != other.root {
+            if high.max > c.last.0 { return None }
+            for (ix, v) in opener.arrivals(Some(there), high.through, space) {
+                high.through = Some(ix);
+                high.max = high.max.max(v.0);
+                if v > c.last { return None }
+            }
+        }
+        // While still expanding the root, every distinct non-root
+        // discovery awaits expansion. A self-loop alone is insufficient.
+        Some((c.work, c.len > 1 || c.last != c.root))
     }
 
     fn intersects(&self, id: u32, other: &Self, there: u32, space: &Space<'_>) -> bool {

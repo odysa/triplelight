@@ -23,7 +23,10 @@ impl Price {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
+pub(super) enum Opening {
+    Forward, Reverse, Reuse, Degree, Direct,
+    Fence { reverse: bool, degree: bool },
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
@@ -72,6 +75,10 @@ impl Mode {
             "memo-meeting" => Self::Shared { meeting: true, advance: false },
             "union-paired" => Self::Shared { meeting: false, advance: true },
             "union-meeting" => Self::Shared { meeting: true, advance: true },
+            "fence-free-forward" => Self::Deferred(Opening::Fence { reverse: false, degree: false }),
+            "fence-free-reverse" => Self::Deferred(Opening::Fence { reverse: true, degree: false }),
+            "fence-degree-forward" => Self::Deferred(Opening::Fence { reverse: false, degree: true }),
+            "fence-degree-reverse" => Self::Deferred(Opening::Fence { reverse: true, degree: true }),
             _ => return None,
         })
     }
@@ -109,6 +116,10 @@ impl Mode {
             Self::Shared { meeting: true, advance: false } => "memo-meeting",
             Self::Shared { meeting: false, advance: true } => "union-paired",
             Self::Shared { meeting: true, advance: true } => "union-meeting",
+            Self::Deferred(Opening::Fence { reverse: false, degree: false }) => "fence-free-forward",
+            Self::Deferred(Opening::Fence { reverse: true, degree: false }) => "fence-free-reverse",
+            Self::Deferred(Opening::Fence { reverse: false, degree: true }) => "fence-degree-forward",
+            Self::Deferred(Opening::Fence { reverse: true, degree: true }) => "fence-degree-reverse",
             // A factor-specific rule requested through the pair API only.
             Self::Hub => "hub",
             Self::Two => "two",
