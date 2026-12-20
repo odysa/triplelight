@@ -2,7 +2,9 @@
 //! Buffer only 1,024 nonempty candidate words. Existing frame fences
 //! locate every target block that could contain any bit in those words.
 //! No extra per-frame directory or retained posting is required.
-use super::{Charge, DiskIndex, Key, MIN_ROWS, Pool, TermId, tracing};
+use super::{
+    Charge, DiskIndex, Key, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Tail, TermId, tracing,
+};
 use crate::disk_index::{BLOCK_ROWS, invalid};
 use std::{
     io,
@@ -20,6 +22,8 @@ const SCRATCH: usize = 1 << 20;
 pub(super) enum Mode {
     Sweep,
     Fence,
+    Target,
+    Adaptive,
 }
 
 pub(super) fn configured() -> Option<Mode> {
@@ -27,6 +31,8 @@ pub(super) fn configured() -> Option<Mode> {
     *ON.get_or_init(|| match std::env::var("TL_PACKED_FILTER").as_deref() {
         Ok("sweep") => Some(Mode::Sweep),
         Ok("fence") => Some(Mode::Fence),
+        Ok("target") => Some(Mode::Target),
+        Ok("adaptive") => Some(Mode::Adaptive),
         _ => None,
     })
 }
@@ -133,14 +139,7 @@ impl Batch {
         {
             // Keep the word across callbacks and frames. Each target
             // ID occurs at most once, even across physical boundaries.
-            let mut live = mask & bits;
-            self.count += u64::from(live.count_ones());
-            if let Some(out) = emit {
-                while live != 0 {
-                    out(TermId((word << 6) | u64::from(live.trailing_zeros())));
-                    live &= live - 1;
-                }
-            }
+            self.count += consume(word, mask & bits, emit);
         }
     }
 
@@ -151,6 +150,30 @@ impl Batch {
     fn clear(&mut self) {
         self.candidates.clear();
         self.at = 0;
+    }
+}
+
+fn consume(word: u64, mut live: u64, emit: &mut Option<&mut dyn FnMut(TermId)>) -> u64 {
+    let count = u64::from(live.count_ones());
+    if let Some(out) = emit {
+        while live != 0 {
+            out(TermId((word << 6) | u64::from(live.trailing_zeros())));
+            live &= live - 1;
+        }
+    }
+    count
+}
+
+// A target posting earns its build cost when the small list can touch
+// a large fraction of its frames. A concentrated input benefits from
+// existing fences instead. The bounds below affect plan choice only.
+fn adaptive(n: u64, frames: u64, span: u64, retain: bool) -> Option<Mode> {
+    if retain && span.saturating_mul(2) >= frames && n.saturating_mul(4) >= frames {
+        Some(Mode::Target)
+    } else if n >= span.saturating_mul(4) {
+        Some(Mode::Fence)
+    } else {
+        None
     }
 }
 
@@ -170,22 +193,92 @@ impl DiskIndex<3> {
         let [(source, left, small, ps), (target, right, big, pt)] = sides;
         let n = small.end - small.start;
         let m = big.end - big.start;
-        if n < 32
-            || m < MIN_ROWS
-            || (n >= MIN_ROWS && m <= n.saturating_mul(16))
-            || pt.lookup(right)?.is_some()
-        {
+        if n < 32 || m < MIN_ROWS || (n >= MIN_ROWS && m <= n.saturating_mul(16)) {
             return Ok(None);
+        }
+        let blocks = (big.start / BLOCK_ROWS) as usize..big.end.div_ceil(BLOCK_ROWS) as usize;
+        let resident = pt.lookup(right)?;
+        let route = match (mode, resident.as_deref()) {
+            (Mode::Adaptive | Mode::Target, Some(hit)) if matches!(&hit.tail, Tail::Dense(_)) => {
+                Mode::Target
+            }
+            (_, Some(_)) => return Ok(None),
+            (Mode::Adaptive, None) => {
+                let fences = &target.last_keys[blocks.clone()];
+                let locate = |id| fences.partition_point(|&k| k < [right[0], right[1], id]);
+                let lo = locate(source.get(small.start)?[2]);
+                let hi = locate(source.get(small.end - 1)?[2]);
+                let span = (hi + 1).min(fences.len()).saturating_sub(lo);
+                let retain = matches!(pt.mode, Retention::Full | Retention::Reuse);
+                let Some(chosen) = adaptive(n, blocks.len() as u64, span as u64, retain) else {
+                    return Ok(None);
+                };
+                chosen
+            }
+            (other, None) => other,
+        };
+        if matches!(route, Mode::Target) {
+            // Project only the larger side. Feed the source frame by
+            // frame into its mask, even when it has fewer than 512 rows.
+            let plan = match resident {
+                Some(hit) => Plan::Reuse(hit),
+                None => {
+                    let Some(plan) = target.plan(right, check)? else {
+                        return Ok(None);
+                    };
+                    if matches!(
+                        plan,
+                        Plan::Scan {
+                            layout: Layout::Sparse(_),
+                            ..
+                        }
+                    ) {
+                        return Ok(None);
+                    }
+                    plan
+                }
+            };
+            let visits = if matches!(plan, Plan::Reuse(_)) {
+                0
+            } else {
+                blocks.len()
+            };
+            let Some(posting) = target.project(plan, check)? else {
+                return Ok(None);
+            };
+            let Tail::Dense(words) = &posting.tail else {
+                return Ok(None);
+            };
+            let mut count = 0;
+            let frames = source.fold_tail(left, small, ps.source, check, |frame| {
+                frame.words(|word, bits| {
+                    count += consume(word, bits & words.mask(word), emit);
+                    Ok(())
+                })
+            })?;
+            if tracing() {
+                let direct = frames.iter().sum::<usize>();
+                eprintln!(
+                    "packed_filter mode=target input_rows={n} target_blocks={} visits={visits} direct_frames={direct}",
+                    blocks.len()
+                );
+            }
+            return Ok(Some(count));
         }
         let Some(_scratch) = pt.scratch()? else {
             return Ok(None);
         };
-        let blocks = (big.start / BLOCK_ROWS) as usize..big.end.div_ceil(BLOCK_ROWS) as usize;
         let mut windows = Vec::with_capacity(WORDS);
         let mut visited = 0;
         let mut direct = 0;
         let mut flush = |batch: &mut Batch| -> io::Result<()> {
-            batch.windows(right, blocks.clone(), &target.last_keys, mode, &mut windows);
+            batch.windows(
+                right,
+                blocks.clone(),
+                &target.last_keys,
+                route,
+                &mut windows,
+            );
             for run in windows.drain(..) {
                 let start = (run.start as u64 * BLOCK_ROWS).max(big.start);
                 let end = (run.end as u64 * BLOCK_ROWS).min(big.end);
@@ -214,9 +307,10 @@ impl DiskIndex<3> {
         })?;
         flush(&mut batch)?;
         if tracing() {
-            let kind = match mode {
-                Mode::Sweep => "sweep",
-                Mode::Fence => "fence",
+            let kind = if matches!(route, Mode::Sweep) {
+                "sweep"
+            } else {
+                "fence"
             };
             direct += frames.iter().sum::<usize>();
             eprintln!(

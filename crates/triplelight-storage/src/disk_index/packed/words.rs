@@ -101,11 +101,15 @@ impl Words {
     }
 
     pub(super) fn contains(&self, key: TermId) -> bool {
-        (key.0 >> 6)
-            .checked_sub(self.base)
+        self.mask(key.0 >> 6) & (1 << (key.0 & 63)) != 0
+    }
+
+    pub(super) fn mask(&self, word: u64) -> u64 {
+        word.checked_sub(self.base)
             .and_then(|n| usize::try_from(n).ok())
             .and_then(|n| self.bits.get(n))
-            .is_some_and(|bits| bits & (1 << (key.0 & 63)) != 0)
+            .copied()
+            .unwrap_or(0)
     }
 
     pub(super) fn seek(&self, target: TermId) -> Option<TermId> {
