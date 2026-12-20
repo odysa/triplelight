@@ -127,6 +127,8 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.balance_report | cmp - bench/results/crj-posting-oracle/balanced/report.json
           python3 -B -m bench.vldb.crj.postings.negative | cmp - bench/results/crj-posting-oracle/closure/report.json
           python3 -B bench/vldb/crj/posting_crossover.py report bench/results/crj-posting-crossover/ledger.json.gz --verify bench/results/crj-posting-crossover/report.json
+          python3 -B -m bench.vldb.crj.postings.guard_checks | cmp - bench/results/crj-posting-oracle/guard-checks.json
+          python3 -B bench/vldb/crj/posting_relay.py report bench/results/crj-posting-relay/ledger.json.gz --verify bench/results/crj-posting-relay/report.json
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_posting_*.py'
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-balance > "$RUNNER_TEMP/crj-posting-balance.json"
           cmp bench/results/crj-posting-balance/summary.json "$RUNNER_TEMP/crj-posting-balance.json"
@@ -140,6 +142,10 @@ jobs:
           cmp bench/results/crj-posting-arena/summary.json "$RUNNER_TEMP/crj-posting-arena.json"
           python3 -B bench/vldb/crj/priced_effects.py bench/results/crj-posting-arena > "$RUNNER_TEMP/arena-effects.json"
           cmp bench/results/crj-posting-arena/effects.json "$RUNNER_TEMP/arena-effects.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-passive-relay > "$RUNNER_TEMP/crj-passive-relay.json"
+          cmp bench/results/crj-passive-relay/summary.json "$RUNNER_TEMP/crj-passive-relay.json"
+          python3 -B bench/vldb/crj/relay_effects.py bench/results/crj-passive-relay > "$RUNNER_TEMP/relay-effects.json"
+          cmp bench/results/crj-passive-relay/effects.json "$RUNNER_TEMP/relay-effects.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done

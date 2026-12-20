@@ -70,18 +70,19 @@ def metrics(arm):
     return names
 
 
-def project(batch, arm, key, active):
+def project(batch, arm, key, active, names=None):
     expected = dict(v=1, strategy=arm, eligible=active, reason="eligible" if active else "fixed",
                     plus=key != ORDER[0], inverse=False, predicate_known=True, fallback=False,
                     pruned_edges=0, gap_hits=0, walk_hits=0, trace_omitted=False)
-    numbers = set(metrics(arm)) | {"probe_ns", "scheduler_ns"}
+    names = metrics(arm) if names is None else names
+    numbers = set(names) | {"probe_ns", "scheduler_ns"}
     fields(batch, expected.keys() | numbers)
     require(same({k: batch[k] for k in expected}, expected) and all(uint(batch[k]) for k in numbers),
             "unexpected dispatch or counter")
     if not active:
         require(batch["rows"] == 257 and all(batch[k] == 0 for k in numbers - {"rows", "alpha"})
                 and batch.get("alpha") == active_price(arm), "invalid fixed endpoint")
-    return {k: batch[k] for k in metrics(arm)}
+    return {k: batch[k] for k in names}
 
 
 def active_price(arm):
@@ -90,10 +91,10 @@ def active_price(arm):
     return 0 if arm.startswith("balanced-") else None
 
 
-def redact(arm, attempts, log):
+def redact(arm, attempts, log, *, order=ORDER, counters=None, fixed_counters=None):
     require(attempts.endswith(b"\n") and log.endswith(b"\n"), "partial record")
     rows = list(map(parse, attempts.splitlines()))
-    require([r["id"] for r in rows] == list(ORDER), "missing or reordered query")
+    require([r["id"] for r in rows] == list(order), "missing or reordered query")
     require(same([b for r in rows for b in r["batches"]], list(map(parse, log.splitlines()))),
             "unbound dispatch")
     projected = []
@@ -105,19 +106,19 @@ def redact(arm, attempts, log):
         key = r["id"]
         require(len(fixed) == int(key == "c2rpqs/125"), "fixed endpoint count")
         for b in fixed:
-            project(b, arm, key, False)
-        projected.append(dict(id=key, policy=arm, typed=r["typed"], **project(active, arm, key, True)))
+            project(b, arm, key, False, fixed_counters)
+        projected.append(dict(id=key, policy=arm, typed=r["typed"], **project(active, arm, key, True, counters)))
     return dict(attempts_sha256=digest(attempts), dispatch_sha256=digest(log), rows=projected)
 
 
-def capture(args):
+def capture(args, *, settings=SETTINGS, groups=ARMS, project_run=redact):
     cases = {c.key: c for c in trial.prefix.cohort(args.source, args.store, "original")}
     fresh = args.command == "capture"
     if fresh:
         args.private.mkdir(mode=0o700)
-        os.environ["RAYON_NUM_THREADS"] = str(SETTINGS["rayon_num_threads"])
-    receipt = dict(settings=SETTINGS, original=not fresh, binary_sha256={}, runs={})
-    for label, arms in ARMS.items():
+        os.environ["RAYON_NUM_THREADS"] = str(settings["rayon_num_threads"])
+    receipt = dict(settings=settings, original=not fresh, binary_sha256={}, runs={})
+    for label, arms in groups.items():
         worker = args.workers / f"ids-{label}"
         before = digest(worker.read_bytes())
         receipt["binary_sha256"][label] = before
@@ -126,7 +127,7 @@ def capture(args):
             attempts, log = [args.private / f"{stem}-{label}-{arm}.jsonl" for stem in ("probe", "debug")]
             if fresh:
                 trial.collect(argparse.Namespace(binary=worker, store=args.store), cases, arm, attempts, log)
-            data[arm] = redact(arm, attempts.read_bytes(), log.read_bytes())
+            data[arm] = project_run(arm, attempts.read_bytes(), log.read_bytes())
         require(before == digest(worker.read_bytes()), "binary changed")
     require(digest((args.store / "MANIFEST").read_bytes()) == trial.prefix.MANIFEST, "store changed")
     return receipt

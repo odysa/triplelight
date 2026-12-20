@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Compare the local fixed posting policies on the same ten independently checked bags."""
-import argparse
-import gzip
-from pathlib import Path
-import sys
-
 import posting_crossover_evidence as source
-from corpus_deferred import ORDER, digest, encoded, fields, parse, require, same, sha, uint
+from corpus_deferred import ORDER, digest, encoded, fields, require, same, uint
 from posting_envelope import envelope, tuning
+from posting_receipts import checked_runs, cli
 
 
 def work(row, arm, key, answers, prior):
@@ -38,30 +34,17 @@ def work(row, arm, key, answers, prior):
 
 
 def check(receipt):
-    fields(receipt, ("settings", "original", "binary_sha256", "runs"))
-    original = receipt["original"]
-    require(type(original) is bool and same(receipt["settings"], source.SETTINGS), "protocol changed")
-    workers, runs = receipt["binary_sha256"], receipt["runs"]
-    require(workers.keys() == runs.keys() == source.ARMS.keys() and all(map(sha, workers.values()))
-            and (not original or workers == source.WORKERS), "worker binding")
+    runs = checked_runs(receipt, source.SETTINGS, source.ARMS, source.WORKERS)
     answers, prior = source.references()
-    issued = set()
     baseline = {(r["policy"], r["id"]): r for r in prior["union1"]["runs"]}
-    for label, arms in source.ARMS.items():
-        require(list(runs[label]) == list(arms), "missing or reordered arm")
-        for arm in arms:
-            data = runs[label][arm]
-            fields(data, ("attempts_sha256", "dispatch_sha256", "rows"))
-            for name in ("attempts_sha256", "dispatch_sha256"):
-                h = data[name]
-                require(sha(h) and h not in issued, "missing or reused receipt")
-                issued.add(h)
+    for label, arms in runs.items():
+        for arm, data in arms.items():
             for key, row in zip(ORDER, data["rows"], strict=True):
                 work(row, arm, key, answers, baseline[arm.split("-")[-1], key])
             if label in prior:
                 known = prior[label]
                 reference = [r for r in known["runs"] if r["policy"] == arm]
-                if original:
+                if receipt["original"]:
                     require(data["attempts_sha256"] == known["inputs"][arm] and same(data["rows"], reference),
                             "prior receipt mismatch")
                 else:
@@ -126,34 +109,5 @@ def report(receipt):
                 totals=totals, models={m: model(runs, m) for m in source.MODELS})
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("pack", "capture"):
-        p = commands.add_parser(name)
-        for flag in ("source", "store", "workers", "private"):
-            p.add_argument("--" + flag, type=Path, required=True)
-        p.add_argument("ledger", type=Path)
-    p = commands.add_parser("report")
-    p.add_argument("ledger", type=Path)
-    p.add_argument("--verify", type=Path)
-    args = parser.parse_args()
-    if args.command != "report":
-        require(not args.ledger.exists(), "choose a new ledger")
-        receipt = source.capture(args)
-        check(receipt)
-        with args.ledger.open("xb") as out:
-            out.write(gzip.compress(encoded(receipt), mtime=0))
-        return
-    raw = gzip.decompress(args.ledger.read_bytes())
-    receipt = parse(raw)
-    require(encoded(receipt) == raw, "noncanonical projection")
-    result = encoded(report(receipt))
-    if args.verify:
-        require(args.verify.read_bytes() == result, "crossover report drift")
-    else:
-        sys.stdout.buffer.write(result)
-
-
 if __name__ == "__main__":
-    main()
+    cli(__doc__, source.capture, report)

@@ -1,0 +1,3192 @@
+{
+  "format": "crj-relay-v1",
+  "receipt_sha256": "c02bd4ff240fc8788c8dabbeb65b2c26ee72cf7bdda8ecf47d6cc77acf7dfa65",
+  "revision": "b09ac5f90380ad13d1e87045fc55317ba410835f",
+  "totals": {
+    "meeting": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 764115768,
+        "input_bytes": 729971088,
+        "scratch_bytes": 34144680
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 666578,
+        "edges": 413589,
+        "rounds": 333289,
+        "seeks": 666578,
+        "counts": 0
+      }
+    },
+    "closure-meeting": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 762936120,
+        "input_bytes": 729971088,
+        "scratch_bytes": 32965032
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 606908,
+        "edges": 373931,
+        "rounds": 303454,
+        "seeks": 606908,
+        "counts": 0,
+        "sealed": 15769,
+        "relayed": 0
+      }
+    },
+    "relay-meeting": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 760970040,
+        "input_bytes": 729971088,
+        "scratch_bytes": 30998952
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 481670,
+        "edges": 290800,
+        "rounds": 240835,
+        "seeks": 481670,
+        "counts": 0,
+        "sealed": 31180,
+        "relayed": 187
+      }
+    },
+    "paired": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 764115768,
+        "input_bytes": 729971088,
+        "scratch_bytes": 34144680
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 668034,
+        "edges": 414635,
+        "rounds": 334017,
+        "seeks": 668034,
+        "counts": 0
+      }
+    },
+    "closure-paired": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 762936120,
+        "input_bytes": 729971088,
+        "scratch_bytes": 32965032
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 610014,
+        "edges": 376069,
+        "rounds": 305007,
+        "seeks": 610014,
+        "counts": 0,
+        "sealed": 15834,
+        "relayed": 0
+      }
+    },
+    "relay-paired": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 760970040,
+        "input_bytes": 729971088,
+        "scratch_bytes": 30998952
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 481972,
+        "edges": 290975,
+        "rounds": 240986,
+        "seeks": 481972,
+        "counts": 0,
+        "sealed": 31192,
+        "relayed": 558
+      }
+    },
+    "seal-meeting": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 762805048,
+        "input_bytes": 729971088,
+        "scratch_bytes": 32833960
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 571694,
+        "edges": 322721,
+        "rounds": 35445,
+        "seeks": 70890,
+        "counts": 0,
+        "items": 70890,
+        "edge_items": 37216,
+        "reused": 500804,
+        "reused_edges": 285505,
+        "sealed": 27942
+      }
+    },
+    "arena-seal-meeting": {
+      "checked": 10,
+      "result_rows": 732075,
+      "peaks": {
+        "peak_bytes": 762018616,
+        "input_bytes": 729971088,
+        "scratch_bytes": 32047528
+      },
+      "work": {
+        "rows": 27227058,
+        "sources": 16432,
+        "targets": 17751,
+        "pairs": 416443,
+        "events": 571694,
+        "edges": 322721,
+        "rounds": 35445,
+        "seeks": 70890,
+        "counts": 0,
+        "items": 70890,
+        "edge_items": 37216,
+        "reused": 500804,
+        "reused_edges": 285505,
+        "sealed": 27942
+      }
+    }
+  },
+  "effects": {
+    "meeting/closure-meeting": {
+      "change": {
+        "c2rpqs/234": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": 0
+        },
+        "c2rpqs/129": {
+          "events": -680,
+          "edges": -388,
+          "seeks": -680,
+          "peak_bytes": -6656
+        },
+        "c2rpqs/133": {
+          "events": -694,
+          "edges": -392,
+          "seeks": -694,
+          "peak_bytes": 0
+        },
+        "c2rpqs/125": {
+          "events": -676,
+          "edges": -385,
+          "seeks": -676,
+          "peak_bytes": -4096
+        },
+        "c2rpqs/126": {
+          "events": -14,
+          "edges": -7,
+          "seeks": -14,
+          "peak_bytes": -512
+        },
+        "c2rpqs/143": {
+          "events": -55690,
+          "edges": -37402,
+          "seeks": -55690,
+          "peak_bytes": -1179648
+        },
+        "c2rpqs/124": {
+          "events": -424,
+          "edges": -237,
+          "seeks": -424,
+          "peak_bytes": -1024
+        },
+        "c2rpqs/132": {
+          "events": -676,
+          "edges": -385,
+          "seeks": -676,
+          "peak_bytes": -4096
+        },
+        "c2rpqs/127": {
+          "events": -408,
+          "edges": -235,
+          "seeks": -408,
+          "peak_bytes": -2304
+        },
+        "c2rpqs/123": {
+          "events": -408,
+          "edges": -227,
+          "seeks": -408,
+          "peak_bytes": 0
+        }
+      },
+      "increased": {
+        "events": [],
+        "edges": [],
+        "seeks": [],
+        "peak_bytes": []
+      },
+      "tied": {
+        "events": [
+          "c2rpqs/234"
+        ],
+        "edges": [
+          "c2rpqs/234"
+        ],
+        "seeks": [
+          "c2rpqs/234"
+        ],
+        "peak_bytes": [
+          "c2rpqs/234",
+          "c2rpqs/133",
+          "c2rpqs/123"
+        ]
+      }
+    },
+    "closure-meeting/relay-meeting": {
+      "change": {
+        "c2rpqs/234": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": 0
+        },
+        "c2rpqs/129": {
+          "events": -514,
+          "edges": -297,
+          "seeks": -514,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/133": {
+          "events": -490,
+          "edges": -281,
+          "seeks": -490,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/125": {
+          "events": -492,
+          "edges": -282,
+          "seeks": -492,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/126": {
+          "events": -96,
+          "edges": -60,
+          "seeks": -96,
+          "peak_bytes": -1024
+        },
+        "c2rpqs/143": {
+          "events": -122798,
+          "edges": -81723,
+          "seeks": -122798,
+          "peak_bytes": -1966080
+        },
+        "c2rpqs/124": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": 0
+        },
+        "c2rpqs/132": {
+          "events": -492,
+          "edges": -282,
+          "seeks": -492,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/127": {
+          "events": -60,
+          "edges": -31,
+          "seeks": -60,
+          "peak_bytes": 0
+        },
+        "c2rpqs/123": {
+          "events": -296,
+          "edges": -175,
+          "seeks": -296,
+          "peak_bytes": -10752
+        }
+      },
+      "increased": {
+        "events": [],
+        "edges": [],
+        "seeks": [],
+        "peak_bytes": []
+      },
+      "tied": {
+        "events": [
+          "c2rpqs/234",
+          "c2rpqs/124"
+        ],
+        "edges": [
+          "c2rpqs/234",
+          "c2rpqs/124"
+        ],
+        "seeks": [
+          "c2rpqs/234",
+          "c2rpqs/124"
+        ],
+        "peak_bytes": [
+          "c2rpqs/234",
+          "c2rpqs/124",
+          "c2rpqs/127"
+        ]
+      }
+    },
+    "paired/closure-paired": {
+      "change": {
+        "c2rpqs/234": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": 0
+        },
+        "c2rpqs/129": {
+          "events": -644,
+          "edges": -364,
+          "seeks": -644,
+          "peak_bytes": -6656
+        },
+        "c2rpqs/133": {
+          "events": -664,
+          "edges": -374,
+          "seeks": -664,
+          "peak_bytes": -4096
+        },
+        "c2rpqs/125": {
+          "events": -642,
+          "edges": -363,
+          "seeks": -642,
+          "peak_bytes": -4096
+        },
+        "c2rpqs/126": {
+          "events": -14,
+          "edges": -4,
+          "seeks": -14,
+          "peak_bytes": 0
+        },
+        "c2rpqs/143": {
+          "events": -54174,
+          "edges": -36399,
+          "seeks": -54174,
+          "peak_bytes": -1179648
+        },
+        "c2rpqs/124": {
+          "events": -424,
+          "edges": -237,
+          "seeks": -424,
+          "peak_bytes": -1024
+        },
+        "c2rpqs/132": {
+          "events": -642,
+          "edges": -363,
+          "seeks": -642,
+          "peak_bytes": -4096
+        },
+        "c2rpqs/127": {
+          "events": -408,
+          "edges": -235,
+          "seeks": -408,
+          "peak_bytes": -2304
+        },
+        "c2rpqs/123": {
+          "events": -408,
+          "edges": -227,
+          "seeks": -408,
+          "peak_bytes": 0
+        }
+      },
+      "increased": {
+        "events": [],
+        "edges": [],
+        "seeks": [],
+        "peak_bytes": []
+      },
+      "tied": {
+        "events": [
+          "c2rpqs/234"
+        ],
+        "edges": [
+          "c2rpqs/234"
+        ],
+        "seeks": [
+          "c2rpqs/234"
+        ],
+        "peak_bytes": [
+          "c2rpqs/234",
+          "c2rpqs/126",
+          "c2rpqs/123"
+        ]
+      }
+    },
+    "closure-paired/relay-paired": {
+      "change": {
+        "c2rpqs/234": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": 0
+        },
+        "c2rpqs/129": {
+          "events": -614,
+          "edges": -361,
+          "seeks": -614,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/133": {
+          "events": -590,
+          "edges": -345,
+          "seeks": -590,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/125": {
+          "events": -592,
+          "edges": -347,
+          "seeks": -592,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/126": {
+          "events": -136,
+          "edges": -85,
+          "seeks": -136,
+          "peak_bytes": -1024
+        },
+        "c2rpqs/143": {
+          "events": -125160,
+          "edges": -83401,
+          "seeks": -125160,
+          "peak_bytes": -1966080
+        },
+        "c2rpqs/124": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": 0
+        },
+        "c2rpqs/132": {
+          "events": -592,
+          "edges": -347,
+          "seeks": -592,
+          "peak_bytes": -16384
+        },
+        "c2rpqs/127": {
+          "events": -62,
+          "edges": -33,
+          "seeks": -62,
+          "peak_bytes": 0
+        },
+        "c2rpqs/123": {
+          "events": -296,
+          "edges": -175,
+          "seeks": -296,
+          "peak_bytes": -10752
+        }
+      },
+      "increased": {
+        "events": [],
+        "edges": [],
+        "seeks": [],
+        "peak_bytes": []
+      },
+      "tied": {
+        "events": [
+          "c2rpqs/234",
+          "c2rpqs/124"
+        ],
+        "edges": [
+          "c2rpqs/234",
+          "c2rpqs/124"
+        ],
+        "seeks": [
+          "c2rpqs/234",
+          "c2rpqs/124"
+        ],
+        "peak_bytes": [
+          "c2rpqs/234",
+          "c2rpqs/124",
+          "c2rpqs/127"
+        ]
+      }
+    },
+    "relay-meeting/seal-meeting": {
+      "change": {
+        "c2rpqs/234": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": 14336
+        },
+        "c2rpqs/129": {
+          "events": -82,
+          "edges": -59,
+          "seeks": -1886,
+          "peak_bytes": 28672
+        },
+        "c2rpqs/133": {
+          "events": -60,
+          "edges": -46,
+          "seeks": -1934,
+          "peak_bytes": 22528
+        },
+        "c2rpqs/125": {
+          "events": -49,
+          "edges": -41,
+          "seeks": -1916,
+          "peak_bytes": 24064
+        },
+        "c2rpqs/126": {
+          "events": -181,
+          "edges": -109,
+          "seeks": -598,
+          "peak_bytes": 8192
+        },
+        "c2rpqs/143": {
+          "events": 90951,
+          "edges": 32532,
+          "seeks": -400224,
+          "peak_bytes": 1835008
+        },
+        "c2rpqs/124": {
+          "events": -85,
+          "edges": -52,
+          "seeks": -480,
+          "peak_bytes": 5120
+        },
+        "c2rpqs/132": {
+          "events": -49,
+          "edges": -41,
+          "seeks": -1916,
+          "peak_bytes": 24064
+        },
+        "c2rpqs/127": {
+          "events": -433,
+          "edges": -258,
+          "seeks": -1074,
+          "peak_bytes": -1280
+        },
+        "c2rpqs/123": {
+          "events": 12,
+          "edges": -5,
+          "seeks": -752,
+          "peak_bytes": 13824
+        }
+      },
+      "increased": {
+        "events": [
+          "c2rpqs/143",
+          "c2rpqs/123"
+        ],
+        "edges": [
+          "c2rpqs/143"
+        ],
+        "seeks": [],
+        "peak_bytes": [
+          "c2rpqs/234",
+          "c2rpqs/129",
+          "c2rpqs/133",
+          "c2rpqs/125",
+          "c2rpqs/126",
+          "c2rpqs/143",
+          "c2rpqs/124",
+          "c2rpqs/132",
+          "c2rpqs/123"
+        ]
+      },
+      "tied": {
+        "events": [
+          "c2rpqs/234"
+        ],
+        "edges": [
+          "c2rpqs/234"
+        ],
+        "seeks": [
+          "c2rpqs/234"
+        ],
+        "peak_bytes": []
+      }
+    },
+    "seal-meeting/arena-seal-meeting": {
+      "change": {
+        "c2rpqs/234": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -8448
+        },
+        "c2rpqs/129": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -5632
+        },
+        "c2rpqs/133": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -5120
+        },
+        "c2rpqs/125": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -5632
+        },
+        "c2rpqs/126": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -3584
+        },
+        "c2rpqs/143": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -786432
+        },
+        "c2rpqs/124": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -3328
+        },
+        "c2rpqs/132": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -5632
+        },
+        "c2rpqs/127": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -3584
+        },
+        "c2rpqs/123": {
+          "events": 0,
+          "edges": 0,
+          "seeks": 0,
+          "peak_bytes": -2560
+        }
+      },
+      "increased": {
+        "events": [],
+        "edges": [],
+        "seeks": [],
+        "peak_bytes": []
+      },
+      "tied": {
+        "events": [
+          "c2rpqs/234",
+          "c2rpqs/129",
+          "c2rpqs/133",
+          "c2rpqs/125",
+          "c2rpqs/126",
+          "c2rpqs/143",
+          "c2rpqs/124",
+          "c2rpqs/132",
+          "c2rpqs/127",
+          "c2rpqs/123"
+        ],
+        "edges": [
+          "c2rpqs/234",
+          "c2rpqs/129",
+          "c2rpqs/133",
+          "c2rpqs/125",
+          "c2rpqs/126",
+          "c2rpqs/143",
+          "c2rpqs/124",
+          "c2rpqs/132",
+          "c2rpqs/127",
+          "c2rpqs/123"
+        ],
+        "seeks": [
+          "c2rpqs/234",
+          "c2rpqs/129",
+          "c2rpqs/133",
+          "c2rpqs/125",
+          "c2rpqs/126",
+          "c2rpqs/143",
+          "c2rpqs/124",
+          "c2rpqs/132",
+          "c2rpqs/127",
+          "c2rpqs/123"
+        ],
+        "peak_bytes": []
+      }
+    }
+  },
+  "pricing": {
+    "paired": {
+      "totals": {
+        "paired": [
+          668034,
+          668034
+        ],
+        "closure-paired": [
+          610014,
+          610014
+        ],
+        "relay-paired": [
+          481972,
+          481972
+        ]
+      },
+      "at_price": {
+        "1": {
+          "cost": {
+            "paired": 1336068,
+            "closure-paired": 1220028,
+            "relay-paired": 963944
+          },
+          "best_fixed": 963944,
+          "best_per_query": 963944,
+          "best_fixed_arms": [
+            "relay-paired"
+          ],
+          "ties": {
+            "c2rpqs/234": [
+              "paired",
+              "closure-paired",
+              "relay-paired"
+            ],
+            "c2rpqs/124": [
+              "closure-paired",
+              "relay-paired"
+            ]
+          },
+          "strictly_above_minimum": {
+            "paired": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "closure-paired": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "relay-paired": []
+          }
+        },
+        "4": {
+          "cost": {
+            "paired": 3340170,
+            "closure-paired": 3050070,
+            "relay-paired": 2409860
+          },
+          "best_fixed": 2409860,
+          "best_per_query": 2409860,
+          "best_fixed_arms": [
+            "relay-paired"
+          ],
+          "ties": {
+            "c2rpqs/234": [
+              "paired",
+              "closure-paired",
+              "relay-paired"
+            ],
+            "c2rpqs/124": [
+              "closure-paired",
+              "relay-paired"
+            ]
+          },
+          "strictly_above_minimum": {
+            "paired": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "closure-paired": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "relay-paired": []
+          }
+        },
+        "16": {
+          "cost": {
+            "paired": 11356578,
+            "closure-paired": 10370238,
+            "relay-paired": 8193524
+          },
+          "best_fixed": 8193524,
+          "best_per_query": 8193524,
+          "best_fixed_arms": [
+            "relay-paired"
+          ],
+          "ties": {
+            "c2rpqs/234": [
+              "paired",
+              "closure-paired",
+              "relay-paired"
+            ],
+            "c2rpqs/124": [
+              "closure-paired",
+              "relay-paired"
+            ]
+          },
+          "strictly_above_minimum": {
+            "paired": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "closure-paired": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "relay-paired": []
+          }
+        }
+      },
+      "best_per_query": {
+        "c2rpqs/234": {
+          "paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "closure-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/129": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/133": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/125": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/126": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/143": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/124": {
+          "paired": null,
+          "closure-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/132": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/127": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/123": {
+          "paired": null,
+          "closure-paired": null,
+          "relay-paired": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        }
+      },
+      "best_total": {
+        "paired": null,
+        "closure-paired": null,
+        "relay-paired": {
+          "lower": [
+            0,
+            1
+          ],
+          "upper": null,
+          "lower_witness": null,
+          "upper_witness": null
+        }
+      },
+      "best_every_query": {
+        "paired": null,
+        "closure-paired": null,
+        "relay-paired": {
+          "lower": [
+            0,
+            1
+          ],
+          "upper": null,
+          "lower_witness": null,
+          "upper_witness": null
+        }
+      },
+      "events_seeks": {
+        "c2rpqs/234": {
+          "paired": [
+            358,
+            358
+          ],
+          "closure-paired": [
+            358,
+            358
+          ],
+          "relay-paired": [
+            358,
+            358
+          ]
+        },
+        "c2rpqs/129": {
+          "paired": [
+            3460,
+            3460
+          ],
+          "closure-paired": [
+            2816,
+            2816
+          ],
+          "relay-paired": [
+            2202,
+            2202
+          ]
+        },
+        "c2rpqs/133": {
+          "paired": [
+            3508,
+            3508
+          ],
+          "closure-paired": [
+            2844,
+            2844
+          ],
+          "relay-paired": [
+            2254,
+            2254
+          ]
+        },
+        "c2rpqs/125": {
+          "paired": [
+            3468,
+            3468
+          ],
+          "closure-paired": [
+            2826,
+            2826
+          ],
+          "relay-paired": [
+            2234,
+            2234
+          ]
+        },
+        "c2rpqs/126": {
+          "paired": [
+            978,
+            978
+          ],
+          "closure-paired": [
+            964,
+            964
+          ],
+          "relay-paired": [
+            828,
+            828
+          ]
+        },
+        "c2rpqs/143": {
+          "paired": [
+            648254,
+            648254
+          ],
+          "closure-paired": [
+            594080,
+            594080
+          ],
+          "relay-paired": [
+            468920,
+            468920
+          ]
+        },
+        "c2rpqs/124": {
+          "paired": [
+            1092,
+            1092
+          ],
+          "closure-paired": [
+            668,
+            668
+          ],
+          "relay-paired": [
+            668,
+            668
+          ]
+        },
+        "c2rpqs/132": {
+          "paired": [
+            3468,
+            3468
+          ],
+          "closure-paired": [
+            2826,
+            2826
+          ],
+          "relay-paired": [
+            2234,
+            2234
+          ]
+        },
+        "c2rpqs/127": {
+          "paired": [
+            1756,
+            1756
+          ],
+          "closure-paired": [
+            1348,
+            1348
+          ],
+          "relay-paired": [
+            1286,
+            1286
+          ]
+        },
+        "c2rpqs/123": {
+          "paired": [
+            1692,
+            1692
+          ],
+          "closure-paired": [
+            1284,
+            1284
+          ],
+          "relay-paired": [
+            988,
+            988
+          ]
+        }
+      },
+      "charged_limit": [
+        {
+          "min_bytes": 760970040,
+          "fixed": [
+            "relay-paired"
+          ],
+          "best_total": {
+            "relay-paired": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "relay-paired": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          }
+        },
+        {
+          "min_bytes": 762936120,
+          "fixed": [
+            "closure-paired",
+            "relay-paired"
+          ],
+          "best_total": {
+            "closure-paired": null,
+            "relay-paired": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "closure-paired": null,
+            "relay-paired": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          }
+        },
+        {
+          "min_bytes": 764115768,
+          "fixed": [
+            "paired",
+            "closure-paired",
+            "relay-paired"
+          ],
+          "best_total": {
+            "paired": null,
+            "closure-paired": null,
+            "relay-paired": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "paired": null,
+            "closure-paired": null,
+            "relay-paired": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          }
+        }
+      ]
+    },
+    "meeting": {
+      "totals": {
+        "meeting": [
+          666578,
+          666578
+        ],
+        "closure-meeting": [
+          606908,
+          606908
+        ],
+        "relay-meeting": [
+          481670,
+          481670
+        ],
+        "seal-meeting": [
+          571694,
+          70890
+        ],
+        "arena-seal-meeting": [
+          571694,
+          70890
+        ]
+      },
+      "at_price": {
+        "1": {
+          "cost": {
+            "meeting": 1333156,
+            "closure-meeting": 1213816,
+            "relay-meeting": 963340,
+            "seal-meeting": 642584,
+            "arena-seal-meeting": 642584
+          },
+          "best_fixed": 642584,
+          "best_per_query": 642584,
+          "best_fixed_arms": [
+            "seal-meeting",
+            "arena-seal-meeting"
+          ],
+          "ties": {
+            "c2rpqs/234": [
+              "meeting",
+              "closure-meeting",
+              "relay-meeting",
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/129": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/133": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/125": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/126": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/143": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/124": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/132": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/127": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/123": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ]
+          },
+          "strictly_above_minimum": {
+            "meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "closure-meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "relay-meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "seal-meeting": [],
+            "arena-seal-meeting": []
+          }
+        },
+        "4": {
+          "cost": {
+            "meeting": 3332890,
+            "closure-meeting": 3034540,
+            "relay-meeting": 2408350,
+            "seal-meeting": 855254,
+            "arena-seal-meeting": 855254
+          },
+          "best_fixed": 855254,
+          "best_per_query": 855254,
+          "best_fixed_arms": [
+            "seal-meeting",
+            "arena-seal-meeting"
+          ],
+          "ties": {
+            "c2rpqs/234": [
+              "meeting",
+              "closure-meeting",
+              "relay-meeting",
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/129": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/133": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/125": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/126": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/143": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/124": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/132": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/127": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/123": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ]
+          },
+          "strictly_above_minimum": {
+            "meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "closure-meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "relay-meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "seal-meeting": [],
+            "arena-seal-meeting": []
+          }
+        },
+        "16": {
+          "cost": {
+            "meeting": 11331826,
+            "closure-meeting": 10317436,
+            "relay-meeting": 8188390,
+            "seal-meeting": 1705934,
+            "arena-seal-meeting": 1705934
+          },
+          "best_fixed": 1705934,
+          "best_per_query": 1705934,
+          "best_fixed_arms": [
+            "seal-meeting",
+            "arena-seal-meeting"
+          ],
+          "ties": {
+            "c2rpqs/234": [
+              "meeting",
+              "closure-meeting",
+              "relay-meeting",
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/129": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/133": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/125": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/126": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/143": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/124": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/132": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/127": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ],
+            "c2rpqs/123": [
+              "seal-meeting",
+              "arena-seal-meeting"
+            ]
+          },
+          "strictly_above_minimum": {
+            "meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "closure-meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "relay-meeting": [
+              "c2rpqs/129",
+              "c2rpqs/133",
+              "c2rpqs/125",
+              "c2rpqs/126",
+              "c2rpqs/143",
+              "c2rpqs/124",
+              "c2rpqs/132",
+              "c2rpqs/127",
+              "c2rpqs/123"
+            ],
+            "seal-meeting": [],
+            "arena-seal-meeting": []
+          }
+        }
+      },
+      "best_per_query": {
+        "c2rpqs/234": {
+          "meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "closure-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "relay-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/129": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": null,
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/133": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": null,
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/125": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": null,
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/126": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": null,
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/143": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": [
+              30317,
+              133408
+            ],
+            "lower_witness": null,
+            "upper_witness": [
+              "c2rpqs/143",
+              "seal-meeting"
+            ]
+          },
+          "seal-meeting": {
+            "lower": [
+              30317,
+              133408
+            ],
+            "upper": null,
+            "lower_witness": [
+              "c2rpqs/143",
+              "relay-meeting"
+            ],
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              30317,
+              133408
+            ],
+            "upper": null,
+            "lower_witness": [
+              "c2rpqs/143",
+              "relay-meeting"
+            ],
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/124": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": null,
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/132": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": null,
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/127": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": null,
+          "seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": null,
+            "lower_witness": null,
+            "upper_witness": null
+          }
+        },
+        "c2rpqs/123": {
+          "meeting": null,
+          "closure-meeting": null,
+          "relay-meeting": {
+            "lower": [
+              0,
+              1
+            ],
+            "upper": [
+              3,
+              188
+            ],
+            "lower_witness": null,
+            "upper_witness": [
+              "c2rpqs/123",
+              "seal-meeting"
+            ]
+          },
+          "seal-meeting": {
+            "lower": [
+              3,
+              188
+            ],
+            "upper": null,
+            "lower_witness": [
+              "c2rpqs/123",
+              "relay-meeting"
+            ],
+            "upper_witness": null
+          },
+          "arena-seal-meeting": {
+            "lower": [
+              3,
+              188
+            ],
+            "upper": null,
+            "lower_witness": [
+              "c2rpqs/123",
+              "relay-meeting"
+            ],
+            "upper_witness": null
+          }
+        }
+      },
+      "best_total": {
+        "meeting": null,
+        "closure-meeting": null,
+        "relay-meeting": {
+          "lower": [
+            0,
+            1
+          ],
+          "upper": [
+            22506,
+            102695
+          ],
+          "lower_witness": null,
+          "upper_witness": [
+            "total",
+            "seal-meeting"
+          ]
+        },
+        "seal-meeting": {
+          "lower": [
+            22506,
+            102695
+          ],
+          "upper": null,
+          "lower_witness": [
+            "total",
+            "relay-meeting"
+          ],
+          "upper_witness": null
+        },
+        "arena-seal-meeting": {
+          "lower": [
+            22506,
+            102695
+          ],
+          "upper": null,
+          "lower_witness": [
+            "total",
+            "relay-meeting"
+          ],
+          "upper_witness": null
+        }
+      },
+      "best_every_query": {
+        "meeting": null,
+        "closure-meeting": null,
+        "relay-meeting": null,
+        "seal-meeting": {
+          "lower": [
+            30317,
+            133408
+          ],
+          "upper": null,
+          "lower_witness": [
+            "c2rpqs/143",
+            "relay-meeting"
+          ],
+          "upper_witness": null
+        },
+        "arena-seal-meeting": {
+          "lower": [
+            30317,
+            133408
+          ],
+          "upper": null,
+          "lower_witness": [
+            "c2rpqs/143",
+            "relay-meeting"
+          ],
+          "upper_witness": null
+        }
+      },
+      "events_seeks": {
+        "c2rpqs/234": {
+          "meeting": [
+            358,
+            358
+          ],
+          "closure-meeting": [
+            358,
+            358
+          ],
+          "relay-meeting": [
+            358,
+            358
+          ],
+          "seal-meeting": [
+            358,
+            358
+          ],
+          "arena-seal-meeting": [
+            358,
+            358
+          ]
+        },
+        "c2rpqs/129": {
+          "meeting": [
+            3396,
+            3396
+          ],
+          "closure-meeting": [
+            2716,
+            2716
+          ],
+          "relay-meeting": [
+            2202,
+            2202
+          ],
+          "seal-meeting": [
+            2120,
+            316
+          ],
+          "arena-seal-meeting": [
+            2120,
+            316
+          ]
+        },
+        "c2rpqs/133": {
+          "meeting": [
+            3438,
+            3438
+          ],
+          "closure-meeting": [
+            2744,
+            2744
+          ],
+          "relay-meeting": [
+            2254,
+            2254
+          ],
+          "seal-meeting": [
+            2194,
+            320
+          ],
+          "arena-seal-meeting": [
+            2194,
+            320
+          ]
+        },
+        "c2rpqs/125": {
+          "meeting": [
+            3400,
+            3400
+          ],
+          "closure-meeting": [
+            2724,
+            2724
+          ],
+          "relay-meeting": [
+            2232,
+            2232
+          ],
+          "seal-meeting": [
+            2183,
+            316
+          ],
+          "arena-seal-meeting": [
+            2183,
+            316
+          ]
+        },
+        "c2rpqs/126": {
+          "meeting": [
+            904,
+            904
+          ],
+          "closure-meeting": [
+            890,
+            890
+          ],
+          "relay-meeting": [
+            794,
+            794
+          ],
+          "seal-meeting": [
+            613,
+            196
+          ],
+          "arena-seal-meeting": [
+            613,
+            196
+          ]
+        },
+        "c2rpqs/143": {
+          "meeting": [
+            647158,
+            647158
+          ],
+          "closure-meeting": [
+            591468,
+            591468
+          ],
+          "relay-meeting": [
+            468670,
+            468670
+          ],
+          "seal-meeting": [
+            559621,
+            68446
+          ],
+          "arena-seal-meeting": [
+            559621,
+            68446
+          ]
+        },
+        "c2rpqs/124": {
+          "meeting": [
+            1092,
+            1092
+          ],
+          "closure-meeting": [
+            668,
+            668
+          ],
+          "relay-meeting": [
+            668,
+            668
+          ],
+          "seal-meeting": [
+            583,
+            188
+          ],
+          "arena-seal-meeting": [
+            583,
+            188
+          ]
+        },
+        "c2rpqs/132": {
+          "meeting": [
+            3400,
+            3400
+          ],
+          "closure-meeting": [
+            2724,
+            2724
+          ],
+          "relay-meeting": [
+            2232,
+            2232
+          ],
+          "seal-meeting": [
+            2183,
+            316
+          ],
+          "arena-seal-meeting": [
+            2183,
+            316
+          ]
+        },
+        "c2rpqs/127": {
+          "meeting": [
+            1748,
+            1748
+          ],
+          "closure-meeting": [
+            1340,
+            1340
+          ],
+          "relay-meeting": [
+            1280,
+            1280
+          ],
+          "seal-meeting": [
+            847,
+            206
+          ],
+          "arena-seal-meeting": [
+            847,
+            206
+          ]
+        },
+        "c2rpqs/123": {
+          "meeting": [
+            1684,
+            1684
+          ],
+          "closure-meeting": [
+            1276,
+            1276
+          ],
+          "relay-meeting": [
+            980,
+            980
+          ],
+          "seal-meeting": [
+            992,
+            228
+          ],
+          "arena-seal-meeting": [
+            992,
+            228
+          ]
+        }
+      },
+      "charged_limit": [
+        {
+          "min_bytes": 760970040,
+          "fixed": [
+            "relay-meeting"
+          ],
+          "best_total": {
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "relay-meeting": null
+          }
+        },
+        {
+          "min_bytes": 762018616,
+          "fixed": [
+            "relay-meeting",
+            "arena-seal-meeting"
+          ],
+          "best_total": {
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                22506,
+                102695
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "total",
+                "arena-seal-meeting"
+              ]
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "total",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "relay-meeting": null,
+            "arena-seal-meeting": {
+              "lower": [
+                30317,
+                133408
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        {
+          "min_bytes": 762805048,
+          "fixed": [
+            "relay-meeting",
+            "seal-meeting",
+            "arena-seal-meeting"
+          ],
+          "best_total": {
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                22506,
+                102695
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "total",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "total",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "total",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "relay-meeting": null,
+            "seal-meeting": {
+              "lower": [
+                30317,
+                133408
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                30317,
+                133408
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        {
+          "min_bytes": 762936120,
+          "fixed": [
+            "closure-meeting",
+            "relay-meeting",
+            "seal-meeting",
+            "arena-seal-meeting"
+          ],
+          "best_total": {
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                22506,
+                102695
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "total",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "total",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "total",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "closure-meeting": null,
+            "relay-meeting": null,
+            "seal-meeting": {
+              "lower": [
+                30317,
+                133408
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                30317,
+                133408
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        {
+          "min_bytes": 764115768,
+          "fixed": [
+            "meeting",
+            "closure-meeting",
+            "relay-meeting",
+            "seal-meeting",
+            "arena-seal-meeting"
+          ],
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                22506,
+                102695
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "total",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "total",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "total",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          },
+          "best_even_against_local_choices": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": null,
+            "seal-meeting": {
+              "lower": [
+                30317,
+                133408
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                30317,
+                133408
+              ],
+              "upper": null,
+              "lower_witness": [
+                "c2rpqs/143",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        }
+      ],
+      "omit_one": {
+        "c2rpqs/234": {
+          "totals": {
+            "meeting": [
+              666220,
+              666220
+            ],
+            "closure-meeting": [
+              606550,
+              606550
+            ],
+            "relay-meeting": [
+              481312,
+              481312
+            ],
+            "seal-meeting": [
+              571336,
+              70532
+            ],
+            "arena-seal-meeting": [
+              571336,
+              70532
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                22506,
+                102695
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                22506,
+                102695
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/129": {
+          "totals": {
+            "meeting": [
+              663182,
+              663182
+            ],
+            "closure-meeting": [
+              604192,
+              604192
+            ],
+            "relay-meeting": [
+              479468,
+              479468
+            ],
+            "seal-meeting": [
+              569574,
+              70574
+            ],
+            "arena-seal-meeting": [
+              569574,
+              70574
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                45053,
+                204447
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                45053,
+                204447
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                45053,
+                204447
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/133": {
+          "totals": {
+            "meeting": [
+              663140,
+              663140
+            ],
+            "closure-meeting": [
+              604164,
+              604164
+            ],
+            "relay-meeting": [
+              479416,
+              479416
+            ],
+            "seal-meeting": [
+              569500,
+              70570
+            ],
+            "arena-seal-meeting": [
+              569500,
+              70570
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                15014,
+                68141
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                15014,
+                68141
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                15014,
+                68141
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/125": {
+          "totals": {
+            "meeting": [
+              663178,
+              663178
+            ],
+            "closure-meeting": [
+              604184,
+              604184
+            ],
+            "relay-meeting": [
+              479438,
+              479438
+            ],
+            "seal-meeting": [
+              569511,
+              70574
+            ],
+            "arena-seal-meeting": [
+              569511,
+              70574
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                90073,
+                408864
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                90073,
+                408864
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                90073,
+                408864
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/126": {
+          "totals": {
+            "meeting": [
+              665674,
+              665674
+            ],
+            "closure-meeting": [
+              606018,
+              606018
+            ],
+            "relay-meeting": [
+              480876,
+              480876
+            ],
+            "seal-meeting": [
+              571081,
+              70694
+            ],
+            "arena-seal-meeting": [
+              571081,
+              70694
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                90205,
+                410182
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                90205,
+                410182
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                90205,
+                410182
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/143": {
+          "totals": {
+            "meeting": [
+              19420,
+              19420
+            ],
+            "closure-meeting": [
+              15440,
+              15440
+            ],
+            "relay-meeting": [
+              13000,
+              13000
+            ],
+            "seal-meeting": [
+              12073,
+              2444
+            ],
+            "arena-seal-meeting": [
+              12073,
+              2444
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": null,
+            "seal-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": null,
+              "lower_witness": null,
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/124": {
+          "totals": {
+            "meeting": [
+              665486,
+              665486
+            ],
+            "closure-meeting": [
+              606240,
+              606240
+            ],
+            "relay-meeting": [
+              481002,
+              481002
+            ],
+            "seal-meeting": [
+              571111,
+              70702
+            ],
+            "arena-seal-meeting": [
+              571111,
+              70702
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                90109,
+                410300
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                90109,
+                410300
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                90109,
+                410300
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/132": {
+          "totals": {
+            "meeting": [
+              663178,
+              663178
+            ],
+            "closure-meeting": [
+              604184,
+              604184
+            ],
+            "relay-meeting": [
+              479438,
+              479438
+            ],
+            "seal-meeting": [
+              569511,
+              70574
+            ],
+            "arena-seal-meeting": [
+              569511,
+              70574
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                90073,
+                408864
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                90073,
+                408864
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                90073,
+                408864
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/127": {
+          "totals": {
+            "meeting": [
+              664830,
+              664830
+            ],
+            "closure-meeting": [
+              605568,
+              605568
+            ],
+            "relay-meeting": [
+              480390,
+              480390
+            ],
+            "seal-meeting": [
+              570847,
+              70684
+            ],
+            "arena-seal-meeting": [
+              570847,
+              70684
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                90457,
+                409706
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                90457,
+                409706
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                90457,
+                409706
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        },
+        "c2rpqs/123": {
+          "totals": {
+            "meeting": [
+              664894,
+              664894
+            ],
+            "closure-meeting": [
+              605632,
+              605632
+            ],
+            "relay-meeting": [
+              480690,
+              480690
+            ],
+            "seal-meeting": [
+              570702,
+              70662
+            ],
+            "arena-seal-meeting": [
+              570702,
+              70662
+            ]
+          },
+          "best_total": {
+            "meeting": null,
+            "closure-meeting": null,
+            "relay-meeting": {
+              "lower": [
+                0,
+                1
+              ],
+              "upper": [
+                7501,
+                34169
+              ],
+              "lower_witness": null,
+              "upper_witness": [
+                "remaining",
+                "seal-meeting"
+              ]
+            },
+            "seal-meeting": {
+              "lower": [
+                7501,
+                34169
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            },
+            "arena-seal-meeting": {
+              "lower": [
+                7501,
+                34169
+              ],
+              "upper": null,
+              "lower_witness": [
+                "remaining",
+                "relay-meeting"
+              ],
+              "upper_witness": null
+            }
+          }
+        }
+      }
+    }
+  }
+}
