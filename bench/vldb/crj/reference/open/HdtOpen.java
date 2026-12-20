@@ -156,12 +156,12 @@ public final class HdtOpen {
                 (value.startsWith("_:") ? "bnode" : "uri " + value));
     }
 
-    private static void verify(HDT graph, Arcs[] arcs, Shape shape, Set<Integer> aliases, PrintWriter out) {
+    private static void verify(HDT graph, Arcs[] arcs, Shape shape, Set<Integer> aliases, int limit, PrintWriter out) {
         System.err.println("Verifying relation with " + arcs[predicate(graph, shape.step)].size + " edges");
         var reverse = new Reverse(graph, arcs[predicate(graph, shape.step)]);
         var suffix = arcs[predicate(graph, shape.suffix)];
         var subjects = new BitSet();
-        int[] starts = new int[100000], ends = new int[100000];
+        int[] starts = new int[limit], ends = new int[limit];
         long suffixEdges = 0, links = 0, rows = 0;
         int last = 0, shared = 0;
         for (int index = 0; index < suffix.size; index++) {
@@ -223,7 +223,9 @@ public final class HdtOpen {
             for (int i = 10; i < args.length; i++) aliases.add(Integer.parseInt(args[i]));
             if (aliases.size() != 55) throw new IllegalArgumentException("unexpected mapping");
             var arcs = read(base, queries);
-            for (var q : queries) verify(base, arcs, q, aliases, out);
+            int limit = Integer.parseInt(args[3]);
+            if (limit != 100000 && limit != 700000) throw new IllegalArgumentException("unknown row budget");
+            for (var q : queries) verify(base, arcs, q, aliases, limit, out);
         }
     }
 }

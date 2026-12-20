@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from open_check import signature, observed
+from probe import compact_bag
 
 
 class BlankBag(unittest.TestCase):
@@ -26,9 +27,21 @@ class BlankBag(unittest.TestCase):
         row = {"s": {"type": "uri", "value": "a"}, "o": {"type": "bnode", "value": "x"}}
         document = dict(head=dict(vars=["o", "s"]), results=dict(bindings=[row, row]))
         self.assertEqual(observed(json.dumps(document), ["s", "o"]), signature([left[0], left[0]]))
+        self.assertEqual(compact_bag(json.dumps(document), ["s", "o"], 2), signature([left[0], left[0]]))
+        with self.assertRaises(ValueError):
+            compact_bag(json.dumps(document), ["s", "o"], 1)
         row["s"]["type"] = "bnode"
         with self.assertRaises(ValueError):
             observed(json.dumps(document), ["s", "o"])
+        with self.assertRaises(ValueError):
+            compact_bag(json.dumps(document), ["s", "o"], 2)
+
+    def test_compact_projection_rejects_duplicate_fields_and_untyped_cells(self):
+        for row in ['{"s":{"value":"a","type":"uri"},"o":{"value":"b","type":"uri","type":"uri"}}',
+                    '{"s":{"value":"a","type":"uri"},"o":{"value":"b"}}']:
+            body = '{"head":{"vars":["s","o"]},"results":{"bindings":[' + row + ']}}'
+            with self.assertRaises(ValueError):
+                compact_bag(body, ["s", "o"], 1)
 
 
 if __name__ == "__main__":

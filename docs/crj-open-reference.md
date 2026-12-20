@@ -65,6 +65,20 @@ SHA-256 digests of these canonical lists. It declines blank sources or
 literal targets. This argument does not cover general RDF graph
 isomorphism.
 
+## Expanded validation
+
+The separate [expanded receipt](../bench/results/crj-open/independent-700k.json)
+raises the materialization threshold to 700,000 rows. The original
+100,000-row receipt and its source hashes are preserved from revision
+`6586cf2e761210e557ef0119bf6929c230d061ab`. The expanded run reproduced
+all original counts and the `paths/143` signature, and yielded all
+654,777 named pairs for `paths/155`. It leaves `paths/144` count-only.
+Pass `--wide` to the command below and choose a fresh output file to
+replay this separate run. The expanded check cannot change any official
+completion or limit status. The checker used a 768 MiB Java heap.
+The command's maximum resident set included the mapped HDT and index
+files and reached 7,513,686,016 bytes on the local host.
+
 ## Replay and failed attempts
 
 Use the [pinned WDBench inputs](../bench/vldb/wdbench) with an unused

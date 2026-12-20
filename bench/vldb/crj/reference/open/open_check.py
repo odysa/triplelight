@@ -51,7 +51,7 @@ def observed(body, variables):
     return signature(edges)
 
 
-def read(stream, case):
+def read(stream, case, limit):
     op, src, end, *fields = stream.readline().decode().split()
     if op != "C" or {src, end} != set(case.variables):
         raise ValueError("incorrect variables")
@@ -76,7 +76,7 @@ def read(stream, case):
             raise ValueError("unexpected HDT result record")
     else:
         raise ValueError("missing HDT end marker")
-    if report["rows"] <= 100_000:
+    if report["rows"] <= limit:
         if len(rows) != report["rows"] or any(terms[s][0] != "uri" for s, _ in rows):
             raise ValueError("incomplete or unsupported bag")
         report["bag"] = signature((terms[s][1], *terms[o]) for s, o in rows)
@@ -89,7 +89,8 @@ def compute(args):
     pool = {c.key: c for c in cases(args.source, "full")}
     selected = [pool[k] for k in IDS]
     evidence = manifest(selected, "unbound-star-suffix-v1")
-    evidence.update(hdt.identity(args))
+    limit = 700_000 if args.wide else 100_000
+    evidence.update(hdt.identity(args), materialized_at_most=limit)
     evidence["index_sha256"] = hdt.verify_index(args.index, evidence["hdt_sha256"])
     plan = mapping(WD / "variant.json", evidence)
     source = [WD / "jena/HdtVariant.java", ROOT / "HdtOpen.java"]
@@ -107,13 +108,13 @@ def compute(args):
         command.remove("-XX:+ExitOnOutOfMemoryError")
         payload = b"".join(case.query + b"\n" for case in selected)
         for stage in ("mapping", "numeric"):
-            job = [*command, "HdtOpen", args.store, str(args.expected_triples), stage, "-",
+            job = [*command, "HdtOpen", args.store, str(args.expected_triples), stage, str(limit),
                    str(args.expected_subjects), args.index / "reverse.foq", *plan]
             result = subprocess.run(job, input=payload, stdout=wire, timeout=args.timeout)
             if result.returncode:
                 raise ValueError(f"{stage} exited {result.returncode}")
         wire.seek(0)
-        evidence["answers"] = {case.key: read(wire, case) for case in selected}
+        evidence["answers"] = {case.key: read(wire, case, limit) for case in selected}
         if wire.read():
             raise ValueError("unexpected extra result")
     return evidence
@@ -125,6 +126,7 @@ if __name__ == "__main__":
     parser.add_argument("--index", required=True, type=Path)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument("--wide", action="store_true", help="materialize bags up to 700,000 rows separately")
     args = parser.parse_args()
     hdt.validate(parser, args)
     if args.fixture_triples is not None or args.timeout < 1 or not shutil.which("javac"):
