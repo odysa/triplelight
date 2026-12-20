@@ -80,3 +80,25 @@ The [Wave 48 receipt](../../../docs/perf-vldb-wave48.md) pins the
 measured tool revisions, binary hashes, counts and costs. For exact
 historical timing reproduction build those revisions in separate trees.
 Use [the WDBench driver](../wdbench/README.md) for query coverage.
+
+## Reproduce the packed-list controls
+
+Run from a checkout with both trusted revisions, Cargo, Git, tar, Python
+3 and a release TripleLight CLI with `verify --scratch`. Set `TL` to that
+executable. The example uses four Rayon threads. Use two to repeat
+the local macOS diagnostic. No dataset download is needed.
+
+```bash
+RAYON_NUM_THREADS=4 python3 -B bench/vldb/hdt/stream.py \
+    0ef6c225 6c811a35 "$TL" hdt-controls.json
+```
+
+The [driver](stream.py) compiles both adapters with their lockfiles in
+temporary source trees. It compiles a separate [test module](stream.rs)
+against each reader to check every edge of two synthetic streams. It
+then runs the original CLIs on a full synthetic HDT, comparing all files
+with a separately generated N-Triples build. The oracle CLI runs a deep
+verification after each import. Output must be a new file. The driver
+uses `CARGO_TARGET_DIR` when set and a private build cache otherwise.
+See [Wave 70](../../../docs/perf-vldb-wave70.md) for the protocol,
+tradeoffs and sample data.
