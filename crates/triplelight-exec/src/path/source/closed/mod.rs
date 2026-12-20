@@ -2,7 +2,7 @@
 //! predicate. Prefix witnesses are bag-valued. Each suffix is only a test.
 //! In component mode every retained edge can be in a closed walk.
 mod diagnostics;
-use super::{
+use super::super::{
     Ctx, Endpoint, GraphPattern, PathBuffer, Perm, Ppe, Row, Slot, Snapshot, TermId, TermPattern,
     Walk, crj, cycles, storage_failure,
 };
