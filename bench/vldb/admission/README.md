@@ -61,6 +61,11 @@ fraction goes to columns. Repeat at 1 MiB to exercise fallback and with
 the default for a roomy cache. The oracle accepts any execution strategy
 that returns the correct answer. This budget is distinct from process RSS.
 
+Use `--shift` in place of `--pressure` at 90 MiB to test sustained changes
+in demand on the same graph. Warm two pairs for `--requests` each, then
+switch to two unseen pairs for twice that many requests each. At 100,000
+subjects the column allowance in this configuration fits two pairs.
+
 ## Reading a run
 
 Trial order alternates AB, BA, one fresh server at a time. Statistics finish

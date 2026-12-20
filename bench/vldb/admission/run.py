@@ -92,9 +92,9 @@ def run(args, work):
     if args.candidate:
         binaries["B"] = args.candidate.resolve()
     nt, store = work / "input.nt", work / "store"
-    generate(nt, args.subjects, args.pressure)
+    generate(nt, args.subjects, args.pressure or args.shift)
     groups, domains = oracle(nt)
-    queries = list(workload(groups, args.requests, canonical, args.pressure))
+    queries = list(workload(groups, args.requests, canonical, args.pressure, args.shift))
     subprocess.run([binaries["A"], "build-disk", nt, store, "--build-external"], check=True)
     joined = {case: sum(n for n, _ in rows.values()) for case, rows in groups.items()}
     boot = Path("/proc/sys/kernel/random/boot_id")
@@ -102,7 +102,7 @@ def run(args, work):
                   platform=platform.platform(), boot=boot.read_text().strip() if boot.exists() else None,
                   python=platform.python_version(), threads=os.getenv("RAYON_NUM_THREADS"),
                   requests_per_phase=args.requests, trials_requested=args.trials, joined_rows=joined,
-                  subjects=args.subjects, pressure=args.pressure, stats=True, cache_mib=args.cache_mib, domains=domains,
+                  subjects=args.subjects, pressure=args.pressure, shift=args.shift, stats=True, cache_mib=args.cache_mib, domains=domains,
                   binary_sha256={k: sha256(v) for k, v in binaries.items()},
                   input_sha256=sha256(nt), manifest_sha256=sha256(store / "MANIFEST"),
                   queries=queries, trials=[], traces={})
@@ -120,7 +120,7 @@ def run(args, work):
             pair["overall"] = compare(a, b)
             pair["phases"] = {}
             start = 0
-            for phase, _, parameters in phases(args.requests, args.pressure):
+            for phase, _, parameters in phases(args.requests, args.pressure, args.shift):
                 end = start + len(parameters)
                 pair["phases"][phase] = compare(a[start:end], b[start:end])
                 start = end
@@ -143,7 +143,9 @@ def main():
     parser.add_argument("--requests", type=int, default=8, help="distinct requests per phase (3–32)")
     parser.add_argument("--trials", type=int, default=2, help="fresh processes, alternating AB/BA")
     parser.add_argument("--cache-mib", type=int, default=6144, help="server cache budget in MiB")
-    parser.add_argument("--pressure", action="store_true", help="revisit three hot pairs after a burst of new pairs")
+    schedule = parser.add_mutually_exclusive_group()
+    schedule.add_argument("--shift", action="store_true", help="move from two frequent pairs to two fresh pairs")
+    schedule.add_argument("--pressure", action="store_true", help="revisit three hot pairs after a burst of new pairs")
     args = parser.parse_args()
     if args.cache_mib < 1:
         parser.error("cache budget must be positive")

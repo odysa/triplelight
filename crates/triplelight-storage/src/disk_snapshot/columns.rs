@@ -3,7 +3,8 @@
 //! the index while one caller stages a prospective replacement.
 //!
 //! Two touches can fill free space. Replacing a resident takes a third
-//! touch and higher recent demand (or a tie at saturation). Among eligible
+//! touch and strictly higher recent demand. An equal-frequency tie does not
+//! repay the cost of rebuilding an evicted column. Among eligible
 //! victims, evict the least recently used first.
 //! Eviction is per predicate. A caller holding the first half of a pair
 //! pins that projection while looking up the second half.
@@ -18,7 +19,7 @@ const MIN_ROWS: usize = 4096;
 const MAX_RESIDENT: usize = 256;
 // Keep room for probation even if every resident slot is in use.
 const MAX_ENTRIES: usize = 2 * MAX_RESIDENT;
-const MAX_HEAT: u8 = 5;
+const MAX_HEAT: u8 = 15;
 
 enum State {
     Candidate,
@@ -44,9 +45,9 @@ struct Entry {
 
 impl Entry {
     fn score(&self, now: u64) -> u8 {
-        // Halve popularity after each 64 probes of inactivity. A new working
-        // set can also catch up quickly because heat saturates.
-        self.heat >> ((now - self.last) / 64).min(3)
+        // Each 64 probes of inactivity halve this four-bit counter. Even
+        // saturated residents yield to a sustained change in demand.
+        self.heat >> ((now - self.last) / 64).min(4)
     }
 
     fn touch(&mut self, now: u64) {
@@ -164,7 +165,7 @@ impl Directory {
             let score = e.score(self.clock);
             if Arc::strong_count(column) != 1 || column.pinned() {
                 pinned += e.bytes;
-            } else if e.last < candidate.last && (score < heat || heat == MAX_HEAT) {
+            } else if e.last < candidate.last && score < heat {
                 // Recency protects a newly active partner that has not yet
                 // accumulated as many hits as a previous working set.
                 candidates.push((e.last, i));
@@ -360,7 +361,7 @@ mod tests {
     }
 
     fn warm(cache: &Columns, index: &DiskIndex, p: u64) -> Arc<PredicateColumn> {
-        for _ in 1..MAX_HEAT {
+        for _ in 1..4 {
             probe(cache, index, p);
         }
         probe(cache, index, p).unwrap()
@@ -416,6 +417,31 @@ mod tests {
     }
 
     #[test]
+    fn saturated_ties_retain_residents_until_idle() {
+        let index = index("saturated");
+        let cache = Columns::new(ONE);
+        for _ in 0..MAX_HEAT {
+            probe(&cache, &index, 1);
+        }
+        for _ in 0..3 {
+            for _ in 0..MAX_HEAT {
+                assert!(
+                    cache
+                        .get(&index, TermId(2), u64::MAX, &no_scan, true)
+                        .unwrap()
+                        .is_none()
+                );
+            }
+            assert!(probe(&cache, &index, 1).is_some());
+        }
+        for _ in 1..64 {
+            assert!(probe(&cache, &index, 2).is_none());
+        }
+        assert!(probe(&cache, &index, 2).is_some());
+        assert_eq!(residents(&cache), [2]);
+    }
+
+    #[test]
     fn a_shift_retains_the_recently_admitted_half_of_a_pair() {
         let index = index("pair");
         let cache = Columns::new(3 * ONE);
@@ -423,7 +449,7 @@ mod tests {
         warm(&cache, &index, 2);
         // Only predicate 3 fits without eviction. As DOUBLE earns admission
         // it should displace the old pair, even though 3 has one fewer hit.
-        for _ in 1..MAX_HEAT {
+        for _ in 1..5 {
             assert!(probe(&cache, &index, DOUBLE).is_none());
             probe(&cache, &index, 3);
         }
@@ -438,7 +464,7 @@ mod tests {
         let cache = Columns::new(2 * ONE);
         let direct = warm(&cache, &index, 1).functional().unwrap();
         let outer = warm(&cache, &index, 2);
-        for _ in 0..MAX_HEAT {
+        for _ in 0..5 {
             assert!(
                 cache
                     .get(&index, TermId(3), u64::MAX, &no_scan, true)
@@ -461,6 +487,7 @@ mod tests {
         assert_eq!(residents(&cache), [1, 3]);
         assert_eq!(direct.get(TermId(1)), Some(TermId(1)));
         drop(direct);
+        probe(&cache, &index, 4);
         warm(&cache, &index, 4);
         assert_eq!(residents(&cache), [3, 4]);
     }
@@ -472,11 +499,11 @@ mod tests {
         warm(&cache, &index, 1);
         warm(&cache, &index, 2);
         // The code array fits but the value dictionary does not.
-        for _ in 0..MAX_HEAT {
+        for _ in 0..5 {
             assert!(probe(&cache, &index, WIDE).is_none());
         }
         assert_eq!(residents(&cache), [1, 2]);
-        for _ in 1..MAX_HEAT {
+        for _ in 1..5 {
             assert!(probe(&cache, &index, DOUBLE).is_none());
         }
         let pin = OnceLock::new();
@@ -506,7 +533,7 @@ mod tests {
         let index = index("cancel");
         let cache = Columns::new(ONE);
         warm(&cache, &index, 1);
-        for _ in 1..MAX_HEAT {
+        for _ in 1..5 {
             assert!(probe(&cache, &index, 2).is_none());
         }
         let checked = std::cell::Cell::new(false);

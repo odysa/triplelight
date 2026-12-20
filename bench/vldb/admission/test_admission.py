@@ -46,6 +46,11 @@ class AdmissionTest(unittest.TestCase):
         burst = [q["step"] for q in requests if q["phase"].startswith("burst")]
         self.assertEqual(burst, [1, 1, 2] * 4)
         self.assertEqual(requests[-1]["phase"], "revisit_hot2")
+        shifted = list(workload(groups, 8, canonical, shift=True))
+        self.assertEqual(len(shifted), 48)
+        self.assertEqual(len({q["expected"][1] for q in shifted}), 48)
+        self.assertEqual(shifted[16]["phase"], "shift_hot2")
+        self.assertEqual(shifted[-1]["phase"], "shift_burst0")
 
     def test_crossover_must_survive_reversals(self):
         a = [dict(ms=3)] * 4

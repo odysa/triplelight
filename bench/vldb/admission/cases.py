@@ -87,8 +87,14 @@ def oracle(path):
     return groups, domains
 
 
-def phases(requests, pressure):
+def phases(requests, pressure, shift=False):
     """Phase name, predicate pair, distinct query parameter indices."""
+    if shift:
+        for case in HOT[:2]:
+            yield case, case, range(requests)
+        for case in (HOT[2], BURST[0]):
+            yield f"shift_{case}", case, range(2 * requests)
+        return
     for case in HOT if pressure else CASES:
         yield case, case, range(requests)
     later = range(requests, requests * 2)
@@ -101,8 +107,8 @@ def phases(requests, pressure):
         yield "revisit", "dense", later
 
 
-def workload(groups, requests, canonical, pressure=False):
-    for phase, case, parameters in phases(requests, pressure):
+def workload(groups, requests, canonical, pressure=False, shift=False):
+    for phase, case, parameters in phases(requests, pressure, shift):
         bindings = {k: binding(k, *state) for k, state in groups[case].items()}
         for step, param in enumerate(parameters, 1):
             excluded = (17 * param) % 64
