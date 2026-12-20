@@ -1,0 +1,102 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "7f59c2d62de9745357b095b5f1affe5eda805a6611d009d868d2318d73bb3e2c",
+      "release": "7f5b5372b3637cf7629c4a8c42473240b7412f0784d605a4d1de0f9899cbaee6"
+    },
+    "ids": {
+      "main": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a",
+      "release": "da8bb8ee736837962f3e43faa84975654cb52aa3120c9d1058a2e6a490847fe2"
+    }
+  },
+  "fixtures": {
+    "large": {
+      "split": "domains",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "meeting_filter",
+        "domain-scalar",
+        "domain-bits"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        512,
+        2048
+      ],
+      "families": [
+        "skew",
+        "guard",
+        "both",
+        "multi",
+        "inverse",
+        "star",
+        "empty",
+        "cycle",
+        "boundary",
+        "overflow"
+      ]
+    },
+    "pressure": {
+      "split": "domains",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "meeting_filter",
+        "domain-scalar",
+        "domain-bits"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        8192
+      ],
+      "families": [
+        "multi",
+        "inverse",
+        "empty",
+        "skew",
+        "both"
+      ]
+    },
+    "small": {
+      "split": "domains",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "meeting_filter",
+        "domain-scalar",
+        "domain-bits"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        16,
+        129
+      ],
+      "families": [
+        "skew",
+        "guard",
+        "both",
+        "multi",
+        "inverse",
+        "star",
+        "empty",
+        "cycle",
+        "boundary",
+        "overflow"
+      ]
+    }
+  }
+}

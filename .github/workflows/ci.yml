@@ -80,6 +80,15 @@ jobs:
           cmp bench/results/crj-packing/summary.json "$RUNNER_TEMP/crj-packing.json"
           python3 -B bench/vldb/crj/packing_effects.py bench/results/crj-packing > "$RUNNER_TEMP/packing-effects.json"
           cmp bench/results/crj-packing/effects.json "$RUNNER_TEMP/packing-effects.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-domains > "$RUNNER_TEMP/crj-domains.json"
+          cmp bench/results/crj-domains/summary.json "$RUNNER_TEMP/crj-domains.json"
+          python3 -B bench/vldb/crj/domain_effects.py bench/results/crj-domains > "$RUNNER_TEMP/domain-effects.json"
+          cmp bench/results/crj-domains/effects.json "$RUNNER_TEMP/domain-effects.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-domains-pilot > "$RUNNER_TEMP/domain-pilot.json"
+          cmp bench/results/crj-domains-pilot/summary.json "$RUNNER_TEMP/domain-pilot.json"
+          python3 -B bench/vldb/crj/domain_effects.py bench/results/crj-domains-pilot --pilot > "$RUNNER_TEMP/pilot-effects.json"
+          cmp bench/results/crj-domains-pilot/effects.json "$RUNNER_TEMP/pilot-effects.json"
+          python3 -B bench/vldb/crj/domain_wd.py bench/results/crj-domains/wd.json
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done
