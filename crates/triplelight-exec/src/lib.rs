@@ -122,7 +122,29 @@ impl IdSolutions {
         if let Some(stop) = interrupt { stop.check(); }
         let width = self.width();
         if width == 1 && self.scratch.is_empty() && !ids.contains(&UNBOUND) {
-            return dict.with_terms(ids, &mut |i, term| rows[i] = vec![Some(term.into_owned())]);
+            // A high-fanout projection can repeat the same binding thousands
+            // of times. Only build a run index if it at least halves lookups.
+            let runs = 1 + ids.windows(2).filter(|pair| pair[0] != pair[1]).count();
+            if runs > ids.len() / 2 {
+                return dict.with_terms(ids, &mut |i, term| rows[i] = vec![Some(term.into_owned())]);
+            }
+            let mut starts = Vec::with_capacity(runs + 1);
+            let mut keys = Vec::with_capacity(runs);
+            starts.push(0);
+            for run in ids.chunk_by(|a, b| a == b) {
+                keys.push(run[0]);
+                starts.push(starts.last().unwrap() + run.len());
+            }
+            return dict.with_terms(&keys, &mut |i, term| {
+                // Callbacks may be reordered. Resolve the common IRI variant
+                // once per run, keeping the per-row copy free of tag checks.
+                let batch = &mut rows[starts[i]..starts[i + 1]];
+                if let triplelight_rdf::TermRef::NamedNode(node) = term {
+                    for row in batch { *row = vec![Some(Term::NamedNode(node.into_owned()))]; }
+                } else {
+                    for row in batch { *row = vec![Some(term.into_owned())]; }
+                }
+            });
         }
 
         // Fill one column at a time. Each row gets exactly one push per column
@@ -1916,4 +1938,49 @@ fn rename_var(t: &TriplePattern, from: &Variable, to: &Variable) -> TriplePatter
     };
     let pp = match &t.predicate { NamedNodePattern::Variable(v) if v == from => NamedNodePattern::Variable(to.clone()), p => p.clone() };
     TriplePattern { subject: tp(&t.subject), predicate: pp, object: tp(&t.object) }
+}
+
+#[test]
+fn owned_projection_scatters_reversed_runs_across_batch_boundaries() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use triplelight_rdf::{Literal, NamedNode, TermRef};
+
+    struct Reversed {
+        terms: [Term; 2],
+        decoded: AtomicUsize,
+    }
+    impl Dictionary for Reversed {
+        fn lookup(&self, _: &Term) -> Result<Option<TermId>, StorageError> { unreachable!() }
+        fn resolve(&self, _: TermId) -> Result<Term, StorageError> { unreachable!() }
+        fn with_term(&self, _: TermId, _: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { unreachable!() }
+        fn with_terms(&self, ids: &[TermId], emit: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> {
+            self.decoded.fetch_add(ids.len(), Ordering::Relaxed);
+            for (i, &id) in ids.iter().enumerate().rev() {
+                emit(i, self.terms[id.0 as usize - 1].as_ref());
+            }
+            Ok(())
+        }
+    }
+    let dict = Reversed {
+        terms: [NamedNode::new_unchecked("urn:example").into(), Literal::new_simple_literal("x").into()],
+        decoded: AtomicUsize::new(0),
+    };
+    let mut ids = vec![TermId(1); 8200];
+    ids[2..4099].fill(TermId(2));
+    ids[8193..].fill(TermId(2));
+    let sol = IdSolutions {
+        vars: vec![Variable::new_unchecked("x")],
+        ids: ids.clone(),
+        rows: ids.len(),
+        scratch: HashMap::new(),
+    };
+    let QueryResult::Solutions { rows, .. } = sol.decode(&dict) else { unreachable!() };
+    assert_eq!(rows.len(), ids.len());
+    for (row, id) in rows.iter().zip(ids) {
+        assert_eq!(row.len(), 1);
+        assert_eq!(row[0].as_ref(), Some(&dict.terms[id.0 as usize - 1]));
+    }
+    // Each of the three 4096-row batches, including the short last one,
+    // contains two independent runs. A crossing run is read by both workers.
+    assert_eq!(dict.decoded.load(Ordering::Relaxed), 6);
 }
