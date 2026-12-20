@@ -121,7 +121,9 @@ impl Pending {
                 self.forced.set(v, now > 2);
                 // Crossing the threshold only touches two or three edges.
                 let mut affected = [Labels::EMPTY; 3];
-                affected[..now].copy_from_slice(&incident.values);
+                for (to, edge) in affected.iter_mut().zip(incident.prefix(3)) {
+                    *to = edge;
+                }
                 for &edge in &affected[..now] {
                     self.refresh(edge)
                 }
