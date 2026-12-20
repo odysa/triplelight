@@ -113,6 +113,12 @@ pub(super) struct Meter {
     exposed: u64,
     assisted: u64,
     citations: [u64; 3],
+    sink_frames: u64,
+    sink_max_depth: u64,
+    sink_cycles: u64,
+    sink_max_members: u64,
+    sink_max_roles: u64,
+    sink_live: u64,
     rectangles: [u64; 2],
     dual: u128,
     alpha_max: u32,
@@ -126,6 +132,9 @@ pub(super) struct Meter {
     seeks: u64,
     counts: u64,
     edges: u64,
+    filter_ns: u128,
+    group_ns: u128,
+    replay_ns: u128,
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
@@ -168,6 +177,18 @@ impl Meter {
 
     /// Separate already materialized solution mappings from incremental
     /// filter scratch. The input remains live throughout speculative replay.
+    pub(super) fn filter_elapsed(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.filter_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn grouped(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.group_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn replayed(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.replay_ns = t.elapsed().as_nanos() }
+    }
+
     pub(super) fn reserve_rows(&mut self, space: &mut Space<'_>, bytes: u64) -> Option<()> {
         space.input(bytes)?;
         self.input_bytes = bytes;
@@ -301,6 +322,26 @@ impl Meter {
         self.citations[match answer { None => 0, Some(false) => 1, Some(true) => 2 }] += 1;
     }
 
+    pub(super) fn sink_frame(&mut self, depth: usize) {
+        // Tiny v1 cannot express decisions outside the input order.
+        self.trace = None;
+        self.sink_frames += 1;
+        self.sink_max_depth = self.sink_max_depth.max(depth as u64);
+    }
+
+    pub(super) fn sink_link(&mut self) { self.sink_live += 1 }
+
+    pub(super) fn sink_round(&mut self, roles: u64, members: usize) {
+        self.sink_cycles += u64::from(members > 1);
+        self.sink_max_members = self.sink_max_members.max(members as u64);
+        self.sink_max_roles = self.sink_max_roles.max(roles);
+    }
+
+    #[cfg(test)]
+    pub(super) fn components(&self) -> (u64, u64, u64) {
+        (self.sink_cycles, self.sink_max_members, self.sink_max_roles)
+    }
+
     pub(super) fn assistance(&mut self, advance: bool) {
         self.exposed += 1;
         self.assisted += u64::from(advance);
@@ -355,6 +396,11 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"input_bytes\":{},\"scratch_bytes\":{}", self.input_bytes, peak - self.input_bytes).unwrap();
             }
+            if self.filter_ns != 0 {
+                use std::fmt::Write;
+                write!(&mut product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
+                    self.filter_ns, self.group_ns, self.replay_ns).unwrap();
+            }
             if self.factor_request != 0 {
                 use std::fmt::Write;
                 write!(&mut product, ",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes).unwrap();
@@ -377,12 +423,19 @@ impl Meter {
                 let [absent, no, yes] = self.citations;
                 write!(&mut product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
             }
-            if let Mode::Spokes { .. } = mode {
+            if let Mode::Sink { .. } = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"sink_frames\":{},\"sink_live\":{},\"sink_max_depth\":{},\
+                    \"sink_cycles\":{},\"sink_max_members\":{},\"sink_max_roles\":{},\"sink_roles\":{},\"sink_components\":{}",
+                    self.sink_frames, self.sink_live, self.sink_max_depth, self.sink_cycles, self.sink_max_members,
+                    self.sink_max_roles, self.events, self.rounds).unwrap();
+            }
+            if matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. }) {
                 use std::fmt::Write;
                 let [no, yes] = self.rectangles;
                 write!(&mut product, ",\"rect_no\":{no},\"rect_yes\":{yes}").unwrap();
             }
-            if mode.frontier().is_some() || matches!(mode, Mode::Spokes { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
+            if mode.frontier().is_some() || matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }

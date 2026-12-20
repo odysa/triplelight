@@ -83,7 +83,7 @@ fn count(
 
 struct Verdict {
     pair: Pair,
-    yes: bool,
+    yes: Option<bool>,
 }
 
 impl Record for Verdict {
@@ -91,9 +91,20 @@ impl Record for Verdict {
     fn key(&self) -> Pair { self.pair }
 }
 
-/// The current pair already occupies a slot whose boolean is only a
-/// placeholder. Only strictly earlier, committed verdicts can justify an
-/// exit. Since each dependency goes backwards no proof cycle is possible.
+/// All policies use a distinct unresolved state. A pending demand can
+/// influence which cursor to advance, but it can never justify a proof.
+impl Table<Verdict> {
+    fn demand(&self, id: u32) -> Pair { self.get(id).pair }
+
+    fn answer(&self, id: u32) -> Option<bool> { self.get(id).yes }
+
+    fn commit(&mut self, id: u32, yes: bool) {
+        debug_assert!(self.answer(id).is_none());
+        self.edit(id).yes = Some(yes);
+    }
+}
+
+/// The streaming policy can use only committed facts from its prefix.
 #[derive(Clone, Copy)]
 struct Earlier<'a> {
     table: &'a Table<Verdict>,
@@ -104,7 +115,7 @@ impl Earlier<'_> {
     fn lookup(self, node: TermId, goal: TermId, reverse: bool) -> Option<bool> {
         let pair = if reverse { (goal, node) } else { (node, goal) };
         let position = self.table.find(pair)?;
-        (position < self.before).then(|| self.table.get(position).yes)
+        if position < self.before { self.table.answer(position) } else { None }
     }
 }
 
@@ -252,7 +263,7 @@ impl<'g> Crj<'g> {
             None => self.cfg.mode,
         };
         if self.calls == 0 && self.mode == Mode::Paired { self.mode = policy }
-        if self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
+        if matches!(policy, Mode::Sink { .. }) || self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
             self.failure = Some("policy");
             return None
         }
@@ -264,7 +275,7 @@ impl<'g> Crj<'g> {
     }
 
     fn decide(&mut self, pair: Pair, hub: Option<Hub<'_>>) -> Option<bool> {
-        let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: false }, &mut self.space)?;
+        let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
         if fresh {
             let started = self.meter.begin();
             let earlier = self.mode.cites().then_some(Earlier { table: &self.verdicts, before: id });
@@ -272,18 +283,30 @@ impl<'g> Crj<'g> {
             self.meter.end(started);
             let proof = proof?;
             self.meter.decide(pair, proof, &mut self.space)?;
-            self.verdicts.edit(id).yes = proof.yes();
+            self.verdicts.commit(id, proof.yes());
         }
-        Some(self.verdicts.get(id).yes)
+        self.verdicts.answer(id)
     }
 
     /// One bit per original row avoids a second hash lookup on replay.
     fn replay(mut self, rows: &mut Vec<Row>, slots: (usize, usize), input: u64) -> bool {
         let n = rows.len();
+        let started = self.meter.begin();
         let complete = self.meter.reserve_rows(&mut self.space, input).is_some() && self.filter(rows, slots).is_some();
         if !complete { self.failure.get_or_insert("capacity"); }
+        self.meter.filter_elapsed(started);
         self.finish(n);
         complete
+    }
+
+    /// Enumerate only demands present in the current bag. Commit answers
+    /// in proof order. Replay the immutable bag in its original order.
+    fn group(&mut self, rows: &[Row], (a,b): (usize,usize)) -> Option<()> {
+        for (i, row) in rows.iter().enumerate() {
+            if i.is_multiple_of(4096) { self.check() }
+            self.verdicts.intern(Verdict { pair: (row[a], row[b]), yes: None }, &mut self.space)?;
+        }
+        Some(())
     }
 
     fn filter(&mut self, rows: &mut Vec<Row>, (a, b): (usize, usize)) -> Option<()> {
@@ -291,8 +314,25 @@ impl<'g> Crj<'g> {
         let mut accept = Vec::new();
         self.space.grow(&mut accept, n)?;
         accept.resize(n, 0u64);
-        for (i, row) in rows.iter().enumerate() {
-            if self.test(row[a], row[b])? { accept[i / 64] |= 1 << (i % 64) }
+        if let Mode::Sink { wide, solo } = self.mode {
+            let started = self.meter.begin();
+            self.group(rows, (a,b))?;
+            self.meter.grouped(started);
+            let started = self.meter.begin();
+            let result = self.searches.schedule(&mut self.verdicts, wide, solo, &mut self.meter, &mut self.space);
+            self.meter.end(started);
+            result?;
+            let started = self.meter.begin();
+            for (i, row) in rows.iter().enumerate() {
+                if i.is_multiple_of(4096) { self.check() }
+                let id = self.verdicts.find((row[a], row[b]))?;
+                if self.verdicts.answer(id)? { accept[i / 64] |= 1 << (i % 64) }
+            }
+            self.meter.replayed(started);
+        } else {
+            for (i, row) in rows.iter().enumerate() {
+                if self.test(row[a], row[b])? { accept[i / 64] |= 1 << (i % 64) }
+            }
         }
         let mut i = 0usize;
         rows.retain(|_| {
@@ -425,6 +465,32 @@ mod tests {
             let graph = Triples::new(&edges);
             for inverse in [false, true] {
                 for zero in [false, true] {
+                    // Scheduling can expose proofs in a different order from
+                    // the row stream. Carry an extra payload through duplicates.
+                    for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
+                        let cfg = options(Mode::Sink { wide, solo });
+                        let budget = MemoryBudget::new(64 << 10);
+                        let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
+                        let mut rows = Vec::new();
+                        let mut filtered = Vec::new();
+                        for (n, k) in [0, 1, 3, 5, 2, 2, 8, 6, 4, 7, 0, 5].into_iter().enumerate() {
+                            let (i, j) = (k / 3, k % 3);
+                            let (x, y) = if inverse { (j, i) } else { (i, j) };
+                            let row = vec![TermId(vertices[i]), TermId(vertices[j]), TermId(n as u64)];
+                            let incident = edges.iter().any(|e| e[0] == vertices[i] || e[2] == vertices[i]);
+                            if reach[x] & (1 << y) != 0 || (zero && i == j && incident) {
+                                filtered.push(row.clone());
+                            }
+                            rows.push(row);
+                        }
+                        assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+                        assert_eq!(rows, filtered, "{bits} {wide} {inverse} {zero}");
+                        let (events, rounds, _, _) = batch.meter.work();
+                        let (_, _, roles) = batch.meter.components();
+                        assert!(2 * rounds <= events && events <= roles * rounds);
+                        drop(batch);
+                        assert_eq!(budget.used(), 0);
+                    }
                     use protocol::Opening::*;
                     let mut schedules = [[[(0,0,0,0); 12]; 2]; 2];
                     let mut purchased = [[(0,0,0); 12]; 2];
@@ -630,6 +696,64 @@ mod tests {
         assert_eq!(batch.meter.residuals(), (0, 1));
         assert_eq!(batch.test(TermId(2), TermId(9)), Some(false));
         assert_eq!(batch.test(TermId(1), TermId(5)), Some(true));
+    }
+
+    #[test]
+    fn sink_cycle_steps_a_shared_role_once_per_round_or_rolls_back() {
+        // The three sources form a cycle. Only source 11 has a final
+        // edge to the shared target, after two unrelated discoveries.
+        let mut edges: Vec<_> = (1..=9).map(|v| [v,8,16]).collect();
+        edges.extend([[10,8,11],[10,8,13],[10,8,17], [11,8,12],[11,8,14],[11,8,16],
+            [12,8,10],[12,8,15],[12,8,17]]);
+        let graph = Triples::new(&edges);
+        for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
+            let cfg = options(Mode::Sink { wide, solo });
+            let input: Vec<_> = [10,11,12,11].map(|v| vec![TermId(v), TermId(16)]).into();
+            let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+            let mut rows = input.clone();
+            assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+            assert_eq!(rows, input);
+            assert_eq!(batch.meter.components(), (2, 3, 4));
+            assert_eq!(batch.meter.work(), (14, 5, 14, 14));
+            for bytes in [1, 64, batch.space.peak() - 1] {
+                let budget = MemoryBudget::new(bytes);
+                let attempt = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
+                let mut rows = input.clone();
+                assert!(!attempt.replay(&mut rows, (0,1), 0));
+                assert_eq!(rows, input);
+                assert_eq!(budget.used(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn sink_mutual_negative_dependencies_need_real_exhaustion() {
+        let graph = Triples::new(&[[1,8,2],[2,8,1],[3,8,4],[4,8,3]]);
+        for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
+            let cfg = options(Mode::Sink { wide, solo });
+            let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+            let mut rows = vec![vec![TermId(1), TermId(3)], vec![TermId(2), TermId(4)]];
+            assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+            assert!(rows.is_empty());
+            assert_eq!(batch.meter.components(), (3, 2, 4));
+            assert_eq!(batch.meter.work(), (16, 5, 16, 8));
+        }
+    }
+
+    #[test]
+    fn sink_never_consumes_a_missing_predicate_or_partially_streamed_demand() {
+        let cfg = options(Mode::Sink { wide: false, solo: false });
+        let graph = Triples::new(&[[1,3,2]]);
+        let mut walk = link(false, true);
+        walk.predicate = None;
+        let mut batch = Crj::new(&graph, walk, &cfg, None, 0, None).unwrap();
+        let mut rows: Vec<_> = [1,2,3].map(|i| vec![TermId(i),TermId(i)]).into();
+        assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+        assert_eq!(rows, [vec![TermId(1); 2], vec![TermId(2); 2]]);
+        assert_eq!(batch.meter.work().0, 0);
+        let mut stream = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+        assert_eq!(stream.test(TermId(1), TermId(2)), None);
+        assert_eq!(stream.failure, Some("policy"));
     }
 
     #[test]
