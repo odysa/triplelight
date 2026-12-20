@@ -1,4 +1,4 @@
-//! SPARQL JSON answers stream: an HTTP/1.1 client gets a chunked body, an HTTP/1.0 client the same bytes closed by the
+//! Large SPARQL JSON answers stream: an HTTP/1.1 client gets a chunked body, an HTTP/1.0 client the same bytes closed by the
 //! connection, and both are the complete answer. Runs only when the `server` feature is built.
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -88,26 +88,69 @@ fn errors_before_the_first_byte_keep_their_status() {
     assert!(head.starts_with("HTTP/1.1 400"), "{head}");
     let (head, body) = body_of(&query(server.1, "1.1", "SELECT ?s WHERE { ?s <urn:absent> ?o }"));
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.to_ascii_lowercase().contains(&format!("content-length: {}\r\n", body.len())));
     assert_eq!(String::from_utf8(body).unwrap(), r#"{"head":{"vars":["s"]},"results":{"bindings":[]}}"#);
 }
 
-/// Simulate a disconnected client while the HTTP encoder holds a full chunk.
-/// Its drop-time flush must also tolerate the failed write.
+/// A partially written chunk must not be retried on drop. Retrying from the
+/// start corrupts the body and can cost another full socket idle timeout.
 #[test]
 fn failed_stream_write_returns_an_error_without_panicking() {
-    struct BrokenSocket;
+    struct BrokenSocket { partial: bool, failed: bool }
     impl Write for BrokenSocket {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            if bytes.len() > 1024 {
-                Err(std::io::ErrorKind::BrokenPipe.into())
-            } else {
-                Ok(bytes.len())
+            assert!(!self.failed, "wrote again after a socket failure");
+            if bytes.len() < 1024 { return Ok(bytes.len()) }
+            if !self.partial {
+                self.partial = true;
+                return Ok(1024);
             }
+            self.failed = true;
+            Err(std::io::ErrorKind::BrokenPipe.into())
         }
         fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
     }
+    let socket = BrokenSocket { partial: false, failed: false };
     let body = std::io::repeat(b'x').take(256 * 1024);
     let response = tiny_http::Response::new(tiny_http::StatusCode(200), vec![], body, None, None);
-    let error = response.raw_print(BrokenSocket, tiny_http::HTTPVersion(1, 1), &[], false, None).unwrap_err();
+    let error = response.raw_print(socket, tiny_http::HTTPVersion(1, 1), &[], false, None).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
+}
+
+#[test]
+fn streamed_chunks_preserve_bytes_across_interrupted_and_short_reads() {
+    struct InterruptOnce(bool);
+    impl Read for InterruptOnce {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            if self.0 { return Ok(0) }
+            self.0 = true;
+            Err(std::io::ErrorKind::Interrupted.into())
+        }
+    }
+    let data: Vec<_> = (0..=255u8).cycle().take(600_000).collect();
+    for length in [None, Some(data.len())] {
+        let body = (&data[..3]).chain(InterruptOnce(false)).chain(&data[3..]);
+        let response = tiny_http::Response::new(tiny_http::StatusCode(200), vec![], body, length, None);
+        let mut output = Vec::new();
+        response.raw_print(&mut output, tiny_http::HTTPVersion(1, 1), &[], false, None).unwrap();
+        assert!(body_of(&output).1 == data);
+        assert!(output.ends_with(b"0\r\n\r\n"));
+    }
+}
+
+#[test]
+fn source_error_keeps_the_written_prefix_framed() {
+    struct FailedReader;
+    impl Read for FailedReader {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::InvalidData.into())
+        }
+    }
+    let body = b"{".as_slice().chain(FailedReader);
+    let response = tiny_http::Response::new(tiny_http::StatusCode(200), vec![], body, None, None);
+    let mut output = Vec::new();
+    let error = response.raw_print(&mut output, tiny_http::HTTPVersion(1, 1), &[], false, None).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    assert_eq!(body_of(&output).1, b"{");
+    assert!(output.ends_with(b"0\r\n\r\n"));
 }
