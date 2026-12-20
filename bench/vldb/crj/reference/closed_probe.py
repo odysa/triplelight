@@ -17,6 +17,7 @@ from run import TRIPLES, check_body, graph, reference
 from worker import session
 
 ARMS = ("baseline", "disabled", "meeting", "domain", "vertices", "components", "count")
+COUNT_ARMS = ("count", "packed", "grouped", "interval", "regular", "compressed")
 
 
 def typed_count(size):
@@ -86,7 +87,7 @@ def main():
         p.add_argument(name, type=Path)
     p.add_argument("--baseline", type=Path)
     p.add_argument("--mode", choices=("http", "ids"), required=True)
-    p.add_argument("--arms", nargs="+", choices=ARMS + ("packed",))
+    p.add_argument("--arms", nargs="+", choices=ARMS + COUNT_ARMS[1:])
     p.add_argument("--memory-mb", type=int, default=1024)
     p.add_argument("--cache-mb", type=int, default=512)
     p.add_argument("--repeat", type=int, default=2)

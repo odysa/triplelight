@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-from closed_probe import launch, additions
+from closed_probe import COUNT_ARMS, launch, additions
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from trials import attempt, checksum, inputs, schedule, session
@@ -59,7 +59,7 @@ def run(args):
     identity, queries = inputs(args)
     if identity["split"] != "closed-counts":
         raise ValueError("expected the closed-count suite")
-    policies = ["before", "count", "packed"] if args.before else ["count", "packed"]
+    policies = (["before"] if args.before else []) + list(args.arms)
     plan = dict(schema="packed-scc-local-v1", workload=identity, order=[q[0] for q in queries],
                 binary_sha256=checksum(args.binary), before_sha256=checksum(args.before) if args.before else None,
                 store_sha256=checksum(args.store / "MANIFEST"), expected_triples=args.expected_triples,
@@ -88,12 +88,15 @@ if __name__ == "__main__":
     for name in ("suite", "store", "binary", "output"):
         p.add_argument(name, type=Path)
     p.add_argument("--before", type=Path)
+    p.add_argument("--arms", choices=COUNT_ARMS, nargs="+", default=["count", "packed"])
     p.add_argument("--mode", choices=("ids", "http"), default="ids")
     p.add_argument("--diagnostics", action="store_true")
     for option, value in (("threads", 2), ("warmups", 1), ("runs", 3), ("blocks", 2),
                           ("memory-mb", 16), ("cache-mb", 128), ("timeout", 8)):
         p.add_argument("--" + option, type=int, default=value)
     args = p.parse_args()
+    if len(set(args.arms)) != len(args.arms):
+        p.error("distinct count plans required")
     if min(args.runs, args.blocks, args.memory_mb, args.cache_mb, args.timeout, args.threads) < 1 or args.warmups < 0:
         p.error("positive limits and nonnegative warmups required")
     raise SystemExit(run(args))
