@@ -66,6 +66,7 @@ fn every_three_vertex_prefix_matches_the_positive_transitive_closure_in_order() 
                         },
                     )
                     .unwrap();
+                assert_eq!(graph.walk_count(ctx, k), Some(want.len() as u64));
                 assert_eq!(got, want, "bits {mask}, depth {k}");
             }
         });
@@ -142,5 +143,20 @@ fn every_failed_stage_and_cancelled_traversal_returns_its_reservation() {
                 .len(),
             64
         );
+    });
+}
+
+#[test]
+fn count_can_cover_a_product_that_would_not_fit_and_declines_overflow() {
+    let edges: Vec<_> = (1..=8)
+        .flat_map(|x| (1..=8).map(move |y| [x, 8, y]))
+        .collect();
+    let budget = MemoryBudget::new(2048);
+    fixture(&edges, &budget, |ctx| {
+        let graph = Support::build(ctx, TermId(8), Policy::Components, None).unwrap();
+        // 8^(20+1) fits. 8^(21+1) does not. A wrapped integer cannot
+        // be used as a cardinality certificate.
+        assert_eq!(graph.walk_count(ctx, 20), Some(1 << 63));
+        assert!(graph.walk_count(ctx, 21).is_none());
     });
 }

@@ -2,6 +2,7 @@
 //! cycles and self-loops, and every combination of bound and unbound endpoints.
 mod bridge;
 mod closed;
+mod closed_count;
 mod reachability;
 
 use triplelight::exec::{query, QueryResult};

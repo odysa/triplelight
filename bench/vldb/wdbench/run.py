@@ -261,7 +261,7 @@ def main(argv=None):
     parser.add_argument("--crj", choices=STRATEGIES, help="opt-in strategy on a CRJ-enabled build")
     parser.add_argument("--bridge", choices=("scalar","bits"), help="test a path between two anchored guards")
     parser.add_argument("--support", choices=("scalar", "bits"), help="propagate seeds through incident path joins")
-    parser.add_argument("--closed", choices=("domain", "vertices", "components"), help="prune returning prefixes")
+    parser.add_argument("--closed", choices=("domain", "vertices", "components", "count"), help="prune returning prefixes")
     parser.add_argument("--dispatch-log", action="store_true", help="diagnostic pass only, one mode at a time")
     parser.add_argument("--suite", choices=("gate", "full"), default="gate")
     parser.add_argument("--timeout", type=float, default=60, help="per-query deadline in seconds")

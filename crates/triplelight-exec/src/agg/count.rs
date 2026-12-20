@@ -27,7 +27,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         if keys.is_empty()
             && let [(out, AggregateExpression::CountSolutions { distinct: false })] = aggs
-            && let Some(n) = self.try_count_rectangle(inner)
+            && let Some(n) = self.try_count_rectangle(inner).or_else(|| self.try_count_closed(inner))
         {
             let mut row = self.empty_row();
             row[self.var(out)] = self.count_literal(n);
