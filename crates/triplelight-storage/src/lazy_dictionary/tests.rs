@@ -1,6 +1,66 @@
     use super::*;
     use triplelight_rdf::{Literal, NamedNode};
 
+    fn unified_directory(texts: &[&str]) -> Vec<u8> {
+        let mut bytes = (texts.len() as u32).to_le_bytes().to_vec();
+        for (i, text) in texts.iter().enumerate() {
+            bytes.extend((8 + 2 * i as u64).to_le_bytes());
+            bytes.extend(2u32.to_le_bytes());
+            bytes.extend(8u32.to_le_bytes());
+            bytes.extend(((1 << 60) | i as u64).to_be_bytes());
+            bytes.extend((text.len() as u32).to_le_bytes());
+            bytes.extend(text.as_bytes());
+            bytes.extend([0; 32]);
+        }
+        bytes
+    }
+
+    fn directory_hash(bytes: &[u8]) -> [u8; 32] {
+        Sha256::new().chain_update(UNIFIED_TAGGED_MAGIC).chain_update(bytes).finalize().into()
+    }
+
+    #[test]
+    fn directory_reader_distinguishes_short_reads_from_invalid_lengths() {
+        let large = format!("<urn:{}>", "x".repeat(64 * 1024));
+        let raw = unified_directory(&["<urn:a>", &large]);
+        let digest = directory_hash(&raw);
+        let read = |actual, declared, expected| {
+            let mut entries = Vec::new();
+            DirectoryReader::new(&raw[..actual], declared, UNIFIED_TAGGED_MAGIC)
+                .validate(Order::Unified, 12, expected, |entry| entries.push(entry))?;
+            Ok::<_, io::Error>(entries)
+        };
+        let entries = read(raw.len(), raw.len(), digest).unwrap();
+        assert_eq!(entries[1].last_text, large.as_bytes());
+        for end in [0, 3, 15, 22, 30, 38, raw.len() / 2, raw.len() - 1] {
+            assert_eq!(read(end, raw.len(), digest).err().unwrap().kind(), ErrorKind::UnexpectedEof);
+            assert_eq!(read(raw.len(), end, digest).err().unwrap().kind(), ErrorKind::InvalidData);
+        }
+        assert_eq!(read(raw.len(), raw.len(), [0; 32]).err().unwrap().kind(), ErrorKind::InvalidData);
+    }
+
+    #[test]
+    fn directory_validation_rejects_rehashed_invalid_entries_without_collecting_them() {
+        let validate = |bytes: &[u8]| {
+            DirectoryReader::new(bytes, bytes.len(), UNIFIED_TAGGED_MAGIC)
+                .validate(Order::Unified, 12, directory_hash(bytes), drop)
+        };
+        let raw = unified_directory(&["<urn:a>", "<urn:b>"]);
+        validate(&raw).unwrap();
+        // Count, first offset, block length, ID length, last text length.
+        for (start, forged) in [(0, u32::MAX), (4, 9), (12, 1), (12, u32::MAX), (16, 7), (28, 0), (28, u32::MAX)] {
+            let mut damaged = raw.clone();
+            damaged[start..start + 4].copy_from_slice(&forged.to_le_bytes());
+            assert_eq!(validate(&damaged).unwrap_err().kind(), ErrorKind::InvalidData);
+        }
+        for text in ["<urn:a>", "<urn:0>", "_:b"] {
+            assert!(validate(&unified_directory(&["<urn:a>", text])).is_err());
+        }
+        let mut trailing = raw;
+        trailing.push(0);
+        assert!(validate(&trailing).is_err());
+    }
+
     #[test]
     fn encoder_byte_budget_changes_only_batching() {
         let mut writer = BlockWriter::new(Vec::new(), Order::Unified);

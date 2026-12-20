@@ -390,145 +390,163 @@ fn exact_traced(
     }
     Ok(())
 }
-impl LazyIndex {
-    pub(super) fn open(path: &Path, order: Order) -> io::Result<Self> {
-        Self::open_shared(path, order, DictionaryCache::new())
-    }
-    pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
-        let file = File::open(path)?;
-        let len = file.metadata()?.len();
-        if len < 52 {
-            return Err(bad("truncated dictionary index"));
-        }
-        let mut header = [0; 8];
-        exact(&file, &mut header, 0)?;
-        let format = match (order, &header) {
-            (Order::Unified, h) if h == UNIFIED_TAGGED_MAGIC => BlockFormat::Tagged,
-            (Order::Unified, h) if h == UNIFIED_LEAN_MAGIC => BlockFormat::Lean,
-            (Order::Unified, h) if h == UNIFIED_MAGIC => BlockFormat::Fixed,
-            (Order::Term | Order::Id, h) if h == order.magic() => BlockFormat::Fixed,
-            _ => return Err(bad("bad dictionary index magic")),
-        };
-        let mut footer = [0; 40];
-        exact(&file, &mut footer, len - 40)?;
-        let dlen = u64::from_le_bytes(footer[..8].try_into().unwrap());
-        let start = len
-            .checked_sub(40)
-            .and_then(|v| v.checked_sub(dlen))
-            .filter(|v| *v >= 8)
-            .ok_or_else(|| bad("invalid dictionary directory length"))?;
-        let mut raw =
-            vec![0; usize::try_from(dlen).map_err(|_| bad("dictionary directory too large"))?];
-        exact(&file, &mut raw, start)?;
+/// Reads and hashes exactly the declared directory. A malformed length cannot
+/// consume the footer or trigger an allocation larger than one block key.
+struct DirectoryReader<R> {
+    input: io::BufReader<R>,
+    remaining: usize,
+    hash: Sha256,
+}
+impl<R: io::Read> DirectoryReader<R> {
+    fn new(input: R, len: usize, header: &[u8; 8]) -> Self {
         let mut hash = Sha256::new();
         hash.update(header);
-        hash.update(&raw);
-        let identity: [u8; 32] = hash.finalize().into();
-        if identity != footer[8..] {
-            return Err(bad("dictionary directory checksum mismatch"));
+        Self { input: io::BufReader::new(input), remaining: len, hash }
+    }
+    fn read(&mut self, bytes: &mut [u8], truncated: &'static str) -> io::Result<()> {
+        use io::Read;
+        self.remaining = self.remaining.checked_sub(bytes.len()).ok_or_else(|| bad(truncated))?;
+        self.input.read_exact(bytes)?;
+        self.hash.update(bytes);
+        Ok(())
+    }
+    fn field<const N: usize>(&mut self, truncated: &'static str) -> io::Result<[u8; N]> {
+        let mut bytes = [0u8; N];
+        self.read(&mut bytes, truncated)?;
+        Ok(bytes)
+    }
+    fn key(&mut self, len: usize, truncated: &'static str) -> io::Result<Vec<u8>> {
+        if !(1..=LIMIT).contains(&len) {
+            return Err(bad("invalid dictionary block metadata"));
         }
-        if raw.len() < 4 {
-            return Err(bad("truncated dictionary directory"));
+        if len > self.remaining {
+            return Err(bad(truncated));
         }
-        let count = u32::from_le_bytes(raw[..4].try_into().unwrap()) as usize;
-        if count > (raw.len() - 4) / 48 {
+        let mut bytes = vec![0; len];
+        self.read(&mut bytes, truncated)?;
+        Ok(bytes)
+    }
+    /// Keep one preceding boundary for both order checks. During conversion
+    /// only the identity is needed, so validated entries can be discarded.
+    fn validate(
+        mut self,
+        order: Order,
+        start: u64,
+        identity: [u8; 32],
+        mut emit: impl FnMut(Meta),
+    ) -> io::Result<()> {
+        let count = u32::from_le_bytes(self.field("truncated dictionary directory")?) as usize;
+        if count > self.remaining / 48 {
             return Err(bad("invalid dictionary block count"));
         }
-        let mut pos = 4usize;
+        let mut previous: Option<Meta> = None;
         let mut next = 8u64;
-        let mut entries: Vec<Meta> = Vec::with_capacity(count);
-        let mut last_ids: Vec<u64> = if matches!(order, Order::Id | Order::Unified) {
-            Vec::with_capacity(count)
-        } else {
-            Vec::new()
-        };
         for _ in 0..count {
-            let end = pos
-                .checked_add(16)
-                .filter(|v| *v <= raw.len())
-                .ok_or_else(|| bad("truncated dictionary directory entry"))?;
-            let offset = u64::from_le_bytes(raw[pos..pos + 8].try_into().unwrap());
-            let length = u32::from_le_bytes(raw[pos + 8..pos + 12].try_into().unwrap()) as usize;
-            let keylen = u32::from_le_bytes(raw[pos + 12..end].try_into().unwrap()) as usize;
-            let keyend = end
-                .checked_add(keylen)
-                .filter(|v| *v <= raw.len())
-                .ok_or_else(|| bad("truncated dictionary key"))?;
-            // Unified order: each entry carries the block's last term text between the key and the checksum.
-            let (last_text, textend) = if matches!(order, Order::Unified) {
-                let lenend = keyend
-                    .checked_add(4)
-                    .filter(|v| *v <= raw.len())
-                    .ok_or_else(|| bad("truncated dictionary text length"))?;
-                let textlen = u32::from_le_bytes(raw[keyend..lenend].try_into().unwrap()) as usize;
-                let textend = lenend
-                    .checked_add(textlen)
-                    .filter(|v| *v <= raw.len())
-                    .ok_or_else(|| bad("truncated dictionary text"))?;
-                if !(1..=LIMIT).contains(&textlen) {
-                    return Err(bad("invalid dictionary block metadata"));
-                }
-                (raw[lenend..textend].to_vec(), textend)
-            } else {
-                (Vec::new(), keyend)
-            };
-            let hashend = textend
-                .checked_add(32)
-                .filter(|v| *v <= raw.len())
-                .ok_or_else(|| bad("truncated dictionary checksum"))?;
+            let header = self.field::<16>("truncated dictionary directory entry")?;
+            let offset = u64::from_le_bytes(header[..8].try_into().unwrap());
+            let length = u32::from_le_bytes(header[8..12].try_into().unwrap()) as usize;
+            let keylen = u32::from_le_bytes(header[12..].try_into().unwrap()) as usize;
             if offset != next
                 || !(2..=LIMIT).contains(&length)
-                || !(1..=LIMIT).contains(&keylen)
                 || (matches!(order, Order::Id | Order::Unified) && keylen != 8)
             {
                 return Err(bad("invalid dictionary block metadata"));
-            }
-            let last = raw[end..keyend].to_vec();
-            if entries.last().is_some_and(|e| e.last >= last) {
-                return Err(bad("unsorted dictionary directory"));
-            }
-            if matches!(order, Order::Id | Order::Unified) {
-                let last_id = u64::from_be_bytes(last.as_slice().try_into().unwrap());
-                if matches!(order, Order::Unified) {
-                    let kind = id_kind(last_id);
-                    if text_kind(&last_text) != Some(kind) {
-                        return Err(bad("dictionary block kind disagrees with its last term"));
-                    }
-                    // Inside one kind, block order is term-text order.
-                    if let (Some(&prev_id), Some(prev)) = (last_ids.last(), entries.last())
-                        && id_kind(prev_id) == kind
-                        && prev.last_text >= last_text
-                    {
-                        return Err(bad("unsorted dictionary directory"));
-                    }
-                }
-                last_ids.push(last_id);
             }
             next = next
                 .checked_add(length as u64)
                 .filter(|v| *v <= start)
                 .ok_or_else(|| bad("dictionary block bounds"))?;
-            entries.push(Meta {
-                last,
-                last_text,
-                offset,
-                length,
-                hash: raw[textend..hashend].try_into().unwrap(),
-            });
-            pos = hashend;
+            let last = self.key(keylen, "truncated dictionary key")?;
+            if previous.as_ref().is_some_and(|e| e.last >= last) {
+                return Err(bad("unsorted dictionary directory"));
+            }
+            let last_text = if matches!(order, Order::Unified) {
+                let len = u32::from_le_bytes(self.field("truncated dictionary text length")?) as usize;
+                let text = self.key(len, "truncated dictionary text")?;
+                let kind = id_kind(u64::from_be_bytes(last.as_slice().try_into().unwrap()));
+                if text_kind(&text) != Some(kind) {
+                    return Err(bad("dictionary block kind disagrees with its last term"));
+                }
+                if let Some(prev) = &previous
+                    && text_kind(&prev.last_text) == Some(kind)
+                    && prev.last_text >= text
+                {
+                    return Err(bad("unsorted dictionary directory"));
+                }
+                text
+            } else {
+                Vec::new()
+            };
+            let hash = self.field("truncated dictionary checksum")?;
+            if let Some(entry) = previous.replace(Meta { last, last_text, offset, length, hash }) {
+                emit(entry);
+            }
         }
-        if pos != raw.len() || next != start {
+        if self.remaining != 0 || next != start {
             return Err(bad("dictionary directory trailing bytes or gaps"));
         }
-        Ok(Self {
-            file,
-            order,
-            entries,
-            last_ids,
-            identity,
-            format,
-            cache,
-        })
+        let actual: [u8; 32] = self.hash.finalize().into();
+        if actual != identity {
+            return Err(bad("dictionary directory checksum mismatch"));
+        }
+        if let Some(entry) = previous {
+            emit(entry);
+        }
+        Ok(())
+    }
+}
+fn read_directory(
+    file: &mut File, order: Order, emit: impl FnMut(Meta),
+) -> io::Result<([u8; 32], BlockFormat)> {
+    use io::{Read, Seek, SeekFrom};
+    let len = file.metadata()?.len();
+    if len < 52 {
+        return Err(bad("truncated dictionary index"));
+    }
+    let mut header = [0; 8];
+    exact(file, &mut header, 0)?;
+    let format = match (order, &header) {
+        (Order::Unified, h) if h == UNIFIED_TAGGED_MAGIC => BlockFormat::Tagged,
+        (Order::Unified, h) if h == UNIFIED_LEAN_MAGIC => BlockFormat::Lean,
+        (Order::Unified, h) if h == UNIFIED_MAGIC => BlockFormat::Fixed,
+        (Order::Term | Order::Id, h) if h == order.magic() => BlockFormat::Fixed,
+        _ => return Err(bad("bad dictionary index magic")),
+    };
+    let mut footer = [0; 40];
+    exact(file, &mut footer, len - 40)?;
+    let dlen = u64::from_le_bytes(footer[..8].try_into().unwrap());
+    let start = len
+        .checked_sub(40)
+        .and_then(|v| v.checked_sub(dlen))
+        .filter(|v| *v >= 8)
+        .ok_or_else(|| bad("invalid dictionary directory length"))?;
+    let identity = footer[8..].try_into().unwrap();
+    let size = usize::try_from(dlen).map_err(|_| bad("dictionary directory too large"))?;
+    file.seek(SeekFrom::Start(start))?;
+    DirectoryReader::new(file.take(dlen), size, &header).validate(order, start, identity, emit)?;
+    Ok((identity, format))
+}
+fn checked_identity(path: &Path, order: Order) -> io::Result<[u8; 32]> {
+    Ok(read_directory(&mut File::open(path)?, order, drop)?.0)
+}
+impl LazyIndex {
+    #[cfg(any(test, feature = "rdf-12"))]
+    pub(super) fn open(path: &Path, order: Order) -> io::Result<Self> {
+        Self::open_shared(path, order, DictionaryCache::new())
+    }
+    pub(super) fn open_shared(path: &Path, order: Order, cache: Arc<DictionaryCache>) -> io::Result<Self> {
+        let mut file = File::open(path)?;
+        // Grow only as entries are parsed. The directory size and count can
+        // both be forged, even in a sparse file with a plausible footer.
+        let mut entries = Vec::new();
+        let mut last_ids = Vec::new();
+        let (identity, format) = read_directory(&mut file, order, |entry| {
+            if matches!(order, Order::Id | Order::Unified) {
+                last_ids.push(u64::from_be_bytes(entry.last.as_slice().try_into().unwrap()));
+            }
+            entries.push(entry);
+        })?;
+        Ok(Self { file, order, entries, last_ids, identity, format, cache })
     }
     pub(super) fn identity(&self) -> [u8; 32] {
         self.identity
@@ -1405,7 +1423,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<([u8; 32], bool)> {
         }
     });
     write_index(&path, Order::Unified, rows)?;
-    let identity = LazyIndex::open(&path, Order::Unified)?.identity();
+    let identity = checked_identity(&path, Order::Unified)?;
     std::fs::remove_file(&legacy)?;
     Ok((identity, rdf12))
 }
@@ -1462,8 +1480,8 @@ pub(super) fn convert_legacy(dir: &Path) -> io::Result<([u8; 32], [u8; 32])> {
     )?;
     std::fs::remove_file(&id_run)?;
     let identities = (
-        LazyIndex::open(&term_path, Order::Term)?.identity(),
-        LazyIndex::open(&id_path, Order::Id)?.identity(),
+        checked_identity(&term_path, Order::Term)?,
+        checked_identity(&id_path, Order::Id)?,
     );
     drop(by_term);
     drop(by_id);
