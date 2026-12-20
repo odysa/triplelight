@@ -7,6 +7,7 @@ mod expansion;
 mod flat;
 mod paired;
 mod product;
+mod seed;
 mod selection;
 mod spokes;
 mod triangle;
@@ -290,11 +291,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let mut bound = self.bound_in_every_row(&rows);
         let fuse = self.budget.is_some() && self.ranges.is_none() && !sample
             && selection.is_none() && post.filter.is_none() && post.distinct.is_none();
+        let mut seed = self.seed_mode(pats.len(), &rows, post, selection);
         let mut sampled_steps = 0usize;
         while !remaining.is_empty() && !rows.is_empty() {
-            let is_bound_leaf = |pi: usize| {
-                leaves.contains(&pi) && matches!(pats[pi][0], Slot::Var(v) if bound.contains(&v))
-            };
             let choice = if sample {
                 self.choose_spoke(pats, &remaining, &bound, &mut rows, trace.as_deref_mut())
             } else { None };
@@ -303,14 +302,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 if rows.is_empty() { break }
                 k
             } else {
-                // A bound output-only leaf unlocks neither a filter nor another join. On
-                // equal estimated fanout, let the other pattern reduce the input first.
-                remaining.iter().enumerate()
-                    .map(|(k, &pi)| (k, pi, self.estimate(&pats[pi], &bound, &rows[..w])))
-                    .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
-                        .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
+                self.greedy_pick(pats, &remaining, leaves, &bound, &rows[..w])
             };
             let pi = remaining.remove(k);
+            if let Some(mode) = seed.take()
+                && let Some(next) = self.seed_next(pats, pi, &remaining, leaves)
+                && let Some((v, out)) = self.seed_pair(mode, pats, [pi, remaining[next]], trace.as_deref_mut())
+            {
+                remaining.remove(next);
+                bound.insert(v);
+                rows = out;
+                continue;
+            }
             if fuse && let &[a, b] = remaining.as_slice() {
                 let start = trace.is_some().then(std::time::Instant::now);
                 if let Some(out) = self.anchored_tail(&pats[pi], &pats[a], &pats[b], &bound, &rows) {
@@ -338,11 +341,31 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     fn eval_order_with(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
+        let mut order = order;
+        if let Some(mode) = self.seed_mode(order.len(), &rows, post, selection)
+            && let Some((v, out)) = self.seed_pair(mode, pats, [order[0], order[1]], trace.as_deref_mut())
+        {
+            bound.insert(v);
+            rows = out;
+            order = &order[2..];
+        }
         for &pi in order {
             if rows.is_empty() { break }
             rows = self.join_step(&pats[pi], pi, rows, &mut bound, post, selection, trace.as_deref_mut());
         }
         rows
+    }
+
+    fn greedy_pick(&self, pats: &[[Slot; 3]], remaining: &[usize], leaves: &[usize], bound: &HashSet<usize>, row: &[TermId]) -> usize {
+        // A bound output-only leaf unlocks neither a filter nor another join. On
+        // equal estimated fanout, let the other pattern reduce the input first.
+        let is_bound_leaf = |pi: usize| {
+            leaves.contains(&pi) && matches!(pats[pi][0], Slot::Var(v) if bound.contains(&v))
+        };
+        remaining.iter().enumerate()
+            .map(|(k, &pi)| (k, pi, self.estimate(&pats[pi], bound, row)))
+            .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
+                .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
     }
 
     fn estimate(&self, pat: &[Slot; 3], bound: &HashSet<usize>, sample: &[TermId]) -> f64 {
