@@ -106,6 +106,8 @@ pub(super) struct Meter {
     return_reuses: [u64; 2],
     pruned_edges: u64,
     rounds: u64,
+    deferred: u64,
+    repaid: u64,
     events: u64,
     seeks: u64,
     counts: u64,
@@ -220,6 +222,13 @@ impl Meter {
         self.return_reuses[usize::from(positive)] += 1;
     }
 
+    #[cfg(test)]
+    pub(super) fn balance(&self) -> (u64, u64) { (self.deferred, self.repaid) }
+
+    pub(super) fn defer(&mut self) { self.deferred += 1 }
+
+    pub(super) fn repay(&mut self) { self.repaid += 1 }
+
     pub(super) fn round(&mut self, space: &Space<'_>) {
         if self.rounds.is_multiple_of(256) { space.check() }
         self.rounds += 1;
@@ -271,6 +280,10 @@ impl Meter {
                 let skipped = if fallback { 0 } else { c.strips - c.completed };
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
+            }
+            if let Mode::Deferred(_) = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"deferred\":{},\"repaid\":{}", self.deferred, self.repaid).unwrap();
             }
             let [gap_hits, walk_hits] = self.return_reuses;
             let pruned_edges = self.pruned_edges;

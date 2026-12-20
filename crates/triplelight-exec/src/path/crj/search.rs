@@ -1,6 +1,8 @@
 //! All searches in one direction share a visited directory. A discovered
 //! vertex is also its queue entry. Each root owns a linked subsequence in
 //! discovery order, independently of how other searches are interleaved.
+mod deferred;
+
 use super::labels::Labels;
 use super::index::{END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
@@ -93,10 +95,11 @@ struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
     seen: Table<Arrival>,
+    owed: deferred::Owed,
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new() } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), owed: deferred::Owed::default() } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -284,6 +287,9 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
+        if let Mode::Deferred(opening) = mode {
+            return self.deferred(pair, p, (f, r), opening, meter, space);
+        }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
         if mode == Mode::Meeting && self.forward.intersects(f, &self.reverse, r, space) {
