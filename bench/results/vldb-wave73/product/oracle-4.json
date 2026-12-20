@@ -1,0 +1,46 @@
+{
+  "triples": 29740,
+  "sha256": "1d82a532453ce7c7c945813a828a1383b2775dcc7384da89d6e41dbccbac89fc",
+  "answers": {
+    "object": [
+      160,
+      "f456fbd6fbe6c9bed92b893b2e5341b8e2d44e03caef65b8631e0b6e16af47cd"
+    ],
+    "subject": [
+      128,
+      "58e99e01940cc87d04b2646e205131caa4f1b1697e77717c30efcd8fd1f8713f"
+    ],
+    "hidden": [
+      160,
+      "4fa111f692c731121f08e7b791cba157023425d97e6a75ea878e621fd5c091d9"
+    ],
+    "three": [
+      480,
+      "f5c0cf512bebce4483ae8a76d0e4bae1845dff1f0229402d63df1123af176b5a"
+    ],
+    "miss": [
+      0,
+      "841b38decf35bf35bbcd3aed8ce93f448704d88eb901ac9ab0812413281f28ec"
+    ],
+    "broad": [
+      512,
+      "42f688b3cf272733e9b056bbe67a679f3e88c5d79fa0aaf146420d8dbef5b05c"
+    ],
+    "skew": [
+      512,
+      "8c942dbbb07d406d738ef99c4f870236e2603605fccfa0cb9d7ce6bba8dcd3b8"
+    ]
+  },
+  "query_sha256": {
+    "object": "a44fbeb10d3387befd7097ae38b147875fc7b47ce4611bae7269c0d5ed8bf38a",
+    "subject": "cacfa790ef1d833e7df985df19aaee7094a174dadbf5769dc4e0487a92be2087",
+    "hidden": "0c0912f94c5db9a50757046d7155481605525c22207a7d1fb54ec9b519a308f4",
+    "three": "824cb226a963c50626217e7a26865dc725c748267aa99bd40cf5cdb738219162",
+    "miss": "f0147aaa3d094126765ba229d7915cca8139f3dc216d5285656899a0df2f3d08",
+    "broad": "f61bf322ce9c6b4bbf83ef43d7389aa1d28fd08b02548fec73e40d2689c386cf",
+    "skew": "59921f987b923078877286b2381d4a2c6e44c31290bb6d1b8b3ad064c388e6f6"
+  },
+  "manifest_sha256": "c25487f2ff84e67a0958fabc95e1c21a736912e21897a59bd4a8572140db0c7f",
+  "items": 8192,
+  "colors": 32
+}

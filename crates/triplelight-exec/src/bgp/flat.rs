@@ -196,25 +196,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         self.eval_flat(patterns, rows, filters, false, None)
     }
 
-    /// A fixed-endpoint closure over a slot produced by the BGP is a
-    /// unary selection, with no extra columns or duplicate elimination.
-    pub(crate) fn try_path_selection(&self, left: &GraphPattern, right: &GraphPattern, input: &[Row]) -> Option<Vec<Row>> {
-        let (GraphPattern::Bgp { patterns }, GraphPattern::Path { subject, path, object }) = (left, right) else { return None };
-        if patterns.is_empty() || !triple_term_free(patterns)
-            || input.len() != 1 || input[0].iter().any(|&id| id != UNBOUND)
-        {
-            return None;
-        }
-        let (key, test) = self.membership_test(subject, path, object)?;
-        if !patterns.iter().any(|t| self.slots(t).contains(&Slot::Var(key))) { return None }
-        let flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some((key, Box::new(test)))));
-        let w = self.vars.len();
-        let _flat = self.reserve(flat.capacity() as u64 * 8);
-        self.fits(((flat.len() / w) as u64).saturating_mul(self.row_bytes()));
-        Some(flat.chunks_exact(w).enumerate().map(|(i, row)| {
-            if i.is_multiple_of(4096) { self.check() }
-            row.to_vec()
-        }).collect())
+    /// A unary test on a guaranteed bound column of a triple-term-free
+    /// BGP starting from the empty mapping. Retain producer order.
+    pub(crate) fn select_bgp_keys(
+        &self, patterns: &[TriplePattern], key: usize, test: impl FnMut(TermId) -> bool,
+    ) -> Vec<TermId> {
+        phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some((key, Box::new(test)))))
     }
 
     fn eval_flat(

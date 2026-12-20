@@ -65,3 +65,35 @@ Every witness is retained when it is projected away, and an outer union
 counts matching routes separately. Unit tests cross-check the reduced
 answers by forward search. The results characterize only the synthetic
 inputs and the stated memory budget.
+
+## Isolate source selection
+
+The nine-query source suite focuses on a BGP followed by a nullable
+traversal and an exit test. Two exit keys lie on several cyclic routes.
+The reference walks forward from each source independently, intersects
+with reachable exits, then joins with the producer. Each passing source
+contributes both middle terms, even when projection hides them. The broad
+exit control exercises the ordinary fallback.
+
+Use a fresh directory in `W`. Both release directories also need
+`examples/embedded_bench`, built with
+`cargo build --locked --release --example embedded_bench --features server`.
+
+```sh
+python3 bench/vldb/path_sources.py prepare "$W" --binary "$A/triplelight"
+python3 bench/vldb/modes.py "$W/queries" "$W/store" "$W/pair.json" \
+  --baseline "$A" --release "$B" --runs 5
+python3 bench/vldb/path_membership.py verify "$W" "$W/pair.json"
+python3 bench/vldb/mode_summary.py "$W/queries" "$W/pair.json"
+python3 bench/vldb/path_sources.py pressure "$W" "$W/pressure.json" \
+  --baseline "$A/triplelight" --binary "$B/triplelight" --memory-mib 1 --require-coverage
+python3 -m unittest bench.vldb.test_path_sources
+```
+
+The defaults `--items 64 --width 12` generate 3,153 triples. Each
+of the product and hidden cases has 1,152 answers. Under pressure a
+separate broad product has 49,152 four-column rows. Both servers must
+reject that guard with a working-memory error and answer a known query
+again. With `--require-coverage` the candidate must select the source
+plan on the eight selective shapes and decline the broad fallback control.
+Use default sizes for this plan check. The summary command requires Linux.

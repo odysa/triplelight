@@ -1,0 +1,301 @@
+{
+  "memory_mib": 1,
+  "oracle_sha256": "46ac1193354b7aaa3894fd34f793273582c303f5c0c1b74fe89d718793a38b37",
+  "versions": {
+    "A": {
+      "binary_sha256": "77c263162dcd1e294588186e1f9f8b2fce3a5edef720393ca50e70a3d8a4142c",
+      "results": {
+        "forward": {
+          "answer": [
+            5,
+            "45d7e7baba1f722cc9235a84d2a85b450eff9e67a9985fc5f460e784b3cf6e07"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "backward": {
+          "answer": [
+            5,
+            "45d7e7baba1f722cc9235a84d2a85b450eff9e67a9985fc5f460e784b3cf6e07"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "outer": {
+          "answer": [
+            12,
+            "4a0e570dedaeb070c2fc4e2f1a3b526e6af1761622ea478c8d7da906c9b978f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "access=probe"
+          ]
+        },
+        "inner": {
+          "answer": [
+            8,
+            "603e657c062d73769ca432fbeb704ac423af853d7724f6106ae2f9c224590ae1"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "hidden": {
+          "answer": [
+            12,
+            "800477b9d147ca238ff100b48ea3e33777f1376f1c6ac61bbcf3bb7ea4d0c054"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "access=probe"
+          ]
+        },
+        "center": {
+          "answer": [
+            11,
+            "bf694dc4c467acbf32359f6343aa665d7e4b9a2f3bb208025f46aae94f601a6d"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "access=probe"
+          ]
+        },
+        "miss": {
+          "answer": [
+            0,
+            "f759bf05840abe977c5fde182db8322d34f2adb0f493258d099ecd41f2c23808"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership"
+          ]
+        },
+        "double": {
+          "answer": [
+            8,
+            "2350616fcd23bac85c84ca9d9178c35570e6ad8a44ca3467ec4f3780979935e4"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "access=probe"
+          ]
+        },
+        "late": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "wide": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "broad": {
+          "answer": [
+            512,
+            "47ba484612b31786d070d6857081a8b300098477c618566a6035832a8f962d9c"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "hub": {
+          "answer": [
+            512,
+            "84bacc10456ec029eab6afdac8ca2e28119a47f6721a965528e172f2f2842901"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            12,
+            "4a0e570dedaeb070c2fc4e2f1a3b526e6af1761622ea478c8d7da906c9b978f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "access=probe"
+          ]
+        }
+      }
+    },
+    "B": {
+      "binary_sha256": "29fc7f5d99e9053cc218f22c5b3a8fc82555725e0a88497bfcd9b5e3e109e752",
+      "results": {
+        "forward": {
+          "answer": [
+            5,
+            "45d7e7baba1f722cc9235a84d2a85b450eff9e67a9985fc5f460e784b3cf6e07"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "backward": {
+          "answer": [
+            5,
+            "45d7e7baba1f722cc9235a84d2a85b450eff9e67a9985fc5f460e784b3cf6e07"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "outer": {
+          "answer": [
+            12,
+            "4a0e570dedaeb070c2fc4e2f1a3b526e6af1761622ea478c8d7da906c9b978f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "inner": {
+          "answer": [
+            8,
+            "603e657c062d73769ca432fbeb704ac423af853d7724f6106ae2f9c224590ae1"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "hidden": {
+          "answer": [
+            12,
+            "800477b9d147ca238ff100b48ea3e33777f1376f1c6ac61bbcf3bb7ea4d0c054"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "center": {
+          "answer": [
+            11,
+            "bf694dc4c467acbf32359f6343aa665d7e4b9a2f3bb208025f46aae94f601a6d"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "miss": {
+          "answer": [
+            0,
+            "f759bf05840abe977c5fde182db8322d34f2adb0f493258d099ecd41f2c23808"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "double": {
+          "answer": [
+            8,
+            "2350616fcd23bac85c84ca9d9178c35570e6ad8a44ca3467ec4f3780979935e4"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "late": {
+          "answer": [
+            8,
+            "2350616fcd23bac85c84ca9d9178c35570e6ad8a44ca3467ec4f3780979935e4"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "wide": {
+          "answer": [
+            6,
+            "e70d2f4d6075520552c9bc2ebcdb604c30a66d4c59ffdef8ef0d6284ea7f9777"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        },
+        "broad": {
+          "answer": [
+            512,
+            "47ba484612b31786d070d6857081a8b300098477c618566a6035832a8f962d9c"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "hub": {
+          "answer": [
+            512,
+            "84bacc10456ec029eab6afdac8ca2e28119a47f6721a965528e172f2f2842901"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            12,
+            "4a0e570dedaeb070c2fc4e2f1a3b526e6af1761622ea478c8d7da906c9b978f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-star"
+          ]
+        }
+      }
+    }
+  }
+}
