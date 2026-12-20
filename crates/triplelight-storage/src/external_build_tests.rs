@@ -10,7 +10,7 @@ use crate::{
     storage::DiskSnapshot,
 };
 /// Task #91: the deduplicating parse writes exactly the store the plain parse writes, with every term map budget from
-/// "flush after every triple" to "never flush", including duplicate triples, blank nodes, repeated terms across
+/// zero or one cache slots to a large map, including duplicate triples, blank nodes, repeated terms across
 /// shards and shards that hold no triples.
 #[test]
 fn deduplicating_parse_writes_identical_stores() {
@@ -34,7 +34,10 @@ fn deduplicating_parse_writes_identical_stores() {
     fs::write(&file, &text).unwrap();
     let reference = root.join("plain");
     from_nt_parallel_with(&reference, Some(&file), 8, Dedup::Off).unwrap();
-    for (label, mode) in [("one-byte", Dedup::Map(1)), ("small", Dedup::Map(4096)), ("large", Dedup::Map(256 << 20)), ("auto", Dedup::Auto)] {
+    for (label, mode) in [
+        ("one-byte", Dedup::Map(1)), ("one-slot", Dedup::Map(4)),
+        ("small", Dedup::Map(4096)), ("large", Dedup::Map(256 << 20)), ("auto", Dedup::Auto),
+    ] {
         let out = root.join(label);
         from_nt_parallel_with(&out, Some(&file), 8, mode).unwrap();
         for name in FILES[1..].iter().copied().chain(["dictionary.unified", "MANIFEST"]) {
@@ -55,7 +58,7 @@ fn deduplicating_parse_writes_identical_stores() {
     fs::remove_dir_all(root).unwrap();
 }
 /// RDF 1.2 through the deduplicating parse: nested triple terms, a part that occurs only inside one, and directional
-/// literals give the same files with dedup off, with a one-byte map (an eviction after every triple) and by default.
+/// literals give the same files with dedup off, with tiny maps and by default.
 #[cfg(feature = "rdf-12")]
 #[test]
 fn deduplicating_parse_keeps_rdf12_parts() {
@@ -70,7 +73,7 @@ fn deduplicating_parse_keeps_rdf12_parts() {
     fs::write(&file, &text).unwrap();
     let reference = root.join("plain");
     from_nt_parallel_with(&reference, Some(&file), 8, Dedup::Off).unwrap();
-    for (label, mode) in [("one-byte", Dedup::Map(1)), ("auto", Dedup::Auto)] {
+    for (label, mode) in [("one-byte", Dedup::Map(1)), ("one-slot", Dedup::Map(4)), ("auto", Dedup::Auto)] {
         let out = root.join(label);
         from_nt_parallel_with(&out, Some(&file), 8, mode).unwrap();
         let mut names: Vec<_> = fs::read_dir(&reference).unwrap().map(|e| e.unwrap().file_name()).collect();

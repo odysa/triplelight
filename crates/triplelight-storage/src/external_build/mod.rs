@@ -83,6 +83,7 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
     let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
     Ok(six && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
 }
+mod intern;
 mod permutation;
 // Test-only failure injection: `checkpoint(n)` fails when the test selected phase `n`. Compiled out in normal builds.
 #[cfg(test)]
@@ -113,14 +114,15 @@ pub(super) struct Builder {
     /// The orders `finish` writes (bits of `Perm::ALL` positions), from `KEPT_ORDERS` at construction.
     orders: u8,
     /// Deduplicating parse (task #91): per shard, the file of triples as local term IDs, its count of local IDs and its
-    /// triple count. When set, the term sort holds each shard's distinct terms, not every occurrence, and `finish` maps
-    /// the rows to global IDs by array lookup instead of sorting one record per occurrence.
+    /// triple count. When set, the term sort holds one record per local ID. A term can have multiple IDs after a
+    /// collision or a run flush. The dictionary merge assigns the same global ID to every copy.
     dedup_rows: Option<Vec<DedupShard>>,
     scratch: Vec<u8>,
 }
 /// One shard of a deduplicating parse: its rows file (three big-endian local IDs per triple), the number of local IDs it
 /// handed out (dense from 0) and its number of triples.
 struct DedupShard { rows: std::path::PathBuf, locals: u64, triples: u64 }
+struct ParsedShard { terms: ExternalSort, triples: u64, rows: Option<DedupShard> }
 impl Builder {
     fn new(dir: &Path) -> io::Result<Self> { Self::with_budget(dir, MEMORY) }
     /// A builder that writes only `orders` (bits of `Perm::ALL` positions) instead of the process setting.
@@ -139,22 +141,34 @@ impl Builder {
         self.check_shard_room()?;
         Ok(((shard as u64) << 56) | self.triples)
     }
-    /// Counts one triple whose terms the deduplicating parse recorded itself (`dedup_shard`).
-    fn count_triple(&mut self) { self.triples += 1 }
-    fn push_term_slice(&mut self, record: &[u8]) -> io::Result<()> { self.terms.push_slice(record) }
-    /// Ends this shard's term sort: its sorted run file, the largest record it saw, and its triple count.
-    fn finish_shard(&mut self) -> io::Result<(std::path::PathBuf, usize, u64)> {
-        let path = self.terms.finish()?;
-        Ok((path, self.terms.observed_max(), self.triples))
+    /// Reserve the next row of a local-ID parse, returning the new row count.
+    fn count_local_row(&mut self) -> io::Result<u64> {
+        self.check_shard_room()?;
+        self.triples += 1;
+        Ok(self.triples)
     }
-    /// The builder that merges the shards' sorted term runs and writes the base.
-    fn merging(dir: &Path, runs: &[std::path::PathBuf], observed: usize, triples: u64, dedup_rows: Option<Vec<DedupShard>>, index_workers: usize) -> io::Result<Self> {
-        let mut b = Self::new(dir)?;
-        b.terms.import_sorted(runs, observed)?;
-        b.triples = triples;
-        b.dedup_rows = dedup_rows;
-        b.index_workers = index_workers;
-        Ok(b)
+    fn finish_shard(mut self, workers: usize, rows: Option<DedupShard>) -> io::Result<ParsedShard> {
+        self.terms.finish_shard(workers)?;
+        Ok(ParsedShard { terms: self.terms, triples: self.triples, rows })
+    }
+    /// Fold each finished worker's runs and row metadata into one dictionary merge.
+    fn combine(dir: &Path, results: Vec<io::Result<ParsedShard>>, dedup: bool, workers: usize) -> io::Result<Self> {
+        let mut builder = Self::new(dir)?;
+        builder.dedup_rows = dedup.then(|| Vec::with_capacity(results.len()));
+        for result in results {
+            let ParsedShard { terms, triples, rows } = result?;
+            builder.terms.import_shard(terms)?;
+            builder.triples = builder.triples.checked_add(triples).ok_or_else(|| bad("too many triples"))?;
+            match (&mut builder.dedup_rows, rows) {
+                (Some(all), Some(rows)) => all.push(rows),
+                (None, None) => {}
+                _ => return Err(bad("inconsistent parse shards")),
+            }
+        }
+        // Fixed-width index keys are tiny compared to maximum-length RDF terms.
+        // Split the same global budget across the requested index workers.
+        builder.index_workers = workers.min(builder.orders.count_ones() as usize).max(1);
+        Ok(builder)
     }
     fn with_budget(dir: &Path, bytes: usize) -> io::Result<Self> {
         Ok(Self {
@@ -197,20 +211,23 @@ impl Builder {
         self.graph_names = self.graph_names.checked_add(1).ok_or_else(|| bad("too many graphs"))?;
         Ok(())
     }
+    /// All assignment records share the same text, separator, row and position layout.
+    fn push_assignment(&mut self, text: &[u8], row: u64, pos: u8) -> io::Result<u32> {
+        self.scratch.clear();
+        self.scratch.extend_from_slice(text);
+        self.scratch.push(0);
+        self.scratch.extend_from_slice(&row.to_be_bytes());
+        self.scratch.push(pos);
+        self.terms.push_with_hint(&self.scratch)
+    }
     fn push_terms<const K: usize>(&mut self, terms: [String; K], row_id: u64) -> io::Result<()> {
-        let triple_id = row_id;
         for (pos, term) in terms.into_iter().enumerate() {
             if term.len() > MAX_TERM || term.as_bytes().contains(&0) {
                 return Err(bad("invalid or oversized encoded RDF term"));
             }
             #[cfg(feature = "rdf-12")]
             if term.starts_with("<<(") { self.push_parts(&term)? }
-            self.scratch.clear();
-            self.scratch.extend_from_slice(term.as_bytes());
-            self.scratch.push(0);
-            self.scratch.extend_from_slice(&triple_id.to_be_bytes());
-            self.scratch.push(pos as u8);
-            self.terms.push_slice(&self.scratch)?;
+            self.push_assignment(term.as_bytes(), row_id, pos as u8)?;
         }
         Ok(())
     }
@@ -224,12 +241,7 @@ impl Builder {
         for part in [t.subject.to_string(), t.predicate.to_string(), t.object.to_string()] {
             if part.len() > MAX_TERM { return Err(bad("invalid or oversized encoded RDF term")) }
             if part.starts_with("<<(") { self.push_parts(&part)? }
-            self.scratch.clear();
-            self.scratch.extend_from_slice(part.as_bytes());
-            self.scratch.push(0);
-            self.scratch.extend_from_slice(&FREE_ROW.to_be_bytes());
-            self.scratch.push(FREE_POS);
-            self.terms.push_slice(&self.scratch)?;
+            self.push_assignment(part.as_bytes(), FREE_ROW, FREE_POS)?;
         }
         Ok(())
     }
@@ -508,36 +520,44 @@ fn dedup_setting() -> Dedup {
 }
 /// The deduplicating parse (task #91, `docs/dedup-build-v1`): each shard replaces repeated term texts by shard-local
 /// IDs before the term sort. On by default; `TRIPLELIGHT_DEDUP_TERMS=0` turns it off (an escape hatch kept for one
-/// release), and `TRIPLELIGHT_DEDUP_MAP_MB=n` fixes the map budget per shard.
+/// release), and `TRIPLELIGHT_DEDUP_MAP_MB=n` sets the map budget per shard, subject to the run-size cap.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Dedup {
     /// The plain parse: one sort record per term occurrence.
     Off,
-    /// Each shard's term map gets what its share of the build budget leaves after its term sorter, capped at
-    /// `DEDUP_MAP_MAX`, so map and sort buffers together stay within `--build-memory-mb` (cgroup-aware since #148). A
-    /// smaller map only flushes more often. Below `DEDUP_MAP_MIN` the shard parses plainly.
+    /// Share each worker's budget between the term sorter and the shard-local map.
     Auto,
     /// A fixed map budget per shard, in bytes.
     Map(usize),
 }
-const DEDUP_MAP_MAX: usize = 256 * 1024 * 1024;
-const DEDUP_MAP_MIN: usize = 1024 * 1024;
+// A hint is four bytes. Even the shortest term needs its text, a ten-byte
+// assignment and a sixteen-byte sort entry, roughly 32 bytes in total.
+const DEDUP_MAP_MAX: usize = MEMORY / 8;
+// Two maximum-length merge records, including buffers and the heap entries.
+const MIN_SORT: usize = 2 * (TERM_SORT_RECORD_MAX + 8192 + 128);
+
+fn parse_budget(share: usize, mode: Dedup) -> (usize, Option<usize>) {
+    match mode {
+        Dedup::Off => (share.min(MEMORY), None),
+        Dedup::Map(bytes) => (share.min(MEMORY), Some(bytes)),
+        Dedup::Auto => {
+            // Guarantee space for a two-way merge before reserving hints. The
+            // sorter can reclaim any excess beyond the largest useful table.
+            let sort = share.saturating_sub(DEDUP_MAP_MAX).clamp(MIN_SORT, MEMORY).min(share);
+            let hints = (share - sort).min(sort / 8);
+            (sort, (hints >= size_of::<u32>()).then_some(hints))
+        }
+    }
+}
+
 pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: usize, dedup: Dedup) -> io::Result<()> {
     let Some(path) = path else { return from_nt(dir, None); };
     // A worker's merge must hold at least two maximum-length records and file buffers.
     // The global limit is an advisory allocation target, not an RSS guarantee.
     let budget = budget_mb().saturating_mul(1_048_576);
-    let minimum = 2 * (TERM_SORT_RECORD_MAX + 8192 + 128);
-    let shards = workers.clamp(1, 8).min((budget / minimum).max(1));
+    let shards = workers.clamp(1, 8).min((budget / MIN_SORT).max(1));
     if shards == 1 { return from_nt(dir, Some(path)); }
-    // One shard's share of the budget: its term sorter first (as before), then its term map.
-    let share = budget / shards;
-    let worker_budget = share.min(MEMORY);
-    let dedup = match dedup {
-        Dedup::Off => None,
-        Dedup::Map(bytes) => Some(bytes),
-        Dedup::Auto => Some(share.saturating_sub(worker_budget).min(DEDUP_MAP_MAX)).filter(|&m| m >= DEDUP_MAP_MIN),
-    };
+    let (worker_budget, dedup) = parse_budget(budget / shards, dedup);
     let size = fs::metadata(path)?.len();
     let mut boundaries = vec![0u64];
     for i in 1..shards {
@@ -549,44 +569,25 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         let mut handles = Vec::new();
         for (shard, limits) in boundaries.windows(2).enumerate() {
             let (start, end) = (limits[0], limits[1]);
-            handles.push(scope.spawn(move || -> io::Result<(Builder, (std::path::PathBuf, usize, u64), Option<DedupShard>)> {
+            handles.push(scope.spawn(move || {
                 let mut b = Builder::with_budget(dir, worker_budget)?;
                 let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
                 let input = BufReader::with_capacity(256 * 1024, file.take(end - start));
                 if let Some(map_bytes) = dedup {
-                    let shard_rows = dedup_shard(dir, shard, &mut b, input, map_bytes)?;
-                    let sorted = b.finish_shard()?;
-                    return Ok((b, sorted, Some(shard_rows)));
+                    let shard_rows = intern::parse(dir, shard, &mut b, input, map_bytes, end - start)?;
+                    return b.finish_shard(shards, Some(shard_rows));
                 }
                 for t in triplelight_core::ntriples::read_ntriples(input) {
                     let t: Triple = t?;
                     let id = b.next_shard_row(shard)?;
                     b.add_with_id([t.subject.to_string(), t.predicate.to_string(), t.object.to_string()], id)?;
                 }
-                let sorted = b.finish_shard()?;
-                Ok((b, sorted, None))
+                b.finish_shard(shards, None)
             }));
         }
         handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io::Error::other("N-Triples worker panicked")))).collect::<Vec<_>>()
     });
-    let mut builders = Vec::new();
-    let mut dedup_rows = Vec::new();
-    for r in results {
-        let (b, path, rows) = r?;
-        builders.push((b, path));
-        dedup_rows.extend(rows);
-    }
-    let mut paths = Vec::with_capacity(builders.len());
-    let mut observed = 0usize;
-    let mut count = 0u64;
-    for (_, (path, max, triples)) in &builders {
-        count = count.checked_add(*triples).ok_or_else(|| bad("too many triples"))?;
-        paths.push(path.clone());
-        observed = observed.max(*max);
-    }
-    let index_workers = shards.min(kept_orders_setting().count_ones() as usize).max(1);
-    let combined = Builder::merging(dir, &paths, observed, count, dedup.map(|_| dedup_rows), index_workers)?;
-    drop(builders);
+    let combined = Builder::combine(dir, results, dedup.is_some(), workers)?;
     combined.finish(dir)
 }
 
@@ -616,116 +617,6 @@ fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
     let index = super::disk_index::DiskIndex::<4>::open(&path)?;
     index.validate()?;
     Ok(index.identity())
-}
-#[derive(Default, Clone, Copy)]
-struct FastBuildHasher;
-struct FastHasher(u64);
-impl std::hash::BuildHasher for FastBuildHasher {
-    type Hasher = FastHasher;
-    fn build_hasher(&self) -> Self::Hasher { FastHasher(0) }
-}
-impl std::hash::Hasher for FastHasher {
-    #[inline]
-    fn finish(&self) -> u64 { self.0 }
-    #[inline]
-    fn write(&mut self, mut bytes: &[u8]) {
-        const K: u64 = 0x517cc1b727220a95;
-        let mut h = self.0;
-        while bytes.len() >= 8 {
-            let w = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
-            h = (h.rotate_left(5) ^ w).wrapping_mul(K);
-            bytes = &bytes[8..];
-        }
-        if bytes.len() >= 4 {
-            let w = u32::from_ne_bytes(bytes[..4].try_into().unwrap()) as u64;
-            h = (h.rotate_left(5) ^ w).wrapping_mul(K);
-            bytes = &bytes[4..];
-        }
-        if bytes.len() >= 2 {
-            let w = u16::from_ne_bytes(bytes[..2].try_into().unwrap()) as u64;
-            h = (h.rotate_left(5) ^ w).wrapping_mul(K);
-            bytes = &bytes[2..];
-        }
-        if let Some(&b) = bytes.first() {
-            h = (h.rotate_left(5) ^ b as u64).wrapping_mul(K);
-        }
-        self.0 = h;
-    }
-}
-
-/// One shard of a deduplicating parse (task #91). Each distinct term gets a local ID, dense from 0 in order of first
-/// appearance, and each triple is written as three big-endian local IDs. When the term map outgrows `map_bytes` it is
-/// pushed into the shard's sorter as records `(text, 0, shard << 56 | local ID, 0)` and cleared, so a term seen again
-/// gets a new local ID and the global dictionary pass still sees each text with every ID it was given.
-fn dedup_shard(dir: &Path, shard: usize, b: &mut Builder, input: impl BufRead, map_bytes: usize) -> io::Result<DedupShard> {
-    use std::collections::HashMap;
-    let rows_path = dir.join(format!(".rows-{shard}"));
-    let mut rows = BufWriter::with_capacity(1 << 20, OpenOptions::new().write(true).create_new(true).open(&rows_path)?);
-    let mut map: HashMap<String, u64, FastBuildHasher> = HashMap::with_hasher(FastBuildHasher);
-    let mut rec_buf: Vec<u8> = Vec::with_capacity(256);
-    let (mut used, mut next, mut flushes, mut sorted_bytes) = (0usize, 0u64, 0u64, 0u64);
-    let flush = |map: &mut HashMap<String, u64, FastBuildHasher>, b: &mut Builder, rec_buf: &mut Vec<u8>, sorted_bytes: &mut u64| -> io::Result<()> {
-        for (text, local) in map.drain() {
-            rec_buf.clear();
-            rec_buf.extend_from_slice(text.as_bytes());
-            rec_buf.push(0);
-            rec_buf.extend_from_slice(&(((shard as u64) << 56) | local).to_be_bytes());
-            rec_buf.push(0);
-            *sorted_bytes += rec_buf.len() as u64;
-            b.push_term_slice(rec_buf)?;
-        }
-        Ok(())
-    };
-    #[cfg_attr(not(feature = "rdf-12"), allow(unused_variables))]
-    fn intern_term(
-        term: &str,
-        map: &mut HashMap<String, u64, FastBuildHasher>,
-        next: &mut u64,
-        used: &mut usize,
-        rows: &mut BufWriter<File>,
-        b: &mut Builder,
-    ) -> io::Result<()> {
-        if term.len() > MAX_TERM || term.as_bytes().contains(&0) {
-            return Err(bad("invalid or oversized encoded RDF term"));
-        }
-        let local = match map.get(term) {
-            Some(&local) => local,
-            None => {
-                // RDF 1.2: a triple term's parts become dictionary terms too, as row-less records (`push_parts`).
-                #[cfg(feature = "rdf-12")]
-                if term.starts_with("<<(") { b.push_parts(term)? }
-                let local = *next;
-                *next += 1;
-                *used += term.len();
-                map.insert(term.to_owned(), local);
-                local
-            }
-        };
-        rows.write_all(&local.to_be_bytes())
-    }
-    triplelight_core::ntriples::for_each_ntriples_raw(input, |s, p, o| {
-        // The deduplicating parse numbers rows by position, so it needs only the bound.
-        b.check_shard_room()?;
-        intern_term(s, &mut map, &mut next, &mut used, &mut rows, b)?;
-        intern_term(p, &mut map, &mut next, &mut used, &mut rows, b)?;
-        intern_term(o, &mut map, &mut next, &mut used, &mut rows, b)?;
-        b.count_triple();
-        // Text bytes plus the table itself: each bucket holds a `String` header (24 bytes) and a `u64`, plus one control
-        // byte, and the bucket array grows by powers of two, so charge its capacity rather than its length.
-        if used + map.capacity() * 33 > map_bytes {
-            flush(&mut map, b, &mut rec_buf, &mut sorted_bytes)?;
-            flushes += 1;
-            used = 0;
-        }
-        Ok(())
-    })?;
-    flush(&mut map, b, &mut rec_buf, &mut sorted_bytes)?;
-    rows.flush()?;
-    // `flushes` counts the map evictions during the parse (the final drain is not one).
-    if std::env::var_os("TRIPLELIGHT_DEDUP_TRACE").is_some() {
-        eprintln!("[dedup shard {shard}] triples={} local_ids={next} flushes={flushes} record_bytes_to_sort={sorted_bytes}", b.triples);
-    }
-    Ok(DedupShard { rows: rows_path, locals: next, triples: b.triples })
 }
 /// Shard-local IDs are dense by construction. When all ID translations fit within the
 /// mapping sort's existing budget, scatter directly by local ID instead of sorting.
@@ -886,6 +777,26 @@ pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shard_budgets_preserve_the_merge_minimum_and_bound_hint_space() {
+        assert_eq!(parse_budget(MIN_SORT, Dedup::Auto), (MIN_SORT, None));
+        assert_eq!(parse_budget(MIN_SORT + 3, Dedup::Auto), (MIN_SORT, None));
+        assert_eq!(parse_budget(MIN_SORT + 4, Dedup::Auto), (MIN_SORT, Some(4)));
+        assert_eq!(parse_budget(MEMORY, Dedup::Off), (MEMORY, None));
+        assert_eq!(parse_budget(MEMORY, Dedup::Map(1)), (MEMORY, Some(1)));
+        for share in [MEMORY / 3, MEMORY / 2, MEMORY, usize::MAX] {
+            let (run, hints) = parse_budget(share, Dedup::Auto);
+            let hints = hints.unwrap();
+            assert!((MIN_SORT..=MEMORY).contains(&run));
+            assert!((4..=DEDUP_MAP_MAX).contains(&hints));
+            assert!(run + hints <= share);
+        }
+        let dir = std::env::temp_dir();
+        let err = Builder::with_budget(&dir, MIN_SORT - 1).err().unwrap();
+        assert!(err.to_string().contains("sort budget too small"));
+        Builder::with_budget(&dir, MIN_SORT).unwrap();
+    }
+
     #[test]
     fn direct_translations_match_the_mapping_sort_and_check_coverage() {
         let root = std::env::temp_dir().join(format!("rdf-direct-{}", std::process::id()));
