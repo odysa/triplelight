@@ -184,3 +184,69 @@ fn incoming_steps_and_suffix_rows_are_confined_to_the_same_active_graph() {
         }
     }
 }
+
+#[test]
+fn a_reused_step_predicate_preserves_named_and_existential_middle_slots() {
+    let graph = fixture();
+    for (step, expected) in [(":p", 13), ("^:p", 21)] {
+        // The same posting can participate in discovery and supply the suffix.
+        // There are 2, 2, 3 starts for a, b, c respectively in the forward
+        // orientation and 4, 4, 1 in reverse. The suffix degrees are 3, 2, 1.
+        for (projection, body) in [
+            ("?s ?k ?y", "?s STEP ?k . ?k :p ?y"),
+            ("?s ?y", "?s STEP _:hidden . _:hidden :p ?y"),
+            ("?s ?y", "?s STEP/:p ?y"),
+            ("(COUNT(*) AS ?n)", "?s STEP/:p ?y"),
+            ("(COUNT(*) AS ?n)", "_:source STEP/:p _:target"),
+        ] {
+            let query = format!("SELECT {projection} WHERE {{ {body} }}");
+            let text = query.replace("STEP", &format!("({step})*"));
+            let ordinary = query.replace("STEP", &format!("({step}|:absent)*"));
+            let (rows, trace) = execute(&graph, &text);
+            assert_eq!(rows, execute(&graph, &ordinary).0, "{text}");
+            if projection.starts_with('(') {
+                let Some(Term::Literal(n)) = &rows[0][0] else {
+                    panic!("{text}")
+                };
+                assert_eq!(n.value(), expected.to_string(), "{text}");
+            } else {
+                assert_eq!(rows.len(), expected, "{text}");
+            }
+            assert_eq!(
+                trace.contains("strategy=open-"),
+                arm().is_some(),
+                "{text} {trace}"
+            );
+        }
+    }
+}
+
+#[test]
+fn disabling_count_pushdown_keeps_ordinary_grouping_over_the_row_plan() {
+    let snapshot = fixture();
+    let opts = Options {
+        count_pushdown: false,
+        ..Options::default()
+    };
+    let query = "PREFIX : <urn:> SELECT (COUNT(*) AS ?n) WHERE { ?s :p*/:p ?y }";
+    let (result, plan) = plan_trace::capture(|| query_with(&snapshot, query, &opts).unwrap());
+    let QueryResult::Solutions { rows, .. } = result else {
+        panic!("missing projection")
+    };
+    let Some(Term::Literal(n)) = &rows[0][0] else {
+        panic!("missing count")
+    };
+    assert_eq!(n.value(), "13");
+    let trace = plan.join(" ");
+    assert_eq!(
+        trace.contains("strategy=open-witness"),
+        arm().is_some(),
+        "{trace}"
+    );
+    for policy in ["count", "pivot", "lazy", "compact"] {
+        assert!(
+            !trace.contains(&format!("strategy=open-{policy}")),
+            "{trace}"
+        );
+    }
+}

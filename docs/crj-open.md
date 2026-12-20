@@ -190,8 +190,10 @@ existing finding and no new findings.
 
 ### Integrated regression checks
 
-CI runs the SPARQL cases in fresh processes for all six policies.
-The ordinary workspace suite checks the default path. The two commands
+CI runs five SPARQL cases in fresh processes for all six policies.
+These include a single predicate used on both sides of the join as on
+`paths/144`, visible and existential middle slots and disabled count
+pushdown. The ordinary workspace suite checks the default path. The two commands
 below recheck the deposited local trials without requiring the dataset.
 
 ```bash
