@@ -1,0 +1,154 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "postings",
+    "workload_sha256": "329ebfec0cab4d9020dde8e7eb4302eab306973f2ee06ac8a14a5823a798dd00",
+    "graph_sha256": "49fed70e84b5f40d07e55be62bfe1a3b9fb3734abb2f2115eb860c7d3ba6a983"
+  },
+  "expected_triples": 70392,
+  "query_sha256": {
+    "shared-sinks-8": "a5f9c99536546eb292d5697e9d1a612749deb16b5d05d134d79c1444dd2d8fe8",
+    "shared-sources-8": "7708c9fcf704ee37af7471c64e4bf1b2dee457428c36189b7e59539692512a6b",
+    "private-sinks-8": "1ff9f38d10598b0a499dfa847c28547c1f0a1f05965964f2382802f54ea2c2c3",
+    "shared-hits-8": "f0185414d520000471d54335a70f417f3a39bea34ae766073d3b677fc2333c06",
+    "shared-sinks-32": "79e098fadfe31244b99197b33d4cc85f0a17cdb9fd97e2ab5223b63035a380b5",
+    "shared-sources-32": "27b6ede0497e99e4accaa05cb85ec17107646df5f0d2fefb70717475a0098275",
+    "private-sinks-32": "90c8fe75e8cde91fd9233564cd1a991f7423f9d1e5b95b97689dad89b20935c6",
+    "shared-hits-32": "981bb2f0ec5c4211fb163284765009aed1578d5730c92be75971adcc119cf9a1",
+    "shared-sinks-128": "ba49e20194968b1dcf9299c6b25da0c94b2822b452faa3a6701e985422848f34",
+    "shared-sources-128": "2f620d67df3eda493e11685e782610e752edc7ff9af5f68c0e6498609d2f3776",
+    "private-sinks-128": "490115ac1e6dcbea896d182aac2d4118e357c89e4a93f8ef0b03fad764be5c32",
+    "shared-hits-128": "25ee8d4b2a3cce08ef53ae55b0c5b7832a9c2cd6fcb8a4583fd33bcd87311992"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a",
+    "release": "7e92620874c40b85ae4f3128fd4fa7449e743b46850513341bd1f86605493175"
+  },
+  "store": "5ebd982430a6b5c51ed8e891fc8a3764d9db0774d7c577d3e07da6fb9b1e2adb",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 10,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T17:21:52Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "memo-paired"
+    ],
+    [
+      0,
+      "union-paired"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "memo-meeting"
+    ],
+    [
+      0,
+      "union-meeting"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "paired": {
+      "crj": "paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "memo-paired": {
+      "crj": "memo-paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "union-paired": {
+      "crj": "union-paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "memo-meeting": {
+      "crj": "memo-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "union-meeting": {
+      "crj": "union-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    }
+  },
+  "factor_policy": {}
+}
