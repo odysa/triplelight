@@ -310,3 +310,34 @@ fn patch_budget_counts_old_and_new_degrees_and_rejects_bad_deltas() {
     drop(two);
     assert!(!base.pinned());
 }
+
+#[test]
+fn consecutive_blocks_validate_offsets_and_can_migrate_after_a_full_batch() {
+    let start = u64::MAX - 32;
+    let mut edges: Vec<_> = (0..=32).map(|i| (start + i, 1 + (i % 3) * 256)).collect();
+    let collect = |edges: &[(u64, u64)]| {
+        PredicateColumn::encode(edges.chunks(16).map(batch), edges.len(), 1 << 20, true).unwrap()
+    };
+    let dense = collect(&edges).unwrap().functional().unwrap();
+    for &(s, o) in &edges {
+        let object = dense.get(TermId(s)).unwrap();
+        assert_eq!(object, TermId(o));
+    }
+    // An interior duplicate with a larger object is a valid multivalued
+    // run even though its block endpoints look consecutive.
+    edges[24] = (edges[23].0, 999);
+    let paged = collect(&edges).unwrap();
+    assert!(paged.functional().is_none());
+    let expected: Edges = edges.iter().copied().collect();
+    check(&paged, &paged, &expected, &expected);
+    edges[24] = edges[23];
+    assert!(collect(&edges).is_none());
+    edges[24] = (start + 24, 0);
+    assert!(collect(&edges).is_none());
+    edges[24] = (start + 24, 1);
+    edges[16] = edges[15];
+    assert!(collect(&edges).is_none());
+    edges[16] = (start + 16, 257);
+    edges.push((0, 1));
+    assert!(collect(&edges).is_none());
+}
