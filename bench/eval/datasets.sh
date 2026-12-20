@@ -8,7 +8,9 @@
 # time, bytes, lines and sha256. A finished dataset (receipt present) is skipped, so a rerun resumes.
 set -euo pipefail
 : "${DATA:?source /data/eval.env first}" "${TOOLS:?}"
-OUT=$DATA/datasets; G=$TOOLS/gen; RIOT=$TOOLS/apache-jena-6.2.0/bin/riot
+# Set RIOT_VERSION to select a different installed Jena release for LUBM conversion.
+RIOT_VERSION=${RIOT_VERSION:-6.2.0}
+OUT=$DATA/datasets; G=$TOOLS/gen; RIOT=$TOOLS/apache-jena-$RIOT_VERSION/bin/riot
 mkdir -p "$OUT" "$G" "$DATA/receipts"
 JOBS=${JOBS:-$(nproc)}
 UBA_URL=http://swat.cse.lehigh.edu/projects/lubm/uba1.7.zip
@@ -55,7 +57,7 @@ lubm() {  # lubm <universities>: UBA 1.7, seed 0, sharded by start index. UBA re
   for s in "${!pids[@]}"; do wait "${pids[$s]}" || { echo "$name: shard $s failed ($W/$s/gen.log)" >&2; exit 4; }; done
   for ((s = 0; s * per < n; s++)); do cat "$W/$s.nt"; rm -f "$W/$s.nt"; done > "$OUT/$name.nt"
   rm -rf "$W"
-  receipt "$name" "$t0" "uba1.7.zip sha256 $UBA_SHA, riot (Jena 6.2.0), $JOBS shards of $per universities" \
+  receipt "$name" "$t0" "uba1.7.zip sha256 $UBA_SHA, riot (Jena $RIOT_VERSION), $JOBS shards of $per universities" \
     "Generator -univ <k> -index <i0> -seed 0 -onto $ONTO; riot --output=ntriples, files in university/department order, header subjects file:///lubm/<file>"
 }
 
