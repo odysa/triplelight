@@ -1,5 +1,6 @@
 //! Aggregate diagnostics never contain graph IDs. The separate, bounded
-//! replay stream is for private tiny fixtures only and is off by default.
+//! replay stream is for private fixtures only. This untimed reader build
+//! retains up to one million events under the ordinary memory budget.
 use super::index::Space;
 use super::protocol::{Config, Counts, Mode, Pair, Proof};
 use crate::{model::TermId, path::Walk};
@@ -231,7 +232,7 @@ impl Meter {
     ) -> Option<()> {
         self.events += 1;
         self.edges += u64::from(neighbor.is_some());
-        if self.events > 65536 { self.trace = None }
+        if self.events > 1_048_576 { self.trace = None }
         if let Some(t) = &mut self.trace {
             let n = t.events.len();
             if n == t.events.capacity() { space.grow(&mut t.events, (2 * n).max(4))? }
@@ -243,7 +244,7 @@ impl Meter {
     pub(super) fn decide(&mut self, pair: Pair, proof: Proof, space: &mut Space<'_>) -> Option<()> {
         if let Some(t) = &mut self.trace {
             let n = t.decisions.len();
-            if n == 4096 { self.trace = None; return Some(()) }
+            if n == 524_288 { self.trace = None; return Some(()) }
             if n == t.decisions.capacity() { space.grow(&mut t.decisions, (2 * n).max(4))? }
             let round = if matches!(proof, Proof::Zero(_)) { 0 } else { self.rounds };
             t.decisions.push((pair, round, proof));
