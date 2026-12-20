@@ -1,52 +1,61 @@
 //! Replay matching middle terms in BGP order, including repeated inputs.
 use super::{FastMap, Snapshot, TermId, Walk, Witnesses};
 use crate::limits::Reservation;
+use crate::path::star::SourcePairs;
 use crate::sparql::TriplePattern;
 use crate::Ctx;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    /// The BGP owns access paths and output ordering. Keep its flat
-    /// buffer charged until the consumer has replayed the final source.
+    /// Keep either the restricted pairs or the ordinary flat buffer
+    /// charged until the consumer has replayed the final source.
     pub(in crate::path) fn replay_sources<G: Snapshot + ?Sized>(
         &self, patterns: &[TriplePattern], slot: usize, graph: &G, walk: &Walk, proof: Witnesses,
         emit: impl FnMut(&[TermId], TermId),
     ) -> Option<()> {
         let _work = self.reserve(proof.workspace());
-        proof.select(graph, walk, || self.check(), |keep| {
-            let flat = self.select_bgp_keys(patterns, slot, keep);
+        let keys = proof.sources();
+        if keys.len() == 0 { return Some(()) }
+        let input = if let Some(pairs) = self.source_pairs(graph, patterns, slot, keys) {
+            Selected::Pairs(pairs)
+        } else {
+            let flat = self.select_bgp_keys(patterns, slot, proof.membership(|| self.check()));
             let live = self.reserve(flat.capacity() as u64 * 8);
-            Selected { flat, slot, width: self.vars.len(), _live: live }
-        }, emit)
+            Selected::Flat { flat, width: self.vars.len(), _live: live }
+        };
+        proof.replay(graph, walk, slot, || self.check(), input, emit)
     }
 }
 
-struct Selected<'a> {
-    flat: Vec<TermId>,
-    slot: usize,
-    width: usize,
-    _live: Option<Reservation<'a>>,
+enum Selected<'a> {
+    Pairs(SourcePairs<'a>),
+    Flat { flat: Vec<TermId>, width: usize, _live: Option<Reservation<'a>> },
 }
 
 impl Witnesses {
-    /// A product can revisit ambiguous sources in alternating order. Keep
-    /// short replays within the per-source workspace and emit each distinct
-    /// middle binding once for every surviving input mapping.
-    fn select<'a, G: Snapshot + ?Sized>(
-        mut self, graph: &G, walk: &Walk, check: impl Fn(),
-        select: impl FnOnce(&mut dyn FnMut(TermId) -> bool) -> Selected<'a>,
-        mut emit: impl FnMut(&[TermId], TermId),
-    ) -> Option<()> {
-        if self.labels.is_empty() { return Some(()) }
+    /// Expose only candidate keys to the sparse producer and only an
+    /// exact membership test to the ordinary BGP.
+    fn sources(&self) -> impl ExactSizeIterator<Item = TermId> { self.labels.keys().copied() }
+
+    fn membership(&self, check: impl Fn()) -> impl FnMut(TermId) -> bool {
         let mut checked = 0usize;
-        let input = select(&mut |x| {
+        move |x| {
             if checked.is_multiple_of(4096) { check() }
             checked += 1;
             self.labels.contains_key(&x)
-        });
+        }
+    }
+
+    /// A product can revisit ambiguous sources in alternating order. Keep
+    /// short replays within the per-source workspace and emit each distinct
+    /// middle binding once for every surviving input mapping.
+    fn replay<G: Snapshot + ?Sized>(
+        mut self, graph: &G, walk: &Walk, slot: usize, check: impl Fn(),
+        input: Selected<'_>, mut emit: impl FnMut(&[TermId], TermId),
+    ) -> Option<()> {
         let mut answers = Replays::new(self.labels.len());
-        for row in input.flat.chunks_exact(input.width) {
+        let replay = |row: &[TermId]| {
             check();
-            let x = row[input.slot];
+            let x = row[slot];
             let keys = answers.get(x, |ids| {
                 self.emit(graph, walk, x, &check, |key| ids.push(key))
             })?;
@@ -54,8 +63,12 @@ impl Witnesses {
                 if i.is_multiple_of(4096) { check() }
                 emit(row, key);
             }
+            Some(())
+        };
+        match input {
+            Selected::Pairs(pairs) => pairs.visit(graph, &check, replay),
+            Selected::Flat { flat, width, _live } => flat.chunks_exact(width).try_for_each(replay),
         }
-        Some(())
     }
 }
 

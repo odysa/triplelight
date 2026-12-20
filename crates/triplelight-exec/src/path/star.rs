@@ -81,6 +81,21 @@ struct Star<'a> {
     out: PathBuffer<'a, Row>,
 }
 
+/// The key count alone misses popular leaves. Bound the whole ordered
+/// merge by the exact number of incident edges before allocating it.
+fn sparse_degree<S: Snapshot + ?Sized>(
+    g: &S, p: TermId, subjects: bool, ids: &[TermId], limit: u64, check: impl Fn(),
+) -> Option<u64> {
+    let mut index = g.probe(if subjects { Perm::Pso } else { Perm::Pos });
+    let mut remaining = limit;
+    for &id in ids {
+        check();
+        let n = index.count(&[p, id]).unwrap_or_else(|e| storage_failure(e));
+        remaining = remaining.checked_sub(n)?;
+    }
+    Some(limit - remaining)
+}
+
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// Bound both reverse search and edge probes by the smaller ordinary
     /// access path. A high-degree key can exhaust the probe allowance even
@@ -101,12 +116,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             let (mut ids, _) = walk.reachable(g, anchor, Demand::Complete(keys as usize), || self.check())?;
             // One popular key can cover most of the predicate. Decline
             // before opening a merge that would seek once per output.
-            let mut index = g.probe(Perm::Pos);
-            for &id in &ids {
-                self.check();
-                let n = index.count(&[p, id]).unwrap_or_else(|e| storage_failure(e));
-                edges = edges.checked_sub(n)?;
-            }
+            sparse_degree(g, p, false, &ids, edges, || self.check())?;
             first_edges(g, p, &mut ids, false, || self.check(), |s, k| {
                 pairs.push((s, k));
                 false
@@ -379,5 +389,163 @@ impl<'a> Star<'a> {
             });
         });
         out.values
+    }
+}
+
+/// A second edge can use a surviving subject or an independent fixed
+/// endpoint. Both yield a sorted run for the inner side of a nested loop.
+struct SourceArm {
+    spoke: Spoke,
+    fixed: Option<TermId>,
+    outer: bool,
+}
+
+impl SourceArm {
+    fn plan<S: Snapshot + ?Sized>(
+        g: &S, pat: [Slot; 3], center: usize, selected: usize, rows: u64,
+        planned: impl FnOnce() -> Option<Vec<usize>>,
+    ) -> Option<(Self, u64)> {
+        let (spoke, fixed) = match pat {
+            [Slot::Var(v), Slot::Const(Some(p)), Slot::Const(Some(k))] if v != center =>
+                (Spoke { order: Perm::Pos, p, leaf: Slot::Var(v) }, Some(k)),
+            [Slot::Const(Some(k)), Slot::Const(Some(p)), Slot::Var(v)] if v != center =>
+                (Spoke { order: Perm::Pso, p, leaf: Slot::Var(v) }, Some(k)),
+            _ => (Spoke::compile(pat, center)?, None),
+        };
+        let (perm, prefix, n) = match fixed {
+            Some(k) => (spoke.order, [spoke.p, k], 2),
+            None => spoke.centers(),
+        };
+        let count = g.count(perm, &prefix[..n]).unwrap_or_else(|e| storage_failure(e));
+        if count == 0 { return None }
+        let outer = match planned() {
+            Some(order) => order[0] == selected,
+            None => (rows as f64) < count as f64 || (rows as f64 == count as f64 && selected == 0),
+        };
+        // A leading inverse edge ordered by leaf needs a different
+        // merge. An independent arm never prunes the
+        // unrestricted producer, even if its own cardinality is tiny.
+        if fixed.is_none() && !outer && !spoke.starts_with_center() { return None }
+        let work = if fixed.is_some() { rows } else { rows.min(count) };
+        Some((Self { spoke, fixed, outer }, work))
+    }
+
+    /// Drop centers with no companion before reserving the retained run.
+    /// A fixed endpoint was already checked when choosing the order.
+    fn restrict<S: Snapshot + ?Sized>(&self, g: &S, pairs: &mut Vec<Pair>, check: impl Fn()) {
+        if self.fixed.is_some() { return }
+        let mut probe = g.probe(self.spoke.order);
+        let mut last = None;
+        let mut keep = false;
+        pairs.retain(|&(x, _)| {
+            if last != Some(x) {
+                check();
+                last = Some(x);
+                let prefix = [self.spoke.p, x];
+                keep = match self.spoke.leaf {
+                    Slot::Const(Some(y)) => probe.seek(&prefix, y).unwrap_or_else(|e| storage_failure(e)) == Some(y),
+                    Slot::Var(_) => probe.seek(&prefix, UNBOUND).unwrap_or_else(|e| storage_failure(e)).is_some(),
+                    Slot::Const(None) => unreachable!(),
+                };
+            }
+            keep
+        });
+    }
+}
+
+/// Restrict the source edge by the keys in a completed reachability proof.
+/// Each retained pair supplies at least one producer row. Store only those
+/// pairs while replaying the path witnesses, even for a wide neighbor run.
+pub(super) struct SourcePairs<'a> {
+    pairs: Box<[Pair]>,
+    subject: usize,
+    object: usize,
+    companion: Option<SourceArm>,
+    row: Row,
+    _live: Option<crate::limits::Reservation<'a>>,
+}
+
+impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    pub(super) fn source_pairs<G: Snapshot + ?Sized>(
+        &self, graph: &G, patterns: &[TriplePattern], slot: usize,
+        keys: impl ExactSizeIterator<Item = TermId>,
+    ) -> Option<SourcePairs<'a>> {
+        if self.force_wide_tables || !(1..=2).contains(&patterns.len()) { return None }
+        let pats: Vec<_> = patterns.iter().map(|p| self.slots(p)).collect();
+        let selected = pats.iter().position(|pat| pat.contains(&Slot::Var(slot)))?;
+        let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = pats[selected] else { return None };
+        if s == o { return None }
+        let rows = graph.count(Perm::Pso, &[p]).unwrap_or_else(|e| storage_failure(e));
+        let (companion, rows) = if pats.len() == 2 {
+            let other = pats[1 - selected];
+            if other.contains(&Slot::Var(o)) || other.contains(&Slot::Var(slot)) { return None }
+            let (arm, work) = SourceArm::plan(graph, other, s, selected, rows, || {
+                self.planned_order(&pats, &[self.empty_row()], &Default::default())
+            })?;
+            (Some(arm), work)
+        } else { (None, rows) };
+        let n = keys.len() as u64;
+        if rows < 256 || n > (rows / 64).min(1 << 18) { return None }
+        // Gather keys and heap heads only during the merge. Leave room
+        // to compact the surviving pairs before releasing that scratch.
+        let scratch = self.reserve(n * 24);
+        let mut keys: Vec<_> = keys.collect();
+        let limit = (rows / 8).min(1 << 18);
+        let hits = sparse_degree(graph, p, slot == s, &keys, limit, || self.check())?;
+        if self.budget.is_some_and(|b| hits * 32 > b.available()) { return None }
+        let merge = self.reserve(hits * 32);
+        let mut pairs = Vec::with_capacity(hits as usize);
+        first_edges(graph, p, &mut keys, slot == s, || self.check(), |x, y| {
+            if pairs.len().is_multiple_of(4096) { self.check() }
+            pairs.push((x, y));
+            false
+        });
+        drop(keys);
+        drop(scratch);
+        if let Some(arm) = &companion { arm.restrict(graph, &mut pairs, || self.check()) }
+        let pairs = pairs.into_boxed_slice();
+        drop(merge);
+        let live = self.reserve(pairs.len() as u64 * 16);
+        if plan_trace::enabled() {
+            let mut tr = plan_trace::Trace::new(patterns, 1);
+            tr.note("keys", n);
+            tr.note("edges", hits);
+            tr.finish("path-source-probe", pairs.len());
+        }
+        Some(SourcePairs { pairs, subject: s, object: o, companion, row: self.empty_row(), _live: live })
+    }
+}
+
+impl SourcePairs<'_> {
+    pub(super) fn visit<S: Snapshot + ?Sized>(
+        mut self, graph: &S, check: impl Fn(), mut emit: impl FnMut(&[TermId]) -> Option<()>,
+    ) -> Option<()> {
+        let (s, o) = (self.subject, self.object);
+        // A scalar companion was already tested during compaction. With
+        // a free leaf the outer edge determines which run repeats.
+        if let Some(arm) = self.companion && let Slot::Var(v) = arm.spoke.leaf {
+            for group in self.pairs.chunk_by(|a, b| !arm.outer && (arm.fixed.is_some() || a.0 == b.0)) {
+                check();
+                let prefix = [arm.spoke.p, arm.fixed.unwrap_or(group[0].0)];
+                for batch in graph.scan(arm.spoke.order, &prefix) {
+                    let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                    for &value in &batch.cols[2] {
+                        self.row[v] = value;
+                        for &(x, key) in group {
+                            self.row[s] = x;
+                            self.row[o] = key;
+                            emit(&self.row)?;
+                        }
+                    }
+                }
+            }
+        } else {
+            for &(x, y) in &self.pairs {
+                self.row[s] = x;
+                self.row[o] = y;
+                emit(&self.row)?;
+            }
+        }
+        Some(())
     }
 }
