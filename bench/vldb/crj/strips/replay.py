@@ -27,12 +27,12 @@ def _model(graph, rows, cols, inverse, k, events):
             data[root] = profile, dict(islice(labels, k))
         return data
 
-    demands = {}
-    positives = {}
+    demands, positives, full = {}, {}, {}
     if rows and cols:
         forward, reverse = graph.orient(inverse)
         source, target = read(rows, forward), read(cols, reverse)
         for s, (f, a) in source.items():
+            full[s] = f.length
             for t, (r, b) in target.items():
                 match = t in f.arrivals
                 if match != (s in r.arrivals):
@@ -42,7 +42,7 @@ def _model(graph, rows, cols, inverse, k, events):
                 witnesses = ((a[h], b[h]) for h in a if h in b)
                 demands[s, t] = Certificate.witnesses(f.arrivals.get(t, f.length),
                                                        r.arrivals.get(s, r.length), witnesses)
-    return demands, positives
+    return demands, positives, full
 
 
 def _replay(graph, trace, pivots, inverse, endpoints, r0, r1, i0, i1):
@@ -77,8 +77,10 @@ def assess(graph, trace, fixture, index=0, *, max_cells=65_536, max_events=500_0
     rows, cols = (b, a) if swap else (a, b)
     width = slots - 1
     n = len(cols)
-    if len(trace["strips"]) != (n + width - 1) // width:
-        raise ValueError("wrong strip count")
+    terminal = trace.get("strip_retire", False)
+    total = (n + width - 1) // width
+    if type(terminal) is not bool or len(trace["strips"]) > total:
+        raise ValueError("invalid retirement policy or strip count")
     if len(trace["pairs"]) > 4096 or len(trace["events"]) > 65_536:
         raise LimitExceeded("online_trace")
     pivots = pairs(trace["pairs"])
@@ -88,11 +90,12 @@ def assess(graph, trace, fixture, index=0, *, max_cells=65_536, max_events=500_0
         raise LimitExceeded("offline_cells")
     inverse = trace["inverse"] ^ swap
     k = STRATEGIES[trace["strategy"]]
-    demands, positives = _model(graph, rows, cols, inverse, k, max_events)
+    demands, positives, full = _model(graph, rows, cols, inverse, k, max_events)
     opt = minimum(demands)
     endpoints = rows.keys() | cols.keys()
     row_order, targets = list(rows), list(cols)
     episode = truncated = peak = admissions = columns = r0 = i0 = 0
+    retired = future = paid = active_copy = 0
     for strip, record in enumerate(trace["strips"]):
         if (not isinstance(record, list) or len(record) != 3 or any(type(x) is not int or x < 0 for x in record)):
             raise ValueError("invalid strip boundary")
@@ -109,11 +112,26 @@ def assess(graph, trace, fixture, index=0, *, max_cells=65_536, max_events=500_0
         admissions += len(streamed)
         columns += len(opened)
         f, r = _replay(graph, trace, keys, inverse, endpoints, r0, r1, i0, i1)
-        local = {(s, t): demands[s, t] for s in rows for t in band}
+        local = {(s, t): demands[s, t] for s in row_order for t in band}
+        active_copy += sum(opt.forward[s] for s in row_order) + sum(opt.reverse[t] for t in band)
         if not all(cert.decided(f.get(s, 0), r.get(t, 0)) for (s, t), cert in local.items()):
             raise ValueError("unpaid cell in the implicit product")
-        if count != sum(positives.get(key, 0) for key in local):
+        exhausted = {s for s, length in f.items() if terminal and length == full[s]}
+        suffix = 0
+        if exhausted:
+            # A complete row certifies every remaining column without
+            # charging or opening any column cursor for those cells.
+            for s in exhausted:
+                for t in targets[(strip+1)*width:]:
+                    if not demands[s, t].decided(f[s], 0):
+                        raise ValueError("uncertified terminal suffix")
+                    suffix += positives.get((s, t), 0)
+            row_order = [s for s in row_order if s not in exhausted]
+            retired += len(exhausted)
+        if count != suffix + sum(positives.get(key, 0) for key in local):
             raise ValueError("wrong weighted strip count")
+        paid += count
+        future += suffix
         local_opt = minimum(local).cost
         if not local_opt <= 2*(r1-r0) <= 2*local_opt:
             raise ArithmeticError("per-strip competitive bound violated")
@@ -121,18 +139,25 @@ def assess(graph, trace, fixture, index=0, *, max_cells=65_536, max_events=500_0
         truncated += sum(min(length, opt.forward[s]) for s, length in f.items())
         truncated += sum(min(length, opt.reverse[t]) for t, length in r.items())
         i0, r0 = i1, r1
+    completed = len(trace["strips"])
+    if completed != total and row_order:
+        raise ValueError("skipped strip still has live rows")
     work = len(trace["events"])
     if i0 != len(trace["decisions"]) or i0 != len(pivots) or r0*2 != work:
         raise ValueError("unconsumed trace records")
     count = sum(positives.values())
+    if count != paid:
+        raise ValueError("strip counts do not partition the full product")
     if "count" in fixture and (type(fixture["count"]) is not int or fixture["count"] != count):
         raise ValueError("independent count differs")
     budget = sum(opt.reverse.values()) + len(trace["strips"]) * sum(opt.forward.values())
-    if not (opt.cost <= episode <= work <= 2 * min(episode, truncated)
-            and max(episode, truncated) <= budget and peak <= slots):
+    if not (max(opt.cost, episode) <= work <= 2 * min(episode, truncated)
+            and max(episode, truncated) <= active_copy <= budget and peak <= slots):
         raise ArithmeticError("global competitive or residency bound violated")
     return dict(batch=index, strategy=trace["strategy"], inverse=trace["inverse"], transposed=swap,
-                slots=slots, strips=len(trace["strips"]), peak_cursors=peak,
+                slots=slots, strips=total, peak_cursors=peak, strip_retire=terminal,
+                completed_strips=completed, skipped_strips=total-completed, retired_rows=retired,
+                future_answers=future, active_copy=active_copy,
                 row_admissions=admissions, column_admissions=columns, sources=len(a), targets=len(b),
                 demands=len(demands), rows=sum(a.values())*sum(b.values()), pivots=i0, matches=count,
                 work=work, opt=opt.cost, strip_opt=episode, truncated=truncated, bound=2*budget,

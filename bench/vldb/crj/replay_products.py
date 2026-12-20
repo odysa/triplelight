@@ -163,6 +163,9 @@ def check(path, config, source, mode, binary, result):
         metrics = strips(source.graph, trace, source.expected)
         for key in ("slots", "strips", "transposed", "row_admissions", "column_admissions", "peak_cursors"):
             compare(key, metrics[key], log[key])
+        if config.strip_retire or "strip_retire" in log:
+            for key in ("strip_retire", "completed_strips", "skipped_strips", "retired_rows", "future_answers"):
+                compare(key, metrics[key], log[key])
     for key, value in (("work", log["events"]), ("pivots", log["pairs"]), ("matches", stats["count"]),
                        ("strategy", log["strategy"]), ("rows", log["rows"])):
         compare(key, metrics[key], value)

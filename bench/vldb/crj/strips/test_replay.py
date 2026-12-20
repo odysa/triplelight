@@ -12,13 +12,15 @@ from .__main__ import report
 from .replay import assess
 
 
-def emit(graph, left, right, strategy="paired", slots=2, *, inverse=False, pick=None, local_labels=False):
+def emit(graph, left, right, strategy="paired", slots=2, *, inverse=False, pick=None, local_labels=False, terminal=False):
     """Independent valid row-major sweeps. Record even redundant zero-event pivots."""
     swap = len(left) < len(right)
     rows, cols = (right, left) if swap else (left, right)
     width = slots - 1
     trace = dict(v=2, strategy=strategy, slots=slots, transposed=swap, inverse=inverse,
                  predicate_known=True, plus=True, zero=[], strips=[], events=[], decisions=[], pairs=[])
+    if terminal:
+        trace["strip_retire"] = True
     reachable = set()
     for s in left:
         fringe = [s]
@@ -29,10 +31,12 @@ def emit(graph, left, right, strategy="paired", slots=2, *, inverse=False, pick=
                     seen.add(u)
                     fringe.append(u)
         reachable.update((s, v) for v in seen if v in right)
-    total = 0
+    active = list(rows)
     for start in range(0, len(cols), width):
+        if not active:
+            break
         band = list(cols)[start:start+width]
-        pivots = list(product(rows, band))
+        pivots = list(product(active, band))
         if pick is not None:
             pivots = pick(pivots)
         endpoints = set(rows) | (set(band) if local_labels else set(cols))
@@ -42,11 +46,16 @@ def emit(graph, left, right, strategy="paired", slots=2, *, inverse=False, pick=
             event[0] += base
         for key in ("events", "decisions", "pairs"):
             trace[key].extend(part[key])
-        count = sum(left[s] * right[t] for s, t in reachable if (s if swap else t) in band)
-        total += count
+        exhausted = {v[4] for v in part["events"] if terminal and v[3] == "f" and v[7]}
+        count = 0
+        for s, t in reachable:
+            u, v = (t, s) if swap else (s, t)
+            if (u in active and v in band) or (u in exhausted and v in list(cols)[start+width:]):
+                count += left[s] * right[t]
+        active = [s for s in active if s not in exhausted]
         trace["strips"].append([len(trace["events"]) // 2, len(trace["pairs"]), count])
     fixture = dict(source_ids=list(left), target_ids=list(right), source_weights=list(left.values()),
-                   target_weights=list(right.values()), count=total)
+                   target_weights=list(right.values()), count=sum(left[s]*right[t] for s, t in reachable))
     return trace, fixture
 
 
@@ -62,6 +71,11 @@ class Replay(unittest.TestCase):
                 self.assertEqual(info["peak_cursors"], slots)
                 self.assertEqual(info["work"], len(trace["events"]))
                 self.assertTrue(info["transposed"])
+                early, fixed = emit(graph, {2: 5, 1: 4}, {1: 7, 3: 8, 2: 6},
+                                    strategy, slots, inverse=inverse, terminal=True)
+                result = assess(graph, early, fixed)
+                self.assertEqual(result["matches"], fixture["count"])
+                self.assertLessEqual(result["work"], info["work"])
 
     def test_replay_penalty_reaches_bound(self):
         graph = Graph(range(1, 54), list(product(range(40, 53), range(20, 32))))
@@ -71,6 +85,24 @@ class Replay(unittest.TestCase):
         self.assertEqual((info["work"], info["opt"], info["ratio"]), (104, 13, "8"))
         self.assertEqual((info["strip_opt"], info["truncated"], info["bound"]), (52, 52, 104))
         self.assertEqual((info["row_admissions"], info["column_admissions"]), (52, 4))
+
+        early, fixture = emit(graph, dict.fromkeys(range(1, 14), 1), dict.fromkeys(range(20, 32), 1),
+                              slots=4, pick=lambda keys: keys[::3], terminal=True)
+        reduced = assess(graph, early, fixture)
+        self.assertEqual((reduced["work"], reduced["ratio"], reduced["skipped_strips"]), (26, "2", 3))
+        with self.assertRaises(ValueError):
+            assess(graph, dict(early, strip_retire=False), fixture)
+
+    def test_terminal_future_credits_must_be_assigned_once(self):
+        graph = Graph(range(1, 22), [(1, 10), (2, 11), (20, 10), (21, 10)])
+        trace, fixture = emit(graph, {1: 1, 2: 3}, {10: 1, 11: 2}, terminal=True)
+        info = assess(graph, trace, fixture)
+        self.assertEqual((info["future_answers"], info["matches"], info["work"]), (6, 7, 14))
+        bad = deepcopy(trace)
+        bad["strips"][0][2] -= 6
+        bad["strips"][1][2] += 6
+        with self.assertRaises(ValueError):
+            assess(graph, bad, fixture)
 
     def test_exterior_must_exclude_other_strips(self):
         graph = Graph(range(1, 5), [(1, 4), (4, 3)])

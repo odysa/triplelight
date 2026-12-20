@@ -86,3 +86,31 @@ The latter contains all input and worker data, including exceptions.
 Only the summary is intended for publication. The driver exits nonzero
 for any unverified arm, even if the answer was correct but the trace was
 omitted or the oracle hit a resource cap.
+
+## Retirement across strip boundaries
+
+Pass `--strip-retire` together with `--strip 4` to evaluate early discharge.
+The verifier identifies completed rows by comparing the paid length to
+the full independent BFS. A completed row's current band follows the
+ordinary coverage test. The checker also requires a forward-only proof
+for its entire unvisited suffix and adds exactly the positive suffix
+weight to that band's account. Only then is the row removed from later
+products. Trailing strips may be omitted only when every row is gone.
+The original endpoint union stays unchanged.
+
+Here `strips` counts planned bands, `completed_strips` counts executed
+bands and `skipped_strips` counts a fully certified suffix.
+`strip_opt` sums cuts on the active product of each executed band.
+`active_copy` charges the global cut's row and column lengths on each
+such product. Even when early completion eliminates work, the checker
+requires $\mathrm{OPT}\le W\le 2\min(\text{strip_opt},\text{truncated})$
+and $\max(\text{strip_opt},\text{truncated})\le\text{active_copy}$.
+
+Run `python3 -B -m bench.vldb.crj.strips.retention` for the independent
+finite check on fixed-order schedules. It compares 2,000 one-cell
+transitions in the mixed prefix order, then checks each of the 160,000
+monotone two-by-two matrices under nine choices of the two row boundary
+maps. The only choices are restart, remember exhaustion, and carry the
+exact prefix. Each directed adjacent comparison increases the retained
+prefix rule of exactly one row by one level. Adaptive reordering is outside
+this check.
