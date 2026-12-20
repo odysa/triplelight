@@ -561,3 +561,138 @@ fn adaptive_gap_projection_handles_restarts_and_rejects_invalid_first_gap() {
     let err = DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidData);
 }
+
+#[test]
+fn fence_filter_keeps_split_words_in_order_and_releases_its_transient_budget() {
+    for origin in [1, u64::MAX - 180_000] {
+        // The 1024th ID ends a full batch. For origin one, both it
+        // and its successor are matches in the same 64-ID word.
+        let candidates = (0..1024)
+            .map(|i| origin + i * 97)
+            .chain([origin + 1023 * 97 + 3])
+            .chain((1024..1800).map(|i| origin + i * 97))
+            .chain([origin + 180_000]);
+        let expected = candidates
+            .clone()
+            .filter(|x| (x - origin) % 3 == 0)
+            .map(TermId)
+            .collect::<Vec<_>>();
+        let data = rows(1, candidates)
+            .chain(rows(2, (0..=180_000).step_by(3).map(|i| origin + i)))
+            .chain(rows(3, 1..10))
+            .collect::<Vec<_>>();
+        for version in [
+            None,
+            Some(IndexVersion::V3),
+            Some(IndexVersion::V4),
+            Some(IndexVersion::V5),
+            Some(IndexVersion::V6(block_codec::Policy::All)),
+        ] {
+            let (mut idx, _) = index(&data, version, Mode::Full, 2 << 20);
+            idx.packed.as_mut().unwrap().source = Projection::All;
+            for mode in [filter::Mode::Fence, filter::Mode::Sweep] {
+                for [first, second] in [[1, 2], [2, 1]] {
+                    let mut seen = Vec::new();
+                    let pair = [(&idx, key(first)), (&idx, key(second))];
+                    let count = DiskIndex::filter_pair(
+                        mode,
+                        pair,
+                        &|| {},
+                        &mut Some(&mut |x| seen.push(x)),
+                    )
+                    .unwrap();
+                    assert_eq!(seen, expected);
+                    assert_eq!(count, Some(expected.len() as u64));
+                    assert_eq!(
+                        DiskIndex::filter_pair(mode, pair, &|| {}, &mut None).unwrap(),
+                        count
+                    );
+                }
+            }
+            let pool = idx.packed.as_ref().unwrap();
+            assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+            assert!(pool.lookup(key(1)).unwrap().is_none());
+            assert!(pool.lookup(key(2)).unwrap().is_none());
+        }
+    }
+}
+
+#[test]
+fn only_fence_excluded_blocks_are_skipped_and_referenced_corruption_fails() {
+    let left = (1..=32).chain(32_001..=32_032);
+    let data = rows(1, left.clone())
+        .chain(rows(2, 1..=32_768))
+        .collect::<Vec<_>>();
+    let (idx, file) = index(&data, Some(IndexVersion::V5), Mode::Full, 2 << 20);
+    let pair = [(&idx, key(1)), (&idx, key(2))];
+    let damage = |i: usize| {
+        let at = idx.blocks[i].offset;
+        let mut byte = [0u8; 1];
+        file.read_exact_at(&mut byte, at).unwrap();
+        file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    };
+    // A checksum in a gap cannot affect the selective filter. The
+    // contiguous sweep visits the same gap and must reject it.
+    damage(51);
+    let mut seen = Vec::new();
+    assert_eq!(
+        DiskIndex::filter_pair(
+            filter::Mode::Fence,
+            pair,
+            &|| {},
+            &mut Some(&mut |x| seen.push(x))
+        )
+        .unwrap(),
+        Some(64)
+    );
+    assert_eq!(seen, left.map(TermId).collect::<Vec<_>>());
+    assert_eq!(
+        DiskIndex::filter_pair(filter::Mode::Sweep, pair, &|| {}, &mut None)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    damage(125);
+    assert_eq!(
+        DiskIndex::filter_pair(filter::Mode::Fence, pair, &|| {}, &mut None)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    let pool = idx.packed.as_ref().unwrap();
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn unequal_filter_declines_without_emission_or_eviction_and_releases_on_stop() {
+    let data = rows(1, 1..65).chain(rows(2, 1..4000)).collect::<Vec<_>>();
+    let (tiny, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 128);
+    let lists = [(&tiny, key(1)), (&tiny, key(2))];
+    assert_eq!(
+        DiskIndex::filter_pair(
+            filter::Mode::Fence,
+            lists,
+            &|| {},
+            &mut Some(&mut |_| panic!())
+        )
+        .unwrap(),
+        None
+    );
+    let (idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 2 << 20);
+    let pair = [(&idx, key(1)), (&idx, key(2))];
+    let count = Cell::new(0);
+    let cancelled = catch_unwind(AssertUnwindSafe(|| {
+        let _ = DiskIndex::filter_pair(
+            filter::Mode::Fence,
+            pair,
+            &|| {
+                count.set(count.get() + 1);
+                assert!(count.get() < 2)
+            },
+            &mut None,
+        );
+    }));
+    assert!(cancelled.is_err());
+    let pool = idx.packed.as_ref().unwrap();
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}

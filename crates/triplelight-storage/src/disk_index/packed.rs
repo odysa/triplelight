@@ -2,6 +2,7 @@
 //! bounded part of its existing block-cache share. Retain only a complete
 //! single-prefix proof, never a partial scan, an intersection or a result.
 //! Wrapped probes can pin a resident projection but cannot trigger scans.
+mod filter;
 mod runs;
 mod words;
 
@@ -445,6 +446,21 @@ impl DiskIndex<3> {
     }
 
     pub(crate) fn intersect_tails<'a>(
+        mut lists: impl ExactSizeIterator<Item = (&'a Self, Key)>,
+        check: &dyn Fn(),
+        mut emit: Option<&mut dyn FnMut(TermId)>,
+    ) -> io::Result<Option<u64>> {
+        if lists.len() == 2 && let Some(mode) = filter::configured() {
+            let pair = [lists.next().unwrap(), lists.next().unwrap()];
+            if let Some(n) = DiskIndex::filter_pair(mode, pair, check, &mut emit)? {
+                return Ok(Some(n));
+            }
+            return Self::intersect_postings(pair.into_iter(), check, emit);
+        }
+        Self::intersect_postings(lists, check, emit)
+    }
+
+    fn intersect_postings<'a>(
         lists: impl ExactSizeIterator<Item = (&'a Self, Key)>,
         check: &dyn Fn(),
         emit: Option<&mut dyn FnMut(TermId)>,
