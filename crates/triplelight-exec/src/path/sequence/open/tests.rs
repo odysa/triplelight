@@ -492,11 +492,23 @@ fn two_tails_sharing_a_cycle_straddle_brent_checkpoint_boundaries() {
         };
         let expected = n * n + 2 * (n + 1);
         for method in [Method::Recover, Method::Orbit] {
-            assert_eq!(
-                query.orbit(&scope, n + 2, method, None),
-                (n % 2 == 0).then_some(expected),
-                "cycle {n}"
+            let (actual, lines) = crate::plan_trace::capture(|| {
+                let mut trace = Diagnostics::open().unwrap();
+                let answer = query.orbit(&scope, n + 2, method, Some(&mut trace));
+                trace.finish(method.label(), usize::from(answer.is_some()));
+                answer
+            });
+            assert_eq!(actual, Some(expected), "cycle {n}");
+            // A tail of one and period n repeats a checkpoint after P-1+n
+            // hops. Recovery pays twice for discovery, then 2n+2 for
+            // weighted replay and the last suffix degree.
+            let probes = 4 * n.next_power_of_two() + 8 * n + 2;
+            let trace = lines.join(" ");
+            assert!(
+                trace.contains(&format!("orbit_probes={probes} ")),
+                "{trace}"
             );
+            assert!(trace.contains("recovered_roots=1 "), "{trace}");
             assert_eq!(budget.used(), 0);
         }
     }
