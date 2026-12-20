@@ -50,6 +50,7 @@ mod frontier;
 mod links;
 mod product;
 mod source;
+mod star;
 
 use links::Links;
 

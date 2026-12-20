@@ -499,8 +499,9 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
         }
     }
     let product = "PREFIX : <urn:> SELECT * WHERE { ?a :entry :tag . ?j :edge ?x . ?x :via* :x0 }";
+    let star = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 }";
     for q in [
-        product,
+        product, star,
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x (:p|^:q)+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
@@ -509,7 +510,8 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     ] {
         for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
             let snap = Meter {
-                graph: if q == product { path_product_graph() } else { MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap() },
+                graph: if q == product { path_product_graph() } else if q == star { path_star_graph() }
+                    else { MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap() },
                 interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
                 seeks: 0.into(),
             };
@@ -968,6 +970,122 @@ fn sparse_products_read_only_the_active_dataset_and_overlay() {
     let original = run(&base, "").0;
     assert_eq!(original.len(), 8);
     assert!(original.iter().all(|s| s != "<urn:new>"));
+}
+
+fn path_star_graph() -> MemorySnapshot {
+    use std::fmt::Write;
+    let mut nt = String::new();
+    for i in 0..512 {
+        writeln!(nt, "<urn:s{i}> <urn:edge> <urn:x{i}> .").unwrap();
+        writeln!(nt, "<urn:s{i}> <urn:tag> <urn:active> .").unwrap();
+        writeln!(nt, "<urn:catalog> <urn:member> <urn:s{i}> .").unwrap();
+        writeln!(nt, "<urn:s{i}> <urn:leaf> <urn:y{i}> .").unwrap();
+        writeln!(nt, "<urn:s{i}> <urn:peer> <urn:y{i}> .").unwrap();
+        writeln!(nt, "<urn:y{i}> <urn:owner> <urn:s{i}> .").unwrap();
+        writeln!(nt, "<urn:x{i}> <urn:all> <urn:goal> .").unwrap();
+        writeln!(nt, "<urn:s{i}> <urn:hub> <urn:x0> .").unwrap();
+        writeln!(nt, "<urn:s0> <urn:wide> <urn:y{i}> .").unwrap();
+    }
+    nt.push_str(r#"
+<urn:s0> <urn:edge> <urn:x1> .
+<urn:s0> <urn:edge> <urn:x2> .
+<urn:s0> <urn:peer> <urn:y1> .
+<urn:s0> <urn:leaf> <urn:y1> .
+<urn:s0> <urn:leaf> <urn:y2> .
+<urn:s2> <urn:leaf> <urn:y0> .
+<urn:y1> <urn:owner> <urn:s0> .
+<urn:y2> <urn:owner> <urn:s0> .
+<urn:y0> <urn:owner> <urn:s2> .
+<urn:x1> <urn:via> <urn:x0> .
+<urn:x1> <urn:via> <urn:x2> .
+<urn:x2> <urn:via> <urn:x1> .
+<urn:y1> <urn:reach> <urn:answer> .
+<urn:y2> <urn:reach> <urn:y1> .
+<urn:s0> <urn:support> <urn:anchor> .
+<urn:s2> <urn:support> <urn:s0> .
+<urn:x1> <urn:only> <urn:ok> .
+"#);
+    MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap()
+}
+
+#[test]
+fn sparse_star_runs_preserve_both_leaf_orders_and_duplicate_projections() {
+    use triplelight::exec::{Options, plan_trace, query_with};
+    use triplelight::opt::Stats;
+    let graph = path_star_graph();
+    let stats = Stats::from_snapshot(&graph).unwrap();
+    for stats in [None, Some(&stats)] {
+        let opts = Options { stats, ..Default::default() };
+        let run = |body: &str, suffix: &str| {
+            let q = format!("PREFIX : <urn:> SELECT ?i ?x ?y ?unbound WHERE {{ {body} }} {suffix}");
+            let (result, trace) = plan_trace::capture(|| query_with(&graph, &q, &opts).unwrap());
+            let QueryResult::Solutions { rows, .. } = result else { panic!("SELECT") };
+            (rows, trace.join("\n"))
+        };
+        for (body, count) in [
+            ("?i :edge ?x . ?i :leaf ?y . ?x :via* :x0", 12),
+            ("?i :peer ?y . ?i :edge ?x . :x0 ^(:via*) ?x", 8),
+            ("?i :edge ?x . ?i :tag :active . ?x :via+ :x0", 4),
+            ("?i :edge ?x . ?i :tag :active . ?x :via? :x0", 3),
+            (":catalog :member ?i . ?i :edge ?x . ?x :via* :x0", 5),
+            ("?i :leaf ?y . ?i :edge/:via* :x0", 12),
+            ("?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 . ?y :reach+ :answer", 8),
+            ("?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 . ?y (:reach|:none)+ :answer", 8),
+            ("?i :edge ?x . ?i :leaf ?y . ?x :all+ :goal . ?y :reach+ :answer", 8),
+            ("?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 . ?i :support+ :anchor", 11),
+            ("?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 . ?x :only+ :ok", 4),
+            ("?i :edge ?x . ?i :leaf ?y . ?x :via* :absent", 0),
+        ] {
+            let mut reference = body.to_string();
+            for path in ["via", "all", "reach", "support", "only"] {
+                reference = reference.replace(&format!(":{path}"), &format!("(:{path}|:missing)"));
+            }
+            let (expected, plan) = run(&reference, "");
+            assert!(!plan.contains("path-star"), "{plan}");
+            let (rows, plan) = run(body, "");
+            assert!(plan.contains("path-star"), "{body}: {plan}");
+            assert_eq!(rows.len(), count, "{body}");
+            assert_eq!(rows, expected, "{body}");
+            assert_eq!(run(body, "OFFSET 2 LIMIT 5").0,
+                       rows.into_iter().skip(2).take(5).collect::<Vec<_>>(), "{body}");
+        }
+        // A leading inverse edge would be ordered by leaf, not center.
+        // The optimizer may choose either side first.
+        let inverse = "?i :edge ?x . ?y :owner ?i . ?x :via* :x0";
+        let rows = run(inverse, "").0;
+        assert_eq!(rows.len(), 12);
+        assert_eq!(rows, run(&inverse.replace(":via", "(:via|:missing)"), "").0);
+        for (body, n) in [
+            ("?i :edge ?x . ?i :edge ?x . ?x :via* :x0", 5),
+            ("?i :edge ?x . ?i :tag :active . ?x :all+ :goal", 514),
+            ("?i :hub ?x . ?i :tag :active . ?x :via* :x0", 512),
+            ("VALUES ?i { :s0 :s0 } ?i :edge ?x . ?i :leaf ?y . ?x :via* :x0", 18),
+        ] {
+            let (rows, plan) = run(body, "");
+            assert_eq!(rows.len(), n);
+            assert!(!plan.contains("path-star"), "{plan}");
+        }
+    }
+}
+
+#[test]
+fn sparse_star_checks_both_filters_before_allocating_the_cross_product() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let graph = path_star_graph();
+    let budget = MemoryBudget::new(4096);
+    let run = |extra: &str| {
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{
+            ?i :edge ?x . ?i :wide ?y . ?x :via* :x0 . {extra}
+        }}");
+        let result = query_with(&graph, &q, &Options { memory_budget: Some(&budget), ..Default::default() });
+        assert_eq!(budget.used(), 0);
+        result.map(|answer| { let QueryResult::Solutions { rows, .. } = answer else { panic!("SELECT") }; rows.len() })
+    };
+    // One center has three accepted first leaves and 512 second
+    // neighbors. Only two of the latter can reach the target.
+    assert_eq!(run("?y :reach+ :answer").unwrap(), 6);
+    assert_eq!(run("").unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(run("?y :reach+ :absent").unwrap(), 0);
 }
 
 fn path_sources() -> MemorySnapshot {
