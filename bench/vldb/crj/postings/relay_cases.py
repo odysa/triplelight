@@ -57,3 +57,76 @@ def restart(n):
     g.edges.update((s, h) for s in sources)
     g.edges.update((s, t) for s in [*sources, *blockers, h] for t in targets)
     return _graph(g), [(s, t) for s in sources for t in targets]
+
+def fan(n):
+    """A principal meets too soon to become useful to the next pair."""
+    if n < 4:
+        raise ValueError("need n >= 4")
+    g = Builder()
+    s, h, b = g.fresh(3)
+    distractions = g.fresh(n)
+    u, t, p = g.fresh(3)
+    g.edges.update(((s, h), (s, b), (h, u), (u, t), (u, p)))
+    g.edges.update((b, v) for v in g.fresh(n))
+    g.edges.update((v, t) for v in distractions)
+    return _graph(g), [(h, p), (s, t)]
+
+
+def binary(k):
+    """In- and out-degree two. Both frontiers spend a level on private trees."""
+    if not 2 <= k <= 16:
+        raise ValueError("generator supports 2 <= k <= 16")
+    g = Builder()
+    back, = g.fresh(1)
+    path = g.fresh(2*k+1)
+    s, h, t = path[0], path[1], path[-1]
+    p, front = g.fresh(2)
+    g.path(path)
+    g.edges.update(((path[-2], p), (s, front), (back, t)))
+    for root, reverse in ((front, False), (back, True)):
+        level = [root]
+        for _ in range(k-2):
+            children = g.fresh(2*len(level))
+            for i, child in enumerate(children):
+                parent = level[i//2]
+                g.edges.add((child, parent) if reverse else (parent, child))
+            level = children
+    return _graph(g), [(h, p), (s, t)]
+
+
+def hidden(d, length, winner):
+    """All candidate chains differ only at their final private edge."""
+    if not 0 <= winner < d <= length or d < 2:
+        raise ValueError("need 0 <= winner < d <= length and d >= 2")
+    g = Builder()
+    s, t, z, sink = g.fresh(4)
+    g.edges.add((z, sink))
+    g.edges.update((u, t) for u in g.fresh(d*(2*length+1)))
+    helpers = g.fresh(d)
+    for i, h in enumerate(helpers):
+        g.edges.add((s, h))
+        chain = g.fresh(length)
+        g.path([h, *chain])
+        g.edges.add((chain[-1], t if i == winner else sink))
+    return _graph(g), [(h, z) for h in helpers] + [(s, t)]
+
+
+def dense(n, *, decoy=False):
+    """A quadratic separation in vertex count with only two requests."""
+    if n < 2:
+        raise ValueError("need n >= 2")
+    g = Builder()
+    if decoy:
+        leaf, = g.fresh(1)
+    s, h, b = g.fresh(3)
+    front, leaves, back, sources = (g.fresh(n) for _ in range(4))
+    u, v, w, t, p = g.fresh(5)
+    g.path([s, h, u, v, w, t])
+    if decoy:
+        g.edges.add((s, leaf))
+    g.edges.update(((s, b), (w, p)))
+    g.edges.update((b, c) for c in front)
+    g.edges.update((c, x) for c in front for x in leaves)
+    g.edges.update((x, c) for c in back for x in sources)
+    g.edges.update((c, t) for c in back)
+    return _graph(g), [(h, p), (s, t)]

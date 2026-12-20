@@ -1315,3 +1315,269 @@ including both outcomes. These are deterministic event counts.
 python3 -B -m unittest bench.vldb.crj.postings.test_assist
 python3 -B -m bench.vldb.crj.postings.assist_checks | cmp - "$r/assist-checks.json"
 ```
+
+## Limits of passive relay
+
+This section concerns the paired `relay-meeting` schedule at
+`b09ac5f90380ad13d1e87045fc55317ba410835f`. Here $H$ and $J$ denote
+the static head and arrival optima with ordinary meetings. The following
+examples are positive, so the guard option makes no difference. They are
+**algorithm-specific** gaps. The unrestricted online lower bound below
+uses a different family.
+
+### A sharp order of growth
+
+Let $F$ be the longest physical cursor, at most $|E_G|+|V_G|+1$ including
+an off-graph start. Against either optimum, even allowing closed-union
+guards, passive paired relay costs at most $2F$ times optimum.
+
+To see this, take a feasible plan costing $P$. Mark each principal with
+a paid prefix. Every nonfree demand touches a marked root except possibly
+a negative covered by a guard union at zero prefix. For each such demand
+mark its covered endpoint too. Its seed must belong to some actually
+exhausted same-role guard. Charge this additional root to the end of
+its seed's list within that guard. Different extra roots can use distinct
+tokens, and those tokens are disjoint from the first tokens charged
+for positive-length prefixes. In particular a guard's own first event
+cannot be the list end of a different vertex. There are at most $P$
+marked roots. Every paired round advances at least one of them and each
+can advance at most $F$ times. This counting proof needs no ordering
+assumption about the requests.
+
+The factor can grow as $\Theta(|V_G|^2)$ on simple DAGs with just two
+disjoint demands. Use `dense(n)` in the [generators](../bench/vldb/crj/postings/relay_cases.py)
+for $n\ge2$. Put $P=n^2+2n$ in the following construction.
+
+* Use the chain $s\to h\to u\to v\to w\to t$ and $w\to p$, with $t$
+  before $p$. The requests are $(h,p)$ then $(s,t)$.
+* After $h$ in the list of $s$, add $b$ pointing to $n$ vertices, each
+  pointing to the same $n$ leaves. Before $w$ in the reverse list of $t$,
+  put $n$ blockers, each with the same $n$ private predecessors. These
+  two subgraphs are disjoint. There are $4n+8$ vertices.
+* The first request meets at $v$ in three rounds. Thus $h$ has no retained
+  hit for $t$ when the second request reaches $h$. In the forward stream
+  $v$ arrives at $n+7$, and $w$ at $P+9$. In reverse, $w$ arrives at
+  $n+1$, $v$ at $P+3$. No earlier common vertex or direct verdict is
+  possible. The second request therefore uses $P+3$ paired rounds.
+  Total delivery count is $2(P+6)$.
+* A directional plan can advance $h$ through $t$ at rank seven and $p$
+  at rank eight. Then it takes just three steps from $s$ to make $h$ the
+  head or one step to discover $h$. This is feasible even in the given
+  request order, without advancing past an earlier decisive answer.
+  To use this relay requires the seven helper steps and at least one
+  more event to certify $(h,p)$. The only other possible proofs are
+  ordinary. On the second pair the first possible forward/reverse ranks
+  for the common chain vertices $(h,u,v,w)$ are
+  $(1,4,n+7,P+9)$ and $(P+n+7,P+n+5,P+3,n+1)$. Direct ranks are
+  $P+n+11$ forward and $P+n+9$ reverse. Thus $B=P+n+14$ including six
+  ordinary events on the first pair, $H=11$ and $J=9$.
+
+A single earlier dead leaf at $s$ (`decoy`) also separates **fixed**
+assistance from arbitrary relay. It moves the useful contact to rank two
+and its head to rank five, giving $J=10$ and $H=13$. The first forward
+helper of $s$ now has just one list end. The reverse helper has $n$
+edges and $n+1$ list ends. Neither can answer the demand. The first pair
+uses its six principal and four auxiliary events. The second still meets
+at $P+3$, with both useless helpers exhausted by then. Hence the $d=1$
+assisted schedule costs $2n^2+6n+18$. This does not contradict the bound
+against $A$, which restricts the planner to the same first contacts.
+
+### Sparse controls
+
+For `fan(n)` with $n\ge4$, use $s\to h\to u\to t$, also $u\to p$
+after $t$, a branch at $s$ after $h$ pointing to a fan of $n$ leaves,
+and $n$ private predecessors of $t$ ordered before $u$. The same first
+pair meets after one round. The second meets when reverse reaches $u$ at
+$n+1$, after forward reached it at four. The resulting $2n+4$ deliveries
+compare with $H=7$ and $J=5$ by buying the helper through $t,p$ in four
+events. The first pair needs four combined events if the helper reaches
+$t$. Without the relay the ordinary minimum is $n+7$ over the two pairs,
+by meeting at $u$ on each.
+
+For `binary(k)`, $k\ge2$, even maximum in- and out-degree two suffice
+for a gap of order $N/\log N$ on $N=2^k+2k$ vertices. Use a path
+$x_0=s,\ldots,x_{2k}=t$, put $h=x_1$, and add $x_{2k-1}\to p$ after
+$t$. Attach two complete binary trees occupying distances $1,\ldots,k-1$,
+one outgoing after the path at $s$, one incoming before it at $t$.
+The first pair meets in $2k-1$ rounds, without discovering $t$ forward.
+Both second-pair cursors complete levels $0$ through $k-2$ in
+
+$$
+ W=3+2(k-2)+3(2^{k-2}-1)
+$$
+
+events. The path leads in forward order, so the midpoint appears at
+$W+1$. Reverse processes $2^{k-2}$ leaf ends first and sees it at
+$W+2^{k-2}+1=2^k+2k-3$. Until then reverse has not attained depth $k$
+and forward cannot exceed depth $k$. Total cost is $2^{k+1}+8k-8$.
+The helper reaches $t$ at $4k-3$, then $p$ at $4k-2$. Any plan using
+the relay needs those combined $4k-2$ events plus the head or arrival
+contact, giving $H=4k+1$, $J=4k-1$. Ordinary proofs alone cost at least
+$(4k-4)+(4k-2)$ since each traversed path edge beyond the first per
+direction also needs a list end.
+
+## A streaming repair with variable prices
+
+[`relay_cover.py`](../bench/vldb/crj/postings/relay_cover.py) is an
+executable reference algorithm for the larger certificate model. Give
+it the two role domains of nonfree demands in advance, and a one-pass
+iterator of pairs in arbitrary order. A factored input can supply these
+domains without enumerating its product. Future pivot order is unknown.
+The routine processes every requested pair, even if its answer has
+already been certified. It can count positives or call a sink per input
+row. This avoids a demand matrix and a verdict table. It does not bound
+the time needed to visit the requested pairs.
+
+A token is a next event of one role-root, at a given rank. The positive
+integer tariff for that token is known before delivery. Prefixes persist,
+and deliveries at different roots are separately priced. Detect all free
+and ordinary proofs, any relay at a retained contact, and, if enabled,
+coverage of the whole current frontier by completed guards excluding
+the goal. A head once attained stays eligible. In arrival mode every
+non-seed discovery at a root in the role domain is eligible.
+
+For an unresolved pair form one set of distinct next tokens.
+
+* Include both principal cursors.
+* Include all unfinished same-role helpers contacted by either principal.
+* With closed-union negatives enabled, also include each unfinished
+  candidate guard that has yet to see the goal, including in its seed.
+  These can include previously unrelated roots. Without this option
+  contacts alone suffice.
+
+**Every feasible allocation hits this row.** A plan extending either
+principal hits it directly. Otherwise all of the plan's principal progress
+is already visible. A successful relay then requires an observed contact
+whose helper still lacks the requisite arrival. For a negative, consider
+the union of the plan's complete guards excluding the goal. Each such set
+is closed under outgoing edges in its orientation. If a smaller principal
+prefix was entirely covered, every later pending vertex is still in the
+union. Direct positives have already been checked. Since the present
+frontier has not been certified, some supplying guard must be unfinished.
+It could not have seen the goal, even at its seed. Its next event is in
+the row. A shortcut never manufactures a completed guard.
+
+An example forcing the third bullet has $1\to0$, four unrelated
+predecessors of both $2$ and $3$, and requests $(0,2),(1,3)$. The unique
+optimum buys just the three forward events of root 1, including the
+empty list of 0. The first pivot has no contacts. Its two principal
+tokens alone miss that optimum. This example also explains the role
+domain requirement when competing against future guards.
+
+**Payment.** Each token starts with residual price equal to its tariff.
+Raise a row bid $\delta$ by the least residual of any row token. Deduct
+$\delta$ from all row tokens and deliver every token reduced to zero.
+Carry all partial credit forward, even when another pivot intervenes.
+At least one step occurs per bid. This is simultaneous advancement for
+unit prices. Ordinary exhaustion ensures termination on a finite graph.
+
+Let $D$ be peak row size, $Y$ the sum of bids and $C^*$ the optimum
+for the enabled certificates and tariffs. The rows hitting every proof
+and the per-token capacities give
+
+$$
+ Y\le C^*,\qquad
+ \mathrm{cost}\le\sum_i\delta_i|\mathrm{row}_i|\le DY .
+$$
+
+The first inequality follows by charging each bid to one row token
+bought by an optimum. The others follow since every delivered token
+has been fully paid. The optional charge callback streams the dual
+certificate for checking. The proof is the standard sparse covering
+argument, consistent with
+[Koufogiannakis and Young](https://www.cs.ucr.edu/~neal/publication/Koufogiannakis13Greedy.pdf).
+The model-specific step is finding a hitting row from the currently
+visible BFS prefixes, especially for negative certificates.
+
+Extra state consists of one cursor and a residual price per role-root,
+its discoveries, contacts and pending queue, and one temporary row and
+frontier. Contact sets contain only physically discovered roots. All
+term sets together can still be large. Full union guards can require
+scanning both entire role domains and their reached sets. Arrival and
+head modes without guards confine a row to two principals plus their
+exposed helpers. For `dense(n)`, row width is at most three. Arrival
+repair takes 20 events and head repair 24. The first pair consumes six.
+The second spends one or three ordinary rounds before exposing $h$,
+then four rounds of three deliveries to take $h$ from rank three to
+seven. This is a prefix result, separate from the measured Rust policy.
+
+### Linear dependence is intrinsic in the prefix-only information model
+
+Assume the only observations are ordered next tokens at the declared
+role-roots. Even with unlimited computation and known demand order, a
+randomized certifier against these optima can have expected ratio
+$\Omega(d)$ for $d$ available candidate helpers. This lower bound does
+not cover arbitrary adjacency probes, jumps, precomputed reachability
+indexes, a revealing dictionary order or an oracle for the right helper.
+It concerns **all** always-correct algorithms limited to those streams
+and the stated proof rules. The earlier dense counterexample alone
+would not imply it.
+
+Use `hidden(d,L,w)`, $L\ge d\ge2$, and write $M=2L+1$. There are
+requests $(h_i,z)$ for $i=0,\ldots,d-1$ followed by $(s,t)$. Root $z$
+is active with an empty reverse list. The first $d$ requests are
+negative and can share that one list end. Root $s$ points in order to
+all $h_i$. Each $h_i$ leads down its own chain of $L$ edges. Its last
+vertex points to $t$ if $i=w$ and to an irrelevant sink otherwise.
+In the reverse list of $t$ put $dM$ inert predecessors ahead of the
+winning terminal. The order and all vertex IDs are fixed across winners.
+
+The terminal edge of any $h_i$ is its $M$th token. The first $dM$ tokens
+from $s$ are identical across winners, as BFS must scan all earlier
+levels. The same holds at reverse $t$. Thus until the algorithm has
+spent $dM$ on one of these principals, it can detect the winner only
+by paying through candidate terminals. A positive certificate requires
+the winning terminal even if the other $d-1$ candidates are ruled out.
+This remains true with closed-union guards.
+
+For a uniformly hidden winner and fixed random tape, order the candidates
+by first terminal tests along the sequence of misses, appending untested
+candidates arbitrarily if a principal reaches $dM$. For winner of rank
+$j$ in that order, the spend is at least $jM$. Partial interleaving
+cannot lower it. Averaging over winners and then tapes gives expected
+work at least $(d+1)M/2$. In contrast the exact arrival and head optima
+for zero-based winner $w$ are
+
+$$
+ J_w=1+M+w+1,\qquad H_w=1+M+d+1+2w .
+$$
+
+The winning relay needs its $M$ tokens and the stated contact rank at
+$s$. A separate event is necessary to solve all the other negative
+requests. Reverse $z$ suffices. Direct and meeting alternatives need
+at least $dM+1$ at one principal to touch the hidden part, no cheaper
+for these parameters. There is no other useful relay. The static plans
+may pay for a helper beyond the earlier verdict on $(h_w,z)$.
+
+For some fixed winner the expected ratio is at least the lower bound
+on average spend divided by average optimum. With $L=d^2$ this is
+asymptotic to $d/2$ for either contact rule. Deterministic algorithms
+can face the last candidate. There are just $d+3$ role-roots in total.
+No logarithmic-in-domain bound is possible here from price balancing
+or randomization alone. This leaves room for algorithms using other
+information channels.
+
+### Finite checks of the gaps and repair
+
+The [public receipt](../bench/results/crj-posting-oracle/relay-checks.json)
+includes all winners at $d=2,4,8,16$, checking identical observations
+through the indicated prefixes and both exact optima. At $d=16$, summed
+search work is at least 69,768 versus the summed arrival optima of 8,360.
+At $n=128$ on the dense family the ordinary optimum is 16,782, passive
+relay uses 33,292 events and the static head optimum is 11.
+
+For every directed three-vertex graph, orientation and path closure,
+[the checker](../bench/vldb/crj/postings/relay_checks.py) exercises head
+or arrival contacts, guards on or off, meetings on or off, and two fixed
+tariffs. It replays each request sequence and its reverse in one stream.
+All 32,768 schedules agree with independent reachability. Every row
+intersects an exact unit-cost prefix plan, and no token exceeds its
+tariff. For unit costs the dual and actual payments bracket the exact
+optimum. A [separate weighted test](../bench/vldb/crj/postings/test_relay.py)
+checks every feasible prefix vector of a small cyclic instance. No
+weighted optimum is inferred from the unit-cost solver.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_relay
+python3 -B -m bench.vldb.crj.postings.relay_checks | cmp - "$r/relay-checks.json"
+```
