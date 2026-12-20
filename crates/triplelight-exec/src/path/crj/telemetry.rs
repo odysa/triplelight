@@ -176,8 +176,9 @@ impl Meter {
         if let Some(t) = started { self.total_ns = t.elapsed().as_nanos() }
     }
 
-    pub(super) fn masks(&mut self, stats: [u64; 5]) {
-        self.masks = Some(stats);
+    pub(super) fn masked(&mut self, started: Option<Instant>, cache: Option<&super::masks::Masks<'_>>) {
+        self.product_elapsed(started);
+        self.masks = cache.map(super::masks::Masks::summary);
     }
 
     /// Separate already materialized solution mappings from incremental

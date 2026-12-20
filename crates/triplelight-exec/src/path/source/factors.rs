@@ -4,14 +4,12 @@
 //! All state here is speculative until the last pair has been decided.
 
 mod labels;
-mod masks;
 
-use masks::{Masks, Reuse};
 use crate::{
     Ctx, Row, UNBOUND,
     bgp::choose_perm,
     model::{Perm, TermId},
-    path::{Crj, crj::rectangle},
+    path::{Crj, crj::{Reuse, rectangle}},
     pattern::Slot,
     sparql::{GraphPattern, TermPattern, TriplePattern},
     storage::Snapshot,
@@ -55,31 +53,6 @@ impl Demands<'_> {
     fn test(&mut self, s: TermId, t: TermId) -> Option<bool> {
         self.count = self.count.checked_add(1)?;
         self.crj.test(s, t)
-    }
-
-    /// Replay the current center's own bindings in index order.
-    /// A hit skips only identical Boolean decisions. No row, duplicate
-    /// or center identifier is shared with an earlier group.
-    fn square(
-        &mut self, row: &mut Row, outer: usize, group: &[TermId],
-        directory: Option<&mut Masks<'_>>, emit: &mut impl FnMut(&Row),
-    ) -> Option<()> {
-        let Some(cache) = directory.filter(|c| c.accepts(group.len())) else {
-            return self.product(row, outer, group, group, emit);
-        };
-        let normal = outer == self.source;
-        let inner = if normal { self.target } else { self.source };
-        let count = self.count.checked_add(group.len() * group.len())?;
-        let matches = cache.resolve(group, |x, y| {
-            if normal { self.test(x, y) } else { self.test(y, x) }
-        })?;
-        self.count = count;
-        for (i, j) in matches {
-            row[outer] = group[i];
-            row[inner] = group[j];
-            emit(row);
-        }
-        Some(())
     }
 
     fn product(
@@ -254,19 +227,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     as usize;
                 let _held = self.reserve(limit as u64 * 8);
                 let mut group = Vec::with_capacity(limit);
-                let mut masks = match policy() {
-                    Some(Policy::Masked(reuse)) => Masks::new(reuse, self.budget),
-                    _ => None,
-                };
-                let mut replay = |center: TermId, members: &[TermId]| {
-                    row[c] = center;
-                    batch.square(&mut row, x, members, masks.as_mut(), &mut emit)
-                };
-                let result = on_data!(self, |g| fan(g, p, &mut group, &mut replay, || self.check()));
-                if let Some(masks) = masks {
-                    batch.crj.record_masks(masks.summary());
+                if let Some(Policy::Masked(reuse)) = policy() {
+                    batch.count = batch.crj.masked_fan(reuse, self.budget, x == s,
+                        |visit| on_data!(self, |g| fan(g, p, &mut group, visit, || self.check())),
+                        |center, first, second| {
+                            row[c] = center;
+                            row[x] = first;
+                            row[y] = second;
+                            emit(&row);
+                        })?;
+                } else {
+                    on_data!(self, |g| fan(g, p, &mut group, |center, members| {
+                        row[c] = center;
+                        batch.product(&mut row, x, members, members, &mut emit)
+                    }, || self.check()))?;
                 }
-                result?;
                 return Some(out.values);
             }
             if let (Some((x, px, kx)), Some((y, py, ky))) = (axis(&a), axis(&b))
