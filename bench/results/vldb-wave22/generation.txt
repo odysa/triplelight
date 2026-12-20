@@ -1,0 +1,24 @@
+dataset watdiv-sf100
+generator watdiv_v06.tar sha256 fb8d930b74b3fbc8f948101bfaf658a90d2f74002f1fefda465c45ffd33a71d2, model.cpp seeds 20261112, g++ 13.3.0, words sha256 9f513f1ceadb6a01c5485b7dbdfd5118dc66cd70b59cae2851292112d4066a32
+command watdiv -d model/wsdbm-data-model.txt 100; saved state $DATA/datasets/watdiv-saved-sf100.txt sha256 9923c648eada61c48218db1fd66fd6307dbaf32e46d1831dd041a54c28443286
+wall_s 39
+bytes 1548801166
+lines 10965291
+sha256 814295bc436fefc765fea5abd8baabd8362751e3fec757daae329c937424e18c
+finished 2026-12-19T23:35:02Z
+dataset lubm100
+generator uba1.7.zip sha256 3d44f468e36b7f3cd532f0f5693a019d020877846397b1fa657367cbd53f380a, riot (Jena 6.4.0), 4 shards of 25 universities
+command Generator -univ <k> -index <i0> -seed 0 -onto http://swat.cse.lehigh.edu/onto/univ-bench.owl; riot --output=ntriples, files in university/department order, header subjects file:///lubm/<file>
+wall_s 52
+bytes 2376796371
+lines 13879970
+sha256 18c7d387a6837b9aed29a7f27d3d826c5a92b1e9f71cf2b908b117cdf6abf997
+finished 2026-12-19T23:36:01Z
+dataset bsbm-pc28500
+generator bsbmtools-v0.2.zip sha256 40f5e59baadec3af0014b7647989d3e0fc0476af25e84a4bc9d7f8cd81520aaa
+command generate -fc -pc 28500 -s nt -fn bsbm-pc28500 -dir td_data-bsbm-pc28500
+wall_s 25
+bytes 2621082809
+lines 10102032
+sha256 3bca624d7a263e2f23aa692ff4912dec0326262f8439290a1c8352d6c30e6990
+finished 2026-12-20T01:45:51Z
