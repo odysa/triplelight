@@ -1,0 +1,38 @@
+"""Untimed independent replay. Only public aggregate counters and digests are emitted."""
+import argparse
+import json
+from pathlib import Path
+
+from ..prefixes.flow import Checked
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    cases = parser.add_subparsers(dest="command", required=True)
+    wd = cases.add_parser("wdbench")
+    for name in ("source", "store", "reader", "original", "expanded"):
+        wd.add_argument(name, type=Path)
+    wd.add_argument("--group", choices=("original", "expanded", "both"), default="both")
+    wd.add_argument("--policy", choices=("paired", "meeting", "both"), default="both")
+    synth = cases.add_parser("synthetic")
+    synth.add_argument("split", choices=("tiny", "train", "held"))
+    private = cases.add_parser("replay")
+    private.add_argument("graph", type=Path)
+    private.add_argument("trace", type=Path)
+    private.add_argument("--manifest", type=Path)
+    for cmd in (wd, synth, private):
+        cmd.add_argument("--flow", type=Path, help="optional existing prefix-flow executable")
+    args = parser.parse_args()
+    solver = Checked(args.flow.resolve(strict=True)) if args.flow else None
+    if args.command == "wdbench":
+        from .wdbench import wdbench
+        rows = wdbench(args, solver)
+    else:
+        from .synthetic import fixtures, synthetic
+        rows = synthetic(args, solver) if args.command == "synthetic" else fixtures(args, solver)
+    for row in rows:
+        print(json.dumps(row, sort_keys=True), flush=True)
+
+
+if __name__ == "__main__":
+    main()
