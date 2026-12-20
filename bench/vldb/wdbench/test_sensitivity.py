@@ -24,6 +24,28 @@ class Fragment(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disagreement"):
             sensitivity.classify([case], ["0" * 64], set())
 
+    def test_empty_walks_require_an_anchor_in_every_component(self):
+        p = "<https://e/p>"
+        a = "<https://e/a>"
+
+        def classify(body):
+            q = ("SELECT * WHERE { " + body + " }").encode()
+            pattern = sensitivity.Pattern(q, anchored=True)
+            pattern.tree_hash()
+            return pattern.support(set())
+
+        for path in (p + "*", p + "?", f"^({p}?)+", f"({p}|{p}*)", f"{p}*/{p}?"):
+            with self.subTest(path=path):
+                free = f"?x1 {path} ?x2"
+                self.assertEqual(classify(free), "unguarded_identity")
+                self.assertEqual(classify(f"{free} . ?x3 {p} {a}"), "unguarded_identity")
+                self.assertEqual(classify(f"{free} OPTIONAL {{ ?x2 {p} {a} }}"), "optional_nullable")
+                for tail in (f"?x2 {p} ?x3", f"?x3 {p} ?x1", f"?x2 {p}* {a}"):
+                    self.assertEqual(classify(f"{free} . {tail}"), "anchored_fragment")
+                    self.assertEqual(classify(f"{tail} . {free}"), "anchored_fragment")
+        for path in (f"{p}*/{p}", f"{p}/{p}?", f"({p}?/{p})+", f"({p}*/{p}|{p})"):
+            self.assertEqual(classify(f"?x1 {path} ?x2"), "anchored_fragment")
+
     def test_reject_outside_fragment(self):
         for body in (b"?x1 ?x2 ?x3", b"?x1 !<https://e/p> ?x2", b"?x1 <https://e/p>* ?x2",
                      b"?x1 (<https://e/p>?)+ ?x2", b"GRAPH ?x3 { ?x1 <https://e/p> ?x2 }",
@@ -62,7 +84,7 @@ class GraphPair(Fixture):
         self.assertEqual(code, 0)
         return json.loads((out / "reference.json").read_bytes())["answers"]
 
-    def test_checked_mapping_and_counterexamples(self):
+    def inputs(self):
         self.tool = Path(os.environ["WDBENCH_REFERENCE"])
         self.config = ["--tool", str(self.tool), "--fixture-triples", "58", "--heap-mb", "192"]
         source = self.make_graph(False)
@@ -75,6 +97,57 @@ class GraphPair(Fixture):
                        iri={"prefix": "https://e/derived", "object_ids": list(range(3, 57))})
         mapping = self.root / "mapping.json"
         mapping.write_text(json.dumps(variant))
+        return source, index, mapping, variant
+
+    def test_anchored_identity_paths(self):
+        source, index, mapping, variant = self.inputs()
+        safe = [
+            b"<https://e/a> <https://e/w>* ?x1",
+            b"?x1 ^<https://e/v>? <https://e/s>",
+            b"?x1 (<https://e/w>?)+ <https://e/a>",
+            b"?x1 (<https://e/w>*/<https://e/v>) ?x2",
+            b"?x1 <https://e/w>* ?x2 . ?x2 <https://e/v> ?x3",
+            b"?x1 <https://e/v> ?x2 . ?x3 <https://e/w>? ?x2",
+            b"?x1 <https://e/v>* ?x2 . ?x2 <https://e/w>* ?x3 . ?x3 <https://e/w> <https://e/a>",
+            b"?x1 (<https://e/v>|<https://e/w>*) ?x1 . ?x1 <https://e/w> ?x2",
+            b"?x1 <https://e/v>? ?x1 . <https://e/s> <https://e/v> ?x1",
+        ]
+        unsafe = [
+            b"?x1 <https://e/v>* ?x1",
+            b"?x1 <https://e/v>? ?x2",
+            b"?x1 (<https://e/v>?)+ ?x2",
+            b"?x1 (<https://e/v>|<https://e/w>*) ?x2",
+            b"?x1 <https://e/v>* ?x2 . <https://e/s> <https://e/v> ?x3",
+            b"?x1 <https://e/v>* ?x2 OPTIONAL { ?x2 <https://e/w> ?x3 }",
+            b"<https://e/a> <https://e/q>* ?x1",
+        ]
+        blocked = [
+            b"<https://e/source03> <https://e/v>* ?x1",
+            b"?x1 <https://e/w>? <https://e/derived3>",
+        ]
+        self.patterns(*safe, *unsafe, *blocked)
+        target = self.root / "identity"
+        with contextlib.redirect_stdout(io.StringIO()):
+            sensitivity.main([str(self.root), str(source), str(target), *self.config,
+                              "--index", str(index), "--variant", str(mapping), "--anchored"])
+        labels = json.loads((target / "cases.json").read_bytes())
+        before, after = self.answers(source), self.answers(self.make_graph(True))
+        self.assertEqual(after, self.answers(source, "--index", str(index), "--variant", str(mapping)))
+        for i in range(1, len(labels) + 1):
+            key = f"fixture/{i}"
+            if i <= len(safe):
+                self.assertEqual(labels[key], "anchored_fragment")
+                self.assertEqual(before[key], after[key])
+            elif i <= len(safe) + len(unsafe):
+                self.assertNotEqual(labels[key], "anchored_fragment")
+                self.assertNotEqual(before[key], after[key])
+            else:
+                self.assertEqual(labels[key], "mapped_constant")
+        for path in target.iterdir():
+            self.assertNotIn("https://e/", path.read_text())
+
+    def test_checked_mapping_and_counterexamples(self):
+        source, index, mapping, variant = self.inputs()
         positive = [b"?x1 <https://e/v> ?x2", b"?x1 <https://e/w> ?x1",
                     b"?x1 <https://e/v> ?x2 . ?x2 <https://e/w> ?x2",
                     b"?x1 ^<https://e/v> ?x2", b"?x1 (<https://e/v>|<https://e/w>) ?x2",

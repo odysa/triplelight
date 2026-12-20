@@ -4,13 +4,19 @@ This protocol measures how many complete answers TripleLight returns under
 fixed budgets. It runs one observation per query per mode. Use a separate
 repeated-run design for performance rankings.
 
+[Build the derived base from the pinned HDT](../hdt/README.md) and keep the
+import and deep verification receipts with the query evidence.
+
 ## Scope and provenance
 
 The input is the [Zenodo HDT release](https://doi.org/10.5281/zenodo.13741626)
 with 1,253,567,798 triples. The [registered A3 plan](../../../docs/eval-plan/PLAN.md)
 uses the Figshare graph, whose [loader](../../eval/datasets.sh) checks
-1,257,169,959 source lines. Keep the two evaluations separate. The HDT run
-cannot satisfy A3 without an equivalence proof. The harness checks the triple
+1,257,169,959 source lines. [Wave 49](../../../docs/perf-vldb-wave49.md)
+matched every decoded source row against the original HDT and accounted for
+3,602,161 repetitions. This establishes set equality in the original HDT
+field representation. Keep the derived measurements separate because they
+use the substitutions below. The harness checks the triple
 count and records the base manifest hash. Retain the import receipt separately
 to substantiate provenance and graph identity.
 
@@ -145,6 +151,12 @@ remain distinct. The primary protocol marks blank-node answers
 `unsupported_bnode` because labels alone cannot establish identity across
 systems.
 
+The HTTP client requires one explicit body length or a complete chunked
+transfer ending in a zero chunk and an empty trailer section. These are
+the two forms emitted by the local server. A valid JSON prefix with
+incomplete HTTP framing is a transport error, even when only whitespace
+is missing. No compression, chunk extensions or trailers are accepted.
+
 The checker validates the projected names and typed cells, then calls
 [`run_queries.canonical(body, False)`](../run_queries.py) outside timing.
 It compares unordered bags, preserving duplicates, unbound positions, types,
@@ -168,6 +180,10 @@ A mismatch returns exit code 1. With `--require-complete`, any incomplete
 case also returns 2 when no mismatch occurred. When a reference is supplied
 this flag requires all reference answers to match. The default permits
 incomplete coverage so a timeout does not suppress the remaining cases.
+
+For a separate untimed check of large answers, use the [capped spool
+protocol](spool.md). It replays the frozen suite or all row and byte
+overflows from specified primary runs. Keep those receipts separate.
 
 ## Independent answers from Apache Jena
 
@@ -325,12 +341,23 @@ blank labels through both Java modes, HTTP and embedded Rust.
 
 ## Offline tests
 
-The fixtures use invented patterns and a tiny local graph. No network or
-WDBench files are needed. Use `--fixture-triples N` only for explicitly
-labelled checks on small test stores.
+The fixtures use invented patterns and tiny local graphs. The tests
+require no network or WDBench files once the dependencies are available.
+Use `--fixture-triples N` only for explicitly labelled checks on small
+test stores. Build the server and timed ID binary as above, and compile
+all Java sources. The following commands also enable the optional
+[untimed exporter](spool.md) and its tests.
 
 ```sh
-cargo test --locked --release --manifest-path "$w/Cargo.toml" --target-dir "$work/build"
+cargo build --locked --release --manifest-path "$w/Cargo.toml" --target-dir "$work/build" \
+    --features spool --bin wdbench-export
+cargo test --locked --release --manifest-path "$w/Cargo.toml" --target-dir "$work/build" --features spool
+python3 bench/vldb/test_verify_select.py -v
 WDBENCH_HTTP="$http" WDBENCH_IDS="$ids" WDBENCH_REFERENCE="$tool" \
-    python3 -m unittest discover -s "$w" -v
+    WDBENCH_EXPORT="$work/build/release/wdbench-export" python3 -m unittest discover -s "$w" -v
 ```
+
+Run [the delegated Linux checks](cgroup.md#temporary-service-example)
+separately. They require an empty cgroup v2 delegation, the HTTP and
+timed ID binaries, and a writable scratch directory allowing execution.
+Verify that all eight cgroup tests pass without skips.

@@ -1,0 +1,21 @@
+{
+  "revision": "9a783d5671d45820e784f7f96f900bccabbb927c",
+  "binary_sha256": "fa376079aa1323ec897565eefcb50a571b64026e5bb4800f68f789d1799772a3",
+  "figshare_sha256": "0239d18eda11a7de05ee525918c1ecc49d92a6a55db0a8d51a87eff37526475e",
+  "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "dictionary_fields": 364803889,
+  "lexical_reserved_bytes": 10935611612,
+  "predicate_groups": 825288511,
+  "memory_max_mib": 27648,
+  "swap_max_mib": 0,
+  "lbzip2_threads": 2,
+  "exit": 0,
+  "gnu_time": {
+    "User time (seconds)": "6347.88",
+    "System time (seconds)": "160.34",
+    "Percent of CPU this job got": "271%",
+    "Elapsed (wall clock) time (h:mm:ss or m:ss)": "39:53.49",
+    "Maximum resident set size (kbytes)": "22699752",
+    "Swaps": "0"
+  }
+}

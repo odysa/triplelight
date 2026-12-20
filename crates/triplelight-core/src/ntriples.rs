@@ -810,11 +810,17 @@ fn next_line_start(file: &mut std::fs::File, from: u64, size: u64) -> std::io::R
 }
 
 /// Splits an N-Triples file into at most `parts` readers at line breaks, for parallel parsing. Their triples,
-/// concatenated in order, are the file's.
+/// concatenated in order, are the file's. A pipe is consumed once by
+/// a single reader because it cannot be reopened at byte boundaries.
 pub fn split_ntriples_file(path: &std::path::Path, parts: usize) -> std::io::Result<Vec<impl Iterator<Item = Result<Triple, ReadError>> + use<>>> {
     use std::io::{Read, Seek, SeekFrom};
-    let size = std::fs::metadata(path)?.len();
     let mut file = std::fs::File::open(path)?;
+    let metadata = file.metadata()?;
+    let reader = |file: std::fs::File, len| {
+        read_ntriples(std::io::BufReader::with_capacity(256 * 1024, file.take(len)))
+    };
+    if !metadata.is_file() { return Ok(vec![reader(file, u64::MAX)]); }
+    let size = metadata.len();
     let mut bounds = vec![0u64];
     for i in 1..parts.max(1) as u64 {
         let at = next_line_start(&mut file, size * i / parts as u64, size)?;
@@ -825,7 +831,7 @@ pub fn split_ntriples_file(path: &std::path::Path, parts: usize) -> std::io::Res
     bounds.windows(2).map(|w| {
         let mut file = std::fs::File::open(path)?;
         file.seek(SeekFrom::Start(w[0]))?;
-        Ok(read_ntriples(std::io::BufReader::with_capacity(256 * 1024, file.take(w[1] - w[0]))))
+        Ok(reader(file, w[1] - w[0]))
     }).collect()
 }
 
