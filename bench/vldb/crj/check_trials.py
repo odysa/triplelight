@@ -7,11 +7,26 @@ from math import ceil
 from pathlib import Path
 from statistics import geometric_mean, median
 
-from trials import checksum, schedule, require
+from trials import checksum, controls, schedule, require
 
 
 def percentile(ns, percent):
     return sorted(ns)[ceil(len(ns) * percent / 100) - 1] / 1e6
+
+
+def check_settings(settings, recorded):
+    """A legacy receipt can omit a complete generation of inactive controls."""
+    expected = settings
+    if recorded == expected:
+        return
+    for group in (("open",), ("domain",), ("bridge",), ("support", "closed")):
+        require(all(controls[k] is None for controls in expected.values() for k in group),
+                "missing active policy controls")
+        expected = {arm: {k: v for k, v in values.items() if k not in group}
+                    for arm, values in expected.items()}
+        if recorded == expected:
+            return
+    raise ValueError("policy controls changed")
 
 
 def inspect(root):
@@ -26,6 +41,11 @@ def inspect(root):
     for name, sha in files.items():
         require(Path(name).name == name and checksum(root / name) == sha, "changed file")
     arms = list(dict.fromkeys(tag for _, tag in m["schedule"]))
+    if "policy_controls" in m:
+        settings = {a: controls(a) for a in arms}
+        check_settings(settings, m["policy_controls"])
+        require(m["factor_policy"] == {a: c["factor"] for a, c in settings.items() if c["factor"]},
+                "factor overrides changed")
     blocks = 1 + m["schedule"][-1][0]
     expected = ([(0, arm) for arm in arms] if m["diagnostics"] else list(schedule(arms, blocks)))
     require([list(e) for e in expected] == m["schedule"], "invalid mirror order")
