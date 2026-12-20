@@ -42,7 +42,7 @@ impl Side<'_> {
         let count = if closed { self.metadata.0[id as usize] as usize } else { width + 1 };
         let mut window = Window::empty(cursor.root, closed);
         for (_, v) in self.arrivals(Some(id), None, space).filter(|x| x.1 != cursor.root).take(count) {
-            window.add(self, v, width);
+            window.add(v, self.lookup(v).is_some(), width);
         }
         window
     }
@@ -71,20 +71,20 @@ impl Window {
         }
     }
 
-    fn add(&mut self, side: &Side<'_>, node: TermId, width: usize) {
+    fn add(&mut self, node: TermId, opened: bool, width: usize) {
         if self.len == width {
             self.truncated = true;
         } else {
             // This role directory grows only at demand boundaries.
-            self.neighbors[self.len] = (node, side.lookup(node).is_some());
+            self.neighbors[self.len] = (node, opened);
             self.len += 1;
         }
     }
 
-    fn advance(&mut self, side: &Side<'_>, next: Option<TermId>, width: usize) {
+    fn advance(&mut self, next: Option<(TermId, bool)>, width: usize) {
         if self.closed { return }
-        if let Some(v) = next {
-            if v != self.seed && !self.truncated { self.add(side, v, width) }
+        if let Some((v, opened)) = next {
+            if v != self.seed && !self.truncated { self.add(v, opened, width) }
         } else {
             self.closed = true;
         }
@@ -175,8 +175,8 @@ impl Searches<'_> {
             let live = !cut.left.closed || !cut.right.closed;
             let old = (cut.left.len, cut.right.len);
             if live {
-                cut.left.advance(&self.forward, x, width);
-                cut.right.advance(&self.reverse, y, width);
+                cut.left.advance(x.map(|v| (v, self.forward.lookup(v).is_some())), width);
+                cut.right.advance(y.map(|v| (v, self.reverse.lookup(v).is_some())), width);
             }
             if let Some(proof) = self.known(pair, f, r, &mut None, space) { return Some(proof) }
             if x.is_some_and(|v| self.reverse.has(r, v)) || y.is_some_and(|v| self.forward.has(f, v)) {
