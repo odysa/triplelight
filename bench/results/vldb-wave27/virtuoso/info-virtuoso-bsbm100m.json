@@ -1,0 +1,42 @@
+{
+  "dataset": "bsbm100m",
+  "boot": "0f8526e0-ba36-4f90-80e2-2f842399fff2",
+  "input_sha256": "9f72d493f1a8040558afdeb5b719dae9037625bb4911b36387a44746097707ba",
+  "load_s": 1104.896,
+  "store_mb": 7834.02,
+  "image": "openlink/virtuoso-opensource-7@sha256:0dbe1ab4fa0cb7bbafc1f6c0c2b0a5d6f22d918dbd17672f2ddb24580aa6756a",
+  "settings": [
+    "Parameters_NumberOfBuffers=1000000",
+    "Parameters_MaxDirtyBuffers=750000",
+    "Parameters_MaxQueryMem=4G",
+    "Parameters_ThreadsPerQuery=4",
+    "Parameters_DirsAllowed=.,/import,/usr/share/proj",
+    "SPARQL_ResultSetMaxRows=2000000",
+    "SPARQL_MaxQueryCostEstimationTime=0",
+    "SPARQL_MaxQueryExecutionTime=300"
+  ],
+  "grant_warning": "GRANT failed",
+  "clear_before_each_request": false,
+  "queries_sha256": {
+    "q001": "8797e9da221ae4ce9ab223b1fc563f18d951028feea201552f37ccf0244094a2",
+    "q002": "9f7b15af77c9d722ee10f657f599a1e0fda1b7f437f3baac664ba9368f08fca2",
+    "q003": "213645948facec04c44e945d02c946d88189b9f558419b5fd9f7be79b170cba7",
+    "q004": "c1d6230044d8583cb3d95a5eda25c4f7fc62a8ac6646667feb311b63877c1ae1",
+    "q005": "ad930bfeeabe7be1e6fb350a1594d98df02a7e8ea9e9de89bdf9fe8ce936cdd6",
+    "q006": "459b2f3ba6d5f01eb6f03f3e1a1fafb76bcd9435db4710de3186f688666048d5",
+    "q007": "8e67944f1854337bad6f2a92716e08d35fcd22d6aeab7c284317acb8bde89a31",
+    "q008": "1bf903168f56c5b5abfef72ced42a41641811181b0fee2a538d838b57d09f76e",
+    "q009": "5ad1f7377f6aeaceff901953cf138e1b93884c20a5bc3dd81c3a26be7d97ce45",
+    "q010": "bcab845e595ba8fe3e86ffdd9723252212aba1a6529628e7ae8e220701dd18a8",
+    "q011": "200459c5a69e1ced9f399fe009d4378d2c3e46757d81e70b7c777499bd24295f",
+    "q012": "2402660e692bb4b377798aa23c65995cb96c846ec1809aaf2da9ea77354390fc",
+    "q013": "521ed2446df8ed2a9b6af46360f7729e056cc46445253161f5f7c76001cbad61",
+    "q014": "2ac539dfdaac2a902b30d69bcf351928c967cd39526f4553f7252d4dafc4cd4e",
+    "q015": "722052c041b33db975284dbd9bf23951cb17b6a784604263d48eb8b89a390a51",
+    "q016": "fe67541952da24d1df79fe7e52ed37843559c4027c02355b91603c0d839be7f4",
+    "q019": "97d51668d301ac4ae79d5d68fbe89f40a77d2365f0715938b9accfff15886127",
+    "q022": "30935b43082a4966da971b9023d118a5118a21a2d937dd11548c9f0522c7abd9",
+    "q023": "2de65b73a5654b958599ba515fbce739fcba3f0786d1c2305efb36cac9382a2f",
+    "q024": "dbb83ebe960f3b13b8685b8988b8b6ee4329de475a08280410fb07b1e917b7a4"
+  }
+}
