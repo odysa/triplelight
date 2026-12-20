@@ -22,6 +22,8 @@ Each subject has one category among 64 IRIs, another among eight IRIs and one of
 | `flat`, `materialized`, `sparse` | Reordered three-column projections over joins, unions and a missing variable |
 | `complete` | All pattern variables retained and an extra unbound variable |
 
+`--group-controls` adds three queries and leaves the default controls intact. `groups-sparse` groups by two variables separated by another binding in the input and checks integer sums. `groups-values` also tracks distinct values through both a variable and a string expression. `singleton-sparse` retains the subject in a nonadjacent key and produces one group per item.
+
 `--full-projections` adds `complete-all` and `partial-all`, each returning one row per item. This exercises large output transport and increases client memory during canonicalization. The default controls bound exported result sizes even as the input grows.
 
 The [mode runner](modes.py) records two warmups and the requested number of timed samples per process in HTTP, owned and ID modes. With a baseline it runs A, B, B, A for each mode. HTTP includes loopback transport and serialization. Embedded measurements consume every returned row and exclude answer validation, serialization and result destruction. The report records binary, query and manifest digests. Linux HTTP peak RSS is a cumulative process high-water mark. Retain the oracle, mode report, build flags and hardware details together. Compare each mode and control separately.

@@ -39,6 +39,21 @@ class DistinctTuplesTests(unittest.TestCase):
         self.assertEqual(answers["singleton"][0], 17)
         self.assertNotEqual(answers["singleton"], answers["repeated"])
 
+    def test_optional_groups_preserve_existing_queries(self):
+        size = 8741
+        _, triples, groups, combinations = fixture.graph(io.BytesIO(), size)
+        with tempfile.TemporaryDirectory() as work:
+            default = Path(work) / "base"
+            extra = Path(work) / "extra"
+            base = fixture.queries(default, size, triples, groups, combinations)
+            answers = fixture.queries(extra, size, triples, groups, combinations, group_controls=True)
+            for name, digest in base.items():
+                self.assertEqual(answers[name], digest)
+                self.assertEqual((default / f"{name}.rq").read_bytes(), (extra / f"{name}.rq").read_bytes())
+        self.assertEqual(answers["groups-sparse"][0], 1088)
+        self.assertEqual(answers["groups-values"][0], 1088)
+        self.assertEqual(answers["singleton-sparse"], answers["singleton"])
+
     def test_reject_mismatched_bags_and_missing_queries(self):
         expected = {"a": [1, "ab"], "b": [2, "cd"]}
         measured = {name: {"answer": pair} for name, pair in expected.items()}

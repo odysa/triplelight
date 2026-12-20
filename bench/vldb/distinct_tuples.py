@@ -45,7 +45,7 @@ def graph(out, items):
     return digest.hexdigest(), triples, groups, combinations
 
 
-def queries(directory, items, triples, groups, combinations, full=False):
+def queries(directory, items, triples, groups, combinations, full=False, group_controls=False):
     directory.mkdir()
     answers = {}
 
@@ -79,6 +79,19 @@ def queries(directory, items, triples, groups, combinations, full=False):
     ]:
         case(name, f"{counts} WHERE {{ {body} }} GROUP BY ?g ?s OFFSET {items - 17} LIMIT 17",
              "d n", [dict(d=integer(1), n=integer(degree))] * 17)
+
+    if group_controls:
+        sizes = Counter((i % 64, i % 17) for i in range(items))
+        degrees = Counter((g, v) for g, _, v in combinations)
+        case("groups-sparse", f"?v ?g {counts} (SUM(?v) AS ?sum) WHERE {{ {star} }} GROUP BY ?v ?g",
+             "v g d n sum", (dict(v=integer(v), g=iri(f"g{g}"), d=integer(n), n=integer(n), sum=integer(v * n))
+                              for (g, v), n in sizes.items()))
+        case("groups-values", f"?v ?g {counts} (COUNT(DISTINCT ?h) AS ?k) (COUNT(DISTINCT STR(?h)) AS ?e) "
+             f"WHERE {{ {star} }} GROUP BY ?v ?g", "v g d n k e",
+             (dict(v=integer(v), g=iri(f"g{g}"), d=integer(n), n=integer(n),
+                   k=integer(degrees[g, v]), e=integer(degrees[g, v])) for (g, v), n in sizes.items()))
+        case("singleton-sparse", f"{counts} WHERE {{ {star} }} GROUP BY ?v ?s OFFSET {items - 17} LIMIT 17",
+             "d n", [dict(d=integer(1), n=integer(1))] * 17)
 
     def distinct_size(name, select, body, expected):
         subquery = f"SELECT DISTINCT {select} WHERE {{ {body} }}"
@@ -120,6 +133,7 @@ def main():
     parser.add_argument("work", type=Path, help="new directory for graph, queries, oracle, store and results")
     parser.add_argument("--items", type=int, default=120000)
     parser.add_argument("--full-projections", action="store_true", help="also emit item-sized result bags")
+    parser.add_argument("--group-controls", action="store_true", help="include sparse and mixed value groups")
     parser.add_argument("--generate-only", action="store_true", help="write graph, queries and oracle only")
     parser.add_argument("--release", type=Path, default=Path("target/release"))
     parser.add_argument("--baseline", type=Path, help="second release directory for an ABBA comparison")
@@ -133,7 +147,7 @@ def main():
     rdf, suite, store = work / "data.nt", work / "queries", work / "store"
     with rdf.open("wb") as out:
         sha, triples, groups, combinations = graph(out, args.items)
-    answers = queries(suite, args.items, triples, groups, combinations, args.full_projections)
+    answers = queries(suite, args.items, triples, groups, combinations, args.full_projections, args.group_controls)
     oracle = dict(items=args.items, triples=triples, data_sha256=sha, answers=answers)
     (work / "oracle.json").write_text(json.dumps(oracle, indent=2) + "\n")
     if args.generate_only:
