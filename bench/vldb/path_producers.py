@@ -94,7 +94,7 @@ def request(url, text, trace):
             raise
         answer = None
     plan = os.pread(trace.fileno(), 65536, start).decode(errors="replace")
-    labels = re.findall(r"\b(?:strategy|access|path_selection)=[a-zA-Z0-9-]+", plan)
+    labels = re.findall(r"\b(?:strategy|access|path_selection|edge_ids|edge_bytes)=[a-zA-Z0-9-]+", plan)
     return dict(answer=answer, status=503 if answer is None else 200, plan=labels)
 
 
