@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 
+import rectangle
 from families import ABSENT, EDGE, SIZES, Graph, families, node
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -68,7 +69,12 @@ def generate(folder, split, sizes):
     if not sizes or tuple(n for n in SIZES[split] if n in sizes) != tuple(sizes):
         raise ValueError("use a nonempty ordered subset of the registered sizes for the requested split")
     g = Graph()
-    tests = [case for n in sizes for case in families(g, n)]
+    if split == "rectangle":
+        controls, extra = rectangle.fixtures(g, sizes)
+        tests = []
+    else:
+        controls, extra = [], []
+        tests = [case for n in sizes for case in families(g, n)]
     oracle = Reachable(g.edges)
     folder.mkdir()
     queries = folder / "queries"
@@ -77,8 +83,11 @@ def generate(folder, split, sizes):
     with graph.open("xb") as out:
         for s, t in sorted(g.edges):
             out.write(f"<{node(s)}> <{EDGE}> <{node(t)}> .\n".encode())
+        for s, p, t in extra:
+            out.write(f"<{s}> <{p}> <{t}> .\n".encode())
+    markers = {t for _, _, t in extra}
     result = dict(format="crj-workloads-v1", split=split, sizes=list(sizes), predicate=EDGE,
-                  graph_sha256=digest(graph.read_bytes()), triples=len(g.edges), nodes=len(oracle.nodes), cases=[])
+                  graph_sha256=digest(graph.read_bytes()), triples=len(g.edges) + len(extra), nodes=len(oracle.nodes) + len(markers), cases=[])
     batches = []
     for case in tests:
         name = f"{case.family}-{case.n}"
@@ -92,6 +101,14 @@ def generate(folder, split, sizes):
             record["oracle_index"] = len(batches)
             batches.append(dict(plus=case.plus, inverse=case.inverse, pairs=case.pairs))
         result["cases"].append(record)
+    if split == "rectangle":
+        result["iris"] = [node(i) for i in sorted(oracle.nodes)] + sorted(markers | {EDGE, rectangle.LEFT, rectangle.RIGHT})
+        for meta, request, expected in rectangle.cases(controls):
+            name = f"{meta['family']}-{meta['n']}"
+            (queries / (name + ".rq")).write_bytes(request)
+            doc = json.dumps({"head": {"vars": meta["variables"]}, "results": {"bindings": expected}}).encode()
+            result["cases"].append(dict(id=name, query_sha256=digest(request), **meta,
+                                        typed=canonical(doc, False), ordered=canonical(doc, True)))
     if split == "tiny":
         # Synthetic integer labels are not database IDs. The caller must map
         # labels before comparing any actual engine cursor trace.

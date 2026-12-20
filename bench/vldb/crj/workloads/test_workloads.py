@@ -87,6 +87,22 @@ class Workloads(unittest.TestCase):
             self.assertEqual(len(set(map(tuple, batch["pairs"]))), case["pairs"])
             self.assertEqual((batch["plus"], batch["inverse"]), (case["plus"], case["inverse"]))
 
+    def test_rectangle_producers_preserve_boolean_counts(self):
+        root = self.root.parent / "rectangle"
+        data = generate(root, "rectangle", SIZES["rectangle"])
+        self.assertEqual(data["triples"], 122)
+        cases = {r["id"]: r for r in data["cases"]}
+        for n in SIZES["rectangle"]:
+            values = cases[f"rectangle-values-{n}"]
+            counted = cases[f"rectangle-values-count-{n}"]
+            self.assertEqual(values["rows"], n * (n + 1))
+            self.assertEqual(values["typed"][0], 2 * n)
+            self.assertEqual(counted["typed"][0], 1)
+            for metric in ("typed", "ordered"):
+                self.assertEqual(cases[f"rectangle-join-{n}"][metric], values[metric])
+                self.assertEqual(cases[f"rectangle-join-count-{n}"][metric], counted[metric])
+            self.assertIn(b"COUNT(*)", (root / "queries" / f"rectangle-join-count-{n}.rq").read_bytes())
+
     def test_frozen_sizes_and_determinism(self):
         self.assertTrue(set(SIZES["train"]).isdisjoint(SIZES["held"]))
         other = self.root.parent / "other"
