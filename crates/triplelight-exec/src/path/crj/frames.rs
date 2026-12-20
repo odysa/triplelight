@@ -21,8 +21,28 @@ enum Policy {
     Carry,
 }
 
-fn selected() -> (Policy, bool) {
-    static MODE: OnceLock<(Policy, bool)> = OnceLock::new();
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Frontier {
+    #[default]
+    Hash,
+    Ordered,
+    Bracket,
+    Both,
+}
+
+impl Frontier {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Hash => "hash",
+            Self::Ordered => "ordered",
+            Self::Bracket => "bracket",
+            Self::Both => "both",
+        }
+    }
+}
+
+fn selected() -> (Policy, bool, Frontier) {
+    static MODE: OnceLock<(Policy, bool, Frontier)> = OnceLock::new();
     *MODE.get_or_init(|| {
         let policy = match std::env::var("TL_CRJ_FRAME").as_deref() {
             Ok("control") => Policy::Control,
@@ -34,8 +54,26 @@ fn selected() -> (Policy, bool) {
             Ok("carry") => Policy::Carry,
             _ => Policy::Off,
         };
-        (policy, std::env::var_os("TL_CRJ_FRAME_ORDER").is_some())
+        let options = if matches!(policy, Policy::Meeting | Policy::Carry) {
+            match std::env::var("TL_CRJ_FRONTIER").as_deref() {
+                Ok("ordered") => Frontier::Ordered,
+                Ok("bracket") => Frontier::Bracket,
+                Ok("both") => Frontier::Both,
+                _ => Frontier::Hash,
+            }
+        } else {
+            Frontier::Hash
+        };
+        (
+            policy,
+            std::env::var_os("TL_CRJ_FRAME_ORDER").is_some(),
+            options,
+        )
     })
+}
+
+pub(super) fn ordered() -> bool {
+    matches!(selected().2, Frontier::Ordered | Frontier::Both)
 }
 
 pub(super) fn compressed() -> Option<FrameAccess> {
@@ -49,6 +87,9 @@ pub(super) fn compressed() -> Option<FrameAccess> {
 #[derive(Default)]
 pub(super) struct Trial {
     policy: Policy,
+    frontier: Frontier,
+    bracket: [u64; 2],
+    residency: [u64; 3],
     resumes: u64,
     advances: u64,
     ends: u64,
@@ -62,9 +103,10 @@ pub(super) struct Trial {
 
 impl Trial {
     pub(super) fn new(log: bool) -> Self {
-        let (policy, verify) = selected();
+        let (policy, verify, frontier) = selected();
         Self {
             policy,
+            frontier,
             order: (log && verify && policy != Policy::Off).then(Sha256::new),
             ..Self::default()
         }
@@ -112,6 +154,7 @@ impl Trial {
         predicate: TermId,
         key: TermId,
         root_prefix: impl FnOnce() -> Option<(TermId, TermId)>,
+        bracket: impl FnOnce() -> Option<bool>,
     ) -> Option<bool> {
         if !matches!(
             self.policy,
@@ -124,6 +167,12 @@ impl Trial {
         if key >= last {
             self.bounds += 1;
             return Some(key == last && last.0 != 0);
+        }
+        if matches!(self.frontier, Frontier::Bracket | Frontier::Both)
+            && let Some(hit) = bracket()
+        {
+            self.bracket[usize::from(hit)] += 1;
+            return Some(hit);
         }
         let result = probe.in_frame(&[predicate, root], key)?;
         self.members += 1;
@@ -163,6 +212,12 @@ impl Trial {
         }
     }
 
+    pub(super) fn residency(&mut self, counters: [u64; 3]) {
+        for (sum, value) in self.residency.iter_mut().zip(counters) {
+            *sum += value
+        }
+    }
+
     pub(super) fn lane_work(&mut self, work: FrameWork) {
         self.lane.reads += work.reads;
         self.lane.seeks += work.seeks;
@@ -177,6 +232,9 @@ impl Trial {
         }
         write!(out, ",\"frame_resumes\":{},\"frame_advances\":{},\"frame_ends\":{},\"direct_rounds\":{},\"root_questions\":{},\"root_bounds\":{},\"root_members\":{}",
                self.resumes, self.advances, self.ends, self.direct, self.questions, self.bounds, self.members).unwrap();
+        let [sorted, hashed, slots] = self.residency;
+        let [misses, hits] = self.bracket;
+        write!(out, ",\"frontier\":\"{}\",\"frontier_sorted\":{sorted},\"frontier_hashed\":{hashed},\"frontier_slots\":{slots},\"bracket_misses\":{misses},\"bracket_hits\":{hits}",self.frontier.name()).unwrap();
         if matches!(self.policy, Policy::Packed | Policy::Carry) {
             let lane = self.lane;
             write!(

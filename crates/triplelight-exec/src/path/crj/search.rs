@@ -6,7 +6,7 @@ mod deferred;
 mod postings;
 
 use super::labels::Labels;
-use super::index::{END, Record, Space, Table};
+use super::index::{Discoveries, END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
 use super::telemetry::Meter;
 use crate::{UNBOUND, model::{Perm, TermId}, storage::{Probe, Snapshot}, storage_failure};
@@ -110,7 +110,7 @@ enum Front {
 struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
-    seen: Table<Arrival>,
+    seen: Discoveries<Arrival>,
     arena: arena::Directory,
     postings: Table<postings::Item>,
     credits: Table<postings::Credit>,
@@ -118,7 +118,7 @@ struct Side<'g> {
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Discoveries::new(super::frames::ordered()), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -136,7 +136,7 @@ impl<'g> Side<'g> {
     fn count(&self) -> usize { self.roots.len() }
 
     fn finish(&self, meter: &mut Meter) -> usize {
-        meter.close_probe(&*self.probe);
+        meter.close_probe(&*self.probe, self.seen.residency());
         self.count()
     }
 
@@ -148,14 +148,27 @@ impl<'g> Side<'g> {
     fn exhausted(&self, id: u32) -> bool { self.roots.get(id).done() }
 
     fn has(&self, root: u32, endpoint: TermId) -> bool {
-        self.seen.find((root, endpoint)).is_some()
+        self.seen.has((root, endpoint))
     }
 
     fn reached(&self, id: u32, p: TermId, key: TermId, meter: &mut Meter) -> bool {
         meter.posting_member(&*self.probe, p, key, || {
             let c = self.roots.get(id);
             (c.node == c.root).then_some((c.root, c.last))
-        }).unwrap_or_else(|| self.has(id, key))
+        }, || self.bracket(id, key)).unwrap_or_else(|| self.has(id, key))
+    }
+
+    /// Only the root posting is sorted. Its minimum, cardinality and
+    /// adjacent final two arrivals can certify a point without a search.
+    /// Adjacent global ordinals are usable only for the same root.
+    fn bracket(&self, id: u32, key: TermId) -> Option<bool> {
+        let c = self.roots.get(id);
+        debug_assert!(c.node == c.root && key < c.last && c.len > 0);
+        let first = self.seen.get(c.first).value;
+        if key <= first { return Some(key == first) }
+        if c.last.0 - first.0 == u64::from(c.len - 1) { return Some(true) }
+        let penultimate = self.seen.get(c.tail - 1);
+        (penultimate.origin == id && key >= penultimate.value).then_some(key == penultimate.value)
     }
 
     /// One logical event is a returned edge or an end-of-list, including
