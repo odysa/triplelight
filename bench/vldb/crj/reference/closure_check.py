@@ -53,12 +53,15 @@ def read_bag(stream, variables):
 
 def compute(args):
     pool = {case.key: case for case in cases(args.source, "full")}
-    selected = [pool[f"c2rpqs/{i}"] for i in NUMBERS]
-    evidence = manifest(selected, "closure-links-v1")
+    support = getattr(args, "support", False)
+    numbers = (6, 273, 152) if support else NUMBERS
+    checker = "HdtSupport" if support else "HdtClosure"
+    selected = [pool[f"c2rpqs/{i}"] for i in numbers]
+    evidence = manifest(selected, "closure-support-v1" if support else "closure-links-v1")
     evidence.update(hdt.identity(args))
     evidence["index_sha256"] = hdt.verify_index(args.index, evidence["hdt_sha256"])
     plan = mapping(WD / "variant.json", evidence)
-    source = [WD / "jena/HdtVariant.java", HERE / "HdtClosure.java"]
+    source = [WD / "jena/HdtVariant.java", HERE / f"{checker}.java"]
     evidence["sources"] = {f.name: digest(f.read_bytes()) for f in source}
     evidence["java"] = subprocess.check_output([args.java, "-version"], text=True,
                                                 stderr=subprocess.STDOUT).splitlines()[0]
@@ -68,7 +71,7 @@ def compute(args):
         command = hdt.java_command(args, scratch)
         subprocess.run(["javac", "-cp", command[-1], "-d", scratch, *source], check=True)
         command[-1] = scratch + os.pathsep + command[-1]
-        command.extend(["HdtClosure", args.store, str(args.expected_triples), "-", "-",
+        command.extend([checker, args.store, str(args.expected_triples), "-", "-",
                         str(args.expected_subjects), args.index / "reverse.foq", *plan])
         payload = b"".join(case.query + b"\n" for case in selected)
         subprocess.run(command, input=payload, stdout=wire, check=True, timeout=args.timeout)
@@ -86,6 +89,7 @@ def main(argv=None):
     parser.add_argument("--index", required=True, type=Path)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument("--support", action="store_true", help="interpret the three support queries by independent HDT probes")
     parser.set_defaults(heap_mb=4096)
     args = parser.parse_args(argv)
     hdt.validate(parser, args)

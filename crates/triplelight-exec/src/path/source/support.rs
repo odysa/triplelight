@@ -97,6 +97,43 @@ impl Supports {
         Some(())
     }
 
+    /// Deliver one occurrence per (seed, reached vertex, incident leaf).
+    /// A support mask has to be complete before its leaf list is opened.
+    /// Batch-local marks and queue storage are reused on the next call.
+    fn extend<S: Snapshot + ?Sized>(
+        &mut self,
+        graph: &S,
+        walk: &Walk,
+        seeds: &[TermId],
+        (order, predicate): (Perm, TermId),
+        check: impl Fn(),
+        mut emit: impl FnMut(TermId, TermId, TermId),
+    ) -> Option<()> {
+        self.propagate(graph, seeds, walk, &check)?;
+        let mut edge = graph.probe(order);
+        for (&mid, mark) in &self.marks {
+            if mark.reached == 0 {
+                continue;
+            }
+            check();
+            self.probes += 1;
+            edge.visit(&[predicate, mid], &mut |value| {
+                let mut bits = mark.reached;
+                while bits != 0 {
+                    if self.outputs.is_multiple_of(4096) {
+                        check()
+                    }
+                    let seed = seeds[bits.trailing_zeros() as usize];
+                    bits &= bits - 1;
+                    emit(seed, mid, value);
+                    self.outputs += 1;
+                }
+            })
+            .unwrap_or_else(|e| storage_failure(e));
+        }
+        Some(())
+    }
+
     fn report(&self, width: usize, seeds: usize, complete: bool) {
         use std::io::Write;
         let Some(file) = std::env::var_os("TL_CRJ_SUPPORT_LOG") else {
@@ -227,51 +264,129 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let mut out = self.list(self.row_bytes());
         let mut row = input.clone();
-        let complete = on_data!(self, |g| {
-            let mut edge = g.probe(arm.order);
-            let mut result = Some(());
-            for chunk in seeds.chunks(width) {
-                if state.propagate(g, chunk, &walk, || self.check()).is_none() {
-                    result = None;
-                    break;
-                }
-                for (&mid, mark) in &state.marks {
-                    if mark.reached == 0 {
-                        continue;
-                    }
-                    self.check();
-                    state.probes += 1;
-                    row[arm.key] = mid;
-                    edge.visit(&[arm.edge, mid], &mut |value| {
-                        row[arm.leaf] = value;
-                        let mut bits = mark.reached;
-                        while bits != 0 {
-                            if state.outputs.is_multiple_of(4096) {
-                                self.check()
-                            }
-                            row[seed] = chunk[bits.trailing_zeros() as usize];
-                            bits &= bits - 1;
-                            out.push_with(|| row.clone());
-                            state.outputs += 1;
-                        }
-                    })
-                    .unwrap_or_else(|e| storage_failure(e));
-                }
-            }
-            result
-        });
+        let complete = on_data!(self, |g| seeds.chunks(width).try_for_each(|chunk| {
+            state.extend(
+                g,
+                &walk,
+                chunk,
+                (arm.order, arm.edge),
+                || self.check(),
+                |target, middle, leaf| {
+                    row[seed] = target;
+                    row[arm.key] = middle;
+                    row[arm.leaf] = leaf;
+                    out.push_with(|| row.clone());
+                },
+            )
+        }));
         state.report(width, seeds.len(), complete.is_some());
         complete?;
         drop(state);
         drop(_space);
-        if !out.values.is_empty() && patterns.len() > 2 {
+        // Release the staged output charge before the ordinary BGP joins
+        // take ownership and account for the input rows themselves.
+        drop(seeds);
+        drop(_seed_charge);
+        let rows = out.values;
+        drop(out.charge);
+        if !rows.is_empty() && patterns.len() > 2 {
             let rest = patterns
                 .iter()
                 .enumerate()
                 .find(|(i, _)| *i != seed_index && *i != arm_index)?
                 .1;
-            return Some(self.eval_bgp(std::slice::from_ref(rest), out.values));
+            return Some(self.eval_bgp(std::slice::from_ref(rest), rows));
         }
-        Some(out.values)
+        Some(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bgp::sorted_probe_tests::Triples;
+
+    fn state(limit: usize) -> Supports {
+        Supports {
+            limit,
+            remaining: 1 << 16,
+            ..Supports::default()
+        }
+    }
+
+    fn walk(reverse: bool, zero: bool) -> Walk {
+        Walk {
+            predicate: Some(TermId(8)),
+            reverse,
+            zero,
+            once: false,
+        }
+    }
+
+    #[test]
+    fn batched_support_preserves_all_reachability_bits_and_never_adds_work() {
+        let seeds = [TermId(1), TermId(2), TermId(3)];
+        for mask in 0..512 {
+            let mut edges = Vec::new();
+            let mut closure = [0u8; 3];
+            for (i, row) in closure.iter_mut().enumerate() {
+                for j in 0..3 {
+                    if mask & (1 << (3 * i + j)) != 0 {
+                        edges.push([i as u64 + 1, 8, j as u64 + 1]);
+                        *row |= 1 << j;
+                    }
+                }
+            }
+            for k in 0..3 {
+                let reach = closure[k];
+                for row in &mut closure {
+                    if *row & (1 << k) != 0 {
+                        *row |= reach;
+                    }
+                }
+            }
+            let g = Triples::new(&edges);
+            for reverse in [false, true] {
+                for zero in [false, true] {
+                    let w = walk(reverse, zero);
+                    let mut group = state(3);
+                    group.propagate(&g, &seeds, &w, || {}).unwrap();
+                    let mut scalar = state(3);
+                    for (i, seed) in seeds.iter().enumerate() {
+                        scalar
+                            .propagate(&g, std::slice::from_ref(seed), &w, || {})
+                            .unwrap();
+                        for (j, key) in seeds.iter().enumerate() {
+                            let (a, b) = if reverse { (j, i) } else { (i, j) };
+                            let expected = zero && a == b || closure[a] & (1 << b) != 0;
+                            assert_eq!(group.marks[key].reached & (1 << i) != 0, expected);
+                            assert_eq!(
+                                scalar.marks.get(key).is_some_and(|m| m.reached != 0),
+                                expected
+                            );
+                        }
+                    }
+                    assert!(group.events <= scalar.events && group.lists <= scalar.lists);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn high_bit_and_exhaustion_guards() {
+        let seeds: Vec<_> = (1..=64).map(TermId).collect();
+        let mut edges: Vec<_> = (1..=64).map(|i| [i, 8, 65]).collect();
+        edges.extend([[65, 8, 66], [66, 8, 65]]);
+        let g = Triples::new(&edges);
+        let w = walk(false, false);
+        let mut group = state(66);
+        group.propagate(&g, &seeds, &w, || {}).unwrap();
+        assert_eq!(group.marks[&TermId(65)].reached, u64::MAX);
+        assert_eq!(group.marks[&TermId(66)].reached, u64::MAX);
+        assert_eq!((group.lists, group.events), (66, 66));
+        assert!(state(65).propagate(&g, &seeds, &w, || {}).is_none());
+        let mut short = state(66);
+        short.remaining = 131;
+        assert!(short.propagate(&g, &seeds, &w, || {}).is_none());
     }
 }
