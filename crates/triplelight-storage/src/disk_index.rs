@@ -8,7 +8,7 @@ use std::io::{self, ErrorKind, Seek, SeekFrom, Write};
 use std::os::unix::fs::FileExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 
 const MAGIC_V2: &[u8; 8] = b"RDFIDX02";
 const MAGIC_V3: &[u8; 8] = b"RDFIDX03";
@@ -29,7 +29,7 @@ pub const DEFAULT_SHARES: usize = 9;
 /// Cache shares when a base also has the six quad orders.
 pub const DATASET_SHARES: usize = 15;
 const ROW: u64 = 24;
-const BLOCK_ROWS: u64 = 256;
+pub(super) const BLOCK_ROWS: u64 = 256;
 const META: u64 = 56;
 // Instrumentation branch only: counters are process-wide and include concurrent
 // work; a single-query run after background statistics has finished isolates it.
@@ -608,6 +608,7 @@ pub struct DiskIndex<const N: usize = 3> {
     rotated: bool,
     cache: Vec<RwLock<CacheShard<N>>>,
     shard_capacity: usize,
+    verification: Mutex<()>,
     trace_slot: Option<usize>,
 }
 impl<const N: usize> DiskIndex<N>
@@ -735,6 +736,7 @@ where
         if data_pos != offset {
             return Err(invalid("index data length mismatch"));
         }
+        let share_bytes = cache_budget_mb().saturating_mul(1024 * 1024) / shares.max(1);
         Ok(Self {
             instance: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
             epoch: AtomicU64::new(0),
@@ -747,6 +749,7 @@ where
             legacy_sha256,
             compressed,
             rotated,
+            verification: Mutex::new(()),
             cache: (0..16)
                 .map(|_| {
                     RwLock::new(CacheShard {
@@ -756,11 +759,7 @@ where
                     })
                 })
                 .collect(),
-            shard_capacity: cache_budget_mb()
-                .saturating_mul(1024 * 1024)
-                .checked_div(shares.max(1) * 16 * BLOCK_ROWS as usize * row_bytes(N) as usize)
-                .unwrap_or(1)
-                .max(1),
+            shard_capacity: (share_bytes / (16 * BLOCK_ROWS as usize * row_bytes(N) as usize)).max(1),
         })
     }
     pub fn identity(&self) -> [u8; 32] {
@@ -1247,10 +1246,29 @@ where
     pub(super) fn block_count(&self) -> usize {
         self.blocks.len()
     }
-    /// Read and verify every data block; can be expensive for large indexes.
+    /// Payload budget left if every block is resident. Blocks distribute round-robin across shards.
+    pub(super) fn spare_cache_bytes(&self) -> u64 {
+        let capacity = self.shard_capacity * self.cache.len();
+        capacity.saturating_sub(self.block_count()) as u64 * BLOCK_ROWS * row_bytes(N)
+    }
+    /// One verifier may borrow the spare bytes and pin the cache at a time. Never wait
+    /// here: a Rayon worker may run another verification while the first is in flight.
+    pub(super) fn try_pin_cache(&self) -> Option<MutexGuard<'_, ()>> {
+        self.verification.try_lock().ok()
+    }
+    /// Reread and verify every data block, including blocks cached by previous passes.
     pub fn validate(&self) -> io::Result<()> {
-        for i in 0..self.blocks.len() {
-            self.block(i as u64)?;
+        if let Some(_pin) = self.try_pin_cache() {
+            self.clear_cache()?;
+            for i in 0..self.blocks.len() {
+                self.block(i as u64)?;
+            }
+        } else {
+            // Clearing a pinned cache would leave two complete generations resident.
+            let mut rows = Vec::new();
+            for i in 0..self.blocks.len() {
+                self.read_block_into(i as u64, &mut rows)?;
+            }
         }
         Ok(())
     }
@@ -1727,6 +1745,14 @@ mod tests {
         std::fs::write(&path, &bad).unwrap();
         let corrupt = DiskIndex::<4>::open(&path).unwrap();
         assert!(corrupt.validate().is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn cache_share_divisor_cannot_overflow() {
+        let path = std::env::temp_dir().join(format!("rdf-index-share-{}", std::process::id()));
+        write_index::<3>(File::create(&path).unwrap(), std::iter::empty()).unwrap();
+        let index = DiskIndex::<3>::open_with_share(&path, usize::MAX).unwrap();
+        assert_eq!(index.shard_capacity(), 1);
         std::fs::remove_file(path).unwrap();
     }
     #[test]

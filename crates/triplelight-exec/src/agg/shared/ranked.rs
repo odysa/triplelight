@@ -71,7 +71,8 @@ impl<'a> Ranking<'a> {
             && self.secondary.is_none_or(|s| s == key)
     }
 
-    /// Keep the compact pair and score until the stable prefix is known.
+    /// Common pairs share one evaluation and one copy of both counts.
+    /// Past the memo limit we still keep a separate tuple for each miss.
     /// Key IDs need no decoding at all unless the comparator asks for them.
     pub(super) fn select(
         &self,
@@ -82,22 +83,26 @@ impl<'a> Ranking<'a> {
         mut check: impl FnMut(),
         mut emit: impl FnMut(TermId, u64, u64, usize, TermId),
     ) {
-        let mut memo: FastMap<(u64, u64), TermId> = FastMap::default();
-        let mut groups = Vec::new();
+        let mut memo: FastMap<(u64, u64), usize> = FastMap::default();
+        let mut scores = Vec::new();
+        // Dense groups have a tight upper bound. Limit speculative space
+        // for sparse or almost-disjoint inputs to two MiB on 64-bit hosts.
+        let mut groups = Vec::with_capacity(pairs.size_hint().1.unwrap_or(0).min(1 << 17));
         for (i, (key, l, r)) in pairs.enumerate() {
             if i.is_multiple_of(4096) {
                 check();
             }
-            let value = if let Some(&v) = memo.get(&(l, r)) {
-                v
+            let code = if let Some(&slot) = memo.get(&(l, r)) {
+                slot
             } else {
-                let v = score(self.expression, l, r);
+                let slot = scores.len();
+                scores.push((l, r, score(self.expression, l, r)));
                 if memo.len() < 4096 {
-                    memo.insert((l, r), v);
+                    memo.insert((l, r), slot);
                 }
-                v
+                slot
             };
-            groups.push((key, l, r, value));
+            groups.push((key, code));
         }
         let decode = |id| (id != UNBOUND).then(|| resolve(id));
         let prefix = ranked_top(
@@ -105,7 +110,13 @@ impl<'a> Ranking<'a> {
             &self.desc,
             self.top,
             dict,
-            |i, k| if k == 0 { groups[i].3 } else { groups[i].0 },
+            |i, k| {
+                if k == 0 {
+                    scores[groups[i].1].2
+                } else {
+                    groups[i].0
+                }
+            },
             decode,
             &mut check,
         )
@@ -114,11 +125,16 @@ impl<'a> Ranking<'a> {
                 if i.is_multiple_of(4096) {
                     check();
                 }
-                decode(if k == 0 { groups[i].3 } else { groups[i].0 })
+                decode(if k == 0 {
+                    scores[groups[i].1].2
+                } else {
+                    groups[i].0
+                })
             })
         });
         for i in prefix {
-            let (key, l, r, value) = groups[i];
+            let (key, slot) = groups[i];
+            let (l, r, value) = scores[slot];
             emit(key, l, r, self.output, value);
         }
     }
