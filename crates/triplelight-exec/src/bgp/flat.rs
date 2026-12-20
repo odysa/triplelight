@@ -324,10 +324,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     out = bgp.eval_greedy(&remaining, &[], out, &mut post, None);
                 }
                 (out, if self.force_wide_tables { "wide-forced" } else { "wide-auto" })
-            } else if unbound_start && filters.is_empty() && self.stats.is_none() && selection.is_none()
-                && let Some(result) = bgp.filtered_edge(&pats, &flat, tr.as_mut())
-            {
-                result
             } else if self.wcoj
                 && unbound_start
                 && pats.len() >= 3
@@ -379,22 +375,25 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     );
                 };
                 let mut post = super::Consumer { filter: (!filters.is_empty()).then_some(&mut filter), distinct };
-                let result = match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
-                    Some((order, est)) => {
-                        if let Some(tr) = tr.as_mut() {
-                            tr.planned(&order, est)
-                        }
-                        (
-                            bgp.eval_order_with(&pats, &order, flat, &mut post, &mut selection, tr.as_mut()),
-                            "planner",
-                        )
+                let result = if unbound_start && selection.is_none()
+                    && post.filter.is_none() && post.distinct.is_none()
+                    && (self.budget.is_none() || self.stats.is_none())
+                    && let Some(result) = bgp.filtered_edge(&pats, &flat, tr.as_mut())
+                {
+                    result
+                } else if let Some((order, est)) = self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
+                    if let Some(tr) = tr.as_mut() {
+                        tr.planned(&order, est)
                     }
-                    None => {
-                        let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
-                            p.leaves(&pats, |name| self.vars.get(name).copied())
-                        });
-                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
-                    }
+                    (
+                        bgp.eval_order_with(&pats, &order, flat, &mut post, &mut selection, tr.as_mut()),
+                        "planner",
+                    )
+                } else {
+                    let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
+                        p.leaves(&pats, |name| self.vars.get(name).copied())
+                    });
+                    (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
                 };
                 if let (Some(state), Some(tr)) = (post.distinct, tr.as_mut()) {
                     state.explain(tr);
@@ -832,21 +831,44 @@ mod flat_select_tests {
         let mut triples = Vec::new();
         for i in 0..8192 {
             let key = iri(&format!("urn:k{i}"));
-            triples.push((key.clone(), iri("urn:edge"), int(i)));
+            triples.push((key.clone(), iri("urn:edge"), int(i % 37)));
             if i % 2 == 0 {
                 triples.push((key, iri("urn:member"), int(1)));
             }
         }
+        triples.push((iri("urn:k0"), iri("urn:rare"), int(1)));
         let mut snap = MemSnap::new(&triples);
+        let stats = Stats::from_snapshot(&snap).unwrap();
         let sql = "SELECT ?o ?s WHERE { ?s <urn:member> 1 . ?s <urn:edge> ?o } OFFSET 7 LIMIT 19";
         let budget = crate::MemoryBudget::new(1 << 20);
         let opts = Options { memory_budget: Some(&budget), ..Options::default() };
-        let (answer, trace) = plan_trace::capture(|| query_with(&snap, sql, &opts).unwrap());
-        let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
-        let QueryResult::Solutions { rows: expected, .. } = query(&snap, sql).unwrap() else { unreachable!() };
-        assert!(trace.iter().any(|t| t.contains("strategy=filtered-edge")), "{trace:?}");
-        assert_eq!(rows.len(), 19);
-        assert_eq!(rows, expected);
+        let expected: Vec<_> = (14..52).step_by(2).map(|i| {
+            vec![Some(int(i % 37)), Some(iri(&format!("urn:k{i}")))]
+        }).collect();
+        let planned = Options { stats: Some(&stats), ..Options::default() };
+        // A recent update can move the live prefix across the merge gate.
+        let member = snap.lookup(&iri("urn:member")).unwrap().unwrap();
+        let added = snap.lookup(&iri("urn:k0")).unwrap().unwrap();
+        let prior = Stats::from_spo(snap.matching(Perm::Spo, &[]).into_iter()
+            .filter(|r| (r[0], r[1]) != (added, member))).unwrap();
+        let stale = Options { stats: Some(&prior), ..Options::default() };
+        for options in [&opts, &planned, &stale, &Options::default()] {
+            let (answer, trace) = plan_trace::capture(|| query_with(&snap, sql, options).unwrap());
+            let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
+            assert!(trace.iter().any(|t| t.contains("strategy=filtered-edge")), "{trace:?}");
+            assert_eq!(rows, expected);
+        }
+        // Preserve existing witness pruning and skew-aware access. Neither
+        // fallback may start after emitting a partial fused result.
+        for (query, size) in [
+            ("SELECT DISTINCT ?o WHERE { ?s <urn:member> 1 . ?s <urn:edge> ?o }", 37),
+            ("SELECT ?s ?o WHERE { ?s <urn:rare> 1 . ?s <urn:edge> ?o }", 1),
+        ] {
+            let (answer, trace) = plan_trace::capture(|| query_with(&snap, query, &planned).unwrap());
+            let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
+            assert!(!trace.iter().any(|t| t.contains("strategy=filtered-edge")), "{trace:?}");
+            assert_eq!(rows.len(), size);
+        }
 
         // Selecting the path source during the first scan keeps one row.
         // Materializing the 4096-row join before that selection cannot fit.
@@ -860,8 +882,10 @@ mod flat_select_tests {
 
         for perm in [Perm::Pso, Perm::Pos] {
             snap.fail = Some(perm);
-            let err = query_with(&snap, sql, &opts).err().unwrap();
-            assert_eq!(err.kind, crate::QueryErrorKind::Storage);
+            for options in [&opts, &planned] {
+                let err = query_with(&snap, sql, options).err().unwrap();
+                assert_eq!(err.kind, crate::QueryErrorKind::Storage);
+            }
         }
     }
 

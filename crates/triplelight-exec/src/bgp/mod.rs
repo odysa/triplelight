@@ -559,7 +559,6 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn filtered_edge(
         &self, pats: &[[Slot; 3]], empty: &[TermId], trace: Option<&mut Trace>,
     ) -> Option<(Vec<TermId>, &'static str)> {
-        let budget = self.budget?;
         let [left, right] = pats else { return None };
         let (edge, (v, (perm, prefix)), edge_at) = if let Some(key) = member_key(left) {
             (right, key, 1)
@@ -596,7 +595,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 if allowed != x { continue }
                 if out.capacity() - out.len() < self.w {
                     self.check_budget(out.len().saturating_add(self.w));
-                    let capacity = n.saturating_mul(self.w as u64).min(budget.available() / 8);
+                    let capacity = n.saturating_mul(self.w as u64);
+                    let capacity = self.budget.map_or(capacity, |b| capacity.min(b.available() / 8));
                     let room = usize::try_from(capacity).unwrap_or(usize::MAX).saturating_sub(out.len());
                     out.reserve_exact(out.len().max(self.w * CHECK_ROWS).min(room));
                 }
