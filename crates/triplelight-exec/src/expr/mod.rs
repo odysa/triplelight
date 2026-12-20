@@ -688,7 +688,7 @@ fn call(
 /// The caller supplies a numeric lookup and may memoize repeated IDs within its budget.
 /// A variable whose value is unbound or not numeric makes the row fall back to the general evaluator,
 /// so results are identical to `eval` by construction (comparison is by `f64`, integer arithmetic is checked).
-pub(super) enum NumFilter { Cmp(Ordering, bool, NumExpr, NumExpr), And(Box<NumFilter>, Box<NumFilter>), Or(Box<NumFilter>, Box<NumFilter>), Not(Box<NumFilter>) }
+enum NumFilter { Cmp(Ordering, bool, NumExpr, NumExpr), And(Box<NumFilter>, Box<NumFilter>), Or(Box<NumFilter>, Box<NumFilter>), Not(Box<NumFilter>) }
 pub(super) enum NumExpr { Var(usize), Const(Num), Op(char, Box<NumExpr>, Box<NumExpr>), Float(Box<NumExpr>) }
 /// `Err(())`: this row needs the general evaluator.
 type Fast<T> = Result<T, ()>;
@@ -728,7 +728,7 @@ impl NumExpr {
 }
 
 impl NumFilter {
-    pub(super) fn compile(e: &Expression, vars: &std::collections::HashMap<String, usize>) -> Option<NumFilter> {
+    fn compile(e: &Expression, vars: &std::collections::HashMap<String, usize>) -> Option<NumFilter> {
         let cmp = |a: &Expression, b: &Expression, o: Ordering, eq: bool| Some(NumFilter::Cmp(o, eq, NumExpr::compile(a, vars)?, NumExpr::compile(b, vars)?));
         match e {
             Expression::Less(a, b) => cmp(a, b, Ordering::Less, false),
@@ -742,7 +742,7 @@ impl NumFilter {
         }
     }
     /// Three-valued result (`None` = error), mirroring `eval`; `Err` = fall back for this row.
-    pub(super) fn eval(&self, r: &[crate::model::TermId], val: &mut dyn FnMut(crate::model::TermId) -> Option<Num>) -> Fast<Option<bool>> {
+    fn eval(&self, r: &[crate::model::TermId], val: &mut dyn FnMut(crate::model::TermId) -> Option<Num>) -> Fast<Option<bool>> {
         Ok(match self {
             NumFilter::Cmp(o, eq, a, b) => {
                 let (Some(x), Some(y)) = (a.eval(r, val)?, b.eval(r, val)?) else { return Ok(None) };
