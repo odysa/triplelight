@@ -7,7 +7,17 @@ COUNT_PLANS = ("count", "pivot", "lazy", "compact", *ORBIT_PLANS)
 PLANS = ("witness", "overlap", *COUNT_PLANS)
 
 
-def check_orbit(event, answer, memory_mib):
+def check_orbit_budget(event, answer, memory_mib):
+    """A physical refusal must obey the same probe and reservation caps."""
+    minimum = event["chain_roots"] + int(bool(event["cover_roots"] or event["partial_roots"]))
+    if (event["orbit_probes"] > 16 * answer["step"]
+            or event["orbit_extensions"] > answer["step"] or event["orbit_attempts"] < minimum
+            or not 0 < event["orbit_bytes"] <= 512
+            or event["orbit_bytes"] + event.get("pivot_bytes", 0) > memory_mib << 20):
+        raise ValueError("orbit allowance or reservation exceeded")
+
+
+def check_orbit(event, answer):
     """Compare the covered roots' logical posting sizes to independent full BFS."""
     work = answer["work"]
     names = ("active_rows", "max_active", "pivot_values", "residual_values")
@@ -26,12 +36,6 @@ def check_orbit(event, answer, memory_mib):
             or shared and plan not in ("open-reciprocal", "open-orbit")
             or chain and plan == "open-reciprocal"):
         raise ValueError("overlap coverage or ablation drift")
-    if (event["orbit_probes"] > 16 * answer["step"]
-            or event["orbit_extensions"] > answer["step"]
-            or event["orbit_attempts"] < chain + int(bool(cover or partial))
-            or not 0 < event["orbit_bytes"] <= 512
-            or event["orbit_bytes"] + event.get("pivot_bytes", 0) > memory_mib << 20):
-        raise ValueError("orbit allowance or reservation exceeded")
     if compact:
         if (event["active_rows"] < compact or event["max_active"] * 16 > event["pivot_bytes"]
                 or event["shifted"] > answer["step"] * 64
@@ -62,6 +66,8 @@ def check_event(event, answer, memory_mib):
         raise ValueError("incorrect direct lower bound")
     if any(type(event[key]) is not bool for key in ("fallback", "pivot_declined") if key in event):
         raise ValueError("invalid fallback markers")
+    if strategy in ORBIT_TAGS or "orbit_bytes" in event:
+        check_orbit_budget(event, answer, memory_mib)
     if event.get("fallback"):
         if event.get("rows", 0) != 0 or event.get("multiplicity", 0) != 0:
             raise ValueError("partial result from a refused operator")
@@ -79,7 +85,7 @@ def check_event(event, answer, memory_mib):
                 or event["overlap_keys"] != answer["overlap"]):
             raise ValueError("incorrect aggregate or overlap")
         if strategy in ORBIT_TAGS:
-            check_orbit(event, answer, memory_mib)
+            check_orbit(event, answer)
             return
         if strategy == "open-count":
             fields = ("visited",)
@@ -123,6 +129,8 @@ def check_trace(plan, events, answer, memory_mib, *, aggregate, completed):
             raise ValueError(f"incomplete sequence diagnostic or oracle, missing {exc}") from exc
     if aggregate and plan in COUNT_PLANS:
         scalar, *events = events
+        if (plan in ORBIT_PLANS) != ("orbit_bytes" in scalar):
+            raise ValueError("missing or misplaced orbit counters")
         declines = plan != "count" and scalar["strategy"] == "open-count"
         if (scalar["strategy"] not in ("open-count", "open-" + plan)
                 or scalar.get("pivot_declined") is not declines):

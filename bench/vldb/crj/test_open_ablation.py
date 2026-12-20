@@ -48,6 +48,11 @@ class OpenAblation(unittest.TestCase):
                      compact_roots=0, partial_roots=0,
                      **{"logical_" + key: value for key, value in answer["work"].items()})
         check_event(event, answer, 1)
+        declined = dict(event, strategy="open-count", fallback=True, pivot_declined=True,
+                        rows=0, multiplicity=0, recovered_roots=0)
+        check_event(declined, answer, 1)
+        with self.assertRaises(ValueError):
+            check_event(dict(declined, orbit_probes=65), answer, 1)
         for corrupt in (dict(strategy="open-cover"), dict(orbit_probes=65), dict(orbit_bytes=513),
                         dict(orbit_attempts=1), dict(pivot_bytes=0), dict(logical_max_active=4),
                         dict(recovered_roots=0), dict(cover_roots=4), dict(partial_roots=1),
