@@ -1,0 +1,197 @@
+{
+  "format": "crj-disjoint-workers-v1",
+  "control_sha256": "22e5af3bc5fa1fb8f781710276ae83c99bdcdd7d2279671e44c60a56733bd1b4",
+  "key": "multiple_bgps/171",
+  "request_sha256": "d69ad5849adb7d09a87cd8065832faff236b7bb8b72f8f311ad24bcd2dcbcefc",
+  "manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "expected": [
+    0,
+    "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+  ],
+  "settings": {
+    "memory_mb": 1024,
+    "cache_mb": 16,
+    "grace": 2,
+    "startup_timeout": 90,
+    "expected_triples": 1253567798
+  },
+  "limits": {
+    "standard": {
+      "max_rows": 100000,
+      "max_bytes": 33554432,
+      "timeout": 60
+    },
+    "expanded": {
+      "max_rows": 1000000,
+      "max_bytes": 536870912,
+      "timeout": 180
+    }
+  },
+  "rayon_num_threads": 1,
+  "workers": {
+    "ids": "3e8012f5088cac28519d09385c585fcac5d0b920d22d5292bdd4f95fac590a3a",
+    "http": "1f738a381713d3a06e1402e0d8b605b3b870c8d2d2b0ea64f6ed5b662055cc18"
+  },
+  "attempts": [
+    {
+      "arm": "standard",
+      "mode": "ids",
+      "enabled": false,
+      "response": {
+        "status": "memory_limit",
+        "ids_ns": 39035416,
+        "wall_ns": 40047000,
+        "start": 1
+      }
+    },
+    {
+      "arm": "standard",
+      "mode": "ids",
+      "enabled": true,
+      "response": {
+        "status": "ok",
+        "ids_ns": 2471333,
+        "id_rows": 0,
+        "wall_ns": 2715958,
+        "start": 1,
+        "answer": {
+          "status": "ok",
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ]
+        },
+        "stream": {
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ],
+          "bytes": 80,
+          "wire_sha256": "e8619cc4e0a49949864691abe7f97fd33728be571a90e4f4afb64c212a4e7e16",
+          "ordered": false,
+          "spill_bytes_peak": 0
+        }
+      }
+    },
+    {
+      "arm": "standard",
+      "mode": "http",
+      "enabled": false,
+      "response": {
+        "status": "memory_limit",
+        "http_status": 503,
+        "http_ns": 25529792,
+        "wall_ns": 25616750,
+        "start": 1
+      }
+    },
+    {
+      "arm": "standard",
+      "mode": "http",
+      "enabled": true,
+      "response": {
+        "status": "ok",
+        "http_ns": 4954833,
+        "wall_ns": 5026750,
+        "start": 1,
+        "answer": {
+          "status": "ok",
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ]
+        },
+        "stream": {
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ],
+          "bytes": 80,
+          "wire_sha256": "e8619cc4e0a49949864691abe7f97fd33728be571a90e4f4afb64c212a4e7e16",
+          "ordered": false,
+          "spill_bytes_peak": 0
+        }
+      }
+    },
+    {
+      "arm": "expanded",
+      "mode": "ids",
+      "enabled": false,
+      "response": {
+        "status": "memory_limit",
+        "ids_ns": 34518000,
+        "wall_ns": 38908833,
+        "start": 1
+      }
+    },
+    {
+      "arm": "expanded",
+      "mode": "ids",
+      "enabled": true,
+      "response": {
+        "status": "ok",
+        "ids_ns": 4390375,
+        "id_rows": 0,
+        "wall_ns": 4899666,
+        "start": 1,
+        "answer": {
+          "status": "ok",
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ]
+        },
+        "stream": {
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ],
+          "bytes": 80,
+          "wire_sha256": "e8619cc4e0a49949864691abe7f97fd33728be571a90e4f4afb64c212a4e7e16",
+          "ordered": false,
+          "spill_bytes_peak": 0
+        }
+      }
+    },
+    {
+      "arm": "expanded",
+      "mode": "http",
+      "enabled": false,
+      "response": {
+        "status": "memory_limit",
+        "http_status": 503,
+        "http_ns": 34001625,
+        "wall_ns": 34219583,
+        "start": 1
+      }
+    },
+    {
+      "arm": "expanded",
+      "mode": "http",
+      "enabled": true,
+      "response": {
+        "status": "ok",
+        "http_ns": 7918083,
+        "wall_ns": 8058250,
+        "start": 1,
+        "answer": {
+          "status": "ok",
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ]
+        },
+        "stream": {
+          "typed": [
+            0,
+            "d493da11ec2ba2abf1b7b7ca8859c9f5ab978bd0dd660f47704e1980910c8a81"
+          ],
+          "bytes": 80,
+          "wire_sha256": "e8619cc4e0a49949864691abe7f97fd33728be571a90e4f4afb64c212a4e7e16",
+          "ordered": false,
+          "spill_bytes_peak": 0
+        }
+      }
+    }
+  ]
+}

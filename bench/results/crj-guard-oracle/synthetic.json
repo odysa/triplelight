@@ -1,0 +1,2367 @@
+{
+  "cases": 962,
+  "format": "guard-study-v1",
+  "offline": {
+    "16": 1190,
+    "256": 1206,
+    "32": 1206,
+    "4": 1104,
+    "64": 1206,
+    "8": 1170
+  },
+  "oracle_sha256": "b9d40117c93224fb7701b4f6bc6cb500bad0d6cd6fcad04a23c3c397bb26e3d0",
+  "policies": {
+    "defer": {
+      "16": {
+        "maximum": 16,
+        "quantiles": {
+          "p50": 4,
+          "p95": 16,
+          "p99": 16
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 434,
+          "calls": 6121,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 140,
+          "optional_survivors": 72,
+          "proved": 1068,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 4730
+        },
+        "trace_sha256": "b3a18a83a078982d16f2cbf3a4206000e128792cff19bd9644d62e62ed444ba8"
+      },
+      "256": {
+        "maximum": 84,
+        "quantiles": {
+          "p50": 4,
+          "p95": 39,
+          "p99": 55
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 514,
+          "calls": 8347,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 2,
+          "optional_survivors": 72,
+          "proved": 1206,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 6702
+        },
+        "trace_sha256": "29df5a01563d2c563363548b3999b7bd7d0588db1957390d5c900d75f4825b1b"
+      },
+      "32": {
+        "facets": {
+          "absent": {
+            "all_empty": 64,
+            "all_proved": 24,
+            "calls": 1808,
+            "empty": 232,
+            "frames": 232,
+            "missed": 88,
+            "optional_survivors": 32,
+            "proved": 144,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 1664
+          },
+          "arity_2": {
+            "all_empty": 65,
+            "all_proved": 51,
+            "calls": 1326,
+            "empty": 241,
+            "frames": 418,
+            "missed": 28,
+            "optional_survivors": 18,
+            "proved": 213,
+            "requests": 162,
+            "reuse": 61,
+            "seeks": 992
+          },
+          "arity_3": {
+            "all_empty": 379,
+            "all_proved": 367,
+            "calls": 3045,
+            "empty": 551,
+            "frames": 860,
+            "missed": 26,
+            "optional_survivors": 18,
+            "proved": 525,
+            "requests": 608,
+            "reuse": 60,
+            "seeks": 2556
+          },
+          "arity_4": {
+            "all_empty": 36,
+            "all_proved": 24,
+            "calls": 1422,
+            "empty": 208,
+            "frames": 348,
+            "missed": 26,
+            "optional_survivors": 18,
+            "proved": 182,
+            "requests": 96,
+            "reuse": 60,
+            "seeks": 1076
+          },
+          "arity_5": {
+            "all_empty": 36,
+            "all_proved": 24,
+            "calls": 1594,
+            "empty": 208,
+            "frames": 348,
+            "missed": 26,
+            "optional_survivors": 18,
+            "proved": 182,
+            "requests": 96,
+            "reuse": 60,
+            "seeks": 1222
+          },
+          "cover": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 602,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 358
+          },
+          "cycle": {
+            "all_empty": 2,
+            "all_proved": 0,
+            "calls": 15,
+            "empty": 6,
+            "frames": 6,
+            "missed": 2,
+            "optional_survivors": 0,
+            "proved": 4,
+            "requests": 2,
+            "reuse": 1,
+            "seeks": 12
+          },
+          "default": {
+            "all_empty": 436,
+            "all_proved": 418,
+            "calls": 3535,
+            "empty": 600,
+            "frames": 870,
+            "missed": 34,
+            "optional_survivors": 32,
+            "proved": 566,
+            "requests": 674,
+            "reuse": 49,
+            "seeks": 3130
+          },
+          "end": {
+            "all_empty": 0,
+            "all_proved": 0,
+            "calls": 936,
+            "empty": 88,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 0,
+            "proved": 88,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 676
+          },
+          "graph_var": {
+            "all_empty": 32,
+            "all_proved": 16,
+            "calls": 1492,
+            "empty": 368,
+            "frames": 528,
+            "missed": 40,
+            "optional_survivors": 16,
+            "proved": 328,
+            "requests": 96,
+            "reuse": 96,
+            "seeks": 1028
+          },
+          "holes": {
+            "all_empty": 16,
+            "all_proved": 8,
+            "calls": 908,
+            "empty": 112,
+            "frames": 232,
+            "missed": 16,
+            "optional_survivors": 8,
+            "proved": 96,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 656
+          },
+          "initial": {
+            "all_empty": 452,
+            "all_proved": 442,
+            "calls": 5579,
+            "empty": 976,
+            "frames": 1742,
+            "missed": 18,
+            "optional_survivors": 40,
+            "proved": 958,
+            "requests": 898,
+            "reuse": 201,
+            "seeks": 4182
+          },
+          "interval": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 636,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 384
+          },
+          "live": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 612,
+            "empty": 176,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 176,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 432
+          },
+          "mandatory": {
+            "all_empty": 444,
+            "all_proved": 418,
+            "calls": 4636,
+            "empty": 792,
+            "frames": 1278,
+            "missed": 54,
+            "optional_survivors": 0,
+            "proved": 738,
+            "requests": 770,
+            "reuse": 121,
+            "seeks": 3761
+          },
+          "merge": {
+            "all_empty": 16,
+            "all_proved": 8,
+            "calls": 1188,
+            "empty": 112,
+            "frames": 288,
+            "missed": 16,
+            "optional_survivors": 8,
+            "proved": 96,
+            "requests": 96,
+            "reuse": 48,
+            "seeks": 844
+          },
+          "named": {
+            "all_empty": 32,
+            "all_proved": 24,
+            "calls": 1172,
+            "empty": 128,
+            "frames": 288,
+            "missed": 16,
+            "optional_survivors": 16,
+            "proved": 112,
+            "requests": 96,
+            "reuse": 48,
+            "seeks": 844
+          },
+          "optional": {
+            "all_empty": 72,
+            "all_proved": 48,
+            "calls": 2751,
+            "empty": 416,
+            "frames": 696,
+            "missed": 52,
+            "optional_survivors": 72,
+            "proved": 364,
+            "requests": 192,
+            "reuse": 120,
+            "seeks": 2085
+          },
+          "partial": {
+            "all_empty": 73,
+            "all_proved": 32,
+            "calls": 3676,
+            "empty": 717,
+            "frames": 1157,
+            "missed": 89,
+            "optional_survivors": 36,
+            "proved": 628,
+            "requests": 193,
+            "reuse": 241,
+            "seeks": 2486
+          },
+          "stress": {
+            "all_empty": 64,
+            "all_proved": 24,
+            "calls": 1808,
+            "empty": 232,
+            "frames": 232,
+            "missed": 88,
+            "optional_survivors": 32,
+            "proved": 144,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 1664
+          },
+          "unit": {
+            "all_empty": 443,
+            "all_proved": 434,
+            "calls": 3711,
+            "empty": 491,
+            "frames": 817,
+            "missed": 17,
+            "optional_survivors": 36,
+            "proved": 474,
+            "requests": 769,
+            "seeks": 3360
+          }
+        },
+        "maximum": 32,
+        "quantiles": {
+          "p50": 4,
+          "p95": 32,
+          "p99": 32
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 466,
+          "calls": 7387,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 106,
+          "optional_survivors": 72,
+          "proved": 1102,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 5846
+        },
+        "trace_sha256": "eb12548d2a52c0391f31be529ebf758896e79a418c8c1c37f26a3d2bb35fd26a"
+      },
+      "4": {
+        "maximum": 4,
+        "quantiles": {
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 353,
+          "calls": 3258,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 611,
+          "optional_survivors": 72,
+          "proved": 597,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 2687
+        },
+        "trace_sha256": "05d3fd92859c84760dd0ecbead5431949a6c03dcb5419a921bd47ceff6279831"
+      },
+      "64": {
+        "maximum": 64,
+        "quantiles": {
+          "p50": 4,
+          "p95": 39,
+          "p99": 55
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 508,
+          "calls": 8275,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 18,
+          "optional_survivors": 72,
+          "proved": 1190,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 6646
+        },
+        "trace_sha256": "45cfb862d599752c93b31d9a4413df50d055b722c85a66aada7a740bdabbdd5b"
+      },
+      "8": {
+        "maximum": 8,
+        "quantiles": {
+          "p50": 4,
+          "p95": 8,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 406,
+          "calls": 4525,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 292,
+          "optional_survivors": 72,
+          "proved": 916,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 3469
+        },
+        "trace_sha256": "bd61a62865b17656556bca89b648262b99d995d4b075b71e78d41499025fd210"
+      }
+    },
+    "pairwise": {
+      "16": {
+        "maximum": 16,
+        "quantiles": {
+          "p50": 9,
+          "p95": 16,
+          "p99": 16
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 472,
+          "calls": 9038,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 160,
+          "optional_survivors": 72,
+          "proved": 1048,
+          "requests": 962,
+          "seeks": 6268
+        },
+        "trace_sha256": "e6ceecb87b9ea0e737a38a703d0a37a3ed8838e19920a000b6dde874a8b7945d"
+      },
+      "256": {
+        "maximum": 256,
+        "quantiles": {
+          "p50": 9,
+          "p95": 61,
+          "p99": 104
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 496,
+          "calls": 16134,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 22,
+          "optional_survivors": 72,
+          "proved": 1186,
+          "requests": 962,
+          "seeks": 13000
+        },
+        "trace_sha256": "fc755cbb467617f72fd642d1ff0e859ecb718d494f9e479672e1698649d1c3b2"
+      },
+      "32": {
+        "facets": {
+          "absent": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 312,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "seeks": 0
+          },
+          "arity_2": {
+            "all_empty": 65,
+            "all_proved": 61,
+            "calls": 1445,
+            "empty": 241,
+            "frames": 418,
+            "missed": 6,
+            "optional_survivors": 18,
+            "proved": 235,
+            "requests": 162,
+            "seeks": 815
+          },
+          "arity_3": {
+            "all_empty": 379,
+            "all_proved": 367,
+            "calls": 5769,
+            "empty": 551,
+            "frames": 860,
+            "missed": 14,
+            "optional_survivors": 18,
+            "proved": 537,
+            "requests": 608,
+            "seeks": 4645
+          },
+          "arity_4": {
+            "all_empty": 36,
+            "all_proved": 30,
+            "calls": 2176,
+            "empty": 208,
+            "frames": 348,
+            "missed": 8,
+            "optional_survivors": 18,
+            "proved": 200,
+            "requests": 96,
+            "seeks": 1512
+          },
+          "arity_5": {
+            "all_empty": 36,
+            "all_proved": 30,
+            "calls": 2362,
+            "empty": 208,
+            "frames": 348,
+            "missed": 10,
+            "optional_survivors": 18,
+            "proved": 198,
+            "requests": 96,
+            "seeks": 1654
+          },
+          "cover": {
+            "all_empty": 16,
+            "all_proved": 4,
+            "calls": 1500,
+            "empty": 112,
+            "frames": 232,
+            "missed": 14,
+            "optional_survivors": 8,
+            "proved": 98,
+            "requests": 64,
+            "seeks": 1070
+          },
+          "cycle": {
+            "all_empty": 2,
+            "all_proved": 0,
+            "calls": 29,
+            "empty": 6,
+            "frames": 6,
+            "missed": 2,
+            "optional_survivors": 0,
+            "proved": 4,
+            "requests": 2,
+            "seeks": 23
+          },
+          "default": {
+            "all_empty": 436,
+            "all_proved": 408,
+            "calls": 6090,
+            "empty": 600,
+            "frames": 870,
+            "missed": 38,
+            "optional_survivors": 32,
+            "proved": 562,
+            "requests": 674,
+            "seeks": 5052
+          },
+          "end": {
+            "all_empty": 0,
+            "all_proved": 0,
+            "calls": 1650,
+            "empty": 88,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 0,
+            "proved": 88,
+            "requests": 64,
+            "seeks": 1188
+          },
+          "graph_var": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 2016,
+            "empty": 368,
+            "frames": 528,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 368,
+            "requests": 96,
+            "seeks": 1048
+          },
+          "holes": {
+            "all_empty": 16,
+            "all_proved": 8,
+            "calls": 1556,
+            "empty": 112,
+            "frames": 232,
+            "missed": 16,
+            "optional_survivors": 8,
+            "proved": 96,
+            "requests": 64,
+            "seeks": 1094
+          },
+          "initial": {
+            "all_empty": 452,
+            "all_proved": 424,
+            "calls": 11440,
+            "empty": 976,
+            "frames": 1742,
+            "missed": 38,
+            "optional_survivors": 40,
+            "proved": 938,
+            "requests": 898,
+            "seeks": 8626
+          },
+          "interval": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 1316,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "seeks": 854
+          },
+          "live": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 1134,
+            "empty": 176,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 176,
+            "requests": 64,
+            "seeks": 718
+          },
+          "mandatory": {
+            "all_empty": 444,
+            "all_proved": 426,
+            "calls": 8018,
+            "empty": 792,
+            "frames": 1278,
+            "missed": 23,
+            "optional_survivors": 0,
+            "proved": 769,
+            "requests": 770,
+            "seeks": 6164
+          },
+          "merge": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 1926,
+            "empty": 112,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 96,
+            "seeks": 1366
+          },
+          "named": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 1720,
+            "empty": 128,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 128,
+            "requests": 96,
+            "seeks": 1160
+          },
+          "optional": {
+            "all_empty": 72,
+            "all_proved": 62,
+            "calls": 3734,
+            "empty": 416,
+            "frames": 696,
+            "missed": 15,
+            "optional_survivors": 72,
+            "proved": 401,
+            "requests": 192,
+            "seeks": 2462
+          },
+          "partial": {
+            "all_empty": 73,
+            "all_proved": 58,
+            "calls": 4644,
+            "empty": 717,
+            "frames": 1157,
+            "missed": 25,
+            "optional_survivors": 36,
+            "proved": 692,
+            "requests": 193,
+            "seeks": 2335
+          },
+          "stress": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 312,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "seeks": 0
+          },
+          "unit": {
+            "all_empty": 443,
+            "all_proved": 430,
+            "calls": 7108,
+            "empty": 491,
+            "frames": 817,
+            "missed": 13,
+            "optional_survivors": 36,
+            "proved": 478,
+            "requests": 769,
+            "seeks": 6291
+          }
+        },
+        "maximum": 32,
+        "quantiles": {
+          "p50": 9,
+          "p95": 32,
+          "p99": 32
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 488,
+          "calls": 11752,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 38,
+          "optional_survivors": 72,
+          "proved": 1170,
+          "requests": 962,
+          "seeks": 8626
+        },
+        "trace_sha256": "db722d5842babe4f27a5191ce7193bac1af3b2d627107ec1da2d85dc705bae6e"
+      },
+      "4": {
+        "maximum": 4,
+        "quantiles": {
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 284,
+          "calls": 3506,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 715,
+          "optional_survivors": 72,
+          "proved": 493,
+          "requests": 962,
+          "seeks": 1917
+        },
+        "trace_sha256": "0db0e6e458bc54819d04525478b45e69336d7971c7401470424808cff1f594dd"
+      },
+      "64": {
+        "maximum": 64,
+        "quantiles": {
+          "p50": 9,
+          "p95": 61,
+          "p99": 64
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 496,
+          "calls": 14362,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 22,
+          "optional_survivors": 72,
+          "proved": 1186,
+          "requests": 962,
+          "seeks": 11228
+        },
+        "trace_sha256": "1146d85dced6d5b567033c53de8ca5b12e434880f74ede948729154c86de25af"
+      },
+      "8": {
+        "maximum": 8,
+        "quantiles": {
+          "p50": 8,
+          "p95": 8,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 411,
+          "calls": 5932,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 401,
+          "optional_survivors": 72,
+          "proved": 807,
+          "requests": 962,
+          "seeks": 3734
+        },
+        "trace_sha256": "81a981a3528762da72000cf6e4a83cdf222b5745a03cfe87d42c074fc59aaf3f"
+      }
+    },
+    "shared": {
+      "16": {
+        "maximum": 16,
+        "quantiles": {
+          "p50": 4,
+          "p95": 16,
+          "p99": 16
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 486,
+          "calls": 5865,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 52,
+          "optional_survivors": 72,
+          "proved": 1156,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 3618
+        },
+        "trace_sha256": "f99ef9dc83f8f3cc1486d83c90f8e4274a24f584938cebc7269fb5a13ddc1dbc"
+      },
+      "256": {
+        "maximum": 56,
+        "quantiles": {
+          "p50": 4,
+          "p95": 19,
+          "p99": 44
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 514,
+          "calls": 6663,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 2,
+          "optional_survivors": 72,
+          "proved": 1206,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 4350
+        },
+        "trace_sha256": "ec0e0b462084f837fb516603713c90bf2f853ae501fb19ab4192aa0915842205"
+      },
+      "32": {
+        "facets": {
+          "absent": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 232,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 0
+          },
+          "arity_2": {
+            "all_empty": 65,
+            "all_proved": 61,
+            "calls": 1051,
+            "empty": 241,
+            "frames": 418,
+            "missed": 6,
+            "optional_survivors": 18,
+            "proved": 235,
+            "requests": 162,
+            "reuse": 61,
+            "seeks": 588
+          },
+          "arity_3": {
+            "all_empty": 379,
+            "all_proved": 377,
+            "calls": 3036,
+            "empty": 551,
+            "frames": 860,
+            "missed": 4,
+            "optional_survivors": 18,
+            "proved": 547,
+            "requests": 608,
+            "reuse": 60,
+            "seeks": 2104
+          },
+          "arity_4": {
+            "all_empty": 36,
+            "all_proved": 34,
+            "calls": 1106,
+            "empty": 208,
+            "frames": 348,
+            "missed": 4,
+            "optional_survivors": 18,
+            "proved": 204,
+            "requests": 96,
+            "reuse": 60,
+            "seeks": 660
+          },
+          "arity_5": {
+            "all_empty": 36,
+            "all_proved": 34,
+            "calls": 1254,
+            "empty": 208,
+            "frames": 348,
+            "missed": 4,
+            "optional_survivors": 18,
+            "proved": 204,
+            "requests": 96,
+            "reuse": 60,
+            "seeks": 782
+          },
+          "cover": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 650,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 358
+          },
+          "cycle": {
+            "all_empty": 2,
+            "all_proved": 0,
+            "calls": 17,
+            "empty": 6,
+            "frames": 6,
+            "missed": 2,
+            "optional_survivors": 0,
+            "proved": 4,
+            "requests": 2,
+            "reuse": 1,
+            "seeks": 12
+          },
+          "default": {
+            "all_empty": 436,
+            "all_proved": 426,
+            "calls": 3587,
+            "empty": 600,
+            "frames": 870,
+            "missed": 18,
+            "optional_survivors": 32,
+            "proved": 582,
+            "requests": 674,
+            "reuse": 49,
+            "seeks": 2682
+          },
+          "end": {
+            "all_empty": 0,
+            "all_proved": 0,
+            "calls": 960,
+            "empty": 88,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 0,
+            "proved": 88,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 652
+          },
+          "graph_var": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 1220,
+            "empty": 368,
+            "frames": 528,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 368,
+            "requests": 96,
+            "reuse": 96,
+            "seeks": 564
+          },
+          "holes": {
+            "all_empty": 16,
+            "all_proved": 8,
+            "calls": 940,
+            "empty": 112,
+            "frames": 232,
+            "missed": 16,
+            "optional_survivors": 8,
+            "proved": 96,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 632
+          },
+          "initial": {
+            "all_empty": 452,
+            "all_proved": 442,
+            "calls": 6215,
+            "empty": 976,
+            "frames": 1742,
+            "missed": 18,
+            "optional_survivors": 40,
+            "proved": 958,
+            "requests": 898,
+            "reuse": 201,
+            "seeks": 4134
+          },
+          "interval": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 692,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 384
+          },
+          "live": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 716,
+            "empty": 176,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 176,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 432
+          },
+          "mandatory": {
+            "all_empty": 444,
+            "all_proved": 438,
+            "calls": 4352,
+            "empty": 792,
+            "frames": 1278,
+            "missed": 10,
+            "optional_survivors": 0,
+            "proved": 782,
+            "requests": 770,
+            "reuse": 121,
+            "seeks": 2905
+          },
+          "merge": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 820,
+            "empty": 112,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 96,
+            "reuse": 48,
+            "seeks": 444
+          },
+          "named": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 820,
+            "empty": 128,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 128,
+            "requests": 96,
+            "reuse": 48,
+            "seeks": 444
+          },
+          "optional": {
+            "all_empty": 72,
+            "all_proved": 68,
+            "calls": 2095,
+            "empty": 416,
+            "frames": 696,
+            "missed": 8,
+            "optional_survivors": 72,
+            "proved": 408,
+            "requests": 192,
+            "reuse": 120,
+            "seeks": 1229
+          },
+          "partial": {
+            "all_empty": 73,
+            "all_proved": 64,
+            "calls": 3030,
+            "empty": 717,
+            "frames": 1157,
+            "missed": 17,
+            "optional_survivors": 36,
+            "proved": 700,
+            "requests": 193,
+            "reuse": 241,
+            "seeks": 1534
+          },
+          "stress": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 232,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "reuse": 40,
+            "seeks": 0
+          },
+          "unit": {
+            "all_empty": 443,
+            "all_proved": 442,
+            "calls": 3417,
+            "empty": 491,
+            "frames": 817,
+            "missed": 1,
+            "optional_survivors": 36,
+            "proved": 490,
+            "requests": 769,
+            "seeks": 2600
+          }
+        },
+        "maximum": 32,
+        "quantiles": {
+          "p50": 4,
+          "p95": 19,
+          "p99": 32
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 506,
+          "calls": 6447,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 18,
+          "optional_survivors": 72,
+          "proved": 1190,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 4134
+        },
+        "trace_sha256": "cde6ce4be61097d1d358ad210df8026d5cc98b023d17911c8a58eaa10d69e4d9"
+      },
+      "4": {
+        "maximum": 4,
+        "quantiles": {
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 322,
+          "calls": 3460,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 653,
+          "optional_survivors": 72,
+          "proved": 555,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 1871
+        },
+        "trace_sha256": "70e503508f8129629d2440fd2beaac68219a3e479d9dbbeb897915deb16399f0"
+      },
+      "64": {
+        "maximum": 56,
+        "quantiles": {
+          "p50": 4,
+          "p95": 19,
+          "p99": 44
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 514,
+          "calls": 6663,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 2,
+          "optional_survivors": 72,
+          "proved": 1206,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 4350
+        },
+        "trace_sha256": "d2da9df3a6a6cbbe95291780e7778dd7045557af11ec5cb28f2f8d556b2a4195"
+      },
+      "8": {
+        "maximum": 8,
+        "quantiles": {
+          "p50": 4,
+          "p95": 8,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 456,
+          "calls": 4669,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 252,
+          "optional_survivors": 72,
+          "proved": 956,
+          "requests": 962,
+          "reuse": 241,
+          "seeks": 2640
+        },
+        "trace_sha256": "47f6517a65d494701d2c8090abfb9dd10acd5f8d31ed0f6984150ccb44d958f1"
+      }
+    },
+    "stale": {
+      "16": {
+        "maximum": 16,
+        "quantiles": {
+          "p50": 4,
+          "p95": 16,
+          "p99": 16
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 478,
+          "calls": 6095,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 162,
+          "optional_survivors": 72,
+          "proved": 1046,
+          "requests": 962,
+          "seeks": 3325
+        },
+        "trace_sha256": "2f994c7a90fe0064c4fb96eca5766bbb83574f869ca3cb5c1dd323d1f28865a2"
+      },
+      "256": {
+        "maximum": 59,
+        "quantiles": {
+          "p50": 4,
+          "p95": 25,
+          "p99": 47
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 514,
+          "calls": 7487,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 2,
+          "optional_survivors": 72,
+          "proved": 1206,
+          "requests": 962,
+          "seeks": 4353
+        },
+        "trace_sha256": "367434c91f50b4b31dd9d9d573ac97577508a10a98fa5827cdb62632c862e304"
+      },
+      "32": {
+        "facets": {
+          "absent": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 312,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "seeks": 0
+          },
+          "arity_2": {
+            "all_empty": 65,
+            "all_proved": 61,
+            "calls": 1209,
+            "empty": 241,
+            "frames": 418,
+            "missed": 6,
+            "optional_survivors": 18,
+            "proved": 235,
+            "requests": 162,
+            "seeks": 579
+          },
+          "arity_3": {
+            "all_empty": 379,
+            "all_proved": 377,
+            "calls": 3216,
+            "empty": 551,
+            "frames": 860,
+            "missed": 4,
+            "optional_survivors": 18,
+            "proved": 547,
+            "requests": 608,
+            "seeks": 2092
+          },
+          "arity_4": {
+            "all_empty": 36,
+            "all_proved": 34,
+            "calls": 1312,
+            "empty": 208,
+            "frames": 348,
+            "missed": 4,
+            "optional_survivors": 18,
+            "proved": 204,
+            "requests": 96,
+            "seeks": 648
+          },
+          "arity_5": {
+            "all_empty": 36,
+            "all_proved": 34,
+            "calls": 1470,
+            "empty": 208,
+            "frames": 348,
+            "missed": 4,
+            "optional_survivors": 18,
+            "proved": 204,
+            "requests": 96,
+            "seeks": 762
+          },
+          "cover": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 786,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "seeks": 356
+          },
+          "cycle": {
+            "all_empty": 2,
+            "all_proved": 0,
+            "calls": 21,
+            "empty": 6,
+            "frames": 6,
+            "missed": 2,
+            "optional_survivors": 0,
+            "proved": 4,
+            "requests": 2,
+            "seeks": 15
+          },
+          "default": {
+            "all_empty": 436,
+            "all_proved": 426,
+            "calls": 3675,
+            "empty": 600,
+            "frames": 870,
+            "missed": 18,
+            "optional_survivors": 32,
+            "proved": 582,
+            "requests": 674,
+            "seeks": 2637
+          },
+          "end": {
+            "all_empty": 0,
+            "all_proved": 0,
+            "calls": 1088,
+            "empty": 88,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 0,
+            "proved": 88,
+            "requests": 64,
+            "seeks": 626
+          },
+          "graph_var": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 1524,
+            "empty": 368,
+            "frames": 528,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 368,
+            "requests": 96,
+            "seeks": 556
+          },
+          "holes": {
+            "all_empty": 16,
+            "all_proved": 8,
+            "calls": 1068,
+            "empty": 112,
+            "frames": 232,
+            "missed": 16,
+            "optional_survivors": 8,
+            "proved": 96,
+            "requests": 64,
+            "seeks": 606
+          },
+          "initial": {
+            "all_empty": 452,
+            "all_proved": 442,
+            "calls": 6895,
+            "empty": 976,
+            "frames": 1742,
+            "missed": 18,
+            "optional_survivors": 40,
+            "proved": 958,
+            "requests": 898,
+            "seeks": 4081
+          },
+          "interval": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 844,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "seeks": 382
+          },
+          "live": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 848,
+            "empty": 176,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 176,
+            "requests": 64,
+            "seeks": 432
+          },
+          "mandatory": {
+            "all_empty": 444,
+            "all_proved": 438,
+            "calls": 4734,
+            "empty": 792,
+            "frames": 1278,
+            "missed": 10,
+            "optional_survivors": 0,
+            "proved": 782,
+            "requests": 770,
+            "seeks": 2880
+          },
+          "merge": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 1004,
+            "empty": 112,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 96,
+            "seeks": 444
+          },
+          "named": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 1004,
+            "empty": 128,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 128,
+            "requests": 96,
+            "seeks": 444
+          },
+          "optional": {
+            "all_empty": 72,
+            "all_proved": 68,
+            "calls": 2473,
+            "empty": 416,
+            "frames": 696,
+            "missed": 8,
+            "optional_survivors": 72,
+            "proved": 408,
+            "requests": 192,
+            "seeks": 1201
+          },
+          "partial": {
+            "all_empty": 73,
+            "all_proved": 64,
+            "calls": 3790,
+            "empty": 717,
+            "frames": 1157,
+            "missed": 17,
+            "optional_survivors": 36,
+            "proved": 700,
+            "requests": 193,
+            "seeks": 1481
+          },
+          "stress": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 312,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "seeks": 0
+          },
+          "unit": {
+            "all_empty": 443,
+            "all_proved": 442,
+            "calls": 3417,
+            "empty": 491,
+            "frames": 817,
+            "missed": 1,
+            "optional_survivors": 36,
+            "proved": 490,
+            "requests": 769,
+            "seeks": 2600
+          }
+        },
+        "maximum": 32,
+        "quantiles": {
+          "p50": 4,
+          "p95": 25,
+          "p99": 32
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 506,
+          "calls": 7207,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 18,
+          "optional_survivors": 72,
+          "proved": 1190,
+          "requests": 962,
+          "seeks": 4081
+        },
+        "trace_sha256": "1bc8909e821e1e3e1b1907e5917accc9b4bee0e6e8b3311ec838c7ad8b596731"
+      },
+      "4": {
+        "maximum": 4,
+        "quantiles": {
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 322,
+          "calls": 3460,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 677,
+          "optional_survivors": 72,
+          "proved": 531,
+          "requests": 962,
+          "seeks": 1871
+        },
+        "trace_sha256": "f93e4ddb3ec106a2b86bd218305594ec0a15e9d18012ae983b2b611ec9dd0bc4"
+      },
+      "64": {
+        "maximum": 59,
+        "quantiles": {
+          "p50": 4,
+          "p95": 25,
+          "p99": 47
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 514,
+          "calls": 7487,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 2,
+          "optional_survivors": 72,
+          "proved": 1206,
+          "requests": 962,
+          "seeks": 4353
+        },
+        "trace_sha256": "79bef475fc8f0f8ee3fad0ad5d3137b7c7ce8918152758a3dfd213ceb211b368"
+      },
+      "8": {
+        "maximum": 8,
+        "quantiles": {
+          "p50": 4,
+          "p95": 8,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 456,
+          "calls": 4719,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 356,
+          "optional_survivors": 72,
+          "proved": 852,
+          "requests": 962,
+          "seeks": 2521
+        },
+        "trace_sha256": "9115b0ea71ee1915504dac6cf59cb78164a47557f2ca37b52ca135978c56c34f"
+      }
+    },
+    "star1": {
+      "16": {
+        "maximum": 10,
+        "quantiles": {
+          "p50": 2,
+          "p95": 6,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 385,
+          "calls": 2434,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 823,
+          "optional_survivors": 72,
+          "proved": 385,
+          "requests": 962,
+          "seeks": 2434
+        },
+        "trace_sha256": "474884703b7aca45f0d9174c985ba02c59231baffdc3f1e6af346197f70f2a1a"
+      },
+      "256": {
+        "maximum": 10,
+        "quantiles": {
+          "p50": 2,
+          "p95": 6,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 385,
+          "calls": 2434,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 823,
+          "optional_survivors": 72,
+          "proved": 385,
+          "requests": 962,
+          "seeks": 2434
+        },
+        "trace_sha256": "a8642b559e62bcc997bd990909ff65adf87205689864eeb8c120e96ca29b1e3c"
+      },
+      "32": {
+        "facets": {
+          "absent": {
+            "all_empty": 64,
+            "all_proved": 0,
+            "calls": 56,
+            "empty": 232,
+            "frames": 232,
+            "missed": 232,
+            "optional_survivors": 32,
+            "proved": 0,
+            "requests": 64,
+            "seeks": 56
+          },
+          "arity_2": {
+            "all_empty": 65,
+            "all_proved": 31,
+            "calls": 244,
+            "empty": 241,
+            "frames": 418,
+            "missed": 210,
+            "optional_survivors": 18,
+            "proved": 31,
+            "requests": 162,
+            "seeks": 244
+          },
+          "arity_3": {
+            "all_empty": 379,
+            "all_proved": 346,
+            "calls": 2006,
+            "empty": 551,
+            "frames": 860,
+            "missed": 205,
+            "optional_survivors": 18,
+            "proved": 346,
+            "requests": 608,
+            "seeks": 2006
+          },
+          "arity_4": {
+            "all_empty": 36,
+            "all_proved": 4,
+            "calls": 82,
+            "empty": 208,
+            "frames": 348,
+            "missed": 204,
+            "optional_survivors": 18,
+            "proved": 4,
+            "requests": 96,
+            "seeks": 82
+          },
+          "arity_5": {
+            "all_empty": 36,
+            "all_proved": 4,
+            "calls": 102,
+            "empty": 208,
+            "frames": 348,
+            "missed": 204,
+            "optional_survivors": 18,
+            "proved": 4,
+            "requests": 96,
+            "seeks": 102
+          },
+          "cover": {
+            "all_empty": 16,
+            "all_proved": 8,
+            "calls": 28,
+            "empty": 112,
+            "frames": 232,
+            "missed": 104,
+            "optional_survivors": 8,
+            "proved": 8,
+            "requests": 64,
+            "seeks": 28
+          },
+          "cycle": {
+            "all_empty": 2,
+            "all_proved": 0,
+            "calls": 0,
+            "empty": 6,
+            "frames": 6,
+            "missed": 6,
+            "optional_survivors": 0,
+            "proved": 0,
+            "requests": 2,
+            "seeks": 0
+          },
+          "default": {
+            "all_empty": 436,
+            "all_proved": 385,
+            "calls": 2434,
+            "empty": 600,
+            "frames": 870,
+            "missed": 215,
+            "optional_survivors": 32,
+            "proved": 385,
+            "requests": 674,
+            "seeks": 2434
+          },
+          "end": {
+            "all_empty": 0,
+            "all_proved": 0,
+            "calls": 56,
+            "empty": 88,
+            "frames": 232,
+            "missed": 88,
+            "optional_survivors": 0,
+            "proved": 0,
+            "requests": 64,
+            "seeks": 56
+          },
+          "graph_var": {
+            "all_empty": 32,
+            "all_proved": 0,
+            "calls": 0,
+            "empty": 368,
+            "frames": 528,
+            "missed": 368,
+            "optional_survivors": 16,
+            "proved": 0,
+            "requests": 96,
+            "seeks": 0
+          },
+          "holes": {
+            "all_empty": 16,
+            "all_proved": 0,
+            "calls": 56,
+            "empty": 112,
+            "frames": 232,
+            "missed": 112,
+            "optional_survivors": 8,
+            "proved": 0,
+            "requests": 64,
+            "seeks": 56
+          },
+          "initial": {
+            "all_empty": 452,
+            "all_proved": 385,
+            "calls": 2378,
+            "empty": 976,
+            "frames": 1742,
+            "missed": 591,
+            "optional_survivors": 40,
+            "proved": 385,
+            "requests": 898,
+            "seeks": 2378
+          },
+          "interval": {
+            "all_empty": 16,
+            "all_proved": 8,
+            "calls": 36,
+            "empty": 112,
+            "frames": 232,
+            "missed": 104,
+            "optional_survivors": 8,
+            "proved": 8,
+            "requests": 64,
+            "seeks": 36
+          },
+          "live": {
+            "all_empty": 32,
+            "all_proved": 0,
+            "calls": 56,
+            "empty": 176,
+            "frames": 232,
+            "missed": 176,
+            "optional_survivors": 16,
+            "proved": 0,
+            "requests": 64,
+            "seeks": 56
+          },
+          "mandatory": {
+            "all_empty": 444,
+            "all_proved": 377,
+            "calls": 2290,
+            "empty": 792,
+            "frames": 1278,
+            "missed": 415,
+            "optional_survivors": 0,
+            "proved": 377,
+            "requests": 770,
+            "seeks": 2290
+          },
+          "merge": {
+            "all_empty": 16,
+            "all_proved": 0,
+            "calls": 0,
+            "empty": 112,
+            "frames": 288,
+            "missed": 112,
+            "optional_survivors": 8,
+            "proved": 0,
+            "requests": 96,
+            "seeks": 0
+          },
+          "named": {
+            "all_empty": 32,
+            "all_proved": 0,
+            "calls": 0,
+            "empty": 128,
+            "frames": 288,
+            "missed": 128,
+            "optional_survivors": 16,
+            "proved": 0,
+            "requests": 96,
+            "seeks": 0
+          },
+          "optional": {
+            "all_empty": 72,
+            "all_proved": 8,
+            "calls": 144,
+            "empty": 416,
+            "frames": 696,
+            "missed": 408,
+            "optional_survivors": 72,
+            "proved": 8,
+            "requests": 192,
+            "seeks": 144
+          },
+          "partial": {
+            "all_empty": 73,
+            "all_proved": 0,
+            "calls": 0,
+            "empty": 717,
+            "frames": 1157,
+            "missed": 717,
+            "optional_survivors": 36,
+            "proved": 0,
+            "requests": 193,
+            "seeks": 0
+          },
+          "stress": {
+            "all_empty": 64,
+            "all_proved": 0,
+            "calls": 56,
+            "empty": 232,
+            "frames": 232,
+            "missed": 232,
+            "optional_survivors": 32,
+            "proved": 0,
+            "requests": 64,
+            "seeks": 56
+          },
+          "unit": {
+            "all_empty": 443,
+            "all_proved": 385,
+            "calls": 2434,
+            "empty": 491,
+            "frames": 817,
+            "missed": 106,
+            "optional_survivors": 36,
+            "proved": 385,
+            "requests": 769,
+            "seeks": 2434
+          }
+        },
+        "maximum": 10,
+        "quantiles": {
+          "p50": 2,
+          "p95": 6,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 385,
+          "calls": 2434,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 823,
+          "optional_survivors": 72,
+          "proved": 385,
+          "requests": 962,
+          "seeks": 2434
+        },
+        "trace_sha256": "1edf9bd1ecefdd71abd41ae0317ad0c6d5b6de556563367595cadae191140d50"
+      },
+      "4": {
+        "maximum": 4,
+        "quantiles": {
+          "p50": 2,
+          "p95": 4,
+          "p99": 4
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 349,
+          "calls": 1954,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 859,
+          "optional_survivors": 72,
+          "proved": 349,
+          "requests": 962,
+          "seeks": 1954
+        },
+        "trace_sha256": "dd1d0e4bc7a15f39291c501aea6eede4acaec6522fe49bb1e2571d7e149acc66"
+      },
+      "64": {
+        "maximum": 10,
+        "quantiles": {
+          "p50": 2,
+          "p95": 6,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 385,
+          "calls": 2434,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 823,
+          "optional_survivors": 72,
+          "proved": 385,
+          "requests": 962,
+          "seeks": 2434
+        },
+        "trace_sha256": "82c478e0f10ab4ba5ef4c53e6bbc91e704e7d38c3cf585c9dcc98d9db1e77be7"
+      },
+      "8": {
+        "maximum": 8,
+        "quantiles": {
+          "p50": 2,
+          "p95": 6,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 385,
+          "calls": 2418,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 823,
+          "optional_survivors": 72,
+          "proved": 385,
+          "requests": 962,
+          "seeks": 2418
+        },
+        "trace_sha256": "7540bab71b22fe58948b20839ce7c1fa4195131d8dfc01df16621d0e812c724c"
+      }
+    },
+    "two_sweeps": {
+      "16": {
+        "maximum": 16,
+        "quantiles": {
+          "p50": 7,
+          "p95": 16,
+          "p99": 16
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 477,
+          "calls": 6893,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 163,
+          "optional_survivors": 72,
+          "proved": 1045,
+          "requests": 962,
+          "seeks": 4123
+        },
+        "trace_sha256": "85f41682c747fe7b764915ef9a53ec12dd532a6b18d4ac77e457e816cd5fbdac"
+      },
+      "256": {
+        "maximum": 44,
+        "quantiles": {
+          "p50": 7,
+          "p95": 29,
+          "p99": 38
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 497,
+          "calls": 8497,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 27,
+          "optional_survivors": 72,
+          "proved": 1181,
+          "requests": 962,
+          "seeks": 5363
+        },
+        "trace_sha256": "3823a5f23bc4a7efa7e5e1c28835a88c5157024f4de9cb2ff20d3164908c5f54"
+      },
+      "32": {
+        "facets": {
+          "absent": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 312,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "seeks": 0
+          },
+          "arity_2": {
+            "all_empty": 65,
+            "all_proved": 59,
+            "calls": 1331,
+            "empty": 241,
+            "frames": 418,
+            "missed": 8,
+            "optional_survivors": 18,
+            "proved": 233,
+            "requests": 162,
+            "seeks": 701
+          },
+          "arity_3": {
+            "all_empty": 379,
+            "all_proved": 374,
+            "calls": 3760,
+            "empty": 551,
+            "frames": 860,
+            "missed": 7,
+            "optional_survivors": 18,
+            "proved": 544,
+            "requests": 608,
+            "seeks": 2636
+          },
+          "arity_4": {
+            "all_empty": 36,
+            "all_proved": 32,
+            "calls": 1522,
+            "empty": 208,
+            "frames": 348,
+            "missed": 6,
+            "optional_survivors": 18,
+            "proved": 202,
+            "requests": 96,
+            "seeks": 858
+          },
+          "arity_5": {
+            "all_empty": 36,
+            "all_proved": 32,
+            "calls": 1686,
+            "empty": 208,
+            "frames": 348,
+            "missed": 6,
+            "optional_survivors": 18,
+            "proved": 202,
+            "requests": 96,
+            "seeks": 978
+          },
+          "cover": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 994,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "seeks": 564
+          },
+          "cycle": {
+            "all_empty": 2,
+            "all_proved": 0,
+            "calls": 29,
+            "empty": 6,
+            "frames": 6,
+            "missed": 2,
+            "optional_survivors": 0,
+            "proved": 4,
+            "requests": 2,
+            "seeks": 23
+          },
+          "default": {
+            "all_empty": 436,
+            "all_proved": 417,
+            "calls": 3895,
+            "empty": 600,
+            "frames": 870,
+            "missed": 27,
+            "optional_survivors": 32,
+            "proved": 573,
+            "requests": 674,
+            "seeks": 2857
+          },
+          "end": {
+            "all_empty": 0,
+            "all_proved": 0,
+            "calls": 1112,
+            "empty": 88,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 0,
+            "proved": 88,
+            "requests": 64,
+            "seeks": 650
+          },
+          "graph_var": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 1732,
+            "empty": 368,
+            "frames": 528,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 368,
+            "requests": 96,
+            "seeks": 764
+          },
+          "holes": {
+            "all_empty": 16,
+            "all_proved": 0,
+            "calls": 1112,
+            "empty": 112,
+            "frames": 232,
+            "missed": 24,
+            "optional_survivors": 8,
+            "proved": 88,
+            "requests": 64,
+            "seeks": 650
+          },
+          "initial": {
+            "all_empty": 452,
+            "all_proved": 433,
+            "calls": 7987,
+            "empty": 976,
+            "frames": 1742,
+            "missed": 27,
+            "optional_survivors": 40,
+            "proved": 949,
+            "requests": 898,
+            "seeks": 5173
+          },
+          "interval": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 1052,
+            "empty": 112,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 64,
+            "seeks": 590
+          },
+          "live": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 966,
+            "empty": 176,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 176,
+            "requests": 64,
+            "seeks": 550
+          },
+          "mandatory": {
+            "all_empty": 444,
+            "all_proved": 433,
+            "calls": 5525,
+            "empty": 792,
+            "frames": 1278,
+            "missed": 15,
+            "optional_survivors": 0,
+            "proved": 777,
+            "requests": 770,
+            "seeks": 3671
+          },
+          "merge": {
+            "all_empty": 16,
+            "all_proved": 16,
+            "calls": 1356,
+            "empty": 112,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 8,
+            "proved": 112,
+            "requests": 96,
+            "seeks": 796
+          },
+          "named": {
+            "all_empty": 32,
+            "all_proved": 32,
+            "calls": 1316,
+            "empty": 128,
+            "frames": 288,
+            "missed": 0,
+            "optional_survivors": 16,
+            "proved": 128,
+            "requests": 96,
+            "seeks": 756
+          },
+          "optional": {
+            "all_empty": 72,
+            "all_proved": 64,
+            "calls": 2774,
+            "empty": 416,
+            "frames": 696,
+            "missed": 12,
+            "optional_survivors": 72,
+            "proved": 404,
+            "requests": 192,
+            "seeks": 1502
+          },
+          "partial": {
+            "all_empty": 73,
+            "all_proved": 64,
+            "calls": 4216,
+            "empty": 717,
+            "frames": 1157,
+            "missed": 17,
+            "optional_survivors": 36,
+            "proved": 700,
+            "requests": 193,
+            "seeks": 1907
+          },
+          "stress": {
+            "all_empty": 64,
+            "all_proved": 64,
+            "calls": 312,
+            "empty": 232,
+            "frames": 232,
+            "missed": 0,
+            "optional_survivors": 32,
+            "proved": 232,
+            "requests": 64,
+            "seeks": 0
+          },
+          "unit": {
+            "all_empty": 443,
+            "all_proved": 433,
+            "calls": 4083,
+            "empty": 491,
+            "frames": 817,
+            "missed": 10,
+            "optional_survivors": 36,
+            "proved": 481,
+            "requests": 769,
+            "seeks": 3266
+          }
+        },
+        "maximum": 32,
+        "quantiles": {
+          "p50": 7,
+          "p95": 29,
+          "p99": 32
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 497,
+          "calls": 8299,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 27,
+          "optional_survivors": 72,
+          "proved": 1181,
+          "requests": 962,
+          "seeks": 5173
+        },
+        "trace_sha256": "bd32899f5e33478230ed708d056080338ece086021f09917423cfa835b040d70"
+      },
+      "4": {
+        "maximum": 4,
+        "quantiles": {
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 322,
+          "calls": 3506,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 677,
+          "optional_survivors": 72,
+          "proved": 531,
+          "requests": 962,
+          "seeks": 1917
+        },
+        "trace_sha256": "3ba157a5f9531d5b002f91380e632a28a2048879ac28abb5eaf93a1adc2216a0"
+      },
+      "64": {
+        "maximum": 44,
+        "quantiles": {
+          "p50": 7,
+          "p95": 29,
+          "p99": 38
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 497,
+          "calls": 8497,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 27,
+          "optional_survivors": 72,
+          "proved": 1181,
+          "requests": 962,
+          "seeks": 5363
+        },
+        "trace_sha256": "a400f87180eb8bc693976c61e19323789c8d3d67cdafb4ca9f965e0b72a96ece"
+      },
+      "8": {
+        "maximum": 8,
+        "quantiles": {
+          "p50": 7,
+          "p95": 8,
+          "p99": 8
+        },
+        "total": {
+          "all_empty": 516,
+          "all_proved": 455,
+          "calls": 5404,
+          "empty": 1208,
+          "frames": 1974,
+          "missed": 357,
+          "optional_survivors": 72,
+          "proved": 851,
+          "requests": 962,
+          "seeks": 3206
+        },
+        "trace_sha256": "3d3eb0dd0a51aee8d7b7d4ca9899953d7343441c6847edcdb603cfa815812a0c"
+      }
+    }
+  },
+  "reachable": 1206,
+  "schedule_sha256": "6ca71d42d626b9e6264a47b75b29281af46088f0e8db88dbe44b2e46a6e627f7",
+  "unsafe_cases": {
+    "default_scope": 168,
+    "dropping_optional": 132,
+    "projection_as_set": 482,
+    "unbound_as_id": 120
+  }
+}
