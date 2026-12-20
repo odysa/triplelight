@@ -30,7 +30,7 @@ fn bad(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, reason)
 }
 
-// 4,194,304 triples per run: at most 48 MiB compact or 96 MiB full width.
+// 4,194,304 triples or 6,291,456 pairs per run: 48 MiB compact or 96 MiB wide.
 // Drop partition buffers before sorting. The two phases never overlap.
 const PARTITION_BLOCKS: usize = 16_384;
 const WRITE_BUFFERS: usize = 64 << 20;
@@ -96,9 +96,9 @@ pub(super) fn verify(
         // PSO == POS connects the two families. Filtering a fixed predicate
         // preserves (S,O) order in SPO and SOP, and (O,S) in OSP and OPS.
         let mut buffer = if plan.compact {
-            plan.transpose::<12>(&runs, pso, pos)?
+            plan.transpose::<8>(&runs, pso, pos)?
         } else {
-            plan.transpose::<24>(&runs, pso, pos)?
+            plan.transpose::<16>(&runs, pso, pos)?
         };
         runs.compare::<1, 2>(spo, pso, &mut buffer)?;
         runs.compare::<2, 1>(osp, pos, &mut buffer)?;
@@ -158,8 +158,8 @@ impl<'a> Plan<'a> {
         })
     }
 
-    /// Compare each PSO run with the same row interval of POS. Reorder POS
-    /// as (P,S,O), including P in every comparison, even at run boundaries.
+    /// Check the exact predicate from the PSO directory on both sides before
+    /// comparing (S,O). Only the two varying IDs need to be stored and sorted.
     /// Larger runs reuse the external path with PSO as their reference.
     fn transpose<const W: usize>(
         &self,
@@ -168,8 +168,15 @@ impl<'a> Plan<'a> {
         pos: &DiskIndex,
     ) -> io::Result<Vec<u8>> {
         let mut buffer = Vec::new();
-        let capacity = self.blocks as u64 * BLOCK_ROWS;
-        for range in runs.ranges() {
+        let blocks = self.blocks + self.blocks / 2;
+        let capacity = blocks as u64 * BLOCK_ROWS;
+        for (predicate, range) in runs.ranges() {
+            let pair = |[p, s, o]: Key| {
+                if p != predicate {
+                    return Err(disagree());
+                }
+                encode::<W, 2>([s, o])
+            };
             let len = range.end - range.start;
             if len <= capacity {
                 buffer.clear();
@@ -178,11 +185,11 @@ impl<'a> Plan<'a> {
                     .map_err(io::Error::other)?;
                 visit(pos, range.clone(), |rows| {
                     for &[p, o, s] in rows {
-                        buffer.extend_from_slice(&encode::<W>([p, s, o])?);
+                        buffer.extend_from_slice(&pair([p, s, o])?);
                     }
                     Ok(())
                 })?;
-                compare_sorted::<W>(pso, range, &mut buffer)?;
+                compare_sorted(pso, range, &mut buffer, pair)?;
             } else {
                 // Every PSO block passed phase 2. Only the final key of
                 // each partition is needed to route the transposed rows.
@@ -203,12 +210,12 @@ impl<'a> Plan<'a> {
                     file: self.file,
                     reference: pso,
                     range,
-                    blocks: self.blocks,
+                    blocks,
                     bounds,
                     compact: self.compact,
                 };
                 // Relative to the PSO reference, POS swaps the last two fields.
-                buffer = span.check::<W>(pos, Perm::Sop)?;
+                buffer = span.check(pos, Perm::Sop, pair)?;
             }
         }
         Ok(buffer)
@@ -216,21 +223,27 @@ impl<'a> Plan<'a> {
 
     fn compare(&self, index: &DiskIndex, perm: Perm) -> io::Result<Vec<u8>> {
         if self.compact {
-            self.check::<12>(index, perm)
+            self.check(index, perm, encode::<12, 3>)
         } else {
-            self.check::<24>(index, perm)
+            self.check(index, perm, encode::<24, 3>)
         }
     }
 
-    fn check<const W: usize>(&self, index: &DiskIndex, perm: Perm) -> io::Result<Vec<u8>> {
-        let partitions = self.partition::<W>(index, perm)?;
-        self.compare_rows::<W>(partitions)
+    fn check<const W: usize>(
+        &self,
+        index: &DiskIndex,
+        perm: Perm,
+        record: impl Fn(Key) -> io::Result<[u8; W]> + Copy,
+    ) -> io::Result<Vec<u8>> {
+        let partitions = self.partition(index, perm, record)?;
+        self.compare_rows(partitions, record)
     }
 
     fn partition<const W: usize>(
         &self,
         index: &DiskIndex,
         perm: Perm,
+        record: impl Fn(Key) -> io::Result<[u8; W]>,
     ) -> io::Result<Vec<Partition>> {
         if index.len() != self.reference.len() {
             return Err(disagree());
@@ -268,7 +281,7 @@ impl<'a> Plan<'a> {
                 if part.pending.len() + W > capacity {
                     part.flush(self.file)?;
                 }
-                part.pending.extend_from_slice(&encode::<W>(key)?);
+                part.pending.extend_from_slice(&record(key)?);
             }
             Ok(())
         })?;
@@ -283,7 +296,11 @@ impl<'a> Plan<'a> {
         Ok(parts)
     }
 
-    fn compare_rows<const W: usize>(&self, partitions: Vec<Partition>) -> io::Result<Vec<u8>> {
+    fn compare_rows<const W: usize>(
+        &self,
+        partitions: Vec<Partition>,
+        record: impl Fn(Key) -> io::Result<[u8; W]> + Copy,
+    ) -> io::Result<Vec<u8>> {
         let mut buffer = Vec::new();
         let mut offset = 0u64;
         for part in partitions {
@@ -301,7 +318,7 @@ impl<'a> Plan<'a> {
             }
             let start = self.range.start + offset / W as u64;
             let end = self.range.start + part.end / W as u64;
-            compare_sorted::<W>(self.reference, start..end, &mut buffer)?;
+            compare_sorted(self.reference, start..end, &mut buffer, record)?;
             offset = part.end;
         }
         if self.file.metadata()?.len() != offset {
@@ -344,6 +361,7 @@ fn compare_sorted<const W: usize>(
     index: &DiskIndex,
     range: Range<u64>,
     buffer: &mut [u8],
+    record: impl Fn(Key) -> io::Result<[u8; W]>,
 ) -> io::Result<()> {
     let (keys, extra) = buffer.as_chunks_mut::<W>();
     if !extra.is_empty() {
@@ -355,7 +373,7 @@ fn compare_sorted<const W: usize>(
     let mut sorted = keys.iter();
     visit(index, range, |rows| {
         for &key in rows {
-            if sorted.next() != Some(&encode::<W>(key)?) {
+            if sorted.next() != Some(&record(key)?) {
                 return Err(disagree());
             }
         }
@@ -404,11 +422,11 @@ fn disagree() -> io::Error {
     bad("permutation contents disagree")
 }
 
-fn encode<const W: usize>(row: Key) -> io::Result<[u8; W]> {
-    const { assert!(W == 12 || W == 24) };
+fn encode<const W: usize, const N: usize>(row: [TermId; N]) -> io::Result<[u8; W]> {
+    const { assert!(W == 4 * N || W == 8 * N) };
     let mut bytes = [0; W];
-    for (dest, id) in bytes.chunks_exact_mut(W / 3).zip(row) {
-        if W == 12 {
+    for (dest, id) in bytes.chunks_exact_mut(W / N).zip(row) {
+        if W == 4 * N {
             dest.copy_from_slice(&compact_id(id.0).ok_or_else(disagree)?.to_be_bytes());
         } else {
             dest.copy_from_slice(&id.0.to_be_bytes());
@@ -455,13 +473,14 @@ mod tests {
         let base = root.join("base");
         fs::create_dir(&base).unwrap();
         let file = private_file(&root, &base).unwrap();
+        // At a budget of two triple blocks, exactly three pair blocks fit.
         // The two long groups both start and end inside a physical block.
         let mut rows = Vec::new();
-        for (p, n) in [5, 527, 17, 601, 48u64].into_iter().enumerate() {
+        for (p, n) in [5, 768, 17, 769, 48u64].into_iter().enumerate() {
             for s in 0..n {
                 rows.push([
                     TermId(s + 1),
-                    TermId(p as u64 + 1),
+                    TermId(2 * p as u64 + 1),
                     TermId(1 + (s * 31 + 17) % n),
                 ]);
             }
@@ -474,21 +493,34 @@ mod tests {
             let pso = index(&base.join("pso"), &rows, Perm::Pso);
             let pos = index(&base.join("pos"), &rows, Perm::Pos);
             let runs = predicate_runs::Runs::read(&pso).unwrap().unwrap();
-            for blocks in [1, 3] {
+            for blocks in [1, 2, 3] {
                 file.set_len(0).unwrap();
                 let plan = Plan::reference(&file, &spo, blocks).unwrap();
                 let compare = |candidate: &DiskIndex| {
                     if wide {
-                        plan.transpose::<24>(&runs, &pso, candidate)
+                        plan.transpose::<16>(&runs, &pso, candidate)
                     } else {
-                        plan.transpose::<12>(&runs, &pso, candidate)
+                        plan.transpose::<8>(&runs, &pso, candidate)
                     }
                 };
                 compare(&pos).unwrap();
-                let spilled = if blocks == 1 { 601 } else { 0 };
+                let spilled = if blocks <= 2 { 769 } else { 0 };
                 assert_eq!(
                     file.metadata().unwrap().len(),
-                    spilled * if wide { 24 } else { 12 }
+                    spilled * if wide { 16 } else { 8 }
+                );
+                // Relabel the 769-row run without changing any pairs,
+                // boundaries or sort order. Exercise both spill and RAM.
+                let mut shifted = rows.clone();
+                for row in &mut shifted {
+                    if row[1] == rows[810][1] {
+                        row[1].0 -= 1;
+                    }
+                }
+                let invalid = index(&base.join("shifted"), &shifted, Perm::Pos);
+                assert_eq!(
+                    compare(&invalid).unwrap_err().kind(),
+                    ErrorKind::InvalidData
                 );
                 for i in [0, 10, 810] {
                     let mut changed = rows.clone();
@@ -591,11 +623,7 @@ mod tests {
             assert_eq!(plan.compact, !wide);
             for perm in Perm::ALL {
                 let other = index(&base.join("other"), &rows, perm);
-                if wide {
-                    plan.check::<24>(&other, perm).unwrap();
-                } else {
-                    plan.check::<12>(&other, perm).unwrap();
-                }
+                plan.compare(&other, perm).unwrap();
                 assert_eq!(
                     file.metadata().unwrap().len(),
                     spo.len() * if wide { 24 } else { 12 }
@@ -605,11 +633,7 @@ mod tests {
             // Counts and strict ordering remain valid after this change.
             rows[1][2].0 += 1;
             let other = index(&base.join("other"), &rows, Perm::Pos);
-            let result = if wide {
-                plan.check::<24>(&other, Perm::Pos)
-            } else {
-                plan.check::<12>(&other, Perm::Pos)
-            };
+            let result = plan.compare(&other, Perm::Pos);
             assert_eq!(result.unwrap_err().kind(), ErrorKind::InvalidData);
         }
         fs::remove_dir_all(&root).unwrap();
@@ -623,14 +647,14 @@ mod tests {
         let file = private_file(&root, &base).unwrap();
         let empty = index(&base.join("empty"), &[], Perm::Spo);
         let plan = Plan::reference(&file, &empty, 1).unwrap();
-        plan.check::<12>(&empty, Perm::Pos).unwrap();
+        plan.compare(&empty, Perm::Pos).unwrap();
         let orders = [Perm::Pso, Perm::Pos, Perm::Osp].map(|p| (p, &empty));
         verify(&file, &empty, &orders).unwrap();
 
         let keys = rows();
         let spo = index(&base.join("spo"), &keys, Perm::Spo);
         assert_eq!(
-            plan.check::<12>(&spo, Perm::Spo).unwrap_err().kind(),
+            plan.compare(&spo, Perm::Spo).unwrap_err().kind(),
             ErrorKind::InvalidData
         );
         let plan = Plan::reference(&file, &spo, 1).unwrap();
@@ -643,7 +667,7 @@ mod tests {
             *wrong.last_mut().unwrap() = key;
             let other = index(&base.join("wrong"), &wrong, Perm::Pso);
             assert_eq!(
-                plan.check::<12>(&other, Perm::Pso).unwrap_err().kind(),
+                plan.compare(&other, Perm::Pso).unwrap_err().kind(),
                 ErrorKind::InvalidData
             );
         }
@@ -652,7 +676,7 @@ mod tests {
         wrong[1][2].0 |= 1 << 63;
         let other = index(&base.join("wrong"), &wrong, Perm::Pso);
         assert_eq!(
-            plan.check::<12>(&other, Perm::Pso).unwrap_err().kind(),
+            plan.compare(&other, Perm::Pso).unwrap_err().kind(),
             ErrorKind::InvalidData
         );
         fs::remove_dir_all(&root).unwrap();
@@ -676,7 +700,7 @@ mod tests {
         let pos = index(&base.join("pos"), &rows, Perm::Pos);
         let plan = Plan::reference(&file, &spo, 1).unwrap();
         for fault in ["short", "changed", "extra"] {
-            let parts = plan.partition::<12>(&pos, Perm::Pos).unwrap();
+            let parts = plan.partition(&pos, Perm::Pos, encode::<12, 3>).unwrap();
             let end = file.metadata().unwrap().len();
             let expected = match fault {
                 "short" => {
@@ -692,7 +716,12 @@ mod tests {
                     ErrorKind::InvalidData
                 }
             };
-            assert_eq!(plan.compare_rows::<12>(parts).unwrap_err().kind(), expected);
+            assert_eq!(
+                plan.compare_rows(parts, encode::<12, 3>)
+                    .unwrap_err()
+                    .kind(),
+                expected
+            );
         }
         // Simulate a failed write. The storage error must reach the caller.
         let readonly = File::open(&marker).unwrap();

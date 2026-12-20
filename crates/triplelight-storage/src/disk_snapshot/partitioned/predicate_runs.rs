@@ -53,11 +53,11 @@ impl Runs {
         Ok((runs.len() <= limit).then_some(Self(runs)))
     }
 
-    pub(super) fn ranges(&self) -> impl Iterator<Item = std::ops::Range<u64>> + '_ {
-        self.0.iter().scan(0, |start, &(_, end)| {
+    pub(super) fn ranges(&self) -> impl Iterator<Item = (TermId, std::ops::Range<u64>)> + '_ {
+        self.0.iter().scan(0, |start, &(predicate, end)| {
             let range = *start..end;
             *start = end;
-            Some(range)
+            Some((predicate, range))
         })
     }
 
