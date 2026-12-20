@@ -124,8 +124,9 @@ class Index:
         with path.open("rb") as source:
             data = self.data = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
         self.magic, self.count, width = HEADER.unpack_from(data)
-        self.projected = self.magic in (b"RDFPOS01", b"RDFPOS02")
-        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02")
+        self.filtered = self.magic in (b"RDFPOS03", b"RDFPOS04")
+        self.projected = self.filtered or self.magic in (b"RDFPOS01", b"RDFPOS02")
+        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04")
         check(width == BLOCK and (self.magic in (b"RDFIDX05", b"RDFIDX06")
               or (self.projected and path.name == "pos")), f"{path} unsupported format")
         n = self.blocks = (self.count + BLOCK - 1) // BLOCK
@@ -149,8 +150,8 @@ class Index:
             else:
                 logical = physical
                 length = raw
-            check(27 <= length <= 27 + BLOCK * 24 or (self.projected and length == REFERENCE.size),
-                  "invalid block length")
+            check(27 <= length <= 27 + BLOCK * 24 or (self.projected and length == REFERENCE.size)
+                  or (self.filtered and length == REFERENCE.size + 2), "invalid block length")
             self.offsets[logical] = cursor
             cursor += length
         check(cursor == start, f"{path} payload length mismatch")
@@ -168,11 +169,15 @@ class Index:
             self.osp = Index(self.path.with_name("osp"), self.stack)
             check(self.osp.count == self.count and self.osp.adaptive == self.adaptive, "wrong OSP version")
         osp = self.osp
-        offset, skip, last, length1, crc1, length2, crc2 = REFERENCE.unpack(payload)
+        offset, skip, last, length1, crc1, length2, crc2 = REFERENCE.unpack_from(payload)
+        span = count
+        if len(payload) > REFERENCE.size:
+            span = struct.unpack_from("<H", payload, REFERENCE.size)[0]
+            check(count < span <= 2 * BLOCK - skip, "bad filtered span")
         first = bisect_left(osp.offsets, offset)
         check(first < osp.blocks and osp.offsets[first] == offset, "not an OSP frame boundary")
         parts = [(length1, crc1)]
-        if skip + count > BLOCK:
+        if skip + span > BLOCK:
             parts.append((length2, crc2))
         else:
             check((length2, crc2) == (0, 0), "unused OSP reference")
@@ -181,8 +186,14 @@ class Index:
             check(i < osp.blocks and osp.entry(i)[3:] == (crc, length), "OSP descriptor mismatch")
             block = osp.read(i)
             rows.extend(block)
-        check(len(block) == last + 1 and skip + count <= len(rows), "wrong OSP reference span")
-        return [(p, o, s) for o, s, p in rows[skip:skip + count]]
+        check(len(block) == last + 1 and skip + span <= len(rows), "wrong OSP reference span")
+        selection = rows[skip:skip + span]
+        if span != count:
+            predicate = selection[0][2]
+            check(predicate == selection[-1][2], "wrong filtered span endpoint")
+            selection = [r for r in selection if r[2] == predicate]
+            check(len(selection) == count, "wrong filtered cardinality")
+        return [(p, o, s) for o, s, p in selection]
 
     def read(self, i):
         entry = self.entry(i)
@@ -191,7 +202,7 @@ class Index:
         payload = self.data[offset:offset + length]
         check(crc32c(payload) == entry[3], f"{self.path} block {i} checksum mismatch")
         count = min(BLOCK, self.count - i * BLOCK)
-        if self.projected and length == REFERENCE.size:
+        if self.projected and length < 27:
             rows = self.project(payload, count)
         else:
             rows = decode(payload, count, self.adaptive)

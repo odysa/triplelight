@@ -71,7 +71,9 @@ where
             return Err(invalid("index block checksum mismatch"));
         }
         if let Some(codec) = self.codec {
-            if let Some(source) = &self.osp && bytes.len() == super::shared::REFERENCE {
+            if let Some(source) = &self.osp
+                && matches!(bytes.len(), super::shared::REFERENCE | super::shared::FILTER_REFERENCE)
+            {
                 super::shared::project(source, bytes, n, codec, out)?;
             } else {
                 codec.decode_into(bytes, n, out)?;

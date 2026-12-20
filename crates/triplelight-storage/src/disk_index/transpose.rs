@@ -20,6 +20,24 @@ use std::{
 const ROWS: usize = BLOCK_ROWS as usize;
 type Key = [TermId; 3];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PosLayout {
+    Transpose,
+    Share,
+    Filter,
+}
+
+impl PosLayout {
+    pub(crate) fn selected() -> Option<Self> {
+        match std::env::var("TL_SHARED_POS").as_deref() {
+            Ok("transpose") => Some(Self::Transpose),
+            Ok("share") => Some(Self::Share),
+            Ok("filter") => Some(Self::Filter),
+            _ => None,
+        }
+    }
+}
+
 impl DiskIndex<3> {
     /// Decode only PSO boundary blocks to recover each predicate's range.
     /// For bounded ingestion, decline the plan before creating the destination
@@ -81,7 +99,7 @@ impl Partial {
 
 pub(crate) fn transpose_pos(
     dir: &Path,
-    share: bool,
+    layout: PosLayout,
     budget: usize,
 ) -> io::Result<Option<[u8; 32]>> {
     let pso = DiskIndex::open(dir.join("pso"))?;
@@ -108,11 +126,9 @@ pub(crate) fn transpose_pos(
     let mut header = [0; HEADER as usize];
     // Local frames and borrowed OSP frames share a decoder, selected
     // solely by the projection header, including after process restart.
-    let (magic, version) = if osp.codec == Some(Format::Adaptive) {
-        (shared::ADAPTIVE, IndexVersion::current::<3>())
-    } else {
-        (shared::MAGIC, IndexVersion::V5)
-    };
+    let adaptive = osp.codec == Some(Format::Adaptive);
+    let magic = shared::magic(adaptive, layout == PosLayout::Filter);
+    let version = if adaptive { IndexVersion::current::<3>() } else { IndexVersion::V5 };
     header[..8].copy_from_slice(magic);
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
@@ -135,9 +151,20 @@ pub(crate) fn transpose_pos(
                 let rows = &b.rows[..n];
                 let local;
                 let borrowed;
-                let bytes: &[u8] = if b.contiguous && share {
+                let filtered;
+                let span = rank - b.first;
+                let bytes: &[u8] = if b.contiguous && layout != PosLayout::Transpose {
                     borrowed = osp.reference(b.first, n);
                     &borrowed
+                } else if layout == PosLayout::Filter
+                    && rows[0][0] == rows[n - 1][0]
+                    && span > n as u64
+                    && span <= 2 * BLOCK_ROWS - b.first % BLOCK_ROWS
+                {
+                    // Every occurrence of this predicate in the interval
+                    // was scattered here, in increasing OSP rank.
+                    filtered = osp.filtered_reference(b.first, span as usize);
+                    &filtered
                 } else {
                     local = version.encode(rows)?;
                     &local
@@ -208,8 +235,8 @@ mod tests {
                 })
                 .collect();
             let rows = prepare(&dir, &keys);
-            for share in [false, true] {
-                let identity = transpose_pos(&dir, share, 4 << 20).unwrap().unwrap();
+            for mode in [PosLayout::Transpose, PosLayout::Share, PosLayout::Filter] {
+                let identity = transpose_pos(&dir, mode, 4 << 20).unwrap().unwrap();
                 let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();
                 assert_eq!(pos.identity(), identity);
                 pos.validate().unwrap();
@@ -252,7 +279,7 @@ mod tests {
         let bytes = fs::read(dir.join("osp")).unwrap();
         assert_eq!(&bytes[..8], b"RDFIDX06");
         assert!(bytes[HEADER as usize + 25] > 64);
-        transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
+        transpose_pos(&dir, PosLayout::Share, 1 << 20).unwrap().unwrap();
         let bytes = fs::read(dir.join("pos")).unwrap();
         assert_eq!(&bytes[..8], b"RDFPOS02");
         let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
@@ -274,14 +301,45 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_predicate_references_require_exact_endpoints_and_count() {
+        let dir = std::env::temp_dir().join(format!("tl-filter-pos-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        // Across 511 OSP rows, the first predicate occurs at even
+        // zero-based positions and the second at odd positions.
+        let keys: Vec<_> = (0..511).map(|i| [1 + i % 2, 1, 1 + i]).collect();
+        let rows = prepare(&dir, &keys);
+        transpose_pos(&dir, PosLayout::Filter, 1 << 20).unwrap().unwrap();
+        let bytes = fs::read(dir.join("pos")).unwrap();
+        let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+        assert!(index.blocks.iter().all(|b| b.length as usize == shared::FILTER_REFERENCE));
+        assert_eq!(&bytes[..8], shared::magic(index.codec == Some(Format::Adaptive), true));
+        index.validate().unwrap();
+        for (i, row) in rows.iter().enumerate() {
+            assert_eq!(index.get(i as u64).unwrap(), *row);
+        }
+        let offset = index.blocks[0].offset as usize;
+        let mut descriptor = bytes[offset..offset + shared::FILTER_REFERENCE].to_vec();
+        let mut decoded = Vec::<Key>::new();
+        let file = File::open(dir.join("osp")).unwrap();
+        let codec = index.codec.unwrap();
+        shared::project(&file, &descriptor, ROWS, codec, &mut decoded).unwrap();
+        assert_eq!(decoded, &rows[..ROWS]);
+        for span in [0u16, 256, 509, 510, 512, 513, u16::MAX] {
+            descriptor[shared::REFERENCE..].copy_from_slice(&span.to_le_bytes());
+            assert!(shared::project(&file, &descriptor, ROWS, codec, &mut decoded).is_err());
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn no_shortcuts_after_damage_or_bucket_refusal() {
         let dir = std::env::temp_dir().join(format!("tl-damaged-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let keys: Vec<_> = (1..=1000).map(|s| [2, 1, s]).collect();
         prepare(&dir, &keys);
-        assert!(transpose_pos(&dir, true, 1).unwrap().is_none());
+        assert!(transpose_pos(&dir, PosLayout::Share, 1).unwrap().is_none());
         assert!(!dir.join("pos").exists());
-        transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
+        transpose_pos(&dir, PosLayout::Share, 1 << 20).unwrap().unwrap();
         let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(
             fs::metadata(dir.join("pos")).unwrap().len(),
