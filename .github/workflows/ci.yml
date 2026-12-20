@@ -116,6 +116,14 @@ jobs:
           cmp bench/results/crj-open-projections/summary.json "$RUNNER_TEMP/crj-open-projections.json"
           python3 -B bench/vldb/crj/open_effects.py bench/results/crj-open-projections > "$RUNNER_TEMP/open-effects.json"
           cmp bench/results/crj-open-projections/effects.json "$RUNNER_TEMP/open-effects.json"
+          python3 -B -m bench.vldb.crj.postings.balance_report | cmp - bench/results/crj-posting-oracle/balanced/report.json
+          python3 -B -m bench.vldb.crj.postings.negative | cmp - bench/results/crj-posting-oracle/closure/report.json
+          python3 -B bench/vldb/crj/posting_crossover.py report bench/results/crj-posting-crossover/ledger.json.gz --verify bench/results/crj-posting-crossover/report.json
+          python3 -B -m unittest discover -s bench/vldb/crj -p 'test_posting_*.py'
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-balance > "$RUNNER_TEMP/crj-posting-balance.json"
+          cmp bench/results/crj-posting-balance/summary.json "$RUNNER_TEMP/crj-posting-balance.json"
+          python3 -B bench/vldb/crj/priced_effects.py bench/results/crj-posting-balance > "$RUNNER_TEMP/priced-effects.json"
+          cmp bench/results/crj-posting-balance/effects.json "$RUNNER_TEMP/priced-effects.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done

@@ -67,7 +67,8 @@ def _fund(prices, residual, first, second, f, r):
     return delta
 
 
-def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), audit=None, limit=2_000_000):
+def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), audit=None,
+        limit=2_000_000, bidder=None):
     """Run a batch in first-distinct order. Reading from a purchased key costs zero."""
     result = Run()
     for s, t in demands:
@@ -80,7 +81,10 @@ def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), aud
     bought, residual = set(), {}
     forward, reverse = graph.orient(inverse)
     roots = {}
+    bid = bidder.fund if bidder is not None else _fund
     for s, t in demands:
+        if bidder is not None:
+            bidder.open(s, t)
         if (s, t) in result.answers:
             continue
         for role, v, adjacency in (("f", s, forward), ("r", t, reverse)):
@@ -94,7 +98,7 @@ def run(graph, demands, plus, inverse, *, meeting, advance, prices=Prices(), aud
         while (proof := verdict(f, r, met)) is None:
             a, b = prices.key("f", f, f.previous), prices.key("r", r, r.previous)
             if advance:
-                delta = _fund(prices, residual, a, b, f, r)
+                delta = bid(prices, residual, a, b, f, r)
                 result.rounds += delta > 0
                 result.dual += delta
             else:

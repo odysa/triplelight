@@ -405,6 +405,7 @@ mod tests {
             for inverse in [false, true] {
                 for zero in [false, true] {
                     use protocol::Opening::*;
+                    let mut schedules = [[[(0,0,0,0); 12]; 2]; 2];
                     let mut purchased = [[(0,0,0); 12]; 2];
                     let mut reference = [[(0,0,0,0); 12]; 2];
                     for mode in [
@@ -415,6 +416,8 @@ mod tests {
                         Mode::Shared { meeting: true, advance: false },
                         Mode::Shared { meeting: false, advance: true },
                         Mode::Shared { meeting: true, advance: true },
+                        Mode::Weighted { meeting: true, price: protocol::Price::Balanced },
+                        Mode::Weighted { meeting: false, price: protocol::Price::Balanced },
                         Mode::Weighted { meeting: true, price: protocol::Price::One },
                         Mode::Weighted { meeting: false, price: protocol::Price::One },
                         Mode::Weighted { meeting: true, price: protocol::Price::Four },
@@ -422,6 +425,8 @@ mod tests {
                         Mode::Weighted { meeting: true, price: protocol::Price::Sixteen },
                         Mode::Weighted { meeting: false, price: protocol::Price::Sixteen },
                         Mode::Seal { meeting: false }, Mode::Seal { meeting: true },
+                        Mode::Arena { meeting: false, seal: false }, Mode::Arena { meeting: true, seal: false },
+                        Mode::Arena { meeting: false, seal: true }, Mode::Arena { meeting: true, seal: true },
                     ] {
                         let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
@@ -443,6 +448,7 @@ mod tests {
                                     assert!(items <= events && edge_items <= edges && seeks <= items);
                                     if advance {
                                         assert_eq!(items, 2 * rounds);
+                                        schedules[0][usize::from(meeting)][step] = work;
                                         purchased[usize::from(meeting)][step] = (items, seeks, edge_items);
                                     } else {
                                         let control = reference[usize::from(meeting)][step];
@@ -455,9 +461,16 @@ mod tests {
                                     let (events, rounds, seeks, _) = work;
                                     assert!(seeks <= items && items <= funded);
                                     assert!(rounds <= events && events <= 2 * rounds);
-                                    assert!(price as u128 * u128::from(funded) + u128::from(events) <= 2 * dual);
+                                    assert!((price as u128).max(1) * u128::from(funded) + u128::from(events) <= 2 * dual);
                                 }
                                 Mode::Seal { meeting } => {
+                                    schedules[1][usize::from(meeting)][step] = work;
+                                    let (items, edge_items) = batch.meter.purchases();
+                                    assert_eq!((items, work.2, edge_items), purchased[usize::from(meeting)][step]);
+                                    assert_eq!(items, 2 * work.1);
+                                }
+                                Mode::Arena { meeting, seal } => {
+                                    assert_eq!(schedules[usize::from(seal)][usize::from(meeting)][step], work);
                                     let (items, edge_items) = batch.meter.purchases();
                                     assert_eq!((items, work.2, edge_items), purchased[usize::from(meeting)][step]);
                                     assert_eq!(items, 2 * work.1);
@@ -486,6 +499,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn balanced_prices_follow_exact_integer_boundaries() {
+        let price = protocol::Price::Balanced;
+        for n in 1..=1024usize {
+            let j = price.current((1, n)) as usize;
+            assert_eq!(j as u32, price.current((n, 1)));
+            assert!((j-1)*(j-1) < n && n <= j*j);
+        }
+        assert_eq!(price.current((u32::MAX as usize, 0)), 65536);
     }
 
     #[test]

@@ -1,0 +1,118 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+      "release": "dccfb36310939968fd48bb756b2cd68762579118ddb317e956929a7b76a8d0a2"
+    },
+    "ids": {
+      "main": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+      "release": "402e1a090e855de6c0279b10bed5c4da44de15b65e940ac350a718804dc4d64c"
+    }
+  },
+  "fixtures": {
+    "held": {
+      "split": "held",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "weighted4-paired",
+        "balanced-paired",
+        "meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting",
+        "balanced-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tails": {
+      "split": "tails",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "weighted4-paired",
+        "balanced-paired",
+        "meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting",
+        "balanced-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tiny": {
+      "split": "tiny",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "weighted4-paired",
+        "balanced-paired",
+        "meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting",
+        "balanced-meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "tradeoff": {
+      "split": "tradeoff",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "weighted4-paired",
+        "balanced-paired",
+        "meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting",
+        "balanced-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "train": {
+      "split": "train",
+      "arms": [
+        "main",
+        "paired",
+        "union-paired",
+        "seal-paired",
+        "weighted4-paired",
+        "balanced-paired",
+        "meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting",
+        "balanced-meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    }
+  }
+}
