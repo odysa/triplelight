@@ -89,6 +89,7 @@ def summarize(run, validated, observer, refs, issues):
     oracle = pinned(cohort.PREFIXES, cohort.PREFIXES_HASH)["policies"] if phase == "costs" else {}
     sizes = {k: v[0] for k, v in refs.items()}
     stats = cohort.evaluate(run, observer, refs, oracle, issues, refs.copy(), sizes, validated, v3.SOURCES[label])
+    stats["exposure"] = ext.exposure.job(run, validated)
     stats["pairs"] = comparisons(meta, groups, phase)
     if meta["diagnostics"]:
         for arm, rows in groups.items():

@@ -76,6 +76,7 @@ class Experimental(unittest.TestCase):
             groups = result["campaigns"]
             self.assertEqual(len(groups), 10)
             self.assertEqual(sum(r["attempts"] for r in groups.values()), 660)
+            self.assertEqual(sum(r["exposure"]["starts"] for r in groups.values()), 162)
             self.assertEqual(result["assigned_elsewhere"], list(v3.WD1))
             # Empty diagnostic logs never establish a prefix match.
             self.assertIn("dispatch", result["issues"])
@@ -98,6 +99,7 @@ class Experimental(unittest.TestCase):
                     pack.validate(run | changed, tag, self.observer)
         self.assertEqual(len(groups), 6)
         self.assertEqual(sum(r["attempts"] for r in groups.values()), 1520)
+        self.assertEqual(sum(r["exposure"]["starts"] for r in groups.values()), 184)
         self.assertEqual(groups["pricedTime-crj467-price1-http"]["timing"]["control"], "meeting")
         self.assertEqual(groups["extraTime-crj467-domain3-ids"]["timing"]["excluded"], ["c2rpqs/217"])
         pair = groups["extraTime-crj467-domain3-http"]["pairs"]["support-scalar/support-bits"]
