@@ -1,0 +1,288 @@
+{
+  "memory_mib": 1,
+  "oracle_sha256": "abd7fdd1314660267ee42b2f8b05e43ded69b13587727f784b4c2e03eea09a3f",
+  "versions": {
+    "A": {
+      "binary_sha256": "29fc7f5d99e9053cc218f22c5b3a8fc82555725e0a88497bfcd9b5e3e109e752",
+      "results": {
+        "probe": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "flip": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "hidden": {
+          "answer": [
+            1280,
+            "397ae340a76ff637b5b8c19d4d4489555e93c16f3449a9f66428f15adc90a126"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "objects": {
+          "answer": [
+            1280,
+            "572b7ffae8b08b101060596d934877c2aec17c715cac4a332a48be237a38fce0"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "miss": {
+          "answer": [
+            0,
+            "26295775b3ed7269f49e4743e0651d157ce63d52face3727536cca53e2849e06"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "scan": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "subject": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "witness": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "column": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "broad": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership"
+          ]
+        },
+        "alias": {
+          "answer": [
+            1280,
+            "effe1add76ba25663853c551a798dc3532c3cc1050b628789a2d8569233c03d2"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "step": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        }
+      }
+    },
+    "B": {
+      "binary_sha256": "d23eadd58a5489023bce8dff85dd2105f2e796099b940a1bb99e12cd798886e7",
+      "results": {
+        "probe": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe",
+            "edge_ids=2",
+            "edge_bytes=16"
+          ]
+        },
+        "flip": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe",
+            "edge_ids=2",
+            "edge_bytes=16"
+          ]
+        },
+        "hidden": {
+          "answer": [
+            1280,
+            "397ae340a76ff637b5b8c19d4d4489555e93c16f3449a9f66428f15adc90a126"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe",
+            "edge_ids=1",
+            "edge_bytes=8"
+          ]
+        },
+        "objects": {
+          "answer": [
+            1280,
+            "572b7ffae8b08b101060596d934877c2aec17c715cac4a332a48be237a38fce0"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe",
+            "edge_ids=1",
+            "edge_bytes=16"
+          ]
+        },
+        "miss": {
+          "answer": [
+            0,
+            "26295775b3ed7269f49e4743e0651d157ce63d52face3727536cca53e2849e06"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe",
+            "edge_ids=2",
+            "edge_bytes=16"
+          ]
+        },
+        "scan": {
+          "answer": [
+            30720,
+            "9b7e29bacdea270425a07a2d390231c93c6dada0e378eff87595d485c7f26188"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-scan",
+            "edge_ids=2",
+            "edge_bytes=16"
+          ]
+        },
+        "subject": {
+          "answer": [
+            30720,
+            "9b7e29bacdea270425a07a2d390231c93c6dada0e378eff87595d485c7f26188"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe",
+            "edge_ids=2",
+            "edge_bytes=16"
+          ]
+        },
+        "witness": {
+          "answer": [
+            30720,
+            "edb138d50a263938fdd7eb86a51349b6a00cb3759720a3077a6434b118baed49"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-scan",
+            "edge_ids=1",
+            "edge_bytes=8"
+          ]
+        },
+        "column": {
+          "answer": [
+            81920,
+            "30ee7666392c7f60466ec806f13b03d1db69c4edc83901088290153af9812ebb"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-scan",
+            "edge_ids=1",
+            "edge_bytes=8"
+          ]
+        },
+        "broad": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership"
+          ]
+        },
+        "alias": {
+          "answer": [
+            1280,
+            "effe1add76ba25663853c551a798dc3532c3cc1050b628789a2d8569233c03d2"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "step": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            1280,
+            "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-probe",
+            "edge_ids=2",
+            "edge_bytes=16"
+          ]
+        }
+      }
+    }
+  }
+}
