@@ -1,14 +1,14 @@
-//! A dense star needs the multiplicity of each edge at a subject, never
-//! its leaf values. Read each PSO interval once, then align degrees by ID.
+//! Subject stars need degrees, not leaf values. Align the smaller PSO
+//! ranges by subject and probe much larger edges only at surviving IDs.
 use super::{
     PAR_STAR_CHUNK, PAR_STAR_MIN_CANDIDATES, Perm, Slot, Snapshot, TermId, TripleBatch,
-    checked_count, storage_failure,
+    checked_count, checked_count_product, storage_failure,
 };
 use crate::storage::StorageError;
 use rayon::prelude::*;
 
-// At most two bytes per edge and 32 MiB total for request-local degrees.
-// The probe plan is preferable when relatively few distinct subjects remain.
+// Up to 32 MiB total for request-local degree columns. A skewed join
+// can trade some of that space for holes to reduce expensive probes.
 const MAX_ROWS: u64 = 16 << 20;
 const MAX_FANOUT: usize = 8;
 
@@ -21,10 +21,11 @@ impl Column {
     fn scan(
         first: TermId,
         rows: usize,
+        span_limit: Option<usize>,
         batches: impl Iterator<Item = Result<TripleBatch, StorageError>>,
         check: impl Fn(),
     ) -> Option<Self> {
-        let mut degrees = vec![0u8; rows * 2];
+        let mut degrees = vec![0u8; span_limit.unwrap_or(2 * rows)];
         let (mut distinct, mut span, mut seen) = (0, 0, 0);
         for batch in batches {
             check();
@@ -37,7 +38,7 @@ impl Column {
                 *degree = degree.checked_add(1)?;
                 span = i + 1;
             }
-            if span > 2 * distinct || seen > MAX_FANOUT * distinct {
+            if span_limit.is_none() && (span > 2 * distinct || seen > MAX_FANOUT * distinct) {
                 return None;
             }
         }
@@ -52,6 +53,7 @@ impl Column {
 pub(super) struct Star {
     // Each independent use of a predicate contributes one factor.
     columns: Vec<(Column, usize)>,
+    probes: Vec<(TermId, usize)>,
     first: TermId,
     len: usize,
 }
@@ -65,15 +67,14 @@ impl Star {
         center: usize,
         check: &(impl Fn() + Sync),
     ) -> Option<Self> {
-        // For highly unequal edge counts, drive the probes from the rare edge.
-        if !(2..=8).contains(&sorted.len())
-            || sorted[0].0 < PAR_STAR_MIN_CANDIDATES as u64
-            || sorted.last()?.0 > sorted[0].0.saturating_mul(4)
-        {
+        if !(2..=8).contains(&sorted.len()) || sorted[0].0 < PAR_STAR_MIN_CANDIDATES as u64 {
             return None;
         }
-        let mut remaining = MAX_ROWS;
-        let mut inputs: Vec<(TermId, usize, usize)> = Vec::with_capacity(sorted.len());
+        // Align comparable inputs. Reserve at most four subject slots per
+        // row of the smallest when a high-fanout edge remains to be probed.
+        let cutoff = sorted[0].0.saturating_mul(4);
+        let skewed = sorted.last()?.0 > cutoff;
+        let mut inputs: Vec<(TermId, u64, usize)> = Vec::with_capacity(sorted.len());
         for &(rows, pat) in sorted {
             let [Slot::Var(c), Slot::Const(Some(p)), Slot::Var(x)] = pat else {
                 return None;
@@ -84,42 +85,73 @@ impl Star {
             if let Some((_, _, uses)) = inputs.iter_mut().find(|(id, ..)| *id == p) {
                 *uses += 1;
             } else {
-                remaining = remaining.checked_sub(rows)?;
-                inputs.push((p, rows as usize, 1));
+                inputs.push((p, rows, 1));
             }
         }
-        // Reject wide ID spans (including a single late delta ID) and
-        // heavy initial runs before committing all workers to scans.
-        check();
-        let mut starts = Vec::with_capacity(inputs.len());
+        let aligned = inputs.partition_point(|&(_, rows, _)| rows <= cutoff);
+        if skewed && aligned < 2 {
+            return None;
+        }
+        let mut remaining = MAX_ROWS * 2;
+        let mut scans = Vec::with_capacity(inputs.len());
+        // When inputs are comparable, retain the strict density check.
+        // A hybrid plan has an independent span bound and can probe one
+        // more predicate if an exceptional subject overflows a byte.
         for &(p, rows, _) in &inputs {
+            if rows > cutoff {
+                scans.push(None);
+                continue;
+            }
+            check();
+            let capacity = if skewed { cutoff } else { rows.checked_mul(2)? };
+            remaining = remaining.checked_sub(capacity)?;
             let seek = |id| {
                 snap.seek(Perm::Pso, &[p], TermId(id))
                     .unwrap_or_else(|e| storage_failure(e))
             };
             let first = seek(0)?;
-            if snap
-                .count(Perm::Pso, &[p, first])
-                .unwrap_or_else(|e| storage_failure(e))
-                > MAX_FANOUT as u64
-                || first
-                    .0
-                    .checked_add(2 * rows as u64)
-                    .and_then(seek)
-                    .is_some()
+            let wide = first.0.checked_add(capacity).and_then(seek).is_some();
+            if !skewed
+                && (wide
+                    || snap
+                        .count(Perm::Pso, &[p, first])
+                        .unwrap_or_else(|e| storage_failure(e))
+                        > MAX_FANOUT as u64)
             {
                 return None;
             }
-            starts.push(first);
+            scans.push((!wide).then_some((p, first, rows as usize)));
         }
-        let columns: Vec<_> = inputs
-            .par_iter()
-            .zip(starts)
-            .map(|(&(p, rows, uses), first)| {
-                let column = Column::scan(first, rows, snap.scan(Perm::Pso, &[p]), check)?;
-                Some((column, uses))
+        if skewed && scans.iter().flatten().count() < 2 {
+            return None;
+        }
+        let scanned: Vec<_> = scans
+            .into_par_iter()
+            .map(|scan| {
+                let (p, first, rows) = scan?;
+                Column::scan(
+                    first,
+                    rows,
+                    skewed.then_some(cutoff as usize),
+                    snap.scan(Perm::Pso, &[p]),
+                    check,
+                )
             })
-            .collect::<Option<_>>()?;
+            .collect();
+        let mut columns = Vec::with_capacity(aligned);
+        let mut probes = Vec::new();
+        for ((p, _, uses), column) in inputs.into_iter().zip(scanned) {
+            if let Some(column) = column {
+                columns.push((column, uses));
+            } else if skewed {
+                probes.push((p, uses));
+            } else {
+                return None;
+            }
+        }
+        if skewed && columns.len() < 2 {
+            return None;
+        }
         let first = columns.iter().map(|(c, _)| c.first).max()?;
         let len = columns
             .iter()
@@ -130,13 +162,16 @@ impl Star {
             .min()?;
         Some(Self {
             columns,
+            probes,
             first,
             len,
         })
     }
 
-    fn products<'a>(
+    fn products<'a, S: Snapshot + ?Sized>(
         &'a self,
+        snap: &'a S,
+        distinct: bool,
         check: &'a (impl Fn() + Sync),
     ) -> impl IndexedParallelIterator<Item = (TermId, Vec<u64>)> + 'a {
         (0..self.len.div_ceil(PAR_STAR_CHUNK))
@@ -155,12 +190,50 @@ impl Star {
                         }
                     }
                 }
+                if !self.probes.is_empty() {
+                    let mut cursors = self
+                        .probes
+                        .iter()
+                        .map(|_| snap.probe(Perm::Pso))
+                        .collect::<Vec<_>>();
+                    let mut degrees = [0u64; 8];
+                    'subject: for (i, n) in products.iter_mut().enumerate() {
+                        if *n == 0 {
+                            continue;
+                        }
+                        let subject = TermId(first.0 + i as u64);
+                        for (j, (&(p, _), cursor)) in
+                            self.probes.iter().zip(&mut cursors).enumerate()
+                        {
+                            degrees[j] = cursor
+                                .count(&[p, subject])
+                                .unwrap_or_else(|e| storage_failure(e));
+                            if degrees[j] == 0 {
+                                *n = 0;
+                                continue 'subject;
+                            }
+                        }
+                        // A missing later edge nullifies the product even if
+                        // multiplying the earlier degrees would overflow.
+                        if !distinct {
+                            for (&(_, uses), degree) in self.probes.iter().zip(degrees) {
+                                for _ in 0..uses {
+                                    *n = checked_count_product(*n, degree);
+                                }
+                            }
+                        }
+                    }
+                }
                 (first, products)
             })
     }
 
-    pub(super) fn count(&self, check: &(impl Fn() + Sync)) -> (u64, u64) {
-        self.products(check)
+    pub(super) fn count(
+        &self,
+        snap: &(impl Snapshot + ?Sized),
+        check: &(impl Fn() + Sync),
+    ) -> (u64, u64) {
+        self.products(snap, false, check)
             .map(|(_, products)| {
                 products.into_iter().fold((0, 0), |(sum, distinct), n| {
                     (checked_count(sum, n), distinct + u64::from(n != 0))
@@ -171,12 +244,13 @@ impl Star {
 
     pub(super) fn project(
         &self,
+        snap: &(impl Snapshot + ?Sized),
         distinct: bool,
         check: &(impl Fn() + Sync),
         repeat: impl Fn(&mut Vec<TermId>, TermId, u64) + Sync,
     ) -> Vec<TermId> {
         let parts: Vec<_> = self
-            .products(check)
+            .products(snap, distinct, check)
             .map(|(first, products)| {
                 let mut out = Vec::with_capacity(products.len());
                 for (i, n) in products.into_iter().enumerate() {
@@ -324,6 +398,87 @@ mod tests {
     }
 
     #[test]
+    fn probe_heavy_edges_only_after_aligning_sparse_subjects() {
+        let n = PAR_STAR_MIN_CANDIDATES as u64;
+        let mut triples = Vec::new();
+        let mut expected = Vec::new();
+        let mut squared = 0;
+        for i in 1..=n {
+            triples.push([i * 3, 100, 1]);
+            triples.push([i * 2, 101, 1]);
+            triples.push([i, 103, 1]);
+            if i % 7 == 0 {
+                continue;
+            }
+            let degree = if i == 1 { 300 } else { 5 };
+            for o in 1..=degree {
+                triples.push([i * 6, 102, o]);
+            }
+            if i * 3 <= n {
+                expected.resize(expected.len() + degree as usize, TermId(i * 6));
+                squared += degree * degree;
+            }
+        }
+        triples.extend((2..=256).map(|o| [1, 103, o]));
+        let snap = Triples::new(&triples);
+        let bgp = Bgp {
+            w: 5,
+            ..join(&snap)
+        };
+        let mut patterns = vec![outgoing(102, 2), outgoing(101, 1), outgoing(100, 0)];
+        let Some(StarPlan::Degrees(star)) = bgp.star_plan(&patterns, 3) else {
+            panic!("expected hybrid star")
+        };
+        assert_eq!(star.columns.len(), 2);
+        assert_eq!(star.probes, [(TermId(102), 1)]);
+        assert_eq!(bgp.project_star_center(&patterns, 3, false), expected);
+        let count = expected.len() as u64;
+        let prefix = expected.partition_point(|s| s.0 <= n) as u64;
+        expected.dedup();
+        assert_eq!(bgp.project_star_center(&patterns, 3, true), expected);
+        assert_eq!(bgp.count_star(&patterns, 3), (count, expected.len() as u64));
+        patterns.push(outgoing(102, 4));
+        assert_eq!(
+            bgp.count_star(&patterns, 3),
+            (squared, expected.len() as u64)
+        );
+        assert_eq!(bgp.project_star_center(&patterns, 3, true), expected);
+        // A single oversized run in a small predicate can be probed too.
+        patterns[3] = outgoing(103, 4);
+        let Some(StarPlan::Degrees(star)) = bgp.star_plan(&patterns, 3) else {
+            panic!("expected hybrid star")
+        };
+        assert_eq!(star.probes, [(TermId(103), 1), (TermId(102), 1)]);
+        assert_eq!(bgp.count_star(&patterns, 3).0, prefix);
+    }
+
+    #[test]
+    fn a_missing_probe_annuls_even_an_overflowing_partial_product() {
+        let triples = (1..=5000).map(|o| [1, 102, o]).collect::<Vec<_>>();
+        let snap = Triples::new(&triples);
+        let mut star = Star {
+            columns: vec![(
+                Column {
+                    first: TermId(1),
+                    degrees: vec![255],
+                },
+                5,
+            )],
+            probes: vec![(TermId(102), 2), (TermId(103), 1)],
+            first: TermId(1),
+            len: 1,
+        };
+        assert_eq!(star.count(&snap, &|| {}), (0, 0));
+        star.probes.pop();
+        assert_eq!(
+            star.project(&snap, true, &|| {}, |_, _, _| unreachable!()),
+            [TermId(1)]
+        );
+        let err = catch_unwind(AssertUnwindSafe(|| star.count(&snap, &|| {})));
+        assert!(err.unwrap_err().is::<crate::StorageFailure>());
+    }
+
+    #[test]
     fn runs_cross_batch_boundaries_and_scan_errors_abort() {
         let batch = |s: &[u64]| {
             let values: Vec<_> = s.iter().copied().map(TermId).collect();
@@ -332,12 +487,12 @@ mod tests {
             })
         };
         let split = [batch(&[10, 10]), batch(&[]), batch(&[10, 12])];
-        let column = Column::scan(TermId(10), 4, split.into_iter(), || {}).unwrap();
+        let column = Column::scan(TermId(10), 4, None, split.into_iter(), || {}).unwrap();
         assert_eq!(column.degrees, [3, 0, 1]);
         let interrupt = crate::Interrupt::new();
         let split = [batch(&[10, 10]), batch(&[10, 12])];
         let stop = catch_unwind(AssertUnwindSafe(|| {
-            Column::scan(TermId(10), 4, split.into_iter(), || {
+            Column::scan(TermId(10), 4, None, split.into_iter(), || {
                 interrupt.check();
                 interrupt.cancel();
             });
@@ -345,7 +500,7 @@ mod tests {
         assert!(stop.unwrap_err().is::<crate::Interrupted>());
         let bad = [batch(&[10]), Err(StorageError::other("test read error"))];
         let err = catch_unwind(AssertUnwindSafe(|| {
-            Column::scan(TermId(10), 2, bad.into_iter(), || {});
+            Column::scan(TermId(10), 2, None, bad.into_iter(), || {});
         }));
         assert!(err.unwrap_err().is::<crate::StorageFailure>());
     }
@@ -360,14 +515,18 @@ mod tests {
         };
         let star = Star {
             columns: vec![(column, 8)],
+            probes: Vec::new(),
             first: TermId(1),
             len: 2,
         };
-        let project =
-            |distinct| star.project(distinct, &|| {}, |out, s, n| bgp.append_center(out, s, n));
+        let project = |distinct| {
+            star.project(&snap, distinct, &|| {}, |out, s, n| {
+                bgp.append_center(out, s, n)
+            })
+        };
         assert_eq!(project(true), [TermId(1), TermId(2)]);
         assert!(
-            catch_unwind(AssertUnwindSafe(|| star.count(&|| {})))
+            catch_unwind(AssertUnwindSafe(|| star.count(&snap, &|| {})))
                 .unwrap_err()
                 .is::<crate::StorageFailure>()
         );
