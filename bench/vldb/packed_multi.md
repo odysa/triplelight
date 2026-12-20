@@ -1,0 +1,179 @@
+# Checked tail intersections over V5
+
+## Scope
+
+The experiment intersects two through eight exact two-key prefixes in a
+sorted, immutable RDF index. Each prefix contains a set of distinct final IDs.
+A projected row is a singleton variable binding. Filtering these bindings is
+set intersection, including when two atoms denote the same list. Other joins
+still preserve SPARQL multiplicity. The storage API can either count selected
+IDs or emit them in ascending order.
+
+All new execution choices default to off. No new persisted bytes or secondary
+frame directories are required. V5 frames with two constant leading lanes and
+a canonical 8–32 bit final offset lane can supply masks directly. CRC, prefix,
+offset order, positive IDs and both fences are checked before a completed
+posting is published. V5 shared POS references, boundary frames and older
+versions use the ordinary checked decoder. Failed, interrupted and declined
+plans cannot publish a partial posting. An overlay that changes a queried
+triple prefix declines this path.
+
+## Structure
+
+Before this experiment, the flat-row evaluator chose join order and performed
+the join steps inside the main BGP module. Disk probes reached a decoded row
+cache. The dotted dependency appears only on a store with shared POS.
+
+```mermaid
+flowchart LR
+  Flat --> BGP["BGP order and single steps"]
+  BGP --> Anchor["Constrained suffix"]
+  BGP --> Probe --> Cache["Decoded blocks"] --> Reader
+  Reader -.-> OSP
+```
+
+The nested-loop module now owns fixed and greedy consumption order, the first
+pair and the constrained suffix. The disk snapshot routes physical and derived
+permutations. Only the index reader can read and validate frame bytes.
+
+```mermaid
+flowchart LR
+  Flat --> Nested["Nested-loop execution"]
+  Nested --> Seed["Unary seed"]
+  Nested --> Anchor["Constrained suffix"]
+  Single["One-variable intersection"] --> API["Snapshot tail intersection"]
+  Seed --> API
+  API --> Plan["Posting or shrinking masks"]
+  Plan --> Fences["Existing upper fences"]
+  Plan --> Reader["Checked frame reader"]
+  Reader --> Masks["Direct offsets or checked rows"]
+  Reader -.-> OSP
+  Masks --> Count["Popcount or ordered bindings"]
+```
+
+## A bound on logical frame visits
+
+Let the shortest input have N distinct IDs. Pack each ID x into word
+floor(x/64) at bit x mod 64. A batch has room for 1,024 nonempty words.
+A source frame contributes at most 256 words. Flush after a checked frame
+whenever the current batch exceeds 768 words. Each nonfinal batch accounts
+for at least 769 source IDs. Thus the number of nonempty batches is at most
+ceil(N/769). A boundary can split a word, with disjoint masks on each side.
+
+Fix a target j. Let B be the number of its logical 256-row blocks, including
+prefix-clipped endpoints. Let R count batches reaching this target with live
+candidates, and D count the nonempty candidate words at those visits. Count
+a split word separately on each side of the split. For fence filtering and
+each nonresident target in the multi-list method, the number of logical
+target block visits V satisfies
+
+    V = 0                              if R = 0
+    V ≤ min(B + R − 1, 2D)             otherwise
+
+**Coverage.** For ID x, let b(x) be the first index of an upper fence at
+least the tuple (prefix, x), with a sentinel after the last fence. Because
+the order is strict, only this block can contain x. The map b is monotone.
+For each live word, use its lowest and highest live IDs l and h. Read the
+interval from b(l) to b(h), inclusive, clipped to the available blocks. Merge
+overlapping or adjacent intervals. Every possible match is covered. Filter
+the exact low bits against the target masks before reporting a match.
+
+**Two blocks per word.** If this interval contained three or more blocks,
+a strictly interior block would be full and exclusively within the target
+prefix. Its previous upper fence is at least (prefix, l) and its own upper
+fence is below (prefix, h). It would need 256 distinct IDs strictly between
+l and h, impossible because h − l ≤ 63. Therefore each word costs at most
+two blocks. Merging adjacent windows adds no blocks. This proves V ≤ 2D.
+
+**Across batches.** The maximum live ID of an earlier batch is smaller than
+the minimum of any later batch. Filtering and feedback cannot create new IDs
+or change that ordering. Monotonicity of b means that, after the first
+nonempty window, only its final block can be revisited by the next batch
+that reads this target. Repeated visits to the same block therefore cost at
+most one extra block per subsequent batch. This proves V ≤ B + R − 1.
+The sweep variant fills gaps between windows within a batch and retains only
+this second bound.
+
+**Scope of the bound.** The source is streamed once after exact prefix
+discovery. Sum the bound over target occurrences to account for the filter.
+A target already pinned as a complete posting needs no new target block
+visits for that occurrence. This model excludes prefix discovery and plan
+probes, directory searches, extra OSP reads, syscall coalescing, checksums,
+and cache effects. It gives no wall-time guarantee or comparison to an
+optimal join order. Memory admission can decline and fall back to a
+different algorithm.
+
+Run `python3 bench/vldb/packed_bound.py` for a separate finite check over
+seven positive IDs, two-ID words and two-row frames. It enumerates every
+nonempty target, all left offsets, both possible final fences when clipped,
+and 1,094 ordered partitions of arbitrary surviving IDs. The 416,814 cases
+include 42 simultaneous equalities with multiple batches. A Rust test
+exercises the actual 256-row frame routine at every alignment near both
+ends of the ID domain. It drops intermediate batches, splits words and
+checks the coverage of each true match.
+
+## Independent controls
+
+| Variable | Values | Purpose |
+| --- | --- | --- |
+| TL_PACKED_TAIL | off, decoded, stream, reuse, full | Baseline, checked decoded projection, direct projection, posting reuse, posting reuse with resident probes |
+| TL_PACKED_LAYOUT | dense, sparse, adaptive | Select dense words, frame-local sparse offsets, or try dense first and fall back on a sparse span |
+| TL_PACKED_MULTI | off, window, feedback, adaptive | Ordinary posting path, bounded masks, reorder from completed batches, also pin available postings |
+| TL_PACKED_BORROW | 0, 1 | Restrict scratch to the owner or allow the first uncommitted sibling quota |
+| TL_PACKED_FILTER | off, sweep, fence, target, adaptive, hybrid | Two-input strategy including a checked fallback when target admission fails |
+| TL_PACKED_BGP | off, plain, packed, adaptive | Disable a seed, use ordinary probes, require compressed admission, or retry the seed with ordinary probes |
+| TL_PACKED_ORDER | off, guarded, pair | Keep the existing start, guard a provably oversized intermediate, or also prioritize a same-variable pair |
+
+The multi-list planner handles three to eight lists. It requires a smallest
+list of at least 32 IDs and a largest of at least 512. If the smallest has
+at least 512 IDs the largest must exceed sixteen times its size. The window
+variant orders targets by cardinality. Feedback compares cumulative IDs
+eliminated per logical frame, adding one to numerator and denominator, after
+each completed batch. Reordering only affects later batches in the same
+query. Sparse residents use monotone lower bounds. Adaptive and feedback
+can coincide if no target posting is resident. Record actual dispatch,
+frame visits, changes of first target and resident counts independently.
+
+Each index reserves whole groups from its decoded cache, up to one sixteenth
+of its capacity and at most 32 MiB. Scratch costs a 1 MiB reservation. A
+loan debits another permutation in the same immutable snapshot only when
+the owner has insufficient uncommitted capacity. No posting is moved or
+evicted to grant scratch. At most one lock is held, and the charge returns
+to its original pool on success, error or unwinding. Record local, borrowed
+and declined reservations separately. No loan benefit can be inferred from
+a trial with zero borrowed reservations.
+
+## Reproduction
+
+Use the candidate's harness with both builds. Build each release with
+`cargo build --release --locked --bin triplelight --example embedded_bench --features server`.
+The shell variables A and B below denote release directories for the
+unchanged primary and candidate. Use a new working directory for OUT.
+
+```sh
+export RAYON_NUM_THREADS=2
+h=bench/vldb/packed_tail.py
+python3 "$h" prepare "$OUT/input" --items 262144 --needles
+"$A/triplelight" build-disk "$OUT/input/input.nt" "$OUT/base" --build-external
+for m in off window feedback adaptive
+do
+  python3 "$h" bench "$OUT/input" "$OUT/base" "$OUT/$m.json" \
+    --release "$B" --baseline "$A" --multi "$m" --layouts adaptive \
+    --arms off decoded stream full --modes http owned ids \
+    --runs 7 --passes 2 --diagnostics
+  for ref in main off
+  do
+    python3 bench/vldb/packed_report.py "$OUT/$m.json" \
+      "$OUT/$m.vs-$ref.json" --control "$ref"
+  done
+done
+```
+
+The eleven synthetic queries use arithmetic cardinality oracles and one
+typed bag check. The main and off arms separately expose build drift
+and opt-in effects. The fresh-process variant uses `--isolated`. Operating
+system page residency remains uncontrolled. HTTP traces run in a separate
+untimed pass. Use `wdbench/packed_dispatch.py --cohort pairs` for the
+timing-free real-query ledger. Cross `--multi off` and `--multi adaptive` with
+a separate `--borrow` switch and hold the query budget and answer caps fixed.
+Preserve all errors, memory limits, capped results and missing references.

@@ -660,3 +660,75 @@ pub(super) fn pair(
     }
     Ok(Some(count))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::Shape;
+    use super::*;
+
+    #[test]
+    fn frame_budget_holds_at_every_prefix_alignment_and_both_id_extremes() {
+        let pool = Pool::new(Retention::Stream, Shape::Adaptive, 1 << 20);
+        for origin in [1, u64::MAX - 4095] {
+            let target: Vec<u64> = (0..1001).map(|i| origin + i * 3).collect();
+            let source: Vec<u64> = (0..820).map(|i| origin + i * 5).collect();
+            for skip in 0..MAX_FRAME {
+                let start = 2 * MAX_FRAME + skip;
+                for suffix in [0, 1] {
+                    // Include the first following prefix when the last frame
+                    // is not full. Its fence outranks every target ID.
+                    let pad =
+                        usize::from(!(skip + target.len()).is_multiple_of(MAX_FRAME)) * suffix;
+                    let mut physical = vec![[TermId(1); 3]; skip];
+                    physical.extend(target.iter().map(|&x| [TermId(2), TermId(3), TermId(x)]));
+                    if pad == 1 {
+                        physical.push([TermId(3); 3]);
+                    }
+                    let fences: Vec<_> = physical
+                        .chunks(MAX_FRAME)
+                        .map(|rows| *rows.last().unwrap())
+                        .collect();
+                    let prefix = Prefix {
+                        key: [TermId(2), TermId(3)],
+                        pool: &pool,
+                        rows: start as u64..(start + target.len()) as u64,
+                        fences: &fences,
+                    };
+                    let mut batch = Batch::new();
+                    let mut runs = vec![];
+                    let mut visits = 0;
+                    let mut sweep = 0;
+                    let mut words = 0;
+                    // Split words across adjacent batches. Drop every third
+                    // batch to model an earlier target eliminating it.
+                    let mut rounds = 0;
+                    for (round, ids) in source.chunks(19).enumerate() {
+                        if round % 3 == 1 {
+                            continue;
+                        }
+                        rounds += 1;
+                        batch.clear();
+                        for &x in ids {
+                            batch.push(x >> 6, 1 << (x & 63)).unwrap();
+                        }
+                        words += batch.candidates.len();
+                        prefix.windows(&batch.candidates, Mode::Fence, &mut runs);
+                        assert!(runs.windows(2).all(|rs| rs[0].end < rs[1].start));
+                        visits += runs.iter().map(Range::len).sum::<usize>();
+                        for &x in ids {
+                            if let Ok(at) = target.binary_search(&x) {
+                                let block = (start + at) / MAX_FRAME;
+                                assert!(runs.iter().any(|run| run.contains(&block)));
+                            }
+                        }
+                        prefix.windows(&batch.candidates, Mode::Sweep, &mut runs);
+                        sweep += runs.iter().map(Range::len).sum::<usize>();
+                    }
+                    let cap = fences.len() + rounds - 1;
+                    assert!(visits <= cap.min(2 * words));
+                    assert!(sweep <= cap);
+                }
+            }
+        }
+    }
+}
