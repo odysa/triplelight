@@ -1,6 +1,7 @@
 //! Fallible immutable on-disk ordered index with block checksums.
 //! Checksums detect accidental corruption; the manifest is not authenticated.
 mod tail;
+mod shared;
 mod transpose;
 pub(crate) use transpose::transpose_pos;
 
@@ -634,7 +635,7 @@ where
         let file = File::open(&path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
-        let projection = N == 3 && &header[..8] == transpose::MAGIC;
+        let projection = N == 3 && &header[..8] == shared::MAGIC;
         let (compressed, rotated, use_crc32c) = match &header[..8] {
             _ if projection => (true, true, true),
             m if N == 3 && m == MAGIC_V2 => (false, false, false),
@@ -723,7 +724,7 @@ where
                 u64::from_le_bytes(item[w + 32..w + 40].try_into().unwrap())
             };
             let codec_header = super::block_codec::header_len(N) as u64;
-            if projection && len == transpose::REFERENCE as u64 {
+            if projection && len == shared::REFERENCE as u64 {
                 if osp.is_none() {
                     let sibling = path.as_ref().with_file_name("osp");
                     osp = Some(File::open(sibling)?);

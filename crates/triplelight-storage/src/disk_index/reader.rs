@@ -70,8 +70,8 @@ where
         if !checksum_ok {
             return Err(invalid("index block checksum mismatch"));
         }
-        if let Some(source) = &self.osp && bytes.len() == super::transpose::REFERENCE {
-            super::transpose::project(source, bytes, n, out)?;
+        if let Some(source) = &self.osp && bytes.len() == super::shared::REFERENCE {
+            super::shared::project(source, bytes, n, out)?;
         } else if self.compressed {
             block_codec::decode_into::<N>(bytes, n, self.rotated, out)?;
         } else {
