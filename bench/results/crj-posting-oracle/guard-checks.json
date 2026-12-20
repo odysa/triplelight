@@ -1,0 +1,430 @@
+{
+  "exhaustive": {
+    "cases": 18432,
+    "discrepancies": 0,
+    "improvements": 2196,
+    "max_cuts": 11,
+    "vectors": 3726556
+  },
+  "negative": [
+    {
+      "bound": 55,
+      "copies": 14,
+      "cost": 46,
+      "cuts": 29,
+      "direct": 114,
+      "k": 1,
+      "n": 1,
+      "positive": false,
+      "relaxation": 29,
+      "rules": {},
+      "sets": [
+        [
+          0
+        ]
+      ],
+      "size": 7,
+      "vertices": 87,
+      "within": true
+    },
+    {
+      "bound": 96,
+      "copies": 16,
+      "cost": 96,
+      "cuts": 577,
+      "direct": 196,
+      "k": 1,
+      "n": 2,
+      "positive": false,
+      "relaxation": 65,
+      "rules": {},
+      "sets": [
+        [
+          0,
+          1
+        ]
+      ],
+      "size": 8,
+      "vertices": 148,
+      "within": true
+    },
+    {
+      "bound": 97,
+      "copies": 16,
+      "cost": 104,
+      "cuts": 645,
+      "direct": 199,
+      "k": 1,
+      "n": 2,
+      "positive": false,
+      "relaxation": 66,
+      "rules": {},
+      "sets": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "size": 8,
+      "vertices": 155,
+      "within": false
+    },
+    {
+      "bound": 288,
+      "copies": 48,
+      "cost": 264,
+      "cuts": 4997,
+      "direct": 581,
+      "k": 2,
+      "n": 2,
+      "positive": false,
+      "relaxation": 194,
+      "rules": {},
+      "sets": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "size": 16,
+      "vertices": 418,
+      "within": true
+    }
+  ],
+  "positive": [
+    {
+      "bound": 119,
+      "copies": 0,
+      "cost": 144,
+      "cuts": 17,
+      "direct": 193,
+      "k": 1,
+      "n": 3,
+      "positive": true,
+      "relaxation": 55,
+      "rules": {
+        "guard": "none",
+        "meeting": false,
+        "relay": "head"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 20,
+      "vertices": 32,
+      "within": false
+    },
+    {
+      "bound": 119,
+      "copies": 0,
+      "cost": 139,
+      "cuts": 17,
+      "direct": 178,
+      "k": 1,
+      "n": 3,
+      "positive": true,
+      "relaxation": 54,
+      "rules": {
+        "guard": "none",
+        "meeting": true,
+        "relay": "head"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 20,
+      "vertices": 32,
+      "within": false
+    },
+    {
+      "bound": 119,
+      "copies": 0,
+      "cost": 138,
+      "cuts": 19,
+      "direct": 193,
+      "k": 1,
+      "n": 3,
+      "positive": true,
+      "relaxation": 49,
+      "rules": {
+        "guard": "none",
+        "meeting": false,
+        "relay": "arrival"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 20,
+      "vertices": 32,
+      "within": false
+    },
+    {
+      "bound": 119,
+      "copies": 0,
+      "cost": 135,
+      "cuts": 21,
+      "direct": 178,
+      "k": 1,
+      "n": 3,
+      "positive": true,
+      "relaxation": 48,
+      "rules": {
+        "guard": "none",
+        "meeting": true,
+        "relay": "arrival"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 20,
+      "vertices": 32,
+      "within": false
+    },
+    {
+      "bound": 183,
+      "copies": 0,
+      "cost": 162,
+      "cuts": 17,
+      "direct": 217,
+      "k": 2,
+      "n": 3,
+      "positive": true,
+      "relaxation": 61,
+      "rules": {
+        "guard": "none",
+        "meeting": false,
+        "relay": "head"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 23,
+      "vertices": 35,
+      "within": true
+    },
+    {
+      "bound": 183,
+      "copies": 0,
+      "cost": 157,
+      "cuts": 17,
+      "direct": 202,
+      "k": 2,
+      "n": 3,
+      "positive": true,
+      "relaxation": 60,
+      "rules": {
+        "guard": "none",
+        "meeting": true,
+        "relay": "head"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 23,
+      "vertices": 35,
+      "within": true
+    },
+    {
+      "bound": 183,
+      "copies": 0,
+      "cost": 156,
+      "cuts": 19,
+      "direct": 217,
+      "k": 2,
+      "n": 3,
+      "positive": true,
+      "relaxation": 55,
+      "rules": {
+        "guard": "none",
+        "meeting": false,
+        "relay": "arrival"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 23,
+      "vertices": 35,
+      "within": true
+    },
+    {
+      "bound": 183,
+      "copies": 0,
+      "cost": 153,
+      "cuts": 21,
+      "direct": 202,
+      "k": 2,
+      "n": 3,
+      "positive": true,
+      "relaxation": 54,
+      "rules": {
+        "guard": "none",
+        "meeting": true,
+        "relay": "arrival"
+      },
+      "sets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "size": 23,
+      "vertices": 35,
+      "within": true
+    }
+  ],
+  "scaling": [
+    {
+      "cost": 64,
+      "cuts": 9,
+      "direct": 139,
+      "n": 4,
+      "relaxation": 35,
+      "relay": "head"
+    },
+    {
+      "cost": 60,
+      "cuts": 9,
+      "direct": 139,
+      "n": 4,
+      "relaxation": 31,
+      "relay": "arrival"
+    },
+    {
+      "cost": 108,
+      "cuts": 17,
+      "direct": 395,
+      "n": 8,
+      "relaxation": 59,
+      "relay": "head"
+    },
+    {
+      "cost": 100,
+      "cuts": 17,
+      "direct": 395,
+      "n": 8,
+      "relaxation": 51,
+      "relay": "arrival"
+    },
+    {
+      "cost": 196,
+      "cuts": 33,
+      "direct": 1291,
+      "n": 16,
+      "relaxation": 107,
+      "relay": "head"
+    },
+    {
+      "cost": 180,
+      "cuts": 33,
+      "direct": 1291,
+      "n": 16,
+      "relaxation": 91,
+      "relay": "arrival"
+    },
+    {
+      "cost": 372,
+      "cuts": 65,
+      "direct": 4619,
+      "n": 32,
+      "relaxation": 203,
+      "relay": "head"
+    },
+    {
+      "cost": 340,
+      "cuts": 65,
+      "direct": 4619,
+      "n": 32,
+      "relaxation": 171,
+      "relay": "arrival"
+    }
+  ]
+}

@@ -32,6 +32,7 @@ pub(super) enum Opening {
 pub(super) enum Mode {
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
+    Residual { meeting: bool, relay: bool },
     Arena { meeting: bool, seal: bool },
     Weighted { meeting: bool, price: Price },
     Shared { meeting: bool, advance: bool },
@@ -69,6 +70,10 @@ impl Mode {
             "arena-meeting" => Self::Arena { meeting: true, seal: false },
             "arena-seal-paired" => Self::Arena { meeting: false, seal: true },
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
+            "closure-paired" => Self::Residual { meeting: false, relay: false },
+            "closure-meeting" => Self::Residual { meeting: true, relay: false },
+            "relay-paired" => Self::Residual { meeting: false, relay: true },
+            "relay-meeting" => Self::Residual { meeting: true, relay: true },
             "seal-paired" => Self::Seal { meeting: false },
             "seal-meeting" => Self::Seal { meeting: true },
             "memo-paired" => Self::Shared { meeting: false, advance: false },
@@ -110,6 +115,10 @@ impl Mode {
             Self::Arena { meeting: true, seal: false } => "arena-meeting",
             Self::Arena { meeting: false, seal: true } => "arena-seal-paired",
             Self::Arena { meeting: true, seal: true } => "arena-seal-meeting",
+            Self::Residual { meeting: false, relay: false } => "closure-paired",
+            Self::Residual { meeting: true, relay: false } => "closure-meeting",
+            Self::Residual { meeting: false, relay: true } => "relay-paired",
+            Self::Residual { meeting: true, relay: true } => "relay-meeting",
             Self::Seal { meeting: false } => "seal-paired",
             Self::Seal { meeting: true } => "seal-meeting",
             Self::Shared { meeting: false, advance: false } => "memo-paired",
@@ -143,7 +152,7 @@ pub(super) fn config() -> Option<&'static Config> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Proof { Zero(bool), Forward, Reverse, Meet, Hub, Exhaust, Seal }
+pub(super) enum Proof { Zero(bool), Forward, Reverse, Meet, Hub, Exhaust, Seal, Relay }
 
 impl Proof {
     pub(super) fn yes(self) -> bool { !matches!(self, Self::Zero(false) | Self::Exhaust | Self::Seal) }
@@ -155,6 +164,7 @@ impl Proof {
             Self::Meet => "meet",
             Self::Hub => "hub",
             Self::Seal => "seal",
+            Self::Relay => "relay",
             Self::Exhaust => "exhaust",
         }
     }

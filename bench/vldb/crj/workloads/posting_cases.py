@@ -56,3 +56,32 @@ def tradeoff(graph, n):
     graph.edges.update((v, t) for v in incoming for t in targets)
     yield Batch("tradeoff-forward", n, list(zip(starts, targets)))
     yield Batch("tradeoff-reverse", n, list(zip(targets, starts)), inverse=True)
+
+
+def residuals(graph, n):
+    """Compose paths at a previous root, including a tempting unsound negative."""
+    starts, leaves = graph.fresh(n), graph.fresh(n)
+    hub, miss, exit_node = graph.fresh(3)
+    trunk, distraction = graph.fresh(n), graph.fresh(5*n)
+    graph.path([hub, *trunk])
+    graph.edges.update((trunk[-1], target) for target in leaves)
+    graph.edges.update((s, hub) for s in starts)
+    # An initial failed request exhausts the hub's search. Subsequent
+    # roots enter that search after a single edge. The targets are
+    # different, so the opposite roles do not share their progress.
+    graph.edges.update((v, t) for v in distraction for t in [miss, *leaves])
+    primed = [(hub, miss), *zip(starts, leaves)]
+    yield Batch("primed-forward", n, primed)
+    yield Batch("primed-reverse", n, [(b, a) for a, b in primed], inverse=True)
+    yield Batch("unprimed", n, primed[1:])
+
+    # An exclusion covering the hub is insufficient while a second
+    # branch is pending. Force both true and false answers, retain
+    # duplicates, and revisit the same root with a different goal.
+    forks, blocked = graph.fresh(n), graph.fresh(n)
+    graph.edges.update((s, hub) for s in forks)
+    graph.edges.update((s, exit_node) for s in forks[::2])
+    graph.edges.update((exit_node, t) for t in blocked)
+    graph.edges.update((v, t) for v in distraction for t in blocked)
+    probes = list(zip(forks, blocked))
+    yield Batch("pending-branch", n, [(hub, miss)] + probes + list(zip(forks, leaves)) + probes, control="order")

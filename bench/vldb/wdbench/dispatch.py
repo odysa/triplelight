@@ -9,6 +9,7 @@ STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "pair
               "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct",
               "fence-free-forward", "fence-free-reverse", "fence-degree-forward", "fence-degree-reverse",
               "arena-paired", "arena-meeting", "arena-seal-paired", "arena-seal-meeting",
+              "closure-paired", "closure-meeting", "relay-paired", "relay-meeting",
               "balanced-paired", "balanced-meeting",
               "weighted1-paired", "weighted1-meeting",
               "weighted4-paired", "weighted4-meeting",

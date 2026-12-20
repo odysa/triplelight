@@ -103,6 +103,13 @@ class Workloads(unittest.TestCase):
                 self.assertEqual(cases[f"rectangle-join-count-{n}"][metric], counted[metric])
             self.assertIn(b"COUNT(*)", (root / "queries" / f"rectangle-join-count-{n}.rq").read_bytes())
 
+    def test_relay_needs_every_pending_exit_for_negatives(self):
+        sizes = SIZES["residuals"]
+        data = generate(self.root.parent / "residuals", "residuals", sizes)
+        self.assertEqual([(c["family"], c["typed"][0]) for c in data["cases"]],
+                         [(name, hits) for n in sizes for name, hits in
+                          (("primed-forward", n), ("primed-reverse", n), ("unprimed", n), ("pending-branch", 2*n))])
+
     def test_frozen_sizes_and_determinism(self):
         self.assertTrue(set(SIZES["train"]).isdisjoint(SIZES["held"]))
         other = self.root.parent / "other"
