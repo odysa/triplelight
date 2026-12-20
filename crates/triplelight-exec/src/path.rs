@@ -565,9 +565,16 @@ impl Walk {
 /// ?s :p*/:q* :anchor. Keep a single witness ID until two distinct ones
 /// meet. A vertex changes label at most twice, even in a cycle. A second
 /// route to the *same* witness never creates another solution.
+struct Mark {
+    // Absent from the map means no witness. None here means several.
+    witness: Option<TermId>,
+    // A non-key with exactly one live successor can share all its
+    // successor's results in order. Keys and forks represent themselves.
+    successor: TermId,
+}
+
 struct Witnesses {
-    // Absent means no witness, Some(k) means exactly k, None means many.
-    labels: FastMap<TermId, Option<TermId>>,
+    labels: FastMap<TermId, Mark>,
     keys: FastSet<TermId>,
     remaining: usize,
 }
@@ -593,7 +600,8 @@ impl Walk {
     fn witnesses<S: Snapshot + ?Sized>(
         &self, graph: &S, keys: FastSet<TermId>, cap: usize, check: impl Fn(),
     ) -> Option<Witnesses> {
-        let mut labels: FastMap<_, _> = keys.iter().map(|&x| (x, Some(x))).collect();
+        let mut labels: FastMap<_, _> = keys.iter()
+            .map(|&x| (x, Mark { witness: Some(x), successor: UNBOUND })).collect();
         let mut queue: Vec<_> = keys.iter().map(|&x| (x, Some(x))).collect();
         let mut head = 0;
         let mut remaining = 16 * cap;
@@ -602,13 +610,19 @@ impl Walk {
             let (x, label) = queue[head];
             head += 1;
             self.visit(graph, x, true, &mut remaining, &check, |y| {
-                let next = match labels.get(&y) {
-                    Some(old) if old.is_none() || *old == label => return Some(()),
-                    Some(_) => None,
-                    None if labels.len() == cap => return None,
-                    None => label,
+                let next = if let Some(old) = labels.get_mut(&y) {
+                    // A second edge can preserve the witness but change
+                    // breadth-first order if this vertex later becomes
+                    // ambiguous. Invalidate the shortcut even in that case.
+                    if old.successor != x { old.successor = UNBOUND; }
+                    if old.witness.is_none() || old.witness == label { return Some(()) }
+                    old.witness = None;
+                    None
+                } else {
+                    if labels.len() == cap { return None }
+                    labels.insert(y, Mark { witness: label, successor: x });
+                    label
                 };
-                labels.insert(y, next);
                 if !self.once { queue.push((y, next)); }
                 Some(())
             })?;
@@ -625,7 +639,7 @@ impl Witnesses {
     ) -> Vec<TermId> {
         if let Some(tr) = trace {
             tr.note("sources", self.labels.len());
-            tr.note("ambiguous", self.labels.values().filter(|v| v.is_none()).count());
+            tr.note("ambiguous", self.labels.values().filter(|v| v.witness.is_none()).count());
         }
         let mut ids: Vec<_> = self.labels.keys().copied().collect();
         ids.sort_unstable();
@@ -642,6 +656,23 @@ impl Witnesses {
         ids
     }
 
+    /// Every link skips a non-key with a single live successor. The
+    /// first key or fork therefore has the identical ordered answer.
+    /// Links point to earlier discoveries and cannot form a cycle.
+    /// Path halving bounds work on long chains across many sources.
+    fn representative(&mut self, mut x: TermId, check: impl Fn()) -> TermId {
+        if self.labels[&x].witness.is_some() { return x }
+        loop {
+            let next = self.labels[&x].successor;
+            if next == UNBOUND { return x }
+            let skip = self.labels[&next].successor;
+            if skip == UNBOUND { return next }
+            check();
+            self.labels.get_mut(&x).unwrap().successor = skip;
+            x = skip;
+        }
+    }
+
     /// A source with one possible witness needs no forward search. For
     /// several witnesses, replay BFS only through vertices that can reach
     /// a key. Removing a dead branch cannot change the discovery order of
@@ -649,7 +680,7 @@ impl Witnesses {
     fn emit<S: Snapshot + ?Sized>(
         &mut self, graph: &S, walk: &Walk, start: TermId, check: impl Fn(), mut emit: impl FnMut(TermId),
     ) -> Option<()> {
-        if let Some(key) = self.labels[&start] {
+        if let Some(key) = self.labels[&start].witness {
             emit(key);
             return Some(());
         }
@@ -727,15 +758,31 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let mut info = walk.witnesses(g, keys, cap, check)?;
             let starts = info.starts(g, walk.reverse, check, trace.as_mut());
             let _work = self.reserve(starts.len() as u64 * 256);
-            let mut out = self.list(self.row_bytes());
+            let mut out: PathBuffer<'_, Row> = self.list(self.row_bytes());
+            let mut spans: FastMap<TermId, std::ops::Range<usize>> = FastMap::default();
             for &x in &starts {
                 check();
-                info.emit(g, &walk, x, check, |key| {
+                let root = info.representative(x, check);
+                let bind = |key| {
                     let mut row = self.empty_row();
                     row[s] = x;
                     row[k] = key;
-                    out.push(row);
-                })?;
+                    row
+                };
+                // Reference the first complete output group. Neither a
+                // second key list nor a per-source traversal is needed.
+                if let Some(span) = spans.get(&root) {
+                    for i in span.clone() {
+                        if i.is_multiple_of(4096) { check() }
+                        out.push(bind(out.values[i][k]));
+                    }
+                } else {
+                    let start = out.values.len();
+                    info.emit(g, &walk, root, check, |key| out.push(bind(key)))?;
+                    if out.values.len() - start > 1 {
+                        spans.insert(root, start..out.values.len());
+                    }
+                }
             }
             if let Some(tr) = trace { tr.finish("path-witnesses", out.values.len()); }
             Some(out.values)
@@ -1245,7 +1292,8 @@ mod csr_tests {
                         let mut proof = walk.witnesses(&snap, keys, 64, || {}).unwrap();
                         let mut got = Vec::new();
                         for x in proof.starts(&snap, reverse, || {}, None) {
-                            proof.emit(&snap, &walk, x, || {}, |y| got.push((x, y))).unwrap();
+                            let root = proof.representative(x, || {});
+                            proof.emit(&snap, &walk, root, || {}, |y| got.push((x, y))).unwrap();
                         }
                         assert_eq!(got, expected, "bits={bits} reverse={reverse} once={once} keys={subset}");
                     }
