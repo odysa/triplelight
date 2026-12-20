@@ -6,6 +6,11 @@
 //! bound endpoint to itself even if that term is not in the graph, and with both endpoints unbound it matches every
 //! subject and object of the graph to itself.
 //!
+//! For one fixed endpoint a single walk over a link or a bounded choice of directed links can use the
+//! ordered index directly. The discovery queue doubles as the answer and its increasing prefix doubles
+//! as a membership index (see `frontier`). Repeated bindings and more complex paths retain the general
+//! evaluator, which can amortize a CSR build.
+//!
 //! # CSR adjacency (`Options::csr_paths`)
 //!
 //! `p+` / `p*` over a single predicate, possibly reversed (`^p+`, `(^p)*`, `^(p+)`), the common shape
@@ -40,6 +45,7 @@
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
 mod cycles;
+mod frontier;
 mod links;
 
 use links::Links;
@@ -274,6 +280,12 @@ struct PathBuffer<'a, T> {
     unit: u64,
 }
 
+/// Read-only indexing cannot bypass the growth reservation.
+impl<T> std::ops::Deref for PathBuffer<'_, T> {
+    type Target = [T];
+    fn deref(&self) -> &Self::Target { &self.values }
+}
+
 impl<T> PathBuffer<'_, T> {
     #[inline]
     fn push(&mut self, x: T) {
@@ -496,6 +508,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         {
             return rows;
         }
+        if input.len() == 1 && let Some((slot, walk)) = frontier::Expansion::compile(s, p, o)
+            && input[0][slot] == UNBOUND
+        {
+            let order = self.frontier(&walk);
+            let mut out = self.list(self.row_bytes());
+            for (i, &x) in order.iter().enumerate() {
+                if i.is_multiple_of(4096) { self.check() }
+                let mut row = input[0].clone();
+                row[slot] = x;
+                out.push(row);
+            }
+            return out.values;
+        }
         let mut out = self.list(self.row_bytes());
         let mut memo = FastMap::default();
         for (n, row) in input.into_iter().enumerate() {
@@ -524,6 +549,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 }
 
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    fn frontier(&self, walk: &frontier::Expansion) -> PathBuffer<'a, TermId> {
+        let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let order = on_data!(self, |g| walk.walk(g, self.terms(), self.reserve(0), || self.check()));
+        if let Some(t) = trace { t.finish("path-frontier", order.len()) }
+        order
+    }
+
     fn diagonal(&self, path: &P, input: &Row, slot: usize) -> Option<Vec<Row>> {
         // An outer inverse swaps equal columns. Inside a closure an
         // inverse changes the order of first occurrences, even for '+'.
@@ -1682,6 +1714,38 @@ mod csr_tests {
         for x in 200..210 { t.push([1 + next(60), P1, x]) } // sinks
         for x in 300..305 { t.push([x, P2, 1 + next(60)]) } // nodes only under P2
         t
+    }
+
+    #[test]
+    fn indexed_frontier_matches_full_bfs_in_exact_arm_order() {
+        let mut edges = graph(0x13ca_09e2);
+        edges.extend([[u64::MAX, P1, 2], [2, P1, u64::MAX]]);
+        // Dense interval, one late exit and a run of sinks.
+        for i in 500..532 {
+            edges.extend((500..532).map(|j| [i,P1,j]));
+        }
+        edges.extend((700..956).map(|i| [531,P1,i]));
+        edges.push([903,P2,21]);
+        let snap = Triples::new(&edges);
+        let c = ctx(&snap, false, eager());
+        let alt = || P::Alt(Box::new(link(P1)), Box::new(P::Rev(Box::new(link(P2)))));
+        for p in [
+            P::Plus(Box::new(link(P1))), P::Star(Box::new(link(P1))),
+            P::Star(Box::new(alt())), P::Plus(Box::new(alt())),
+            P::Opt(Box::new(alt())), P::Rev(Box::new(P::Plus(Box::new(alt())))),
+        ] {
+            for x in [1, 21, 60, 200, 301, 500, 516, 531, 702, 903, ABSENT, u64::MAX] {
+                for reverse in [false, true] {
+                    let term = Endpoint::Term(TermId(x));
+                    let key = Endpoint::Column(0);
+                    let (s, o) = if reverse { (key, term) } else { (term, key) };
+                    let (_, walk) = frontier::Expansion::compile(s, &p, o).unwrap();
+                    let mut reference = c.terms();
+                    c.step(&p, reverse, TermId(x), &mut reference);
+                    assert_eq!(c.frontier(&walk).values, reference.values, "{x} {reverse}");
+                }
+            }
+        }
     }
 
     fn link(p: u64) -> P { P::Link(Some(TermId(p))) }

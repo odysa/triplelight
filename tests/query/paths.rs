@@ -156,6 +156,48 @@ fn bound_endpoints_and_joins() {
 }
 
 #[test]
+fn fixed_endpoint_frontier_preserves_discovery_order_and_unbound_columns() {
+    let snap = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let run = |select: &str, body: &str| {
+        let q = format!("PREFIX : <http://ex/> SELECT {select} WHERE {{ {body} }}");
+        let QueryResult::Solutions { rows, .. } = query(&snap, &q).unwrap() else { panic!("SELECT") };
+        rows
+    };
+    for p in [":p+", ":p?", "(:r|:p|:r)+", "(^:p|:q|:r)*", "(:missing|:p)+", "^((:r|:p)?)"] {
+        for reverse in [false, true] {
+            let fixed = if reverse { format!("?x {p} :a") } else { format!(":a {p} ?x") };
+            let pair = format!("VALUES ?root {{ :a }} {}", fixed.replace(":a", "?root"));
+            for select in ["?x", "?x ?unbound"] {
+                assert_eq!(run(select, &fixed), run(select, &pair), "{p} {reverse}");
+            }
+        }
+    }
+    assert_eq!(run("?x", ":outside (:r|:p)* ?x").len(), 1);
+    assert!(run("?x", ":outside (:r|:p)+ ?x").is_empty());
+}
+
+#[test]
+fn a_sorted_first_level_needs_no_hash_table_or_pair_list() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let mut data = String::new();
+    for i in 0..512 { writeln!(data, "<urn:start> <urn:p> <urn:n{i}> .").unwrap(); }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    // 512 rows and one ID per queue entry fit. Adding the pair list
+    // or a second copy of the first adjacency would cross the budget.
+    let q = "SELECT DISTINCT ?x WHERE { <urn:start> <urn:p>+ ?x }";
+    let run = |bytes| {
+        let budget = MemoryBudget::new(bytes);
+        let result = query_with(&snap, q, &Options { memory_budget: Some(&budget), ..Default::default() });
+        assert_eq!(budget.used(), 0);
+        result
+    };
+    let QueryResult::Solutions { rows, .. } = run(22000).unwrap() else { panic!("SELECT") };
+    assert_eq!(rows.len(), 512);
+    assert_eq!(run(1024).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+}
+
+#[test]
 fn endpoints_bound_by_earlier_patterns_must_be_graph_nodes() {
     // W3C values_and_path: the path is evaluated on its own, so its zero-length matches are graph nodes only.
     assert_eq!(rows("SELECT * WHERE { VALUES ?v { 1 } ?v :p? ?v }"), Vec::<String>::new());
@@ -374,6 +416,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x (:p|^:q)+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p+ ?x }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { :a (:r|:p)+ ?x }",
     ] {
         for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
             let snap = Meter {

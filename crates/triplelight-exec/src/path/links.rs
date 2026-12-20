@@ -7,7 +7,7 @@ use crate::storage::Probe;
 
 // Each successor costs at most one seek per arm. Keep the inline plan
 // small and leave wide disjunctions to the ordinary scan-based traversal.
-const MAX_ARMS: usize = 8;
+pub(super) const MAX_ARMS: usize = 8;
 
 #[derive(Clone, Copy)]
 pub(super) struct Links {
@@ -39,6 +39,9 @@ impl Links {
         Some(())
     }
 
+    /// Distinct links in first-occurrence order for emitting traversals.
+    pub(super) fn arms(&self) -> &[(TermId, bool)] { &self.arms[..self.len] }
+
     /// Bound seeks between cancellation checks even for several arms.
     pub(super) fn check_mask(&self) -> usize { 2048 / self.len.next_power_of_two() - 1 }
 
@@ -49,7 +52,7 @@ impl Links {
         &self, forward: &'a mut dyn Probe, backward: &'a mut dyn Probe, node: Option<TermId>, from: TermId,
     ) -> Option<TermId> {
         let mut next = None;
-        for &(p, reversed) in &self.arms[..self.len] {
+        for &(p, reversed) in self.arms() {
             let probe = if reversed { &mut *backward } else { &mut *forward };
             let hit = match node {
                 Some(x) => probe.seek(&[p, x], from),
