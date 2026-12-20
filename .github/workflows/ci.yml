@@ -37,6 +37,10 @@ jobs:
       - name: Check reachability proofs and the independent prefix oracle
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/oracle -t .
+          python3 -B -m unittest discover -s bench/vldb/crj/prefixes -t .
+          python3 -B -m bench.vldb.crj.prefixes.report bench/results/crj-prefixes > "$RUNNER_TEMP/crj-prefixes.json"
+          cmp bench/results/crj-prefixes/report.json "$RUNNER_TEMP/crj-prefixes.json"
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example crj_prefix
           python3 -B -m unittest discover -s bench/vldb/crj/twolabel -t .
           python3 -B -m unittest discover -s bench/vldb/crj/strips -t .
           python3 -B -m bench.vldb.crj.strips.retention > "$RUNNER_TEMP/crj-retention.json"

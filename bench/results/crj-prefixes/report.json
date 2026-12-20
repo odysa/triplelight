@@ -1,0 +1,155 @@
+{
+  "attempts": 22,
+  "omitted": 2,
+  "certified": 20,
+  "policies": {
+    "paired": {
+      "queries": 10,
+      "typed_rows": 732075,
+      "original_demands": 27227058,
+      "distinct_pairs": 416443,
+      "work": 668034,
+      "opt": 410929,
+      "ratio": "668034/410929",
+      "extra_events": 253899,
+      "checks": 0,
+      "reader_requests": 128992,
+      "by_query": {
+        "c2rpqs/123": {
+          "events": 1692,
+          "opt": 1009,
+          "ratio": "1692/1009",
+          "passes": 15
+        },
+        "c2rpqs/124": {
+          "events": 1092,
+          "opt": 602,
+          "ratio": "78/43",
+          "passes": 10
+        },
+        "c2rpqs/125": {
+          "events": 3468,
+          "opt": 2210,
+          "ratio": "102/65",
+          "passes": 8
+        },
+        "c2rpqs/126": {
+          "events": 978,
+          "opt": 522,
+          "ratio": "163/87",
+          "passes": 3
+        },
+        "c2rpqs/127": {
+          "events": 1756,
+          "opt": 1007,
+          "ratio": "1756/1007",
+          "passes": 15
+        },
+        "c2rpqs/129": {
+          "events": 3460,
+          "opt": 2206,
+          "ratio": "1730/1103",
+          "passes": 7
+        },
+        "c2rpqs/132": {
+          "events": 3468,
+          "opt": 2210,
+          "ratio": "102/65",
+          "passes": 8
+        },
+        "c2rpqs/133": {
+          "events": 3508,
+          "opt": 2234,
+          "ratio": "1754/1117",
+          "passes": 7
+        },
+        "c2rpqs/143": {
+          "events": 648254,
+          "opt": 398750,
+          "ratio": "324127/199375",
+          "passes": 15
+        },
+        "c2rpqs/234": {
+          "events": 358,
+          "opt": 179,
+          "ratio": "2",
+          "passes": 1
+        }
+      }
+    },
+    "meeting": {
+      "queries": 10,
+      "typed_rows": 732075,
+      "original_demands": 27227058,
+      "distinct_pairs": 416443,
+      "work": 666578,
+      "opt": 409593,
+      "ratio": "666578/409593",
+      "extra_events": 248274,
+      "checks": 53026703,
+      "reader_requests": 128944,
+      "by_query": {
+        "c2rpqs/123": {
+          "events": 1684,
+          "opt": 1009,
+          "ratio": "1684/1009",
+          "passes": 15
+        },
+        "c2rpqs/124": {
+          "events": 1092,
+          "opt": 602,
+          "ratio": "78/43",
+          "passes": 10
+        },
+        "c2rpqs/125": {
+          "events": 3400,
+          "opt": 2133,
+          "ratio": "3400/2133",
+          "passes": 7
+        },
+        "c2rpqs/126": {
+          "events": 904,
+          "opt": 488,
+          "ratio": "113/61",
+          "passes": 4
+        },
+        "c2rpqs/127": {
+          "events": 1748,
+          "opt": 1007,
+          "ratio": "92/53",
+          "passes": 15
+        },
+        "c2rpqs/129": {
+          "events": 3396,
+          "opt": 2129,
+          "ratio": "3396/2129",
+          "passes": 8
+        },
+        "c2rpqs/132": {
+          "events": 3400,
+          "opt": 2133,
+          "ratio": "3400/2133",
+          "passes": 7
+        },
+        "c2rpqs/133": {
+          "events": 3438,
+          "opt": 2155,
+          "ratio": "3438/2155",
+          "passes": 8
+        },
+        "c2rpqs/143": {
+          "events": 647158,
+          "opt": 397758,
+          "ratio": "323579/198879",
+          "passes": 15
+        },
+        "c2rpqs/234": {
+          "events": 358,
+          "opt": 179,
+          "ratio": "2",
+          "passes": 1
+        }
+      }
+    }
+  }
+}
