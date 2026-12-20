@@ -180,10 +180,13 @@ for phase in additional answers timing filtered; do
 done
 python3 -B "$c/corpus_extended.py" "$b" --complete > "$b/extensions/summary.json"
 python3 -B "$c/corpus_extended.py" "$b" --complete --verify "$b/extensions/summary.json"
+python3 -B "$c/corpus_trial_tables.py" "$b/extensions/summary.json" --verify "$b/extensions/tables.md"
 ```
 
-The final verification command runs from public receipts alone. Omit
-`--complete` to inspect an interim report and its explicit pending tags.
+The final two verification commands run from public receipts alone.
+Omit `--complete` from the report command to inspect an interim report
+and its explicit pending tags. The table renderer requires a finished
+report. Without `--verify` it prints the complete Markdown appendix.
 The verifier rejects missing measurements within a tag, altered controls,
 cross-revision comparisons, unrecognized fields, wrong independent answers
 and overlapping windows. Private failed or partial transfers remain

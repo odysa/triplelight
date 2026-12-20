@@ -12,6 +12,7 @@ import corpus
 import corpus_cohort_pack as panel
 import corpus_controls as v2
 import corpus_extended as ext
+import corpus_trial_tables as tables
 from corpus_pack import RESULTS, digest, encoded, parse
 
 
@@ -158,6 +159,14 @@ class Extensions(unittest.TestCase):
         self.assertEqual(result["work_differences"], {})
         campaigns = result["campaigns"]
         self.assertEqual(sum(v["attempts"] for v in campaigns.values()), 850)
+        rendered = tables.render(encoded(result)).decode()
+        self.assertEqual(rendered.count("\n## "), len(v2.TAGS))
+        self.assertIn("timeout→timeout 4", rendered)
+        self.assertIn("| support-scalar/support-bits | 3 | 2.0000, 2.0000 | 2.000000–2.000000", rendered)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            tables.render(encoded(result | dict(pending=["timing"])))
+        with self.assertRaisesRegex(ValueError, "missing jobs"):
+            tables.render(encoded(result | dict(packs_sha256={})))
         for mode in ("ids", "http"):
             answer = campaigns[f"answers-crj6-crj9-{mode}"]
             self.assertEqual(answer["arms"]["auto"]["hdt_matches"], 14)
@@ -210,6 +219,16 @@ class Extensions(unittest.TestCase):
         self.assertIsNone(ext.exposure.sensitivity(left, right, [], "ids"))
         with self.assertRaisesRegex(ValueError, "mirror pair"):
             ext.exposure.sensitivity(left[:-1], right, ["x", "y"], "ids")
+
+    def test_empty_clock_intersection_keeps_every_transition_in_tables(self):
+        def rows(status):
+            return [dict(id="x", status=status, wall_ns=10, block=i//2, worker=i, start=1,
+                         repeat=0, ids_ns=4) for i in range(4)]
+        groups = dict(a=rows("timeout"), b=rows("ok"))
+        p = ext.pair(groups, "a", "b", "ids", False, ["x"])
+        self.assertEqual(list(tables.clocks(p)), [])
+        self.assertEqual(next(tables.effects({"a/b": p}))[1:5], (0, "—", "—", "—"))
+        self.assertIn("timeout→ok 4", next(tables.outcomes({"a/b": p}))[-1])
 
     def test_mismatch_cannot_hide_behind_agreeing_workers(self):
         run = fixture(self.tag, self.observer, self.ref)
