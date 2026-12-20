@@ -56,9 +56,13 @@ and report the graph label with every measurement.
 The adapter checks front-coded blocks and dictionary sections, maps
 overlapping subject and object domains and keeps the predicate
 namespace distinct. It checks the SPO order and the declared number of
-edges. It holds the bitmaps and predicate sequence while streaming packed
-object IDs with a bounded read buffer. It builds no reverse HDT index.
-There is no graph-sized N-Triples text intermediate.
+edges. It reads the boundary bitmaps, predicate IDs and object IDs in
+chunks of up to 131,072 values per list. All four lists use the same
+seekable file handle, so keep the input unchanged for the entire run.
+Each list's checksum is verified before its final chunk is emitted.
+The last row must close the last group and subject, with only zero
+padding left in each bitmap.
+It builds no reverse HDT index or graph-sized N-Triples file.
 
 The [external builder](../../../crates/triplelight-storage/src/external_build/coded.rs)
 accepts two iterators. Their contract is independent of HDT.
