@@ -71,14 +71,14 @@ jobs:
           cmp bench/results/crj-producers/effects.json "$RUNNER_TEMP/producer-effects.json"
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_corpus*.py'
           python3 -B bench/vldb/crj/corpus.py bench/results/crj-corpus --verify bench/results/crj-corpus/summary.json
-          python3 -B bench/vldb/crj/corpus_cohort.py bench/results/crj-corpus --verify bench/results/crj-corpus/cohorts/summary.json
+          python3 -B bench/vldb/crj/corpus_cohort.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/cohorts/summary.json
           python3 -B bench/vldb/crj/corpus_order.py bench/results/crj-corpus --verify bench/results/crj-corpus/order/controls.json
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --verify bench/results/crj-corpus/order/deadline-controls.json
           python3 -B bench/vldb/crj/corpus_order.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/meeting.json
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/deadline-meeting.json
           python3 -B bench/vldb/crj/corpus_io.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/io/meeting.json
           python3 -B bench/vldb/crj/corpus_influence.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/influence/meeting.json
-          python3 -B bench/vldb/crj/corpus_mirrors.py bench/results/crj-corpus --verify bench/results/crj-corpus/cohorts/mirrors.json
+          python3 -B bench/vldb/crj/corpus_mirrors.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/cohorts/mirrors.json
           python3 -B bench/vldb/crj/corpus_mirror_balance.py --verify bench/results/crj-corpus/cohorts/balance.json
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-bridges > "$RUNNER_TEMP/crj-bridges.json"
           cmp bench/results/crj-bridges/summary.json "$RUNNER_TEMP/crj-bridges.json"
