@@ -34,13 +34,28 @@ ANSWERS = {
 }
 
 
-def server_usage(usage, requests):
+def linux_peak(pid):
+    """VmHWM belongs to the current process image, excluding pre-exec RSS."""
+    if not sys.platform.startswith("linux"):
+        return None
+    status = Path(f"/proc/{pid}/status")
+    for line in status.read_text().splitlines():
+        if line.startswith("VmHWM:"):
+            _, value, unit = line.split()
+            if unit == "kB" and int(value) > 0:
+                return int(value)
+    raise RuntimeError(f"missing Linux high-water mark in {status}")
+
+
+def server_usage(usage, requests, image_peak=None):
     user = usage.ru_utime * 1000
     system = usage.ru_stime * 1000
     # Darwin reports bytes. Linux reports KiB.
     peak = usage.ru_maxrss // 1024 if sys.platform == "darwin" else usage.ru_maxrss
     return dict(server_user_ms=user, server_system_ms=system,
-                server_cpu_ms_per_request=(user + system) / requests, server_peak_kib=peak)
+                server_cpu_ms_per_request=(user + system) / requests, wait4_peak_kib=peak,
+                server_peak_kib=peak if image_peak is None else image_peak,
+                peak_source="wait4" if image_peak is None else "VmHWM")
 
 
 def ready(proc, port):
@@ -109,6 +124,8 @@ def measure(binary, store, name, query, runs, expected, validate):
             # Retain one checked response for typed validation after the server exits.
             if i < runs + 1:
                 del body
+        # wait4 on Linux can include the benchmark driver's RSS between fork and exec.
+        image_peak = linux_peak(proc.pid)
         usage = stop(proc)
     finally:
         if proc.returncode is None:
@@ -118,7 +135,7 @@ def measure(binary, store, name, query, runs, expected, validate):
     # after the last server in the ABBA block, outside all four samples.
     if validate and canonical(body, False) != ANSWERS[name]:
         raise RuntimeError(f"typed answer mismatch for {name}")
-    sample = server_usage(usage, len(samples))
+    sample = server_usage(usage, len(samples), image_peak)
     sample.update(warmup_ms=samples[:2], timed_ms=samples[2:], median_ms=statistics.median(samples[2:]),
                   bytes=len(body), responses_checked=len(samples))
     return wire, sample
