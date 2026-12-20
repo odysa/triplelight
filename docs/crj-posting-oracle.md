@@ -1726,3 +1726,191 @@ three strategies drops from 1,337,945 to 98,417 lookups. Each run keeps
 its earlier hits, certified exits, principal rounds, auxiliary steps,
 graph events and typed answer. This is a count of verdict-table probes.
 It predicts neither a proportional speedup nor an I/O saving.
+
+## Recovering a two-coordinate cut with earlier verdicts
+
+There is a tractable alternative to choosing independent helper prefixes.
+Fix the order of **distinct** demands within one batch, predicate, path
+closure and direction. For demand $i$, the table $T_i$ contains exactly
+the truth values of earlier demands $1,\ldots,i-1$. Unknown is a third
+state, never a negative. No future verdicts are available. The planner
+must prove the earlier rows too. It may choose the physical prefixes
+but cannot change this ordering. Repeated inputs reuse their first
+decision and retain their ordinary bag multiplicity.
+
+### Frozen seed lists
+
+For a pivot $(s,t)$, each original BFS stream starts by scanning the
+seed's posting. Use width $w\ge1$. Keep the first $w$ distinct non-self
+neighbors from this posting in each orientation, $U$ forward and $V$
+reverse, even after both traversals reach deeper levels. Each arrival
+is eligible immediately. A side becomes **complete** only after the
+seed's own list end, if its number of non-self neighbors is in $[1,w]$.
+An empty non-self list is then physically exhausted and needs no extra
+rule. Retain the first $w$ positives even if the list overflows. Never
+use a truncated side as a complete negative cut.
+
+Always check direct hits, ordinary physical exhaustion and meetings
+first. Additional certificates are as follows.
+
+* A true earlier answer on $(u,t)$, $(s,v)$ or $(u,v)$ for a retained
+  $u\in U,v\in V$ gives a positive. In the first two cases only the
+  indicated endpoint needs a discovery.
+* With $U$ complete, all earlier answers on $U\times\{t\}$ false suffice
+  for a negative. The symmetric rule uses complete $V$ and
+  $\{s\}\times V$.
+* With both complete, all earlier answers on $U\times V$ false suffice.
+  Every cell must be known. Neither a missing verdict nor a skipped
+  diagonal can be counted as a negative.
+
+**Soundness.** Proceed by induction on the demand order. A positive
+uses one or two original edges and an earlier correct answer. Thus it
+has nonzero length even when the earlier answer allowed identity.
+For the negative rule, assume a path exists and choose a shortest
+witness of the required kind. Zero-length identities were already
+handled. A one-edge path is a direct discovery on a complete side.
+For a longer shortest path, the first and last edges are non-self,
+including when a shortest positive cycle is required. With one side
+complete, deleting that first or last edge leaves a nonempty path in
+contradiction to its negative citation. With both sides complete and
+a two-edge path, the middle vertex already gives an ordinary meeting.
+Otherwise the middle subpath is nonempty and contradicts one of the
+rectangle's earlier negatives. The meeting check is essential. On
+$s\to u\to t$ with no other edges, an earlier plus verdict for $(u,u)$
+is false, yet $(s,t)$ is true. Seed self-loops still count as direct
+positive returns, even though they are excluded from the lists.
+
+**Persistence.** Each eligible discovery has a fixed event rank.
+Completion becomes permanent at a fixed list end or is never eligible.
+The table for this pivot is fixed. Once a witness exists it remains
+available at every larger prefix pair. Unlike a live queue, the frozen
+lists need no history of earlier frontier states. The implementation
+at `e3fcee753313bb380856af72d18b6cd5131fd384` stores a saturated count at
+the seed list end, including on a deciding round. It reconstructs the
+neighbors from the retained discovery order. A deeper arrival can never
+change the original count.
+
+When a new pivot opens, test the retained lists again against its current
+earlier table. Within the pivot, only newly eligible entries and the
+complete flags can change the result. For $a$ new left entries test
+them against the right seed and current right list, and symmetrically
+test new right entries against the left seed and old left list. Avoid
+testing new-new pairs twice. Tracking whether each of the three possible
+negative covers still consists entirely of false cells needs three
+Booleans. There are at most $w^2+2w$ verdict probes per distinct pivot
+and $O(w)$ temporary cells. This is a bound on extra table lookups,
+separate from physical graph events. No product table is constructed.
+A missing retained role proves that no earlier verdict could have
+opened it. Skipping such a probe must still disable its negative cover.
+
+### Exact optimum and paired guarantee
+
+Let $D_w$ be the least total number of delivered prefix tokens proving
+all demands under these rules. This comparator retains the ordinary
+certificates and the above chronological rules. It excludes independent
+physical helper proofs and other guard policies. Denote a direct
+neighbor rank by $a_u$ or $b_v$ and the complete seed list end by
+$e_s$ or $e_t$. Form the ordinary staircase for each pair, then add the
+following points when their respective prior facts exist.
+
+| Extra witness | Forward and reverse threshold |
+|---|---|
+| True earlier left, right or joint contact | $(a_u,0)$, $(0,b_v)$ or $(a_u,b_v)$ |
+| All false at a complete left or right side | $(e_s,0)$ or $(0,e_t)$ |
+| All false at both complete sides | $(e_s,e_t)$ |
+
+Drop dominated points. Every threshold is on the two principal streams.
+Although proving an earlier answer costs work, its truth is fixed by the
+graph. A plan satisfying every such staircase can realize the chosen
+proofs in order. At each pivot its cited rows have already been proved,
+possibly by other citations. Conversely any feasible plan satisfies
+every staircase. Thus no third-root activation variable is needed.
+This is precisely where the fixed-first-physical-helper hardness
+reduction stops applying. The ordinary threshold cut is exact.
+
+Let $R$ be the number of paired rounds when all these rules are checked
+before another step. Every feasible plan extends one of the current
+principal prefixes at an unresolved pivot. Otherwise monotonicity and
+the common earlier table would make its proof available already. Both
+next tokens are consumed, so each round charges a distinct optimum token.
+The delivered prefixes themselves certify the entire sequence. Hence
+
+$$
+ R\le D_w\le 2R,\qquad D_{w+1}\le D_w\le B .
+$$
+
+The ratio two is attained by one unresolved demand with an empty
+forward list and a known predicate. Increasing the width preserves
+every previously eligible contact and complete list. These comparisons
+are for a fixed order. They do not imply monotone online work in width.
+
+[The solver](../bench/vldb/crj/postings/spoke_cut.py) also supports the
+[partial prefix method](crj-prefix-inspection.md). An unobserved witness
+must require at least the next unknown event on one side. In particular
+a visible but unfinished seed posting never supports a negative without
+its list end. Earlier truth values remain fixed during refinement. The
+optimistic and witnessed staircases therefore give valid lower and upper
+bounds. The solver purchases extra *inspection* events separately from
+the operator count until the two cut values agree or a limit is reached.
+
+Transitivity and using prior reachability information have substantial
+precedent. For example, [O’Reach, section 4.2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol190-sea2021/LIPIcs.SEA.2021.13/LIPIcs.SEA.2021.13.pdf#page=8)
+uses reachability sets around preselected vertices for both positive
+and negative decisions. Here the available facts are exactly earlier
+mandatory demand verdicts. The claim concerns the specific cost and
+ordering model above, including both-sided negative certificates.
+
+### Early bridges and order dependence
+
+There is an unbounded gain over the ordinary prefix optimum even at
+width one. For $n\ge2$ create a pair $(u,v)$ and then $n$ disjoint
+pairs $(s_i,t_i)$, with $s_i\to u$ and $v\to t_i$. Give $u$ exactly
+$n$ leaf children and $v$ exactly $n$ source parents distinct from the
+other vertices. In the positive version also add $u\to v$ last in
+both endpoint postings. In the negative version omit that edge.
+
+| Version | Ordinary optimum | Chronological optimum | Paired chronological events |
+|---|---:|---:|---:|
+| Positive | $(n+1)+n(n+4)$ | $(n+1)+2n$ | $2(n+1)+2n$ |
+| Negative | $(2n+1)+n(2n+3)$ | $(2n+1)+4n$ | $2(2n+1)+4n$ |
+
+In the positive version the first pair needs $n+1$ deliveries by either
+direction. Each outer pair ordinarily needs $n+4$, by meeting at $u$
+or $v$ with ranks 1 and $n+3$. No other vertex is common and direct
+discovery cannot be earlier. The earlier true pair reduces this to
+one event at each side. In the negative version the first pair needs
+$2n+1$ events on a side for exhaustion. An outer pair needs $2n+3$
+without citations. The unique available rectangle instead needs two
+steps per side, including each seed list end. All principal roots are
+distinct, and earlier outer pairs supply no contacts for later ones.
+The costs therefore add. Moving $(u,v)$ to the end eliminates both
+improvements, so a fixed-order theorem cannot silently change order.
+
+Even though $D_w$ is nonincreasing, wider windows can increase online
+work. Use edges $0\to1,2,5$, $2\to3$, $3\to6$ and $5\to6$, also
+$4\to6$. Request $(2,3),(0,6),(0,5),(5,6)$. Width one advances to the
+ordinary meeting at 5, preparing both later answers. Width four uses
+the earlier true rectangle one round sooner and then needs two separate
+rounds. The optimum drops from seven to six, but paired events grow
+from eight to ten.
+
+### Verifying frozen windows
+
+The [finite checker](../bench/vldb/crj/postings/spoke_checks.py) tests
+all 512 directed graphs on three vertices with the stencil
+$(1,2),(0,0),(1,0),(0,2)$ forward and in reverse request order.
+It uses both graph orientations, both path closures and widths one and
+four. Literal adjacency slicing, independent pending queues and prior
+truth masks agree with the threshold staircases on 1,640,832 physical
+prefix pairs. All 8,192 partial-inspection optima agree with the complete
+cuts and bracket the schedule between one and two times optimum.
+Chronological proof reduced 688 of those optima. These [counts](../bench/results/crj-posting-oracle/spokes/checks.json)
+also include the order-dependent families. Additional tests cover
+truncation, initial self-loops, deciding list ends, later deeper
+discoveries, missing predicates, off-graph identities and the seven-node
+width counterexample.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_spokes
+python3 -B -m bench.vldb.crj.postings.spoke_checks | cmp - "$r/spokes/checks.json"
+```
