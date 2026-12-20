@@ -31,13 +31,17 @@ impl Store {
                     // which flushes everything first; poll briefly then. The long timeout is only a safety net.
                     let p = self.pending.lock().unwrap();
                     if p.leading {
-                        let (_p, waited) = self.flushed.wait_timeout_while(p, std::time::Duration::from_millis(20), |p| {
+                        let safety = std::time::Duration::from_millis(20);
+                        #[cfg(test)]
+                        let safety = if let Some(ready) = self.before_wait.lock().unwrap().take() {
+                            // The handoff test must fail before a missing notification can
+                            // be masked by the timed recheck. Only its armed wait changes.
+                            ready.send(std::time::Instant::now()).unwrap();
+                            std::time::Duration::from_secs(5)
+                        } else { safety };
+                        let _ = self.flushed.wait_timeout_while(p, safety, |p| {
                             p.leading && self.durable.load(SeqCst) < seq && !self.poisoned.load(SeqCst)
                         }).unwrap();
-                        #[cfg(test)]
-                        if waited.timed_out() { self.timeout_wakes.fetch_add(1, SeqCst); }
-                        #[cfg(not(test))]
-                        let _ = waited;
                     } else {
                         let _ = self.flushed.wait_timeout(p, std::time::Duration::from_millis(1)).unwrap();
                     }

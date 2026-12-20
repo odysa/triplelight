@@ -30,7 +30,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         &self,
         expression: &[OrderExpression],
         limit: Option<usize>,
-        rows: Vec<Row>,
+        mut rows: Vec<Row>,
         alias: Option<(&Expression, usize)>,
     ) -> Vec<Row> {
         let keys_by_column: Vec<KeyColumn<'_>> = expression.iter().map(|key| {
@@ -52,14 +52,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if self.budget.is_none()
             && let Some(top) = limit
             && keys_by_column.iter().all(|(_, col)| col.is_some())
-            && let Some(idx) = super::order::ranked_top(
+        {
+            if let Some(idx) = super::order::ranked_top(
                 rows.len(), &desc, top, self.snap, |i, k| rows[i][keys_by_column[k].1.unwrap()],
                 |id| (id != UNBOUND).then(|| self.resolve(id)),
                 || self.check(),
-            )
-        {
-            let mut rows = rows;
-            return idx.into_iter().map(|i| std::mem::take(&mut rows[i])).collect();
+            ) {
+                return idx.into_iter().map(|i| std::mem::take(&mut rows[i])).collect();
+            }
+            // A strictly losing primary literal cannot win on any later column.
+            // Keep every possible tie and preserve their original input order.
+            if desc.first() == Some(&false)
+                && let Some(column) = keys_by_column[0].1
+                && let Some(losers) = super::order::losing_interval(
+                    self.snap, rows.len(), top, |i| rows[i][column], || self.check(),
+                )
+            {
+                rows.retain(|row| !losers.contains(&row[column]));
+            }
         }
         // Column keys decode once per distinct ID. Other expressions are evaluated per row.
         let mut memo: FastMap<TermId, Option<Term>> = FastMap::default();

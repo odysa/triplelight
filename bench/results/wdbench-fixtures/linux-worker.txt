@@ -1,0 +1,15 @@
+58b50e3cac00760075a1fda82b79d4cc035a427253ad1f887a843be5fabe5da0  ../wdphase/triplelight
+3c818808fea46cebf1e8b63d6dca4766f121781a15e3fba0fb42e106ecc6eba7  ../wdphase/wdbench-ids
+test_limits_ancestor_and_missing_controller_fail_closed (test_cgroup.Accounting.test_limits_ancestor_and_missing_controller_fail_closed) ... ok
+test_requires_an_actual_delegation_and_both_flags (test_cgroup.Accounting.test_requires_an_actual_delegation_and_both_flags) ... ok
+test_snapshot_and_attachment (test_cgroup.Accounting.test_snapshot_and_attachment) ... ok
+test_oom_timeout_descendants_spills_and_restarts (test_cgroup.Delegated.test_oom_timeout_descendants_spills_and_restarts) ... ok
+test_real_http_and_embedded (test_cgroup.Delegated.test_real_http_and_embedded) ... ok
+test_startup_failure_timeout_and_oom_are_distinct (test_cgroup.Delegated.test_startup_failure_timeout_and_oom_are_distinct) ... ok
+test_exit_without_oom_and_late_kill_accounting (test_cgroup.Lifecycle.test_exit_without_oom_and_late_kill_accounting) ... ok
+test_timeout_in_http_startup_count_is_a_startup_timeout (test_cgroup.Lifecycle.test_timeout_in_http_startup_count_is_a_startup_timeout) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.246s
+
+OK
