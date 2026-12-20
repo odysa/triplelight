@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Count actual compressed join dispatch on WDBench. No latency estimates or query text."""
+
+import argparse
+from collections import Counter
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import tempfile
+
+from prepare import cases, digest, manifest
+from run import ISOLATED_BNODES, TRIPLES, agreement, check_body, compare, graph, reference
+from worker import session
+
+# Only the pinned multiple_bgps grammar is screened. The rest of WDBench
+# remains executable under --cohort all, without a structural prediction.
+TERM = re.compile(rb'\s*(\?x[0-9]+|<[^>]*>|"(?:\\.|[^"\\])*"(?:@[a-zA-Z0-9-]+|\^\^<[^>]*>)?|a\b|\.)')
+ARMS = {
+    "off": ("off", "off"),
+    "plain": ("plain", "off"),
+    "stream": ("packed", "stream"),
+    "full": ("packed", "full"),
+    "adaptive": ("adaptive", "full"),
+}
+
+
+def triples(case):
+    """Tokenize only the pinned multiple-BGP syntax, rejecting unsupported fragments."""
+    if case.category != "multiple_bgps":
+        return None
+    text = case.query.removeprefix(b"SELECT * WHERE { ").removesuffix(b" }").strip()
+    pos, atom, result = 0, [], []
+    while pos < len(text):
+        match = TERM.match(text, pos)
+        if not match:
+            return None
+        term = match.group(1)
+        pos = match.end()
+        if term == b".":
+            if atom:
+                return None
+            continue
+        atom.append(term)
+        if len(atom) == 3:
+            result.append(tuple(atom))
+            atom.clear()
+    return result if result and not atom else None
+
+
+def shape(case):
+    if case.category != "multiple_bgps":
+        return "other"
+    atoms = triples(case)
+    if not atoms:
+        return "unparsed"
+    counts = Counter()
+    for atom in atoms:
+        variables = [t for t in atom if t.startswith(b"?")]
+        if len(variables) == 1 and not atom[1].startswith(b"?"):
+            counts[variables[0]] += 1
+    if max(counts.values(), default=0) < 2:
+        return "no_pair"
+    return "single" if len(case.variables) == 1 else "multi"
+
+
+def events(raw):
+    # An interrupted worker can leave a truncated line. Accept complete,
+    # whitelisted diagnostic fields only. An attempted prefix projection
+    # can still fall back. Only a completed seed is a fused join.
+    counts = Counter()
+    for line in raw.splitlines():
+        seed = re.fullmatch(rb"packed_seed access=(attempt|declined|plain-seed|packed-seed|diagonal-empty|pair|chain) rows=(\d+)", line)
+        tail = re.fullmatch(
+            rb"packed_tail action=(build|hit) shape=(dense|sparse) rows=\d+ bytes=\d+ "
+            rb"direct_frames=(\d+) osp_frames=(\d+) gap_frames=(\d+)", line)
+        filtered = re.fullmatch(
+            rb"packed_filter mode=(sweep|fence|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
+            rb"direct_frames=(\d+)", line)
+        if filtered:
+            counts["filter." + filtered[1].decode()] += 1
+            for name, value in zip(("target", "visits", "direct"), filtered.groups()[1:]):
+                counts["frames." + name] += int(value)
+        if seed:
+            counts["seed." + seed[1].decode()] += 1
+        if tail:
+            counts["tail." + tail[1].decode()] += 1
+            counts["tail." + tail[2].decode()] += 1
+            for name, value in zip(("direct", "osp", "gap"), tail.groups()[2:]):
+                if int(value):
+                    counts["frames." + name] += int(value)
+    return counts
+
+
+@contextmanager
+def instrument(binary, arm, filter_mode, order="off"):
+    seed, tail = ARMS[arm]
+    with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
+        wrapper = Path(tmp) / "worker"
+        log = Path(tmp) / "log"
+        log.touch()
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            "export RAYON_NUM_THREADS=2 TL_PACKED_TRACE=1 TL_PACKED_SOURCE=all TL_PACKED_LAYOUT=adaptive\n"
+            f"export TL_PACKED_BGP={seed} TL_PACKED_TAIL={tail}\n"
+            f"export TL_PACKED_ORDER={order if arm != 'off' else 'off'}\n"
+            f"export TL_PACKED_FILTER={filter_mode if tail != 'off' else 'off'}\n"
+            f'exec {shlex.quote(str(binary.resolve()))} "$@" 2>>{shlex.quote(str(log))}\n')
+        wrapper.chmod(0o700)
+        with log.open("rb") as source:
+            yield wrapper, source
+
+
+def sample(worker, case, log, args):
+    log.seek(0, os.SEEK_END)
+    record, body = worker.ask(case.query)
+    hits = events(log.read())
+    if body is not None:
+        record.update(check_body(body, case.variables, args.max_rows, record.get("id_rows"), ISOLATED_BNODES))
+    clean = {k: record[k] for k in ("start", "status", "typed", "id_rows", "aborted", "worker_exit")
+             if k in record}
+    clean.update(case=case.key, shape=shape(case), events=hits)
+    return clean
+
+
+def run(args):
+    population = cases(args.source, "full")
+    shapes = Counter(map(shape, population))
+    if shapes["unparsed"]:
+        raise ValueError("structural screen failed")
+    selected = [c for c in population if args.cohort == "all" or shape(c) == args.cohort
+                or (args.cohort == "pairs" and shape(c) in ("multi", "single"))]
+    if not selected:
+        raise ValueError("empty cohort")
+    args.cache_mb, args.memory_mb, args.expected_triples = 1024, 1024, TRIPLES
+    args.timeout, args.grace, args.startup_timeout = 60, 2, 180
+    args.max_rows, args.max_bytes = 100_000, 32 << 20
+    binaries = {k: getattr(args, k) for k in ("http", "ids") if getattr(args, k)}
+    receipt = manifest(selected, "full")
+    receipt.update(**graph(False), cohort=args.cohort, selected=len(selected), population=len(population),
+                   screen=shapes, expected_triples=TRIPLES, graph_check="cardinality only",
+                   manifest_sha256=digest((args.store / "MANIFEST").read_bytes()),
+                   binaries={k: digest(v.read_bytes()) for k, v in binaries.items()},
+                   flags={arm: dict(seed=ARMS[arm][0], tail=ARMS[arm][1]) for arm in args.arms},
+                   layout="adaptive", source="all", filter_mode=args.filter, order=args.order, stats=False, rayon_num_threads=2,
+                   cache_mib=args.cache_mb, memory_mib=args.memory_mb, timeout_s=args.timeout,
+                   grace_s=args.grace, max_rows=args.max_rows, max_bytes=args.max_bytes,
+                   blank_node_check=ISOLATED_BNODES)
+    expected = reference(args.reference, receipt)
+    args.output.mkdir()
+    (args.output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    total = {}
+    previous, http = {}, {}
+    failed = False
+    with (args.output / "samples.jsonl").open("x") as out:
+        for mode, binary in binaries.items():
+            for arm in args.arms:
+                key = f"{mode}.{arm}"
+                counts = total[key] = Counter(unattempted=len(selected))
+                with instrument(binary, arm, args.filter, args.order) as (wrapper, log), session(mode, wrapper, args) as worker:
+                    for case in selected:
+                        row = sample(worker, case, log, args)
+                        row.update(arm=arm, mode=mode, reference=compare(row, expected.get(case.key)))
+                        if arm == "off":
+                            previous[case.key] = row
+                        else:
+                            baseline = previous[case.key]
+                            row["baseline"] = agreement(baseline, row)
+                            row["transition"] = baseline["status"] + "/" + row["status"]
+                        if mode == "http":
+                            http[arm, case.key] = row
+                        elif (before := http.get((arm, case.key))) is not None:
+                            row["cross_mode"] = agreement(before, row)
+                        counts["unattempted"] -= 1
+                        for field in ("status", "reference", "baseline", "transition", "cross_mode"):
+                            if field in row:
+                                counts[field + "." + row[field]] += 1
+                                failed |= row[field] in ("mismatch", "invalid_answer")
+                        failed |= row.get("transition", "").startswith("ok/") and row["status"] != "ok"
+                        counts.update("query." + event for event in row["events"])
+                        print(json.dumps(row, separators=(",", ":")), file=out, flush=True)
+                        (args.output / "summary.json").write_text(json.dumps(total, indent=2) + "\n")
+                print(key, dict(counts), flush=True)
+    if failed:
+        raise SystemExit("lost completions, invalid or mismatching typed answers")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("store", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--ids", type=Path)
+    parser.add_argument("--http", type=Path)
+    parser.add_argument("--reference", type=Path)
+    parser.add_argument("--filter", choices=("off", "sweep", "fence", "target", "adaptive", "hybrid"), default="off")
+    parser.add_argument("--order", choices=("off", "guarded", "pair"), default="off")
+    parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
+    parser.add_argument("--cohort", choices=("single", "multi", "pairs", "all"), default="pairs")
+    args = parser.parse_args()
+    if not args.ids and not args.http:
+        parser.error("supply --ids or --http or both")
+    if args.arms[0] != "off" or len(set(args.arms)) != len(args.arms):
+        parser.error("run off first and use distinct arms")
+    if (args.store / "CURRENT").exists() or not (args.store / "MANIFEST").is_file():
+        parser.error("use an immutable bare base")
+    run(args)
+
+
+if __name__ == "__main__":
+    main()
