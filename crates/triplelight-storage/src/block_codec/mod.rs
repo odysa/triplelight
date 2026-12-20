@@ -142,6 +142,29 @@ fn emit<const N: usize, const DELTA: bool, const CHECKED: bool>(
     Ok(())
 }
 
+// One byte holds a whole number of 1-, 2- or 4-bit values. Shifting
+// out each consumed value also exposes nonzero padding in a short tail.
+#[inline(always)]
+fn unpack_subbyte<const N: usize, const DELTA: bool, const CHECKED: bool, const BITS: usize>(
+    slice: &[u8],
+    rows: &mut [[TermId; N]],
+    col: usize,
+    state: &mut u64,
+) -> io::Result<()> {
+    let mask = (1u8 << BITS) - 1;
+    for (chunk, &byte) in rows.chunks_mut(8 / BITS).zip(slice) {
+        let mut bits = byte;
+        for row in chunk {
+            emit::<N, DELTA, CHECKED>(row, col, state, u64::from(bits & mask))?;
+            bits >>= BITS;
+        }
+        if bits != 0 {
+            return Err(invalid("nonzero compressed padding"));
+        }
+    }
+    Ok(())
+}
+
 fn unpack_column<const N: usize, const DELTA: bool, const CHECKED: bool>(
     slice: &[u8],
     rows: &mut [[TermId; N]],
@@ -151,6 +174,9 @@ fn unpack_column<const N: usize, const DELTA: bool, const CHECKED: bool>(
 ) -> io::Result<()> {
     let mut state = base;
     match width {
+        1 => unpack_subbyte::<N, DELTA, CHECKED, 1>(slice, rows, col, &mut state)?,
+        2 => unpack_subbyte::<N, DELTA, CHECKED, 2>(slice, rows, col, &mut state)?,
+        4 => unpack_subbyte::<N, DELTA, CHECKED, 4>(slice, rows, col, &mut state)?,
         8 => {
             for (row, &b) in rows.iter_mut().zip(slice) {
                 emit::<N, DELTA, CHECKED>(row, col, &mut state, u64::from(b))?;
