@@ -85,3 +85,49 @@ def residuals(graph, n):
     graph.edges.update((v, t) for v in distraction for t in blocked)
     probes = list(zip(forks, blocked))
     yield Batch("pending-branch", n, [(hub, miss)] + probes + list(zip(forks, leaves)) + probes, control="order")
+
+
+def assistance(graph, n):
+    """Measure a missed relay, wrong first choices, and repeated helper exposure.
+
+    Store IDs can be assigned in a different order from these RDF terms.
+    Only the Rust graph tests assert exact directional ranks.
+    """
+    s, h, b = graph.fresh(3)
+    incoming = graph.fresh(n)
+    u, t, p = graph.fresh(3)
+    graph.edges.update(((s, h), (s, b), (h, u), (u, t), (u, p)))
+    graph.edges.update((v, t) for v in incoming)
+    graph.edges.update((b, v) for v in graph.fresh(n))
+    yield Batch("helper-late", n, [(s, t), (h, p)])
+    yield Batch("helper-early", n, [(h, p), (s, t)])
+    yield Batch("helper-transpose", n, [(p, h), (t, s)], inverse=True)
+
+    # The first arrival can be a low-value branch. The second leads
+    # directly to the goal, with no shared prefix to repay a long probe.
+    other, x, y, end = graph.fresh(4)
+    graph.edges.update(((other, x), (other, y), (y, end)))
+    graph.edges.update((x, v) for v in graph.fresh(n))
+    graph.edges.update((v, end) for v in graph.fresh(n))
+    yield Batch("helper-misled", n, [(other, end)])
+    # Distinct pivots repeatedly face the same helper. Nonempty bogus
+    # reverse entrances compete with direct forward disproofs.
+    sources = graph.fresh(n)
+    shared, missed = graph.fresh(2)
+    graph.edges.update((v, shared) for v in sources)
+    graph.edges.update((v, missed) for v in graph.fresh(2))
+    chain = graph.fresh(n)
+    graph.path([shared, *chain])
+    yield Batch("helper-pace", n, [(v, missed) for v in sources])
+    yield Batch("helper-amortized", n, [(v, chain[-1]) for v in sources])
+    # Force a close race on each schedule, including eager activation.
+    for interval in (1, 2, 4):
+        width = n * interval
+        fan = graph.fresh(width)
+        start, helper = graph.fresh(2)
+        graph.edges.update((start, v) for v in [helper, *graph.fresh(width-1)])
+        graph.edges.update((helper, v) for v in graph.fresh(n-1))
+        graph.edges.update((v, fan[0]) for v in graph.fresh(n))
+        target, = graph.fresh(1)
+        graph.edges.update((v, target) for v in [*fan, start, helper])
+        yield Batch(f"helper-width-{interval}", n, [(start, target)])
