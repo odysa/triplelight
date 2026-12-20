@@ -27,7 +27,7 @@ def write(root, files):
         (root / name).write_bytes(raw)
 
 
-class Audit(Fixture):
+class Campaign(Fixture):
     def setUp(self):
         super().setUp()
         self.patterns(*([b"?x1 <urn:p> ?x2"] * 7))
@@ -108,6 +108,8 @@ class Audit(Fixture):
         return {"receipt.json": meta, "samples.jsonl": rows, "coverage.json": run.coverage(selected, records),
                 "cgroups.jsonl": leaves}
 
+
+class Audit(Campaign):
     def test_public_gate_overlap_and_status_partition(self):
         write(self.java, self.receipts(jena=True))
         write(self.root, {"labels": self.labels})

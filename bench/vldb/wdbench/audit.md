@@ -129,3 +129,60 @@ denominator and family groups but omits mapping and width groups.
   the original body, or establish dataset identity from cardinality.
   Keep independent source, loader, verification and binary provenance.
   This method makes no timing or cross-release equivalence claim.
+
+## Generate cross-run tables
+
+The [Markdown renderer](report.py) uses the same checked packs, frozen
+scope and pairwise comparison as the JSON audit. It reads only public
+artifacts. Supply one suite per invocation. The following example accepts
+separate candidate packs for HTTP and IDs under one label.
+
+```sh
+python3 "$w/report.py" "$work/full.md" --scope "$public/scope.json" \
+    --original "$public/original.json" --derived "$public/derived.json" \
+    --candidate prior "$public/prior-ids.json" --baseline prior \
+    --candidate current "$public/http.json" --candidate current "$public/ids.json"
+```
+
+Pass a two-mode candidate pack once. For the smaller gate, use the
+corresponding gate packs in a separate report. Leave out unavailable
+references or the optional `--baseline`. Use short, public labels of
+lowercase letters, digits and hyphens beginning with a letter.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    P[Checked packs] --> J[One JSON comparison per pair]
+  end
+  subgraph After
+    R[Checked packs and scope] --> D[Classify attempt outcomes]
+    R --> S[Same graph, including HTTP vs IDs]
+    R --> C[Cross graph, original Jena vs mapped runs]
+    D --> T[Markdown tables]
+    S --> T
+    C --> T
+    T --> M[Flag any mismatches and retain IDs]
+  end
+```
+
+The first table partitions submissions by terminal status. It also shows
+typed rows, empty bags and the minimum number of materialized embedded
+results. In [the ID worker](src/main.rs), both size checks and blank-node
+checking follow successful ID materialization. Never count those exclusions
+as verified answers. [Jena](jena/HdtReference.java) and
+[HTTP](worker.py) can stop while draining an oversized result. Query
+budget refusals lack an execution phase. A zero syntax count alone
+cannot establish that every query reached evaluation.
+
+Each candidate label with both modes gets an HTTP versus ID comparison.
+Mapped Jena is compared independently to every candidate mode. The original
+HDT comparisons are shown separately. A baseline adds comparisons against
+later runs of the same mode. The transition table follows previously
+budget-limited, OOM and timed-out IDs, including those that now hit
+answer caps. Moving a case to a size cap may improve execution coverage
+without adding a typed match.
+
+A disagreement in **any** displayed pair writes the mismatch IDs and
+mapping scope at the top of the report, emits a diagnostic and exits 1.
+Malformed, duplicated or mixed-suite inputs fail before producing a
+report. Retain the packs with the table for complete hashes and outcomes.
