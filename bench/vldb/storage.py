@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Compare two TripleLight executables on one boot. Build ABBA, then verify ABBA.
+
+Each build gets a fresh directory. All four verifications use the last A store.
+Input and store hashing happens outside timing and warms the filesystem cache.
+Both revisions' verify commands use the native cache budget (one quarter of
+detected physical RAM, 256 MiB if unknown). --low-memory limits builds only.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import statistics
+import subprocess
+import tempfile
+import time
+
+
+def boot_id():
+    if platform.system() == "Darwin":
+        return subprocess.check_output(["sysctl", "-n", "kern.bootsessionuuid"], text=True).strip()
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def store_files(store, orders):
+    names = {"MANIFEST", "dictionary.unified", "spo", "pso", "pos", "osp"}
+    if orders == 6:
+        names.update(("sop", "ops"))
+    paths = sorted(store.iterdir())
+    if {p.name for p in paths} != names or any(p.is_symlink() or not p.is_file() for p in paths):
+        raise RuntimeError(f"unexpected snapshot files: {[p.name for p in paths]}")
+    return {p.name: {"bytes": p.stat().st_size, "sha256": sha256(p)} for p in paths}
+
+
+def measure(label, command):
+    # wait4 measures this child, including its threads. RUSAGE_CHILDREN would
+    # report the highest RSS seen across previous builds as well.
+    with tempfile.TemporaryFile() as log:
+        start = time.perf_counter_ns()
+        with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as child:
+            try:
+                _, status, usage = os.wait4(child.pid, 0)
+            except BaseException:
+                child.kill()
+                raise
+            wall = (time.perf_counter_ns() - start) / 1e9
+            child.returncode = os.waitstatus_to_exitcode(status)
+        log.seek(0)
+        output = log.read().decode(errors="replace")
+    if child.returncode or (command[1] == "verify" and "snapshot verified" not in output.splitlines()):
+        raise RuntimeError(f"{label} {command[1]} failed ({child.returncode}): {output[-2000:]}")
+    rss = usage.ru_maxrss * (1 if platform.system() == "Darwin" else 1024)
+    return dict(label=label, wall_s=wall, cpu_s=usage.ru_utime + usage.ru_stime,
+                user_s=usage.ru_utime, sys_s=usage.ru_stime, peak_rss_bytes=rss)
+
+
+def compare(bins, source, work, orders, budget, reference, result, save):
+    flags = ["--build-external", f"--orders={orders}"]
+    if budget:
+        flags.append(f"--build-memory-mb={budget}")
+    result.update(build_flags=flags, build=[], verify=[], median_wall_s={})
+    for index, label in enumerate("ABBA"):
+        store = work / f"build-{index}"
+        sample = measure(label, [bins[label], "build-disk", source, store, *flags])
+        files = store_files(store, orders)
+        if reference is None:
+            reference = files
+        if files != reference:
+            changed = sorted(k for k in files if files[k] != reference[k])
+            raise RuntimeError(f"{source.name} {label} build {index} differs in {changed}")
+        # The shared file receipt applies only to samples admitted by the equality check.
+        result["files"] = reference
+        result["build"].append(sample)
+        print(label, "build", f"{sample['wall_s']:.3f}s", flush=True)
+        save()
+        if index != 3:
+            shutil.rmtree(store)
+    # The last build is A. Check its contents before and after the read-only trials.
+    for label in "ABBA":
+        sample = measure(label, [bins[label], "verify", store])
+        result["verify"].append(sample)
+        print(label, "verify", f"{sample['wall_s']:.3f}s", flush=True)
+        save()
+    if store_files(store, orders) != reference:
+        raise RuntimeError(f"{source.name} changed during verification")
+    shutil.rmtree(store)
+    for phase in ("build", "verify"):
+        a, b = [statistics.median(s["wall_s"] for s in result[phase] if s["label"] == tag)
+                for tag in "AB"]
+        result["median_wall_s"][phase] = {"A": a, "B": b, "speedup": a / b}
+        print(f"{phase} median A={a:.3f}s B={b:.3f}s speedup={a/b:.3f}x", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("baseline", type=Path)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("inputs", type=Path, help="directory containing bsbm.nt, lubm.nt, watdiv.nt")
+    parser.add_argument("output", type=Path, help="JSON report. Temporary stores use the same filesystem")
+    parser.add_argument("--six-orders", action="store_true", help="also measure the six-order layout")
+    parser.add_argument("--low-memory", type=int, metavar="MIB", nargs="?", const=128,
+                        help="also repeat four-order builds with a smaller advisory budget (default 128 MiB)")
+    args = parser.parse_args()
+    if args.low_memory is not None and args.low_memory <= 0:
+        parser.error("build memory must be positive")
+    bins = {"A": args.baseline.resolve(), "B": args.candidate.resolve()}
+    inputs = {name: args.inputs / f"{name}.nt" for name in ("bsbm", "lubm", "watdiv")}
+    if args.output.resolve() in [p.resolve() for p in (*bins.values(), *inputs.values())]:
+        parser.error("output must differ from the inputs and binaries")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    report = dict(
+        complete=False, timestamp=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        boot=boot_id(), kernel=platform.release(), machine=platform.machine(),
+        cpus=len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count(),
+        environment={k: os.getenv(k) for k in ("RAYON_NUM_THREADS", "TRIPLELIGHT_DEDUP_TERMS",
+                                                "TRIPLELIGHT_DEDUP_MAP_MB")},
+        sequence="ABBA", verify_store="last A", verify_cache="native default (RAM/4, 256 MiB if unknown)",
+        binary_sha256={k: sha256(p) for k, p in bins.items()},
+        input_sha256={k: sha256(p) for k, p in inputs.items()},
+        input_bytes={k: p.stat().st_size for k, p in inputs.items()}, suites={},
+    )
+    with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
+        work = Path(tmp)
+
+        def save():
+            partial = work / "report.json"
+            partial.write_text(json.dumps(report, indent=2) + "\n")
+            partial.replace(args.output)
+
+        save()
+        cases = [("four", 4, None)]
+        if args.low_memory:
+            cases.append(("low_memory", 4, args.low_memory))
+        if args.six_orders:
+            cases.append(("six", 6, None))
+        for suite, source in inputs.items():
+            runs = report["suites"][suite] = {}
+            for name, orders, budget in cases:
+                print(suite, name, flush=True)
+                reference = runs["four"]["files"] if budget else None
+                runs[name] = {}
+                compare(bins, source, work, orders, budget, reference, runs[name], save)
+        if (boot_id() != report["boot"]
+                or {k: sha256(p) for k, p in bins.items()} != report["binary_sha256"]
+                or {k: sha256(p) for k, p in inputs.items()} != report["input_sha256"]):
+            raise RuntimeError("boot, executable or input changed during comparison")
+        report["complete"] = True
+        save()
+
+
+if __name__ == "__main__":
+    main()

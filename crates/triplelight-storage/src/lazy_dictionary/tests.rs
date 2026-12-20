@@ -36,6 +36,35 @@
     }
 
     #[test]
+    fn unified_validation_reuses_buffers_across_long_and_short_terms() {
+        let dir = std::env::temp_dir().join(format!("rdf-unified-batches-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        // Cross the block encoder's batch boundary, then read a long term followed by a short one.
+        let mut rows: Vec<_> = (0..9000u64)
+            .map(|i| ((1 << 60) | i, format!("<urn:t{i:05}>")))
+            .collect();
+        rows.push(((1 << 60) | 9000, format!("<urn:y{}>", "a".repeat(1 << 20))));
+        rows.push(((1 << 60) | 9001, "<urn:z>".to_owned()));
+        let mut entries: Vec<_> = rows.iter().map(|(id, text)| (*id, text.as_str())).collect();
+        legacy_dictionary(&dir, &entries);
+        let (_, rdf12) = convert_unified(&dir).unwrap();
+        assert!(!rdf12);
+        let expected = dir.join("expected");
+        write_index(&expected, Order::Unified, rows.iter().map(|(id, text)| {
+            Ok((TermId(*id), text.parse::<Term>().unwrap()))
+        })).unwrap();
+        let actual = dir.join(UNIFIED_FILE);
+        assert_eq!(std::fs::read(expected).unwrap(), std::fs::read(&actual).unwrap());
+        std::fs::remove_file(actual).unwrap();
+
+        // A malformed short term after the large one still fails despite its valid kind prefix.
+        entries.last_mut().unwrap().1 = "<urn:z";
+        legacy_dictionary(&dir, &entries);
+        assert_eq!(convert_unified(&dir).unwrap_err().kind(), ErrorKind::InvalidData);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn unified_dictionary_answers_both_lookups_like_the_two_file_pair() {
         let root = std::env::temp_dir().join(format!("rdf-unified-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
