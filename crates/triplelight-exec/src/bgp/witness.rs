@@ -67,8 +67,50 @@ impl ProjectedBgp {
 }
 
 impl Witnesses {
+    /// If reading this edge discharges the last varying input, its posting
+    /// lists can be combined as an ordered union. The bound endpoint cannot
+    /// occur in any filter, including one still waiting for the free endpoint.
+    /// Thus two equal outputs here also agree on every pending filter.
+    pub(super) fn union<S: super::Snapshot + ?Sized>(
+        &mut self, bgp: &super::Bgp<'_, S>, pat: &[Slot; 3], bound: &HashSet<usize>, rows: &[TermId],
+    ) -> Option<Vec<TermId>> {
+        use super::{Perm, UNBOUND, storage_failure};
+        let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = *pat else { return None };
+        let w = self.uses.len();
+        if s == o || self.remaining <= 1 || !(2..=1024).contains(&(rows.len() / w)) { return None }
+        let (key, free, perm) = match (bound.contains(&s), bound.contains(&o)) {
+            (true, false) => (s, o, Perm::Pso),
+            (false, true) => (o, s, Perm::Pos),
+            _ => return None,
+        };
+        if self.uses[key] != 1 || self.uses[free] < 2 || bound.iter().any(|&v| {
+            v != key && self.uses[v] != 0 && !self.fixed.contains(&v)
+        }) { return None }
+        if rows.chunks_exact(w).any(|row| row[free] != UNBOUND) { return None }
+
+        let mut probe = bgp.snap.probe(perm);
+        let mut keys = KeySet::new(1 << 15);
+        let mut out = Vec::new();
+        let mut visited = 0usize;
+        for row in rows.chunks_exact(w) {
+            bgp.check();
+            probe.visit(&[p, row[key]], &mut |id| {
+                if visited.is_multiple_of(4096) { bgp.check() }
+                visited += 1;
+                // Past the cap, let the final DISTINCT deal with any duplicates.
+                if out.len() >= MAX_KEYS.saturating_mul(w) || keys.insert(id) {
+                    let cell = out.len() + free;
+                    out.extend_from_slice(row);
+                    out[cell] = id;
+                }
+            }).unwrap_or_else(|e| storage_failure(e));
+        }
+        self.removed += visited - out.len() / w;
+        Some(out)
+    }
+
     pub(super) fn after_join(
-        &mut self, pat: &[Slot; 3], bound: &HashSet<usize>, rows: &mut Vec<TermId>, check: impl Fn(),
+        &mut self, pat: &[Slot; 3], bound: &HashSet<usize>, rows: &mut Vec<TermId>, fused: bool, check: impl Fn(),
     ) {
         self.remaining -= 1;
         let mut discharged = false;
@@ -83,7 +125,7 @@ impl Witnesses {
             // Extending a singleton can never change one of its already bound IDs.
             self.fixed.clone_from(bound);
         }
-        if !discharged || self.remaining == 0 || width == 0 { return }
+        if fused || !discharged || self.remaining == 0 || width == 0 { return }
         let n = rows.len() / width;
         if !(64..=MAX_KEYS).contains(&n) { return }
         // A one-column frontier is common when a many-to-many edge connects a

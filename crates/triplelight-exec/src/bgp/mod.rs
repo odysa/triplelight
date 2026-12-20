@@ -176,8 +176,13 @@ const LF_CHECK_ROWS: usize = 4096;
 /// read its distinct values directly and probe the remaining iterators instead of running a round-robin seek loop.
 const LF_SMALL_LIST_MAX: usize = 8;
 
-/// Post-join work receives the pattern just consumed and all currently bound slots.
-type PostJoin<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, usize) + 'a;
+/// Only a deterministic, duplicate-insensitive consumer supplies a witness proof.
+type FilterRows<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>) + 'a;
+
+struct Consumer<'a> {
+    filter: &'a mut FilterRows<'a>,
+    distinct: Option<witness::Witnesses>,
+}
 
 pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
     pub snap: &'a S,
@@ -233,16 +238,24 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
-    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
+    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut Consumer<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let (mut out, access) = self.extend_via(pat, rows);
+        let union = post.distinct.as_mut().and_then(|d| d.union(self, pat, bound, rows));
+        let fused = union.is_some();
+        let (mut out, access) = match union {
+            Some(out) => (out, "witness-union"),
+            None => self.extend_via(pat, rows),
+        };
         let extended = out.len();
         let step_bytes = (rows.len() + out.len()) as u64 * 8;
         if let Some(b) = self.budget && step_bytes > b.available() {
             super::limits::over_budget(super::OverBudget { requested: step_bytes, available: b.available() })
         }
         for s in pat { if let Slot::Var(v) = s { bound.insert(*v); } }
-        post(&mut out, bound, pi);
+        (post.filter)(&mut out, bound);
+        if let Some(d) = &mut post.distinct {
+            d.after_join(pat, bound, &mut out, fused, || self.check());
+        }
         if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, rows.len() / w, extended / w, out.len() / w, t) }
         out
     }
@@ -250,11 +263,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// Greedy order with exact index counts, evaluated by index nested-loop joins.
     /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
     /// their variables are bound).
-    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_greedy_with(pats, leaves, false, rows, post, trace)
+    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
+        self.eval_greedy_with(pats, leaves, false, rows, &mut Consumer { filter, distinct: None }, trace)
     }
 
-    fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut PostJoin<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut Consumer<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let w = self.w;
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
@@ -288,7 +301,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         rows
     }
 
-    pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut PostJoin<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
+        self.eval_order_with(pats, order, rows, &mut Consumer { filter, distinct: None }, trace)
+    }
+
+    fn eval_order_with(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut Consumer<'_>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
         for &pi in order {
             if rows.is_empty() { break }
