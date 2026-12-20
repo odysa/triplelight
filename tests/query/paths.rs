@@ -549,8 +549,10 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     }
     let product = "PREFIX : <urn:> SELECT * WHERE { ?a :entry :tag . ?j :edge ?x . ?x :via* :x0 }";
     let star = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 }";
+    let pair = "PREFIX : <urn:> SELECT ?x ?i WHERE { ?i :edge ?x . ?x :via* :x0 }";
+    let hidden = "PREFIX : <urn:> SELECT * WHERE { ?i :edge/:via* :x0 }";
     for q in [
-        product, star,
+        product, star, pair, hidden,
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x (:p|^:q)+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
@@ -559,7 +561,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     ] {
         for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
             let snap = Meter {
-                graph: if q == product { path_product_graph() } else if q == star { path_star_graph() }
+                graph: if q == product { path_product_graph() } else if [star, pair, hidden].contains(&q) { path_star_graph() }
                     else { MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap() },
                 interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
                 seeks: 0.into(),
@@ -718,6 +720,75 @@ fn anchored_closure_preserves_each_join_edge_in_index_order() {
             }
         }
     }
+}
+
+#[test]
+fn projected_edges_preserve_order_hidden_witnesses_and_the_output_budget() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, UNBOUND, plan_trace, query_with};
+    let mut data = String::new();
+    for i in 0..1024 {
+        for k in [i % 32, (i + 1) % 32] {
+            writeln!(data, "<urn:i{i}> <urn:p> <urn:x{k}> .").unwrap();
+            writeln!(data, "<urn:x{k}> <urn:r> <urn:i{i}> .").unwrap();
+        }
+    }
+    for k in 0..16 { writeln!(data, "<urn:x{k}> <urn:q> <urn:end> .").unwrap() }
+    for k in 0..160 { writeln!(data, "<urn:x{k}> <urn:many> <urn:end> .").unwrap() }
+    data.push_str("<urn:x1> <urn:t> <urn:x0> .\n<urn:x0> <urn:t> <urn:x1> .\n");
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |projection: &str, body: &str, bytes| {
+        let q = format!("PREFIX : <urn:> SELECT {projection} WHERE {{ {body} }}");
+        let budget = MemoryBudget::new(bytes);
+        let opts = Options { raw_ids: true, memory_budget: Some(&budget), ..Default::default() };
+        let (result, plans) = plan_trace::capture(|| query_with(&snap, &q, &opts));
+        assert_eq!(budget.used(), 0);
+        result.map(|result| {
+            let QueryResult::Ids(ids) = result else { panic!("raw SELECT") };
+            assert_eq!(ids.ids.len(), ids.width() * ids.len());
+            assert!(ids.scratch.is_empty());
+            (ids, plans.join(" "))
+        })
+    };
+    let broad = "?s :p ?o . ?o :q+ :end";
+    for (body, count, strategy) in [
+        (broad, 1024, "strategy=path-scan"),
+        ("?o :r ?s . :end ^(:q+) ?o", 1024, "strategy=path-probe"),
+        ("?s :p ?o . :x0 (^:t)* ?o", 128, "strategy=path-probe"),
+        ("?s :p ?o . ?o :t+ :absent", 0, "strategy=path-probe"),
+        ("?s :p ?o . ?o :many+ :end", 2048, "access=path-membership"),
+    ] {
+        // A harmless expression keeps the reference on ordinary rows.
+        let reference = format!("{body} FILTER(BOUND(?s))");
+        for projection in ["?s ?o", "?o ?s", "?s", "?o", "*"] {
+            let (expected, trace) = run(projection, &reference, 1 << 20).unwrap();
+            assert!(!trace.contains("edge_ids="), "{trace}");
+            let (ids, trace) = run(projection, body, 1 << 20).unwrap();
+            assert!(trace.contains(strategy), "{trace}");
+            assert_eq!(trace.contains("edge_ids="), strategy.starts_with("strategy="), "{trace}");
+            assert_eq!(ids.len(), count);
+            assert_eq!(ids.vars, expected.vars);
+            assert_eq!(ids.ids, expected.ids, "{projection} {body}");
+        }
+    }
+    // A hidden path intermediate still contributes one solution per matching
+    // edge. Projecting the subject alone requires one ID per match.
+    let limit = 1024 * 16 + 16 * 64;
+    let (pairs, _) = run("?o ?s", broad, limit).unwrap();
+    let hidden_limit = 1024 * 8 + 16 * 64;
+    let (hidden, trace) = run("*", "?s :p/:q+ :end", hidden_limit).unwrap();
+    assert!(trace.contains("edge_bytes=8"), "{trace}");
+    assert_eq!(run("*", "?s :p/:q+ :end", hidden_limit - 1).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert!(trace.contains("edge_ids=1"), "{trace}");
+    assert_eq!(hidden.ids, pairs.ids.iter().skip(1).step_by(2).copied().collect::<Vec<_>>());
+    assert!(hidden.ids.windows(2).any(|w| w[0] == w[1]));
+    assert_eq!(run("*", broad, limit - 1).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    let (missing, trace) = run("?unused", broad, 1 << 20).unwrap();
+    assert!(!trace.contains("edge_ids="));
+    assert_eq!(missing.ids, vec![UNBOUND; 1024]);
+    let (alias, trace) = run("(?s AS ?item)", broad, 1 << 20).unwrap();
+    assert!(!trace.contains("edge_ids="));
+    assert_eq!(alias.ids, hidden.ids);
 }
 
 #[test]
@@ -1019,6 +1090,21 @@ fn sparse_products_read_only_the_active_dataset_and_overlay() {
     let original = run(&base, "").0;
     assert_eq!(original.len(), 8);
     assert!(original.iter().all(|s| s != "<urn:new>"));
+
+    // A direct path projection must use the active graph as well, including
+    // a duplicate crossing FROM graphs and a fresh overlay subject.
+    for (ds, from, length) in [(&edited, "FROM :left FROM :right", 1), (&edited, "", 4), (&base, "", 4)] {
+        let read = |filter: &str| {
+            let q = format!("PREFIX : <urn:> SELECT ?x ?i {from} WHERE {{ ?i :edge ?x . ?x :via+ :x0 {filter} }}");
+            let (answer, trace) = plan_trace::capture(|| query_dataset_with(ds, ds, &q, &Default::default()).unwrap());
+            let QueryResult::Solutions { rows, .. } = answer else { panic!("SELECT") };
+            (rows, trace.join(" "))
+        };
+        let (rows, plan) = read("");
+        assert!(plan.contains("edge_ids=2"), "{plan}");
+        assert_eq!(rows.len(), length);
+        assert_eq!(rows, read("FILTER(BOUND(?i))").0);
+    }
 }
 
 fn path_star_graph() -> MemorySnapshot {

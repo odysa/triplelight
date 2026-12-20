@@ -1,0 +1,70 @@
+{
+  "triples": 172213,
+  "sha256": "5a98ca2075f1f7671b95b78b9608884fed9b0c8d13b87e042b804d26f8068fd5",
+  "answers": {
+    "probe": [
+      1280,
+      "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+    ],
+    "flip": [
+      1280,
+      "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+    ],
+    "hidden": [
+      1280,
+      "397ae340a76ff637b5b8c19d4d4489555e93c16f3449a9f66428f15adc90a126"
+    ],
+    "objects": [
+      1280,
+      "572b7ffae8b08b101060596d934877c2aec17c715cac4a332a48be237a38fce0"
+    ],
+    "miss": [
+      0,
+      "26295775b3ed7269f49e4743e0651d157ce63d52face3727536cca53e2849e06"
+    ],
+    "scan": [
+      30720,
+      "9b7e29bacdea270425a07a2d390231c93c6dada0e378eff87595d485c7f26188"
+    ],
+    "subject": [
+      30720,
+      "9b7e29bacdea270425a07a2d390231c93c6dada0e378eff87595d485c7f26188"
+    ],
+    "witness": [
+      30720,
+      "edb138d50a263938fdd7eb86a51349b6a00cb3759720a3077a6434b118baed49"
+    ],
+    "column": [
+      81920,
+      "30ee7666392c7f60466ec806f13b03d1db69c4edc83901088290153af9812ebb"
+    ],
+    "broad": [
+      1280,
+      "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+    ],
+    "alias": [
+      1280,
+      "effe1add76ba25663853c551a798dc3532c3cc1050b628789a2d8569233c03d2"
+    ],
+    "step": [
+      1280,
+      "aa826916b2ff892c97c706cb50ee4334e039f73cfddd47d593a1dcd3fbfea524"
+    ]
+  },
+  "query_sha256": {
+    "probe": "20a7f6d188f205b6836af64824d5b4dba4be6287839c61d8d603e51f42a6c07e",
+    "flip": "228e026c6f0fa895d614d3b0ce4256ef28d46a84507187816df435db30aef550",
+    "hidden": "9a600d36fb7f74f0d7c8c11d61bb5229d49224e82b822657508e847656fbb78c",
+    "objects": "17b9544a57bf4f005459be1b4433eb723980414acae9a574950be7e114f29530",
+    "miss": "1ffc7560944f0471b5869f29bd33511b5ad51335131aba8afae523911111790f",
+    "scan": "0750f4a53559e4c8d39aeb6d6b1e2ef0cd2f21674cee86afff5c8510ca2920cb",
+    "subject": "ac085ed343284fcca37545da6f62eb39d16e789b5cd4ae813ad664cdebd76760",
+    "witness": "b361e9a656fefc4985bdf1332850a784352d66f44133795027fcf95d75a767af",
+    "column": "95ca5c52ae157289ed3eabaa5e6088a86211416c7b45371b027dc15b9888cbcc",
+    "broad": "5d43d4147de6e7179c7be37eee3a15600f06e82704a50d8b249863f73e775bb5",
+    "alias": "9ca08a67a7701c93301ea6d51cb921a5053d8be11d868f92bfff3d9d01feb845",
+    "step": "8925eae7159c2be6b14fb9f8f191a5a8a916a43a625a27c3496006bd1237cff6"
+  },
+  "manifest_sha256": "73a4b01780c61956754519f384253c7a38a93652ddbd0395982816b709d108e2",
+  "items": 8192
+}

@@ -63,6 +63,15 @@ def check_pressure(report, modes, path, recovery, prior_refusals, coverage):
             coverage(rows)
 
 
+def verify_fixture(oracle, edges, cases):
+    triples = "".join(" ".join(f"<{NS}{v}>" for v in t) + " .\n" for t in sorted(edges))
+    hashes = {k: digest(text) for k, text, _ in cases}
+    expected = answers(cases)
+    require(oracle["answers"] == expected and oracle["query_sha256"] == hashes, "generated answers")
+    require(oracle["triples"] == len(edges) and oracle["sha256"] == digest(triples), "graph")
+    return hashes
+
+
 def check(root):
     def read(name):
         return json.loads((root / (name + ".json")).read_bytes())
@@ -75,14 +84,10 @@ def check(root):
     ):
         edges = getattr(fixtures, suite + "_graph")(items, width)
         cases = list(getattr(fixtures, suite + "_cases")(edges))
-        triples = "".join(" ".join(f"<{NS}{v}>" for v in t) + " .\n" for t in sorted(edges))
-        hashes = {k: digest(text) for k, text, _ in cases}
-        expected = answers(cases)
         for workers in (1, 4):
             name = f"{suite}-oracle-{workers}"
             oracle = read(name)
-            require(oracle["answers"] == expected and oracle["query_sha256"] == hashes, "generated answers")
-            require(oracle["triples"] == len(edges) and oracle["sha256"] == digest(triples), "graph")
+            hashes = verify_fixture(oracle, edges, cases)
             modes = read(f"{suite}-{workers}")
             require(modes["binaries"] == identity["binaries"], "cumulative binaries")
             check_pressure(read(f"pressure-{suite}-{workers}"), modes, root / (name + ".json"), recovery,
