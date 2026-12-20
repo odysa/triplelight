@@ -163,7 +163,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// 0/1/2-slot keys, and evaluates `P` once per distinct key. When `P` is distributive, all rows bind the same
     /// subset of `needed_slots`, and there are at least 64 rows, all distinct keys are evaluated in a single batched
     /// semi-/anti-join; otherwise each distinct key (including `UNBOUND` values) is probed once and memoized locally.
-    fn exists_batch(&self, expr: &Expression, rows: &[Row]) -> Option<Vec<Row>> {
+    pub(crate) fn exists_batch(&self, expr: &Expression, rows: &[Row]) -> Option<Vec<Row>> {
         let (neg, p) = match expr {
             Expression::Exists(p) => (false, &**p),
             Expression::Not(e) => match &**e { Expression::Exists(p) => (true, &**p), _ => return None },
