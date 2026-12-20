@@ -56,7 +56,7 @@ pub(super) struct Spec<'e> { pub(super) kind: Kind, pub(super) col: usize, disti
 enum State<'r> {
     // Both flat and materialized input outlive the group fold. A visible
     // solution borrows that row directly, including on a duplicate hit.
-    CountAll(u64, Option<Solutions<'r>>),
+    CountAll(SolutionCount<'r>),
     Count(u64),
     /// Running sum; `None` once a SPARQL error occurred (non-numeric value or integer overflow).
     Sum(Option<Num>, u64),
@@ -64,35 +64,63 @@ enum State<'r> {
     BestTerm(Option<Term>),
 }
 
-/// A group with one distinct mapping never needs a hash table, even
-/// when the same mapping is repeated many times by UNION or projection.
-enum Solutions<'r> {
+/// One state owns the cardinality of a bag or its distinct solution
+/// mappings. A repeated single solution never needs a hash table.
+enum SolutionCount<'r> {
+    Rows(u64),
     Empty,
     One(Cow<'r, [TermId]>),
     Many(FastSet<Cow<'r, [TermId]>>),
 }
 
-impl<'r> Solutions<'r> {
-    fn insert(&mut self, key: Cow<'r, [TermId]>) {
+impl<'r> SolutionCount<'r> {
+    fn new(distinct: bool) -> Self {
+        if distinct { Self::Empty } else { Self::Rows(0) }
+    }
+
+    fn observe(&mut self, row: &'r [TermId], hidden: &[usize]) {
+        // SPARQL 1.1 §§18.3.1, 18.5.1.2. Blank-node witnesses add
+        // multiplicity but never distinguish two solution mappings.
+        // Borrow full rows unless we actually need to mask a binding.
+        let key = || {
+            let mut result = Cow::Borrowed(row);
+            for &i in hidden {
+                if row[i] != UNBOUND { result.to_mut()[i] = UNBOUND }
+            }
+            result
+        };
         match self {
-            Self::Empty => *self = Self::One(key),
+            Self::Rows(n) => *n += 1,
+            Self::Empty => *self = Self::One(key()),
             Self::One(first) => {
-                if *first != key {
+                // Compare in place before allocating a second masked key.
+                let same = if hidden.is_empty() {
+                    first.as_ref() == row
+                } else {
+                    let mut from = 0;
+                    hidden.iter().all(|&i| {
+                        let equal = first[from..i] == row[from..i];
+                        from = i + 1;
+                        equal
+                    }) && first[from..] == row[from..]
+                };
+                if !same {
                     let mut set = FastSet::default();
                     set.insert(std::mem::take(first));
-                    set.insert(key);
+                    set.insert(key());
                     *self = Self::Many(set);
                 }
             }
-            Self::Many(set) => { set.insert(key); }
+            Self::Many(set) => { set.insert(key()); }
         }
     }
 
-    fn len(&self) -> usize {
+    fn count(&self) -> u64 {
         match self {
+            Self::Rows(n) => *n,
             Self::Empty => 0,
             Self::One(_) => 1,
-            Self::Many(set) => set.len(),
+            Self::Many(set) => set.len() as u64,
         }
     }
 }
@@ -163,20 +191,14 @@ enum ExprMemo {
     Terms(IdMap<Option<Term>>),
 }
 
-/// SPARQL 1.1 §§18.3.1, 18.5.1.2. Blank-node witnesses contribute
-/// multiplicity, but only bindings of query variables distinguish solution
-/// mappings. Mask internal bindings on the key, never on the input row.
-fn solution_key<'r>(row: &'r [TermId], hidden: &[usize]) -> Cow<'r, [TermId]> {
-    let mut key = Cow::Borrowed(row);
-    for &i in hidden {
-        if row[i] != UNBOUND { key.to_mut()[i] = UNBOUND }
-    }
-    key
-}
-
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     fn hidden_solution_slots(&self) -> Vec<usize> {
-        self.vars.iter().filter_map(|(name, &i)| crate::sparql::is_internal_variable(name).then_some(i)).collect()
+        // Compare contiguous visible ranges between successive hidden slots.
+        let mut slots: Vec<_> = self.vars.iter()
+            .filter_map(|(name, &i)| crate::sparql::is_internal_variable(name).then_some(i)).collect();
+        slots.sort_unstable();
+        slots.dedup();
+        slots
     }
 
     pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
@@ -895,7 +917,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }).collect();
         let fresh = || -> Vec<State<'r>> {
             specs.iter().map(|s| match (s.kind, s.arg) {
-                (Kind::CountAll { distinct }, _) => State::CountAll(0, distinct.then_some(Solutions::Empty)),
+                (Kind::CountAll { distinct }, _) => State::CountAll(SolutionCount::new(distinct)),
                 (Kind::Count, _) => State::Count(0),
                 (Kind::Sum | Kind::Avg, _) => State::Sum(Some(Num::Int(0)), 0),
                 (Kind::Min | Kind::Max | Kind::Sample, Arg::Var) => State::Best(None),
@@ -937,8 +959,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
-                if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(solution_key(r, &hidden)); } None => *n += 1 }
+                if let State::CountAll(count) = &mut states[i] {
+                    count.observe(r, &hidden);
                     continue;
                 }
                 let id = r[s.col];
@@ -1107,7 +1129,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             for &ki in kidx { out[ki] = first[ki]; }
             for (si, (s, st)) in specs.iter().zip(states).enumerate() {
                 let v: Option<TermId> = match (st, s.kind) {
-                    (State::CountAll(n, set), _) => Some(count_id(si, set.map_or(n, |s| s.len() as u64))),
+                    (State::CountAll(count), _) => Some(count_id(si, count.count())),
                     (State::Count(n), _) => Some(count_id(si, n)),
                     (State::Sum(acc, _), Kind::Sum) => acc.map(|a| self.intern(&a.term())),
                     (State::Sum(acc, n), _) => {
@@ -1135,6 +1157,30 @@ mod tests {
     use crate::{Options, QueryResult, query_with};
     use std::collections::HashMap;
     use triplelight_rdf::{NamedNode, TermRef};
+
+    #[test]
+    fn solution_counts_match_visible_projection_at_every_prefix() {
+        let rows: Vec<_> = (0..81u64).map(|mut n| {
+            [(); 4].map(|_| { let id = TermId(n % 3); n /= 3; id })
+        }).collect();
+        for mask in 0..16 {
+            let hidden: Vec<usize> = (0..4).filter(|&i| mask & (1 << i) != 0).collect();
+            let mut all = SolutionCount::new(false);
+            let mut distinct = SolutionCount::new(true);
+            let mut visible = FastSet::default();
+            assert_eq!((all.count(), distinct.count()), (0, 0));
+            for (i, row) in rows.iter().chain(rows.iter().rev()).enumerate() {
+                all.observe(row, &hidden);
+                distinct.observe(row, &hidden);
+                let key: Vec<_> = row.iter().enumerate().filter_map(|(i, &id)| {
+                    (!hidden.contains(&i)).then_some(id)
+                }).collect();
+                visible.insert(key);
+                assert_eq!(all.count(), (i + 1) as u64);
+                assert_eq!(distinct.count(), visible.len() as u64, "mask={mask} row={i}");
+            }
+        }
+    }
 
     struct MemSnap {
         terms: Vec<Term>,
