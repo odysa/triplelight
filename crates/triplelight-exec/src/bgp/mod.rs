@@ -237,17 +237,20 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
     /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
-    fn join_step(&self, pat: &[Slot; 3], pi: usize, rows: &[TermId], bound: &mut HashSet<usize>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
+    fn join_step(&self, pat: &[Slot; 3], pi: usize, mut rows: Vec<TermId>, bound: &mut HashSet<usize>, post: &mut PostJoin<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let (mut out, access) = self.extend_via(pat, rows);
+        let input = rows.len();
+        let (mut out, access) = if self.retain_members(pat, &mut rows) {
+            (rows, "member-merge")
+        } else {
+            let result = self.extend_via(pat, &rows);
+            self.check_budget(input.saturating_add(result.0.len()));
+            result
+        };
         let extended = out.len();
-        let step_bytes = (rows.len() + out.len()) as u64 * 8;
-        if let Some(b) = self.budget && step_bytes > b.available() {
-            super::limits::over_budget(super::OverBudget { requested: step_bytes, available: b.available() })
-        }
         for s in pat { if let Slot::Var(v) = s { bound.insert(*v); } }
         post(&mut out, bound, pi);
-        if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, rows.len() / w, extended / w, out.len() / w, t) }
+        if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, input / w, extended / w, out.len() / w, t) }
         out
     }
 
@@ -284,7 +287,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                         .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
             };
             let pi = remaining.remove(k);
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+            rows = self.join_step(&pats[pi], pi, rows, &mut bound, post, trace.as_deref_mut());
         }
         if sampled_steps > 0 && let Some(trace) = trace {
             trace.note("sampled_steps", sampled_steps);
@@ -296,7 +299,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
         for &pi in order {
             if rows.is_empty() { break }
-            rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+            rows = self.join_step(&pats[pi], pi, rows, &mut bound, post, trace.as_deref_mut());
         }
         rows
     }
@@ -509,17 +512,67 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         self.extend_merge(pat, &sorted)
     }
 
+    /// A fully bound unary pattern can only filter. Under a query budget,
+    /// compact sorted rows in place instead of holding both input and output.
+    /// Consume a key once for all its duplicates and keep their input order.
+    fn retain_members(&self, pat: &[Slot; 3], rows: &mut Vec<TermId>) -> bool {
+        let w = self.w;
+        if self.budget.is_none() || w == 0 || rows.len() / w < MERGE_MIN_ROWS { return false }
+        let Some((v, (perm, prefix))) = member_key(pat) else { return false };
+        let mut distinct = 0u64;
+        let mut previous = UNBOUND;
+        for (i, row) in rows.chunks_exact(w).enumerate() {
+            if i.is_multiple_of(CHECK_ROWS) { self.check() }
+            let key = row[v];
+            if key == UNBOUND || key < previous { return false }
+            distinct += u64::from(key != previous);
+            previous = key;
+        }
+        self.check_budget(rows.len());
+        let mut from = rows[v];
+        let (mut read, mut write) = (0, 0);
+        // Every admissible key certifies that all smaller, unprocessed
+        // inputs are gaps. Return the next key still needing a decision.
+        let mut accept = |key| {
+            while rows[read + v] <= key {
+                if rows[read + v] == key {
+                    if write != read { rows.copy_within(read..read + w, write) }
+                    write += w;
+                }
+                read += w;
+                if read == rows.len() { return None }
+                if read.is_multiple_of(CHECK_ROWS) { self.check() }
+            }
+            Some(rows[read + v])
+        };
+        if self.count(perm, &prefix) > distinct.saturating_mul(PROBE_ROWS) {
+            let mut probe = self.snap.probe(perm);
+            while let Some(key) = probe.seek(&prefix, from).unwrap_or_else(|e| storage_failure(e)) {
+                let Some(next) = accept(key) else { break };
+                from = next;
+            }
+        } else {
+            'list: for batch in self.snap.scan_from(perm, &prefix, from) {
+                self.check();
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                for &key in &batch.cols[2] {
+                    if accept(key).is_none() { break 'list }
+                }
+            }
+        }
+        rows.truncate(write);
+        // Sparse survivors can become an owned result kept by the caller.
+        if write <= rows.capacity() / 4 { rows.shrink_to_fit() }
+        true
+    }
+
     /// Test fully bound rows against one ordered list. A seek certifies
     /// both its hit and the gap from the requested key up to that hit.
     /// Keep that interval even when inputs repeat or arrive out of order.
     fn extend_member_cursor(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 || rows.len() / w < 32 || self.budget.is_some() { return None }
-        let v = match *pat {
-            [Slot::Var(v), _, _] | [_, _, Slot::Var(v)] => v,
-            _ => return None,
-        };
-        let (perm, prefix) = unary_key(pat, v)?;
+        let (v, (perm, prefix)) = member_key(pat)?;
         if rows.chunks_exact(w).any(|r| r[v] == UNBOUND) { return None }
         // A memory index exposes the whole list directly. Locate that slice
         // once instead of finding the constant prefix again on every seek.
@@ -1527,12 +1580,17 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 /// An ordered list of IDs, one per binding of the only variable.
 type UnaryKey = (Perm, [TermId; 2]);
 
-fn unary_key(pat: &[Slot; 3], center: usize) -> Option<UnaryKey> {
+fn member_key(pat: &[Slot; 3]) -> Option<(usize, UnaryKey)> {
     match *pat {
-        [Slot::Var(v), Slot::Const(Some(p)), Slot::Const(Some(o))] if v == center => Some((Perm::Pos, [p, o])),
-        [Slot::Const(Some(s)), Slot::Const(Some(p)), Slot::Var(v)] if v == center => Some((Perm::Spo, [s, p])),
+        [Slot::Var(v), Slot::Const(Some(p)), Slot::Const(Some(o))] => Some((v, (Perm::Pos, [p, o]))),
+        [Slot::Const(Some(s)), Slot::Const(Some(p)), Slot::Var(v)] => Some((v, (Perm::Spo, [s, p]))),
         _ => None,
     }
+}
+
+fn unary_key(pat: &[Slot; 3], center: usize) -> Option<UnaryKey> {
+    let (v, key) = member_key(pat)?;
+    (v == center).then_some(key)
 }
 
 enum StarPlan {
