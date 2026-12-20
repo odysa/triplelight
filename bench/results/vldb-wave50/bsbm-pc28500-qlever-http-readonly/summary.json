@@ -1,0 +1,39 @@
+{
+  "complete": false,
+  "failures": [
+    {
+      "block": 0,
+      "arm": "qlever",
+      "error": "Rejected"
+    },
+    {
+      "block": 1,
+      "arm": "qlever",
+      "error": "Rejected"
+    },
+    {
+      "block": 2,
+      "arm": "qlever",
+      "error": "Rejected"
+    },
+    {
+      "block": 3,
+      "arm": "qlever",
+      "error": "Rejected"
+    },
+    {
+      "block": 4,
+      "arm": "qlever",
+      "error": "Rejected"
+    },
+    {
+      "block": 5,
+      "arm": "qlever",
+      "error": "Rejected"
+    }
+  ],
+  "mode": "http",
+  "peer": "qlever",
+  "controlled": true,
+  "referenced": true
+}
