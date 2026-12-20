@@ -3,6 +3,9 @@
 //! become rows. Keep the left-to-right order of the chosen index scans.
 //! All state here is speculative until the last pair has been decided.
 
+mod masks;
+
+use masks::{Masks, Reuse};
 use crate::{
     Ctx, Row, UNBOUND,
     bgp::choose_perm,
@@ -19,6 +22,7 @@ use std::sync::OnceLock;
 enum Policy {
     Adaptive,
     Filter,
+    Masked(Reuse),
     Count(rectangle::Strategy),
 }
 
@@ -26,6 +30,9 @@ fn policy() -> Option<Policy> {
     static POLICY: OnceLock<Option<Policy>> = OnceLock::new();
     *POLICY.get_or_init(|| match std::env::var("TL_CRJ_FACTOR").as_deref() {
         Ok("1") => Some(Policy::Filter),
+        Ok("fan-single") => Some(Policy::Masked(Reuse::Singleton)),
+        Ok("fan-exact") => Some(Policy::Masked(Reuse::Exact)),
+        Ok("fan-restrict") => Some(Policy::Masked(Reuse::Restrict)),
         Ok("retire") => Some(Policy::Count(rectangle::Strategy::Retire)),
         Ok("hub") => Some(Policy::Count(rectangle::Strategy::Hub)),
         Ok("matching") => Some(Policy::Count(rectangle::Strategy::Matching)),
@@ -47,6 +54,31 @@ impl Demands<'_> {
     fn test(&mut self, s: TermId, t: TermId) -> Option<bool> {
         self.count = self.count.checked_add(1)?;
         self.crj.test(s, t)
+    }
+
+    /// Replay the current center's own bindings in index order.
+    /// A hit skips only identical Boolean decisions. No row, duplicate
+    /// or center identifier is shared with an earlier group.
+    fn square(
+        &mut self, row: &mut Row, outer: usize, group: &[TermId],
+        directory: Option<&mut Masks<'_>>, emit: &mut impl FnMut(&Row),
+    ) -> Option<()> {
+        let Some(cache) = directory.filter(|c| c.accepts(group.len())) else {
+            return self.product(row, outer, group, group, emit);
+        };
+        let normal = outer == self.source;
+        let inner = if normal { self.target } else { self.source };
+        let count = self.count.checked_add(group.len() * group.len())?;
+        let matches = cache.resolve(group, |x, y| {
+            if normal { self.test(x, y) } else { self.test(y, x) }
+        })?;
+        self.count = count;
+        for (i, j) in matches {
+            row[outer] = group[i];
+            row[inner] = group[j];
+            emit(row);
+        }
+        Some(())
     }
 
     fn product(
@@ -217,12 +249,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     as usize;
                 let _held = self.reserve(limit as u64 * 8);
                 let mut group = Vec::with_capacity(limit);
+                let mut masks = match policy() {
+                    Some(Policy::Masked(reuse)) => Masks::new(reuse, self.budget),
+                    _ => None,
+                };
                 let mut replay = |center: TermId, members: &[TermId]| {
                     row[c] = center;
-                    batch.product(&mut row, x, members, members, &mut emit)
+                    batch.square(&mut row, x, members, masks.as_mut(), &mut emit)
                 };
-                on_data!(self, |g| fan(g, p, &mut group, &mut replay, || self
-                    .check()))?;
+                let result = on_data!(self, |g| fan(g, p, &mut group, &mut replay, || self.check()));
+                if let Some(masks) = masks {
+                    batch.crj.record_masks(masks.summary());
+                }
+                result?;
                 return Some(out.values);
             }
             if let (Some((x, px, kx)), Some((y, py, ky))) = (axis(&a), axis(&b))
@@ -272,7 +311,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         };
         let policy = policy()?;
-        if matches!(policy, Policy::Filter) { return None; }
+        if matches!(policy, Policy::Filter | Policy::Masked(_)) { return None; }
         let GraphPattern::Bgp { patterns } = &**left else {
             return None;
         };
@@ -307,7 +346,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (n, m) = (self.count(p, &k), self.count(q, &h));
         let slots = rectangle::strip_slots();
         let (strategy, slots) = match policy {
-            Policy::Filter => return None,
+            Policy::Filter | Policy::Masked(_) => return None,
             Policy::Count(strategy) => (strategy, slots),
             Policy::Adaptive => rectangle::select([n, m], self.budget.map_or(u64::MAX, |b| b.available()), slots),
         };

@@ -129,6 +129,10 @@ impl<'g> Crj<'g> {
 
     fn check(&self) { self.space.check() }
 
+    pub(crate) fn record_masks(&mut self, stats: [u64; 5]) {
+        self.meter.masks(stats);
+    }
+
     fn record_product(&self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {
         self.meter.factor(self.cfg, keys, mass, stats)
     }
