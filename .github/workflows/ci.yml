@@ -163,6 +163,13 @@ jobs:
           done
           python3 -B -m unittest discover -s bench/vldb/crj/reference/open
           python3 -B -m unittest discover -s bench/vldb/crj -p test_open_ablation.py
+      - name: Verify weighted orbit comparisons and failure ledgers
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_orbit_effects.py
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-orbits > "$RUNNER_TEMP/orbit-summary.json"
+          cmp bench/results/crj-orbits/summary.json "$RUNNER_TEMP/orbit-summary.json"
+          python3 -B bench/vldb/crj/orbit_effects.py bench/results/crj-orbits > "$RUNNER_TEMP/orbit-effects.json"
+          cmp bench/results/crj-orbits/effects.json "$RUNNER_TEMP/orbit-effects.json"
       - name: Verify paired layout receipts and projected graph storage
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py

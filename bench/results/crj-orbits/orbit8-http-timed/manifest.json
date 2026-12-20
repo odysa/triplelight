@@ -1,0 +1,322 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "open-counts",
+    "workload_sha256": "95081726e900901c9d790cf89bb6689519da229421c9725f6deafb2810c66c3e",
+    "graph_sha256": "9e30f063b66ccec5a2dafa38e6d303b181fbada2f51b1ce9317e2007174eac94"
+  },
+  "expected_triples": 8828,
+  "query_sha256": {
+    "weighted-chain-16-forward": "be9bd28a28d2ea74afe8fe62899db98319bb79674ff8e8de6502f9c630ca8e63",
+    "weighted-chain-16-reverse": "05a9c9a4f47d57ec32b93ffea3b3f3922ca3e9fe2ba80031e4fe3f1f83bedafc",
+    "cycle-noise-16-forward": "e2a0e8cab82100a5d65e9a88642a6d4e1ca2f41151655b838dd972e4c0bffd2f",
+    "cycle-noise-16-reverse": "16771386b0b23cabc63c07b27cdf85d4743ca524f368eac28bdc3386500a85fa",
+    "cycle-miss-16-forward": "a8891a15d34769e4191541b7e25700ff13c2c6d34eaeb5b3b7bb3afc8274438a",
+    "cycle-miss-16-reverse": "8c37b0f28da65eb30c2ba311ef8532d84fbbe0f8750cef7ac11cd23d12995064",
+    "cycle-gap-16-forward": "79388423ea0887f4c884fb542a890fb9e61d33178f019b95251e47610dddacdb",
+    "cycle-gap-16-reverse": "a46ec438ab429134e6bf5eb7d0bf8b51efbb8d2ea2e3ea1daec1852c78bd73c8",
+    "cycle-fan-16-forward": "f86ccff8e9987222d7653dce06eebca37394c1fc2b2babdf221ab6a56686e0c8",
+    "cycle-fan-16-reverse": "67e7be75c05a08a7bc441f29345679820f796d4ad026d50fa207449954f5b3c2",
+    "lasso-16-forward": "64f317a894a9dd6026763571ca1dad2e68a23c8d742006ef60292c7c0e9de2cb",
+    "lasso-16-reverse": "091df63043592da54ac7e26b40c91773ca76f323a86f64d09af1abec860ebef0",
+    "late-fork-16-forward": "ddd94cb4bd100acc697dd101705b285b36f63f21e6587914fec8cdb6c1b0e6ff",
+    "late-fork-16-reverse": "fdc01be776273a8fd5cd5d8b7c2e5b4e78be21faa5423363f21f77ccc117dc90",
+    "oneway-16-forward": "fa26933fb7b14e90e773a9be273a20267d2894d9ab76442df7aaa5f85907e214",
+    "oneway-16-reverse": "64dfb173fd779891ab0ed9a8d8229f9829c4cfbe0bde4b872a7cd8782baa1b40",
+    "weighted-chain-192-forward": "6ba5d3cc70cdfb4a195a379271af3cbf2c35d583df8dc7c61376a6d4d2865d32",
+    "weighted-chain-192-reverse": "d7061b80e1957f51378883f77aaa37d4c60f9066341e546a8ada4765250dc3c2",
+    "cycle-noise-192-forward": "a2fdcb1bd913892450d331440b7af1d84c7cfb933a554e1f5aa18231cce708b5",
+    "cycle-noise-192-reverse": "cdecc3c6eb60fe0b7de328d2b02a5eb44faf41f3d36c8b413d84e0d58eb1cb1f",
+    "cycle-miss-192-forward": "a35f69e2bdd2802bd14c203dd08d884f5c9560e82016268bb585a888afd3eff1",
+    "cycle-miss-192-reverse": "02a18a5606e905b4b1e8d4b7679afa3a63a949d76c1b4fb98e6df3244efe4c5a",
+    "cycle-gap-192-forward": "7d3f6d6b8c24ac89befabe0af1f41ba1abadc2d66bc4a1268363e20ef769941e",
+    "cycle-gap-192-reverse": "ef2b86bb53a3dc035a4af98e65697afbe257c0fe5bdaa5b52f7aafa98f12a599",
+    "cycle-fan-192-forward": "3b66cc928b55197bc255578dd2be5edfccf0e81751347c57de2fc870eeb1c2d3",
+    "cycle-fan-192-reverse": "c3405247d2adf9438523b59ecdcd225c9a38315ed15207931f120e722bc49dcf",
+    "lasso-192-forward": "2c38a7b14d5b72d9c8fbdb5b3f544c1c145b21d2f105d6dbe028ab481b3ab438",
+    "lasso-192-reverse": "ac61da6c3f6033330c9ecca6da5c0269c2796432443803a1a63a94623cb07f85",
+    "late-fork-192-forward": "6f84e4045e7caafe448415872f3de62cc496a160be9836745f849bdd27db007c",
+    "late-fork-192-reverse": "0b900df9641ed95482f990f2d0a5993be1f9ae78dcd6c1cd55d1f6f9a2a1eac0",
+    "oneway-192-forward": "e49b57e0b3b8247992fe8187f9e6f427627c626a94424b4fd4ab1f60df18799a",
+    "oneway-192-reverse": "a9a10310cb7cbe9a4d9213e4d45542f82037e22080eb9ba0a57e92a56898ea63"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "http",
+  "binaries": {
+    "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+    "release": "124468be40774958782e115b4ed81aefae2f1b4b1bfd73c045b2974cadd91c16"
+  },
+  "store": "c90bae1477ac702e9eddfb9992e97512b109477a21e6707ed9ce4f05fc71fa8d",
+  "cache_mib": 512,
+  "memory_mib": 8,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 60,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T19:44:29Z",
+  "runs": 3,
+  "warmups": 1,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "open-count"
+    ],
+    [
+      0,
+      "open-compact"
+    ],
+    [
+      0,
+      "open-chain"
+    ],
+    [
+      0,
+      "open-cover"
+    ],
+    [
+      0,
+      "open-recover"
+    ],
+    [
+      0,
+      "open-reciprocal"
+    ],
+    [
+      0,
+      "open-orbit"
+    ],
+    [
+      0,
+      "open-orbit"
+    ],
+    [
+      0,
+      "open-reciprocal"
+    ],
+    [
+      0,
+      "open-recover"
+    ],
+    [
+      0,
+      "open-cover"
+    ],
+    [
+      0,
+      "open-chain"
+    ],
+    [
+      0,
+      "open-compact"
+    ],
+    [
+      0,
+      "open-count"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "main"
+    ],
+    [
+      1,
+      "disabled"
+    ],
+    [
+      1,
+      "open-count"
+    ],
+    [
+      1,
+      "open-compact"
+    ],
+    [
+      1,
+      "open-chain"
+    ],
+    [
+      1,
+      "open-cover"
+    ],
+    [
+      1,
+      "open-recover"
+    ],
+    [
+      1,
+      "open-reciprocal"
+    ],
+    [
+      1,
+      "open-orbit"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "open-orbit"
+    ],
+    [
+      1,
+      "open-reciprocal"
+    ],
+    [
+      1,
+      "open-recover"
+    ],
+    [
+      1,
+      "open-cover"
+    ],
+    [
+      1,
+      "open-chain"
+    ],
+    [
+      1,
+      "open-compact"
+    ],
+    [
+      1,
+      "open-count"
+    ],
+    [
+      1,
+      "disabled"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "open-count": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": "count",
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "open-compact": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": "compact",
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "open-chain": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": "chain",
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "open-cover": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": "cover",
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "open-recover": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": "recover",
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "open-reciprocal": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": "reciprocal",
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "open-orbit": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": "orbit",
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    }
+  },
+  "factor_policy": {}
+}
