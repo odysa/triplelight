@@ -76,6 +76,14 @@ A reverse hit on a pending ancestor does not certify its descendants.
 A complete reverse search resolves all remaining requests. A nonempty
 walk returning to the target is required for `+` at the target itself.
 
+Two index shortcuts reduce work without assumptions on the distribution of
+term IDs. After a dead end, the next source key for that predicate proves
+that all intervening IDs are sinks. A forward frame that already reaches
+the root can skip active vertices when the active set fills a contiguous
+ID range. The test requires that the number of distinct active vertices
+equals the inclusive span. Both shortcuts stop short of the target so a
+direct witness is never lost.
+
 Each direction examines a vertex at most once per operator. Working memory
 grows with distinct vertices touched, including the reverse frontier.
 The query budget charges 192 bytes per vertex with a four-vertex minimum

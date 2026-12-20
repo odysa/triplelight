@@ -623,6 +623,14 @@ struct Frame {
     low: usize,
 }
 
+impl Frame {
+    /// The target can be a direct witness even inside a redundant run.
+    fn skip_through(&mut self, mut through: u64, target: TermId) {
+        if self.last < target { through = through.min(target.0 - 1); }
+        self.last = TermId(through);
+    }
+}
+
 struct Membership<'a> {
     predicate: TermId,
     target: TermId,
@@ -720,6 +728,7 @@ impl<'a> Membership<'a> {
         if self.queue.is_empty() { return false }
         check();
         self.open(source);
+        let (mut lo, mut hi) = (source.0, source.0);
         let mut proven = 0usize;
         let mut steps = 0usize;
         loop {
@@ -740,6 +749,16 @@ impl<'a> Membership<'a> {
                 return true;
             }
             let x = self.active[frame.index];
+            // A frame at lowlink zero already reaches the root, which
+            // reaches every active vertex. If the unique active IDs fill
+            // an interval, its internal edges cannot add a witness or
+            // lower this lowlink. Stale extrema after pops only prevent
+            // the cardinality equality. No IDs are inferred from order.
+            if frame.low == 0 && hi - lo == self.active.len() as u64 - 1
+                && frame.last.0 >= lo - 1 && frame.last.0 < hi
+            {
+                frame.skip_through(hi, self.target);
+            }
             let Some(y) = Self::next(&mut *self.forward, self.predicate, x, &mut frame.last) else {
                 let closed = self.path.pop().unwrap();
                 if closed.last == UNBOUND && let Some(parent) = self.path.last_mut()
@@ -751,9 +770,7 @@ impl<'a> Membership<'a> {
                     // the target itself, which needs no further edge.
                     let source = self.forward.seek(&[self.predicate], TermId(next))
                         .unwrap_or_else(|e| storage_failure(e));
-                    let mut through = source.map_or(u64::MAX, |id| id.0 - 1);
-                    if x < self.target { through = through.min(self.target.0 - 1); }
-                    parent.last = TermId(through);
+                    parent.skip_through(source.map_or(u64::MAX, |id| id.0 - 1), self.target);
                 }
                 if closed.index == closed.low {
                     self.resolve(closed.index, Verdict::No, &check);
@@ -775,7 +792,11 @@ impl<'a> Membership<'a> {
             match state {
                 Some(Verdict::Active(i)) => frame.low = frame.low.min(*i),
                 Some(_) => {}
-                None => self.open(y),
+                None => {
+                    lo = lo.min(y.0);
+                    hi = hi.max(y.0);
+                    self.open(y);
+                }
             }
         }
     }
@@ -879,6 +900,24 @@ mod csr_tests {
                     assert!(calls.get() <= 16, "{}", calls.get());
                 }
             }
+        }
+    }
+
+    #[test]
+    fn dense_active_interval_skips_internal_edges_without_losing_an_exit() {
+        for exit in [false, true] {
+            let mut edges: Vec<_> = (100..132).flat_map(|x| (100..132).map(move |y| [x,P1,y])).collect();
+            edges.extend((2000..2512).map(|s| [s,P1,5000]));
+            if exit { edges.push([131,P1,5000]); }
+            let graph = Triples::new(&edges);
+            let calls = Cell::new(0usize);
+            let mut search = metered(&graph, false, 5000, &calls);
+            for x in 100..132 {
+                assert_eq!(search.reaches(TermId(x), || {}), exit);
+            }
+            // One back edge, one tree edge and one end marker per vertex,
+            // plus the reverse work. Neither side exhausts its adjacency.
+            assert!(calls.get() <= 32 * 6, "{}", calls.get());
         }
     }
 
