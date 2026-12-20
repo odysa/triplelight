@@ -2,7 +2,7 @@
 use crate::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::{NamedNodeRef, Term, TermRef};
 
-use crate::column::FunctionalColumn;
+use crate::column::{FunctionalColumn, PredicateColumn};
 
 pub type StorageError = std::io::Error;
 
@@ -219,6 +219,13 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// most `max_build_rows` edges, polling `check`. Cached reads have no such limit.
     fn functional_column(&self, _predicate: TermId, _max_build_rows: u64, _check: &dyn Fn())
         -> Result<Option<std::sync::Arc<FunctionalColumn>>, StorageError> { Ok(None) }
+    /// A complete predicate in this view, allowing gaps and many objects per
+    /// subject. Existing functional backends can use the same payload.
+    fn predicate_column(&self, predicate: TermId, max_build_rows: u64, check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<PredicateColumn>>, StorageError> {
+        Ok(self.functional_column(predicate, max_build_rows, check)?
+            .map(|c| std::sync::Arc::new(PredicateColumn::from_functional(c))))
+    }
     /// The wide tables of this view (#140), an extra access path for subject stars; see `crate::wide`. Only a view
     /// whose contents equal the tables' (an immutable base, or an overlay with an empty delta over it) may return
     /// them. Inferred-triple views (RDFS) and named-graph views without tables return `None` (the default).

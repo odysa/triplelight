@@ -223,12 +223,19 @@ impl Dictionary for Overlay {
 impl Snapshot for Overlay {
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
-    /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives
-    /// commits that publish new overlays only until the first change).
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
         -> Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>, std::io::Error> {
         if self.delta.untouched(Perm::Pso, &[p]) { self.base.functional_column(p, max_rows, check) } else { Ok(None) }
     }
+    fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<triplelight_core::column::PredicateColumn>>, std::io::Error> {
+        let i = slot(Perm::Pso);
+        let (adds, dels) = (range(&self.delta.adds[i], &[p]), range(&self.delta.dels[i], &[p]));
+        if !triplelight_core::column::PredicateColumn::patch_fits(p, adds.len().saturating_add(dels.len())) { return Ok(None); }
+        Ok(self.base.predicate_column(p, max_rows, check)?.and_then(|c| c.patched(adds, dels, check)))
+    }
+    /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives
+    /// commits that publish new overlays only until the first change).
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> {
         if self.delta.is_empty() { self.base.object_memo() } else { Some(&self.object_memo) }
     }

@@ -27,7 +27,7 @@ def embedded(binary, store, mode, queries, runs, work):
     return run_embedded(binary, root, mode, queries, runs, work)
 
 
-def run_embedded(binary, root, mode, queries, runs, work):
+def run_embedded(binary, root, mode, queries, runs, work, *, timeout=1800):
     """Run a benchmark binary against a prepared database and check every exported result."""
     out = work / "answers"
     cmd = [binary, root, mode, str(runs), out]
@@ -35,7 +35,7 @@ def run_embedded(binary, root, mode, queries, runs, work):
         request = work / f"{index}.rq"
         request.write_text(query)
         cmd.append(request)
-    lines = subprocess.check_output(cmd, text=True, timeout=1800).splitlines()
+    lines = subprocess.check_output(cmd, text=True, timeout=timeout).splitlines()
     if len(lines) != len(queries) * (runs + 2):
         raise RuntimeError("missing embedded samples")
     samples = [[None] * (runs + 2) for _ in queries]

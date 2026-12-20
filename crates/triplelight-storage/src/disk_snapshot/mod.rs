@@ -719,7 +719,11 @@ impl Dictionary for DiskSnapshot {
 impl Snapshot for DiskSnapshot {
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
         -> io::Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>> {
-        self.columns.get(self.index(Perm::Pso), p, max_rows, check)
+        Ok(self.columns.get(self.index(Perm::Pso), p, max_rows, check, false)?.and_then(|c| c.functional()))
+    }
+    fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> io::Result<Option<std::sync::Arc<triplelight_core::column::PredicateColumn>>> {
+        self.columns.get(self.index(Perm::Pso), p, max_rows, check, true)
     }
     fn has_rdf12_terms(&self) -> bool { self.rdf12 }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> {
