@@ -28,17 +28,17 @@ pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Assistance {
     Paired, Meeting, Half, Quarter,
-    Guarded, GuardedQuarter, GuardedSparse,
+    Guarded, GuardedQuarter, GuardedSparse, Cited,
 }
 
 impl Assistance {
     pub(super) fn guarded(self) -> bool {
-        matches!(self, Self::Guarded | Self::GuardedQuarter | Self::GuardedSparse)
+        matches!(self, Self::Guarded | Self::GuardedQuarter | Self::GuardedSparse | Self::Cited)
     }
 
     pub(super) fn interval(self) -> u8 {
         match self {
-            Self::Paired | Self::Meeting | Self::Guarded => 1,
+            Self::Paired | Self::Meeting | Self::Guarded | Self::Cited => 1,
             Self::Half => 2,
             Self::Quarter | Self::GuardedQuarter => 4,
             Self::GuardedSparse => 16,
@@ -48,7 +48,7 @@ impl Assistance {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
-    Assist(Assistance), Frontier, WideFrontier,
+    Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -58,6 +58,18 @@ pub(super) enum Mode {
 }
 
 impl Mode {
+    pub(super) fn cites(self) -> bool {
+        matches!(self, Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
+    }
+
+    pub(super) fn frontier(self) -> Option<usize> {
+        match self {
+            Self::Cited | Self::Frontier => Some(4),
+            Self::WideCited | Self::WideFrontier => Some(16),
+            _ => None,
+        }
+    }
+
     pub(super) fn posts(self) -> bool {
         matches!(self, Self::Shared { .. } | Self::Seal { .. } | Self::Arena { .. } | Self::Weighted { .. })
     }
@@ -91,6 +103,9 @@ impl Mode {
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "closure-paired" => Self::Residual { meeting: false, relay: false },
             "closure-meeting" => Self::Residual { meeting: true, relay: false },
+            "cited4" => Self::Cited,
+            "cited16" => Self::WideCited,
+            "guarded-cited" => Self::Assist(Assistance::Cited),
             "frontier4" => Self::Frontier,
             "frontier16" => Self::WideFrontier,
             "guarded" => Self::Assist(Assistance::Guarded),
@@ -115,6 +130,9 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::Cited => "cited4",
+            Self::WideCited => "cited16",
+            Self::Assist(Assistance::Cited) => "guarded-cited",
             Self::Frontier => "frontier4",
             Self::WideFrontier => "frontier16",
             Self::Assist(Assistance::Guarded) => "guarded",

@@ -91,6 +91,23 @@ impl Record for Verdict {
     fn key(&self) -> Pair { self.pair }
 }
 
+/// The current pair already occupies a slot whose boolean is only a
+/// placeholder. Only strictly earlier, committed verdicts can justify an
+/// exit. Since each dependency goes backwards no proof cycle is possible.
+#[derive(Clone, Copy)]
+struct Earlier<'a> {
+    table: &'a Table<Verdict>,
+    before: u32,
+}
+
+impl Earlier<'_> {
+    fn lookup(self, node: TermId, goal: TermId, reverse: bool) -> Option<bool> {
+        let pair = if reverse { (goal, node) } else { (node, goal) };
+        let position = self.table.find(pair)?;
+        (position < self.before).then(|| self.table.get(position).yes)
+    }
+}
+
 /// One snapshot and closure. A speculative producer can issue demands in
 /// any order and replay its witnesses after every distinct test succeeds.
 /// A failed test invalidates the batch, never just the selected pair.
@@ -250,7 +267,8 @@ impl<'g> Crj<'g> {
         let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: false }, &mut self.space)?;
         if fresh {
             let started = self.meter.begin();
-            let proof = self.searches.resolve(pair, self.mode, hub, &mut self.meter, &mut self.space);
+            let earlier = self.mode.cites().then_some(Earlier { table: &self.verdicts, before: id });
+            let proof = self.searches.resolve(pair, self.mode, hub, earlier, &mut self.meter, &mut self.space);
             self.meter.end(started);
             let proof = proof?;
             self.meter.decide(pair, proof, &mut self.space)?;
@@ -412,6 +430,7 @@ mod tests {
                     for mode in [
                         Mode::Assist(Assistance::Paired), Mode::Assist(Assistance::Meeting),
                         Mode::Assist(Assistance::Half), Mode::Assist(Assistance::Quarter),
+                        Mode::Cited, Mode::WideCited, Mode::Assist(Assistance::Cited),
                         Mode::Frontier, Mode::WideFrontier, Mode::Assist(Assistance::Guarded),
                         Mode::Assist(Assistance::GuardedQuarter), Mode::Assist(Assistance::GuardedSparse),
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
@@ -487,7 +506,7 @@ mod tests {
                                     assert!(2*rounds <= events);
                                     assert!((events-2*rounds)*u64::from(policy.interval()) <= 2*rounds);
                                 }
-                                Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier => {
+                                Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier | Mode::Cited | Mode::WideCited => {
                                     assert_eq!(work.0, 2 * work.1);
                                 }
                                 Mode::Deferred(policy) => {

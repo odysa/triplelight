@@ -6,6 +6,7 @@ mod assist;
 mod deferred;
 mod postings;
 
+use super::Earlier;
 use super::labels::Labels;
 use super::index::{END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
@@ -275,7 +276,8 @@ impl<'g> Side<'g> {
     /// witness needs only one of these vertices. A negative needs
     /// every exit covered, possibly by different complete searches.
     /// A truncated scan can never certify a miss.
-    fn frontier(&self, id: u32, goal: TermId, limit: usize) -> Option<Proof> {
+    fn frontier(&self, id: u32, goal: TermId, limit: usize, reverse: bool,
+        earlier: Option<Earlier<'_>>, meter: &mut Meter) -> Option<Proof> {
         let cursor = self.roots.get(id);
         debug_assert!(!cursor.done() && !self.has(id, goal));
         let mut node = cursor.node;
@@ -287,7 +289,17 @@ impl<'g> Side<'g> {
                 if self.has(v, goal) { return Some(Proof::Relay) }
                 closed = self.exhausted(v);
             }
-            covered &= closed || self.closed_against(node, goal);
+            closed |= self.closed_against(node, goal);
+            if !closed && node != cursor.root && let Some(prior) = earlier {
+                let answer = prior.lookup(node, goal, reverse);
+                meter.citation(answer);
+                match answer {
+                    Some(true) => return Some(Proof::Relay),
+                    Some(false) => closed = true,
+                    None => (),
+                }
+            }
+            covered &= closed;
             // A nonempty return to the principal is a discovery but
             // will never be expanded again.
             if next != END && self.seen.get(next).value == cursor.root {
@@ -379,7 +391,7 @@ impl<'g> Searches<'g> {
     }
 
     pub(super) fn resolve(
-        &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, meter: &mut Meter, space: &mut Space<'_>,
+        &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, earlier: Option<Earlier<'_>>, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Proof> {
         let (s, t) = pair;
         let f = self.forward.open(s, mode == Mode::Independent, space)?;
@@ -393,7 +405,7 @@ impl<'g> Searches<'g> {
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
         if let Mode::Assist(policy) = mode {
-            return self.assisted(pair, p, (f, r), policy, meter, space);
+            return self.assisted(pair, p, (f, r), (policy, earlier), meter, space);
         }
         if mode.posts() {
             return self.shared(pair, p, (f, r), mode, meter, space);
@@ -404,7 +416,7 @@ impl<'g> Searches<'g> {
         }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
-        let meeting = matches!(mode, Mode::Meeting | Mode::Frontier | Mode::WideFrontier | Mode::Residual { meeting: true, .. });
+        let meeting = mode.frontier().is_some() || matches!(mode, Mode::Meeting | Mode::Residual { meeting: true, .. });
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
             return Some(Proof::Meet)
         }
@@ -421,12 +433,11 @@ impl<'g> Searches<'g> {
         loop {
             // A new pending vertex appears only at a list boundary.
             // A new pivot can instead change the goal of a paused list.
-            if matches!(mode, Mode::Frontier | Mode::WideFrontier) {
-                let limit = if mode == Mode::Frontier { 4 } else { 16 };
-                if boundary[0] && let Some(proof) = self.forward.frontier(f, t, limit) {
+            if let Some(limit) = mode.frontier() {
+                if boundary[0] && let Some(proof) = self.forward.frontier(f, t, limit, false, earlier, meter) {
                     return Some(proof);
                 }
-                if boundary[1] && let Some(proof) = self.reverse.frontier(r, s, limit) {
+                if boundary[1] && let Some(proof) = self.reverse.frontier(r, s, limit, true, earlier, meter) {
                     return Some(proof);
                 }
             } else if let Mode::Residual { relay, .. } = mode {
@@ -444,7 +455,7 @@ impl<'g> Searches<'g> {
             // first one settles this pair by discovery or exhaustion.
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
-            if matches!(mode, Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier) {
+            if mode.frontier().is_some() || matches!(mode, Mode::Residual { .. }) {
                 boundary = [x.is_none(), y.is_none()];
                 if boundary[0] { self.forward.remember(f) }
                 if boundary[1] { self.reverse.remember(r) }

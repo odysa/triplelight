@@ -71,7 +71,7 @@ impl Searches<'_> {
     /// all four positive proofs before a round is essential when an
     /// auxiliary root previously served as a principal or vice versa.
     pub(super) fn assisted(
-        &mut self, pair: Pair, p: TermId, (f, r): (u32, u32), policy: Assistance,
+        &mut self, pair: Pair, p: TermId, (f, r): (u32, u32), (policy, earlier): (Assistance, Option<super::Earlier<'_>>),
         meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Proof> {
         let meeting = policy != Assistance::Paired;
@@ -81,10 +81,10 @@ impl Searches<'_> {
         let mut boundary = [true, true];
         loop {
             if policy.guarded() {
-                if boundary[0] && let Some(proof) = self.forward.frontier(f, pair.1, 4) {
+                if boundary[0] && let Some(proof) = self.forward.frontier(f, pair.1, 4, false, earlier, meter) {
                     return Some(proof);
                 }
-                if boundary[1] && let Some(proof) = self.reverse.frontier(r, pair.0, 4) {
+                if boundary[1] && let Some(proof) = self.reverse.frontier(r, pair.0, 4, true, earlier, meter) {
                     return Some(proof);
                 }
             }

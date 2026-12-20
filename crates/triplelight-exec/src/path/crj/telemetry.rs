@@ -112,6 +112,7 @@ pub(super) struct Meter {
     relayed: u64,
     exposed: u64,
     assisted: u64,
+    citations: [u64; 3],
     dual: u128,
     alpha_max: u32,
     funded: u64,
@@ -271,6 +272,10 @@ impl Meter {
 
     pub(super) fn repay(&mut self) { self.repaid += 1 }
 
+    pub(super) fn citation(&mut self, answer: Option<bool>) {
+        self.citations[match answer { None => 0, Some(false) => 1, Some(true) => 2 }] += 1;
+    }
+
     pub(super) fn assistance(&mut self, advance: bool) {
         self.exposed += 1;
         self.assisted += u64::from(advance);
@@ -342,7 +347,12 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"exposures\":{},\"assisted\":{}", self.exposed, self.assisted).unwrap();
             }
-            if matches!(mode, Mode::Residual { .. } | Mode::Frontier | Mode::WideFrontier | Mode::Assist(_)) {
+            if mode.cites() {
+                use std::fmt::Write;
+                let [absent, no, yes] = self.citations;
+                write!(&mut product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
+            }
+            if mode.frontier().is_some() || matches!(mode, Mode::Residual { .. } | Mode::Assist(_)) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }
