@@ -1019,18 +1019,53 @@ struct BlockWriter<W: Write> {
     out: W,
     order: Order,
     block: Vec<(TermId, Term)>,
+    block_bytes: usize,
     pending: Vec<Vec<(TermId, Term)>>,
+    pending_bytes: usize,
     entries: Vec<BlockEntry>,
     offset: u64,
 }
 const ENCODE_BATCH_BLOCKS: usize = 32;
 impl<W: Write> BlockWriter<W> {
+    fn new(out: W, order: Order) -> Self {
+        Self {
+            out,
+            order,
+            block: Vec::new(),
+            block_bytes: 0,
+            pending: Vec::new(),
+            pending_bytes: 0,
+            entries: Vec::new(),
+            offset: 8,
+        }
+    }
+    fn push(&mut self, id: TermId, term: Term, text_len: usize) -> io::Result<()> {
+        if text_len > MAX_TERM {
+            return Err(bad("term too large"));
+        }
+        let estimate = text_len + 16;
+        let new_kind = matches!(self.order, Order::Unified)
+            && self.block.first().is_some_and(|(first, _)| id_kind(first.0) != id_kind(id.0));
+        if new_kind || self.block.len() == 256 || self.block_bytes + estimate > LIMIT {
+            self.flush()?;
+        }
+        // Preserve on-disk block boundaries. Encoding 32 blocks of large
+        // literals at once can retain 512 MiB before codec scratch. Keep
+        // the active and queued blocks within one block's byte estimate.
+        self.block_bytes += estimate;
+        if self.pending_bytes + self.block_bytes > LIMIT {
+            self.drain_pending()?;
+        }
+        self.block.push((id, term));
+        Ok(())
+    }
     fn flush(&mut self) -> io::Result<()> {
         if self.block.is_empty() {
             return Ok(());
         }
         self.pending.push(std::mem::take(&mut self.block));
-        if self.pending.len() >= ENCODE_BATCH_BLOCKS {
+        self.pending_bytes += std::mem::take(&mut self.block_bytes);
+        if self.pending.len() >= ENCODE_BATCH_BLOCKS || self.pending_bytes >= MAX_TERM {
             self.drain_pending()?;
         }
         Ok(())
@@ -1073,7 +1108,40 @@ impl<W: Write> BlockWriter<W> {
                 .ok_or_else(|| bad("dictionary size overflow"))?;
         }
         self.pending.clear();
+        self.pending_bytes = 0;
         Ok(())
+    }
+    fn finish(mut self, header: &[u8]) -> io::Result<W> {
+        self.flush()?;
+        self.drain_pending()?;
+        let Self { mut out, order, entries, .. } = self;
+        // Hash each field as it is written. Unified directories carry the last
+        // text of every block, which can itself be a maximum-size literal.
+        let count = u32::try_from(entries.len()).map_err(|_| bad("too many dictionary blocks"))?;
+        let mut hash = Sha256::new();
+        hash.update(header);
+        let mut dir_len = 0u64;
+        let mut append = |bytes: &[u8]| -> io::Result<()> {
+            dir_len = dir_len.checked_add(bytes.len() as u64).ok_or_else(|| bad("dictionary size overflow"))?;
+            out.write_all(bytes)?;
+            hash.update(bytes);
+            Ok(())
+        };
+        append(&count.to_le_bytes())?;
+        for e in entries {
+            append(&e.offset.to_le_bytes())?;
+            append(&(e.len as u32).to_le_bytes())?;
+            append(&(e.key.len() as u32).to_le_bytes())?;
+            append(&e.key)?;
+            if matches!(order, Order::Unified) {
+                append(&(e.last_text.len() as u32).to_le_bytes())?;
+                append(&e.last_text)?;
+            }
+            append(&e.hash)?;
+        }
+        out.write_all(&dir_len.to_le_bytes())?;
+        out.write_all(&hash.finalize())?;
+        Ok(out)
     }
 }
 /// `check_text` is false only in tests that need a unified file whose text order is broken.
@@ -1090,20 +1158,12 @@ fn write_index_checked(
     );
     let header = order.write_magic();
     out.write_all(header)?;
-    let mut writer = BlockWriter {
-        out,
-        order,
-        block: Vec::new(),
-        pending: Vec::new(),
-        entries: Vec::new(),
-        offset: 8,
-    };
+    let mut writer = BlockWriter::new(out, order);
     // Compare numeric IDs directly. For text order, swap two reusable buffers instead of
     // allocating and formatting a fresh key for every row. Zero denotes no previous row.
     let mut previous_id = TermId(0);
     let mut previous_text = String::new();
     let mut text = String::new();
-    let mut bytes_estimate = 0usize;
     for row in rows {
         let (id, t) = row?;
         text.clear();
@@ -1120,48 +1180,16 @@ fn write_index_checked(
             if text_kind(text.as_bytes()) != Some(id_kind(id.0)) {
                 return Err(bad("dictionary term disagrees with its kind"));
             }
-            if id_kind(previous_id.0) != id_kind(id.0) {
-                writer.flush()?;
-                bytes_estimate = 0;
-            } else if check_text && previous_text >= text {
+            if check_text && id_kind(previous_id.0) == id_kind(id.0) && previous_text >= text {
                 return Err(bad("dictionary keys not unique and sorted"));
             }
         }
-        let estimate = text.len().saturating_add(16);
-        if !writer.block.is_empty()
-            && (writer.block.len() == 256 || bytes_estimate.saturating_add(estimate) > LIMIT)
-        {
-            writer.flush()?;
-            bytes_estimate = 0;
-        }
-        bytes_estimate = bytes_estimate.saturating_add(estimate);
+        writer.push(id, t, text.len())?;
         previous_id = id;
         std::mem::swap(&mut previous_text, &mut text);
-        writer.block.push((id, t));
     }
-    writer.flush()?;
-    writer.drain_pending()?;
-    let BlockWriter { mut out, entries, .. } = writer;
-    let mut dir = Vec::new();
-    let count = u32::try_from(entries.len()).map_err(|_| bad("too many dictionary blocks"))?;
-    dir.extend_from_slice(&count.to_le_bytes());
-    for e in entries {
-        dir.extend_from_slice(&e.offset.to_le_bytes());
-        dir.extend_from_slice(&(e.len as u32).to_le_bytes());
-        dir.extend_from_slice(&(e.key.len() as u32).to_le_bytes());
-        dir.extend_from_slice(&e.key);
-        if matches!(order, Order::Unified) {
-            dir.extend_from_slice(&(e.last_text.len() as u32).to_le_bytes());
-            dir.extend_from_slice(&e.last_text);
-        }
-        dir.extend_from_slice(&e.hash);
-    }
-    out.write_all(&dir)?;
-    out.write_all(&(dir.len() as u64).to_le_bytes())?;
-    let mut hash = Sha256::new();
-    hash.update(header);
-    hash.update(&dir);
-    out.write_all(&hash.finalize())?;
+    drop((previous_text, text));
+    let mut out = writer.finish(header)?;
     out.flush()?;
     out.get_ref().sync_all()
 }

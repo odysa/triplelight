@@ -1,5 +1,27 @@
     use super::*;
     use triplelight_rdf::{Literal, NamedNode};
+
+    #[test]
+    fn encoder_byte_budget_changes_only_batching() {
+        let mut writer = BlockWriter::new(Vec::new(), Order::Unified);
+        let mut expected = Vec::new();
+        // Charge three tiny fixture blocks as large ones. Verify the drain
+        // points and byte order without allocating several maximum-size IRIs.
+        for (n, size) in [LIMIT / 2 + 1, LIMIT / 2 + 1, MAX_TERM].into_iter().enumerate() {
+            let id = TermId((1 << 60) | n as u64);
+            let term: Term = NamedNode::new(format!("urn:item-{n}")).unwrap().into();
+            expected.extend(Order::Unified.write_format().encode(&[(id, term.clone())]).unwrap());
+            writer.push(id, term, size - 16).unwrap();
+            writer.flush().unwrap();
+            if n < 2 {
+                assert_eq!(writer.entries.len(), n);
+                assert_eq!(writer.pending_bytes, size);
+            }
+        }
+        assert!(writer.pending.is_empty());
+        assert_eq!(writer.pending_bytes, 0);
+        assert_eq!(writer.out, expected);
+    }
     fn legacy_dictionary(dir: &std::path::Path, entries: &[(u64, &str)]) {
         let mut bytes = b"RDFDIC01".to_vec();
         bytes.extend_from_slice(&(entries.len() as u64).to_le_bytes());
