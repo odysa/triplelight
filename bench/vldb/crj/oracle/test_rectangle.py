@@ -120,6 +120,18 @@ class RectangleTests(unittest.TestCase):
         optimum = minimum_rectangle(graph, left, right)
         self.assertEqual((result.count, result.inspected, result.work, optimum.cost), (0, n, 2 * n, n))
 
+    def test_first_exterior_can_miss_an_arbitrarily_cheaper_meeting(self):
+        # Order each private dead end before the common hub.
+        for k in (0, 1, 32):
+            edges = [(3, 0), (1, 4), (3, 2), (2, 4)]
+            edges.extend((3, 5 + j) for j in range(k))
+            edges.extend((5 + k + j, 4) for j in range(k))
+            graph = Graph(range(2 * k + 5), edges)
+            answer = minimum_rectangle(graph, [3], [4], labels=True)
+            full = minimum(offline(graph, [(3, 4)], True, False).meeting)
+            result = rectangle(graph, [3], [4], count_only=True, labels=True, matching=True)
+            self.assertEqual((result.work, answer.cost, full.cost), (2 * (k + 5), k + 5, 4))
+
     def test_raw_output_requires_occurrences(self):
         with self.assertRaisesRegex(ValueError, "occurrence"):
             rectangle(Graph([], []), {1: 2}, [2])
