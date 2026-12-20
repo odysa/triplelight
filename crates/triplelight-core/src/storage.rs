@@ -85,6 +85,18 @@ pub fn scan_from_by_scan<'a>(snap: &'a (impl Snapshot + ?Sized), perm: Perm, pre
 /// previous probe landed and search forward from there, so a caller whose probe keys ascend (a star join walking
 /// sorted candidates) pays about a merge step per probe instead of a full index search.
 pub trait Probe {
+    /// A strictly later value from an already checked resident frame.
+    /// Return None if the frame cannot prove the answer. Some(None)
+    /// certifies the end of the prefix. This operation must never read
+    /// another block, and may be called after an unrelated probe.
+    fn next_in_frame(&mut self, _prefix: &[TermId; 2], _last: TermId) -> Option<Option<TermId>> {
+        None
+    }
+    /// Exact single-key membership when a resident frame proves either
+    /// outcome, otherwise None. Never advances the cursor or issues I/O.
+    fn in_frame(&self, _prefix: &[TermId; 2], _key: TermId) -> Option<bool> {
+        None
+    }
     /// Visit all last-column IDs for a two-key prefix, in ascending order.
     /// On error discard any output already delivered to the callback.
     fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
