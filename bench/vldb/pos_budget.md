@@ -121,3 +121,145 @@ techniques. See [Axiotis and Tzamos, ICALP 2019](https://drops.dagstuhl.de/entit
 Here the application is the bounded request structure of actual shared
 permutation encodings. We make no priority claim for general allocation
 or convolution algorithms.
+
+## Exact selection for one cap during ingestion
+
+`TL_SHARED_POS=cap` enables an experimental writer with a fixed request
+plan. `TL_POS_READS_PER_K` is r above, an unsigned 32-bit integer.
+`TL_POS_CALLS_PER_K` is an integer from 0 through 2,000. Each setting
+defaults to 1,000 when omitted in this mode. The writer sets
+K = floor(n × calls_per_k / 1,000) for n POS frames. The cap counts extra
+OSP requests. Reading the n POS payloads is common to every layout.
+Version RDFPOS09 uses V5 lanes and RDFPOS10 uses adaptive lanes. The
+existing transposition memory guard can decline the projection and build
+an ordinary POS index. Always check the actual index magic.
+
+```sh
+TL_SHARED_POS=cap TL_ADAPTIVE=all TL_POS_READS_PER_K=1000 TL_POS_CALLS_PER_K=500 \
+  target/release/triplelight build-disk "$INPUT" "$STORE" --build-external \
+  --parallel-load=1 --build-memory-mb=64
+target/release/triplelight verify "$STORE"
+python3 bench/vldb/verify_frames.py "$V5" "$STORE"
+python3 bench/vldb/pos_cap_check.py "$STORE" --rate 1000 --calls-per-k 500 \
+  --probe target/release/examples/pos_projection_probe
+```
+
+The last command checks the predicted cold-frame request count and byte
+cost under three runtime gap settings. Each process scans twice. The second
+pass is warm only to the extent that the decoded cache holds the data.
+OS pages are uncontrolled. With at most 1,024 frames, also supply
+`--label NAME --options FILE.csv` using the export above for the full
+quadratic optimality check. The descriptor audit alone cannot certify the
+correct rows. Keep the native verify and independent decode in the protocol.
+
+### Architecture
+
+```mermaid
+flowchart TD
+  subgraph Before
+    O1[OSP scan] --> S1[Scatter using PSO boundaries]
+    S1 --> P1[Select one frame at its local byte price]
+    P1 --> F1[Write POS and 36-byte directory entries]
+    F1 --> R1[Runtime may combine two reads]
+  end
+  subgraph Capped
+    O2[First OSP scan] --> S2[Same scatter]
+    S2 --> P2[Price all legal frame and request options]
+    P2 --> D2[Store gains and choices in future directory]
+    D2 --> H[Four radix passes and exact boundary repair]
+    O3[Second OSP scan] --> S3[Replay scatter in completion order]
+    S3 --> C[Recreate chosen frame]
+    H --> C
+    C --> F2[Write POS and replace each record with its directory entry]
+    F2 --> R2[Read the persisted ranges]
+  end
+```
+
+The immutable OSP stream, predicate boundaries and within-frame offsets
+determine the exact completion order. The second scan checks the stored
+logical frame number before reusing each directory slot. A mandatory
+merged subject request has marker 252. It requires two nonempty,
+nonoverlapping ranges whose covering interval fits within two maximum
+OSP frames. Marker 253 keeps separate requests. The capped reader ignores
+`TL_POS_COALESCE_BYTES` for both markers. Each consumed range retains its
+individual checksum. Intervening padding is never decoded. Full store
+verification still checks the source frames independently.
+
+### Optimality of the boundary repair
+
+The [writer's allocator](../../crates/triplelight-storage/src/disk_index/balance/calls.rs)
+selects one K without sorting. Let a decreasing frame have a ≥ b and an
+increasing frame have a < b. As above, replace increasing pairs by two
+copies of their mean and take the K largest relaxed gains, keeping both
+copies adjacent on ties. Decreasing frames retain their prerequisite
+order. When no increasing pair is split, the chosen solution attains the
+relaxed upper bound.
+
+Suppose the cut splits increasing pair j. Write p = (a_j + b_j)/2.
+Remove that one slot to obtain a reference solution with d decreasing
+slots and t complete increasing pairs, so d + 2t = K − 1. Selected units
+have relaxed value at least p and unused units have value at most p.
+Pair j can supply the next complete pair of value 2p. All bounds include
+ties. We distinguish the two possible forms of an optimum.
+
+* **No partial increasing pair.** For a fixed count k of complete pairs,
+  the top k pair sums and the top K − 2k decreasing slots are optimal.
+  If k < t, exchange two extra decreasing slots of value at most p each
+  for the next pair of value at least 2p. If k > t + 1, exchange the
+  least valuable extra pair of value at most 2p for the next two
+  decreasing slots of value at least p each. Repeating these exchanges
+  leaves only k = t or k = t + 1. The best gain over the reference is
+  the next decreasing slot or 2p minus the last selected decreasing slot.
+* **One partial increasing pair h.** Two partial increasing pairs cannot
+  be optimal by the earlier transfer argument. If h was unused in the
+  reference, reserving it for one slot keeps the reference feasible and
+  optimal for the other K − 1 slots. This yields the best unused a_h,
+  including a_j. If h was among the t selected pairs, replace it with j.
+  That restores the relaxed optimum for the remaining K − 1 slots because
+  j supplies two units at p and every other available unit is worth at
+  most p. The gain is 2p − b_h. Minimize b_h among the t selected pairs.
+
+Ignore unavailable exchanges and take the largest gain. The result differs
+from the initial rounded plan in at most two frame allowances. This proves
+exact optimality for this action menu and objective, including zero gains
+and equivalent plans that consume fewer physical requests than assigned.
+The argument uses the two-slot limit. For example, it supplies no bound for
+a family of three-source descriptors or a shared cache across frames.
+
+### Resource accounting
+
+Double each slope to avoid fractions. One local frame is at most 6,171
+bytes, so even 2 × (1,000 + 2³² − 1) × 6,171 fits in 46 bits. Four 12-bit
+radix digits suffice. At each digit, count values with the winning prefix
+in a reusable 4,096-bin histogram, scan bins descending, and carry the
+remaining rank inside the selected bin. Finally use completion order to
+break ties, tracking the four repair extrema and one split. The selector
+takes O(n) time and 32,768 histogram bytes plus constant state. K = 0 and
+K = 2n bypass the histogram.
+
+This bound applies to extra selection workspace. The standard 36n-byte
+directory remains live throughout, with a restart rank per predicate in
+the routing table. The first scan constructs temporary candidate payloads
+for one frame at a time and discards them. There is no candidate spool.
+The second OSP scan repeats the transposition and encodes the selected
+payload. This CPU and I/O cost can outweigh the request savings.
+
+### Independent replay and memory control
+
+Build the release library test executable and pass its path to
+[pos_allocator.py](pos_allocator.py). The first command reports the
+executable path. The script reconstructs marginal gains and independently
+checks the complete optimum curve from the original action menu with
+quadratic dynamic programming. It compares every Rust assignment against
+that curve. The memory panel repeats the WDBench adaptive sample in the
+given order to fill a directory, then compares a process that only
+initializes the directory against one that also selects K = n. The last
+size uses the frame count of a 1,253,567,798-triple index. Repetition
+isolates workspace scaling. It cannot estimate the gain distribution or
+latency of a complete WDBench ingestion.
+
+```sh
+cargo test --release --locked -p triplelight-storage --lib --no-run
+python3 bench/vldb/pos_allocator.py "$TEST_EXECUTABLE" \
+  docs/adaptive-frames-v1/pos-options.csv.gz > "$WORK/allocations.jsonl"
+```

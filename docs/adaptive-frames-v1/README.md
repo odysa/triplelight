@@ -662,3 +662,108 @@ adaptive at rate 1,000, 94 caps had positive gaps, reaching two scaled-back
 byte equivalents at 752 calls. Integer optimality matters to an exact
 oracle, but the small gaps limit the likely payoff of a more expensive
 build purely for a better numerical objective.
+
+## Capped writer and memory control
+
+Commit `633d9747` implements the [exact selector and proof](../../bench/vldb/pos_budget.md#exact-selection-for-one-cap-during-ingestion).
+The [allocator runs](cap-allocator.jsonl.gz) cover 73,764 assignments on the
+six verified samples at six read rates, including all 3,055 unsupported
+price points. Each Rust assignment matched the independent quadratic
+optimum in both total allowance and benefit. The allocation microbenchmark
+repeats the 1,024 WDBench adaptive gain pairs at rate 1,000. Each control
+and treatment ran four times, in ABBA and BAAB order, in fresh release-test
+processes. The only added allocator array consists of 4,096 u64 counters.
+
+| Frames | Directory bytes | Control peak RSS | Selector peak RSS | Difference | Selection ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 36,864 | 3,219,456 | 3,276,800 | 57,344 | 0.041 |
+| 65,536 | 2,359,296 | 5,537,792 | 5,586,944 | 49,152 | 1.306 |
+| 1,048,576 | 37,748,736 | 40,935,424 | 40,992,768 | 57,344 | 20.812 |
+| 4,896,750 | 176,283,000 | 179,470,336 | 179,519,488 | 49,152 | 104.097 |
+
+RSS cells are medians in bytes. Observed increments include page rounding
+and process variation. The final size matches the **directory count** of
+the billion-triple dataset with 256-row frames. The test does not ingest
+that dataset. It isolates the allocator after the records are populated.
+The full writer also performs a second OSP scan and reserves a restart
+rank per predicate.
+
+### Complete tiny stores
+
+The [menu receipts](cap-options.json) and [checked costs](cap-options.csv.gz)
+cover seven 65,537-triple inputs in both V5 and adaptive form. Exact menu
+enumeration checked 14,998 physical encodings, 2,142 merged variants,
+3,828,778 POS row positions and 905,224 OSP row positions. We reused the
+earlier [input definitions](#whole-store-parity-pilot) and the extra
+interleaved, offset and wide cases from the sliced pilot. The independent
+menu exporter was built at `605c7e58`. The [build archive](cap-builds.jsonl.gz)
+retains 11 BSBM preflight builds using a cloned predicate map and 77 final
+builds using the restart rank. Both versions emitted identical BSBM files.
+
+The final builds have 11 arms per input. V5, adaptive local and adaptive
+direct slices matched the earlier pilot byte for byte. Seven adaptive
+caps range from 0 to 2,000 per thousand frames, with one V5 cap at 1,000.
+All 77 passed native verification and independent comparison of every
+ordered row in all four permutations, totaling 20,185,396 row positions.
+All 56 capped plans matched their independent dynamic programs. The
+observed cold POS and OSP request counts and sizes matched the predicted
+plans with runtime gap limits 0, 128 and 65,535. All second scans fetched
+zero payload bytes. These 336 observations test the decoded cache, with
+OS pages uncontrolled.
+
+The [separate scan traces](cap-reads.csv) show how many application
+requests a full logical scan makes after reading each of the 257 POS
+payloads once. Each cell gives additional OSP calls / combined POS and OSP
+bytes. A 128-byte read gap on direct slices changes the read plan while
+leaving store size fixed. The two caps reoptimize stored representations.
+
+| Input | Direct | Direct gap 128 | Cap 500 | Cap 1,000 |
+| --- | ---: | ---: | ---: | ---: |
+| BSBM | 501 / 68,381 | 252 / 79,238 | 128 / 70,170 | 257 / 71,414 |
+| Grid | 0 / 147,267 | 0 / 147,267 | 0 / 147,267 | 0 / 147,267 |
+| Interleaved | 0 / 25,627 | 0 / 25,627 | 0 / 25,627 | 0 / 25,627 |
+| LUBM | 35 / 30,358 | 34 / 30,427 | 35 / 30,358 | 35 / 30,358 |
+| Offset | 256 / 117,635 | 256 / 117,635 | 128 / 112,099 | 256 / 117,635 |
+| Single | 256 / 31,387 | 256 / 31,387 | 128 / 28,617 | 256 / 31,387 |
+| Wide | 255 / 120,100 | 255 / 120,100 | 128 / 114,855 | 255 / 120,100 |
+
+For the BSBM prefix, cap 500 reduces both reads and bytes relative to
+direct gap 128 while adding 0.181 stored bytes per triple. Relative to
+direct with no coalescing the requested bytes rise. The grid and
+interleaved inputs give no storage or request improvement. On the other
+four inputs cap 1,000 is slack. Storage, calls and requested bytes each
+need separate reporting.
+
+### Repeated ingestion
+
+The [126 build observations](cap-pairs.jsonl.gz) use the controls in
+`layout_trials.py` at `9a6bf04c`. On each input rotate direct, cap500 and
+cap1000 over three blocks and append the reverse order within each block.
+Use one builder, 64 MiB build budget, two Rayon threads, a fresh directory
+per build and the 5 ms disk sampler. Every run had the same boot and
+executable hashes and reproduced its earlier final output exactly. Each
+cell below gives complete store B/triple, thousands of triples per second
+using the median wall time, and median CPU milliseconds.
+
+| Input | Direct | Cap 500 | Cap 1,000 |
+| --- | ---: | ---: | ---: |
+| BSBM | 6.417 / 651.2 / 53.98 | 6.597 / 650.8 / 56.68 | 6.460 / 658.0 / 55.43 |
+| Grid | 16.633 / 622.3 / 60.66 | 16.633 / 609.5 / 62.35 | 16.633 / 611.9 / 62.95 |
+| Interleaved | 7.546 / 681.0 / 54.10 | 7.546 / 658.2 / 57.30 | 7.546 / 657.0 / 55.82 |
+| LUBM | 11.119 / 514.5 / 85.82 | 11.119 / 509.1 / 87.41 | 11.119 / 512.4 / 86.58 |
+| Offset | 17.782 / 509.3 / 87.79 | 18.508 / 484.6 / 91.52 | 17.782 / 462.0 / 93.98 |
+| Single | 1.885 / 785.8 / 38.73 | 2.037 / 779.2 / 40.24 | 1.885 / 771.2 / 41.91 |
+| Wide | 18.129 / 533.2 / 80.51 | 18.887 / 531.4 / 83.73 | 18.129 / 533.4 / 82.89 |
+
+All 14 capped comparisons increased median CPU cost by 0.9–8.2%.
+The largest observed throughput regression was 9.3% on offset cap 1,000.
+Median sampled peak temporary disk bytes were identical within each input.
+Peak process RSS varied in both directions. The selector has a small
+memory footprint, but neither that fact nor exact objective minimization
+implies a net improvement. Both settings remain experimental.
+To reproduce the comparisons and recheck every objective from the
+archived menus, run
+
+```sh
+python3 bench/vldb/pos_cap_replay.py docs/adaptive-frames-v1
+```
