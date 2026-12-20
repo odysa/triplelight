@@ -58,3 +58,19 @@ done
 Repeat the selected strategies with `--isolated` and fresh output names to compare first requests independently of warmed probes. The report separates HTTP, owned and ID execution, records failed attempts, and computes per-turn latency ratios against `off`. Values above one are regressions. Percentiles use nearest ranks for p95 and p99. With fewer than 20 or 100 samples respectively these estimates collapse to the largest observation. Serial query rate uses only the sum of timed latencies. It cannot estimate throughput under concurrency.
 
 In the development replay, the fence filter visited 257 of 1,024 target blocks on the scattered case and two on the clustered case. Fewer blocks did not guarantee a faster query. Many individual positional reads lost to warm cursor lookups. Scanning the full target every time also lost on the clustered case. Retaining the verified target helped repeated scattered probes but consumed cache budget. For less extreme skew, adjacent batches sometimes reread boundary blocks and the recorded visit count exceeded the number of distinct target blocks. Keep both negative controls, report warm and first-request results separately, and leave these switches off until independent tests establish their scope.
+
+## Diagnosing memory limits
+
+A low execution count can reflect an unsuitable physical operator or a query whose final result exceeds the evaluation cap. The [component diagnostic](wdbench/packed_components.py) separates these by counting independent components of a basic graph pattern. It never gives credit for completing a SELECT from a COUNT.
+
+For a BGP, connect two triple patterns whenever their variable sets intersect, including predicate variables. Keep each occurrence of a pattern. Two resulting connected components have disjoint variable sets. Every solution of one is compatible with every solution of the other. The cardinality of their multiset join is the product of the component cardinalities, including the case where a ground triple contributes zero or one. Multiplication uses unbounded integers in the diagnostic. A missing component count leaves the result unknown unless some other verified component count is zero.
+
+This reasoning requires a pure inner-join BGP. The diagnostic only tokenizes the pinned multiple-BGP family. It rejects unrecognized syntax and uses the original query order within each component. Its count request is a separate optimizer workload on the same store and may fail. Counts from this engine do not constitute independent answer verification. Any disagreement with a known embedded result size is retained as a failure. The row cap alone cannot guarantee a response fits the byte cap.
+
+```bash
+v=bench/vldb/wdbench
+python3 "$v/packed_components.py" "$WDBENCH_SOURCE" bench/results/vldb-packed-dispatch/pairs.json \
+    "$WDBENCH_BASE" "$work/components.json" --http "$b/triplelight"
+```
+
+Use `--screen-only` to inspect structure without worker execution. The default run considers disconnected patterns only. `--include-connected` additionally counts connected patterns as one component apiece.
