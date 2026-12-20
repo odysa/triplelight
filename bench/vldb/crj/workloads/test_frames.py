@@ -14,7 +14,7 @@ class FrameCases(unittest.TestCase):
             cases = {c["family"]: c for c in data["cases"]}
             expected = {"span-empty": 0, "span-miss": 0, "span-meet": 16, "span-inverse": 8,
                         "span-star": 12, "short-direct": 256, "short-strided": 0, "short-ordered": 0,
-                        "span-mixed": 16, "span-interleaved": 0}
+                        "span-mixed": 16, "span-interleaved": 0, "woven-miss": 0, "woven-hit": 16}
             self.assertEqual({k: c["typed"][0] for k, c in cases.items()}, expected)
             self.assertEqual(cases["span-miss"]["source_degree_sum"], 512)
             self.assertEqual(cases["span-miss"]["target_degree_sum"], 512)

@@ -20,6 +20,18 @@ def frame_cases(g, n):
     yield Batch("span-empty", n, [(gap, s)] * 16)
     yield Batch("span-star", n, [(hit, hit), (gap, gap), (s, hit), (s, gap)] * 4, plus=False)
 
+    # Alternate lexical terms on the two sides. When dictionary rank
+    # follows this order, most point tests remain inside a live frame.
+    # A late overlap exercises exact positive membership as well.
+    weave, reject, accept = g.fresh(3)
+    alternating = g.fresh(2 * n)
+    g.edges.update((weave, v) for v in alternating[::2])
+    g.edges.update((v, reject) for v in alternating[1::2])
+    g.edges.update((v, accept) for v in alternating[1:-1:2])
+    g.edges.add((alternating[-2], accept))
+    yield Batch("woven-miss", n, [(weave, reject)] * 16)
+    yield Batch("woven-hit", n, [(weave, accept)] * 16)
+
     # A short-list control. The stride permutes a power of two, but
     # dictionary allocation may change the physical block sequence.
     m = min(1024, n // 2)
@@ -37,7 +49,7 @@ def frame_cases(g, n):
     yield Batch("short-direct", n, [direct[i] for i in order])
 
     # Interruption control. Alternate two roots, repeatedly force each
-    # back onto the frontier after a negative one-hop reverse proof.
+    # back onto the frontier after a negative reverse proof on a list of length two.
     pair = g.fresh(2)
     for root in pair:
         g.edges.update((root, v) for v in g.fresh(n))
