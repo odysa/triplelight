@@ -38,31 +38,75 @@ impl Segments {
     }
 }
 
-/// A direct table for nearby object IDs. Collisions keep their full ID.
+// Nearby objects commonly occur in clusters interleaved with long runs
+// of unrelated dictionary entries. Allocate code slots only for blocks
+// touched by this predicate. A block alias uses the exact map below.
+const OBJECT_BLOCK: usize = 128;
+const MAX_BLOCKS: usize = 8192;
+
+struct Block {
+    base: u64,
+    codes: [u32; OBJECT_BLOCK],
+}
+
+/// The code dictionary owns the lane bound and accounts for objects
+/// before offering the remaining payload to the subject layout.
 struct Objects {
     ids: Vec<TermId>,
-    direct: Vec<u32>,
+    blocks: Vec<Option<Box<Block>>>,
+    allocated: usize,
     collisions: HashMap<TermId, u32>,
+    limit: usize,
+    max_lanes: usize,
 }
 
 impl Objects {
-    fn new(rows: usize) -> Self {
+    fn new(rows: usize, limit: usize) -> Self {
         Self {
             ids: vec![TermId(0)],
-            direct: vec![0; rows.min(1 << 17).next_power_of_two()],
+            blocks: (0..rows.min(1 << 16).next_power_of_two())
+                .map(|_| None)
+                .collect(),
+            allocated: 0,
             collisions: HashMap::new(),
+            limit,
+            max_lanes: MAX_LANES.min((limit - rows * 4) / 8),
         }
+    }
+
+    /// Reserve four bytes per edge before admitting the dictionary.
+    /// Return the space left for the actual subject layout, including
+    /// holes or offsets, if even `additional` new objects would fit.
+    fn layout_budget(&self, additional: usize) -> Option<usize> {
+        let lanes = self.ids.len().checked_add(additional)?;
+        (lanes <= self.max_lanes).then(|| self.limit - lanes * 8)
+    }
+
+    fn finish(self) -> (Box<[TermId]>, usize) {
+        let budget = self.limit - self.ids.len() * 8;
+        (self.ids.into_boxed_slice(), budget)
     }
 
     #[inline]
     fn code(&mut self, object: TermId) -> u32 {
-        let mask = self.direct.len() - 1;
-        let slot = &mut self.direct[object.0 as usize & mask];
-        if *slot == 0 {
-            *slot = self.ids.len() as u32;
-            self.ids.push(object);
-            *slot
-        } else if self.ids[*slot as usize] == object {
+        let base = object.0 / OBJECT_BLOCK as u64;
+        let index = base as usize & (self.blocks.len() - 1);
+        let block = &mut self.blocks[index];
+        if block.is_none() && self.allocated < MAX_BLOCKS {
+            *block = Some(Box::new(Block {
+                base,
+                codes: [0; OBJECT_BLOCK],
+            }));
+            self.allocated += 1;
+        }
+        if let Some(block) = block
+            && block.base == base
+        {
+            let slot = &mut block.codes[object.0 as usize % OBJECT_BLOCK];
+            if *slot == 0 {
+                *slot = self.ids.len() as u32;
+                self.ids.push(object);
+            }
             *slot
         } else {
             *self.collisions.entry(object).or_insert_with(|| {
@@ -118,8 +162,7 @@ pub(super) fn scan(
     let mut first = None;
     let mut flat = Some(Vec::with_capacity(max_span));
     let mut pages = Segments::default();
-    let mut objects = Objects::new(rows);
-    let max_objects = MAX_LANES.min((limit - rows * 4) / 8);
+    let mut objects = Objects::new(rows, limit);
     let mut seen = 0;
     let mut previous = None;
     for batch in batches {
@@ -136,10 +179,9 @@ pub(super) fn scan(
         let base = *first.get_or_insert(subjects[0]);
         // When even an all-distinct block fits, validate the affine run
         // once and leave only the object lookup in the encoding loop.
-        let upper = objects.ids.len().saturating_add(n);
         if let Some(codes) = &mut flat
-            && upper <= max_objects
-            && codes.len() + n <= max_span.min((limit - upper * 8) / 4)
+            && let Some(budget) = objects.layout_budget(n)
+            && codes.len() + n <= max_span.min(budget / 4)
             && follows(base, codes.len(), subjects)
         {
             for &o in values {
@@ -157,10 +199,9 @@ pub(super) fn scan(
             }
             previous = Some((s, o));
             let code = objects.code(o);
-            if objects.ids.len() > max_objects {
+            let Some(budget) = objects.layout_budget(0) else {
                 return Ok(None);
-            }
-            let budget = limit - objects.ids.len() * 8;
+            };
             if let Some(codes) = &mut flat {
                 let i = usize::try_from(s.0 - base.0).unwrap_or(usize::MAX);
                 if i >= codes.len() && i < max_span.min(budget / 4) {
@@ -185,8 +226,7 @@ pub(super) fn scan(
     if seen != rows {
         return Ok(None);
     }
-    let objects = objects.ids.into_boxed_slice();
-    let budget = limit - objects.len() * 8;
+    let (objects, budget) = objects.finish();
     if let Some(codes) = flat {
         return Ok(Some(Encoded::Direct {
             first: first.expect("nonempty scan"),

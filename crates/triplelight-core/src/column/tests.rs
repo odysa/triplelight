@@ -179,13 +179,37 @@ fn alignment_preserves_holes_offsets_and_local_dictionaries() {
 
 #[test]
 fn repeated_low_bit_collisions_keep_distinct_codes() {
-    let rows = [(1, 1), (2, 5), (3, 9), (4, 5)];
+    // Same offset within blocks that alias in any supported directory.
+    let rows = [
+        (1, 1),
+        (2, (1 << 23) + 1),
+        (3, (1 << 60) + 1),
+        (4, (1 << 23) + 1),
+    ];
     let col = FunctionalColumn::encode([batch(&rows)].into_iter(), 4, 128)
         .unwrap()
         .unwrap();
     assert_eq!(col.lanes(), 4);
     for (s, o) in rows {
         assert_eq!(col.get(TermId(s)), Some(TermId(o)));
+    }
+}
+
+#[test]
+fn block_limit_and_aliases_preserve_first_encounter_order() {
+    let count = 10_000;
+    let rows: Vec<_> = (0..count * 2)
+        .map(|i| (i + 17, (i % count) * 128 + 1))
+        .collect();
+    let limit = 4 * rows.len() + 8 * (count as usize + 1);
+    let encode =
+        |bytes| FunctionalColumn::encode(rows.chunks(133).map(batch), rows.len(), bytes).unwrap();
+    assert!(encode(limit - 1).is_none());
+    let col = encode(limit).unwrap();
+    assert_eq!(col.heap_bytes(), limit);
+    for (i, (s, o)) in rows.iter().enumerate() {
+        assert_eq!(col.get(TermId(*s)), Some(TermId(*o)));
+        assert_eq!(col.codes[i], 1 + i as u32 % count as u32);
     }
 }
 
