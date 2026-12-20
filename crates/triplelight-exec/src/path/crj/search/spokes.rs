@@ -74,9 +74,17 @@ impl Side<'_> {
     /// Record its cut on EOL even when this event settles a demand.
     pub(super) fn step_seed(&mut self, id: u32, (predicate, width): (TermId, usize), pair: Pair, reverse: bool,
         meter: &mut Meter, space: &mut Space<'_>) -> Option<Option<TermId>> {
+        let next = self.read(id, predicate, meter);
+        self.deliver_seed(id, (next, width), pair, reverse, meter, space)
+    }
+
+    /// Cut membership belongs to this root's discovery order even
+    /// when a different root supplied the underlying adjacency item.
+    pub(super) fn deliver_seed(&mut self, id: u32, (next, width): (Option<TermId>, usize), pair: Pair, reverse: bool,
+        meter: &mut Meter, space: &mut Space<'_>) -> Option<Option<TermId>> {
         let c = self.roots.get(id);
         let initial = c.node == c.root;
-        let next = self.step(id, predicate, pair, reverse, meter, space)?;
+        let next = self.deliver(id, next, pair, reverse, meter, space)?;
         if initial && next.is_none() {
             let c = self.roots.get(id);
             let count = c.len - u32::from(self.has(id, c.root));

@@ -53,7 +53,25 @@ impl Assistance {
 pub(super) enum Contacts { Axis, Cross, Both }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Tariff { Events, Items, Equal, Four, Sixteen }
+
+impl Tariff {
+    /// A private event has integral unit or zero cost. Only the posting
+    /// can carry fractional progress into the next dependency graph.
+    pub(super) fn prices(self) -> (u32, u32) {
+        match self {
+            Self::Events => (0, 1),
+            Self::Items => (1, 0),
+            Self::Equal => (1, 1),
+            Self::Four => (4, 1),
+            Self::Sixteen => (16, 1),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
+    Bid { wide: bool, tariff: Tariff },
     Sink { wide: bool, solo: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
@@ -64,8 +82,12 @@ pub(super) enum Mode {
 }
 
 impl Mode {
+    pub(super) fn staged(self) -> bool {
+        matches!(self, Self::Sink { .. } | Self::Bid { .. })
+    }
+
     pub(super) fn cites(self) -> bool {
-        matches!(self, Self::Sink { .. } | Self::Spokes { .. } | Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
+        self.staged() || matches!(self, Self::Spokes { .. } | Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
     }
 
     pub(super) fn frontier(self) -> Option<usize> {
@@ -109,6 +131,16 @@ impl Mode {
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "closure-paired" => Self::Residual { meeting: false, relay: false },
             "closure-meeting" => Self::Residual { meeting: true, relay: false },
+            "bid1-events" => Self::Bid { wide: false, tariff: Tariff::Events },
+            "bid1-items" => Self::Bid { wide: false, tariff: Tariff::Items },
+            "bid1-1" => Self::Bid { wide: false, tariff: Tariff::Equal },
+            "bid1-4" => Self::Bid { wide: false, tariff: Tariff::Four },
+            "bid1-16" => Self::Bid { wide: false, tariff: Tariff::Sixteen },
+            "bid4-events" => Self::Bid { wide: true, tariff: Tariff::Events },
+            "bid4-items" => Self::Bid { wide: true, tariff: Tariff::Items },
+            "bid4-1" => Self::Bid { wide: true, tariff: Tariff::Equal },
+            "bid4-4" => Self::Bid { wide: true, tariff: Tariff::Four },
+            "bid4-16" => Self::Bid { wide: true, tariff: Tariff::Sixteen },
             "sink1" => Self::Sink { wide: false, solo: false },
             "solo1" => Self::Sink { wide: false, solo: true },
             "sink4" => Self::Sink { wide: true, solo: false },
@@ -150,6 +182,16 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::Bid { wide: false, tariff: Tariff::Events } => "bid1-events",
+            Self::Bid { wide: false, tariff: Tariff::Items } => "bid1-items",
+            Self::Bid { wide: false, tariff: Tariff::Equal } => "bid1-1",
+            Self::Bid { wide: false, tariff: Tariff::Four } => "bid1-4",
+            Self::Bid { wide: false, tariff: Tariff::Sixteen } => "bid1-16",
+            Self::Bid { wide: true, tariff: Tariff::Events } => "bid4-events",
+            Self::Bid { wide: true, tariff: Tariff::Items } => "bid4-items",
+            Self::Bid { wide: true, tariff: Tariff::Equal } => "bid4-1",
+            Self::Bid { wide: true, tariff: Tariff::Four } => "bid4-4",
+            Self::Bid { wide: true, tariff: Tariff::Sixteen } => "bid4-16",
             Self::Sink { wide: false, solo: false } => "sink1",
             Self::Sink { wide: false, solo: true } => "solo1",
             Self::Sink { wide: true, solo: false } => "sink4",

@@ -263,7 +263,7 @@ impl<'g> Crj<'g> {
             None => self.cfg.mode,
         };
         if self.calls == 0 && self.mode == Mode::Paired { self.mode = policy }
-        if matches!(policy, Mode::Sink { .. }) || self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
+        if policy.staged() || self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
             self.failure = Some("policy");
             return None
         }
@@ -314,12 +314,12 @@ impl<'g> Crj<'g> {
         let mut accept = Vec::new();
         self.space.grow(&mut accept, n)?;
         accept.resize(n, 0u64);
-        if let Mode::Sink { wide, solo } = self.mode {
+        if self.mode.staged() {
             let started = self.meter.begin();
             self.group(rows, (a,b))?;
             self.meter.grouped(started);
             let started = self.meter.begin();
-            let result = self.searches.schedule(&mut self.verdicts, wide, solo, &mut self.meter, &mut self.space);
+            let result = self.searches.schedule(&mut self.verdicts, self.mode, &mut self.meter, &mut self.space);
             self.meter.end(started);
             result?;
             let started = self.meter.begin();
@@ -433,7 +433,7 @@ mod tests {
 
     use crate::bgp::sorted_probe_tests::Triples;
     use crate::model::Perm;
-    use super::protocol::{Assistance, Contacts};
+    use super::protocol::{Assistance, Contacts, Tariff};
     use crate::storage::{Dictionary, StorageError};
     use triplelight_rdf::{Term, TermRef};
     use super::*;
@@ -467,8 +467,13 @@ mod tests {
                 for zero in [false, true] {
                     // Scheduling can expose proofs in a different order from
                     // the row stream. Carry an extra payload through duplicates.
-                    for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
-                        let cfg = options(Mode::Sink { wide, solo });
+                    for mode in [false, true].into_iter().flat_map(|wide| [
+                        Mode::Sink { wide, solo: false }, Mode::Sink { wide, solo: true },
+                        Mode::Bid { wide, tariff: Tariff::Events }, Mode::Bid { wide, tariff: Tariff::Items },
+                        Mode::Bid { wide, tariff: Tariff::Equal }, Mode::Bid { wide, tariff: Tariff::Four },
+                        Mode::Bid { wide, tariff: Tariff::Sixteen },
+                    ]) {
+                        let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
                         let mut rows = Vec::new();
@@ -484,10 +489,20 @@ mod tests {
                             rows.push(row);
                         }
                         assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
-                        assert_eq!(rows, filtered, "{bits} {wide} {inverse} {zero}");
+                        assert_eq!(rows, filtered, "{bits} {mode:?} {inverse} {zero}");
                         let (events, rounds, _, _) = batch.meter.work();
                         let (_, _, roles) = batch.meter.components();
-                        assert!(2 * rounds <= events && events <= roles * rounds);
+                        if let Mode::Bid { tariff, .. } = mode {
+                            let (alpha, beta) = tariff.prices();
+                            let (dual, credit, discount, _, _) = batch.meter.bids();
+                            let (items, _) = batch.meter.purchases();
+                            let paid = u128::from(alpha) * u128::from(items) + u128::from(beta) * u128::from(events);
+                            assert!(rounds <= events && events <= roles * rounds);
+                            assert!(dual <= paid && paid <= credit && credit + discount <= u128::from(roles) * dual);
+                            if alpha == 0 || beta == 0 { assert_eq!(paid, credit) }
+                        } else {
+                            assert!(2 * rounds <= events && events <= roles * rounds);
+                        }
                         drop(batch);
                         assert_eq!(budget.used(), 0);
                     }
@@ -716,6 +731,40 @@ mod tests {
             assert_eq!(batch.meter.components(), (2, 3, 4));
             assert_eq!(batch.meter.work(), (14, 5, 14, 14));
             for bytes in [1, 64, batch.space.peak() - 1] {
+                let budget = MemoryBudget::new(bytes);
+                let attempt = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
+                let mut rows = input.clone();
+                assert!(!attempt.replay(&mut rows, (0,1), 0));
+                assert_eq!(rows, input);
+                assert_eq!(budget.used(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn shared_price_in_a_cyclic_sink_is_charged_once_even_on_zero_cost_rounds() {
+        let mut edges = vec![[1,8,2],[2,8,1],[1,8,3],[2,8,3]];
+        edges.extend((5..=38).map(|v| [v,8,39]));
+        let graph = Triples::new(&edges);
+        for (tariff, events, rounds, items, dual, discount, free) in [
+            (Tariff::Four, 19, 9, 12, 28, 4, 0),
+            (Tariff::Items, 19, 8, 12, 5, 1, 3),
+            (Tariff::Events, 22, 8, 15, 8, 0, 0),
+        ] {
+            let cfg = options(Mode::Bid { wide: false, tariff });
+            let input: Vec<_> = [1,2,2,1].map(|s| vec![TermId(s), TermId(39)]).into();
+            let mut rows = input.clone();
+            let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+            assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+            assert!(rows.is_empty());
+            let (n, r, seeks, _) = batch.meter.work();
+            let (y, credit, saved, shared, zero) = batch.meter.bids();
+            assert_eq!((n, r, seeks, y, saved, zero), (events, rounds, items, dual, discount, free));
+            if tariff == Tariff::Four {
+                assert_eq!((shared, credit), (2, 70));
+                assert_eq!(batch.meter.components(), (7, 2, 3));
+            }
+            for bytes in [64, batch.space.peak() - 1] {
                 let budget = MemoryBudget::new(bytes);
                 let attempt = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
                 let mut rows = input.clone();

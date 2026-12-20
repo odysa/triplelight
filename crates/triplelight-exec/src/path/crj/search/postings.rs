@@ -41,13 +41,32 @@ impl Side<'_> {
         if paid == u32::MAX { 1 } else { 1 + alpha - paid }
     }
 
-    fn hold(&mut self, root: u32, alpha: u32, remaining: u32, space: &mut Space<'_>) -> Option<()> {
+    pub(super) fn hold(&mut self, root: u32, alpha: u32, remaining: u32, space: &mut Space<'_>) -> Option<()> {
         let key = self.cell(root);
         let paid = if remaining == 0 { u32::MAX } else { alpha - remaining };
         let (index, fresh) = self.credits.intern(Credit { key, paid }, space)?;
         if !fresh {
             debug_assert!(self.credits.get(index).paid < paid);
             self.credits.edit(index).paid = paid;
+        }
+        Some(())
+    }
+
+    /// Quote only the shared part of a scheduled event. A snapshot
+    /// covers all roles in a component before any of them can move.
+    pub(super) fn posting_quote(&self, root: u32, alpha: u32) -> (Pair, u32) {
+        let key = self.cell(root);
+        (key, self.price(root, self.postings.find(key).is_some(), alpha) - 1)
+    }
+
+    pub(super) fn buy_seed(&mut self, root: u32, (p, width): (TermId, usize), pair: Pair, reverse: bool,
+        meter: &mut Meter, space: &mut Space<'_>) -> Option<()> {
+        // A preceding buyer in this round can have filled the cell.
+        let front = self.front(root, false, space)?;
+        let item = self.acquire(root, p, front, false, meter, space)?;
+        self.deliver_seed(root, (item, width), pair, reverse, meter, space)?;
+        if matches!(front, Front::Stored(_)) {
+            meter.reuse(item.is_some(), space);
         }
         Some(())
     }
