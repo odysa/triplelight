@@ -4,7 +4,7 @@ mod tail;
 mod packed;
 mod shared;
 mod transpose;
-pub(crate) use transpose::transpose_pos;
+pub(crate) use transpose::{PosLayout, transpose_pos};
 
 use crate::block_codec::{Format, Policy};
 use crate::model::TermId;
@@ -657,10 +657,11 @@ where
         let file = File::open(&path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
-        let projection = N == 3 && (&header[..8] == shared::MAGIC || &header[..8] == shared::ADAPTIVE);
+        let pos = shared::format(&header[..8]).filter(|_| N == 3);
+        let projection = pos.is_some();
         let (codec, use_crc32c) = match &header[..8] {
-            m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => (Some(Format::Adaptive), true),
-            _ if projection => (Some(Format::Rotated), true),
+            m if N == 3 && m == MAGIC_V6 => (Some(Format::Adaptive), true),
+            _ if projection => (pos.map(|(format, _)| format), true),
             m if N == 3 && m == MAGIC_V2 => (None, false),
             m if m == <Width<N> as SupportedWidth<N>>::OLDER => (Some(Format::Plain), false),
             m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (Some(Format::Rotated), false),
@@ -748,7 +749,9 @@ where
                 u64::from_le_bytes(item[w + 32..w + 40].try_into().unwrap())
             };
             let codec_header = super::block_codec::header_len(N) as u64;
-            if projection && len == shared::REFERENCE as u64 {
+            if projection && len == shared::REFERENCE as u64
+                || pos.is_some_and(|(_, filtered)| filtered) && len == shared::FILTER_REFERENCE as u64
+            {
                 if osp.is_none() {
                     let sibling = path.as_ref().with_file_name("osp");
                     osp = Some(File::open(sibling)?);

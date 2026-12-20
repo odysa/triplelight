@@ -51,6 +51,27 @@ class FrameReaderTests(unittest.TestCase):
                 self.assertEqual(len(logical), min(3 * samples, blocks))
                 self.assertTrue(all(i < blocks for i in logical))
 
+    def test_interrupted_single_frame_projection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            projected = root / "shared"
+            projected.mkdir()
+            # Selecting one predicate from 1,2,1 gives subjects 1 and 3.
+            # The two-byte suffix encodes two-bit subject offsets
+            # and one-bit predicate offsets on separate byte boundaries.
+            osp = struct.pack("<QQQBBB", 2, 1, 1, 0, 2, 1) + bytes([0x24, 0x02])
+            write_index(projected / "osp", b"RDFIDX05", 3, [(0, (2, 3, 1), osp)])
+            ref = struct.pack("<QBBHIHIH", 24, 0, 2, len(osp), frames.crc32c(osp), 0, 0, 3)
+            write_index(projected / "pos", b"RDFPOS03", 3, [(0, (1, 2, 3), ref)])
+            with frames.ExitStack() as stack:
+                index = frames.Index(projected / "pos", stack)
+                self.assertEqual(index.project(ref, 2), [(1, 2, 1), (1, 2, 3)])
+                for count in [1, 3]:
+                    with self.assertRaises(ValueError):
+                        index.project(ref, count)
+                with self.assertRaises(ValueError):
+                    index.project(ref[:-2] + b"\2\0", 1)
+
     def test_two_part_projection_in_reverse_physical_order(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

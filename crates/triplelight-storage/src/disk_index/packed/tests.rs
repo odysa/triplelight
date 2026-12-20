@@ -454,7 +454,7 @@ fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
 
 #[test]
 fn shared_subject_projection_spans_two_frames_and_checks_each_source() {
-    use crate::disk_index::{shared, transpose_pos};
+    use crate::disk_index::{PosLayout, shared, transpose_pos};
     let dir = std::env::temp_dir().join(format!("packed-osp-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let n = 65536u64;
@@ -476,7 +476,9 @@ fn shared_subject_projection_spans_two_frames_and_checks_each_source() {
             )
             .unwrap();
         }
-        transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
+        transpose_pos(&dir, PosLayout::Share, 1 << 20)
+            .unwrap()
+            .unwrap();
         let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
         let direct = idx
@@ -560,4 +562,61 @@ fn adaptive_gap_projection_handles_restarts_and_rejects_invalid_first_gap() {
     idx.clear_cache().unwrap();
     let err = DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidData);
+}
+
+#[test]
+fn filtered_spans_never_enter_the_fixed_prefix_subject_cursor() {
+    use crate::disk_index::{PosLayout, shared, transpose_pos};
+    let dir = std::env::temp_dir().join(format!("packed-filter-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let mut osp = Vec::new();
+    for o in [1, 2] {
+        for s in 1..=4096 {
+            osp.push([o, s, 1].map(TermId));
+            if s % 8 == 0 {
+                osp.push([o, s, 5].map(TermId))
+            }
+        }
+    }
+    let mut pso = osp.iter().map(|&[o, s, p]| [p, s, o]).collect::<Vec<_>>();
+    pso.sort_unstable();
+    for version in [IndexVersion::V5, IndexVersion::V6(block_codec::Policy::All)] {
+        for (name, rows) in [("osp", &osp), ("pso", &pso)] {
+            write_index_format(
+                fs::File::create(dir.join(name)).unwrap(),
+                rows.len() as u64,
+                rows.iter().copied().map(Ok),
+                version,
+            )
+            .unwrap();
+        }
+        transpose_pos(&dir, PosLayout::Filter, 1 << 20)
+            .unwrap()
+            .unwrap();
+        let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+        assert!(
+            idx.blocks[..16]
+                .iter()
+                .any(|b| b.length as usize == shared::FILTER_REFERENCE)
+        );
+        let frames = idx
+            .fold_tail(key(1), 0..4096, Projection::All, &|| {}, |frame| {
+                frame.words(|_, _| Ok(()))
+            })
+            .unwrap();
+        assert_eq!(frames[1], 0);
+        for shape in [Shape::Dense, Shape::Sparse] {
+            let mut pool = Pool::new(Mode::Full, shape, 1 << 20);
+            pool.source = Projection::All;
+            idx.packed = Some(Box::new(pool));
+            let mut out = vec![];
+            let count =
+                DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |x| out.push(x.0)))
+                    .unwrap();
+            assert_eq!(count, Some(4096));
+            assert!(out.into_iter().eq(1..=4096));
+        }
+        fs::remove_file(dir.join("pos")).unwrap();
+    }
+    fs::remove_dir_all(dir).unwrap();
 }

@@ -410,11 +410,8 @@ impl Builder {
         let orders = self.orders;
         // Experimental opt-in for the default graph only. Order masks,
         // graph-first quad indexes and legacy formats retain their builder.
-        let projection = match std::env::var("TL_SHARED_POS").as_deref() {
-            Ok("transpose") => Some(false),
-            Ok("share") => Some(true),
-            _ => None,
-        }.filter(|_| !super::disk_index::index_format_of_this_thread());
+        let projection = super::disk_index::PosLayout::selected()
+            .filter(|_| !super::disk_index::index_format_of_this_thread());
         let pos = Perm::Pos as usize;
         let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0;
         // POS scatter replaces only a triple sort. Named graph GPOS still

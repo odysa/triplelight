@@ -1,13 +1,36 @@
 //! Physical format of a POS block projected from one or two OSP frames.
 //! The encoder and decoder depend only on the immutable directory and
 //! the block codec. They never re-enter the index's cached read path.
-use super::{BLOCK_ROWS, DiskIndex, HEADER, invalid, read_exact_at_traced};
+use super::{BLOCK_ROWS, DiskIndex, Format, HEADER, invalid, read_exact_at_traced};
 use crate::{block_codec, model::TermId};
 use std::{fs::File, io, path::Path};
 
-pub(super) const MAGIC: &[u8; 8] = b"RDFPOS01";
-pub(super) const ADAPTIVE: &[u8; 8] = b"RDFPOS02";
+const MAGIC: &[u8; 8] = b"RDFPOS01";
+const ADAPTIVE: &[u8; 8] = b"RDFPOS02";
+const FILTERED: &[u8; 8] = b"RDFPOS03";
+const FILTERED_ADAPTIVE: &[u8; 8] = b"RDFPOS04";
 pub(super) const REFERENCE: usize = 22;
+pub(super) const FILTER_REFERENCE: usize = REFERENCE + 2;
+
+pub(super) fn magic(adaptive: bool, filtered: bool) -> &'static [u8; 8] {
+    match (adaptive, filtered) {
+        (false, false) => MAGIC,
+        (true, false) => ADAPTIVE,
+        (false, true) => FILTERED,
+        (true, true) => FILTERED_ADAPTIVE,
+    }
+}
+
+pub(super) fn format(magic: &[u8]) -> Option<(Format, bool)> {
+    match magic {
+        m if m == MAGIC => Some((Format::Rotated, false)),
+        m if m == ADAPTIVE => Some((Format::Adaptive, false)),
+        m if m == FILTERED => Some((Format::Rotated, true)),
+        m if m == FILTERED_ADAPTIVE => Some((Format::Adaptive, true)),
+        _ => None,
+    }
+}
+
 const ROWS: usize = BLOCK_ROWS as usize;
 const MAX_BYTES: usize = 27 + ROWS * 24;
 impl DiskIndex<3> {
@@ -38,6 +61,16 @@ impl DiskIndex<3> {
         }
         data
     }
+
+    /// A homogeneous POS block is the stable subsequence of its predicate
+    /// in OSP. The interval starts and ends on that predicate. A bounded
+    /// span avoids a position list and needs at most two physical reads.
+    pub(super) fn filtered_reference(&self, start: u64, span: usize) -> [u8; FILTER_REFERENCE] {
+        let mut data = [0; FILTER_REFERENCE];
+        data[..REFERENCE].copy_from_slice(&self.reference(start, span));
+        data[REFERENCE..].copy_from_slice(&(span as u16).to_le_bytes());
+        data
+    }
 }
 
 /// Metadata of one POS projection. Both the ordinary row decoder and
@@ -54,19 +87,30 @@ struct Reference<'a> {
 
 impl<'a> Reference<'a> {
     fn parse(bytes: &'a [u8], n: usize) -> io::Result<Self> {
-        if bytes.len() != REFERENCE || !(1..=ROWS).contains(&n) {
-            return Err(invalid("invalid OSP reference"));
+        if !(1..=ROWS).contains(&n) {
+            return Err(invalid("invalid POS row count"));
         }
+        let span = match bytes.len() {
+            REFERENCE => n,
+            FILTER_REFERENCE => {
+                let len = usize::from(u16::from_le_bytes(bytes[REFERENCE..].try_into().unwrap()));
+                if len <= n {
+                    return Err(invalid("invalid filtered OSP span"));
+                }
+                len
+            }
+            _ => return Err(invalid("invalid OSP descriptor length")),
+        };
         let offset = u64::from_le_bytes(bytes[..8].try_into().unwrap());
         let skip = bytes[8] as usize;
         let last = bytes[9] as usize + 1;
-        let total = n + skip;
+        let total = span + skip;
         let more = usize::from(total > ROWS);
         let len = |at| u16::from_le_bytes(bytes[at..at + 2].try_into().unwrap()) as usize;
         let lengths = [len(10), len(16)];
         if offset < HEADER
             || total > ROWS * more + last
-            || (more == 0 && bytes[16..].iter().any(|&b| b != 0))
+            || (more == 0 && bytes[16..REFERENCE].iter().any(|&b| b != 0))
             || lengths[..=more]
                 .iter()
                 .any(|size| !(27..=MAX_BYTES).contains(size))
@@ -81,7 +125,7 @@ impl<'a> Reference<'a> {
             offset,
             lengths,
             skip,
-            rows: n,
+            rows: span,
             last,
             more,
         })
@@ -140,15 +184,27 @@ pub(super) fn project<const N: usize>(
     let mut temp = Vec::with_capacity(ROWS);
     out.clear();
     out.reserve(n);
+    let filtered = bytes.len() == FILTER_REFERENCE;
+    let mut last_predicate = None;
     reference.visit(body, |_, frame, count, range| {
         codec.decode_into::<3>(frame, count, &mut temp)?;
         for &[o, s, p] in &temp[range] {
+            last_predicate = Some(p);
+            if filtered && out.first().is_some_and(|r| r[0] != p) {
+                continue;
+            }
             let mut row = [TermId(0); N];
             row[..3].copy_from_slice(&[p, o, s]);
             out.push(row);
         }
         Ok(true)
     })?;
+    if filtered && last_predicate != out.first().map(|r| r[0]) {
+        return Err(invalid("filtered OSP span ends on another predicate"));
+    }
+    if out.len() != n {
+        return Err(invalid("wrong OSP projection cardinality"));
+    }
     Ok(())
 }
 
@@ -189,6 +245,11 @@ impl<'a> Subjects<'a> {
 
     pub(super) fn project(&mut self, bytes: &[u8]) -> io::Result<Option<&[[TermId; 1]]>> {
         const READ_AHEAD: usize = 64 << 10;
+        // A filtered span may contain unrelated predicates. Only the
+        // full projection decoder can establish the cardinality there.
+        if bytes.len() != REFERENCE {
+            return Ok(None);
+        }
         let reference = Reference::parse(bytes, ROWS)?;
         let offset = reference.start();
         if offset < self.start
