@@ -304,19 +304,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return self.count(perm, &bound);
         }
         let col = bound.len();
+        // With one fixed key the DISTINCT variable leads each sorted tail pair.
+        if col == 1 && let Some(tails) = on_data!(self, |g| g.matching_tail(perm, &bound)) {
+            return bgp::sorted_runs::count(tails);
+        }
         on_data!(self, |g| {
-            if let Some(tails) = g.matching_tail(perm, &bound) {
-                let mut n = 0u64;
-                let mut last = None;
-                for t in tails {
-                    let v = t[col - 1];
-                    if last != Some(v) {
-                        last = Some(v);
-                        n += 1;
-                    }
-                }
-                return n;
-            }
             if let Some(rows) = g.matching_rows(perm, &bound) {
                 let mut n = 0u64;
                 let mut last = None;
