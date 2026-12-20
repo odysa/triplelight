@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Validate paired build receipts, then compare full cold and warm answer cohorts."""
+import argparse
+from collections import Counter, defaultdict
+from hashlib import sha256
+import json
+from math import ceil, isclose
+from pathlib import Path
+from statistics import median
+
+from layout_trials import FILES, NAMES, load_queries, parity, require, schedule
+
+
+def verify_build(row, triples, ledger):
+    name = row["arm"]
+    files = row["files"]
+    require(set(files) == set(FILES), "wrong permutations")
+    require(all(f["bytes"] > 0 and len(bytes.fromhex(f["sha256"])) == 32 for f in files.values()),
+            "invalid file receipt")
+    total = sum(f["bytes"] for f in files.values())
+    require(row["store_bytes"] == total and isclose(row["bytes_per_triple"], total / triples),
+            "invalid size")
+    require(row["wall_s"] > 0 and isclose(row["triples_per_s"], triples / row["wall_s"]), "invalid throughput")
+    require(row["samples"] > 0 and row["sample_period_ms"] > 0
+            and row["peak_allocated_bytes"] >= row["peak_temporary_bytes"] >= 0, "invalid scratch measurement")
+    require(row["verify"]["label"] == name == row["label"] and row["verify"]["wall_s"] > 0, "missing verification")
+    parity(ledger, name, files)
+
+
+def build_summary(rows, triples):
+    return dict(builds=len(rows), bytes_per_triple=rows[0]["store_bytes"] / triples,
+                store_bytes=rows[0]["store_bytes"], pos_bytes=rows[0]["files"]["pos"]["bytes"],
+                triples_per_s=triples / median(r["wall_s"] for r in rows),
+                median_cpu_s=median(r["cpu_s"] for r in rows),
+                median_verify_s=median(r["verify"]["wall_s"] for r in rows),
+                **{key: max(r[key] for r in rows)
+                   for key in ("peak_rss_bytes", "peak_allocated_bytes", "peak_temporary_bytes")})
+
+
+def query_summary(rows, clock, common):
+    ok = [r for r in rows if r["query"] in common]
+    result = dict(attempts=len(rows), outcomes=dict(Counter(r["status"] for r in rows)))
+    if not ok:
+        return result
+    times = sorted(r[clock] for r in ok)
+    elapsed = sum(r["wall_ns"] for r in ok)
+    by_query = defaultdict(list)
+    for row in ok:
+        by_query[row["query"]].append(row[clock])
+    cases = {k: median(v) / 1e6 for k, v in by_query.items()}
+    result.update(query_ms=cases, sum_query_medians_ms=sum(cases.values()),
+                  serial_qps=len(ok) * 1e9 / elapsed,
+                  peak_worker_bytes=max(r["hwm_bytes"] for r in ok),
+                  read_bytes=sum(r["io_delta"] for r in ok),
+                  **{f"p{p}_ms": times[ceil(p * len(times) / 100) - 1] / 1e6 for p in (50, 95, 99)})
+    if not ok[0]["repeat"]:
+        result["serial_qps_with_startup"] = len(ok) * 1e9 / (elapsed + sum(r["startup_ns"] for r in ok))
+    return result
+
+
+def sequence(meta):
+    policies = meta["policies"]
+    names = list(policies)
+    require(names and names[0] == "main" and set(meta["releases"]) == set(names), "missing baseline")
+    tools = {}
+    for name, config in policies.items():
+        require(tuple(config) == NAMES[name], "unexpected policy")
+        release = meta["releases"][name]
+        require(tools.setdefault(config[0], release) == release, "executable substitution")
+    count = len(meta["builds"]) // (2 * len(names))
+    require(count and meta["builds"] == [list(e) for e in schedule(names, count)], "bad build order")
+    require(meta["runs"] > 0 and meta["query_blocks"] >= 0 and meta["triples"] > 0, "invalid controls")
+    return names
+
+
+def read_samples(meta, records):
+    names = sequence(meta)
+    ledger, builds, answers = {}, defaultdict(list), {}
+    for block, arm in meta["builds"]:
+        row = next(records, None)
+        require(row and (row["kind"], row["block"], row["arm"]) == ("build", block, arm), "missing build")
+        verify_build(row, meta["triples"], ledger)
+        builds[arm].append(row)
+    summary = dict(builds={name: build_summary(rows, meta["triples"]) for name, rows in builds.items()})
+    if not meta["query_blocks"]:
+        require(next(records, None) is None, "unexpected queries")
+        return summary
+    queries = list(meta["query_sha256"])
+    require(queries, "no requests")
+    common = set(queries)
+    groups = defaultdict(lambda: defaultdict(list))
+    for mode in ("ids", "http"):
+        clock = mode + "_ns"
+        for block, arm in schedule(names, meta["query_blocks"]):
+            for query in queries:
+                previous = 0
+                for rep in range(meta["runs"] + 1):
+                    row = next(records, None)
+                    require(row and (row["kind"], row["mode"], row["block"], row["arm"], row["query"], row["repeat"])
+                            == ("query", mode, block, arm, query, rep), "missing or reordered query")
+                    require(row["resident_bytes"] == 0, "store pages remained resident")
+                    require(row["status"] not in ("mismatch", "invalid_answer"), "wrong answer")
+                    if row["status"] == "ok":
+                        key = row["typed"]
+                        require(row["start"] == 1 and 0 < row[clock] <= row["wall_ns"] and row["startup_ns"] > 0,
+                                "broken worker or clock")
+                        require(len(key) == 2 and type(key[0]) == int and 0 <= key[0] <= meta["max_rows"]
+                                and len(bytes.fromhex(key[1])) == 32 and row.get("id_rows", key[0]) == key[0],
+                                "bad answer")
+                        require(answers.setdefault(query, key) == key, "typed bag drift")
+                        require(row["read_bytes"] >= previous, "decreasing physical reads")
+                        row["io_delta"] = row["read_bytes"] - previous
+                        previous = row["read_bytes"]
+                    else:
+                        common.discard(query)
+                    groups[mode, "warm" if rep else "cold"][arm].append(row)
+    require(next(records, None) is None, "unexpected extra sample")
+    summary.update(common=sorted(common), excluded=sorted(set(queries) - common), typed=answers)
+    for (mode, phase), runs in groups.items():
+        summary[mode + "_" + phase] = {k: query_summary(v, mode + "_ns", common) for k, v in runs.items()}
+    return summary
+
+
+def report(root):
+    seals = json.loads((root / "complete.json").read_bytes())
+    require(set(seals) == {"samples.jsonl", "setup.json"}, "incomplete receipt")
+    for name, expected in seals.items():
+        require(sha256((root / name).read_bytes()).hexdigest() == expected, "changed receipt")
+    meta = json.loads((root / "setup.json").read_bytes())
+    require(meta["format"] == "layout-ablation-v1" and meta["boot"], "invalid manifest")
+    pins = {name: sha256(" ".join(s.splitlines()).encode()).hexdigest()
+            for name, s in load_queries(meta["suite"])}
+    require(list(pins.items()) == list(meta["query_sha256"].items()), "workload drift")
+    with (root / "samples.jsonl").open("rb") as f:
+        return read_samples(meta, (json.loads(line) for line in f))
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("root", type=Path)
+    print(json.dumps(report(p.parse_args().root), indent=2))
