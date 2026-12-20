@@ -169,6 +169,10 @@ class Index:
         return DIRECTORY.unpack_from(self.data, self.start + DIRECTORY.size * self.slots[i])
 
     def open_source(self):
+        # An offline candidate can be checked against an explicitly
+        # opened OSP index before any one POS representation is chosen.
+        if self.path.name == "osp":
+            return self
         if self.osp is None:
             self.osp = Index(self.path.with_name("osp"), self.stack)
             check(self.osp.count == self.count and self.osp.adaptive == self.adaptive, "wrong OSP version")

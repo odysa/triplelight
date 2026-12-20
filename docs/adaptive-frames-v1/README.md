@@ -619,3 +619,46 @@ Peak RSS changes ranged from −1.6% to +3.2% by the same calculation,
 using one process peak per trial. Smaller temporary arrays did not
 produce a consistent reduction in observed process memory. These results
 do not establish a SPARQL benefit.
+
+## Exact call budgets and scalar prices
+
+The [method and proofs](../../bench/vldb/pos_budget.md) specify the
+candidate menu, cost units, two independent allocation algorithms and
+reproduction commands. The [export receipts](pos-options.json) and
+[complete menu](pos-options.csv.gz) cover 6,144 POS frames across three
+inputs and two codecs. Python validated 26,604 representations against
+6,810,624 original POS row positions, plus all 3,139,072 copied OSP rows.
+Another 4,086 combined-read choices had matching source bytes and call
+counts. All 116,736 previously recorded costs and choices were reproduced.
+
+At one forecast miss per frame the [price sweep](pos-prices.csv.gz) gives
+the following totals on 1,024 sampled frames each. The two columns use
+joint optimization with a per-call charge of zero and 128 byte equivalents.
+Each cell shows stored POS bytes / requested POS plus OSP bytes / extra
+OSP calls. Directory bytes are constant and excluded.
+
+| Sample | Free calls | Price 128 |
+| --- | ---: | ---: |
+| LUBM V5 | 240,318 / 627,716 / 1,387 | 284,084 / 614,826 / 686 |
+| LUBM adaptive | 178,815 / 361,565 / 1,046 | 233,814 / 339,470 / 267 |
+| BSBM V5 | 307,308 / 626,159 / 1,156 | 318,417 / 634,643 / 628 |
+| BSBM adaptive | 219,695 / 413,729 / 1,025 | 249,899 / 413,037 / 336 |
+| WDBench V5 | 445,692 / 1,018,220 / 1,399 | 460,639 / 1,026,631 / 961 |
+| WDBench adaptive | 351,821 / 834,430 / 1,398 | 376,667 / 846,421 / 713 |
+
+Holding WDBench adaptive storage fixed and combining gaps up to 128 bytes
+would request 865,986 bytes and make 931 extra calls. Joint optimization
+reduces both, at a cost of 24,846 additional stored bytes. At price 1,024
+the same input selects all local frames. These prices illustrate a tradeoff.
+Actual syscall costs and cache behavior require separate measurements.
+
+All [73,764 cap optima](pos-caps.csv.gz) agree with the independent
+dynamic program. The [612 recovered plans](pos-plans.csv.gz) all met
+their caps and exact objectives. Exhaustive enumeration also matched on
+all 7,381 ordered instances through four frames with both gains in 0–2.
+There were 3,055 positive dual gaps. The largest relative gap was only
+18.14 parts per million, on BSBM adaptive at rate 6,000. For WDBench
+adaptive at rate 1,000, 94 caps had positive gaps, reaching two scaled-back
+byte equivalents at 752 calls. Integer optimality matters to an exact
+oracle, but the small gaps limit the likely payoff of a more expensive
+build purely for a better numerical objective.

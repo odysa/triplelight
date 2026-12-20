@@ -148,6 +148,31 @@ pub(super) fn choose<'a>(
     Ok(best)
 }
 
+/// Enumerate each physically legal representation, including choices
+/// that the production price bound would prune before encoding.
+#[cfg(test)]
+pub(super) fn alternatives(
+    rows: &[[TermId; 3]],
+    version: IndexVersion,
+    whole: Option<&[u8]>,
+    donors: Option<[Donor; 2]>,
+    slice: Option<block_codec::slice::Interval<'_>>,
+) -> io::Result<Vec<Vec<u8>>> {
+    let mut frames = vec![version.encode(rows)?];
+    if let Some(reference) = whole {
+        frames.push(reference.to_vec());
+    }
+    for donor in donors.into_iter().flatten() {
+        frames.push(donor.encode(rows, version)?);
+    }
+    if let Some((bytes, _)) = slice.and_then(|range| range.encode(&frames[0], rows))
+        && bytes.len() <= shared::MAX_BYTES
+    {
+        frames.push(bytes);
+    }
+    Ok(frames)
+}
+
 pub(super) fn has_donor(bytes: &[u8]) -> bool {
     matches!(bytes.get(24).copied(), Some(PREFIX | SUFFIX))
 }

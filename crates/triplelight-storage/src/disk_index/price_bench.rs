@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{block_codec::slice, model::TermId};
 use sha2::{Digest, Sha256};
+use std::io::{BufWriter, Write};
 use std::os::unix::fs::FileExt;
 use std::{collections::BTreeSet, env, fs, fs::File, path::PathBuf};
 
@@ -75,10 +76,90 @@ fn endpoint_hits(donor: &DiskIndex<3>, first: u64, last: u64, predicate: TermId)
     edges
 }
 
+// A whole or partial donor is read in one call. Slice callbacks record
+// the actual requests, including any bytes read across a physical gap.
+fn check(
+    file: &File,
+    codec: Format,
+    data: &[u8],
+    rows: &[Key],
+    limit: u16,
+    decoded: &mut Vec<Key>,
+) -> (&'static str, usize, usize) {
+    let nbytes = |at| u16::from_le_bytes(data[at..at + 2].try_into().unwrap()) as usize;
+    let n = rows.len();
+    let result = if data.len() < 27 {
+        shared::project(file, data, n, codec, decoded).unwrap();
+        ("whole", nbytes(10) + nbytes(16), 1)
+    } else if slice::encoded(data) {
+        let (mut bytes, mut calls) = (0, 0);
+        slice::project(
+            codec,
+            data,
+            n,
+            rows[n - 1],
+            decoded,
+            limit,
+            |offset, buf| {
+                calls += 1;
+                bytes += buf.len();
+                file.read_exact_at(buf, offset)
+            },
+        )
+        .unwrap();
+        ("slice", bytes, calls)
+    } else if balance::has_donor(data) {
+        balance::project(file, data, n, codec, decoded).unwrap();
+        (
+            if data[24] == 254 { "prefix" } else { "suffix" },
+            nbytes(data.len() - 7),
+            1,
+        )
+    } else {
+        codec.decode_into(data, n, decoded).unwrap();
+        ("inline", 0, 0)
+    };
+    assert_eq!(decoded, rows);
+    result
+}
+
+// Private replay stream for the independent decoder. The original
+// source ranks prevent compacted endpoint samples from inventing
+// adjacency that did not exist on disk.
+fn export_menu(
+    output: &mut impl Write,
+    file: &File,
+    codec: Format,
+    sample: (u64, u64, u64),
+    rows: &[Key],
+    choices: &[Vec<u8>],
+) {
+    for value in [sample.0, sample.1, sample.2, choices.len() as u64] {
+        output.write_all(&value.to_le_bytes()).unwrap();
+    }
+    let mut decoded = Vec::new();
+    for data in choices {
+        let (_, bytes, calls) = check(file, codec, data, rows, 0, &mut decoded);
+        let (_, merged, requests) = check(file, codec, data, rows, u16::MAX, &mut decoded);
+        let crc = crate::block_codec::crc32c(data);
+        for n in [data.len(), bytes, calls, merged, requests] {
+            output
+                .write_all(&u16::try_from(n).unwrap().to_le_bytes())
+                .unwrap();
+        }
+        output.write_all(&crc.to_le_bytes()).unwrap();
+        output.write_all(data).unwrap();
+    }
+}
+
 #[test]
 #[ignore]
 fn projected_pos_prices() {
     let dir = PathBuf::from(env::var_os("TL_FRAME_DIR").expect("set TL_FRAME_DIR"));
+    let export = env::var_os("TL_POS_REPLAY_DIR").map(PathBuf::from);
+    if let Some(root) = &export {
+        fs::create_dir(root).unwrap();
+    }
     let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();
     let osp = DiskIndex::<3>::open(dir.join("osp")).unwrap();
     assert_eq!(pos.len(), osp.len());
@@ -108,6 +189,20 @@ fn projected_pos_prices() {
         write_index_format(File::create_new(&path).unwrap(), count, rows, version).unwrap();
         let donor = DiskIndex::<3>::open(&path).unwrap();
         let file = File::open(&path).unwrap();
+        let mut output = export.as_ref().map(|root| {
+            let destination = root.join(name);
+            fs::create_dir(&destination).unwrap();
+            fs::copy(&path, destination.join("osp")).unwrap();
+            let mut stream = BufWriter::new(File::create_new(destination.join("options")).unwrap());
+            stream.write_all(b"TLCHOI01").unwrap();
+            for n in [selected.len(), ids.len()] {
+                stream.write_all(&(n as u64).to_le_bytes()).unwrap();
+            }
+            for id in &ids {
+                stream.write_all(&id.to_le_bytes()).unwrap();
+            }
+            stream
+        });
         fs::remove_file(&path).unwrap();
         for &(id, ref rows, a, b) in &selected {
             let n = rows.len();
@@ -136,6 +231,19 @@ fn projected_pos_prices() {
                     })
                     .unwrap();
             }
+            let range =
+                || window.interval((first % BLOCK_ROWS) as usize, (last - first + 1) as usize);
+            if let Some(out) = &mut output {
+                let candidates = balance::alternatives(
+                    rows,
+                    version,
+                    whole.as_deref(),
+                    edges.as_ref().and_then(|e| e.donors(&donor, first, last)),
+                    can_slice.then(range),
+                )
+                .unwrap();
+                export_menu(out, &file, codec, (id, a, b), rows, &candidates);
+            }
             for policy in ["budget", "balance", "slice"] {
                 let mut prev = (0, usize::MAX);
                 for rate in [0, 250, 500, 1000, 2000, 6000] {
@@ -143,50 +251,20 @@ fn projected_pos_prices() {
                         .as_ref()
                         .filter(|_| policy != "budget")
                         .and_then(|e| e.donors(&donor, first, last));
-                    let slice = (policy == "slice" && can_slice).then(|| {
-                        window.interval((first % BLOCK_ROWS) as usize, (last - first + 1) as usize)
-                    });
+                    let slice = (policy == "slice" && can_slice).then(range);
                     let data =
                         balance::choose(rate, rows, version, whole.as_deref(), donors, slice)
                             .unwrap();
-                    let nbytes =
-                        |at| u16::from_le_bytes(data[at..at + 2].try_into().unwrap()) as usize;
                     let stored = data.len();
-                    let (kind, source) = if stored < 27 {
-                        shared::project(&file, &data, n, codec, &mut decoded).unwrap();
-                        ("whole", nbytes(10) + nbytes(16))
-                    } else if slice::encoded(&data) {
-                        let mut bytes = 0;
-                        slice::project(
-                            codec,
-                            &data,
-                            n,
-                            rows[n - 1],
-                            &mut decoded,
-                            0,
-                            |offset, buf| {
-                                bytes += buf.len();
-                                file.read_exact_at(buf, offset)
-                            },
-                        )
-                        .unwrap();
-                        ("slice", bytes)
-                    } else if balance::has_donor(&data) {
-                        balance::project(&file, &data, n, codec, &mut decoded).unwrap();
-                        (
-                            if data[24] == 254 { "prefix" } else { "suffix" },
-                            nbytes(stored - 7),
-                        )
-                    } else {
-                        codec.decode_into(&data, n, &mut decoded).unwrap();
-                        ("inline", 0)
-                    };
-                    assert_eq!(&decoded, rows);
+                    let (kind, source, _) = check(&file, codec, &data, rows, 0, &mut decoded);
                     assert!(stored <= local && prev.0 <= stored && prev.1 >= stored + source);
                     prev = (stored, stored + source);
                     eprintln!("{name},{id},{n},{scope},{policy},{rate},{kind},{stored},{source}");
                 }
             }
+        }
+        if let Some(mut out) = output {
+            out.flush().unwrap();
         }
     }
 }
