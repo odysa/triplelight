@@ -34,7 +34,15 @@ fn scratch_size_depends_only_on_default_triples_across_many_named_graphs() {
             }
         })
         .collect();
-    for (n, rows) in [vec![], vec![triple]].into_iter().enumerate() {
+    // The empty graph and one small predicate require no scratch rows.
+    // Two predicates in one block select the full compact fallback.
+    let other = Triple::new(iri("s"), iri("q"), iri("o"));
+    for (rows, scratch_bytes) in [
+        (vec![], 0),
+        (vec![triple.clone()], 0),
+        (vec![triple, other], 2 * 12),
+    ] {
+        let n = rows.len();
         let base = std::sync::Arc::new(MemorySnapshot::from_triples(rows));
         let source = Overlay::from_base(base)
             .with_dataset_changes(&changes)
@@ -47,7 +55,7 @@ fn scratch_size_depends_only_on_default_triples_across_many_named_graphs() {
             assert_eq!(disk.graph_names().len(), changes.len());
             let file = partitioned::private_file(&parent, &dir).unwrap();
             disk.verify_inner(Some(&file)).unwrap();
-            assert_eq!(file.metadata().unwrap().len(), n as u64 * 12);
+            assert_eq!(file.metadata().unwrap().len(), scratch_bytes);
         }
     }
     fs::remove_dir_all(parent).unwrap();

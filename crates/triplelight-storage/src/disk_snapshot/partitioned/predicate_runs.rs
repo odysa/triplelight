@@ -53,6 +53,14 @@ impl Runs {
         Ok((runs.len() <= limit).then_some(Self(runs)))
     }
 
+    pub(super) fn ranges(&self) -> impl Iterator<Item = std::ops::Range<u64>> + '_ {
+        self.0.iter().scan(0, |start, &(_, end)| {
+            let range = *start..end;
+            *start = end;
+            Some(range)
+        })
+    }
+
     /// `input` is ordered by S or O first. P and OTHER select the predicate
     /// and the remaining field. `reference` is the corresponding PSO or POS.
     /// Reusing the PSO run boundaries for POS is safe even if POS is corrupt:
@@ -72,10 +80,10 @@ impl Runs {
             buffer.resize(bytes, 0);
         }
         let (pairs, _) = buffer[..bytes].as_chunks_mut::<16>();
-        let (blocks, _) = pairs.as_chunks_mut::<{ BLOCK_ROWS as usize }>();
         let mut lookup = HashMap::with_capacity(self.0.len());
         let mut runs = Vec::with_capacity(self.0.len());
         let mut next = 0;
+        let (blocks, _) = pairs.as_chunks_mut::<{ BLOCK_ROWS as usize }>();
         for (&(predicate, end), rows) in self.0.iter().zip(blocks) {
             lookup.insert(predicate, runs.len());
             runs.push(Cursor {

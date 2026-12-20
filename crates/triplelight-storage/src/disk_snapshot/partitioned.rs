@@ -1,9 +1,8 @@
 //! Exact verification when a full SPO index does not fit its cache share.
-//! External comparisons partition an order by SPO block boundaries, using
-//! one bounded sort per partition. The scratch checksum detects damaged
-//! work files. With few enough predicates, only SPO and OSP need an external
-//! comparison. The remaining orders match their predicate runs directly.
-//! Equality always requires an exact comparison of every sorted row.
+//! With few enough predicates, verify the P-leading orders one predicate
+//! at a time and match the other orders against those runs. Only oversized
+//! runs need external sorting. With too many predicates, partition each
+//! order by SPO block boundaries instead. Every match is an exact comparison.
 
 mod predicate_runs;
 
@@ -20,6 +19,7 @@ use std::{
     fs::{self, File, OpenOptions},
     hash::BuildHasher,
     io,
+    ops::Range,
     os::unix::fs::{FileExt, OpenOptionsExt},
     path::Path,
 };
@@ -93,9 +93,13 @@ pub(super) fn verify(
     if let (Some(runs), Some(pso), Some(pos), Some(osp)) =
         (runs, find(Perm::Pso), find(Perm::Pos), find(Perm::Osp))
     {
-        // SPO == OSP connects both families. Filtering a fixed predicate
+        // PSO == POS connects the two families. Filtering a fixed predicate
         // preserves (S,O) order in SPO and SOP, and (O,S) in OSP and OPS.
-        let mut buffer = plan.compare(osp, Perm::Osp)?;
+        let mut buffer = if plan.compact {
+            plan.transpose::<12>(&runs, pso, pos)?
+        } else {
+            plan.transpose::<24>(&runs, pso, pos)?
+        };
         runs.compare::<1, 2>(spo, pso, &mut buffer)?;
         runs.compare::<2, 1>(osp, pos, &mut buffer)?;
         if let Some(sop) = find(Perm::Sop) {
@@ -114,7 +118,8 @@ pub(super) fn verify(
 
 struct Plan<'a> {
     file: &'a File,
-    spo: &'a DiskIndex,
+    reference: &'a DiskIndex,
+    range: Range<u64>,
     blocks: usize,
     bounds: Vec<Key>,
     compact: bool,
@@ -145,14 +150,70 @@ impl<'a> Plan<'a> {
         // in any other permutation cannot have a match in compact SPO.
         Ok(Self {
             file,
-            spo,
+            reference: spo,
+            range: 0..spo.len(),
             blocks,
             bounds,
             compact: compact_id(used).is_some(),
         })
     }
 
-    // Return the completed sort buffer for the subsequent predicate scans.
+    /// Compare each PSO run with the same row interval of POS. Reorder POS
+    /// as (P,S,O), including P in every comparison, even at run boundaries.
+    /// Larger runs reuse the external path with PSO as their reference.
+    fn transpose<const W: usize>(
+        &self,
+        runs: &predicate_runs::Runs,
+        pso: &DiskIndex,
+        pos: &DiskIndex,
+    ) -> io::Result<Vec<u8>> {
+        let mut buffer = Vec::new();
+        let capacity = self.blocks as u64 * BLOCK_ROWS;
+        for range in runs.ranges() {
+            let len = range.end - range.start;
+            if len <= capacity {
+                buffer.clear();
+                buffer
+                    .try_reserve_exact(len as usize * W)
+                    .map_err(io::Error::other)?;
+                visit(pos, range.clone(), |rows| {
+                    for &[p, o, s] in rows {
+                        buffer.extend_from_slice(&encode::<W>([p, s, o])?);
+                    }
+                    Ok(())
+                })?;
+                compare_sorted::<W>(pso, range, &mut buffer)?;
+            } else {
+                // Every PSO block passed phase 2. Only the final key of
+                // each partition is needed to route the transposed rows.
+                drop(buffer);
+                let mut bounds = Vec::new();
+                bounds
+                    .try_reserve_exact(len.div_ceil(capacity) as usize)
+                    .map_err(io::Error::other)?;
+                let mut rows = Vec::new();
+                let mut end = range.start;
+                while end < range.end {
+                    end = end.saturating_add(capacity).min(range.end);
+                    pso.read_block_into((end - 1) / BLOCK_ROWS, &mut rows)?;
+                    let at = ((end - 1) % BLOCK_ROWS) as usize;
+                    bounds.push(*rows.get(at).ok_or_else(disagree)?);
+                }
+                let span = Plan {
+                    file: self.file,
+                    reference: pso,
+                    range,
+                    blocks: self.blocks,
+                    bounds,
+                    compact: self.compact,
+                };
+                // Relative to the PSO reference, POS swaps the last two fields.
+                buffer = span.check::<W>(pos, Perm::Sop)?;
+            }
+        }
+        Ok(buffer)
+    }
+
     fn compare(&self, index: &DiskIndex, perm: Perm) -> io::Result<Vec<u8>> {
         if self.compact {
             self.check::<12>(index, perm)
@@ -171,12 +232,10 @@ impl<'a> Plan<'a> {
         index: &DiskIndex,
         perm: Perm,
     ) -> io::Result<Vec<Partition>> {
-        if index.len() != self.spo.len() {
+        if index.len() != self.reference.len() {
             return Err(disagree());
         }
-        let bytes = self
-            .spo
-            .len()
+        let bytes = (self.range.end - self.range.start)
             .checked_mul(W as u64)
             .ok_or_else(|| bad("scratch size overflow"))?;
         self.file.set_len(0)?;
@@ -198,7 +257,7 @@ impl<'a> Plan<'a> {
             inverse[field] = i;
         }
         let mut slot = 0;
-        index.visit_uncached(0..index.block_count(), |rows| {
+        visit(index, self.range.clone(), |rows| {
             for row in rows {
                 let key = inverse.map(|i| row[i]);
                 // Adjacent triples often belong to the same range.
@@ -227,7 +286,7 @@ impl<'a> Plan<'a> {
     fn compare_rows<const W: usize>(&self, partitions: Vec<Partition>) -> io::Result<Vec<u8>> {
         let mut buffer = Vec::new();
         let mut offset = 0u64;
-        for (number, part) in partitions.into_iter().enumerate() {
+        for part in partitions {
             let len = usize::try_from(part.end - offset)
                 .map_err(|_| bad("scratch partition too large"))?;
             if len > buffer.len() {
@@ -240,39 +299,72 @@ impl<'a> Plan<'a> {
             if Sha256::digest(&buffer) != part.hash.finalize() {
                 return Err(bad("verification scratch checksum mismatch"));
             }
+            let start = self.range.start + offset / W as u64;
+            let end = self.range.start + part.end / W as u64;
+            compare_sorted::<W>(self.reference, start..end, &mut buffer)?;
             offset = part.end;
-            let (keys, extra) = buffer.as_chunks_mut::<W>();
-            if !extra.is_empty() {
-                return Err(bad("truncated scratch row"));
-            }
-            if !keys.is_sorted() {
-                sort_run(keys);
-            }
-            let mut sorted = keys.iter();
-            let start = number * self.blocks;
-            self.spo.visit_uncached(
-                start
-                    ..start
-                        .saturating_add(self.blocks)
-                        .min(self.spo.block_count()),
-                |rows| {
-                    for &key in rows {
-                        if sorted.next() != Some(&encode::<W>(key)?) {
-                            return Err(disagree());
-                        }
-                    }
-                    Ok(())
-                },
-            )?;
-            if sorted.next().is_some() {
-                return Err(disagree());
-            }
         }
         if self.file.metadata()?.len() != offset {
             return Err(bad("unexpected verification scratch length"));
         }
         Ok(buffer)
     }
+}
+
+/// A predicate boundary can cut through either endpoint block. Validate
+/// every complete block but expose just the selected rows to the caller.
+fn visit(
+    index: &DiskIndex,
+    range: Range<u64>,
+    mut consume: impl FnMut(&[Key]) -> io::Result<()>,
+) -> io::Result<()> {
+    if range.start > range.end || range.end > index.len() {
+        return Err(disagree());
+    }
+    if range.is_empty() {
+        return Ok(());
+    }
+    let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
+    let mut skip = (range.start % BLOCK_ROWS) as usize;
+    let mut left = range.end - range.start;
+    index.visit_uncached(blocks, |rows| {
+        let rows = rows.get(skip..).ok_or_else(disagree)?;
+        let count = left.min(rows.len() as u64);
+        skip = 0;
+        left -= count;
+        consume(&rows[..count as usize])
+    })?;
+    if left != 0 {
+        return Err(disagree());
+    }
+    Ok(())
+}
+
+fn compare_sorted<const W: usize>(
+    index: &DiskIndex,
+    range: Range<u64>,
+    buffer: &mut [u8],
+) -> io::Result<()> {
+    let (keys, extra) = buffer.as_chunks_mut::<W>();
+    if !extra.is_empty() {
+        return Err(bad("truncated scratch row"));
+    }
+    if !keys.is_sorted() {
+        sort_run(keys);
+    }
+    let mut sorted = keys.iter();
+    visit(index, range, |rows| {
+        for &key in rows {
+            if sorted.next() != Some(&encode::<W>(key)?) {
+                return Err(disagree());
+            }
+        }
+        Ok(())
+    })?;
+    if sorted.next().is_some() {
+        return Err(disagree());
+    }
+    Ok(())
 }
 
 struct Partition {
@@ -354,6 +446,62 @@ mod tests {
                 ]
             })
             .collect()
+    }
+
+    #[test]
+    fn predicate_transposition_spills_only_oversize_runs_across_partial_blocks() {
+        let root = std::env::temp_dir().join(format!("rdf-transpose-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let base = root.join("base");
+        fs::create_dir(&base).unwrap();
+        let file = private_file(&root, &base).unwrap();
+        // The two long groups both start and end inside a physical block.
+        let mut rows = Vec::new();
+        for (p, n) in [5, 527, 17, 601, 48u64].into_iter().enumerate() {
+            for s in 0..n {
+                rows.push([
+                    TermId(s + 1),
+                    TermId(p as u64 + 1),
+                    TermId(1 + (s * 31 + 17) % n),
+                ]);
+            }
+        }
+        for wide in [false, true] {
+            if wide {
+                rows[9][2] = TermId(u64::MAX);
+            }
+            let spo = index(&base.join("spo"), &rows, Perm::Spo);
+            let pso = index(&base.join("pso"), &rows, Perm::Pso);
+            let pos = index(&base.join("pos"), &rows, Perm::Pos);
+            let runs = predicate_runs::Runs::read(&pso).unwrap().unwrap();
+            for blocks in [1, 3] {
+                file.set_len(0).unwrap();
+                let plan = Plan::reference(&file, &spo, blocks).unwrap();
+                let compare = |candidate: &DiskIndex| {
+                    if wide {
+                        plan.transpose::<24>(&runs, &pso, candidate)
+                    } else {
+                        plan.transpose::<12>(&runs, &pso, candidate)
+                    }
+                };
+                compare(&pos).unwrap();
+                let spilled = if blocks == 1 { 601 } else { 0 };
+                assert_eq!(
+                    file.metadata().unwrap().len(),
+                    spilled * if wide { 24 } else { 12 }
+                );
+                for i in [0, 10, 810] {
+                    let mut changed = rows.clone();
+                    changed[i][2].0 += 1234;
+                    let invalid = index(&base.join("changed"), &changed, Perm::Pos);
+                    assert_eq!(
+                        compare(&invalid).unwrap_err().kind(),
+                        ErrorKind::InvalidData
+                    );
+                }
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
