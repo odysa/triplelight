@@ -33,16 +33,16 @@ projection. An independent forward walk checks that oracle in
 `python3 -m unittest bench.vldb.test_path_membership`.
 
 `modes.py` checks all starts and modes against one another. `verify` checks
-the query and manifest hashes and compares all eleven answers to the oracle.
+the query and manifest hashes and compares all fourteen answers to the oracle.
 On Linux, `mode_summary.py` additionally checks paired starts and sample
 counts and reports the mean of the two warm medians per binary and mode.
 Keep first-request measurements separate. Retain the raw report and oracle.
 
 ## Controls
 
-The default `--items 128 --depth 96 --fan-in 192` generates 2,102 triples.
+The default `--items 128 --depth 96 --fan-in 192` generates 2,679 triples.
 Increase each parameter independently to vary demand, shared work and
-unrelated incoming edges. A small control with `--items 12 --depth 12
+unrelated incoming edges. The same fan-in parameter controls the two wide outgoing lists. A small control with `--items 12 --depth 12
 --fan-in 0` favors full reverse traversal.
 
 | Query | Default rows | Purpose |
@@ -57,6 +57,9 @@ unrelated incoming edges. A small control with `--items 12 --depth 12
 | local | 10 | Cheap shallow searches and many unrelated incoming edges |
 | quick | 147 | Direct witnesses |
 | repeated | 128 | One distinct source, many left rows |
+| single_dense | 0 | One source in a complete disconnected component |
+| single_direct | 1 | One direct witness among unrelated outgoing and incoming edges |
+| single_miss | 0 | One source and two disjoint wide neighborhoods |
 
 ## What the optimization tests
 

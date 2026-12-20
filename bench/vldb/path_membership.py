@@ -47,6 +47,10 @@ def graph(items, depth, fan_in):
     for i in range(fan_in):
         for p in ("route", "dense", "local"):
             edges.add((f"noise{i}", p, "goal"))
+        edges.add((f"noise{i}", "wide", "zz"))
+        for x in ("hit", "miss"):
+            edges.add((x, "wide", f"leaf{i}"))
+    edges.add(("hit", "wide", "zz"))
     for i in range(8):
         edges.add((f"l{i}", "local", "goal"))
     return edges
@@ -73,6 +77,16 @@ def iri(x):
 
 
 def cases(edges):
+    for name, source, predicate, target in [
+        ("single_dense", "g0", "dense", "goal"),
+        ("single_direct", "hit", "wide", "zz"),
+        ("single_miss", "miss", "wide", "zz"),
+    ]:
+        body = f"VALUES ?x {{ :{source} }} ?x :{predicate}+ :{target}"
+        query = f"PREFIX : <{NS}> SELECT * WHERE {{ {body} }}\n"
+        rows = [{"x": iri(source)}] if source in reaches(edges, predicate, target, False) else []
+        yield name, query, {"head": {"vars": ["x"]}, "results": {"bindings": rows}}
+
     for name in ("route", "star", "inverse", "reversed", "sequence", "edge", "missing",
                  "dense", "local", "quick", "repeated"):
         kind = "same" if name == "repeated" else "entry"

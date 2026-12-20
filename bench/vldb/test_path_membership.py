@@ -10,9 +10,9 @@ else:
 
 class Membership(unittest.TestCase):
     def test_reverse_oracle_against_each_forward_walk(self):
-        edges = pm.graph(9, 12, 0)
+        edges = pm.graph(9, 12, 3)
         vertices = {"absent"} | {x for a, _, b in edges for x in (a, b)}
-        for predicate in ("local", "route", "dense", "missing"):
+        for predicate in ("local", "route", "dense", "wide", "missing"):
             adjacency = defaultdict(set)
             for x, p, y in edges:
                 if p == predicate:
@@ -34,9 +34,10 @@ class Membership(unittest.TestCase):
 
     def test_full_answers_and_hidden_multiplicity(self):
         edges = pm.graph(128, 96, 192)
-        self.assertEqual(len(edges), 2102)
+        self.assertEqual(len(edges), 2679)
         rows = {k: r["results"]["bindings"] for k, _, r in pm.cases(edges)}
         self.assertEqual({k: len(v) for k, v in rows.items()}, {
+            "single_dense": 0, "single_direct": 1, "single_miss": 0,
             "route": 54, "star": 55, "inverse": 54, "reversed": 54,
             "sequence": 54, "edge": 182, "missing": 0, "dense": 0,
             "local": 10, "quick": 147, "repeated": 128,
