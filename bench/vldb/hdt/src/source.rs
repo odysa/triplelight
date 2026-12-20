@@ -172,7 +172,13 @@ fn literal<'a>(input: &mut &'a str, scratch: &mut Vec<u8>) -> io::Result<Field<'
         scratch.extend_from_slice(b"^^<");
         let offset = scratch.len();
         decode(iri, false, scratch)?;
-        check_iri(&scratch[offset..])?;
+        let datatype = &scratch[offset..];
+        check_iri(datatype)?;
+        // The last quote in an HDT literal terminates its lexical value.
+        // A Unicode escape must not introduce a second possible boundary.
+        if datatype.contains(&b'"') {
+            return Err(invalid("ambiguous HDT datatype delimiter"));
+        }
         scratch.push(b'>');
     } else {
         scratch.extend_from_slice(&raw[end..]);
@@ -269,6 +275,19 @@ mod tests {
         assert_eq!(
             parse(br#"<urn:s> <urn:p> "a\\\"b"."#, &mut scratch).unwrap()[2],
             br#""a\"b""#
+        );
+    }
+
+    #[test]
+    fn a_datatype_escape_cannot_move_the_last_quote_into_the_suffix() {
+        let mut scratch = Vec::new();
+        // Both would otherwise produce the same raw HDT field.
+        let ambiguous = br#"<s> <p> "x"^^<urn:a\u0022^^\u003Curn:b> ."#;
+        let lexical = br#"<s> <p> "x\"^^<urn:a"^^<urn:b> ."#;
+        assert!(parse(ambiguous, &mut scratch).is_err());
+        assert_eq!(
+            parse(lexical, &mut scratch).unwrap()[2],
+            br#""x"^^<urn:a"^^<urn:b>"#
         );
     }
 
