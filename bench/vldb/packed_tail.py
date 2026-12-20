@@ -24,13 +24,14 @@ from run_queries import canonical, load_queries, measure, server
 ARMS = ("off", "decoded", "stream", "reuse", "full")
 LAYOUTS = ("dense", "sparse", "adaptive")
 NS = "urn:tail:"
+NEEDLE_STRIDE = 1021
 
 
 def node(i):
     return f"{NS}x{i:012d}"
 
 
-def graph(n):
+def graph(n, needles=False):
     for i in range(n):
         x = node(i)
         for predicate in ["all", "dense", "even" if i % 2 == 0 else "odd"]:
@@ -38,6 +39,11 @@ def graph(n):
         for predicate, stride in [("third", 3), ("skew", 23), ("sparse", 47), ("rarer", 53)]:
             if i % stride == 0:
                 yield x, predicate, NS + "yes"
+        if needles:
+            if i % NEEDLE_STRIDE == 0:
+                yield x, "needle", NS + "yes"
+            if i <= (n - 1) // NEEDLE_STRIDE:
+                yield x, "cluster", NS + "yes"
         if i < 37:
             yield x, "tiny", NS + "yes"
         if (i * 104729 + 13) % 131 < 63:
@@ -49,7 +55,7 @@ def graph(n):
             yield x, "leaf", NS + "second"
 
 
-def answers(n):
+def answers(n, needles=False):
     def count(value):
         row = {"n": {"type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#integer",
                      "value": str(value)}}
@@ -73,7 +79,7 @@ def answers(n):
 
     total = multiples(6) + multiples(12)
     holes = sum((i * 104729 + 13) % 131 < 63 for i in range(0, n, 2))
-    return {
+    result = {
         "01-dense": count(n),
         "02-holes": count(holes),
         "03-strided": count(multiples(6)),
@@ -94,9 +100,18 @@ def answers(n):
         "18-sparse-three": count(multiples(4 * 47 * 53)),
         "19-skew-sparse": count(multiples(23 * 53)),
     }
+    if needles:
+        result.update({
+            "20-scattered": count(multiples(NEEDLE_STRIDE)),
+            "21-clustered": count(multiples(NEEDLE_STRIDE)),
+            "22-half": count(multiples(2 * NEEDLE_STRIDE)),
+            "23-reverse": count(multiples(5 * NEEDLE_STRIDE)),
+            "24-misses": count(multiples(NEEDLE_STRIDE) - multiples(2 * NEEDLE_STRIDE)),
+        })
+    return result
 
 
-def queries():
+def queries(needles=False):
     def query(names, select="(COUNT(*) AS ?n)", leaf=None):
         extra = {"reverse": ":origin :reverse ?x", "fourth": "?x :leaf :second"}
         patterns = [extra.get(p, f"?x :{p} :yes") for p in names.split()]
@@ -105,7 +120,7 @@ def queries():
         body = " . ".join(patterns)
         return f"PREFIX : <{NS}>\nSELECT {select} WHERE {{ {body} }}\n"
 
-    return {
+    result = {
         "01-dense": query("all dense"),
         "02-holes": query("even holes"),
         "03-strided": query("even third"),
@@ -126,26 +141,37 @@ def queries():
         "18-sparse-three": query("sparse rarer fourth"),
         "19-skew-sparse": query("skew rarer"),
     }
+    if needles:
+        result.update({
+            "20-scattered": query("all needle"),
+            "21-clustered": query("all cluster"),
+            "22-half": query("even needle"),
+            "23-reverse": query("reverse needle"),
+            "24-misses": query("odd needle"),
+        })
+    return result
 
 
-def prepare(root, n):
+def prepare(root, n, needles=False):
     suite = root / "queries"
     suite.mkdir(parents=True)
     triples = 0
     with (root / "input.nt").open("x") as out:
-        for s, p, o in graph(n):
+        for s, p, o in graph(n, needles):
             out.write(f"<{s}> <{NS}{p}> <{o}> .\n")
             triples += 1
-    for name, text in queries().items():
+    for name, text in queries(needles).items():
         (suite / f"{name}.rq").write_text(text)
-    info = dict(items=n, triples=triples, answers=answers(n))
+    info = dict(items=n, triples=triples, answers=answers(n, needles))
+    if needles:
+        info["needles"] = True
     (root / "expected.json").write_text(json.dumps(info, indent=2) + "\n")
     print(n, "centers", triples, "triples")
 
 
 @contextmanager
-def setting(arm, seed=None, trace=False):
-    keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT", "TL_PACKED_BGP")
+def setting(arm, seed=None, filter_mode=None, trace=False):
+    keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT", "TL_PACKED_BGP", "TL_PACKED_FILTER")
     saved = {k: os.environ.get(k) for k in keys}
     try:
         for key in keys:
@@ -157,6 +183,8 @@ def setting(arm, seed=None, trace=False):
         elif arm not in ("off", "main"):
             if seed:
                 os.environ["TL_PACKED_BGP"] = seed
+            if filter_mode:
+                os.environ["TL_PACKED_FILTER"] = filter_mode
             layout, mode = arm.split("-")
             os.environ["TL_PACKED_TAIL"] = mode
             os.environ["TL_PACKED_LAYOUT"] = layout
@@ -172,7 +200,8 @@ def setting(arm, seed=None, trace=False):
 def bench(args):
     info = json.loads((args.directory / "expected.json").read_text())
     suite = load_queries(str(args.directory / "queries"))
-    if dict(suite) != queries() or info["answers"] != answers(info["items"]):
+    needles = info.get("needles", False)
+    if dict(suite) != queries(needles) or info["answers"] != answers(info["items"], needles):
         raise ValueError("suite or reference answers changed")
     if args.seed:
         suite, info["answers"] = packed_seed.suite(info["items"], NS, node)
@@ -204,7 +233,7 @@ def bench(args):
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
         cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
         os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "plain"),
-        bgp_seed=args.seed, reference=info, attempts=[],
+        bgp_seed=args.seed, filter_mode=args.filter, reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)
 
@@ -224,7 +253,7 @@ def bench(args):
                     if stamp and boot.read_text().strip() != stamp:
                         raise RuntimeError("boot changed")
                     result = attempt["queries"] = {}
-                    with setting(arm, args.seed):
+                    with setting(arm, args.seed, args.filter):
                         groups = [[item] for item in suite] if args.isolated else [suite]
                         for group in groups:
                             result.update(modes.measure(release, args.store, mode, group, args.runs))
@@ -253,7 +282,7 @@ def bench(args):
             if arm in ("main", "off"):
                 continue
             checks = coverage[arm] = {}
-            with setting(arm, args.seed, trace=True), tempfile.TemporaryFile() as log:
+            with setting(arm, args.seed, args.filter, trace=True), tempfile.TemporaryFile() as log:
                 with server(binary["candidate"] / "triplelight", args.store, True, plan_log=log) as (url, _):
                     def events(prefix):
                         end = os.fstat(log.fileno()).st_size
@@ -267,7 +296,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_tail ", "packed_seed "))
+                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter "))
                         save()
 
 
@@ -277,6 +306,7 @@ def main():
     make = sub.add_parser("prepare")
     make.add_argument("directory", type=Path)
     make.add_argument("--items", type=int, default=131072)
+    make.add_argument("--needles", action="store_true", help="add scattered and clustered candidates")
     run = sub.add_parser("bench")
     run.add_argument("directory", type=Path)
     run.add_argument("store", type=Path)
@@ -287,6 +317,8 @@ def main():
                      help="run a separate untimed HTTP trace after all timings")
     run.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
     run.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=["adaptive"])
+    run.add_argument("--filter", choices=("sweep", "fence"),
+                     help="apply a bounded streaming filter to small or skewed tail pairs")
     run.add_argument("--seed", choices=("packed", "adaptive"),
                      help="use multi-column seed suite and include a plain intersection control")
     run.add_argument("--only", nargs="+")
@@ -298,7 +330,7 @@ def main():
     if args.command == "prepare":
         if not 32768 <= args.items <= 10**12:
             parser.error("need 32768 to 10^12 centers")
-        prepare(args.directory, args.items)
+        prepare(args.directory, args.items, args.needles)
     else:
         choices = (args.modes, args.arms, args.layouts)
         if min(args.runs, args.passes) < 1 or any(len(set(x)) != len(x) for x in choices):
