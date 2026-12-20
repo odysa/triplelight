@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-from workloads import closed_walks, products, returns, supports
+from workloads import bridges, closed_walks, products, returns, supports
 
 
 def unpack(root, destination):
@@ -89,7 +89,7 @@ def check_logs(root, rows):
     for samples in rows.values():
         for r in samples:
             seen["events", r["worker"]].extend(r["batches"])
-            for name in ("factor", "support", "closed"):
+            for name in ("factor", "support", "closed", "bridge"):
                 if name + "_stats" in r:
                     seen[name, r["worker"]].extend(r[name + "_stats"])
     for (name, i), records in seen.items():
