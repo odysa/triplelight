@@ -34,6 +34,12 @@ class Dispatch(unittest.TestCase):
                                       "tail.build": 1, "tail.sparse": 1,
                                       "frames.direct": 2, "frames.osp": 1})
 
+    def test_fence_visits_are_separate_from_postings(self):
+        raw = (b"packed_filter mode=fence input_rows=65 target_blocks=300 visits=51 direct_frames=49\n"
+               b"packed_filter mode=sweep input_rows=65 target_blocks=300 visits=321 direct_frames=30\n")
+        self.assertEqual(events(raw), {"filter.fence": 1, "filter.sweep": 1, "frames.target": 600,
+                                      "frames.visits": 372, "frames.direct": 79})
+
     def test_timeout_never_recycles_previous_evidence_or_reveals_query(self):
         log = io.BytesIO(b'packed_seed access=packed-seed rows=10\n')
         worker = SimpleNamespace(ask=lambda q: (dict(status="timeout", wall_ns=3, debug=q), None))
