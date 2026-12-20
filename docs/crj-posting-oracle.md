@@ -2782,3 +2782,26 @@ python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
     "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/prices.jsonl"
 cmp "$PRIVATE/prices.jsonl" "$r/sink/prices.jsonl"
 ```
+
+### Worker check for mixed component prices
+
+The [redacted worker ledger](../bench/results/crj-posting-oracle/sink/bids.jsonl)
+records 130 runs of `495c42b3d8a2cc7815b634fc997534a4c758be7a`.
+For each of ten requests the [checker](../bench/vldb/crj/postings/sink_bid_dispatch.py)
+compares all 16 reported price and search counters in each of the ten
+priced arms against the preceding predictions. It also checks the three
+same-binary controls, probe counts, demand shapes and independent typed
+answers. All match. The worker reports unused posting credit and uses
+private prices zero or one, so it needs no partially paid private event
+counter. Allocation peaks are observations. This compares logical work
+and seeks without estimating wall time.
+
+```sh
+s=bench.vldb.crj.postings.sink_bid_dispatch
+python3 -B -m "$s" report
+# Optional private rerun with the worker built at the revision above.
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/bid-worker"
+python3 -B -m "$s" project "$WORKER" "$PRIVATE/bid-worker/probe" \
+    --revision 495c42b3d8a2cc7815b634fc997534a4c758be7a > "$PRIVATE/bid-worker.jsonl"
+python3 -B -m "$s" report --ledger "$PRIVATE/bid-worker.jsonl"
+```
