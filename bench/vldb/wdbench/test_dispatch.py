@@ -67,6 +67,17 @@ class Dispatch(Fixture):
                 with self.assertRaises(ValueError):
                     worker_env(args)
 
+    def test_open_controls_cannot_leak_between_workers(self):
+        with patch.dict("os.environ", {"TL_CRJ_OPEN": "old", "TL_CRJ_OPEN_LOG": "old"}, clear=True):
+            self.assertEqual(worker_env(SimpleNamespace()), {})
+            args = SimpleNamespace(crj="meeting", open="lazy")
+            timed = dict(TL_CRJ="meeting", TL_CRJ_OPEN="lazy")
+            self.assertEqual(worker_env(args), timed)
+            args.open_path = self.root / "open"
+            self.assertEqual(worker_env(args), dict(timed, TL_CRJ_OPEN_LOG=str(args.open_path)))
+            args.open = None
+            self.assertEqual(worker_env(args), dict(TL_CRJ="meeting"))
+
     def test_timed_run_creates_no_sidecar(self):
         args = SimpleNamespace(output=self.root, crj="paired", dispatch_log=False)
         with dispatch.capture(args) as done:

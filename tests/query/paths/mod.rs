@@ -3,6 +3,7 @@
 mod bridge;
 mod closed;
 mod closed_count;
+mod open;
 mod reachability;
 
 use triplelight::exec::{query, QueryResult};

@@ -1,0 +1,4620 @@
+{
+  "attempts": {
+    "ok": 9060,
+    "memory_limit": 1724
+  },
+  "panels": {
+    "default1": {
+      "routes": {
+        "main": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "disabled": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "open-witness": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-overlap": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-count": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-pivot": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        },
+        "open-lazy": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        },
+        "open-compact": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        }
+      }
+    },
+    "default8": {
+      "routes": {
+        "main": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "disabled": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "open-witness": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-overlap": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-empty"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-count": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-pivot": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        },
+        "open-lazy": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        },
+        "open-compact": {
+          "disjoint-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-16-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-16-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "disjoint-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "disjoint-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "leaf-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "cycle-192-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "cycle-192-reverse": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        }
+      },
+      "ids": {
+        "main": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 8.266862,
+            "wins": 28,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "chain-192-forward"
+          }
+        },
+        "disabled": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 8.096172,
+            "wins": 28,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "chain-192-forward"
+          }
+        },
+        "open-witness": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.884686,
+            "wins": 28,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "split-192-reverse"
+          }
+        },
+        "open-overlap": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.74245,
+            "wins": 27,
+            "ties": 0,
+            "losses": {
+              "disjoint-16-reverse": 0.77632
+            },
+            "largest_gain": "split-192-reverse"
+          }
+        },
+        "open-count": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 0.976773,
+            "wins": 10,
+            "ties": 0,
+            "losses": {
+              "disjoint-16-forward": 0.98124,
+              "disjoint-16-reverse": 0.774228,
+              "leaf-16-forward": 0.897742,
+              "leaf-16-reverse": 0.983023,
+              "domain-16-reverse": 0.878699,
+              "overlap-16-forward": 0.876156,
+              "overlap-16-reverse": 0.914035,
+              "split-16-forward": 0.933858,
+              "chain-16-forward": 0.941744,
+              "cycle-16-forward": 0.710118,
+              "cycle-16-reverse": 0.722893,
+              "disjoint-192-forward": 0.864499,
+              "disjoint-192-reverse": 0.837879,
+              "overlap-192-forward": 0.778296,
+              "overlap-192-reverse": 0.722589,
+              "chain-192-forward": 0.670121,
+              "chain-192-reverse": 0.682708,
+              "cycle-192-reverse": 0.996938
+            },
+            "largest_gain": "split-192-forward"
+          }
+        },
+        "open-pivot": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.003367,
+            "wins": 10,
+            "ties": 0,
+            "losses": {
+              "leaf-16-forward": 0.817816,
+              "leaf-16-reverse": 0.90284,
+              "domain-16-forward": 0.968533,
+              "domain-16-reverse": 0.841117,
+              "overlap-16-forward": 0.854759,
+              "overlap-16-reverse": 0.717284,
+              "split-16-forward": 0.83519,
+              "split-16-reverse": 0.98298,
+              "chain-16-reverse": 0.99561,
+              "cycle-16-forward": 0.950965,
+              "cycle-16-reverse": 0.930131,
+              "leaf-192-forward": 0.950857,
+              "leaf-192-reverse": 0.978279,
+              "overlap-192-forward": 0.935521,
+              "overlap-192-reverse": 0.930835,
+              "split-192-reverse": 0.935381,
+              "chain-192-forward": 0.767317,
+              "chain-192-reverse": 0.743572
+            },
+            "largest_gain": "disjoint-192-reverse"
+          }
+        },
+        "open-lazy": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 0.911481,
+            "wins": 3,
+            "ties": 0,
+            "losses": {
+              "disjoint-16-forward": 0.940232,
+              "disjoint-16-reverse": 0.889968,
+              "leaf-16-forward": 0.94985,
+              "leaf-16-reverse": 0.863678,
+              "domain-16-forward": 0.927598,
+              "domain-16-reverse": 0.854716,
+              "overlap-16-forward": 0.856925,
+              "overlap-16-reverse": 0.764154,
+              "split-16-forward": 0.745746,
+              "split-16-reverse": 0.873124,
+              "chain-16-forward": 0.898354,
+              "chain-16-reverse": 0.94156,
+              "cycle-16-forward": 0.986212,
+              "cycle-16-reverse": 0.986857,
+              "disjoint-192-forward": 0.805481,
+              "disjoint-192-reverse": 0.926874,
+              "leaf-192-forward": 0.868944,
+              "leaf-192-reverse": 0.862864,
+              "domain-192-forward": 0.993136,
+              "domain-192-reverse": 0.944389,
+              "overlap-192-forward": 0.961126,
+              "overlap-192-reverse": 0.874041,
+              "split-192-forward": 0.947323,
+              "split-192-reverse": 0.85153,
+              "chain-192-forward": 0.993947
+            },
+            "largest_gain": "cycle-192-forward"
+          }
+        }
+      },
+      "http": {
+        "main": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 2.429912,
+            "wins": 28,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "chain-192-forward"
+          }
+        },
+        "disabled": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 2.406408,
+            "wins": 28,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "chain-192-forward"
+          }
+        },
+        "open-witness": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.352985,
+            "wins": 28,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "cycle-192-forward"
+          }
+        },
+        "open-overlap": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.293899,
+            "wins": 28,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "cycle-192-forward"
+          }
+        },
+        "open-count": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.024771,
+            "wins": 15,
+            "ties": 0,
+            "losses": {
+              "disjoint-16-forward": 0.991314,
+              "disjoint-16-reverse": 0.995557,
+              "overlap-16-forward": 0.98007,
+              "chain-16-reverse": 0.989657,
+              "cycle-16-forward": 0.90182,
+              "cycle-16-reverse": 0.960062,
+              "disjoint-192-forward": 0.995245,
+              "overlap-192-forward": 0.993282,
+              "overlap-192-reverse": 0.95191,
+              "chain-192-forward": 0.887996,
+              "chain-192-reverse": 0.895421,
+              "cycle-192-forward": 0.996566,
+              "cycle-192-reverse": 0.97924
+            },
+            "largest_gain": "split-192-forward"
+          }
+        },
+        "open-pivot": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.022797,
+            "wins": 17,
+            "ties": 0,
+            "losses": {
+              "leaf-16-forward": 0.994046,
+              "overlap-16-forward": 0.958873,
+              "split-16-forward": 0.985983,
+              "cycle-16-forward": 0.988056,
+              "leaf-192-forward": 0.97943,
+              "leaf-192-reverse": 0.997599,
+              "overlap-192-reverse": 0.985595,
+              "split-192-forward": 0.958636,
+              "split-192-reverse": 0.949586,
+              "chain-192-forward": 0.897894,
+              "chain-192-reverse": 0.943161
+            },
+            "largest_gain": "domain-16-reverse"
+          }
+        },
+        "open-lazy": {
+          "common": [
+            "disjoint-16-forward",
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.027296,
+            "wins": 21,
+            "ties": 0,
+            "losses": {
+              "overlap-16-forward": 0.99666,
+              "split-16-forward": 0.98963,
+              "cycle-16-reverse": 0.992155,
+              "disjoint-192-reverse": 0.99747,
+              "leaf-192-reverse": 0.989112,
+              "split-192-forward": 0.956128,
+              "split-192-reverse": 0.987821
+            },
+            "largest_gain": "overlap-192-forward"
+          }
+        }
+      }
+    },
+    "pressure1": {
+      "routes": {
+        "main": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "disabled": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "open-witness": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-overlap": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-count": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-pivot": {
+          "leaf-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": true
+          },
+          "overlap-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": true
+          }
+        },
+        "open-lazy": {
+          "leaf-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": true
+          }
+        },
+        "open-compact": {
+          "leaf-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": true
+          }
+        }
+      },
+      "ids": {
+        "main": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "disabled": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-witness": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-overlap": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-count": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-pivot": {
+          "common": [
+            "leaf-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "gained": [
+            "domain-32768-forward"
+          ],
+          "lost": [],
+          "paired": {
+            "geomean": 0.986328,
+            "wins": 2,
+            "ties": 0,
+            "losses": {
+              "leaf-32768-forward": 0.932416
+            },
+            "largest_gain": "overlap-32768-forward"
+          }
+        },
+        "open-lazy": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.03663,
+            "wins": 2,
+            "ties": 0,
+            "losses": {
+              "domain-32768-forward": 0.94532,
+              "split-32768-forward": 0.986736
+            },
+            "largest_gain": "leaf-32768-forward"
+          }
+        }
+      },
+      "http": {
+        "main": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "disabled": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-witness": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-overlap": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-count": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-pivot": {
+          "common": [
+            "leaf-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "gained": [
+            "domain-32768-forward"
+          ],
+          "lost": [],
+          "paired": {
+            "geomean": 1.18487,
+            "wins": 3,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "leaf-32768-forward"
+          }
+        },
+        "open-lazy": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.578452,
+            "wins": 3,
+            "ties": 0,
+            "losses": {
+              "split-32768-forward": 0.972059
+            },
+            "largest_gain": "leaf-32768-forward"
+          }
+        }
+      }
+    },
+    "pressure8": {
+      "routes": {
+        "main": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "disabled": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [],
+            "pivot_declined": false
+          }
+        },
+        "open-witness": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-overlap": {
+          "leaf-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-count": {
+          "leaf-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "memory_limit",
+            "route": [
+              "open-count-refused",
+              "open-witness-refused"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-pivot": {
+          "leaf-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          },
+          "overlap-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-pivot"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        },
+        "open-lazy": {
+          "leaf-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-lazy"
+            ],
+            "pivot_declined": false
+          }
+        },
+        "open-compact": {
+          "leaf-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "domain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "overlap-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "split-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-compact"
+            ],
+            "pivot_declined": false
+          },
+          "chain-32768-forward": {
+            "status": "ok",
+            "route": [
+              "open-count"
+            ],
+            "pivot_declined": true
+          }
+        }
+      },
+      "ids": {
+        "main": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "disabled": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-witness": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-overlap": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-count": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "chain-32768-forward"
+          ],
+          "gained": [
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": {
+            "geomean": 9.917946,
+            "wins": 2,
+            "ties": 0,
+            "losses": {
+              "overlap-32768-forward": 0.646542,
+              "chain-32768-forward": 0.878458
+            },
+            "largest_gain": "domain-32768-forward"
+          }
+        },
+        "open-pivot": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 2.634651,
+            "wins": 3,
+            "ties": 0,
+            "losses": {
+              "leaf-32768-forward": 0.880583,
+              "chain-32768-forward": 0.880895
+            },
+            "largest_gain": "domain-32768-forward"
+          }
+        },
+        "open-lazy": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.213717,
+            "wins": 5,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "chain-32768-forward"
+          }
+        }
+      },
+      "http": {
+        "main": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "disabled": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-witness": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-overlap": {
+          "common": [],
+          "gained": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "lost": [],
+          "paired": null
+        },
+        "open-count": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "chain-32768-forward"
+          ],
+          "gained": [
+            "split-32768-forward"
+          ],
+          "lost": [],
+          "paired": {
+            "geomean": 3.27856,
+            "wins": 2,
+            "ties": 0,
+            "losses": {
+              "overlap-32768-forward": 0.677599,
+              "chain-32768-forward": 0.889584
+            },
+            "largest_gain": "domain-32768-forward"
+          }
+        },
+        "open-pivot": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.942857,
+            "wins": 4,
+            "ties": 0,
+            "losses": {
+              "chain-32768-forward": 0.848706
+            },
+            "largest_gain": "domain-32768-forward"
+          }
+        },
+        "open-lazy": {
+          "common": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "gained": [],
+          "lost": [],
+          "paired": {
+            "geomean": 1.319001,
+            "wins": 5,
+            "ties": 0,
+            "losses": {},
+            "largest_gain": "leaf-32768-forward"
+          }
+        }
+      }
+    }
+  }
+}
