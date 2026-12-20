@@ -1,5 +1,8 @@
 # What mirrored CRJ trials control
 
+[Measured timings and worker generations](crj-corpus-mirror-results.md) ·
+[A minimax schedule for follow-up trials](crj-corpus-balance.md)
+
 The [cohort verifier](crj-corpus-cohorts.md) checks starts, failures,
 typed bags and traversal counts. The [mirror analysis](../bench/vldb/crj/corpus_mirrors.py)
 asks two additional questions. Do per-query latency differences persist
@@ -163,8 +166,8 @@ enabled and supply correctness and work evidence only.
 ```sh
 c=bench/vldb/crj
 b=bench/results/crj-corpus
-python3 -B "$c/corpus_cohort.py" "$b" --complete --verify "$b/cohorts/summary.json"
-python3 -B "$c/corpus_mirrors.py" "$b" --complete
+python3 -B "$c/corpus_cohort.py" "$b" --verify "$b/cohorts/summary.json"
+python3 -B "$c/corpus_mirrors.py" "$b" --verify "$b/cohorts/mirrors.json"
 python3 -B "$c/corpus_mirrors.py" "$b" --rows ids > mirror-ids.tsv
 python3 -B "$c/corpus_mirrors.py" "$b" --rows http > mirror-http.tsv
 python3 -B -m unittest discover -s "$c" -p 'test_corpus*.py'
