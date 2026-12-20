@@ -1,0 +1,26 @@
+{
+  "blocks": {
+    "cases": 4096,
+    "discrepancies": 0,
+    "maximum_memo": "5/2",
+    "maximum_union": "2",
+    "tight": 3680,
+    "vectors": 3726556
+  },
+  "unit": {
+    "cases": 4096,
+    "discrepancies": 0,
+    "maximum_memo": "5/2",
+    "maximum_union": "2",
+    "tight": 1972,
+    "vectors": 3726556
+  },
+  "weighted": {
+    "cases": 4096,
+    "discrepancies": 0,
+    "maximum_memo": "8/3",
+    "maximum_union": "2",
+    "tight": 1038,
+    "vectors": 3726556
+  }
+}
