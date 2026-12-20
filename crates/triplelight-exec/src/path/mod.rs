@@ -51,6 +51,7 @@ mod cycles;
 mod edge;
 mod frontier;
 mod links;
+mod physical;
 mod product;
 mod source;
 mod star;

@@ -11,6 +11,7 @@ use crate::{
     Ctx, Row, UNBOUND,
     bgp::DISCONNECTED_COST,
     model::{Perm, TermId},
+    path::physical::Scope,
     pattern::Slot,
     sparql::TriplePattern,
     storage::Snapshot,
@@ -52,28 +53,24 @@ fn seek<G: Snapshot + ?Sized>(g: &G, prefix: &[TermId], from: TermId) -> Option<
         .unwrap_or_else(|e| storage_failure(e))
 }
 
-impl Plan {
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Prove that the ordinary greedy producer emits (a,x,b,y) in this
     /// lexicographic order. Keeping guards as filters preserves that order.
-    pub(super) fn recognize<S: Snapshot + ?Sized>(
-        ctx: &Ctx<'_, S>,
-        patterns: &[TriplePattern],
-        ends: [usize; 2],
-    ) -> Option<Self> {
+    pub(super) fn domain_plan(&self, patterns: &[TriplePattern], ends: [usize; 2]) -> Option<Plan> {
         let policy = policy()?;
-        if ctx.stats.is_some() || ctx.auto_wide_tables || ctx.force_wide_tables {
+        if self.stats.is_some() || self.auto_wide_tables || self.force_wide_tables {
             return None;
         }
         let [first, second, edge, rest @ ..] = patterns else {
             return None;
         };
-        let [Slot::Var(a), Slot::Const(Some(labels)), Slot::Var(x)] = ctx.slots(first) else {
+        let [Slot::Var(a), Slot::Const(Some(labels)), Slot::Var(x)] = self.slots(first) else {
             return None;
         };
-        let [Slot::Var(b), Slot::Const(Some(other)), Slot::Var(y)] = ctx.slots(second) else {
+        let [Slot::Var(b), Slot::Const(Some(other)), Slot::Var(y)] = self.slots(second) else {
             return None;
         };
-        let [Slot::Var(u), Slot::Const(Some(link)), Slot::Var(v)] = ctx.slots(edge) else {
+        let [Slot::Var(u), Slot::Const(Some(link)), Slot::Var(v)] = self.slots(edge) else {
             return None;
         };
         let slots = [a, x, b, y];
@@ -90,13 +87,13 @@ impl Plan {
         let guard = match rest {
             [] => None,
             [one] | [one, _] => {
-                let [Slot::Var(root), Slot::Const(Some(p)), Slot::Const(Some(c))] = ctx.slots(one)
+                let [Slot::Var(root), Slot::Const(Some(p)), Slot::Const(Some(c))] = self.slots(one)
                 else {
                     return None;
                 };
                 if root != a
                     || (rest.len() == 2
-                        && ctx.slots(&rest[1])
+                        && self.slots(&rest[1])
                             != [Slot::Var(b), Slot::Const(Some(p)), Slot::Const(Some(c))])
                 {
                     return None;
@@ -105,9 +102,9 @@ impl Plan {
             }
             _ => return None,
         };
-        let label_edges = ctx.count(Perm::Pso, &[labels]);
-        let link_edges = ctx.count(Perm::Pso, &[link]);
-        let least = guard.map_or(label_edges, |g| ctx.count(Perm::Pos, &g).min(label_edges));
+        let label_edges = self.count(Perm::Pso, &[labels]);
+        let link_edges = self.count(Perm::Pso, &[link]);
+        let least = guard.map_or(label_edges, |g| self.count(Perm::Pos, &g).min(label_edges));
         // Avoid both a disconnected step and a tie affected by floating point rounding.
         if label_edges > link_edges
             || link_edges >= least.saturating_mul(DISCONNECTED_COST)
@@ -119,12 +116,12 @@ impl Plan {
             && least < label_edges
         {
             // A unary first step fixes a. The next step must bind x before b.
-            let first = on_data!(ctx, |g| seek(g, &prefix, UNBOUND))?;
-            if ctx.count(Perm::Pso, &[labels, first]) > ctx.count(Perm::Pso, &[link, first]) {
+            let first = on_data!(self, |g| seek(g, &prefix, UNBOUND))?;
+            if self.count(Perm::Pso, &[labels, first]) > self.count(Perm::Pso, &[link, first]) {
                 return None;
             }
         }
-        Some(Self {
+        Some(Plan {
             policy,
             labels,
             link,
@@ -137,33 +134,43 @@ impl Plan {
         })
     }
 
-    pub(super) fn filter<S: Snapshot + ?Sized>(
-        self,
-        ctx: &Ctx<'_, S>,
+    pub(super) fn domain_filter(
+        &self,
+        plan: Plan,
         input: &Row,
         batch: &mut Demands<'_>,
     ) -> Option<Vec<Row>> {
         let mut stats = Stats::default();
-        let result = on_data!(ctx, |g| self.evaluate(ctx, g, input, batch, &mut stats));
-        stats.report(self.policy, result.is_some(), batch.count);
+        let result = on_data!(self, |graph| {
+            let scope = Scope {
+                graph,
+                budget: self.budget,
+                interrupt: self.interrupt,
+            };
+            plan.evaluate(&scope, self.row_bytes(), input, batch, &mut stats)
+        });
+        stats.report(plan.policy, result.is_some(), batch.count);
         result
     }
+}
 
-    fn evaluate<S: Snapshot + ?Sized, G: Snapshot + ?Sized>(
+impl Plan {
+    fn evaluate<G: Snapshot + ?Sized>(
         &self,
-        ctx: &Ctx<'_, S>,
-        graph: &G,
+        ctx: &Scope<'_, G>,
+        row_bytes: u64,
         input: &Row,
         batch: &mut Demands<'_>,
         stats: &mut Stats,
     ) -> Option<Vec<Row>> {
+        let graph = ctx.graph;
         let palette = Palette::read(graph, self.labels)?;
         stats.width = palette.width;
         let layout = Layout::plan(self.label_edges)?;
         let width = self.link_edges.clamp(128, 65536) as usize;
         let bytes = layout
             .bytes()
-            .checked_add((width as u64) * 8 + ctx.row_bytes() * 2)?;
+            .checked_add((width as u64) * 8 + row_bytes * 2)?;
         let _held = ctx.budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
         stats.reserved = bytes;
         let mut column = layout.allocate()?;
@@ -198,7 +205,7 @@ impl Plan {
             }
         }
         let mut relations = Relations::default();
-        let mut out = ctx.list(ctx.row_bytes());
+        let mut out = ctx.list(row_bytes);
         let mut row = input.clone();
         let [a, x, b, y] = self.slots;
         fan(
