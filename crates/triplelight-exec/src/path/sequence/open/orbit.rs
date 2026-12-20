@@ -84,14 +84,12 @@ impl Total {
 struct Remainder {
     roots: usize,
     key: u64,
-    weight: u64,
 }
 
 impl Remainder {
-    fn include(&mut self, key: TermId, degree: u64) -> Option<()> {
+    fn include(&mut self, key: TermId) -> Option<()> {
         self.roots = self.roots.checked_add(1)?;
         self.key ^= key.0;
-        self.weight = self.weight.checked_add(degree)?;
         Some(())
     }
 
@@ -99,7 +97,6 @@ impl Remainder {
         if degree != 0 {
             self.roots = self.roots.checked_sub(1)?;
             self.key ^= key.0;
-            self.weight = self.weight.checked_sub(degree)?;
         }
         Some(())
     }
@@ -239,21 +236,6 @@ impl<'a> Search<'a> {
     ) -> Option<(Total, Remainder)> {
         let (root, path) = start;
         let check = || ctx.check();
-        if left.roots == 1 || path.period == self.edges {
-            // A period as large as the predicate consumes every edge.
-            // In that case every overlap key is on this same cycle.
-            let mut answer = path.root()?;
-            answer.extra = answer.extra.checked_mul(left.weight)?;
-            answer.volume =
-                Volume::functional(path.tail.checked_add(path.period)?, left.roots as u64)?;
-            return Some((
-                Total {
-                    roots: left.roots,
-                    sum: answer,
-                },
-                Remainder::default(),
-            ));
-        }
         let mut suffix = ctx.graph.probe(Perm::Pso);
         let mut total = Total::default();
         let mut at = root;
@@ -345,17 +327,27 @@ impl Suffix {
     ) -> Option<(Total, Remainder)> {
         let mut start = None;
         let mut left = Remainder::default();
+        let mut done = Total::default();
         let check = || ctx.check();
-        let hits = self.overlap(ctx.graph, check, |id, suffix| {
+        self.overlap(ctx.graph, check, |id, suffix| {
             if start.is_none() {
                 start = Some((id, trial.discover(id, &check)?));
             }
-            trial.charge()?;
-            left.include(id, count(suffix, &[self.edge, id]))?;
+            let (_, path) = start?;
+            if path.period == trial.edges {
+                // A cycle consuming the entire predicate contains every
+                // overlap key. Count these weights directly during the scan.
+                trial.charge()?;
+                done.contribute(path.root()?, count(suffix, &[self.edge, id]))?;
+            } else {
+                // Defer the degree to the verified visit. Probing twice
+                // would exhaust the guard on two tails of a shared cycle.
+                left.include(id)?;
+            }
             Some(true)
         })?;
-        if hits == 0 {
-            return Some((Total::default(), left));
+        if left.roots == 0 {
+            return Some((done, left));
         }
         let (total, left) = trial.cover(ctx, start?, self.edge, left)?;
         if left.roots > 1 || left.roots == 1 && method == Method::Cover {
@@ -410,11 +402,14 @@ impl Suffix {
                 Some(total)
             } else {
                 // Every consumed key was distinct and in the overlap.
-                // Its complement is proved to be this single weighted ID.
+                // Its complement is proved to be this single ID.
+                let id = TermId(left.key);
                 trial
-                    .individual(ctx, &mut compact, incoming, TermId(left.key), method)
+                    .individual(ctx, &mut compact, incoming, id, method)
                     .and_then(|answer| {
-                        total.contribute(answer, left.weight)?;
+                        trial.charge()?;
+                        let mut suffix = ctx.graph.probe(Perm::Pso);
+                        total.contribute(answer, count(&mut *suffix, &[self.edge, id]))?;
                         trial.recovered = 1;
                         Some(total)
                     })
