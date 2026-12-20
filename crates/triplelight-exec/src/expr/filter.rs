@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::hash::BuildHasher;
 use triplelight_rdf::Term;
 
-/// One slot per hash bucket, scoped to a single pure conjunct. A full-key
+/// A short bounded probe per key, scoped to a single pure conjunct. A full-key
 /// comparison covers collisions and unbound terms. The seed disperses
 /// inline strings as well as sequential IDs. Eviction only costs work.
 struct Verdicts<const N: usize> {
@@ -25,11 +25,20 @@ impl<const N: usize> Verdicts<N> {
 
     #[inline]
     fn test(&mut self, ids: [TermId; N], evaluate: impl FnOnce() -> bool) -> bool {
-        let i = self.seed.hash_one(ids) as usize & (self.slots.len() - 1);
-        let slot = &mut self.slots[i];
-        if slot.0 == ids && let Some(result) = slot.1 { return result }
+        let mask = self.slots.len() - 1;
+        let start = self.seed.hash_one(ids) as usize & mask;
+        let mut target = start;
+        // Cycling through a small vocabulary can make even a few direct
+        // collisions expensive. Try adjacent entries, stopping at an empty
+        // slot (we never remove entries). On saturation replace the first.
+        for offset in 0..4 {
+            let index = (start + offset) & mask;
+            let (key, verdict) = &self.slots[index];
+            let Some(result) = *verdict else { target = index; break };
+            if *key == ids { return result }
+        }
         let result = evaluate();
-        *slot = (ids, Some(result));
+        self.slots[target] = (ids, Some(result));
         result
     }
 }
@@ -239,13 +248,32 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn direct_verdict_misses_and_eviction_never_alias() {
+    fn colliding_verdicts_reuse_their_full_keys() {
+        let mut memo = Verdicts::new(16);
+        let mut buckets = vec![Vec::new(); 8];
+        for i in 0..33 {
+            let ids = [TermId(i)];
+            let index = memo.seed.hash_one(ids) as usize & 7;
+            buckets[index].push(ids);
+        }
+        let same = buckets.iter().find(|b| b.len() >= 5).unwrap();
+        for (i, &key) in same[..4].iter().enumerate() {
+            assert_eq!(memo.test(key, || i % 2 == 0), i % 2 == 0);
+        }
+        for (i, &key) in same[..4].iter().enumerate() {
+            assert_eq!(memo.test(key, || panic!("lost colliding entry")), i % 2 == 0);
+        }
+        assert!(!memo.test(same[4], || false));
+        assert!(memo.test(same[0], || true));
+    }
+
+    #[test]
+    fn verdict_misses_and_eviction_never_alias() {
         let mut memo = Verdicts::new(1);
         let a = [UNBOUND, UNBOUND];
         let b = [TermId(1), UNBOUND];
