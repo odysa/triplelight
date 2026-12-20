@@ -7,7 +7,6 @@ use std::io::{self, BufRead, BufReader, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use triplelight::embedded::Database;
-use triplelight::exec::QueryResult;
 use triplelight::sparql::{parse_query, parse_update, statement_end};
 
 use output::Mode;
@@ -185,7 +184,7 @@ impl Shell {
         let started = Instant::now();
         let query_error = match parse_query(query, None) {
             Ok(_) => {
-                let result = self.db.query(query)?;
+                let result = self.mode.query(&self.db, query)?;
                 self.print_time(started);
                 return self.write_query(&result, output.as_mut());
             }
@@ -205,7 +204,7 @@ impl Shell {
         }
     }
 
-    fn write_query(&mut self, result: &QueryResult, once: Option<&mut File>) -> Result<()> {
+    fn write_query(&mut self, result: &output::Answer, once: Option<&mut File>) -> Result<()> {
         match once.or(self.output.as_mut()) {
             Some(file) => self.mode.write(result, file)?,
             None => self.mode.write(result, &mut io::stdout().lock())?,

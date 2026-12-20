@@ -77,6 +77,13 @@ fn query_memory(args: &[String]) -> Option<u64> {
 #[derive(Clone, Copy, PartialEq)]
 enum Format { Json, Tsv, Csv }
 
+impl Format {
+    fn raw_ids(self, timeout: Option<std::time::Duration>, memory: Option<u64>) -> bool {
+        // Keep limited CSV and TSV queries inside the checked decode boundary.
+        self == Self::Json || (timeout.is_none() && memory.is_none())
+    }
+}
+
 fn format_from_accept(accept: &str) -> Format {
     // RFC 9110 content negotiation over the three formats we write: whole media types only (parameters other than `q` are
     // ignored), the highest `q` wins, `q=0` means "not acceptable", ties go to the earlier entry, and anything else
@@ -263,6 +270,14 @@ fn answer<S: triplelight::storage::Snapshot>(snap: &S, q: &str, opts: &Options<'
             // spreads over the socket writes.
             let streaming = before.is_none() && phases.is_none() && derived.is_none();
             let (ct, b) = match r {
+                QueryResult::Ids(sol) if fmt != Format::Json => {
+                    use triplelight::exec::results::Delimited;
+                    let format = if fmt == Format::Csv { Delimited::Csv } else { Delimited::Tsv };
+                    match format.serialize_ids(&sol, snap) {
+                        Ok(output) => output,
+                        Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
+                    }
+                }
                 QueryResult::Ids(sol) if streaming => {
                     return match JsonReply::prepare(sol, snap) {
                         Ok(reply) => Reply::Stream(Box::new(reply)),
@@ -423,7 +438,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                         let fmt = accept_of(&req);
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
-                        let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
+                        let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), raw_ids: fmt.raw_ids(timeout, memory), entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         match answer(&*snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { r.respond(req, &*snap); continue } }
                     }
                 }
@@ -610,7 +625,7 @@ fn serve_memory(args: &[String]) {
                     (Some(q), Ok(entailment)) => {
                         let interrupt = timeout.map(Interrupt::with_timeout);
                         let budget = memory.map(MemoryBudget::spilling);
-                        let opts = Options { stats: st.as_deref(), raw_ids: fmt == Format::Json, entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
+                        let opts = Options { stats: st.as_deref(), raw_ids: fmt.raw_ids(timeout, memory), entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { r.respond(req, snap); continue } }
                     }
                 };
@@ -647,6 +662,15 @@ mod accept_tests {
         assert_eq!(request_entailment("/sparql", Some("query=ASK%7B%7D&entailment=rdfs"), Entailment::Simple), Ok(rdfs));
         // A typo is refused, never silently answered under the default.
         assert!(request_entailment("/sparql?entailment=owl", None, Entailment::Simple).is_err());
+    }
+
+    #[test]
+    fn delimited_queries_keep_the_limit_checks_during_decoding() {
+        for format in [Format::Csv, Format::Tsv] {
+            assert!(format.raw_ids(None, None));
+            assert!(!format.raw_ids(Some(std::time::Duration::from_secs(1)), None));
+            assert!(!format.raw_ids(None, Some(1024)));
+        }
     }
 
     #[test]
