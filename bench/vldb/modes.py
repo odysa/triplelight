@@ -24,12 +24,17 @@ def embedded(binary, store, mode, queries, runs, work):
     root = work / "db"
     shutil.copytree(store, root / "base-0")
     (root / "CURRENT").write_text("base-0\n")
+    return run_embedded(binary, root, mode, queries, runs, work)
+
+
+def run_embedded(binary, root, mode, queries, runs, work):
+    """Run a benchmark binary against a prepared database and check every exported result."""
     out = work / "answers"
     cmd = [binary, root, mode, str(runs), out]
     for index, (_, query) in enumerate(queries):
-        sql = work / f"{index}.rq"
-        sql.write_text(query)
-        cmd.append(sql)
+        request = work / f"{index}.rq"
+        request.write_text(query)
+        cmd.append(request)
     lines = subprocess.check_output(cmd, text=True, timeout=1800).splitlines()
     if len(lines) != len(queries) * (runs + 2):
         raise RuntimeError("missing embedded samples")

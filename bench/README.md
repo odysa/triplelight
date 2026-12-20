@@ -1,5 +1,10 @@
 # Benchmarks
 
+For comparable HTTP and embedded Rust measurements, see the
+[query benchmark](vldb/README.md#compare-http-and-embedded-rust).
+It checks complete SELECT results across all three modes, records warm-ups
+and retains every timed sample.
+
 `bench/tools/` (gitignored) holds downloaded systems and data: Jena 6.2.0 + Fuseki 6.2.0, Oxigraph 0.5.13 (release binary),
 LUBM UBA 1.7 generator. Reproduce LUBM-10:
 
