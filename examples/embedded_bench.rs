@@ -1,5 +1,9 @@
 //! Companion to bench/vldb/modes.py. Each process uses a disposable database
 //! containing a byte-for-byte copy of the HTTP server's immutable base.
+#[cfg(unix)]
+#[path = "../bench/vldb/passes.rs"]
+mod passes;
+
 #[cfg(target_os = "linux")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -43,17 +47,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let args: Vec<_> = std::env::args().collect();
     let [_, store, mode, runs, output, files @ ..] = args.as_slice() else {
-        return Err("usage: embedded_bench STORE owned|ids RUNS OUTPUT QUERY.rq ...".into());
+        return Err("usage: embedded_bench STORE owned|ids RUNS|passes OUTPUT QUERY.rq ...".into());
     };
-    let runs = runs.parse::<usize>()?;
-    if runs == 0 || files.is_empty() || !matches!(mode.as_str(), "owned" | "ids") {
-        return Err("need a mode, positive sample count and at least one SELECT".into());
+    if !matches!(mode.as_str(), "owned" | "ids") {
+        return Err("need owned or ids mode".into());
     }
+    let schedule = passes::Passes::new(files, runs)?;
     if !Path::new(store).join("CURRENT").is_file() {
         return Err("expected a prepared store with CURRENT".into());
     }
     fs::create_dir(output)?;
-    triplelight::storage::disk_index::set_cache_budget_mb(6144)?;
+    let cache = match (runs.as_str(), std::env::var("BENCH_CACHE_MIB")) {
+        ("passes", Ok(n)) => n.parse()?,
+        _ => 6144,
+    };
+    triplelight::storage::disk_index::set_cache_budget_mb(cache)?;
     let started = Instant::now();
     let db = Database::open(store)?;
     while !db.stats_ready() {
@@ -64,15 +72,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     eprintln!("open and statistics in {:?}", started.elapsed());
 
-    for (index, file) in files.iter().enumerate() {
-        let text = fs::read_to_string(file)?;
-        let mut seen = std::collections::HashSet::new();
-        for sample in 0..runs.checked_add(2).ok_or("too many samples")? {
-            let start = Instant::now();
+    schedule.run(
+        Path::new(output),
+        |text| {
             let result = if mode == "owned" {
-                db.query(&text)?
+                db.query(text)?
             } else {
-                db.read().query_ids(&text)?
+                db.read().query_ids(text)?
             };
             let count = match &result {
                 QueryResult::Solutions { rows, .. } => {
@@ -89,24 +95,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 _ => return Err("SELECT required".into()),
             };
-            let ns = start.elapsed().as_nanos();
-            // Stop the clock before hashing, decoding IDs, serializing or doing
-            // file I/O. Export each distinct result for independent checking.
-            if seen.insert(fingerprint(&result)) {
-                let body = match &result {
-                    QueryResult::Ids(ids) => db.read().serialize_ids(ids)?,
-                    _ => results::serialize(&result).1,
-                };
-                fs::write(
-                    Path::new(output).join(format!("{index}-{sample}.json")),
-                    body,
-                )?;
-            }
-            let before_drop = Instant::now();
-            drop(result);
-            let drop_ns = before_drop.elapsed().as_nanos();
-            println!("{index} {sample} {count} {ns} {drop_ns}");
-        }
-    }
-    Ok(())
+            Ok((result, count))
+        },
+        fingerprint,
+        |result, path| {
+            let body = match result {
+                QueryResult::Ids(ids) => db.read().serialize_ids(ids)?,
+                _ => results::serialize(result).1,
+            };
+            fs::write(path, body)?;
+            Ok(())
+        },
+    )
 }

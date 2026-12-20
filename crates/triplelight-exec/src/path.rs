@@ -102,7 +102,7 @@ impl Endpoint {
     }
 }
 
-impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
     fn resolve_path(&self, p: &Ppe) -> P {
         match p {
             Ppe::NamedNode(n) => P::Link(self.lookup(&n.clone().into())),
@@ -184,36 +184,56 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         })
     }
 
-    /// Test a bag of bound sources against a fixed endpoint. Reversing
-    /// the entire link handles a fixed subject and an incoming object.
-    fn filter_reachable(&self, s: Endpoint, p: &P, o: Endpoint, rows: &mut Vec<Row>) -> bool {
+    /// A BGP can test the key as soon as a scan produces it. Its flat
+    /// buffers already have their own reservations.
+    pub(super) fn membership_test<'a>(
+        &'a self, subject: &TermPattern, path: &Ppe, object: &TermPattern,
+    ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a)> {
+        #[cfg(feature = "rdf-12")]
+        if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
+        self.bound_predicate(self.endpoint(subject)?, &self.resolve_path(path), self.endpoint(object)?, 0)
+    }
+
+    /// Compile one operator-local unary test. Reversing the link handles
+    /// a fixed subject and an incoming object. Identity-only requests do
+    /// not allocate proof state or reserve their input a second time.
+    fn bound_predicate<'a>(
+        &'a self, s: Endpoint, p: &P, o: Endpoint, input_bytes: u64,
+    ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a + use<'a, 'ctx, S>)> {
         let (key, target, mut reverse) = match (s, o) {
             (Endpoint::Column(k), Endpoint::Term(x)) => (k, x, false),
             (Endpoint::Term(x), Endpoint::Column(k)) => (k, x, true),
-            _ => return false,
+            _ => return None,
         };
         let mut path = p;
         while let P::Rev(q) = path { reverse = !reverse; path = q; }
-        let (P::Star(q) | P::Plus(q)) = path else { return false };
-        let Some((id, dir)) = simple_link(q, reverse) else { return false };
+        let (P::Star(q) | P::Plus(q)) = path else { return None };
+        let (id, dir) = simple_link(q, reverse)?;
         let zero = matches!(path, P::Star(_));
-        let mut identity = zero;
+        let mut state = None;
+        let mut n = 0usize;
+        Some((key, move |x| {
+            if n.is_multiple_of(4096) { self.check() }
+            n += 1;
+            if zero && x == target { return true }
+            let (search, _) = state.get_or_insert_with(|| {
+                let input = if input_bytes == 0 { None } else { self.reserve(input_bytes) };
+                let memory = self.reserve(4 * Membership::NODE_BYTES);
+                (on_data!(self, |g| Membership::new(g, id, dir, target, zero, memory)), input)
+            });
+            search.reaches(x, || self.check())
+        }))
+    }
+
+    fn filter_reachable(&self, s: Endpoint, p: &P, o: Endpoint, rows: &mut Vec<Row>) -> bool {
+        let spare = (rows.capacity() - rows.len()) as u64 * size_of::<Row>() as u64;
+        let bytes = (rows.len() as u64).saturating_mul(self.row_bytes()).saturating_add(spare);
+        let Some((key, mut test)) = self.bound_predicate(s, p, o, bytes) else { return false };
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
             if row[key] == UNBOUND { return false }
-            identity &= row[key] == target;
         }
-        if identity { return true }
-        let spare = (rows.capacity() - rows.len()) as u64 * size_of::<Row>() as u64;
-        let _input = self.reserve((rows.len() as u64).saturating_mul(self.row_bytes()).saturating_add(spare));
-        let memory = self.reserve(4 * Membership::NODE_BYTES);
-        let mut search = on_data!(self, |g| Membership::new(g, id, dir, target, zero, memory));
-        let mut i = 0usize;
-        rows.retain(|row| {
-            if i.is_multiple_of(4096) { self.check() }
-            i += 1;
-            search.reaches(row[key], || self.check())
-        });
+        rows.retain(|row| test(row[key]));
         self.check();
         true
     }
