@@ -115,6 +115,9 @@ def run(url, pid, queries, out, runs, clear=False):
 
 
 def load_queries(suite):
+    if suite == "synthetic:grouped-order":
+        from workload import grouped_order
+        return grouped_order()
     if suite == "synthetic:rankings":
         from workload import rankings
         return rankings()
