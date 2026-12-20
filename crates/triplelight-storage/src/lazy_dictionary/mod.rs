@@ -115,7 +115,7 @@ fn id_kind(id: u64) -> u64 {
 }
 /// Kind implied by an N-Triples term text, by its first byte (an RDF 1.2 triple term by its `<<(` opening: no IRI
 /// starts with `<<`, since `<` cannot occur inside an IRI).
-fn text_kind(text: &[u8]) -> Option<u64> {
+pub(super) fn text_kind(text: &[u8]) -> Option<u64> {
     match text.first()? {
         #[cfg(feature = "rdf-12")]
         b'<' if text.starts_with(b"<<(") => Some(id_tag::TRIPLE_TERM),
@@ -1098,46 +1098,36 @@ fn write_index_checked(
         entries: Vec::new(),
         offset: 8,
     };
-    let mut previous_key: Option<Vec<u8>> = None;
-    // Unified order only: the previous row's ID and text, to start a block at a kind change and check the text order.
-    let mut previous_unified: Option<(TermId, Vec<u8>)> = None;
-    let mut text_buf = String::new();
+    // Compare numeric IDs directly. For text order, swap two reusable buffers instead of
+    // allocating and formatting a fresh key for every row. Zero denotes no previous row.
+    let mut previous_id = TermId(0);
+    let mut previous_text = String::new();
+    let mut text = String::new();
     let mut bytes_estimate = 0usize;
     for row in rows {
         let (id, t) = row?;
-        let key = order.key(id, &t);
-        if id.0 == 0 || previous_key.as_ref().is_some_and(|v| *v >= key) {
+        text.clear();
+        write!(&mut text, "{t}").map_err(|_| bad("invalid dictionary term"))?;
+        let sorted = match order {
+            Order::Term => previous_id.0 == 0 || previous_text < text,
+            Order::Id | Order::Unified => previous_id < id,
+        };
+        if id.0 == 0 || !sorted {
             return Err(bad("dictionary keys not unique and sorted"));
         }
-        text_buf.clear();
-        let _ = write!(&mut text_buf, "{t}");
-        let text_len = if matches!(order, Order::Unified) {
+        if matches!(order, Order::Unified) {
             // A block holds one kind, and inside a kind the text is strictly increasing.
-            let text = text_buf.as_bytes();
-            if text_kind(text) != Some(id_kind(id.0)) {
+            if text_kind(text.as_bytes()) != Some(id_kind(id.0)) {
                 return Err(bad("dictionary term disagrees with its kind"));
             }
-            if let Some((pid, ptext)) = previous_unified.as_ref() {
-                if id_kind(pid.0) != id_kind(id.0) {
-                    writer.flush()?;
-                    bytes_estimate = 0;
-                } else if check_text && ptext.as_slice() >= text {
-                    return Err(bad("dictionary keys not unique and sorted"));
-                }
+            if id_kind(previous_id.0) != id_kind(id.0) {
+                writer.flush()?;
+                bytes_estimate = 0;
+            } else if check_text && previous_text >= text {
+                return Err(bad("dictionary keys not unique and sorted"));
             }
-            let len = text.len();
-            if let Some((pid, ptext)) = previous_unified.as_mut() {
-                *pid = id;
-                ptext.clear();
-                ptext.extend_from_slice(text);
-            } else {
-                previous_unified = Some((id, text.to_vec()));
-            }
-            len
-        } else {
-            text_buf.len()
-        };
-        let estimate = text_len.saturating_add(16);
+        }
+        let estimate = text.len().saturating_add(16);
         if !writer.block.is_empty()
             && (writer.block.len() == 256 || bytes_estimate.saturating_add(estimate) > LIMIT)
         {
@@ -1145,7 +1135,8 @@ fn write_index_checked(
             bytes_estimate = 0;
         }
         bytes_estimate = bytes_estimate.saturating_add(estimate);
-        previous_key = Some(key);
+        previous_id = id;
+        std::mem::swap(&mut previous_text, &mut text);
         writer.block.push((id, t));
     }
     writer.flush()?;
@@ -1254,8 +1245,14 @@ fn open_legacy(path: &Path) -> io::Result<(std::io::BufReader<File>, u64)> {
     }
     Ok((input, count))
 }
-/// One decoded legacy record: its ID, canonical text and term.
-fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, Vec<u8>, Term)> {
+/// One decoded legacy record. Reuse both buffers across reads, retaining the canonical
+/// bytes in `text` for the two-file builder.
+fn read_legacy_record(
+    input: &mut std::io::BufReader<File>,
+    text: &mut Vec<u8>,
+    canonical: &mut String,
+) -> io::Result<(u64, Term)> {
+    use std::fmt::Write as _;
     use std::io::Read;
     let mut header = [0u8; 8];
     input.read_exact(&mut header)?;
@@ -1268,26 +1265,28 @@ fn read_legacy_record(input: &mut std::io::BufReader<File>) -> io::Result<(u64, 
     if len > MAX_TERM {
         return Err(bad("dictionary term too long"));
     }
-    let mut text = vec![0; len];
-    input.read_exact(&mut text)?;
+    text.resize(len, 0);
+    input.read_exact(text)?;
     if text.contains(&0) {
         return Err(bad("invalid dictionary text"));
     }
-    let term: Term = std::str::from_utf8(&text)
+    let term: Term = std::str::from_utf8(text)
         .map_err(|_| bad("invalid dictionary UTF-8"))?
         .parse()
         .map_err(|_| bad("invalid dictionary term"))?;
-    if term.to_string().as_bytes() != text {
+    canonical.clear();
+    write!(canonical, "{term}").map_err(|_| bad("invalid dictionary term"))?;
+    if canonical.as_bytes() != text.as_slice() {
         return Err(bad("noncanonical dictionary term"));
     }
-    Ok((id, text, term))
+    Ok((id, term))
 }
 /// Unified conversion for a legacy dictionary already in strictly increasing term-text order (the external build
 /// writes it that way). Term text starts with `"` (literal), `<` (IRI) or `_` (blank node), so each kind is one
 /// contiguous run of the file. The unified file wants ID order, which is kind 1, 2, 3 and, inside a kind, the same
 /// text order: the runs are read back in that order. No sort is involved; `write_index` rejects any term that
-/// breaks the order or its kind.
-pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
+/// breaks the order or its kind. Returns the identity and whether an RDF 1.2 manifest is required.
+pub(super) fn convert_unified(dir: &Path) -> io::Result<([u8; 32], bool)> {
     use std::io::{BufReader, Read, Seek, SeekFrom};
     let legacy = dir.join("dictionary");
     let (mut input, count) = open_legacy(&legacy)?;
@@ -1340,6 +1339,8 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
         runs: std::vec::IntoIter<(u64, u64, u64)>,
         left: u64,
         failed: bool,
+        canonical: String,
+        text: Vec<u8>,
     }
     impl Iterator for Unified {
         type Item = io::Result<(TermId, Term)>;
@@ -1356,20 +1357,29 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<[u8; 32]> {
                 self.left = n;
             }
             self.left -= 1;
-            match read_legacy_record(&mut self.input) {
-                Ok((id, _, term)) => Some(Ok((TermId(id), term))),
-                Err(e) => {
-                    self.failed = true;
-                    Some(Err(e))
-                }
-            }
+            let row = read_legacy_record(&mut self.input, &mut self.text, &mut self.canonical)
+                .map(|(id, term)| (TermId(id), term));
+            self.failed = row.is_err();
+            Some(row)
         }
     }
     let path = dir.join(UNIFIED_FILE);
-    write_index(&path, Order::Unified, Unified { input, runs: runs.into_iter(), left: 0, failed: false })?;
+    let rows = Unified {
+        input, runs: runs.into_iter(), left: 0, failed: false,
+        canonical: String::new(), text: Vec::new(),
+    };
+    #[cfg_attr(not(feature = "rdf-12"), allow(unused_mut))]
+    let mut rdf12 = false;
+    #[cfg(feature = "rdf-12")]
+    let rows = rows.inspect(|row| {
+        if let Ok((_, term)) = row {
+            rdf12 |= matches!(term, Term::Triple(_)) || matches!(term, Term::Literal(l) if l.direction().is_some());
+        }
+    });
+    write_index(&path, Order::Unified, rows)?;
     let identity = LazyIndex::open(&path, Order::Unified)?.identity();
     std::fs::remove_file(&legacy)?;
-    Ok(identity)
+    Ok((identity, rdf12))
 }
 
 /// Convert a freshly written legacy dictionary into two immutable indexes.
@@ -1380,8 +1390,10 @@ pub(super) fn convert_legacy(dir: &Path) -> io::Result<([u8; 32], [u8; 32])> {
     let (mut input, count) = open_legacy(&dir.join("dictionary"))?;
     let mut by_term = ExternalSort::new(dir, 128 * 1024 * 1024, TERM_RECORD_MAX)?;
     let mut by_id = ExternalSort::new(dir, 128 * 1024 * 1024, ID_RECORD_MAX)?;
+    let mut canonical = String::new();
+    let mut text = Vec::new();
     for _ in 0..count {
-        let (id, text, _) = read_legacy_record(&mut input)?;
+        let (id, _) = read_legacy_record(&mut input, &mut text, &mut canonical)?;
         let mut term_key = Vec::with_capacity(text.len() + 9);
         term_key.extend_from_slice(&text);
         term_key.push(0);
