@@ -176,6 +176,9 @@ impl Plan {
         let mut column = layout.allocate()?;
         let mut group = Vec::new();
         group.try_reserve_exact(width).ok()?;
+        if group.capacity() != width {
+            return None;
+        }
         let mut cache = (UNBOUND, 0);
         fan(
             graph,

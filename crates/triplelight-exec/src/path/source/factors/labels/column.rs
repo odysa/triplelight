@@ -74,7 +74,9 @@ impl Layout {
         fn reserve<T>(n: usize) -> Option<Vec<T>> {
             let mut v = Vec::new();
             v.try_reserve_exact(n).ok()?;
-            Some(v)
+            // Column lengths also enforce the rank and guard-bit limits.
+            // An allocator with spare capacity must not extend either.
+            (v.capacity() == n).then_some(v)
         }
         let mut slots = reserve(self.slots)?;
         slots.resize(self.slots, ABSENT);
