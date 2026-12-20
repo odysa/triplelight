@@ -3,7 +3,7 @@
 //! each witness in that order without accessing the labels.
 mod producer;
 
-use super::{FastMap, FastSet, Perm, Snapshot, TermId, UNBOUND, Walk, over_budget, plan_trace, storage_failure};
+use super::super::{FastMap, FastSet, Perm, Snapshot, TermId, UNBOUND, Walk, over_budget, plan_trace, storage_failure};
 
 /// Reverse propagation summarizes the set of matching middle terms of
 /// ?s :p*/:q* :anchor. Keep a single witness ID until two distinct ones
@@ -17,7 +17,7 @@ struct Mark {
     successor: TermId,
 }
 
-pub(super) struct Witnesses {
+pub(in crate::path) struct Witnesses {
     labels: FastMap<TermId, Mark>,
     keys: FastSet<TermId>,
     remaining: usize,
@@ -45,7 +45,7 @@ impl Walk {
 impl Witnesses {
     fn workspace(&self) -> u64 { self.labels.len() as u64 * 256 }
 
-    pub(super) fn propagate<S: Snapshot + ?Sized>(
+    pub(in crate::path) fn propagate<S: Snapshot + ?Sized>(
         walk: &Walk, graph: &S, keys: FastSet<TermId>, cap: usize, check: impl Fn(),
     ) -> Option<Witnesses> {
         let mut labels: FastMap<_, _> = keys.iter()
@@ -81,7 +81,7 @@ impl Witnesses {
 
 /// A repeated group references earlier emitted pairs in output order.
 /// The traversal never owns evaluator rows or duplicates a list of keys.
-pub(super) enum Witness {
+pub(in crate::path) enum Witness {
     Key(TermId),
     Earlier(std::ops::Range<usize>),
 }
@@ -89,7 +89,7 @@ pub(super) enum Witness {
 impl Witnesses {
     /// Reserve the source list and replay workspace before ordering the
     /// sources. The caller discards the prefix if the edge allowance runs out.
-    pub(super) fn pairs<S: Snapshot + ?Sized>(
+    pub(in crate::path) fn pairs<S: Snapshot + ?Sized>(
         mut self, graph: &S, walk: &Walk, budget: Option<&crate::MemoryBudget>, check: impl Fn(),
         trace: Option<&mut plan_trace::Trace>, mut emit: impl FnMut(TermId, Witness),
     ) -> Option<()> {

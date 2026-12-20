@@ -96,7 +96,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         })
     }
 
-    pub(in crate::path) fn try_open_rows(
+    pub(super) fn try_open_rows(
         &self,
         left: &GraphPattern,
         right: &GraphPattern,

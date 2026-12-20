@@ -17,7 +17,7 @@ It lived inside the cycle detector and owned a private diagnostics helper.
 ```mermaid
 flowchart LR
   A[Path join] --> B{Fixed suffix endpoint?}
-  B -->|yes| C[Witness propagation]
+  B -->|yes| C[Standalone witness propagation and producer replay]
   B -->|no| D[Unbound star over active domain]
   D --> E[Join suffix]
   F[Closed prefix in cycles] --> G[SCC search and local count]
@@ -28,7 +28,12 @@ The new sequence module separates physical operations from variable
 resolution. Both operators consume a scope containing the active snapshot,
 interrupt and memory budget. The compiler's hidden slots stay in the row
 until normal projection. SCC construction still belongs to the cycles
-module. The open path reuses the existing ordered witness propagator.
+module. The [sequence planner](../crates/triplelight-exec/src/path/sequence/mod.rs)
+owns dispatch for both fixed and open suffix joins. Both consume the same
+[ordered witness propagation](../crates/triplelight-exec/src/path/sequence/witness/mod.rs).
+Its producer checks the witness budget before discovery and owns the
+replay. The BGP selection planner can call a closed sequence without
+being called back for its resource limits.
 
 ```mermaid
 flowchart LR
@@ -43,6 +48,9 @@ flowchart LR
   B --> J[Shared path staging]
   C --> K[Sequence diagnostics]
   E --> K
+  A --> L[Fixed suffix join]
+  L --> H
+  H --> M[Source limit and producer replay in sequence]
 ```
 
 The gate accepts a single unbound input, a simple zero-or-more link
