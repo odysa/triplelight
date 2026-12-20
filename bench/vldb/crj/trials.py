@@ -39,6 +39,7 @@ def controls(arm):
     diagonal = arm.removeprefix("diagonal-") if arm.startswith("diagonal-") else None
     support = arm.removeprefix("support-") if arm.startswith("support-") else None
     closed = arm.removeprefix("closed-") if arm.startswith("closed-") else None
+    fan = re.fullmatch(r"(relay-)?fan-(plain|single|exact|restrict)", arm)
     factor = FACTORS.get(arm)
     slots, retire = None, False
     if arm == "integrated":
@@ -54,12 +55,16 @@ def controls(arm):
         factor, retire = strip[1], bool(strip[2])
     elif diagonal is not None:
         require(diagonal in DIAGONALS, "unknown return certificate")
+    elif fan:
+        factor = "1" if fan[2] == "plain" else "fan-" + fan[2]
     elif arm == "meeting_filter":
         factor = "1"
     else:
         require(arm == "auto" or arm in POLICIES or arm in FACTORS, "unknown policy")
     if arm in ("main", "disabled"):
         crj = None
+    elif fan:
+        crj = "relay-meeting" if fan[1] else "meeting"
     elif support or closed or diagonal is not None or arm == "meeting_filter":
         crj = "meeting"
     else:

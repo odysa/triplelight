@@ -110,6 +110,18 @@ class Workloads(unittest.TestCase):
                          [(name, hits) for n in sizes for name, hits in
                           (("primed-forward", n), ("primed-reverse", n), ("unprimed", n), ("pending-branch", 2*n))])
 
+    def test_fan_shapes_and_typed_multiplicities(self):
+        n = 128
+        data = generate(self.root.parent / "fans", "fans", [n])
+        results = {c["family"]: c for c in data["cases"]}
+        self.assertEqual(results["singleton"]["typed"][0], n // 8)
+        self.assertEqual(results["nullable"]["typed"][0], 5*n)
+        self.assertEqual(results["fresh"]["pairs"], 16*n)
+        self.assertEqual(results["wide"]["pairs"], 81)
+        self.assertEqual(results["subset"]["pairs"], 64)
+        self.assertEqual(results["equal"]["typed"][0], 2*n)
+        self.assertEqual(results["reverse"]["typed"][0], 2*n)
+
     def test_frozen_sizes_and_determinism(self):
         self.assertTrue(set(SIZES["train"]).isdisjoint(SIZES["held"]))
         other = self.root.parent / "other"
