@@ -839,7 +839,7 @@ impl Snapshot for DiskSnapshot {
         emit: Option<&mut dyn FnMut(TermId)>,
     ) -> io::Result<Option<u64>> {
         if !self.index(Perm::Pso).has_packed_tails() { return Ok(None) }
-        super::disk_index::intersect_tails(lists.iter().map(|&(perm, [x, y])| {
+        super::disk_index::intersect_tails(&self.indexes, lists.iter().map(|&(perm, [x, y])| {
             if let Some(index) = self.kept(perm) { return (index, [x, y]) }
             // A two-key tail on a derived order has the same sorted
             // values as its first-two-columns-swapped twin.

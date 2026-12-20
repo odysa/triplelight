@@ -56,6 +56,28 @@ impl Pool {
     }
 }
 
+/// Only transient workspace is fungible. Never borrow a posting or
+/// evict a different index's entries. Each attempt releases the pool
+/// lock before trying the next index. The charge follows its origin.
+fn scratch(owner: &Pool, lenders: &[Option<DiskIndex<3>>]) -> io::Result<Option<Charge>> {
+    let mut held = owner.scratch()?;
+    let mut source = "local";
+    if held.is_none() {
+        source = "declined";
+        for index in lenders.iter().flatten() {
+            if let Some(charge) = index.lend_scratch(owner)? {
+                source = "borrowed";
+                held = Some(charge);
+                break;
+            }
+        }
+    }
+    if tracing() {
+        eprintln!("packed_scratch source={source} requested={SCRATCH}");
+    }
+    Ok(held)
+}
+
 // The selection algorithm only needs sorted candidate masks and the
 // existing last-key directory. DiskIndex owns I/O and all verification.
 struct Batch {
@@ -226,6 +248,13 @@ struct Prefix<'a> {
 }
 
 impl DiskIndex<3> {
+    fn lend_scratch(&self, owner: &Pool) -> io::Result<Option<Charge>> {
+        match self.packed.as_deref() {
+            Some(pool) if !std::ptr::eq(pool, owner) => pool.scratch(),
+            _ => Ok(None),
+        }
+    }
+
     fn prefix_window(&self, key: Key) -> io::Result<Option<Prefix<'_>>> {
         let Some(pool) = &self.packed else {
             return Ok(None);
@@ -418,6 +447,7 @@ impl<'a> Interval<'a> {
 /// Only survivors reach a later target. Rank by cardinality initially
 /// and optionally learn from completed batches of this request only.
 pub(super) fn many(
+    lenders: &[Option<DiskIndex<3>>],
     mode: Multi,
     inputs: &[(&DiskIndex<3>, Key)],
     check: &dyn Fn(),
@@ -441,7 +471,7 @@ pub(super) fn many(
     if n < 32 || m < MIN_ROWS || (n >= MIN_ROWS && m <= n.saturating_mul(16)) {
         return Ok(None);
     }
-    let Some(_guard) = source.prefix.pool.scratch()? else {
+    let Some(_guard) = scratch(source.prefix.pool, lenders)? else {
         return Ok(None);
     };
     if matches!(mode, Multi::Adaptive) {
@@ -496,6 +526,7 @@ pub(super) fn many(
 }
 
 pub(super) fn pair(
+    lenders: &[Option<DiskIndex<3>>],
     mode: Mode,
     [(a, ka), (b, kb)]: [(&DiskIndex<3>, Key); 2],
     check: &dyn Fn(),
@@ -604,7 +635,7 @@ pub(super) fn pair(
     } else {
         route
     };
-    let Some(_scratch) = pt.scratch()? else {
+    let Some(_scratch) = scratch(pt, lenders)? else {
         return Ok(None);
     };
     let mut windows = Vec::with_capacity(WORDS);

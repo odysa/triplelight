@@ -128,10 +128,10 @@ fn overlap_across_unaligned_blocks_all_versions_and_modes() {
                         .collect::<Vec<_>>();
                     let mut seen = vec![];
                     let count =
-                        intersect_tails(lists(), &|| {}, Some(&mut |x| seen.push(x))).unwrap();
+                        intersect_tails(&[], lists(), &|| {}, Some(&mut |x| seen.push(x))).unwrap();
                     assert_eq!(seen, expected);
                     assert_eq!(count, Some(expected.len() as u64));
-                    assert_eq!(intersect_tails(lists(), &|| {}, None).unwrap(), count);
+                    assert_eq!(intersect_tails(&[], lists(), &|| {}, None).unwrap(), count);
                 }
                 let pool = idx.packed.as_ref().unwrap();
                 assert_eq!(
@@ -159,7 +159,7 @@ fn disjoint_mixed_indexes_and_skew_are_safe() {
     for k in [2, 3, 4] {
         let plans = [(&idx, key(1)), (&idx, key(k))];
         assert_eq!(
-            intersect_tails(plans.into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap(),
+            intersect_tails(&[], plans.into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap(),
             None
         );
         assert!(
@@ -174,21 +174,21 @@ fn disjoint_mixed_indexes_and_skew_are_safe() {
     for (k, n) in [(1, 0), (2, 512)] {
         let plans = [(&idx, key(1)), (&other, key(k))];
         assert_eq!(
-            intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
+            intersect_tails(&[], plans.into_iter(), &|| {}, None).unwrap(),
             Some(n)
         );
     }
     assert_eq!(
-        intersect_tails([(&idx, key(1)); 9].into_iter(), &|| {}, None).unwrap(),
+        intersect_tails(&[], [(&idx, key(1)); 9].into_iter(), &|| {}, None).unwrap(),
         None
     );
     assert_eq!(
-        intersect_tails([(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
+        intersect_tails(&[], [(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
         None
     );
     let (tiny, _) = index(&b, Some(IndexVersion::V5), Mode::Full, 128);
     assert_eq!(
-        intersect_tails(pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        intersect_tails(&[], pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
         None
     );
 }
@@ -207,7 +207,7 @@ fn resident_successor_filter_and_collection_agree_with_cursor_across_long_gap() 
         idx.packed.as_mut().unwrap().shape = shape;
         let expected = xs.iter().copied().map(TermId).collect::<Vec<_>>();
         assert_eq!(
-            intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+            intersect_tails(&[], pair(&idx), &|| {}, None).unwrap(),
             Some(xs.len() as u64)
         );
         let mut probe = idx.query_probe();
@@ -274,6 +274,7 @@ fn malformed_frames_and_cancellation_never_publish_partial_masks() {
         assert!(
             catch_unwind(AssertUnwindSafe(|| {
                 let _ = intersect_tails(
+                    &[],
                     pair(&idx),
                     &|| {
                         calls.set(calls.get() + 1);
@@ -288,7 +289,7 @@ fn malformed_frames_and_cancellation_never_publish_partial_masks() {
         assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
 
         assert_eq!(
-            intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+            intersect_tails(&[], pair(&idx), &|| {}, None).unwrap(),
             Some(4096)
         );
         let b = idx.blocks[3];
@@ -298,7 +299,7 @@ fn malformed_frames_and_cancellation_never_publish_partial_masks() {
         file.write_all_at(&dirty, b.offset).unwrap();
         idx.clear_cache().unwrap();
         let run = |index: &DiskIndex| {
-            intersect_tails(pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
+            intersect_tails(&[], pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
         };
         let err = run(&idx);
         assert!(err.to_string().contains("checksum"));
@@ -325,7 +326,7 @@ fn eviction_and_clear_respect_pinned_charges_and_racing_readers() {
                 for k in start..48 {
                     let plans = [(index, key(k)), (index, key(k + 1))];
                     assert_eq!(
-                        intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
+                        intersect_tails(&[], plans.into_iter(), &|| {}, None).unwrap(),
                         Some(1024)
                     );
                 }
@@ -372,10 +373,10 @@ fn mixed_sparse_and_dense_leapfrog_matches_independent_integer_intersection() {
                 })
                 .map(TermId)
                 .collect();
-            let count = intersect_tails(plans(), &|| {}, Some(&mut |x| out.push(x))).unwrap();
+            let count = intersect_tails(&[], plans(), &|| {}, Some(&mut |x| out.push(x))).unwrap();
             assert_eq!(out, expected);
             assert_eq!(count, Some(expected.len() as u64));
-            assert_eq!(intersect_tails(plans(), &|| {}, None).unwrap(), count);
+            assert_eq!(intersect_tails(&[], plans(), &|| {}, None).unwrap(), count);
         }
     }
     let pool = idx.packed.as_ref().unwrap();
@@ -405,7 +406,13 @@ fn sparse_edges_singletons_wide_holes_and_overwide_fallback() {
         let mut output = vec![];
         let plans = [(&idx, key(2)), (&idx, key(3))];
         assert_eq!(
-            intersect_tails(plans.into_iter(), &|| {}, Some(&mut |x| output.push(x.0))).unwrap(),
+            intersect_tails(
+                &[],
+                plans.into_iter(),
+                &|| {},
+                Some(&mut |x| output.push(x.0))
+            )
+            .unwrap(),
             Some(n as u64)
         );
         assert_eq!(output, xs);
@@ -423,7 +430,7 @@ fn sparse_edges_singletons_wide_holes_and_overwide_fallback() {
     let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 17);
     idx.packed.as_mut().unwrap().shape = Shape::Sparse;
     assert_eq!(
-        intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        intersect_tails(&[], pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap(),
         None
     );
 }
@@ -436,7 +443,7 @@ fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
     let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
     idx.packed.as_mut().unwrap().shape = Shape::Sparse;
     idx.last_keys[2][2].0 += 1;
-    let err = intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
+    let err = intersect_tails(&[], pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidData);
     let pool = idx.packed.as_ref().unwrap();
     assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
@@ -483,9 +490,13 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
             let pool = Pool::new(Mode::Full, shape, 1 << 20);
             idx.packed = Some(Box::new(pool));
             let mut out = vec![];
-            let result =
-                intersect_tails(arms(&idx).into_iter(), &|| {}, Some(&mut |x| out.push(x.0)))
-                    .unwrap();
+            let result = intersect_tails(
+                &[],
+                arms(&idx).into_iter(),
+                &|| {},
+                Some(&mut |x| out.push(x.0)),
+            )
+            .unwrap();
             assert_eq!(result, Some(n / 2));
             assert!(out.into_iter().eq((1..=n / 2).map(|i| i * 6)));
         }
@@ -500,8 +511,8 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
         file.read_exact_at(&mut b, at).unwrap();
         file.write_all_at(&[b[0] ^ 1], at).unwrap();
         idx.clear_cache().unwrap();
-        let result =
-            intersect_tails(arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap_err();
+        let result = intersect_tails(&[], arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
+            .unwrap_err();
         assert_eq!(result.kind(), ErrorKind::InvalidData);
         assert!(result.to_string().contains("checksum"));
         fs::remove_file(dir.join("pos")).unwrap();
@@ -540,10 +551,14 @@ fn fence_filter_keeps_split_words_in_order_and_releases_its_transient_budget() {
                     let mut seen = Vec::new();
                     let pair = [(&idx, key(first)), (&idx, key(second))];
                     let count =
-                        filter::pair(mode, pair, &|| {}, &mut Some(&mut |x| seen.push(x))).unwrap();
+                        filter::pair(&[], mode, pair, &|| {}, &mut Some(&mut |x| seen.push(x)))
+                            .unwrap();
                     assert_eq!(seen, expected);
                     assert_eq!(count, Some(expected.len() as u64));
-                    assert_eq!(filter::pair(mode, pair, &|| {}, &mut None).unwrap(), count);
+                    assert_eq!(
+                        filter::pair(&[], mode, pair, &|| {}, &mut None).unwrap(),
+                        count
+                    );
                 }
             }
             let pool = idx.packed.as_ref().unwrap();
@@ -574,6 +589,7 @@ fn only_fence_excluded_blocks_are_skipped_and_referenced_corruption_fails() {
     let mut seen = Vec::new();
     assert_eq!(
         filter::pair(
+            &[],
             filter::Mode::Fence,
             pair,
             &|| {},
@@ -584,14 +600,14 @@ fn only_fence_excluded_blocks_are_skipped_and_referenced_corruption_fails() {
     );
     assert_eq!(seen, left.map(TermId).collect::<Vec<_>>());
     assert_eq!(
-        filter::pair(filter::Mode::Sweep, pair, &|| {}, &mut None)
+        filter::pair(&[], filter::Mode::Sweep, pair, &|| {}, &mut None)
             .unwrap_err()
             .kind(),
         ErrorKind::InvalidData
     );
     damage(125);
     assert_eq!(
-        filter::pair(filter::Mode::Fence, pair, &|| {}, &mut None)
+        filter::pair(&[], filter::Mode::Fence, pair, &|| {}, &mut None)
             .unwrap_err()
             .kind(),
         ErrorKind::InvalidData
@@ -607,6 +623,7 @@ fn unequal_filter_declines_without_emission_or_eviction_and_releases_on_stop() {
     let lists = [(&tiny, key(1)), (&tiny, key(2))];
     assert_eq!(
         filter::pair(
+            &[],
             filter::Mode::Fence,
             lists,
             &|| {},
@@ -620,6 +637,7 @@ fn unequal_filter_declines_without_emission_or_eviction_and_releases_on_stop() {
     let count = Cell::new(0);
     let cancelled = catch_unwind(AssertUnwindSafe(|| {
         let _ = filter::pair(
+            &[],
             filter::Mode::Fence,
             pair,
             &|| {
@@ -649,6 +667,7 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
         let expected = scattered.step_by(2).map(TermId).collect::<Vec<_>>();
         let mut seen = Vec::new();
         let n = filter::pair(
+            &[],
             filter::Mode::Adaptive,
             pair,
             &|| {},
@@ -664,6 +683,7 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
         let other = [(&idx, key(2)), (&idx, key(3))];
         let mut seen = Vec::new();
         let n = filter::pair(
+            &[],
             filter::Mode::Adaptive,
             other,
             &|| {},
@@ -682,7 +702,7 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
 
         // A local cluster does not justify converting the entire target.
         assert_eq!(
-            filter::pair(filter::Mode::Adaptive, other, &|| {}, &mut None).unwrap(),
+            filter::pair(&[], filter::Mode::Adaptive, other, &|| {}, &mut None).unwrap(),
             n
         );
         assert!(pool.lookup(key(3)).unwrap().is_none());
@@ -698,6 +718,7 @@ fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial
     let pair = [(&idx, key(1)), (&idx, key(2))];
     assert_eq!(
         filter::pair(
+            &[],
             filter::Mode::Adaptive,
             pair,
             &|| {},
@@ -707,7 +728,7 @@ fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial
         None
     );
     assert_eq!(
-        filter::pair(filter::Mode::Target, pair, &|| {}, &mut None).unwrap(),
+        filter::pair(&[], filter::Mode::Target, pair, &|| {}, &mut None).unwrap(),
         Some(33)
     );
     let at = idx.blocks[60].offset + 1;
@@ -716,6 +737,7 @@ fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial
     file.write_all_at(&[byte[0] ^ 1], at).unwrap();
     assert_eq!(
         filter::pair(
+            &[],
             filter::Mode::Target,
             pair,
             &|| {},
@@ -743,11 +765,12 @@ fn hybrid_retries_rejected_bitmaps_only_with_enough_demand_for_fences() {
     let pool = idx.packed.as_ref().unwrap();
     let pair = [(&idx, key(1)), (&idx, key(3))];
     assert_eq!(
-        filter::pair(filter::Mode::Adaptive, pair, &|| {}, &mut None).unwrap(),
+        filter::pair(&[], filter::Mode::Adaptive, pair, &|| {}, &mut None).unwrap(),
         None
     );
     let mut seen = Vec::new();
     let n = filter::pair(
+        &[],
         filter::Mode::Hybrid,
         pair,
         &|| {},
@@ -762,6 +785,7 @@ fn hybrid_retries_rejected_bitmaps_only_with_enough_demand_for_fences() {
     let thin = [(&idx, key(3)), (&idx, key(2))];
     assert_eq!(
         filter::pair(
+            &[],
             filter::Mode::Hybrid,
             thin,
             &|| {},
@@ -822,11 +846,20 @@ fn multiway_shrinking_masks_preserve_order_duplicates_and_extreme_ids() {
                 .collect();
             for policy in [Strategy::Window, Strategy::Feedback, Strategy::Adaptive] {
                 let mut got = Vec::new();
-                let n =
-                    filter::many(policy, &inputs, &|| {}, &mut Some(&mut |x| got.push(x))).unwrap();
+                let n = filter::many(
+                    &[],
+                    policy,
+                    &inputs,
+                    &|| {},
+                    &mut Some(&mut |x| got.push(x)),
+                )
+                .unwrap();
                 assert_eq!(got, expected);
                 assert_eq!(n, Some(expected.len() as u64));
-                assert_eq!(filter::many(policy, &inputs, &|| {}, &mut None).unwrap(), n);
+                assert_eq!(
+                    filter::many(&[], policy, &inputs, &|| {}, &mut None).unwrap(),
+                    n
+                );
             }
         }
     }
@@ -842,6 +875,7 @@ fn multiway_no_emission_on_decline_and_charges_return_on_cancel_or_corruption() 
     let run = |idx: &DiskIndex, check: &dyn Fn()| {
         let inputs = [1, 2, 3].map(|i| (idx, key(i)));
         filter::many(
+            &[],
             Strategy::Feedback,
             &inputs,
             check,
@@ -871,4 +905,68 @@ fn multiway_no_emission_on_decline_and_charges_return_on_cancel_or_corruption() 
         ErrorKind::InvalidData
     );
     assert_eq!(pool.available.load(Ordering::Relaxed), before);
+}
+
+#[test]
+fn one_idle_peer_charge_is_exclusive_and_returns_to_its_owner() {
+    let data = rows(1, (1..=8192).step_by(32))
+        .chain(rows(2, 1..=8192))
+        .chain(rows(3, 1..=8192))
+        .collect::<Vec<_>>();
+    let (idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 2 << 20);
+    let (peer, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 20);
+    let peers = [None, Some(peer), Some(idx)];
+    let borrower = peers[2].as_ref().unwrap();
+    let a = borrower.packed.as_ref().unwrap();
+    let b = peers[1].as_ref().unwrap().packed.as_ref().unwrap();
+    let _held = a.reserve(1 << 20).unwrap().unwrap();
+    let _more = a.reserve(1).unwrap().unwrap();
+    let pair = [1, 2].map(|i| (borrower, key(i)));
+    let triple = [1, 2, 3].map(|i| (borrower, key(i)));
+    let check = || {};
+    assert_eq!(
+        filter::pair(&[], filter::Mode::Fence, pair, &check, &mut None).unwrap(),
+        None
+    );
+    let mut visited = false;
+    let n = filter::pair(
+        &peers,
+        filter::Mode::Fence,
+        pair,
+        &check,
+        &mut Some(&mut |_| {
+            if !visited {
+                visited = true;
+                assert_eq!(b.available.load(Ordering::Relaxed), 0);
+                let nested =
+                    filter::many(&peers, filter::Multi::Feedback, &triple, &check, &mut None)
+                        .unwrap();
+                assert_eq!(nested, None);
+            }
+        }),
+    )
+    .unwrap();
+    assert!(visited);
+    assert_eq!(n, Some(256));
+    assert_eq!(a.available.load(Ordering::Relaxed), (1 << 20) - 1);
+    assert_eq!(b.available.load(Ordering::Relaxed), 1 << 20);
+    let interrupted = catch_unwind(AssertUnwindSafe(|| {
+        let _ = filter::many(
+            &peers,
+            filter::Multi::Adaptive,
+            &triple,
+            &|| {
+                if b.available.load(Ordering::Relaxed) == 0 {
+                    panic!("cancel")
+                }
+            },
+            &mut None,
+        );
+    }));
+    assert!(interrupted.is_err());
+    assert_eq!(b.available.load(Ordering::Relaxed), 1 << 20);
+    assert_eq!(
+        filter::many(&peers, filter::Multi::Window, &triple, &check, &mut None).unwrap(),
+        Some(256)
+    );
 }

@@ -456,15 +456,23 @@ impl DiskIndex<3> {
 /// Plan the intersection above the permutation layer. No single index
 /// owns the join or controls the other inputs' frame or cache lifetimes.
 pub(crate) fn intersect_tails<'a>(
+    indexes: &[Option<DiskIndex<3>>],
     mut lists: impl ExactSizeIterator<Item = (&'a DiskIndex<3>, Key)>,
     check: &dyn Fn(),
     mut emit: Option<&mut dyn FnMut(TermId)>,
 ) -> io::Result<Option<u64>> {
+    static BORROW: OnceLock<bool> = OnceLock::new();
+    let lenders = if *BORROW.get_or_init(|| std::env::var("TL_PACKED_BORROW").as_deref() == Ok("1"))
+    {
+        indexes
+    } else {
+        &[]
+    };
     if (3..=LISTS).contains(&lists.len())
         && let Some(mode) = filter::configured_multi()
     {
         let inputs: Vec<_> = lists.collect();
-        if let Some(n) = filter::many(mode, &inputs, check, &mut emit)? {
+        if let Some(n) = filter::many(lenders, mode, &inputs, check, &mut emit)? {
             return Ok(Some(n));
         }
         return intersect_postings(inputs.into_iter(), check, emit);
@@ -473,7 +481,7 @@ pub(crate) fn intersect_tails<'a>(
         && let Some(mode) = filter::configured()
     {
         let pair = [lists.next().unwrap(), lists.next().unwrap()];
-        if let Some(n) = filter::pair(mode, pair, check, &mut emit)? {
+        if let Some(n) = filter::pair(lenders, mode, pair, check, &mut emit)? {
             return Ok(Some(n));
         }
         return intersect_postings(pair.into_iter(), check, emit);
