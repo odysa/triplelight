@@ -80,7 +80,13 @@ pub(super) fn verify(
         },
     );
     let plan = plan?;
-    let runs = checked?.into_iter().flatten().next();
+    // PSO was checked concurrently with SPO. Its directory can now be
+    // admitted against the endpoint width established by the SPO pass.
+    let runs = checked?
+        .into_iter()
+        .flatten()
+        .next()
+        .filter(|runs| runs.fits(plan.compact));
     if orders.iter().any(|(_, index)| index.len() != spo.len()) {
         return Err(bad("permutation row counts differ"));
     }

@@ -3,13 +3,20 @@
 //! predicate. Likewise OSP and OPS project to POS's (object, subject) run.
 //! One cursor per predicate suffices to compare every row without sorting.
 
-use super::{BLOCK_ROWS, DiskIndex, Key, TermId, WRITE_BUFFERS, disagree, encode};
+use super::{BLOCK_ROWS, DiskIndex, Key, PARTITION_BLOCKS, TermId, disagree, encode};
 use std::{collections::HashMap, io};
 
-// Budget one full decoded block per cursor, leaving one eighth for metadata
-// and input buffers. Retaining only the two varying fields lets the actual
-// storage for the active rows fit back into a compact partition's sort area.
-const MAX_RUNS: usize = WRITE_BUFFERS / 8 * 7 / (BLOCK_ROWS as usize * size_of::<Key>());
+// Each cursor holds a block of pairs. Limit their combined storage to the
+// same 48 MiB as one compact sort partition, even for wide IDs. Both
+// sides of the calculation have the same number of rows per block.
+const fn cursor_limit(compact: bool) -> usize {
+    let pair = if compact {
+        size_of::<[u32; 2]>()
+    } else {
+        size_of::<[u64; 2]>()
+    };
+    PARTITION_BLOCKS * size_of::<[u32; 3]>() / pair
+}
 
 pub(super) struct Runs(Vec<(TermId, u64)>);
 
@@ -20,7 +27,7 @@ impl Runs {
     pub(super) fn read(index: &DiskIndex) -> io::Result<Option<Self>> {
         // More cursors than blocks can duplicate more than an entire pass
         // decoding blocks shared between several short predicate runs.
-        let limit = MAX_RUNS.min(index.block_count());
+        let limit = cursor_limit(true).min(index.block_count());
         let mut runs: Vec<(TermId, u64)> = Vec::new();
         let mut end = 0;
         index.visit_uncached(0..index.block_count(), |mut rows| {
@@ -46,6 +53,10 @@ impl Runs {
             Ok(())
         })?;
         Ok((runs.len() <= limit).then_some(Self(runs)))
+    }
+
+    pub(super) fn fits(&self, compact: bool) -> bool {
+        self.0.len() <= cursor_limit(compact)
     }
 
     pub(super) fn ranges(&self) -> impl Iterator<Item = (TermId, std::ops::Range<u64>)> + '_ {
@@ -189,5 +200,27 @@ impl<const W: usize> Cursor<'_, W> {
         }
         self.next += 1;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_more_predicate_exceeds_the_same_pair_budget_in_both_widths() {
+        let budget = PARTITION_BLOCKS * BLOCK_ROWS as usize * size_of::<[u32; 3]>();
+        for (compact, width) in [(true, 8), (false, 16)] {
+            let count = budget / (BLOCK_ROWS as usize * width);
+            let mut runs = Runs(
+                (1..=count as u64)
+                    .map(|p| (TermId(p), p * BLOCK_ROWS))
+                    .collect(),
+            );
+            assert!(runs.fits(compact));
+            let next = count as u64 + 1;
+            runs.0.push((TermId(next), next * BLOCK_ROWS));
+            assert!(!runs.fits(compact));
+        }
     }
 }
