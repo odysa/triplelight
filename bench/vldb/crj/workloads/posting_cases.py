@@ -213,3 +213,48 @@ def dependencies(graph, n):
     chain_rows = [(s, goal) for s in chain]
     yield Batch("chain-late", n, chain_rows)
     yield Batch("chain-early", n, chain_rows[::-1])
+
+
+def cycles(graph, n):
+    """Separate repeated work, cyclic negative discharge and a hidden exit."""
+    # n disjoint two-cycles have one common reachable suffix. The hub
+    # fact is available first, last or missing. Replacing its last edge
+    # with a true exit tests invalid circular negative reasoning.
+    for connected in (False, True):
+        sources = graph.fresh(2*n)
+        chain = graph.fresh(2*n+1)
+        target, = graph.fresh(1)
+        graph.path(chain)
+        for s, q in zip(sources[::2], sources[1::2]):
+            graph.edges.update([(s,q), (q,s), (s,chain[0]), (q,chain[0])])
+        graph.edges.update((v, target) for v in graph.fresh((4*n+16)*(n+1)))
+        rows = [(s, target) for s in sources]
+        hub = (chain[0], target)
+        if connected:
+            graph.edges.add((chain[-1], target))
+            yield Batch("hub-positive", n, [hub, *rows])
+        else:
+            yield Batch("hub-first", n, [hub, *rows])
+            yield Batch("hub-last", n, [*rows, hub])
+            yield Batch("hub-missing", n, rows)
+            yield Batch("hub-reverse", n, [(t, s) for s, t in [hub, *rows]], inverse=True)
+
+    # A permanent representative advances the expensive fan while
+    # the second principal holds the edge that settles both demands.
+    blockers = graph.fresh(n*n)
+    s, q, t = graph.fresh(3)
+    graph.edges.update([(s,q), (q,s), (q,t)])
+    graph.edges.update((v,t) for v in blockers)
+    graph.edges.update((s,v) for v in graph.fresh(n*n))
+    yield Batch("expensive-first", n, [(s,t), (q,t)])
+    yield Batch("cheap-first", n, [(q,t), (s,t)])
+
+    # A directed cycle with one private tail at each root. Tails are
+    # absent from the demand table, so a complete cut cannot cite them.
+    ring = graph.fresh(n)
+    goal, = graph.fresh(1)
+    graph.path(ring + ring[:1])
+    for root in ring:
+        graph.path([root, *graph.fresh(n)])
+    graph.edges.update((v, goal) for v in graph.fresh(2*n*n*(n+1)+1))
+    yield Batch("private-tails", n, [(v,goal) for v in ring])
