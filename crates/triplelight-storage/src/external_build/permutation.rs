@@ -74,6 +74,19 @@ pub(super) fn build_quad(
     build_index::<4, 32>(dir, raw, count, name, run_budget, [0, a + 1, b + 1, c + 1])
 }
 
+/// The smallest run that keeps the same number of spills. Preserve room for
+/// all 32 × 256 KiB merge readers of FixedSort without raising small budgets.
+fn balanced_budget<const W: usize>(count: u64, budget: usize) -> usize {
+    const MERGE_SPACE: usize = 32 * 256 * 1024;
+    if budget <= MERGE_SPACE {
+        return budget;
+    }
+    let capacity = (budget / W) as u64;
+    let runs = count.div_ceil(capacity).max(1);
+    // Each balanced run has at most `capacity` rows, even at u64::MAX.
+    (count.div_ceil(runs) as usize * W).max(MERGE_SPACE)
+}
+
 fn build_index<const N: usize, const W: usize>(
     dir: &Path,
     raw: &Path,
@@ -87,7 +100,8 @@ where
 {
     const { assert!(W == 8 * N || W == 4 * N) };
     let width = W / N;
-    let mut sorter = FixedSort::<W>::new(dir, run_budget)?;
+    let scratch = raw.parent().ok_or_else(|| bad("missing permutation scratch directory"))?;
+    let mut sorter = FixedSort::<W>::new(scratch, balanced_budget::<W>(count, run_budget))?;
     let mut input = BufReader::with_capacity(256 * 1024, File::open(raw)?);
     let mut row = [0u8; W];
     let mut key = [0u8; W];
@@ -174,6 +188,20 @@ impl<const N: usize, const W: usize> Iterator for UniqueRows<N, W> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn balanced_runs_preserve_the_spill_count_without_growing_the_budget() {
+        for budget in [192 << 10, 8 << 20, 32 << 20, 128 << 20] {
+            let capacity = (budget / 12) as u64;
+            for count in [0, 1, capacity, capacity + 1, 3 * capacity - 1, u64::MAX] {
+                let bytes = balanced_budget::<12>(count, budget);
+                assert!(bytes <= budget);
+                let rows = (bytes / 12) as u64;
+                assert_eq!(count.div_ceil(capacity), count.div_ceil(rows));
+            }
+        }
+        assert_eq!(balanced_budget::<24>(2 << 20, 32 << 20), 24 << 20);
+    }
 
     #[test]
     fn compact_and_full_sort_runs_produce_identical_indexes() {

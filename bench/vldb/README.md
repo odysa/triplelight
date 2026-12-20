@@ -55,6 +55,10 @@ each request, outside the measured interval. Filesystem caches remain warm.
 
 ## Compare HTTP and embedded Rust
 
+[Cross-engine setup and matching](engines/README.md) covers the generated
+LUBM, WatDiv and BSBM inputs. The [Oxigraph runner](oxigraph/README.md)
+uses the same owned-result protocol. See the [same-host comparison](../../docs/perf-vldb-wave22.md).
+
 Build both executables together on Unix. Run one workload against a bare
 `build-disk` base, for example the one prepared above.
 
