@@ -1,0 +1,278 @@
+{
+  "format": "wdbench-typed-v1",
+  "suite": "gate",
+  "manifest_sha256": "3a1a1a09571d6b3e4a863e248e21a55375d9b730fa86074139b74acd5a9d891a",
+  "graph": "derived-55-v1",
+  "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f",
+  "base_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "limits": {
+    "max_rows": 100000,
+    "max_bytes": 33554432,
+    "timeout_s": 60,
+    "grace_s": 2
+  },
+  "modes": {
+    "http": {
+      "outcomes": {
+        "c2rpqs/429": [
+          1,
+          "8a337c7e8c171011d99c6f95cc661e08e6622c9e99e5e172365a1f083ce7d86b"
+        ],
+        "single_bgps/100": "oversized_bytes",
+        "c2rpqs/308": "memory_limit",
+        "multiple_bgps/491": [
+          0,
+          "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+        ],
+        "paths/375": [
+          269,
+          "398b8cf549af9e636bc669c091e87a829874f0172326bd1e7e8deb96098c77ac"
+        ],
+        "multiple_bgps/586": "memory_limit",
+        "opts/439": [
+          192,
+          "e55f2c5985a38852a1edf1fb4c7169910cfa64cce52aeb68d41d715a55b34229"
+        ],
+        "opts/221": "memory_limit",
+        "paths/173": [
+          2064,
+          "43ef71ac92ff72c5613f1e06a6cd464473dab3485977ee2e8f9ca3cc05f7b7be"
+        ],
+        "opts/441": "oversized_bytes",
+        "c2rpqs/446": "memory_limit",
+        "opts/137": [
+          9073,
+          "60cb9f1fc39b948b545c70a10049e8289a14a5c0aab8c77c5422b51e477bdaeb"
+        ],
+        "multiple_bgps/31": "oversized_bytes",
+        "single_bgps/69": [
+          1497,
+          "3debb6d943fe11bb95559fac491d54674dde3508fce5d20657208f49b28ca092"
+        ],
+        "multiple_bgps/100": "memory_limit",
+        "single_bgps/226": "oversized_bytes",
+        "single_bgps/46": "oversized_rows",
+        "multiple_bgps/171": "memory_limit",
+        "paths/304": "oversized_rows",
+        "opts/184": "memory_limit",
+        "single_bgps/89": [
+          52597,
+          "a29bee3132ca1d6438e5c7db863d2cdedccc7314c37928f4739cba90447f89f9"
+        ],
+        "single_bgps/29": [
+          0,
+          "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+        ],
+        "c2rpqs/403": [
+          1,
+          "7ff69219d568f9f38f7c0f9c35a7178b64c3dfb126275f66d4d760ff76d77954"
+        ],
+        "opts/55": "memory_limit",
+        "c2rpqs/86": "oversized_bytes",
+        "paths/521": "oversized_bytes",
+        "c2rpqs/388": [
+          1,
+          "62ef120aff5b7d233f11a3e342274bb2762f9600df3a90aae0d56ec094e7bb3e"
+        ],
+        "paths/321": "oversized_bytes",
+        "multiple_bgps/650": [
+          0,
+          "338c92d89bbcaba7886bb86b13e13e37c51202877a38e11cfe708af2f0a80835"
+        ],
+        "paths/19": [
+          6,
+          "0f76a8519edee2c78733af814e3de69a56b8c2558e93e7b2281fb2e30d66b2a6"
+        ]
+      },
+      "starts": 8,
+      "worker_sha256": "91e2f2af5d3920d076e39c0180dfab7640664a3272cac22d7db2b940ea34db39",
+      "segments": [
+        {
+          "last": "single_bgps/100",
+          "reason": "oversized_bytes",
+          "peak_bytes": 3059146752,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 962662400
+        },
+        {
+          "last": "opts/441",
+          "reason": "oversized_bytes",
+          "peak_bytes": 3677278208,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 594096128
+        },
+        {
+          "last": "multiple_bgps/31",
+          "reason": "oversized_bytes",
+          "peak_bytes": 2980208640,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 135811072
+        },
+        {
+          "last": "single_bgps/226",
+          "reason": "oversized_bytes",
+          "peak_bytes": 2837475328,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 196911104
+        },
+        {
+          "last": "c2rpqs/86",
+          "reason": "oversized_bytes",
+          "peak_bytes": 6491107328,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 186515456
+        },
+        {
+          "last": "paths/521",
+          "reason": "oversized_bytes",
+          "peak_bytes": 3282419712,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 3948544
+        },
+        {
+          "last": "paths/321",
+          "reason": "oversized_bytes",
+          "peak_bytes": 2994757632,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 16564224
+        },
+        {
+          "last": "paths/19",
+          "reason": "complete",
+          "peak_bytes": 1225019392,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 24576
+        }
+      ]
+    },
+    "ids": {
+      "outcomes": {
+        "c2rpqs/429": [
+          1,
+          "8a337c7e8c171011d99c6f95cc661e08e6622c9e99e5e172365a1f083ce7d86b"
+        ],
+        "single_bgps/100": "oversized_rows",
+        "c2rpqs/308": "memory_limit",
+        "multiple_bgps/491": [
+          0,
+          "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+        ],
+        "paths/375": [
+          269,
+          "398b8cf549af9e636bc669c091e87a829874f0172326bd1e7e8deb96098c77ac"
+        ],
+        "multiple_bgps/586": "memory_limit",
+        "opts/439": [
+          192,
+          "e55f2c5985a38852a1edf1fb4c7169910cfa64cce52aeb68d41d715a55b34229"
+        ],
+        "opts/221": "memory_limit",
+        "paths/173": [
+          2064,
+          "43ef71ac92ff72c5613f1e06a6cd464473dab3485977ee2e8f9ca3cc05f7b7be"
+        ],
+        "opts/441": "oversized_rows",
+        "c2rpqs/446": "memory_limit",
+        "opts/137": [
+          9073,
+          "60cb9f1fc39b948b545c70a10049e8289a14a5c0aab8c77c5422b51e477bdaeb"
+        ],
+        "multiple_bgps/31": "oversized_rows",
+        "single_bgps/69": [
+          1497,
+          "3debb6d943fe11bb95559fac491d54674dde3508fce5d20657208f49b28ca092"
+        ],
+        "multiple_bgps/100": "memory_limit",
+        "single_bgps/226": "oversized_rows",
+        "single_bgps/46": "oversized_rows",
+        "multiple_bgps/171": "memory_limit",
+        "paths/304": "oversized_rows",
+        "opts/184": "memory_limit",
+        "single_bgps/89": [
+          52597,
+          "a29bee3132ca1d6438e5c7db863d2cdedccc7314c37928f4739cba90447f89f9"
+        ],
+        "single_bgps/29": [
+          0,
+          "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+        ],
+        "c2rpqs/403": [
+          1,
+          "7ff69219d568f9f38f7c0f9c35a7178b64c3dfb126275f66d4d760ff76d77954"
+        ],
+        "opts/55": "memory_limit",
+        "c2rpqs/86": "oversized_rows",
+        "paths/521": "oversized_rows",
+        "c2rpqs/388": [
+          1,
+          "62ef120aff5b7d233f11a3e342274bb2762f9600df3a90aae0d56ec094e7bb3e"
+        ],
+        "paths/321": "oversized_rows",
+        "multiple_bgps/650": [
+          0,
+          "338c92d89bbcaba7886bb86b13e13e37c51202877a38e11cfe708af2f0a80835"
+        ],
+        "paths/19": [
+          6,
+          "0f76a8519edee2c78733af814e3de69a56b8c2558e93e7b2281fb2e30d66b2a6"
+        ]
+      },
+      "starts": 1,
+      "worker_sha256": "988237c5c76b5cdc5ed7633974040692b515f1a614c18be602967ac04f2a8d6f",
+      "segments": [
+        {
+          "last": "paths/19",
+          "reason": "complete",
+          "peak_bytes": 4505686016,
+          "max_events": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "pgmajfault": 0,
+          "read_bytes": 0
+        }
+      ]
+    }
+  },
+  "budgets": {
+    "cache_mib": 6144,
+    "memory_mib": 1024,
+    "cgroup_v2": {
+      "memory.max": 12884901888,
+      "memory.swap.max": 0,
+      "memory.oom.group": 1
+    },
+    "rayon_num_threads": "4"
+  },
+  "inputs_sha256": {
+    "receipt.json": "fd2323b3f9879f1de85fc5266d737e67e0667ae1a380d9865d866fa854bbd4c7",
+    "samples.jsonl": "d544b0a09068bf812f68f30ceed4c32ffff19944865bae6f9ad25ac2a0e5bba4",
+    "reference.json": "8efef1e13910216a04994a216b5b13c83bd354090a0056d4bb2831e0b7cfa749",
+    "cgroups.jsonl": "674e73f48362b297ab56c252e91f40ccffee85393b433a9be3ab5aa18939367f",
+    "coverage.json": "6a2af12c6ad100f1b9091341d6dc89d897a10f7aa01df935db23c08e56fe3b8a"
+  }
+}

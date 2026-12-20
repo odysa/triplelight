@@ -315,6 +315,12 @@ the candidate receipt. Compare complete typed bags only. The fixture
 tests independently materialize a converted graph and check every triple,
 constant lookups, shared bindings, joins, OPTIONAL and property paths.
 
+### Public comparison receipts
+
+Use the [offline audit](audit.md) to check campaign completeness, create
+public packs without query text or host data and compare full or gate
+answers by graph, mode and mapping sensitivity.
+
 ### Separate blank-node diagnostic
 
 Add `--isolated-bnodes` to **both** the reference and candidate commands
