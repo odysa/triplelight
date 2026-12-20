@@ -12,7 +12,8 @@ from packed_dispatch import ARMS, shape
 from prepare import cases, digest, manifest
 from run import ISOLATED_BNODES, TRIPLES, graph
 
-EVENTS = {"seed.diagonal-empty", "seed.pair", "seed.chain", "seed.attempt", "seed.packed-seed", "seed.plain-seed", "seed.declined",
+EVENTS = {"multi.window", "multi.feedback", "multi.adaptive", "multi.rounds", "multi.changes", "multi.resident",
+          "seed.diagonal-empty", "seed.pair", "seed.chain", "seed.attempt", "seed.packed-seed", "seed.plain-seed", "seed.declined",
           "tail.build", "tail.hit", "tail.dense", "tail.sparse", "frames.direct", "frames.osp",
           "frames.gap", "frames.target", "frames.visits", "filter.fence", "filter.sweep", "filter.target"}
 PROTOCOL = dict(format="wdbench-dispatch-v1", graph=evidence.DERIVED,
@@ -78,8 +79,9 @@ def export(args):
     public = dict(**PROTOCOL, samples_sha256=digest(ledger), receipt_sha256=digest(meta),
                   binaries=receipt["binaries"], arms=list(receipt["flags"]), cohort=receipt["cohort"],
                   filter_mode=receipt.get("filter_mode", "off"), shapes=shapes, attempts={})
-    if "order" in receipt:
-        public["order"] = receipt["order"]
+    for flag in ("order", "multi"):
+        if flag in receipt:
+            public[flag] = receipt[flag]
     for i, (mode, arm) in enumerate(arms):
         samples = rows[i * len(shapes):(i + 1) * len(shapes)]
         outcomes = checked_outcomes(samples, shapes)
@@ -89,11 +91,12 @@ def export(args):
 
 
 def validate(public):
-    require(public.keys() - {"order"} == {*PROTOCOL, "samples_sha256", "receipt_sha256", "binaries", "arms",
+    require(public.keys() - {"order", "multi"} == {*PROTOCOL, "samples_sha256", "receipt_sha256", "binaries", "arms",
                               "cohort", "filter_mode", "shapes", "attempts"}
             and all(evidence.same(public[k], v) for k, v in PROTOCOL.items()), "unexpected protocol")
     require(public["filter_mode"] in ("off", "fence", "sweep", "target", "adaptive", "hybrid"), "filter choice")
     require(public.get("order", "off") in ("off", "guarded", "pair"), "order choice")
+    require(public.get("multi", "off") in ("off", "window", "feedback", "adaptive"), "multi choice")
     binaries, arms = public["binaries"], public["arms"]
     require(list(binaries) in (["http"], ["ids"], ["http", "ids"])
             and all(evidence.sha(v) for v in [*binaries.values(), public["samples_sha256"],

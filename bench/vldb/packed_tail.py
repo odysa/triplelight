@@ -18,6 +18,7 @@ import time
 import tempfile
 
 import modes
+import packed_multi
 import packed_seed
 from run_queries import canonical, load_queries, measure, server
 
@@ -170,8 +171,9 @@ def prepare(root, n, needles=False):
 
 
 @contextmanager
-def setting(arm, seed=None, filter_mode=None, trace=False):
-    keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT", "TL_PACKED_BGP", "TL_PACKED_FILTER", "TL_PACKED_ORDER")
+def setting(arm, seed=None, filter_mode=None, trace=False, multi=None):
+    keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT", "TL_PACKED_BGP", "TL_PACKED_FILTER",
+            "TL_PACKED_ORDER", "TL_PACKED_MULTI")
     saved = {k: os.environ.get(k) for k in keys}
     try:
         for key in keys:
@@ -183,6 +185,8 @@ def setting(arm, seed=None, filter_mode=None, trace=False):
         elif arm not in ("off", "main"):
             if seed:
                 os.environ["TL_PACKED_BGP"] = seed
+            if multi:
+                os.environ["TL_PACKED_MULTI"] = multi
             if filter_mode:
                 os.environ["TL_PACKED_FILTER"] = filter_mode
             layout, mode = arm.split("-")
@@ -203,6 +207,10 @@ def bench(args):
     needles = info.get("needles", False)
     if dict(suite) != queries(needles) or info["answers"] != answers(info["items"], needles):
         raise ValueError("suite or reference answers changed")
+    if args.multi:
+        if not needles or args.seed:
+            raise ValueError("multi-list suite requires --needles and excludes --seed")
+        suite, info["answers"] = packed_multi.suite(info["items"], NS, node, NEEDLE_STRIDE)
     if args.seed:
         suite, info["answers"] = packed_seed.suite(info["items"], NS, node)
     binary = {"candidate": args.release.resolve()}
@@ -233,7 +241,7 @@ def bench(args):
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
         cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
         os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "plain"),
-        bgp_seed=args.seed, filter_mode=args.filter, reference=info, attempts=[],
+        bgp_seed=args.seed, filter_mode=args.filter, multi=args.multi, reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)
 
@@ -253,7 +261,7 @@ def bench(args):
                     if stamp and boot.read_text().strip() != stamp:
                         raise RuntimeError("boot changed")
                     result = attempt["queries"] = {}
-                    with setting(arm, args.seed, args.filter):
+                    with setting(arm, args.seed, args.filter, multi=args.multi):
                         groups = [[item] for item in suite] if args.isolated else [suite]
                         for group in groups:
                             result.update(modes.measure(release, args.store, mode, group, args.runs))
@@ -282,7 +290,7 @@ def bench(args):
             if arm in ("main", "off"):
                 continue
             checks = coverage[arm] = {}
-            with setting(arm, args.seed, args.filter, trace=True), tempfile.TemporaryFile() as log:
+            with setting(arm, args.seed, args.filter, trace=True, multi=args.multi), tempfile.TemporaryFile() as log:
                 with server(binary["candidate"] / "triplelight", args.store, True, plan_log=log) as (url, _):
                     def events(prefix):
                         end = os.fstat(log.fileno()).st_size
@@ -296,7 +304,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter "))
+                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi "))
                         save()
 
 
@@ -319,6 +327,8 @@ def main():
     run.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=["adaptive"])
     run.add_argument("--filter", choices=("sweep", "fence", "target", "adaptive", "hybrid"),
                      help="apply a bounded streaming filter to small or skewed tail pairs")
+    run.add_argument("--multi", choices=("off", "window", "feedback", "adaptive"),
+                     help="multi-list shrinking mask suite using the --needles fixture")
     run.add_argument("--seed", choices=("packed", "adaptive"),
                      help="use multi-column seed suite and include a plain intersection control")
     run.add_argument("--only", nargs="+")

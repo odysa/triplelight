@@ -40,6 +40,12 @@ class Dispatch(unittest.TestCase):
                b"packed_seed access=pair rows=800\n")
         self.assertEqual(events(raw), {"seed.diagonal-empty": 1, "seed.chain": 1, "seed.pair": 1})
 
+    def test_multiway_reorders_are_not_fused_seeds(self):
+        raw = (b"packed_multi policy=feedback input_rows=2000 rounds=3 changes=1 resident=0 "
+               b"target_blocks=200 visits=120 direct_frames=83\n")
+        self.assertEqual(events(raw), {"multi.feedback": 1, "multi.rounds": 3, "multi.changes": 1,
+                                      "frames.target": 200, "frames.visits": 120, "frames.direct": 83})
+
     def test_fence_visits_are_separate_from_postings(self):
         raw = (b"packed_filter mode=fence input_rows=65 target_blocks=300 visits=51 direct_frames=49\n"
                b"packed_filter mode=sweep input_rows=65 target_blocks=300 visits=321 direct_frames=30\n")

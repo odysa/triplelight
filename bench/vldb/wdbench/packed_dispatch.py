@@ -79,6 +79,15 @@ def events(raw):
         filtered = re.fullmatch(
             rb"packed_filter mode=(sweep|fence|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
             rb"direct_frames=(\d+)", line)
+        multi = re.fullmatch(
+            rb"packed_multi policy=(window|feedback|adaptive) input_rows=\d+ rounds=(\d+) changes=(\d+) "
+            rb"resident=(\d+) target_blocks=(\d+) visits=(\d+) direct_frames=(\d+)", line)
+        if multi:
+            counts["multi." + multi[1].decode()] += 1
+            fields = ("multi.rounds", "multi.changes", "multi.resident", "frames.target", "frames.visits", "frames.direct")
+            for name, value in zip(fields, multi.groups()[1:]):
+                if int(value):
+                    counts[name] += int(value)
         if filtered:
             counts["filter." + filtered[1].decode()] += 1
             for name, value in zip(("target", "visits", "direct"), filtered.groups()[1:]):
@@ -95,7 +104,7 @@ def events(raw):
 
 
 @contextmanager
-def instrument(binary, arm, filter_mode, order="off"):
+def instrument(binary, arm, filter_mode, order="off", multi="off"):
     seed, tail = ARMS[arm]
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         wrapper = Path(tmp) / "worker"
@@ -106,6 +115,7 @@ def instrument(binary, arm, filter_mode, order="off"):
             "export RAYON_NUM_THREADS=2 TL_PACKED_TRACE=1 TL_PACKED_SOURCE=all TL_PACKED_LAYOUT=adaptive\n"
             f"export TL_PACKED_BGP={seed} TL_PACKED_TAIL={tail}\n"
             f"export TL_PACKED_ORDER={order if arm != 'off' else 'off'}\n"
+            f"export TL_PACKED_MULTI={multi if tail != 'off' else 'off'}\n"
             f"export TL_PACKED_FILTER={filter_mode if tail != 'off' else 'off'}\n"
             f'exec {shlex.quote(str(binary.resolve()))} "$@" 2>>{shlex.quote(str(log))}\n')
         wrapper.chmod(0o700)
@@ -144,7 +154,8 @@ def run(args):
                    manifest_sha256=digest((args.store / "MANIFEST").read_bytes()),
                    binaries={k: digest(v.read_bytes()) for k, v in binaries.items()},
                    flags={arm: dict(seed=ARMS[arm][0], tail=ARMS[arm][1]) for arm in args.arms},
-                   layout="adaptive", source="all", filter_mode=args.filter, order=args.order, stats=False, rayon_num_threads=2,
+                   layout="adaptive", source="all", filter_mode=args.filter, order=args.order,
+                   multi=args.multi, stats=False, rayon_num_threads=2,
                    cache_mib=args.cache_mb, memory_mib=args.memory_mb, timeout_s=args.timeout,
                    grace_s=args.grace, max_rows=args.max_rows, max_bytes=args.max_bytes,
                    blank_node_check=ISOLATED_BNODES)
@@ -159,7 +170,7 @@ def run(args):
             for arm in args.arms:
                 key = f"{mode}.{arm}"
                 counts = total[key] = Counter(unattempted=len(selected))
-                with instrument(binary, arm, args.filter, args.order) as (wrapper, log), session(mode, wrapper, args) as worker:
+                with instrument(binary, arm, args.filter, args.order, args.multi) as (wrapper, log), session(mode, wrapper, args) as worker:
                     for case in selected:
                         row = sample(worker, case, log, args)
                         row.update(arm=arm, mode=mode, reference=compare(row, expected.get(case.key)))
@@ -197,6 +208,7 @@ def main():
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--filter", choices=("off", "sweep", "fence", "target", "adaptive", "hybrid"), default="off")
     parser.add_argument("--order", choices=("off", "guarded", "pair"), default="off")
+    parser.add_argument("--multi", choices=("off", "window", "feedback", "adaptive"), default="off")
     parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     parser.add_argument("--cohort", choices=("single", "multi", "pairs", "all"), default="pairs")
     args = parser.parse_args()

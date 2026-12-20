@@ -25,10 +25,10 @@ class PackedComparison(unittest.TestCase):
                       binaries={"ids": "2" * 64}, arms=["off"], cohort="pairs",
                       filter_mode="off", shapes=shapes, attempts={"ids.off": item})
         validate(public)
-        validate(dict(public, order="pair", filter_mode="hybrid"))
+        validate(dict(public, order="pair", filter_mode="hybrid", multi="adaptive"))
         rows = unpack(item, shapes, False)
         self.assertEqual(checked_outcomes(rows, shapes), {"multiple_bgps/1": "timeout"})
-        for change in ({"private": "extra"}, {"order": "bad"}, {"arms": ["invalid"]}, {"samples_sha256": "bad"},
+        for change in ({"private": "extra"}, {"order": "bad"}, {"multi": "bad"}, {"arms": ["invalid"]}, {"samples_sha256": "bad"},
                        {"shapes": {"unrecognized": "single"}}, {"filter_mode": "other"}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 validate(dict(public, **change))
