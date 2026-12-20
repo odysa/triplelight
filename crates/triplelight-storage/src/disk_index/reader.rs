@@ -76,9 +76,20 @@ where
             {
                 super::shared::project(source, bytes, n, codec, out)?;
             } else if let Some(source) = &self.osp
-                && self.partial_pos && super::balance::has_donor(bytes)
+                && matches!(self.pos_kind, Some(super::shared::Projection::Partial | super::shared::Projection::Sliced))
+                && super::balance::has_donor(bytes)
             {
                 super::balance::project(source, bytes, n, codec, out)?;
+            } else if let Some(source) = &self.osp
+                && self.pos_kind == Some(super::shared::Projection::Sliced)
+                && block_codec::slice::encoded(bytes)
+            {
+                block_codec::slice::project(codec, bytes, n, self.last_keys[idx], out, |offset, buf| {
+                    if offset < super::HEADER || offset.checked_add(buf.len() as u64).is_none() {
+                        return Err(invalid("bad OSP slice offset"));
+                    }
+                    read_exact_at_traced(source, buf, offset, Some(4))
+                })?;
             } else {
                 codec.decode_into(bytes, n, out)?;
             }
@@ -113,6 +124,16 @@ where
         &self,
         blocks: std::ops::Range<usize>,
         mut visit: impl FnMut(&[[TermId; N]]) -> io::Result<()>,
+    ) -> io::Result<()> {
+        self.visit_encoded(blocks, |_, _, rows| visit(rows))
+    }
+
+    /// Make validated source bytes available beside decoded rows when
+    /// transposing. Offsets refer to the beginning of each physical frame.
+    pub(super) fn visit_encoded(
+        &self,
+        blocks: std::ops::Range<usize>,
+        mut visit: impl FnMut(u64, &[u8], &[[TermId; N]]) -> io::Result<()>,
     ) -> io::Result<()> {
         if blocks.start > blocks.end || blocks.end > self.block_count() {
             return Err(invalid("block out of range"));
@@ -149,7 +170,7 @@ where
                 timed_read(READ_INDEX, || {
                     self.decode_checked(i, n, &buf[offset..next], &mut rows)
                 })?;
-                visit(&rows)?;
+                visit(self.blocks[i].offset, &buf[offset..next], &rows)?;
                 offset = next;
             }
             start = end;

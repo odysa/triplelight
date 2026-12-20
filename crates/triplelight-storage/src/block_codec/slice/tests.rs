@@ -1,0 +1,130 @@
+use super::*;
+use crate::block_codec::{Policy, encode};
+
+fn make(rows: &[Key], codec: Format) -> Vec<u8> {
+    match codec {
+        Format::Adaptive => Policy::All.encode(rows).unwrap(),
+        _ => encode(rows, true).unwrap(),
+    }
+}
+
+#[test]
+fn borrowed_bits_cross_boundaries_preserve_resets_and_check_selection() {
+    for codec in [Format::Rotated, Format::Adaptive] {
+        let source: Vec<_> = (0..512u64)
+            .map(|i| [10 + 997 * (i / 97), 1 + 1021 * (i % 97), 1 + i % 2].map(TermId))
+            .collect();
+        let mut file = vec![0; 24];
+        let mut window = Window::default();
+        let mut seen_reset = false;
+        let mut seen_shift = false;
+        for (frame, rows) in source.chunks(ROWS).enumerate() {
+            let bytes = make(rows, codec);
+            window.advance(file.len() as u64, &bytes, rows);
+            file.extend_from_slice(&bytes);
+            for skip in 0..ROWS {
+                let stop = (frame + 1) * ROWS;
+                let span = stop - skip - (stop - 1 - skip) % 2;
+                let expected: Vec<_> = source[skip..skip + span]
+                    .iter()
+                    .step_by(2)
+                    .map(|&[o, s, p]| [p, o, s])
+                    .collect();
+                let local = make(&expected, codec);
+                let (data, charge) = window
+                    .interval(skip, span)
+                    .encode(&local, &expected)
+                    .unwrap();
+                seen_reset |= data[23] > 0;
+                seen_shift |= !(skip * width(data[21]).unwrap()).is_multiple_of(8);
+                let read = |data: &[u8], source: &[u8]| -> io::Result<Vec<Key>> {
+                    let mut out = Vec::new();
+                    let mut requested = 0;
+                    project(
+                        codec,
+                        data,
+                        expected.len(),
+                        *expected.last().unwrap(),
+                        &mut out,
+                        |offset, bytes| {
+                            let start = offset as usize;
+                            let piece = source
+                                .get(start..)
+                                .and_then(|v| v.get(..bytes.len()))
+                                .ok_or_else(|| invalid("bad fixture offset"))?;
+                            bytes.copy_from_slice(piece);
+                            requested += piece.len();
+                            Ok(())
+                        },
+                    )?;
+                    assert_eq!(requested, charge);
+                    Ok(out)
+                };
+                assert_eq!(read(&data, &file).unwrap(), expected);
+                if skip == 3 && frame == 1 {
+                    let mut stale = file.clone();
+                    let offset = u64::from_le_bytes(data[..8].try_into().unwrap()) as usize;
+                    stale[offset] ^= 1;
+                    assert!(read(&data, &stale).is_err());
+                    for end in 0..data.len() {
+                        assert!(read(&data[..end], &file).is_err());
+                    }
+                    let mask = HEADER
+                        + PIECE
+                        + RESTART * (usize::from(data[23]) + usize::from(data[HEADER + 23]));
+                    for (idx, bad) in [
+                        (20, 0),
+                        (21, 193),
+                        (22, 255),
+                        (23, 255),
+                        (24, 0),
+                        (25, 194),
+                        (26, 3),
+                        (HEADER + 22, 1),
+                        (mask, data[mask] ^ 1),
+                        (mask + 1, data[mask + 1] ^ 2),
+                    ] {
+                        let mut invalid = data.clone();
+                        invalid[idx] = bad;
+                        assert!(read(&invalid, &file).is_err());
+                    }
+                }
+            }
+        }
+        assert!(seen_shift);
+        assert_eq!(seen_reset, codec == Format::Adaptive);
+    }
+}
+
+#[test]
+fn rotated_and_constant_subject_lanes_round_trip() {
+    for shuffled in [false, true] {
+        let source: Vec<_> = (1..=256u64)
+            .map(|i| [i, if shuffled { i | ((i % 2) << 60) } else { 5 }, 4].map(TermId))
+            .collect();
+        let bytes = make(&source, Format::Rotated);
+        let mut window = Window::default();
+        window.advance(24, &bytes, &source);
+        let rows: Vec<_> = source[15..].iter().map(|&[o, s, p]| [p, o, s]).collect();
+        let (data, charge) = window
+            .interval(15, rows.len())
+            .encode(&make(&rows, Format::Rotated), &rows)
+            .unwrap();
+        assert_eq!(charge > 0, shuffled);
+        let mut out = Vec::new();
+        project(
+            Format::Rotated,
+            &data,
+            rows.len(),
+            *rows.last().unwrap(),
+            &mut out,
+            |offset, buf| {
+                let start = (offset - 24) as usize;
+                buf.copy_from_slice(&bytes[start..start + buf.len()]);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(out, rows);
+    }
+}

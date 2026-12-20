@@ -617,7 +617,7 @@ pub struct DiskIndex<const N: usize = 3> {
     epoch: AtomicU64,
     file: File,
     osp: Option<File>,
-    partial_pos: bool,
+    pos_kind: Option<shared::Projection>,
     rows: u64,
     identity: [u8; 32],
     /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
@@ -725,7 +725,8 @@ where
         }
         // A partial reference has the same range of sizes as an inline
         // frame, so its format binds the sibling at open time.
-        let partial_pos = pos.is_some_and(|(_, kind)| kind == shared::Projection::Partial);
+        let pos_kind = pos.map(|(_, kind)| kind);
+        let partial_pos = matches!(pos_kind, Some(shared::Projection::Partial | shared::Projection::Sliced));
         let mut osp = partial_pos.then(|| File::open(path.as_ref().with_file_name("osp"))).transpose()?;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;
@@ -798,7 +799,7 @@ where
             epoch: AtomicU64::new(0),
             file,
             osp,
-            partial_pos,
+            pos_kind,
             rows,
             trace_slot,
             identity: footer,

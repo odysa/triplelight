@@ -104,6 +104,7 @@ pub(super) fn choose<'a>(
     version: IndexVersion,
     whole: Option<&'a [u8]>,
     donors: Option<[Donor; 2]>,
+    slice: Option<block_codec::slice::Interval<'_>>,
 ) -> io::Result<Cow<'a, [u8]>> {
     let price = |stored: usize, source: usize| {
         (
@@ -120,6 +121,7 @@ pub(super) fn choose<'a>(
     }
     let mut best: Cow<[u8]> = Cow::Owned(version.encode(rows)?);
     let mut goal = price(best.len(), 0);
+    let sliced = slice.and_then(|span| span.encode(&best, rows));
     if let Some((score, data)) = full
         && score < goal
     {
@@ -137,6 +139,11 @@ pub(super) fn choose<'a>(
             goal = score;
             best = Cow::Owned(data);
         }
+    }
+    if let Some((data, source)) = sliced
+        && price(data.len(), source) < goal
+    {
+        best = Cow::Owned(data);
     }
     Ok(best)
 }

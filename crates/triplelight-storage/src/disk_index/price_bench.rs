@@ -4,8 +4,9 @@
 use super::{
     BLOCK_ROWS, DiskIndex, Format, IndexVersion, Policy, balance, shared, write_index_format,
 };
-use crate::model::TermId;
+use crate::{block_codec::slice, model::TermId};
 use sha2::{Digest, Sha256};
+use std::os::unix::fs::FileExt;
 use std::{collections::BTreeSet, env, fs, fs::File, path::PathBuf};
 
 type Key = [TermId; 3];
@@ -124,21 +125,51 @@ fn projected_pos_prices() {
             let local = version.encode(rows).unwrap().len();
             eprintln!("{name},{id},{n},{scope},local,0,inline,{local},0");
             let mut decoded = Vec::<Key>::new();
-            for policy in ["budget", "balance"] {
+            let mut window = slice::Window::default();
+            let can_slice = rows[0][0] == rows[n - 1][0] && whole.is_some();
+            if can_slice {
+                let blocks = (first / BLOCK_ROWS) as usize..(last / BLOCK_ROWS + 1) as usize;
+                donor
+                    .visit_encoded(blocks, |offset, frame, rows| {
+                        window.advance(offset, frame, rows);
+                        Ok(())
+                    })
+                    .unwrap();
+            }
+            for policy in ["budget", "balance", "slice"] {
                 let mut prev = (0, usize::MAX);
                 for rate in [0, 250, 500, 1000, 2000, 6000] {
                     let donors = edges
                         .as_ref()
-                        .filter(|_| policy == "balance")
+                        .filter(|_| policy != "budget")
                         .and_then(|e| e.donors(&donor, first, last));
+                    let slice = (policy == "slice" && can_slice).then(|| {
+                        window.interval((first % BLOCK_ROWS) as usize, (last - first + 1) as usize)
+                    });
                     let data =
-                        balance::choose(rate, rows, version, whole.as_deref(), donors).unwrap();
+                        balance::choose(rate, rows, version, whole.as_deref(), donors, slice)
+                            .unwrap();
                     let nbytes =
                         |at| u16::from_le_bytes(data[at..at + 2].try_into().unwrap()) as usize;
                     let stored = data.len();
                     let (kind, source) = if stored < 27 {
                         shared::project(&file, &data, n, codec, &mut decoded).unwrap();
                         ("whole", nbytes(10) + nbytes(16))
+                    } else if slice::encoded(&data) {
+                        let mut bytes = 0;
+                        slice::project(
+                            codec,
+                            &data,
+                            n,
+                            rows[n - 1],
+                            &mut decoded,
+                            |offset, buf| {
+                                bytes += buf.len();
+                                file.read_exact_at(buf, offset)
+                            },
+                        )
+                        .unwrap();
+                        ("slice", bytes)
                     } else if balance::has_donor(&data) {
                         balance::project(&file, &data, n, codec, &mut decoded).unwrap();
                         (

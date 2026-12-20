@@ -20,6 +20,7 @@ HEADER = struct.Struct("<8sQQ")
 DIRECTORY = struct.Struct("<QQQIQ")
 REFERENCE = struct.Struct("<QBBHIHI")
 PARTIAL = struct.Struct("<QBBHIB")
+PIECE = struct.Struct("<QQIBBBB")
 ROW = struct.Struct("<QQQ")
 MASK = (1 << 64) - 1
 BLOCK = 256
@@ -125,10 +126,11 @@ class Index:
         with path.open("rb") as source:
             data = self.data = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
         self.magic, self.count, width = HEADER.unpack_from(data)
-        self.partial = self.magic in (b"RDFPOS05", b"RDFPOS06")
+        self.sliced = self.magic in (b"RDFPOS07", b"RDFPOS08")
+        self.partial = self.sliced or self.magic in (b"RDFPOS05", b"RDFPOS06")
         self.filtered = self.partial or self.magic in (b"RDFPOS03", b"RDFPOS04")
         self.projected = self.filtered or self.magic in (b"RDFPOS01", b"RDFPOS02")
-        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06")
+        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06", b"RDFPOS08")
         check(width == BLOCK and (self.magic in (b"RDFIDX05", b"RDFIDX06")
               or (self.projected and path.name == "pos")), f"{path} unsupported format")
         n = self.blocks = (self.count + BLOCK - 1) // BLOCK
@@ -166,11 +168,14 @@ class Index:
     def entry(self, i):
         return DIRECTORY.unpack_from(self.data, self.start + DIRECTORY.size * self.slots[i])
 
-    def source(self, offset):
+    def open_source(self):
         if self.osp is None:
             self.osp = Index(self.path.with_name("osp"), self.stack)
             check(self.osp.count == self.count and self.osp.adaptive == self.adaptive, "wrong OSP version")
-        osp = self.osp
+        return self.osp
+
+    def source(self, offset):
+        osp = self.open_source()
         first = bisect_left(osp.offsets, offset)
         check(first < osp.blocks and osp.offsets[first] == offset, "not an OSP frame boundary")
         return osp, first
@@ -218,6 +223,76 @@ class Index:
         check(len(borrowed) == hits, "wrong partial cardinality")
         return borrowed + local if prefix else local + borrowed
 
+    def splice(self, payload, count, last):
+        """Verify selection against original complete OSP rows and exact packed coordinates."""
+        osp = self.open_source()
+        check(payload[26] in (1, 2), "invalid number of slices")
+        pieces = [PIECE.unpack_from(payload)]
+        cursor = 27
+        if payload[26] == 2:
+            pieces.append(PIECE.unpack_from(payload, cursor))
+            cursor += PIECE.size
+        source = []
+        previous = None
+        for index, (offset, base, crc, end, flag, skip, resets) in enumerate(pieces):
+            # A zero-width subject lane may end at the next frame boundary.
+            frame = bisect_left(osp.offsets, offset) - 1
+            check(0 <= frame < osp.blocks and (previous is None or previous + 1 == frame),
+                  "nonconsecutive OSP slices")
+            previous = frame
+            rows = osp.read(frame)
+            stop = skip + end + 1
+            check(stop <= len(rows) and (index == 0 or skip == 0)
+                  and (index + 1 == len(pieces) or stop == BLOCK), "bad slice bounds")
+            begin = osp.offsets[frame]
+            data = osp.data[begin:begin + osp.entry(frame)[4]]
+            check(flag == data[25] and flag <= 192, "invalid subject encoding")
+            pos = 27
+            for lane in data[24:26]:
+                entries = []
+                if 65 <= lane <= 127:
+                    bits = lane - 65
+                    restart_count = data[pos]
+                    pos += 1
+                    for _ in range(restart_count):
+                        entries.append(struct.unpack_from("<BQ", data, pos))
+                        pos += 9
+                else:
+                    bits = lane & 127
+                    check(bits <= 64, "unsupported source encoding")
+                start = pos
+                pos += (bits * len(rows) + 7) // 8
+            check(begin + start + skip * bits // 8 == offset, "incorrect OSP slice offset")
+            raw = data[start + skip * bits // 8:start + (stop * bits + 7) // 8]
+            check(crc32c(raw) == crc, "slice CRC mismatch")
+            expected_base = rows[skip][1] if 65 <= flag <= 127 else ROW.unpack_from(data)[1]
+            check(base == expected_base, "slice base mismatch")
+            expected = b"".join(struct.pack("<BQ", at - skip, value) for at, value in entries
+                                if skip < at < stop)
+            check(len(expected) == 9 * resets and payload[cursor:cursor + len(expected)] == expected,
+                  "slice restart mismatch")
+            cursor += len(expected)
+            source.extend(rows[skip:stop])
+        predicate = last[0]
+        check(len(source) >= count and source[0][2] == source[-1][2] == predicate, "bad slice endpoints")
+        if len(source) > count:
+            size = (len(source) + 7) // 8
+            mask = sum(1 << i for i, row in enumerate(source) if row[2] == predicate)
+            check(mask.to_bytes(size, "little") == payload[cursor:cursor + size], "bad slice selection")
+            cursor += size
+        rows = [(p, o, s) for o, s, p in source if p == predicate]
+        check(len(rows) == count, "wrong slice count")
+        if payload[25]:
+            check(payload[25] <= 192, "bad object lane")
+            base, = struct.unpack_from("<Q", payload, cursor)
+            local = struct.pack("<QQQBBB", predicate, base, 1, 0, payload[25], 0)
+            objects = [r[1] for r in decode(local + payload[cursor + 8:], count, self.adaptive)]
+        else:
+            check(cursor == len(payload), "unexpected inline object bytes")
+            objects = [last[1]] * count
+        check([r[1] for r in rows] == objects, "object selection differs from OSP")
+        return rows
+
     def read(self, i):
         entry = self.entry(i)
         length = entry[4] & 0xFFFFFFFF
@@ -229,6 +304,8 @@ class Index:
             rows = self.project(payload, count)
         elif self.partial and payload[24] in (254, 255):
             rows = self.combine(payload, count)
+        elif self.sliced and payload[24] == 253:
+            rows = self.splice(payload, count, entry[:3])
         else:
             rows = decode(payload, count, self.adaptive)
         prev = self.entry(i - 1)[:3] if i else (0, 0, 0)

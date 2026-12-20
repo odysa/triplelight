@@ -11,6 +11,8 @@ const FILTERED: &[u8; 8] = b"RDFPOS03";
 const FILTERED_ADAPTIVE: &[u8; 8] = b"RDFPOS04";
 const PARTIAL: &[u8; 8] = b"RDFPOS05";
 const PARTIAL_ADAPTIVE: &[u8; 8] = b"RDFPOS06";
+const SLICED: &[u8; 8] = b"RDFPOS07";
+const SLICED_ADAPTIVE: &[u8; 8] = b"RDFPOS08";
 pub(super) const REFERENCE: usize = 22;
 pub(super) const FILTER_REFERENCE: usize = REFERENCE + 2;
 
@@ -19,6 +21,7 @@ pub(super) enum Projection {
     Direct,
     Filtered,
     Partial,
+    Sliced,
 }
 
 impl Projection {
@@ -30,6 +33,8 @@ impl Projection {
             (Self::Filtered, true) => FILTERED_ADAPTIVE,
             (Self::Partial, false) => PARTIAL,
             (Self::Partial, true) => PARTIAL_ADAPTIVE,
+            (Self::Sliced, false) => SLICED,
+            (Self::Sliced, true) => SLICED_ADAPTIVE,
         }
     }
 }
@@ -42,6 +47,8 @@ pub(super) fn format(magic: &[u8]) -> Option<(Format, Projection)> {
         m if m == FILTERED_ADAPTIVE => Some((Format::Adaptive, Projection::Filtered)),
         m if m == PARTIAL => Some((Format::Rotated, Projection::Partial)),
         m if m == PARTIAL_ADAPTIVE => Some((Format::Adaptive, Projection::Partial)),
+        m if m == SLICED => Some((Format::Rotated, Projection::Sliced)),
+        m if m == SLICED_ADAPTIVE => Some((Format::Adaptive, Projection::Sliced)),
         _ => None,
     }
 }

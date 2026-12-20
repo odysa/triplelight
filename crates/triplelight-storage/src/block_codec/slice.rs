@@ -1,0 +1,335 @@
+//! Encode a constant-predicate POS frame using one or two packed OSP
+//! subject intervals. The directory supplies P and any constant O. Only
+//! selected source bytes are read and checksummed on a POS cache miss.
+use super::{Format, ROTATED, TAG_BITS, adaptive, crc32c, header_len, invalid, take, unpack};
+use crate::model::TermId;
+use std::{io, ops::Range};
+
+const ROWS: usize = 256;
+const HEADER: usize = header_len(3);
+const PIECE: usize = 24;
+const MARKER: u8 = 253;
+const RESTART: usize = 9;
+type Key = [TermId; 3];
+
+fn width(flag: u8) -> Option<usize> {
+    match flag {
+        0..=64 | 128..=192 => Some(usize::from(flag & !ROTATED)),
+        65..=127 => Some(usize::from(flag - 65)),
+        _ => None, // Local dictionaries are not row-addressable.
+    }
+}
+
+fn gaps(flag: u8) -> bool {
+    (65..=127).contains(&flag)
+}
+
+struct Lane {
+    flag: u8,
+    start: usize,
+    packed: usize,
+    end: usize,
+}
+
+impl Lane {
+    // Both frames have passed full codec validation. The leading lane
+    // lacks a dictionary, so its length determines the middle lane.
+    fn middle(bytes: &[u8], count: usize) -> Option<Self> {
+        let bounds = |start: usize, flag: u8| {
+            let bits = width(flag)?;
+            let packed = if gaps(flag) {
+                start + 1 + RESTART * usize::from(*bytes.get(start)?)
+            } else {
+                start
+            };
+            let end = packed + (count * bits).div_ceil(8);
+            (end <= bytes.len()).then_some(Self {
+                flag,
+                start,
+                packed,
+                end,
+            })
+        };
+        let first = bounds(HEADER, bytes[24])?;
+        bounds(first.end, bytes[25])
+    }
+}
+
+#[derive(Default)]
+struct Frame {
+    offset: u64,
+    bytes: Vec<u8>,
+    subjects: Vec<[TermId; 2]>,
+}
+
+impl Frame {
+    /// Save the byte span, base, bit alignment and absolute restarts
+    /// needed to reconstruct this piece in isolation. The first gap is
+    /// discarded at read time and replaced by its saved absolute ID.
+    fn describe(&self, range: Range<usize>, dst: &mut [u8], resets: &mut Vec<u8>) -> Option<usize> {
+        let lane = Lane::middle(&self.bytes, self.subjects.len())?;
+        let bits = width(lane.flag)?;
+        let start = lane.packed + range.start * bits / 8;
+        let end = lane.packed + (range.end * bits).div_ceil(8);
+        let source = self.bytes.get(start..end)?;
+        let offset = self.offset.checked_add(start as u64)?;
+        dst[..8].copy_from_slice(&offset.to_le_bytes());
+        dst[16..20].copy_from_slice(&crc32c(source).to_le_bytes());
+        dst[20] = (range.len() - 1) as u8;
+        dst[21] = lane.flag;
+        dst[22] = range.start as u8;
+        if gaps(lane.flag) {
+            dst[8..16].copy_from_slice(&self.subjects[range.start][0].0.to_le_bytes());
+            let entries = &self.bytes[lane.start + 1..lane.packed];
+            for reset in entries.as_chunks::<RESTART>().0 {
+                let row = usize::from(reset[0]);
+                if range.start < row && row < range.end {
+                    dst[23] += 1;
+                    resets.push((row - range.start) as u8);
+                    resets.extend_from_slice(&reset[1..]);
+                }
+            }
+        } else {
+            dst[8..16].copy_from_slice(&self.bytes[8..16]);
+        }
+        Some(source.len())
+    }
+}
+
+/// The in-progress OSP frame and its predecessor suffice for every
+/// eligible interval. No per-predicate rank arrays and no source rereads.
+#[derive(Default)]
+pub(crate) struct Window {
+    previous: Frame,
+    current: Frame,
+}
+
+impl Window {
+    pub(crate) fn advance(&mut self, offset: u64, bytes: &[u8], rows: &[Key]) {
+        std::mem::swap(&mut self.previous, &mut self.current);
+        let frame = &mut self.current;
+        frame.offset = offset;
+        frame.bytes.clear();
+        frame.bytes.extend_from_slice(bytes);
+        frame.subjects.clear();
+        frame.subjects.extend(rows.iter().map(|&[_, s, p]| [s, p]));
+    }
+
+    pub(crate) fn interval(&self, skip: usize, span: usize) -> Interval<'_> {
+        Interval {
+            window: self,
+            skip,
+            span,
+        }
+    }
+}
+
+pub(crate) struct Interval<'a> {
+    window: &'a Window,
+    skip: usize,
+    span: usize,
+}
+
+impl Interval<'_> {
+    pub(crate) fn encode(self, local: &[u8], rows: &[Key]) -> Option<(Vec<u8>, usize)> {
+        let two = self.skip + self.span > ROWS;
+        let first = if two {
+            &self.window.previous
+        } else {
+            &self.window.current
+        };
+        let current = &self.window.current;
+        let part = self.skip..(self.skip + self.span).min(ROWS);
+        let tail = 0..self.span - part.len();
+        let object = Lane::middle(local, rows.len())?;
+        let mut data = vec![0; HEADER + usize::from(two) * PIECE];
+        data[24..HEADER].copy_from_slice(&[MARKER, object.flag, 1 + u8::from(two)]);
+        let mut resets = Vec::new();
+        let mut source = first.describe(part.clone(), &mut data[..PIECE], &mut resets)?;
+        if two {
+            source += current.describe(tail.clone(), &mut data[HEADER..], &mut resets)?;
+        }
+        data.extend_from_slice(&resets);
+        if self.span != rows.len() {
+            let mut selected = [0_u8; 2 * ROWS / 8];
+            let interval = first.subjects[part].iter().chain(&current.subjects[tail]);
+            for (i, &[_, p]) in interval.enumerate() {
+                if p == rows[0][0] {
+                    selected[i / 8] |= 1 << (i % 8);
+                }
+            }
+            data.extend_from_slice(&selected[..self.span.div_ceil(8)]);
+        }
+        if object.flag != 0 {
+            data.extend_from_slice(&local[8..16]);
+            data.extend_from_slice(&local[object.start..object.end]);
+        }
+        Some((data, source))
+    }
+}
+
+pub(crate) fn encoded(bytes: &[u8]) -> bool {
+    bytes.get(24) == Some(&MARKER)
+}
+
+fn decode_lane<const N: usize>(
+    codec: Format,
+    body: &mut &[u8],
+    flag: u8,
+    base: u64,
+    rows: &mut [[TermId; N]],
+    col: usize,
+) -> io::Result<()> {
+    let bits = width(flag).ok_or_else(|| invalid("invalid sliced lane"))?;
+    if gaps(flag) {
+        if codec != Format::Adaptive {
+            return Err(invalid("gap in V5 slice"));
+        }
+        return adaptive::decode_lane(body, rows, col, base, flag);
+    }
+    unpack(body, rows, col, base, bits as u8, false)?;
+    if flag & ROTATED != 0 {
+        for row in rows {
+            row[col].0 = row[col].0.rotate_right(TAG_BITS);
+        }
+    }
+    Ok(())
+}
+
+fn decode_piece(
+    codec: Format,
+    piece: &[u8],
+    rest: &mut &[u8],
+    rows: &mut [[TermId; 1]],
+    read: &mut impl FnMut(u64, &mut [u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    let offset = u64::from_le_bytes(piece[..8].try_into().unwrap());
+    let base = u64::from_le_bytes(piece[8..16].try_into().unwrap());
+    let crc = u32::from_le_bytes(piece[16..20].try_into().unwrap());
+    let flag = piece[21];
+    let bits = width(flag).ok_or_else(|| invalid("unsupported sliced subject lane"))?;
+    let skip = usize::from(piece[22]);
+    let resets = usize::from(piece[23]);
+    if skip + rows.len() > ROWS || resets >= rows.len() || !gaps(flag) && resets != 0 {
+        return Err(invalid("invalid subject slice bounds"));
+    }
+    let mut scratch = [0_u8; 1 + (ROWS - 1) * RESTART + ROWS * 8 + 1];
+    let head = if gaps(flag) {
+        let n = RESTART * resets;
+        scratch[0] = resets as u8;
+        scratch[1..1 + n].copy_from_slice(take(rest, n)?);
+        1 + n
+    } else {
+        0
+    };
+    let phase = (skip * bits) % 8;
+    let total = rows.len() * bits;
+    let size = (phase + total).div_ceil(8);
+    let raw = &mut scratch[head..];
+    if size != 0 {
+        read(offset, &mut raw[..size])?;
+    }
+    if crc32c(&raw[..size]) != crc {
+        return Err(invalid("sliced OSP checksum mismatch"));
+    }
+    // Remove neighboring ordinals and put the slice in the ordinary
+    // packed-lane representation. The scratch buffer has one extra byte.
+    let bytes = total.div_ceil(8);
+    if phase != 0 {
+        for i in 0..bytes {
+            raw[i] = (u16::from_le_bytes([raw[i], raw[i + 1]]) >> phase) as u8;
+        }
+    }
+    if !total.is_multiple_of(8) {
+        raw[bytes - 1] &= (1 << (total % 8)) - 1;
+    }
+    if gaps(flag) {
+        raw[..bits / 8].fill(0);
+        raw[bits / 8] &= u8::MAX << (bits % 8);
+    }
+    let mut body = &scratch[..head + bytes];
+    decode_lane(codec, &mut body, flag, base, rows, 0)
+}
+
+pub(crate) fn project<const N: usize>(
+    codec: Format,
+    data: &[u8],
+    n: usize,
+    last: [TermId; N],
+    out: &mut Vec<[TermId; N]>,
+    mut read: impl FnMut(u64, &mut [u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    if N != 3
+        || !(1..=ROWS).contains(&n)
+        || data.len() < HEADER
+        || !encoded(data)
+        || !matches!(data[26], 1 | 2)
+    {
+        return Err(invalid("invalid sliced POS frame"));
+    }
+    let mut body = &data[HEADER..];
+    let count = usize::from(data[20]) + 1;
+    let mut subjects = [[TermId(0)]; 2 * ROWS];
+    let second = if data[26] == 2 {
+        let next = take(&mut body, PIECE)?;
+        if usize::from(data[22]) + count != ROWS || next[22] != 0 {
+            return Err(invalid("nonadjacent subject slices"));
+        }
+        Some(next)
+    } else {
+        None
+    };
+    let total = count + second.map_or(0, |piece| usize::from(piece[20]) + 1);
+    if total < n {
+        return Err(invalid("short subject selection"));
+    }
+    decode_piece(
+        codec,
+        &data[..PIECE],
+        &mut body,
+        &mut subjects[..count],
+        &mut read,
+    )?;
+    if let Some(next) = second {
+        decode_piece(
+            codec,
+            next,
+            &mut body,
+            &mut subjects[count..total],
+            &mut read,
+        )?;
+    }
+    let mask = if total > n {
+        let mask = take(&mut body, total.div_ceil(8))?;
+        if !total.is_multiple_of(8) && mask[total / 8] >> (total % 8) != 0
+            || mask[0] & 1 == 0
+            || mask[(total - 1) / 8] & (1 << ((total - 1) % 8)) == 0
+            || mask.iter().map(|b| b.count_ones() as usize).sum::<usize>() != n
+        {
+            return Err(invalid("invalid sliced predicate selection"));
+        }
+        Some(mask)
+    } else {
+        None
+    };
+    out.clear();
+    out.reserve(n);
+    for (i, &[s]) in subjects[..total].iter().enumerate() {
+        if mask.is_none_or(|m| m[i / 8] & (1 << (i % 8)) != 0) {
+            let mut row = last;
+            row[2] = s;
+            out.push(row);
+        }
+    }
+    if data[25] != 0 {
+        let base = u64::from_le_bytes(take(&mut body, 8)?.try_into().unwrap());
+        decode_lane(codec, &mut body, data[25], base, out, 1)?;
+    }
+    if !body.is_empty() || out.len() != n {
+        return Err(invalid("invalid sliced POS payload"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

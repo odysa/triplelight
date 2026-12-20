@@ -27,6 +27,7 @@ pub(crate) enum PosLayout {
     Filter,
     Budget(u32),
     Balance(u32),
+    Slice(u32),
 }
 
 impl PosLayout {
@@ -41,6 +42,7 @@ impl PosLayout {
             Ok("filter") => Some(Self::Filter),
             Ok("budget") => Some(Self::Budget(rate()?)),
             Ok("balance") => Some(Self::Balance(rate()?)),
+            Ok("slice") => Some(Self::Slice(rate()?)),
             _ => None,
         })
     }
@@ -50,6 +52,7 @@ impl PosLayout {
             Self::Transpose | Self::Share => shared::Projection::Direct,
             Self::Filter | Self::Budget(_) => shared::Projection::Filtered,
             Self::Balance(_) => shared::Projection::Partial,
+            Self::Slice(_) => shared::Projection::Sliced,
         }
     }
 }
@@ -154,7 +157,12 @@ pub(crate) fn transpose_pos(
     let mut directory = Vec::with_capacity(osp.block_count() * 36);
     let mut partial = HashMap::<u32, Partial>::default();
     let mut rank = 0;
-    osp.visit_uncached(0..osp.block_count(), |rows| {
+    let mut window = matches!(layout, PosLayout::Slice(_)).then(block_codec::slice::Window::default);
+    let partial_donors = matches!(layout, PosLayout::Balance(_) | PosLayout::Slice(_));
+    osp.visit_encoded(0..osp.block_count(), |offset, data, rows| {
+        if let Some(window) = &mut window {
+            window.advance(offset, data, rows);
+        }
         for &[o, s, p] in rows {
             let pos = ranges
                 .get_mut(&p)
@@ -164,7 +172,7 @@ pub(crate) fn transpose_pos(
             let n = (osp.len() - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
             let b = partial.entry(id).or_insert_with(Partial::empty);
             b.push((pos % BLOCK_ROWS) as usize, rank, [p, o, s]);
-            if matches!(layout, PosLayout::Balance(_)) {
+            if partial_donors {
                 b.edges.observe(b.first, rank);
             }
             rank += 1;
@@ -190,13 +198,16 @@ pub(crate) fn transpose_pos(
                     None
                 };
                 let bytes = match layout {
-                    PosLayout::Budget(rate) | PosLayout::Balance(rate) => {
-                        let donors = if homogeneous && matches!(layout, PosLayout::Balance(_)) {
+                    PosLayout::Budget(rate) | PosLayout::Balance(rate) | PosLayout::Slice(rate) => {
+                        let donors = if homogeneous && partial_donors {
                             b.edges.donors(&osp, b.first, rank - 1)
                         } else {
                             None
                         };
-                        balance::choose(rate, rows, version, whole, donors)?
+                        let slice = window.as_ref()
+                            .filter(|_| homogeneous && whole.is_some())
+                            .map(|w| w.interval((b.first % BLOCK_ROWS) as usize, span as usize));
+                        balance::choose(rate, rows, version, whole, donors, slice)?
                     }
                     _ => match whole {
                         Some(reference) => std::borrow::Cow::Borrowed(reference),
@@ -272,6 +283,7 @@ mod tests {
             for mode in [
                 PosLayout::Transpose, PosLayout::Share, PosLayout::Filter, PosLayout::Budget(1000),
                 PosLayout::Balance(0), PosLayout::Balance(1000), PosLayout::Balance(u32::MAX),
+                PosLayout::Slice(1000), PosLayout::Slice(6000),
             ] {
                 let identity = transpose_pos(&dir, mode, 4 << 20).unwrap().unwrap();
                 let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();
@@ -444,6 +456,42 @@ mod tests {
                 }
             }
         }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn subject_slices_bind_requested_bytes_and_full_osp_validation_covers_the_rest() {
+        let dir = std::env::temp_dir().join(format!("tl-slices-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let keys: Vec<_> = (0..512)
+            .map(|i| [if (1..=256).contains(&i) { 1 } else { 2 }, 1, 1 + i * 1009])
+            .collect();
+        let rows = prepare(&dir, &keys);
+        transpose_pos(&dir, PosLayout::Slice(1000), 1 << 20).unwrap().unwrap();
+        let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+        pos.validate().unwrap();
+        let bytes = fs::read(dir.join("pos")).unwrap();
+        let at = pos.blocks[0].offset as usize;
+        let block = &bytes[at..at + pos.blocks[0].length as usize];
+        assert!(block_codec::slice::encoded(block));
+        assert_eq!(pos.read_block(0).unwrap(), rows[..ROWS]);
+        let osp = DiskIndex::<3>::open(dir.join("osp")).unwrap();
+        let file = OpenOptions::new().write(true).read(true).open(dir.join("osp")).unwrap();
+        let source = u64::from_le_bytes(block[..8].try_into().unwrap());
+        for offset in [source, source - 1] {
+            let mut original = [0];
+            file.read_exact_at(&mut original, offset).unwrap();
+            file.write_all_at(&[original[0] ^ 1], offset).unwrap();
+            if offset == source {
+                assert!(pos.read_block(0).is_err());
+            } else {
+                assert_eq!(pos.read_block(0).unwrap(), rows[..ROWS]);
+            }
+            assert!(osp.validate().is_err());
+            file.write_all_at(&original, offset).unwrap();
+        }
+        osp.validate().unwrap();
+        pos.validate().unwrap();
         fs::remove_dir_all(dir).unwrap();
     }
 
