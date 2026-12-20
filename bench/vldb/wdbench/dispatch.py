@@ -9,13 +9,13 @@ STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "pair
 COUNTERS = ("rows", "sources", "targets", "pairs", "events", "edges", "seeks", "rounds", "scheduler_ns")
 
 
-def batches(stream, strategy):
+def batches(stream, strategy, *, extra_modes=()):
     """One writer per worker, joined or stopped by Worker.ask before advancing the cursor."""
     for line in stream:
         if not line.endswith(b"\n"):
             raise ValueError("partial CRJ record, worker may have been killed during dispatch")
         record = json.loads(line)
-        if (record["v"] != 1 or record["strategy"] != strategy or not isinstance(record["reason"], str)
+        if (record["v"] != 1 or record["strategy"] not in (strategy, *extra_modes) or not isinstance(record["reason"], str)
                 or any(type(record[k]) is not bool for k in ("eligible", "fallback", "inverse", "plus"))
                 or any(type(record[k]) is not int or record[k] < 0 for k in COUNTERS)):
             raise ValueError("invalid CRJ diagnostics")

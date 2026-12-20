@@ -18,6 +18,8 @@ from prepare import cases, digest
 from run_queries import canonical
 
 POLICIES = ("main", "disabled", *STRATEGIES[1:-1])
+FACTORS = {"filter": "1", "retire": "retire", "hub": "hub", "matching": "matching",
+           "two": "two", "two_matched": "two_matched"}
 BOOT = Path("/proc/sys/kernel/random/boot_id")
 FILES = {"http": "triplelight", "ids": "wdbench-ids"}
 
@@ -109,6 +111,7 @@ def run(args):
     order = ([(0, arm) for arm in args.policies] if args.diagnostics else
              list(schedule(args.policies, args.blocks)))
     manifest["schedule"] = order
+    manifest["factor_policy"] = {a: FACTORS[a] for a in args.policies if a in FACTORS}
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     counts = Counter()
     with (args.output / "samples.jsonl").open("x") as out:
@@ -117,15 +120,22 @@ def run(args):
                 require(boot == BOOT.read_bytes(), "boot changed")
             print(start, block, arm, flush=True)
             exe = variants["main" if arm == "main" else "release"]
-            args.crj = None if arm in ("main", "disabled") else arm
+            args.factor = FACTORS.get(arm)
+            args.crj = None if arm in ("main", "disabled") else "paired" if args.factor else arm
+            modes = {"hub": ("hub",), "matching": ("hub",), "two": ("two",), "two_matched": ("two",)}
+            args.factor_path = (args.output.resolve() / f"factor-{start}.jsonl"
+                                if args.diagnostics and args.factor else None)
             args.dispatch_path = args.output.resolve() / f"events-{start}.jsonl" if args.diagnostics else None
             with (args.dispatch_path.open("x+b") if args.dispatch_path else nullcontext()) as log:
-                with session(args.mode, exe.resolve(), args) as worker:
+                private = args.factor_path.open("x+b") if args.factor_path else nullcontext()
+                with private as factors, session(args.mode, exe.resolve(), args) as worker:
                     for query in queries:
                         for repeat in range(-args.warmups, args.runs):
                             sample = attempt(worker, query, args.max_rows)
                             if log:
-                                sample["batches"] = list(batches(log, args.crj))
+                                sample["batches"] = list(batches(log, args.crj, extra_modes=modes.get(arm, ())))
+                            if factors:
+                                sample["factor_stats"] = [json.loads(line) for line in factors]
                             counts[sample["status"]] += 1
                             row = dict(block=block, worker=start, arm=arm, repeat=repeat, **sample)
                             print(json.dumps(row, separators=(",", ":")), file=out, flush=True)
@@ -145,7 +155,7 @@ def main(argv=None):
         p.add_argument("--" + field, type=Path, required=True)
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
-    p.add_argument("--policies", choices=POLICIES, nargs="+", default=list(POLICIES))
+    p.add_argument("--policies", choices=(*POLICIES, *FACTORS), nargs="+", default=list(POLICIES))
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):
         p.add_argument("--" + field, type=int, default=default)
