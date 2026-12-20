@@ -15,6 +15,8 @@ const SLICED: &[u8; 8] = b"RDFPOS07";
 const SLICED_ADAPTIVE: &[u8; 8] = b"RDFPOS08";
 const CAPPED: &[u8; 8] = b"RDFPOS09";
 const CAPPED_ADAPTIVE: &[u8; 8] = b"RDFPOS10";
+const GUARDED: &[u8; 8] = b"RDFPOS11";
+const GUARDED_ADAPTIVE: &[u8; 8] = b"RDFPOS12";
 pub(super) const REFERENCE: usize = 22;
 pub(super) const FILTER_REFERENCE: usize = REFERENCE + 2;
 
@@ -25,17 +27,24 @@ pub(super) enum Projection {
     Partial,
     Sliced,
     Capped,
+    Guarded,
 }
 
 impl Projection {
     pub(super) fn partial(self) -> bool {
-        matches!(self, Self::Partial | Self::Sliced | Self::Capped)
+        matches!(
+            self,
+            Self::Partial | Self::Sliced | Self::Capped | Self::Guarded
+        )
     }
 
     pub(super) fn accepts_slice(self, data: &[u8]) -> bool {
         match self {
             Self::Sliced => block_codec::slice::encoded(data),
-            Self::Capped => block_codec::slice::encoded(data) || block_codec::slice::merged(data),
+            Self::Guarded if block_codec::slice::endpoint(data) => true,
+            Self::Capped | Self::Guarded => {
+                block_codec::slice::encoded(data) || block_codec::slice::merged(data)
+            }
             _ => false,
         }
     }
@@ -52,6 +61,8 @@ impl Projection {
             (Self::Sliced, true) => SLICED_ADAPTIVE,
             (Self::Capped, false) => CAPPED,
             (Self::Capped, true) => CAPPED_ADAPTIVE,
+            (Self::Guarded, false) => GUARDED,
+            (Self::Guarded, true) => GUARDED_ADAPTIVE,
         }
     }
 }
@@ -68,6 +79,8 @@ pub(super) fn format(magic: &[u8]) -> Option<(Format, Projection)> {
         m if m == SLICED_ADAPTIVE => Some((Format::Adaptive, Projection::Sliced)),
         m if m == CAPPED => Some((Format::Rotated, Projection::Capped)),
         m if m == CAPPED_ADAPTIVE => Some((Format::Adaptive, Projection::Capped)),
+        m if m == GUARDED => Some((Format::Rotated, Projection::Guarded)),
+        m if m == GUARDED_ADAPTIVE => Some((Format::Adaptive, Projection::Guarded)),
         _ => None,
     }
 }

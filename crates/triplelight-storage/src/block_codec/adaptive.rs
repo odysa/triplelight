@@ -7,7 +7,7 @@ use crate::model::TermId;
 use std::io;
 
 const GAP: u8 = 65; // 65..=127 encode widths 0..=62
-const DICTIONARY: u8 = 193;
+pub(crate) const DICTIONARY: u8 = 193;
 const MAX_SYMBOLS: usize = 128;
 pub(super) const RESTART: usize = 9; // row ordinal and absolute ID
 const ROWS: usize = 256;
@@ -299,6 +299,20 @@ pub(crate) fn projected_size(
     rows: &[[TermId; 3]],
     policy: Option<Policy>,
 ) -> io::Result<(usize, Option<usize>)> {
+    let (flag, object, subject) = projected_lanes(rows, policy)?;
+    let copied = match flag {
+        0 => Some(0),
+        DICTIONARY => None,
+        _ => Some(8 + object),
+    };
+    Ok((header_len(3) + object + subject, copied))
+}
+
+/// Object flag and exact lengths of both trailing lanes, excluding bases.
+pub(crate) fn projected_lanes(
+    rows: &[[TermId; 3]],
+    policy: Option<Policy>,
+) -> io::Result<(u8, usize, usize)> {
     let first = rows[0];
     let last = rows[rows.len() - 1];
     debug_assert_eq!(first[0], last[0]);
@@ -322,12 +336,7 @@ pub(crate) fn projected_size(
     };
     let (flag, object) = shape(1)?;
     let (_, subject) = shape(2)?;
-    let copied = match flag {
-        0 => Some(0),
-        DICTIONARY => None,
-        _ => Some(8 + object),
-    };
-    Ok((header_len(3) + object + subject, copied))
+    Ok((flag, object, subject))
 }
 
 pub(super) fn decode_lane<const N: usize>(

@@ -2,6 +2,7 @@
 //! Each candidate is self-contained and the directory is fixed size. The
 //! sum of the per-frame minima is therefore optimal for the additive model.
 mod calls;
+pub(super) mod guard;
 pub(super) use calls::assign;
 
 use super::{
@@ -17,6 +18,8 @@ const INLINE: u8 = 0;
 const WHOLE: u8 = 1;
 const SLICE: u8 = 2;
 const MERGED: u8 = 3;
+const FIRST: u8 = 4;
+const LAST: u8 = 5;
 const PREFIX: u8 = 254;
 const SUFFIX: u8 = 255;
 const PER_K: u32 = 1000;
@@ -28,9 +31,16 @@ pub(super) struct Edges {
     first_hits: u16,
     last_hits: u16,
     last_block: u32,
+    captured: Option<block_codec::slice::Endpoint>,
 }
 
 impl Edges {
+    /// The head can leave the two-frame window before the tail arrives.
+    /// Retain its descriptor at the first row of the logical POS block.
+    pub(super) fn capture(&mut self, window: &block_codec::slice::Window, rank: u64, emit: bool) {
+        self.captured = window.endpoint((rank % BLOCK_ROWS) as usize, true, emit);
+    }
+
     pub(super) fn observe(&mut self, first: u64, rank: u64) {
         let block = (rank / BLOCK_ROWS) as u32;
         self.first_hits += u16::from(first / BLOCK_ROWS == u64::from(block));
@@ -41,13 +51,38 @@ impl Edges {
         self.last_hits += 1;
     }
 
+    pub(super) fn complete(
+        &mut self,
+        osp: &DiskIndex<3>,
+        first: u64,
+        last: u64,
+        window: Option<&block_codec::slice::Window>,
+        emit: bool,
+    ) -> Option<[Donor; 2]> {
+        if first / BLOCK_ROWS == last / BLOCK_ROWS {
+            return None;
+        }
+        let head = self.captured.take();
+        let tail = window.and_then(|w| w.endpoint((last % BLOCK_ROWS) as usize, false, emit));
+        Some(self.pair(osp, first, last, [head, tail]))
+    }
+
+    #[cfg(test)]
     pub(super) fn donors(&self, osp: &DiskIndex<3>, first: u64, last: u64) -> Option<[Donor; 2]> {
-        (first / BLOCK_ROWS != last / BLOCK_ROWS).then(|| {
-            [
-                Donor::new(osp, first, self.first_hits, PREFIX),
-                Donor::new(osp, last, self.last_hits, SUFFIX),
-            ]
-        })
+        (first / BLOCK_ROWS != last / BLOCK_ROWS).then(|| self.pair(osp, first, last, [None, None]))
+    }
+
+    fn pair(
+        &self,
+        osp: &DiskIndex<3>,
+        first: u64,
+        last: u64,
+        [head, tail]: [Option<block_codec::slice::Endpoint>; 2],
+    ) -> [Donor; 2] {
+        [
+            Donor::new(osp, first, self.first_hits, PREFIX, head),
+            Donor::new(osp, last, self.last_hits, SUFFIX, tail),
+        ]
     }
 }
 
@@ -55,6 +90,7 @@ pub(super) struct Donor {
     descriptor: [u8; shared::REFERENCE],
     hits: usize,
     side: u8,
+    endpoint: Option<block_codec::slice::Endpoint>,
 }
 
 fn length(bytes: &[u8], at: usize) -> usize {
@@ -62,12 +98,37 @@ fn length(bytes: &[u8], at: usize) -> usize {
 }
 
 impl Donor {
-    fn new(osp: &DiskIndex<3>, rank: u64, hits: u16, side: u8) -> Self {
+    fn new(
+        osp: &DiskIndex<3>,
+        rank: u64,
+        hits: u16,
+        side: u8,
+        endpoint: Option<block_codec::slice::Endpoint>,
+    ) -> Self {
         Self {
             descriptor: osp.reference(rank, 1),
             hits: usize::from(hits),
             side,
+            endpoint,
         }
+    }
+
+    fn packed_cost(&self, objects: usize, subjects: usize) -> Option<(u8, usize, usize)> {
+        let (size, bytes) = self
+            .endpoint
+            .as_ref()?
+            .measure(self.hits, objects, subjects);
+        let tag = if self.side == PREFIX { FIRST } else { LAST };
+        (size <= shared::MAX_BYTES).then_some((tag, size, bytes))
+    }
+
+    fn encode_endpoint(self, rows: &[Key], version: IndexVersion) -> io::Result<Vec<u8>> {
+        let local = version.encode(rows)?;
+        let residual = version.encode(self.residual(rows))?;
+        let part = self
+            .endpoint
+            .ok_or_else(|| invalid("missing POS endpoint"))?;
+        part.encode(rows.len(), self.hits, &local, &residual)
     }
 
     fn source_bytes(&self) -> usize {
@@ -321,6 +382,11 @@ impl<'a> Frame<'a> {
             WHOLE => return self.whole.map(Cow::Borrowed).ok_or_else(lost),
             PREFIX | SUFFIX => self.donors.ok_or_else(lost)?[usize::from(kind == SUFFIX)]
                 .encode(self.rows, self.version)?,
+            FIRST | LAST => {
+                let [first, last] = self.donors.ok_or_else(lost)?;
+                let donor = if kind == FIRST { first } else { last };
+                donor.encode_endpoint(self.rows, self.version)?
+            }
             SLICE | MERGED => {
                 let local = self.version.encode(self.rows)?;
                 let (mut data, _) = self

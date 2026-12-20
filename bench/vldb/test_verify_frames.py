@@ -51,6 +51,25 @@ class FrameReaderTests(unittest.TestCase):
                 self.assertEqual(len(logical), min(3 * samples, blocks))
                 self.assertTrue(all(i < blocks for i in logical))
 
+    def test_endpoint_version_and_exact_donor_offsets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            # The first two OSP source subjects, 3 and 4, are the end of
+            # a POS block whose residual subjects are 1 and 2.
+            osp = struct.pack("<QQQBBB", 2, 3, 1, 0, 2, 0) + bytes([0xE4])
+            write_index(root / "osp", b"RDFIDX05", 4, [(0, (2, 6, 1), osp)])
+            piece = frames.PIECE.pack(51, 3, frames.crc32c(bytes([0xE4])), 1, 2, 0, 0)
+            data = piece + struct.pack("<BBBBQB", 251, 0, 1, 2, 1, 2)
+            for magic in (b"RDFPOS09", b"RDFPOS11"):
+                write_index(root / "pos", magic, 4, [(0, (1, 2, 4), data)])
+                with frames.ExitStack() as stack:
+                    index = frames.Index(root / "pos", stack)
+                    if index.guarded:
+                        self.assertEqual(index.read(0), [(1, 2, i) for i in range(1, 5)])
+                    else:
+                        with self.assertRaises(ValueError):
+                            index.read(0)
+
     def test_interrupted_single_frame_projection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

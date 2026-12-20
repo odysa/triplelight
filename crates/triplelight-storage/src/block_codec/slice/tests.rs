@@ -249,3 +249,72 @@ fn direct_output_handles_full_width_and_restart_only_subjects() {
         assert_eq!(output, rows);
     }
 }
+
+#[test]
+fn one_packed_endpoint_preserves_both_orientations_and_fails_closed() {
+    for codec in [Format::Rotated, Format::Adaptive] {
+        let source: Vec<_> = (0..512u64)
+            .map(|i| [10 + 997 * (i / 97), 1 + 1021 * (i % 97), 1 + i % 2].map(TermId))
+            .collect();
+        let expected: Vec<_> = source
+            .iter()
+            .step_by(2)
+            .map(|&[o, s, p]| [p, o, s])
+            .collect();
+        let local = make(&expected, codec);
+        let mut window = Window::default();
+        for (index, rows) in source.chunks(ROWS).enumerate() {
+            let first = index == 0;
+            let cut = if first { 0 } else { 254 };
+            let residual = if first {
+                &expected[128..]
+            } else {
+                &expected[..128]
+            };
+            let file = make(rows, codec);
+            window.advance(24, &file, rows);
+            let policy = (codec == Format::Adaptive).then_some(Policy::All);
+            let (flag, object, _) = crate::block_codec::projected_lanes(&expected, policy).unwrap();
+            let (_, _, subject) = crate::block_codec::projected_lanes(residual, policy).unwrap();
+            let object = if flag != 0 { object + 8 } else { 0 };
+            let charge = window
+                .endpoint(cut, first, false)
+                .unwrap()
+                .measure(128, object, subject);
+            let data = window
+                .endpoint(cut, first, true)
+                .unwrap()
+                .encode(256, 128, &local, &make(residual, codec))
+                .unwrap();
+            let replay = |bytes: &[u8], damage| {
+                let mut out = Vec::new();
+                let mut fetched = 0;
+                project(codec, bytes, 256, expected[255], &mut out, 0, |at, buf| {
+                    let start = at as usize - 24;
+                    buf.copy_from_slice(&file[start..start + buf.len()]);
+                    if damage {
+                        buf[0] ^= 1;
+                    }
+                    fetched += buf.len();
+                    Ok(())
+                })?;
+                Ok::<_, io::Error>((out, fetched))
+            };
+            let (actual, fetched) = replay(&data, false).unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(charge, (data.len(), fetched));
+            assert!(replay(&data, true).is_err());
+            for at in [0, 24, 27, 35, 36, data.len() - 1] {
+                assert!(replay(&data[..at], false).is_err());
+            }
+            for (at, value) in [(21, 193), (22, 1), (27, 0), (26, 255)] {
+                let mut changed = data.clone();
+                changed[at] = value;
+                assert!(replay(&changed, false).is_err());
+            }
+            let mut changed = data.clone();
+            changed[36 + usize::from(data[23]) * RESTART] ^= 1;
+            assert!(replay(&changed, false).is_err());
+        }
+    }
+}

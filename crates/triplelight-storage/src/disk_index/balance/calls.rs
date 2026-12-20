@@ -40,7 +40,11 @@ fn envelope([a, b]: [u64; 2]) -> [u64; 2] {
     if a < b { [a + b; 2] } else { [2 * a, 2 * b] }
 }
 
-fn threshold(records: &[Record], mut remaining: u64) -> (u64, u64) {
+fn threshold(
+    records: &[Record],
+    mut remaining: u64,
+    gains: &impl Fn(&Record) -> [u64; 2],
+) -> (u64, u64) {
     let mut bins = vec![0u64; BINS];
     let mut prefix = 0u64;
     for shift in [3 * DIGIT, 2 * DIGIT, DIGIT, 0] {
@@ -136,13 +140,18 @@ impl Boundary {
 }
 
 pub(in crate::disk_index) fn assign(entries: &mut [Record], cap: u64) {
+    assign_by(entries, cap, gains);
+}
+
+/// All planner records reserve byte 23 for the assigned allowance.
+pub(super) fn assign_by(entries: &mut [Record], cap: u64, gains: impl Fn(&Record) -> [u64; 2]) {
     if cap == 0 || cap >= 2 * entries.len() as u64 {
         for entry in entries {
             entry[23] = if cap == 0 { 0 } else { 2 };
         }
         return;
     }
-    let (cut, mut ties) = threshold(entries, cap);
+    let (cut, mut ties) = threshold(entries, cap, &gains);
     let mut boundary = Boundary::default();
     for (id, entry) in entries.iter_mut().enumerate() {
         let values = gains(entry);

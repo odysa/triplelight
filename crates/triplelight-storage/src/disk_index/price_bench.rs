@@ -91,7 +91,7 @@ fn check(
     let result = if data.len() < 27 {
         shared::project(file, data, n, codec, decoded).unwrap();
         ("whole", nbytes(10) + nbytes(16), 1)
-    } else if slice::encoded(data) {
+    } else if slice::encoded(data) || slice::endpoint(data) {
         let (mut bytes, mut calls) = (0, 0);
         slice::project(
             codec,
@@ -157,6 +157,11 @@ fn export_menu(
 fn projected_pos_prices() {
     let dir = PathBuf::from(env::var_os("TL_FRAME_DIR").expect("set TL_FRAME_DIR"));
     let export = env::var_os("TL_POS_REPLAY_DIR").map(PathBuf::from);
+    let mut endpoints = env::var_os("TL_POS_ENDPOINT_REPLAY").map(|path| {
+        let mut out = BufWriter::new(File::create_new(path).unwrap());
+        writeln!(out, "codec,block,kind,wide,hits,stored,source,calls,crc").unwrap();
+        out
+    });
     let mut profiles = env::var_os("TL_POS_PROFILE_REPLAY").map(|path| {
         let mut out = BufWriter::new(File::create_new(path).unwrap());
         writeln!(out,"codec,block,rate,profile_crc32c,full_a,measure_a,measure_b,full_b,measure_c,full_c,full_d,measure_d").unwrap();
@@ -247,6 +252,59 @@ fn projected_pos_prices() {
                     can_slice.then(range),
                 )
             };
+            if let Some(out) = &mut endpoints
+                && edges.is_some()
+            {
+                for (kind, rank) in [("first", first), ("last", last)] {
+                    let prefix = kind == "first";
+                    let block = (rank / BLOCK_ROWS) as usize;
+                    let cut = (rank % BLOCK_ROWS) as usize;
+                    donor
+                        .visit_encoded(block..block + 1, |offset, frame, source| {
+                            let mut donor = slice::Window::default();
+                            donor.advance(offset, frame, source);
+                            let Some(part) = donor.endpoint(cut, prefix, true) else {
+                                return Ok(());
+                            };
+                            let source = if prefix {
+                                &source[cut..]
+                            } else {
+                                &source[..=cut]
+                            };
+                            let hits = source.iter().filter(|row| row[2] == rows[0][0]).count();
+                            let residual = if prefix {
+                                &rows[hits..]
+                            } else {
+                                &rows[..n - hits]
+                            };
+                            let policy = (codec == Format::Adaptive).then_some(Policy::All);
+                            let (flag, bytes, _) =
+                                crate::block_codec::projected_lanes(rows, policy)?;
+                            let object = if flag == 0 { 0 } else { bytes + 8 };
+                            let (_, _, subject) =
+                                crate::block_codec::projected_lanes(residual, policy)?;
+                            let expected = part.measure(hits, object, subject);
+                            let data = part.encode(
+                                n,
+                                hits,
+                                &version.encode(rows)?,
+                                &version.encode(residual)?,
+                            )?;
+                            let (_, cost, calls) =
+                                check(&file, codec, &data, rows, 0, &mut decoded);
+                            assert_eq!(expected, (data.len(), cost));
+                            assert_eq!(calls, usize::from(cost != 0));
+                            writeln!(
+                                out,
+                                "{name},{id},{kind},{},{hits},{},{cost},{calls},{}",
+                                u8::from(wide),
+                                data.len(),
+                                crate::block_codec::crc32c(&data)
+                            )
+                        })
+                        .unwrap();
+                }
+            }
             if let Some(out) = &mut profiles {
                 use std::{hint::black_box, time::Instant};
                 for rate in [0, 250, 500, 1000, 2000, 6000, u32::MAX] {
@@ -303,6 +361,9 @@ fn projected_pos_prices() {
         if let Some(mut out) = output {
             out.flush().unwrap();
         }
+    }
+    if let Some(mut out) = endpoints {
+        out.flush().unwrap();
     }
     if let Some(mut out) = profiles {
         out.flush().unwrap();

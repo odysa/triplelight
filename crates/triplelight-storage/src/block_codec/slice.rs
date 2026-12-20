@@ -1,6 +1,8 @@
 //! Encode a constant-predicate POS frame using one or two packed OSP
 //! subject intervals. The directory supplies P and any constant O. Only
 //! selected source bytes are read and checksummed on a POS cache miss.
+mod endpoint;
+pub(crate) use endpoint::{Endpoint, endpoint};
 use super::adaptive::RESTART;
 use super::{Format, ROTATED, TAG_BITS, adaptive, crc32c, header_len, invalid, take, unpack};
 use crate::model::TermId;
@@ -398,6 +400,9 @@ pub(crate) fn project<const N: usize>(
     max_gap: u16,
     mut read: impl FnMut(u64, &mut [u8]) -> io::Result<()>,
 ) -> io::Result<()> {
+    if endpoint(data) {
+        return endpoint::project(codec, data, n, last, out, &mut read);
+    }
     if N != 3
         || !(1..=ROWS).contains(&n)
         || data.len() < HEADER

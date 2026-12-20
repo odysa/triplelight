@@ -31,6 +31,7 @@ pub(crate) enum PosLayout {
     Balance(u32),
     Slice(u32),
     Cap(u32, u16),
+    Guard(u32, u16),
 }
 
 fn read_rate(input: Option<&str>) -> io::Result<u32> {
@@ -71,10 +72,10 @@ impl PosLayout {
             Ok("budget") => Some(Self::Budget(rate()?)),
             Ok("balance") => Some(Self::Balance(rate()?)),
             Ok("slice") => Some(Self::Slice(rate()?)),
-            Ok("cap") => {
+            Ok(mode @ ("cap" | "guard")) => {
                 let value = std::env::var_os("TL_POS_CALLS_PER_K");
                 let limit = call_limit(value.as_ref().map(|s| s.to_string_lossy()).as_deref())?;
-                Some(Self::Cap(rate()?, limit))
+                Some(if mode == "guard" { Self::Guard(rate()?, limit) } else { Self::Cap(rate()?, limit) })
             }
             _ => None,
         })
@@ -87,6 +88,7 @@ impl PosLayout {
             Self::Balance(_) => shared::Projection::Partial,
             Self::Slice(_) => shared::Projection::Sliced,
             Self::Cap(_, _) => shared::Projection::Capped,
+            Self::Guard(_, _) => shared::Projection::Guarded,
         }
     }
 }
@@ -163,7 +165,11 @@ pub(crate) fn transpose_pos(
     }
     // At most two unfinished blocks per predicate (including a block
     // straddling several predicates) plus routing and table overhead.
-    let Some(mut ranges) = pso.buckets(budget / (16 << 10))? else {
+    let guard = matches!(layout, PosLayout::Guard(_, _));
+    // A captured prefix keeps at most 36 + 255*9 + 32 bytes for
+    // restarts, descriptor and mask. Allow for both partial blocks.
+    let bucket_bytes = if guard { 22 << 10 } else { 16 << 10 };
+    let Some(mut ranges) = pso.buckets(budget / bucket_bytes)? else {
         return Ok(None);
     };
     drop(pso);
@@ -195,25 +201,37 @@ pub(crate) fn transpose_pos(
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
     out.write_all(&header)?;
     let mut directory = Vec::with_capacity(osp.block_count());
-    if let PosLayout::Cap(rate, calls) = layout {
-        scatter(&osp, layout, version, &mut ranges, |id, _, frame| {
-            directory.push(if measured { frame.measured_profile(id, rate)? } else { frame.profile(id, rate)? });
+    let capped = matches!(layout, PosLayout::Cap(_, _) | PosLayout::Guard(_, _));
+    if let PosLayout::Cap(rate, calls) | PosLayout::Guard(rate, calls) = layout {
+        scatter(&osp, layout, version, &mut ranges, false, |id, _, frame| {
+            directory.push(if guard {
+                frame.menu(id)?
+            } else if measured {
+                frame.measured_profile(id, rate)?
+            } else {
+                frame.profile(id, rate)?
+            });
             Ok(())
         })?;
         if directory.len() != osp.block_count() {
             return Err(invalid("incomplete POS profile"));
         }
         let limit = directory.len() as u64 * u64::from(calls) / 1000;
-        balance::assign(&mut directory, limit);
+        if guard {
+            let policy = balance::guard::Policy::selected()?;
+            balance::guard::assign(&mut directory, rate, limit, policy)?;
+        } else {
+            balance::assign(&mut directory, limit);
+        }
         for (first, range) in ranges.values_mut() {
             range.start = *first;
         }
     }
     let mut written = 0;
-    scatter(&osp, layout, version, &mut ranges, |id, last, frame| {
+    scatter(&osp, layout, version, &mut ranges, true, |id, last, frame| {
         let bytes = match layout {
             PosLayout::Budget(rate) | PosLayout::Balance(rate) | PosLayout::Slice(rate) => frame.choose(rate)?,
-            PosLayout::Cap(_, _) => {
+            PosLayout::Cap(_, _) | PosLayout::Guard(_, _) => {
                 let profile = directory.get(written).ok_or_else(|| invalid("unexpected POS replay frame"))?;
                 frame.realize(id, profile)?
             }
@@ -227,7 +245,7 @@ pub(crate) fn transpose_pos(
         entry[24..28].copy_from_slice(&block_codec::crc32c(&bytes).to_le_bytes());
         entry[28..32].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
         entry[32..].copy_from_slice(&id.to_le_bytes());
-        if matches!(layout, PosLayout::Cap(_, _)) {
+        if capped {
             directory[written] = entry;
         } else {
             directory.push(entry);
@@ -258,11 +276,13 @@ fn scatter(
     layout: PosLayout,
     version: IndexVersion,
     ranges: &mut Buckets,
+    emit: bool,
     mut flush: impl FnMut(u32, Key, balance::Frame<'_>) -> io::Result<()>,
 ) -> io::Result<()> {
     let mut partial = HashMap::<u32, Partial>::default();
     let mut rank = 0;
-    let mut window = matches!(layout, PosLayout::Slice(_) | PosLayout::Cap(_, _))
+    let guard = matches!(layout, PosLayout::Guard(_, _));
+    let mut window = matches!(layout, PosLayout::Slice(_) | PosLayout::Cap(_, _) | PosLayout::Guard(_, _))
         .then(block_codec::slice::Window::default);
     let partial_donors = layout.format().partial();
     osp.visit_encoded(0..osp.block_count(), |offset, data, rows| {
@@ -277,6 +297,11 @@ fn scatter(
             let id = (pos / BLOCK_ROWS) as u32;
             let n = (osp.len() - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
             let b = partial.entry(id).or_insert_with(Partial::empty);
+            if guard && b.filled == 0 && pos.is_multiple_of(BLOCK_ROWS)
+                && let Some(w) = &window
+            {
+                b.edges.capture(w, rank, emit);
+            }
             b.push((pos % BLOCK_ROWS) as usize, rank, [p, o, s]);
             if partial_donors {
                 b.edges.observe(b.first, rank);
@@ -304,7 +329,8 @@ fn scatter(
                     None
                 };
                 let donors = if homogeneous && partial_donors {
-                    b.edges.donors(osp, b.first, rank - 1)
+                    let packed = if guard { window.as_ref() } else { None };
+                    b.edges.complete(osp, b.first, rank - 1, packed, emit)
                 } else {
                     None
                 };
@@ -387,6 +413,8 @@ mod tests {
                 PosLayout::Slice(1000), PosLayout::Slice(6000),
                 PosLayout::Cap(1000, 0), PosLayout::Cap(1000, 755),
                 PosLayout::Cap(1000, 2000), PosLayout::Cap(u32::MAX, 1250),
+                PosLayout::Guard(0, 0), PosLayout::Guard(1000, 500), PosLayout::Guard(1000, 1000),
+                PosLayout::Guard(u32::MAX, 1250),
             ] {
                 let identity = transpose_pos(&dir, mode, 4 << 20).unwrap().unwrap();
                 let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();

@@ -22,6 +22,9 @@ REFERENCE = struct.Struct("<QBBHIHI")
 PARTIAL = struct.Struct("<QBBHIB")
 PIECE = struct.Struct("<QQIBBBB")
 ROW = struct.Struct("<QQQ")
+FRAME_HEADER = struct.Struct("<QQQBBB")
+RESTART = struct.Struct("<BQ")
+FIRST, LAST = 250, 251
 MASK = (1 << 64) - 1
 BLOCK = 256
 ORDERS = ("spo", "osp", "pos", "pso", "sop", "ops")
@@ -116,6 +119,74 @@ def decode(data, count, adaptive):
     return list(zip(*lanes))
 
 
+def lane_size(data, start, flag, count):
+    """Find the end of a lane without decoding its symbols."""
+    if flag == 193:
+        check(start + 2 <= len(data), "missing dictionary dimensions")
+        n, mode = data[start:start + 2]
+        size = 2 + (n * (mode & 127) + 7) // 8 + (count * (n - 1).bit_length() + 7) // 8
+    elif 65 <= flag <= 127:
+        check(start < len(data), "missing restart count")
+        size = 1 + RESTART.size * data[start] + (count * (flag - 65) + 7) // 8
+    else:
+        check(flag <= 192, "invalid lane")
+        size = ((flag & 127) * count + 7) // 8
+    check(start + size <= len(data), "short lane")
+    return size
+
+
+def read_endpoint(data, count, last, osp):
+    """Rebase an arbitrary unaligned OSP bitstream and decode both subject lanes."""
+    check(len(data) >= 36 and data[24] in (FIRST, LAST), "bad endpoint header")
+    predicate, obj, _ = last
+    offset, base, crc, end, flag, skip, resets = PIECE.unpack_from(data)
+    obj_flag, local_flag, hits = data[25:28]
+    span = end + 1
+    check(0 < hits < count <= BLOCK and hits <= span and skip + span <= BLOCK
+          and (skip + span == BLOCK if data[24] == FIRST else skip == 0), "bad endpoint bounds")
+    gap = 65 <= flag <= 127
+    check(flag <= 192 and (gap or not resets) and (osp.adaptive or not gap), "invalid source codec")
+    bits = flag - 65 if gap else flag & 127
+    shift = skip * bits % 8
+    size = (span * bits + shift + 7) // 8
+    raw = osp.data[offset:offset + size]
+    check(len(raw) == size and crc32c(raw) == crc, "bad endpoint checksum")
+    values = (int.from_bytes(raw, "little") >> shift) & ((1 << (span * bits)) - 1)
+    cursor = 36
+    packed = FRAME_HEADER.pack(predicate, obj, base, 0, 0, flag)
+    if gap:
+        values &= ~((1 << bits) - 1)
+        width = RESTART.size * resets
+        packed += bytes([resets]) + data[cursor:cursor + width]
+        cursor += width
+    packed += values.to_bytes((span * bits + 7) // 8, "little")
+    subjects = [s for _, _, s in decode(packed, span, osp.adaptive)]
+    if hits < span:
+        width = (span + 7) // 8
+        mask = int.from_bytes(data[cursor:cursor + width], "little")
+        cursor += width
+        check(cursor <= len(data) and mask.bit_count() == hits and mask.bit_length() <= span
+              and mask & (1 if data[24] == FIRST else 1 << end), "bad endpoint selection")
+        subjects = [v for i, v in enumerate(subjects) if mask >> i & 1]
+    if obj_flag:
+        check(cursor + 8 <= len(data), "missing object base")
+        base, = struct.unpack_from("<Q", data, cursor)
+        cursor += 8
+        width = lane_size(data, cursor, obj_flag, count)
+        packed = FRAME_HEADER.pack(predicate, base, 1, 0, obj_flag, 0) + data[cursor:cursor + width]
+        objects = [o for _, o, _ in decode(packed, count, osp.adaptive)]
+        cursor += width
+    else:
+        objects = [obj] * count
+    local_base, = struct.unpack_from("<Q", data, 28)
+    packed = FRAME_HEADER.pack(predicate, obj, local_base, 0, 0, local_flag) + data[cursor:]
+    local = [s for _, _, s in decode(packed, count - hits, osp.adaptive)]
+    combined = subjects + local if data[24] == FIRST else local + subjects
+    rows = [(predicate, o, s) for o, s in zip(objects, combined, strict=True)]
+    check(rows[-1] == last and all(a < b for a, b in zip(rows, rows[1:])), "endpoint order drift")
+    return rows
+
+
 class Index:
     """Map physical payloads to logical blocks with compact offset arrays."""
 
@@ -126,12 +197,13 @@ class Index:
         with path.open("rb") as source:
             data = self.data = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
         self.magic, self.count, width = HEADER.unpack_from(data)
-        self.capped = self.magic in (b"RDFPOS09", b"RDFPOS10")
+        self.guarded = self.magic in (b"RDFPOS11", b"RDFPOS12")
+        self.capped = self.guarded or self.magic in (b"RDFPOS09", b"RDFPOS10")
         self.sliced = self.capped or self.magic in (b"RDFPOS07", b"RDFPOS08")
         self.partial = self.sliced or self.magic in (b"RDFPOS05", b"RDFPOS06")
         self.filtered = self.partial or self.magic in (b"RDFPOS03", b"RDFPOS04")
         self.projected = self.filtered or self.magic in (b"RDFPOS01", b"RDFPOS02")
-        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06", b"RDFPOS08", b"RDFPOS10")
+        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06", b"RDFPOS08", b"RDFPOS10", b"RDFPOS12")
         check(width == BLOCK and (self.magic in (b"RDFIDX05", b"RDFIDX06")
               or (self.projected and path.name == "pos")), f"{path} unsupported format")
         n = self.blocks = (self.count + BLOCK - 1) // BLOCK
@@ -228,15 +300,7 @@ class Index:
         check(len(borrowed) == hits, "wrong partial cardinality")
         return borrowed + local if prefix else local + borrowed
 
-    def splice(self, payload, count, last):
-        """Verify selection against original complete OSP rows and exact packed coordinates."""
-        osp = self.open_source()
-        check(payload[26] in (1, 2), "invalid number of slices")
-        pieces = [PIECE.unpack_from(payload)]
-        cursor = 27
-        if payload[26] == 2:
-            pieces.append(PIECE.unpack_from(payload, cursor))
-            cursor += PIECE.size
+    def ranges(self, osp, payload, pieces, cursor):
         source = []
         extents = []
         previous = None
@@ -280,6 +344,33 @@ class Index:
                   "slice restart mismatch")
             cursor += len(expected)
             source.extend(rows[skip:stop])
+        return source, extents, cursor
+
+    def endpoint(self, payload, count, last):
+        osp = self.open_source()
+        actual = read_endpoint(payload, count, last, osp)
+        source, _, cursor = self.ranges(osp, payload, [PIECE.unpack_from(payload)], 36)
+        selected = [(p, o, s) for o, s, p in source if p == last[0]]
+        hits = payload[27]
+        check(len(selected) == hits, "wrong packed endpoint cardinality")
+        if hits != len(source):
+            width = (len(source) + 7) // 8
+            mask = sum(1 << i for i, row in enumerate(source) if row[2] == last[0])
+            check(mask.to_bytes(width, "little") == payload[cursor:cursor + width], "invalid endpoint mask")
+        check(selected == (actual[:hits] if payload[24] == FIRST else actual[-hits:]),
+              "stored endpoint disagrees with original OSP rows")
+        return actual
+
+    def splice(self, payload, count, last):
+        """Verify selection against original complete OSP rows and exact packed coordinates."""
+        osp = self.open_source()
+        check(payload[26] in (1, 2), "invalid number of slices")
+        pieces = [PIECE.unpack_from(payload)]
+        cursor = 27
+        if payload[26] == 2:
+            pieces.append(PIECE.unpack_from(payload, cursor))
+            cursor += PIECE.size
+        source, extents, cursor = self.ranges(osp, payload, pieces, cursor)
         if payload[24] == 252:
             check(self.capped and len(extents) == 2, "invalid merged slice")
             (a, b), (c, d) = extents
@@ -317,6 +408,8 @@ class Index:
             rows = self.project(payload, count)
         elif self.partial and payload[24] in (254, 255):
             rows = self.combine(payload, count)
+        elif self.guarded and payload[24] in (FIRST, LAST):
+            rows = self.endpoint(payload, count, entry[:3])
         elif self.sliced and payload[24] in (252, 253):
             rows = self.splice(payload, count, entry[:3])
         else:

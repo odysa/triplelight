@@ -10,13 +10,15 @@ from pathlib import Path
 import subprocess
 
 if __package__:
+    from .pos_coalescing import extent
     from .pos_options import subject_cost
     from .pos_pareto import Action, KINDS, dynamic, load
-    from .verify_frames import Index, PARTIAL, REFERENCE, check, crc32c
+    from .verify_frames import Index, PARTIAL, PIECE, REFERENCE, check, crc32c
 else:
+    from pos_coalescing import extent
     from pos_options import subject_cost
     from pos_pareto import Action, KINDS, dynamic, load
-    from verify_frames import Index, PARTIAL, REFERENCE, check, crc32c
+    from verify_frames import Index, PARTIAL, PIECE, REFERENCE, check, crc32c
 
 
 def selected(data):
@@ -27,6 +29,10 @@ def selected(data):
     if data[24] in (254, 255):
         kind = "prefix" if data[24] == 254 else "suffix"
         return Action(kind, size, PARTIAL.unpack_from(data, size - PARTIAL.size)[3], 1)
+    if data[24] in (250, 251):
+        kind = "first" if data[24] == 250 else "last"
+        _, source = extent(PIECE.unpack_from(data))
+        return Action(kind, size, source, int(source > 0))
     if data[24] in (252, 253):
         source, calls, merged, requests = subject_cost(data)
         if data[24] == 252:
@@ -37,13 +43,13 @@ def selected(data):
 
 
 def audit(index, rate, calls_per_k, menus=None):
-    check(index.capped, "expected RDFPOS09 or RDFPOS10")
+    check(index.capped, "expected capped or protected POS index")
     check(0 <= rate < 2**32 and 0 <= calls_per_k <= 2000, "invalid price or call allowance")
     n = index.blocks
     if menus is not None:
         check(sorted(menus) == list(range(n)), "quadratic oracle requires every logical POS block")
     cap = n * calls_per_k // 1000
-    kinds = dict.fromkeys(KINDS, 0)
+    kinds = dict.fromkeys((*KINDS, "first", "last") if index.guarded else KINDS, 0)
     stored = source = calls = score = 0
     for i, start in enumerate(index.offsets):
         crc, raw = index.entry(i)[3:]
@@ -61,7 +67,10 @@ def audit(index, rate, calls_per_k, menus=None):
     optimum = None
     if menus is not None:
         optimum = dynamic([menus[i] for i in range(n)], rate)[cap]
-        check(optimum == score, f"suboptimal capped plan {score} vs {optimum}")
+        if index.guarded:
+            check(score >= optimum, "protected plan below unrestricted optimum")
+        else:
+            check(optimum == score, f"suboptimal capped plan {score} vs {optimum}")
     return dict(magic=index.magic.decode(), identity=index.identity, rows=index.count, blocks=n,
                 rate=rate, calls_per_k=calls_per_k, cap=cap, stored=stored, source=source,
                 calls=calls, cost=score, optimum=optimum, **kinds)
@@ -98,6 +107,7 @@ def main():
     parser.add_argument("--calls-per-k", type=int, required=True)
     parser.add_argument("--probe", type=Path)
     parser.add_argument("--options", type=Path)
+    parser.add_argument("--endpoints", type=Path)
     parser.add_argument("--label")
     args = parser.parse_args()
     with ExitStack() as stack:
@@ -105,8 +115,18 @@ def main():
         menus = None
         if args.options:
             codec = "all" if index.adaptive else "v5"
-            menus = load(args.options).get((args.label, codec))
+            options = load(args.options)
+            key = args.label, codec
+            menus = options.get(key)
             check(menus, "missing full option group for this label and codec")
+            if index.guarded:
+                if __package__:
+                    from .pos_guard import extend, load_endpoints
+                else:
+                    from pos_guard import extend, load_endpoints
+                check(args.endpoints, "guard verification also needs endpoint costs")
+                extra = load_endpoints(args.endpoints, options)
+                menus = dict(zip(menus, extend(menus, key, extra, "both"), strict=True))
         result = audit(index, args.rate, args.calls_per_k, menus)
     if args.probe:
         result["scans"] = trace(args.probe, args.store, result)

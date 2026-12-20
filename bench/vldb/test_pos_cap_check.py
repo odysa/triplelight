@@ -12,6 +12,7 @@ else:
 
 class Frame:
     capped = True
+    guarded = False
     blocks = count = 1
     offsets = [0]
     magic = b"RDFPOS09"
@@ -37,6 +38,16 @@ class PlanTests(unittest.TestCase):
             audit(Frame(local), 0, 1000, options)
         with self.assertRaisesRegex(ValueError, "unknown option"):
             audit(Frame(whole), 0, 1000, {0: [selected(local)]})
+
+    def test_single_endpoint_charges_only_its_packed_span(self):
+        piece = PIECE.pack(51, 1, 0, 2, 5, 0, 0)
+        data = piece + bytes([251, 0, 2, 3]) + bytes(10)
+        self.assertEqual(selected(data), Action("last", 38, 2, 1))
+        frame = Frame(data)
+        frame.guarded = True
+        result = audit(frame, 0, 1000, {0: [Action("inline", 27, 0, 0), selected(data)]})
+        self.assertEqual(result["last"], 1)
+        self.assertEqual(result["optimum"], 27000)
 
     def test_merged_interval_charges_gap(self):
         left = PIECE.pack(51, 1, 0, 254, 8, 1, 0)
