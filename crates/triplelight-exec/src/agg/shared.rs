@@ -158,8 +158,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         self.shared_groups(left, right, input, None)
     }
 
-    /// Fuse only a fresh numeric alias used as the first key. Later keys
-    /// and HAVING must also be decidable on the compact group state.
+    /// A fresh numeric alias and any HAVING tests must be decidable
+    /// on the compact group state. The group key may itself be the order.
     pub(crate) fn try_ranked_groups(
         &self,
         inner: &GraphPattern,
@@ -212,7 +212,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     if let Some(rank) = rank
         && (!rank.accepts(left_spec.key_col, &left_spec.out_cols, &right_spec.out_cols)
             || [&left_spec, &right_spec].iter().any(|side| {
-                side.having.is_some_and(|e| !self.is_positive_count_check(e, &side.agg_cols))
+                // parse_side already checked purity. A count-only test is
+                // independent of both the group key and the opposite side.
+                side.having.is_some_and(|e| crate::expr_vars(e).iter().any(|name| {
+                    self.vars.get(name).is_none_or(|col| !side.agg_cols.contains(col))
+                }))
             }))
     {
         return None;
@@ -1021,8 +1025,15 @@ fn finalize_pairs(
     if let Some(rank) = rank {
         let mut row = self.empty_row();
         let mut winners = Vec::new();
+        let mut keep_left = self.count_test(left_having, &left.agg_cols);
+        let mut keep_right = self.count_test(right_having, &right.agg_cols);
+        let passing = pairs.enumerate().filter_map(|(i, (key, l, r))| {
+            // Rejected groups may make up the entire input.
+            if i.is_multiple_of(4096) { self.check(); }
+            (keep_left(l) && keep_right(r)).then_some((key, l, r))
+        });
         phase::sort(|| rank.select(
-            self.snap, pairs,
+            self.snap, passing,
             |expr, l, r| {
                 let (l, r) = (intern_count(l), intern_count(r));
                 for &i in &left.out_cols { row[i] = l; }
@@ -1085,6 +1096,22 @@ fn finalize_pairs(
         out.push(row);
     }
     out
+}
+
+/// Evaluate the original effective boolean value, including numeric errors.
+/// Scope and determinism have been checked by the ranked-join admission test.
+fn count_test<'b>(&'b self, expr: Option<&'b Expression>, cols: &'b [usize]) -> impl FnMut(u64) -> bool + 'b {
+    let mut memo = crate::id_hash::FastMap::default();
+    let mut row = expr.map(|_| self.empty_row());
+    move |n| {
+        let (Some(expr), Some(row)) = (expr, row.as_mut()) else { return true };
+        if let Some(&result) = memo.get(&n) { return result }
+        let id = self.intern(&Literal::new_typed_literal(n.to_string(), xsd::INTEGER).into());
+        for &i in cols { row[i] = id; }
+        let result = self.ebv(expr, row);
+        if memo.len() < 4096 { memo.insert(n, result); }
+        result
+    }
 }
 
 /// True when `expr` is `COUNT > 0`, `0 < COUNT`, `COUNT >= 1`, or `1 <= COUNT` over one of `agg_cols`,
@@ -1528,7 +1555,15 @@ mod tests {
             (query.replace(ratio, "(?monthCount / (?monthCount - ?monthCount))"), true),
             (query.replace(ratio, "(1.75 - ?monthBeforeCount)"), true),
             (query.replace(" ?product LIMIT 10", " DESC(?product) LIMIT 10"), true),
-            (query.replace(" > 0)", " > 2)"), false),
+            (query.replace(" > 0)", " > 2)"), true),
+            (query.replace(" > 0)", " > 999999)"), true),
+            (query.replace(" > 0)", " > 1 && COUNT(?review) < 5)"), true),
+            (query.replace(" > 0)", " / 0 > 1)"), true),
+            (query.replace(" > 0)", " > 1 && BOUND(?product))"), false),
+            (query.replace(&format!("DESC({ratio})"), "DESC(?ratio)"), true),
+            (format!("{}ORDER BY ?product OFFSET 3 LIMIT 7", query.split_once("ORDER BY").unwrap().0), true),
+            (format!("{}ORDER BY DESC(?product) LIMIT 10", query.split_once("ORDER BY").unwrap().0), true),
+            (format!("{}ORDER BY ?monthCount ?product LIMIT 10", query.split_once("ORDER BY").unwrap().0), false),
             (query.replace(" ?product LIMIT 10", " ?monthBeforeCount ?product LIMIT 10"), false),
             (query.replace("LIMIT 10", "LIMIT 513"), false),
         ] {

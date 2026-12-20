@@ -10,11 +10,18 @@ use crate::id_hash::FastMap;
 use std::collections::HashMap;
 use triplelight_rdf::Term;
 
+enum Source {
+    // The group term may break ties between equal scores.
+    Score(Option<usize>),
+    // A key-only order never needs a losing group's score.
+    Group(usize),
+}
+
 pub(super) struct Ranking<'a> {
     expression: &'a Expression,
     output: usize,
     inputs: Vec<usize>,
-    secondary: Option<usize>,
+    source: Source,
     desc: Vec<bool>,
     top: usize,
 }
@@ -34,9 +41,6 @@ impl<'a> Ranking<'a> {
                 OrderExpression::Asc(e) | OrderExpression::Desc(e) => e,
             }
         }
-        if expr(&keys[0]) != expression {
-            return None;
-        }
         // This whitelist excludes EXISTS, nondeterminism and extensions.
         NumExpr::compile_value(expression, vars)?;
         let inputs = crate::expr_vars(expression)
@@ -48,6 +52,20 @@ impl<'a> Ranking<'a> {
             Some(_) => return None,
             None => None,
         };
+        let source = match expr(&keys[0]) {
+            e if e == expression => Source::Score(secondary),
+            Expression::Variable(v) => {
+                let col = *vars.get(v.as_str())?;
+                if col == output {
+                    Source::Score(secondary)
+                } else if secondary.is_none() {
+                    Source::Group(col)
+                } else {
+                    return None;
+                }
+            }
+            _ => return None,
+        };
         let desc = keys
             .iter()
             .map(|k| matches!(k, OrderExpression::Desc(_)))
@@ -56,7 +74,7 @@ impl<'a> Ranking<'a> {
             expression,
             output,
             inputs,
-            secondary,
+            source,
             desc,
             top,
         })
@@ -68,7 +86,10 @@ impl<'a> Ranking<'a> {
                 .inputs
                 .iter()
                 .all(|i| left.contains(i) || right.contains(i))
-            && self.secondary.is_none_or(|s| s == key)
+            && match self.source {
+                Source::Group(col) => col == key,
+                Source::Score(second) => second.is_none_or(|s| s == key),
+            }
     }
 
     /// Common pairs share one evaluation and one copy of both counts.
@@ -83,6 +104,37 @@ impl<'a> Ranking<'a> {
         mut check: impl FnMut(),
         mut emit: impl FnMut(TermId, u64, u64, usize, TermId),
     ) {
+        if let Source::Group(_) = self.source {
+            let mut groups = Vec::with_capacity(pairs.size_hint().1.unwrap_or(0).min(1 << 16));
+            for (i, tuple) in pairs.enumerate() {
+                if i.is_multiple_of(4096) {
+                    check();
+                }
+                groups.push(tuple);
+            }
+            let prefix = ranked_top(
+                groups.len(),
+                &self.desc,
+                self.top,
+                dict,
+                |i, _| groups[i].0,
+                |id| Some(resolve(id)),
+                &mut check,
+            )
+            .unwrap_or_else(|| {
+                order(groups.len(), &self.desc, Some(self.top), |i, _| {
+                    if i.is_multiple_of(4096) {
+                        check();
+                    }
+                    Some(resolve(groups[i].0))
+                })
+            });
+            for i in prefix {
+                let (key, l, r) = groups[i];
+                emit(key, l, r, self.output, score(self.expression, l, r));
+            }
+            return;
+        }
         let mut memo: FastMap<(u64, u64), usize> = FastMap::default();
         let mut scores = Vec::new();
         // Dense groups have a tight upper bound. Limit speculative space
