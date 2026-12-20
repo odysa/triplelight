@@ -1,15 +1,13 @@
 # Wave 70 · Bounded HDT adjacency reads
 
-The HDT adapter now reads the boundary bitmaps, predicate IDs and
-object IDs in four bounded buffers. In a local macOS
-diagnostic with **16,777,216 triples**, median peak RSS fell from
-**71.81 to 4.27 MiB** for a stream with one object per group. A second
-stream with eight objects per group used 18.60 → 4.26 MiB.
+The HDT adapter reads four packed lists in bounded chunks. On Linux,
+median peak RSS fell **82.2%** with one object per group and **46.6%**
+with eight. Each scan checked all **16,777,216 triples**. The first
+scan took 9.3% less wall time and the second took 1.3% more.
 
 A separate **1,572,864-triple** import includes dictionary translation,
-permutation construction and publication. Its median peak RSS fell 6.6%
-and CPU time fell 1.0%. Wall time rose 21.7%. Other builds and tests were
-running at the same time, so the timings are local diagnostics only.
+permutation construction and publication. Median peak RSS fell **13.0%**,
+wall time fell **2.2%** and CPU time fell **3.0%**.
 
 This comparison concerns the [Wave 48 benchmark adapter](perf-vldb-wave48.md).
 The database, storage format and query server are unchanged. The
@@ -61,30 +59,48 @@ invalid snapshot. It requires valid IDs, strict SPO order, complete
 subject and predicate groups, zero bitmap padding and the declared
 row count. A missing group end cannot be replaced by a set padding bit.
 
-## Local diagnostic under contention
+## Paired Linux controls
 
-[Raw samples](../bench/results/vldb-wave70/local.json) compare
-`0ef6c225` (A) with `6c811a35` (B) on one arm64 macOS boot with
-two Rayon threads. The importer uses one index worker. Each row
-shows A → B medians from four fresh processes per arm
+[Raw samples](../bench/results/vldb-wave70/linux.json) compare
+`0ef6c225` (A) with `6c811a35` (B) on one Linux x86-64 boot with
+four logical CPUs and four Rayon threads. The importer uses one index
+worker. Each row shows A → B medians from four fresh processes per arm
 in ABBA ABBA order. Wall time includes process launch. CPU is user plus
 system time. RSS is each child's peak resident size, summarized by its
 median across runs.
 
 | Control | Wall s | CPU s | Peak RSS MiB | RSS change |
 |---|---:|---:|---:|---:|
-| One object per group | 0.7345 → 0.5597 | 0.5801 → 0.4287 | 71.81 → 4.27 | −94.1% |
-| Eight objects per group | 0.3629 → 0.3632 | 0.3421 → 0.3110 | 18.60 → 4.26 | −77.1% |
-| Complete HDT import | 1.0196 → 1.2409 | 0.7327 → 0.7255 | 40.65 → 37.98 | −6.6% |
+| One object per group | 0.7510 → 0.6810 | 0.7508 → 0.6807 | 125.89 → 22.37 | −82.2% |
+| Eight objects per group | 0.5634 → 0.5708 | 0.5632 → 0.5705 | 41.91 → 22.37 | −46.6% |
+| Complete HDT import | 0.7134 → 0.6975 | 0.6982 → 0.6776 | 61.67 → 53.66 | −13.0% |
 
-Maximum observed RSS was 75.89 → 4.27 MiB on the first control,
-20.00 → 4.28 MiB on the second and 41.20 → 39.28 MiB for the complete
-import. Complete-import wall ranges were A 0.951–1.072 s and B 0.836–1.611 s.
-The two scans include checking each decoded code. Their times exclude
+Maximum observed RSS was 125.98 → 22.37 MiB on the first control,
+42.04 → 22.37 MiB on the second and 61.71 → 53.73 MiB for the complete
+import. Complete-import wall ranges were A 0.711–0.718 s and B 0.695–0.704 s.
+All eight candidate scans reported exactly 23,457,792 bytes of peak
+RSS. The process measurement includes the test harness and cannot
+resolve smaller differences in the reader's memory use.
+
+Both scans check every decoded code. Their times exclude
 dictionary handling and index construction. The complete CLI timing
 excludes generation, file hashing and the independent verifier.
 Input generation and checks read and write local files. The page cache
 was left warm. Four samples per arm describe these trials only.
+
+## Local cross-check under contention
+
+[Local samples](../bench/results/vldb-wave70/local.json) used arm64 macOS
+and two Rayon threads while other builds and tests were running.
+Treat the timings as diagnostics only. Median import wall time rose
+21.7% while CPU time fell 1.0%. The local complete-import wall ranges
+were A 0.951–1.072 s and B 0.836–1.611 s. All source and store digests matched Linux.
+
+| Control | Wall s | CPU s | Peak RSS MiB | RSS change |
+|---|---:|---:|---:|---:|
+| One object per group | 0.7345 → 0.5597 | 0.5801 → 0.4287 | 71.81 → 4.27 | −94.1% |
+| Eight objects per group | 0.3629 → 0.3632 | 0.3421 → 0.3110 | 18.60 → 4.26 | −77.1% |
+| Complete HDT import | 1.0196 → 1.2409 | 0.7327 → 0.7255 | 40.65 → 37.98 | −6.6% |
 
 ## Reproduce and check the graph
 
@@ -94,6 +110,8 @@ They extract only trusted committed source trees into private directories
 and build each release CLI with the repository's toolchain and lockfile.
 The two scan binaries include the same test-only generator and independent
 row assertions. Both ordinary CLI binaries come from unmodified sources.
+Before timing, the Linux build with Rust 1.100.0 passed 23 baseline
+and 25 candidate adapter tests.
 
 - Each scan reads two boundary bitmaps, packed predicate IDs and packed
   object IDs. There are 8,192 predicates per subject. The one-object
