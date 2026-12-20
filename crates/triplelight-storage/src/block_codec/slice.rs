@@ -1,6 +1,7 @@
 //! Encode a constant-predicate POS frame using one or two packed OSP
 //! subject intervals. The directory supplies P and any constant O. Only
 //! selected source bytes are read and checksummed on a POS cache miss.
+use super::adaptive::RESTART;
 use super::{Format, ROTATED, TAG_BITS, adaptive, crc32c, header_len, invalid, take, unpack};
 use crate::model::TermId;
 use std::{io, ops::Range};
@@ -9,7 +10,6 @@ const ROWS: usize = 256;
 const HEADER: usize = header_len(3);
 const PIECE: usize = 24;
 const MARKER: u8 = 253;
-const RESTART: usize = 9;
 type Key = [TermId; 3];
 
 fn width(flag: u8) -> Option<usize> {
@@ -196,11 +196,11 @@ fn decode_lane<const N: usize>(
     Ok(())
 }
 
-fn decode_piece(
+fn decode_piece<const N: usize>(
     codec: Format,
     piece: &[u8],
     rest: &mut &[u8],
-    rows: &mut [[TermId; 1]],
+    rows: &mut [[TermId; N]],
     read: &mut impl FnMut(u64, &mut [u8]) -> io::Result<()>,
 ) -> io::Result<()> {
     let offset = u64::from_le_bytes(piece[..8].try_into().unwrap());
@@ -213,19 +213,11 @@ fn decode_piece(
     if skip + rows.len() > ROWS || resets >= rows.len() || !gaps(flag) && resets != 0 {
         return Err(invalid("invalid subject slice bounds"));
     }
-    let mut scratch = [0_u8; 1 + (ROWS - 1) * RESTART + ROWS * 8 + 1];
-    let head = if gaps(flag) {
-        let n = RESTART * resets;
-        scratch[0] = resets as u8;
-        scratch[1..1 + n].copy_from_slice(take(rest, n)?);
-        1 + n
-    } else {
-        0
-    };
+    let entries = take(rest, resets * RESTART)?;
+    let mut raw = [0u8; ROWS * 8 + 1];
     let phase = (skip * bits) % 8;
     let total = rows.len() * bits;
     let size = (phase + total).div_ceil(8);
-    let raw = &mut scratch[head..];
     if size != 0 {
         read(offset, &mut raw[..size])?;
     }
@@ -244,11 +236,33 @@ fn decode_piece(
         raw[bytes - 1] &= (1 << (total % 8)) - 1;
     }
     if gaps(flag) {
+        if codec != Format::Adaptive {
+            return Err(invalid("gap in V5 slice"));
+        }
         raw[..bits / 8].fill(0);
         raw[bits / 8] &= u8::MAX << (bits % 8);
+        return adaptive::decode_gaps(&mut &raw[..bytes], rows, N - 1, base, bits as u8, entries);
     }
-    let mut body = &scratch[..head + bytes];
-    decode_lane(codec, &mut body, flag, base, rows, 0)
+    decode_lane(codec, &mut &raw[..bytes], flag, base, rows, N - 1)
+}
+
+// The subject is the last column of both a POS row and a temporary
+// one-column buffer used for filtering interrupted spans.
+fn decode_subjects<const N: usize>(
+    codec: Format,
+    first: &[u8],
+    second: Option<&[u8]>,
+    rest: &mut &[u8],
+    rows: &mut [[TermId; N]],
+    read: &mut impl FnMut(u64, &mut [u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    let count = usize::from(first[20]) + 1;
+    let (left, right) = rows.split_at_mut(count);
+    decode_piece(codec, first, rest, left, read)?;
+    if let Some(next) = second {
+        decode_piece(codec, next, rest, right, read)?;
+    }
+    Ok(())
 }
 
 // Reading a small intervening gap may cost less than a second
@@ -290,7 +304,6 @@ pub(crate) fn project<const N: usize>(
     }
     let mut body = &data[HEADER..];
     let count = usize::from(data[20]) + 1;
-    let mut subjects = [[TermId(0)]; 2 * ROWS];
     let second = if data[26] == 2 {
         let next = take(&mut body, PIECE)?;
         if usize::from(data[22]) + count != ROWS || next[22] != 0 {
@@ -326,49 +339,48 @@ pub(crate) fn project<const N: usize>(
             read(offset, output)
         }
     };
-    decode_piece(
-        codec,
-        &data[..PIECE],
-        &mut body,
-        &mut subjects[..count],
-        &mut fetch,
-    )?;
-    if let Some(next) = second {
-        decode_piece(
-            codec,
-            next,
-            &mut body,
-            &mut subjects[count..total],
-            &mut fetch,
-        )?;
-    }
-    let mask = if total > n {
+    out.clear();
+    out.resize(n, last);
+    if total == n {
+        // A contiguous selection can decode straight into the output lane.
+        decode_subjects(codec, &data[..PIECE], second, &mut body, out, &mut fetch)?;
+    } else {
+        let mut subjects = [[TermId(0)]; 2 * ROWS];
+        let values = &mut subjects[..total];
+        decode_subjects(codec, &data[..PIECE], second, &mut body, values, &mut fetch)?;
         let mask = take(&mut body, total.div_ceil(8))?;
         if !total.is_multiple_of(8) && mask[total / 8] >> (total % 8) != 0
             || mask[0] & 1 == 0
             || mask[(total - 1) / 8] & (1 << ((total - 1) % 8)) == 0
-            || mask.iter().map(|b| b.count_ones() as usize).sum::<usize>() != n
         {
             return Err(invalid("invalid sliced predicate selection"));
         }
-        Some(mask)
-    } else {
-        None
-    };
-    out.clear();
-    out.reserve(n);
-    for (i, &[s]) in subjects[..total].iter().enumerate() {
-        if mask.is_none_or(|m| m[i / 8] & (1 << (i % 8)) != 0) {
-            let mut row = last;
-            row[2] = s;
-            out.push(row);
+        // Advancing the output iterator exactly once per set bit checks
+        // selection cardinality without a separate pass over the mask.
+        let mut source = values.iter();
+        let mut output = out.iter_mut();
+        for &bits in mask {
+            for shift in 0..8 {
+                let Some(&[subject]) = source.next() else {
+                    break;
+                };
+                if bits & (1 << shift) != 0 {
+                    let row = output
+                        .next()
+                        .ok_or_else(|| invalid("too many sliced subjects"))?;
+                    row[2] = subject;
+                }
+            }
+        }
+        if output.next().is_some() {
+            return Err(invalid("too few sliced subjects"));
         }
     }
     if data[25] != 0 {
         let base = u64::from_le_bytes(take(&mut body, 8)?.try_into().unwrap());
         decode_lane(codec, &mut body, data[25], base, out, 1)?;
     }
-    if !body.is_empty() || out.len() != n {
+    if !body.is_empty() {
         return Err(invalid("invalid sliced POS payload"));
     }
     Ok(())

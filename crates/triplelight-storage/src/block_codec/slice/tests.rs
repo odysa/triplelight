@@ -116,7 +116,8 @@ fn borrowed_bits_cross_boundaries_preserve_resets_and_check_selection() {
                         (26, 3),
                         (HEADER + 22, 1),
                         (mask, data[mask] ^ 1),
-                        (mask + 1, data[mask + 1] ^ 2),
+                        (mask + 1, data[mask + 1] ^ 1), // one missing subject
+                        (mask + 1, data[mask + 1] ^ 2), // one extra subject
                     ] {
                         let mut invalid = data.clone();
                         invalid[idx] = bad;
@@ -161,5 +162,55 @@ fn rotated_and_constant_subject_lanes_round_trip() {
         )
         .unwrap();
         assert_eq!(out, rows);
+    }
+}
+
+#[test]
+fn direct_output_handles_full_width_and_restart_only_subjects() {
+    for codec in [Format::Rotated, Format::Adaptive] {
+        let source: Vec<_> = (1..=256_u64)
+            .map(|i| {
+                let subject = if codec == Format::Adaptive {
+                    if i <= 128 { 1 } else { 1 << 40 }
+                } else if i == 256 {
+                    u64::MAX
+                } else {
+                    i
+                };
+                [i, subject, 7].map(TermId)
+            })
+            .collect();
+        let encoded = make(&source, codec);
+        let mut window = Window::default();
+        window.advance(24, &encoded, &source);
+        let rows: Vec<_> = source.iter().map(|&[o, s, p]| [p, o, s]).collect();
+        let (data, charge) = window
+            .interval(0, ROWS)
+            .encode(&make(&rows, codec), &rows)
+            .unwrap();
+        if codec == Format::Adaptive {
+            assert_eq!((data[21], data[23], charge), (65, 1, 0));
+        } else {
+            assert_eq!((data[21], charge), (64, 8 * ROWS));
+        }
+        let mut output = vec![[TermId(0); 3]; ROWS];
+        let mut bytes_read = 0;
+        project(
+            codec,
+            &data,
+            ROWS,
+            *rows.last().unwrap(),
+            &mut output,
+            128,
+            |offset, buf| {
+                let start = (offset - 24) as usize;
+                buf.copy_from_slice(&encoded[start..start + buf.len()]);
+                bytes_read += buf.len();
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(bytes_read, charge);
+        assert_eq!(output, rows);
     }
 }

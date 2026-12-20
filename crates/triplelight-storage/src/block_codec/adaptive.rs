@@ -9,7 +9,7 @@ use std::io;
 const GAP: u8 = 65; // 65..=127 encode widths 0..=62
 const DICTIONARY: u8 = 193;
 const MAX_SYMBOLS: usize = 128;
-const RESTART: usize = 9; // row ordinal and absolute ID
+pub(super) const RESTART: usize = 9; // row ordinal and absolute ID
 const ROWS: usize = 256;
 
 /// Writer-only controls for independent ablations. Readers always follow
@@ -289,28 +289,34 @@ pub(super) fn decode_lane<const N: usize>(
     flag: u8,
 ) -> io::Result<()> {
     match flag {
-        GAP..=127 => read_gaps(body, rows, col, base, flag - GAP),
+        GAP..=127 => {
+            let n = usize::from(take(body, 1)?[0]);
+            let restarts = take(body, n * RESTART)?;
+            decode_gaps(body, rows, col, base, flag - GAP, restarts)
+        }
         DICTIONARY if col != 0 => read_dictionary(body, rows, col, base),
         _ => Err(invalid("invalid adaptive column flag")),
     }
 }
 
-fn read_gaps<const N: usize>(
+/// A regular lane stores absolute restarts before its packed gaps. A
+/// projected subject slice stores the same records in its POS descriptor
+/// while its packed gaps reside in OSP. Decode from both slices in place.
+pub(super) fn decode_gaps<const N: usize>(
     body: &mut &[u8],
     rows: &mut [[TermId; N]],
     col: usize,
     base: u64,
     width: u8,
+    restarts: &[u8],
 ) -> io::Result<()> {
-    let n = usize::from(take(body, 1)?[0]);
-    if n == 0 {
+    if restarts.is_empty() {
         unpack(body, rows, col, base, width, true)?;
         if rows[0][col].0 != base {
             return Err(invalid("invalid first gap"));
         }
         return Ok(());
     }
-    let restarts = take(body, n * RESTART)?;
     unpack(body, rows, col, 0, width, false)?;
     if rows[0][col].0 != 0 {
         return Err(invalid("invalid first gap"));
