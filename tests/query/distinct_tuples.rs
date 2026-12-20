@@ -107,3 +107,34 @@ fn triple_term_witnesses_are_hidden_but_nested_variables_count() {
         assert_eq!(rows(query(&snap, &q).unwrap()), [vec![n]], "{q}");
     }
 }
+
+#[test]
+fn sparse_reordered_projections_keep_exact_typed_rows_and_first_occurrence() {
+    use std::fmt::Write;
+    let mut graph = String::new();
+    let terms = [
+        r#""1"^^<http://www.w3.org/2001/XMLSchema#integer>"#,
+        r#""01"^^<http://www.w3.org/2001/XMLSchema#integer>"#,
+        r#""1"@en"#, r#""1"@fr"#, r#""𐀀""#, "<urn:x>", "_:object",
+    ];
+    for i in 0..210 {
+        for (p, v) in [("a", i % 5), ("b", i % 13), ("c", i % 3)] {
+            writeln!(graph, "<urn:i{i}> <urn:{p}> <urn:v{v}> .").unwrap();
+        }
+        writeln!(graph, "<urn:i{i}> <urn:d> {} .", terms[i % terms.len()]).unwrap();
+    }
+    let snap = MemorySnapshot::from_ntriples(graph.as_bytes()).unwrap();
+    let body = "WHERE { ?s <urn:a> ?a ; <urn:b> ?b ; <urn:c> ?c ; <urn:d> ?d }";
+    for projection in ["?d ?a ?c", "?d ?a ?missing ?c", "?s ?d ?c", "?b ?c ?d", "?a ?b ?c ?d"] {
+        let base = format!("{projection} {body}");
+        let mut all = rows(query(&snap, &format!("SELECT {base} LIMIT 1000")).unwrap());
+        assert_eq!(all.len(), 210);
+        let mut seen = HashSet::new();
+        all.retain(|row| seen.insert(row.clone()));
+        for (start, n) in [(0, 0), (0, 1), (20, 21), (60, 200), (209, 2)] {
+            let q = format!("SELECT DISTINCT {base} OFFSET {start} LIMIT {n}");
+            let want: Vec<_> = all.iter().skip(start).take(n).cloned().collect();
+            assert_eq!(rows(query(&snap, &q).unwrap()), want, "{q}");
+        }
+    }
+}

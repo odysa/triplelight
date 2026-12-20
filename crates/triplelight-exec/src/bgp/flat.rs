@@ -492,7 +492,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // Preserve order for slices, expressions and other consumers.
         let sample = filter_node.is_none() && slice_node.is_none() && distinct_node.is_none()
             && self.budget.is_none() && patterns.len() >= 3;
-        let flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample));
+        let mut flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample));
         let bgp_rows = flat.len() / w;
         bgp_op.finish(bgp_rows);
         if let Some(op) = filter_op { op.finish(bgp_rows); }
@@ -576,15 +576,26 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     }
                 }
                 cols => {
-                    let mut seen: id_hash::FastSet<Vec<TermId>> = id_hash::FastSet::default();
-                    let mut key = vec![UNBOUND; cols.len()];
-                    for (n, row) in flat.chunks_exact(w).enumerate() {
+                    // The BGP buffer is dead after projection. Compact the
+                    // selected slots within each row in increasing physical
+                    // order. Every move is leftward, so unread slots survive.
+                    // Each disjoint row now owns an immutable hash key.
+                    let mut slots = cols.to_vec();
+                    slots.sort_unstable();
+                    slots.dedup();
+                    let base = slots[0];
+                    let moves: Vec<_> = slots.iter().enumerate().filter_map(|(i, &src)| {
+                        (src != base + i).then_some((base + i, src))
+                    }).collect();
+                    let order: Vec<_> = cols.iter().map(|c| slots.binary_search(c).unwrap()).collect();
+                    let mut seen: id_hash::FastSet<&[TermId]> = id_hash::FastSet::default();
+                    for (n, row) in flat.chunks_exact_mut(w).enumerate() {
                         if n & 4095 == 0 { self.check(); }
-                        for (dst, &c) in key.iter_mut().zip(cols) { *dst = row[c]; }
-                        if !seen.contains(&key) {
-                            seen.insert(key.clone());
+                        for &(dst, src) in &moves { row[dst] = row[src] }
+                        let key = &row[base..base + slots.len()];
+                        if seen.insert(key) {
                             if distinct_seen >= start && length.is_none_or(|l| emitted < l) {
-                                ids.extend_from_slice(&key);
+                                ids.extend(order.iter().map(|&i| key[i]));
                                 emitted += 1;
                             }
                             distinct_seen += 1;
