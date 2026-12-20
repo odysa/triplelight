@@ -3,13 +3,14 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+import ctypes
 from hashlib import sha256 as hash_bytes
 import json
 import os
 from pathlib import Path
 import platform
 import stat
-import subprocess
+import mmap
 import sys
 import tempfile
 import threading
@@ -149,17 +150,32 @@ def parity(ledger, name, files):
             require(ledger["adaptive"][perm] == files[perm], f"unexpected adaptive {perm} drift")
 
 
+def resident_pages(fd):
+    """Linux mincore on a private file mapping, without reading its pages."""
+    with mmap.mmap(fd, 0, access=mmap.ACCESS_COPY) as view:
+        size = len(view)
+        pages = (size + mmap.PAGESIZE - 1) // mmap.PAGESIZE
+        bits = (ctypes.c_ubyte * pages)()
+        mincore = ctypes.CDLL(None, use_errno=True).mincore
+        mincore.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_ubyte))
+        mincore.restype = ctypes.c_int
+        address = ctypes.addressof(ctypes.c_char.from_buffer(view))
+        if mincore(address, size, bits) != 0:
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error))
+        return sum(x & 1 for x in bits)
+
+
 def evict(store):
-    paths = [store / k for k in FILES]
-    for p in paths:
-        with p.open("rb") as fd:
-            os.fsync(fd.fileno())
-            os.posix_fadvise(fd.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
-    # fincore uses mincore on each file and does not fault file contents in.
-    pages = [int(v) for v in subprocess.check_output(
-        ["fincore", "-n", "-r", "-o", "PAGES", *paths], text=True).split()]
-    require(len(pages) == len(paths), "incomplete residency check")
-    return sum(pages) * os.sysconf("SC_PAGE_SIZE")
+    for name in FILES:
+        with (store / name).open("rb") as f:
+            os.fsync(f.fileno())
+            os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+    pages = 0
+    for name in FILES:
+        with (store / name).open("rb") as f:
+            pages += resident_pages(f.fileno())
+    return pages * mmap.PAGESIZE
 
 
 def process(pid):
