@@ -26,65 +26,99 @@ impl<'a> Plan<'a> {
 /// ends. A deeper discovery must never enter a later pivot's cut.
 struct Window {
     seed: TermId,
-    id: u32,
-    values: [TermId; WIDTH],
-    opened: [bool; WIDTH],
+    neighbors: [(TermId, bool); WIDTH],
     len: usize,
     truncated: bool,
     closed: bool,
     excluded: bool,
 }
 
-impl Window {
-    fn load(side: &Side<'_>, id: u32, width: usize, space: &Space<'_>) -> Self {
-        let cursor = side.roots.get(id);
+impl Side<'_> {
+    /// The side owns both the append-only arrivals and the seed boundary.
+    /// Later cursor movement can never extend a closed seed window.
+    fn window(&self, id: u32, width: usize, space: &Space<'_>) -> Window {
+        let cursor = self.roots.get(id);
         let closed = cursor.node != cursor.root;
-        let count = if closed { side.metadata.0[id as usize] as usize } else { width + 1 };
-        let mut out = Self {
-            seed: cursor.root, id, values: [UNBOUND; WIDTH], opened: [false; WIDTH],
-            len: 0, truncated: false, closed, excluded: true,
-        };
-        for (_, v) in side.arrivals(Some(id), None, space).filter(|x| x.1 != cursor.root).take(count) {
-            out.add(side, v, width);
+        let count = if closed { self.metadata.0[id as usize] as usize } else { width + 1 };
+        let mut window = Window::empty(cursor.root, closed);
+        for (_, v) in self.arrivals(Some(id), None, space).filter(|x| x.1 != cursor.root).take(count) {
+            window.add(self, v, width);
         }
-        out
+        window
+    }
+
+    /// The first posting is sorted and contains at most one seed return.
+    /// Record its cut on EOL even when this event settles a demand.
+    fn step_seed(&mut self, id: u32, (predicate, width): (TermId, usize), pair: Pair, reverse: bool,
+        meter: &mut Meter, space: &mut Space<'_>) -> Option<Option<TermId>> {
+        let c = self.roots.get(id);
+        let initial = c.node == c.root;
+        let next = self.step(id, predicate, pair, reverse, meter, space)?;
+        if initial && next.is_none() {
+            let c = self.roots.get(id);
+            let count = c.len - u32::from(self.has(id, c.root));
+            *self.metadata.slot(id, space)? = count.min(width as u32 + 1) as u8;
+        }
+        Some(next)
+    }
+}
+
+impl Window {
+    fn empty(seed: TermId, closed: bool) -> Self {
+        Self {
+            seed, neighbors: [(UNBOUND, false); WIDTH],
+            len: 0, truncated: false, closed, excluded: true,
+        }
     }
 
     fn add(&mut self, side: &Side<'_>, node: TermId, width: usize) {
         if self.len == width {
             self.truncated = true;
         } else {
-            self.values[self.len] = node;
             // This role directory grows only at demand boundaries.
-            self.opened[self.len] = side.lookup(node).is_some();
+            self.neighbors[self.len] = (node, side.lookup(node).is_some());
             self.len += 1;
         }
     }
 
-    fn advance(&mut self, side: &mut Side<'_>, next: Option<TermId>, width: usize,
-        space: &mut Space<'_>) -> Option<()> {
-        if self.closed { return Some(()) }
+    fn advance(&mut self, side: &Side<'_>, next: Option<TermId>, width: usize) {
+        if self.closed { return }
         if let Some(v) = next {
             if v != self.seed && !self.truncated { self.add(side, v, width) }
         } else {
             self.closed = true;
-            *side.metadata.slot(self.id, space)? = self.len as u8 + u8::from(self.truncated);
         }
-        Some(())
     }
 
     fn complete(&self) -> bool { self.closed && !self.truncated && self.len != 0 }
 
     fn extend(&mut self, start: usize, goal: TermId, reverse: bool, earlier: Earlier<'_>, meter: &mut Meter) -> bool {
-        for i in start..self.len {
-            let node = self.values[i];
-            let answer = if self.opened[i] && node != goal {
+        for &(node, opened) in &self.neighbors[start..self.len] {
+            let answer = if opened && node != goal {
                 let value = earlier.lookup(node, goal, reverse);
                 meter.citation(value);
                 value
             } else { None };
             if answer == Some(true) { return true }
             self.excluded &= answer == Some(false);
+        }
+        false
+    }
+
+    fn bridge(&self, right: &Self, (old_l, old_r): (usize, usize), earlier: Earlier<'_>,
+        meter: &mut Meter, covered: &mut bool) -> bool {
+        for (i, &(u, forward)) in self.neighbors[..self.len].iter().enumerate() {
+            let start = if i < old_l { old_r } else { 0 };
+            for &(v, reverse) in &right.neighbors[start..right.len] {
+                if !forward || !reverse || u == v {
+                    *covered = false;
+                    continue
+                }
+                let answer = earlier.lookup(u, v, false);
+                meter.citation(answer);
+                if answer == Some(true) { return true }
+                *covered &= answer == Some(false);
+            }
         }
         false
     }
@@ -110,22 +144,9 @@ impl Cut {
         // Check each pair of spokes at most once. Keeping just a
         // conjunction means no rectangle of pairs is materialized.
         let cross = self.contacts != Contacts::Axis;
-        for i in 0..if cross { l.len } else { 0 } {
-            let start = if i < old_l { old_r } else { 0 };
-            for j in start..r.len {
-                let (u, v) = (l.values[i], r.values[j]);
-                if !l.opened[i] || !r.opened[j] || u == v {
-                    self.crossed = false;
-                    continue
-                }
-                let answer = earlier.lookup(u, v, false);
-                meter.citation(answer);
-                if answer == Some(true) {
-                    meter.rectangle(true);
-                    return Some(Proof::Relay)
-                }
-                self.crossed &= answer == Some(false);
-            }
+        if cross && l.bridge(r, (old_l, old_r), earlier, meter, &mut self.crossed) {
+            meter.rectangle(true);
+            return Some(Proof::Relay)
         }
         if axes && ((l.complete() && l.excluded) || (r.complete() && r.excluded)) { return Some(Proof::Seal) }
         if cross && l.complete() && r.complete() && self.crossed {
@@ -142,21 +163,20 @@ impl Searches<'_> {
         if self.forward.intersects(f, &self.reverse, r, space) { return Some(Proof::Meet) }
         let mut cut = Cut {
             contacts,
-            left: Window::load(&self.forward, f, width, space),
-            right: Window::load(&self.reverse, r, width, space),
+            left: self.forward.window(f, width, space),
+            right: self.reverse.window(r, width, space),
             crossed: true,
         };
         if let Some(proof) = cut.proof((0, 0), earlier, meter) { return Some(proof) }
         loop {
             meter.round(space);
-            let x = self.forward.step(f, predicate, pair, false, meter, space)?;
-            let y = self.reverse.step(r, predicate, pair, true, meter, space)?;
+            let x = self.forward.step_seed(f, (predicate, width), pair, false, meter, space)?;
+            let y = self.reverse.step_seed(r, (predicate, width), pair, true, meter, space)?;
             let live = !cut.left.closed || !cut.right.closed;
             let old = (cut.left.len, cut.right.len);
             if live {
-                // Record EOL even on a deciding round for later pivots.
-                cut.left.advance(&mut self.forward, x, width, space)?;
-                cut.right.advance(&mut self.reverse, y, width, space)?;
+                cut.left.advance(&self.forward, x, width);
+                cut.right.advance(&self.reverse, y, width);
             }
             if let Some(proof) = self.known(pair, f, r, &mut None, space) { return Some(proof) }
             if x.is_some_and(|v| self.reverse.has(r, v)) || y.is_some_and(|v| self.forward.has(f, v)) {
