@@ -89,6 +89,12 @@ impl<'a> Frontier<'a> {
         ))
     }
 
+    pub(super) fn report_projection(&self, t: &mut Diagnostics) {
+        // A failed projection may retry with a new frontier. Preserve the
+        // peak of this attempt before any retry resets the main counters.
+        t.note("transpose_frontier", self.peak_bytes);
+    }
+
     pub(super) fn report(&self, t: &mut Diagnostics) {
         t.note("pivot_bytes", self.peak_bytes);
         t.note("max_active", self.peak_keys);

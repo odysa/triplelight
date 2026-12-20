@@ -4,6 +4,7 @@
 mod orbit;
 mod pivot;
 mod rows;
+mod transpose;
 
 use super::super::{
     Ctx, Demand, Endpoint, GraphPattern, Perm, Ppe, Row, Slot, Snapshot, TermId, TermPattern,
@@ -22,6 +23,7 @@ enum Plan {
     Lazy,
     Compact,
     Orbit(orbit::Method),
+    Transpose(transpose::Mode),
 }
 
 fn policy() -> Option<Plan> {
@@ -33,6 +35,9 @@ fn policy() -> Option<Plan> {
         Ok("pivot") => Some(Plan::Pivot),
         Ok("lazy") => Some(Plan::Lazy),
         Ok("compact") => Some(Plan::Compact),
+        Ok("transpose") => Some(Plan::Transpose(transpose::Mode::Transpose)),
+        Ok("selective") => Some(Plan::Transpose(transpose::Mode::Selective)),
+        Ok("hybrid") => Some(Plan::Transpose(transpose::Mode::Hybrid)),
         Ok(mode) => orbit::Method::named(mode).map(Plan::Orbit),
         _ => None,
     })
@@ -157,6 +162,44 @@ fn count(index: &mut dyn Probe, prefix: &[TermId]) -> u64 {
     index.count(prefix).unwrap_or_else(|e| storage_failure(e))
 }
 
+fn intersect<S: Snapshot + ?Sized>(
+    graph: &S,
+    (incoming, p): (Perm, TermId),
+    (outgoing, q): (Perm, TermId),
+    check: impl Fn(),
+    mut on_seek: impl FnMut(),
+    mut visit: impl FnMut(TermId, &mut dyn Probe) -> Option<bool>,
+) -> Option<usize> {
+    let mut step = graph.probe(incoming);
+    let mut edge = graph.probe(outgoing);
+    let mut hits = 0;
+    let mut target = UNBOUND;
+    loop {
+        on_seek();
+        let Some(k) = seek(&mut *step, &[p], target) else {
+            break;
+        };
+        check();
+        on_seek();
+        let Some(next) = seek(&mut *edge, &[q], k) else {
+            break;
+        };
+        if next == k {
+            hits += 1;
+            if !visit(k, &mut *edge)? {
+                break;
+            }
+            let Some(after) = k.0.checked_add(1) else {
+                break;
+            };
+            target = TermId(after);
+        } else {
+            target = next;
+        }
+    }
+    Some(hits)
+}
+
 impl Suffix {
     fn incoming(&self) -> Perm {
         if self.walk.reverse {
@@ -172,34 +215,19 @@ impl Suffix {
         &self,
         graph: &S,
         check: impl Fn(),
-        mut visit: impl FnMut(TermId, &mut dyn Probe) -> Option<bool>,
+        visit: impl FnMut(TermId, &mut dyn Probe) -> Option<bool>,
     ) -> Option<usize> {
         let Some(p) = self.walk.predicate else {
             return Some(0);
         };
-        let mut step = graph.probe(self.incoming());
-        let mut edge = graph.probe(Perm::Pso);
-        let mut hits = 0;
-        let mut target = UNBOUND;
-        while let Some(k) = seek(&mut *step, &[p], target) {
-            check();
-            let Some(next) = seek(&mut *edge, &[self.edge], k) else {
-                break;
-            };
-            if next == k {
-                hits += 1;
-                if !visit(k, &mut *edge)? {
-                    break;
-                }
-                let Some(after) = k.0.checked_add(1) else {
-                    break;
-                };
-                target = TermId(after);
-            } else {
-                target = next;
-            }
-        }
-        Some(hits)
+        intersect(
+            graph,
+            (self.incoming(), p),
+            (Perm::Pso, self.edge),
+            check,
+            || {},
+            visit,
+        )
     }
 
     /// Every direct predecessor other than the key itself supplies an
@@ -225,11 +253,21 @@ impl Suffix {
     fn lazy<S: Snapshot + ?Sized>(
         &self,
         ctx: &Scope<'_, S>,
-        mut total: u64,
+        total: u64,
         compact: bool,
         trace: Option<&mut Diagnostics>,
     ) -> Option<u64> {
-        let mut cover = pivot::Lazy::new(ctx, self.incoming(), self.walk.predicate?, compact)?;
+        let cover = pivot::Lazy::new(ctx, self.incoming(), self.walk.predicate?, compact)?;
+        self.union(ctx, total, cover, trace)
+    }
+
+    fn union<S: Snapshot + ?Sized>(
+        &self,
+        ctx: &Scope<'_, S>,
+        mut total: u64,
+        mut cover: pivot::Lazy<'_>,
+        trace: Option<&mut Diagnostics>,
+    ) -> Option<u64> {
         let hits = self.overlap(
             ctx.graph,
             || ctx.check(),
@@ -239,12 +277,15 @@ impl Suffix {
                 total = total.checked_add(degree.checked_mul(n)?)?;
                 Some(true)
             },
-        )?;
+        );
         if let Some(t) = trace {
-            t.note("overlap_keys", hits);
-            cover.report(t);
+            cover.report_projection(t);
+            if let Some(hits) = hits {
+                t.note("overlap_keys", hits);
+                cover.report(t);
+            }
         }
-        Some(total)
+        hits.map(|_| total)
     }
 
     fn aggregate<S: Snapshot + ?Sized>(&self, ctx: &Scope<'_, S>, plan: Plan) -> Option<u64> {
@@ -253,7 +294,29 @@ impl Suffix {
             .count(Perm::Pso, &[self.edge])
             .unwrap_or_else(|e| storage_failure(e));
         let mut trace = Diagnostics::open();
-        let pivot = if let Plan::Orbit(method) = plan {
+        let mut plan = plan;
+        let mut projection = transpose::Projection::default();
+        let transposed = if let Plan::Transpose(mode) = plan {
+            let attempt = self.walk.predicate.and_then(|p| {
+                let cover =
+                    pivot::Lazy::project(ctx, self.incoming(), p, edges, mode, &mut projection)?;
+                self.union(ctx, edges, cover, trace.as_mut())
+            });
+            if let Some(t) = trace.as_mut() {
+                projection.report(t, attempt.is_none());
+            }
+            plan = if mode == transpose::Mode::Hybrid {
+                Plan::Orbit(orbit::Method::Orbit)
+            } else {
+                Plan::Compact
+            };
+            attempt
+        } else {
+            None
+        };
+        let pivot = if transposed.is_some() {
+            transposed
+        } else if let Plan::Orbit(method) = plan {
             self.orbit(ctx, edges, method, trace.as_mut())
         } else if matches!(plan, Plan::Lazy | Plan::Compact) {
             self.lazy(ctx, edges, plan == Plan::Compact, trace.as_mut())
@@ -270,7 +333,9 @@ impl Suffix {
             t.note("multiplicity", result.unwrap_or(0));
             t.note("fallback", result.is_none());
             t.note("pivot_declined", plan != Plan::Count && pivot.is_none());
-            let label = if let (Plan::Orbit(method), Some(_)) = (plan, pivot) {
+            let label = if transposed.is_some() {
+                "open-transpose"
+            } else if let (Plan::Orbit(method), Some(_)) = (plan, pivot) {
                 method.label()
             } else if plan == Plan::Compact && pivot.is_some() {
                 "open-compact"

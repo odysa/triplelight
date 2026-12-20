@@ -1,6 +1,7 @@
 //! A reverse closure only continues at vertices with incoming edges.
 //! Count the union of their full postings. Keep the largest posting
 //! compressed, using its cardinality and successor queries for subtraction.
+use super::transpose::{Mode, Projection, Table};
 use super::{Diagnostics, Perm, Probe, Scope, Snapshot, TermId, UNBOUND, count, seek};
 mod frontier;
 use frontier::{Frontier, Postings};
@@ -277,13 +278,19 @@ pub(super) fn count_union<S: Snapshot + ?Sized>(
     Some(total)
 }
 
+enum Discovery<'a> {
+    Targets(Box<dyn Probe + 'a>),
+    Projection(Table<'a>),
+}
+
 /// Stream the same induced search by co-seeking the next predecessor
 /// directly against the index of step targets. Retain no global key array.
 /// The queue contains only active postings for the current suffix key.
 pub(super) struct Lazy<'a> {
     frontier: Frontier<'a>,
     index: Box<dyn Probe + 'a>,
-    domain: Box<dyn Probe + 'a>,
+    discovery: Discovery<'a>,
+    projected: u64,
     predicate: TermId,
     union: Union,
     seeks: u64,
@@ -296,6 +303,34 @@ impl<'a> Lazy<'a> {
         predicate: TermId,
         compact: bool,
     ) -> Option<Self> {
+        Self::create(
+            ctx,
+            incoming,
+            predicate,
+            compact,
+            Discovery::Targets(ctx.graph.probe(incoming)),
+        )
+    }
+
+    pub(super) fn project<S: Snapshot + ?Sized>(
+        ctx: &Scope<'a, S>,
+        incoming: Perm,
+        predicate: TermId,
+        suffix: u64,
+        mode: Mode,
+        projection: &mut Projection,
+    ) -> Option<Self> {
+        let table = projection.build(ctx, incoming, predicate, suffix, mode)?;
+        Self::create(ctx, incoming, predicate, true, Discovery::Projection(table))
+    }
+
+    fn create<S: Snapshot + ?Sized>(
+        ctx: &Scope<'a, S>,
+        incoming: Perm,
+        predicate: TermId,
+        compact: bool,
+        discovery: Discovery<'a>,
+    ) -> Option<Self> {
         let mut index = ctx.graph.probe(incoming);
         let edges = count(&mut *index, &[predicate]);
         let (frontier, heap) = Frontier::new(ctx.budget, edges, compact)?;
@@ -303,7 +338,8 @@ impl<'a> Lazy<'a> {
         Some(Self {
             frontier,
             index,
-            domain: ctx.graph.probe(incoming),
+            discovery,
+            projected: 0,
             predicate,
             union,
             seeks: 0,
@@ -316,7 +352,27 @@ impl<'a> Lazy<'a> {
         t.note("induced_seeks", self.seeks);
     }
 
+    pub(super) fn report_projection(&self, t: &mut Diagnostics) {
+        if matches!(self.discovery, Discovery::Projection(_)) {
+            t.note("transpose_visits", self.projected);
+            self.frontier.report_projection(t);
+        }
+    }
+
     fn discover(&mut self, key: TermId, check: &impl Fn()) -> Option<()> {
+        let domain = match &mut self.discovery {
+            Discovery::Targets(index) => index,
+            Discovery::Projection(table) => {
+                self.union.spend()?;
+                for x in table.predecessors(key) {
+                    check();
+                    self.union.spend()?;
+                    self.projected += 1;
+                    self.frontier.admit(x)?;
+                }
+                return Some(());
+            }
+        };
         let row = [self.predicate, key];
         let mut from = UNBOUND;
         loop {
@@ -327,7 +383,7 @@ impl<'a> Lazy<'a> {
                 break;
             };
             self.seeks += 1;
-            let Some(next) = seek(&mut *self.domain, &[self.predicate], x) else {
+            let Some(next) = seek(&mut **domain, &[self.predicate], x) else {
                 break;
             };
             if next != x {
