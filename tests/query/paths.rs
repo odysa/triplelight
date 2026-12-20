@@ -1201,6 +1201,8 @@ fn sparse_path_component_precedes_disjoint_factor_access_and_keeps_replay_order(
         writeln!(nt,"<urn:u{i}> <urn:many> <urn:tag> .").unwrap();
         writeln!(nt,"<urn:u{i}> <urn:other> <urn:w{i}> .").unwrap();
         if i < 7 { writeln!(nt,"<urn:u{i}> <urn:few> <urn:tag> .").unwrap() }
+        writeln!(nt, "<urn:i0> <urn:wide> <urn:w{i}> .").unwrap();
+        if i == 0 { writeln!(nt, "<urn:u0> <urn:only> <urn:tag> .").unwrap() }
         if i >= 320 { continue }
         writeln!(nt,"<urn:i{i}> <urn:edge> <urn:x{i}> .").unwrap();
         writeln!(nt,"<urn:i{i}> <urn:peer> <urn:y{i}> .").unwrap();
@@ -1254,6 +1256,13 @@ fn sparse_path_component_precedes_disjoint_factor_access_and_keeps_replay_order(
             assert!(rows.is_empty());
             assert!(plan.contains("path-factor-empty"), "{plan}");
         }
+        // One 400-row factor fits. Keeping a second copy would exhaust
+        // this budget even though the other interval has one tuple.
+        let one = "?i :edge ?x . ?i :wide ?w . ?u :only :tag . ?x :via+ :t";
+        let (rows, plan) = run(one, "", 40 << 10).unwrap();
+        assert!(plan.contains("strategy=path-factor"), "{plan}");
+        assert_eq!(rows.len(), 400);
+        assert_eq!(rows, run(&one.replace(":via", "(:via|:missing)"), "", 1 << 27).unwrap().0);
         let too_large = format!("{lead}?u :many :tag{suffix}");
         assert_eq!(run(&too_large, "", 4096).unwrap_err().kind, QueryErrorKind::ResourceLimit);
         // A shared variable is a join constraint and prevents factorization.

@@ -56,7 +56,16 @@ impl Axis {
 
     /// A mixed product crosses an existing star with one compact axis.
     /// Keep the two loop orders explicit, including equal projected rows.
-    fn cross(&self, rows: &[Row], count: usize, first: bool, capacity: usize, check: impl Fn()) -> Option<Vec<Row>> {
+    fn cross(&self, mut rows: Vec<Row>, count: usize, first: bool, capacity: usize, check: impl Fn()) -> Option<Vec<Row>> {
+        if count == 1 {
+            // A singleton only fills disjoint slots. Keep the original
+            // row buffers and bind the same tuple into every one.
+            for (i, row) in rows.iter_mut().enumerate() {
+                if i.is_multiple_of(4096) { check() }
+                if !self.bind(row, 0) { return None }
+            }
+            return Some(rows);
+        }
         let mut out = Vec::with_capacity(capacity);
         let mut emit = |source: &Row, i| {
             if out.len().is_multiple_of(4096) { check() }
@@ -66,9 +75,9 @@ impl Axis {
             Some(())
         };
         if first {
-            for i in 0..count { for row in rows { emit(row, i)? } }
+            for i in 0..count { for row in &rows { emit(row, i)? } }
         } else {
-            for row in rows { for i in 0..count { emit(row, i)? } }
+            for row in &rows { for i in 0..count { emit(row, i)? } }
         }
         Some(out)
     }
@@ -105,12 +114,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if size > isize::MAX as usize / size_of::<Row>() { return None }
         let width = 3 - interval(pattern).2;
         let axis_bytes = count.saturating_mul(8 * width as u64);
-        let bytes = (rows.capacity() as u64).saturating_add(size as u64).saturating_mul(self.row_bytes());
+        let additional = if count == 1 { 0 } else { size as u64 };
+        let bytes = (rows.capacity() as u64).saturating_add(additional).saturating_mul(self.row_bytes());
         let _live = self.reserve(bytes.saturating_add(axis_bytes));
         let reserve = |n: usize| if self.budget.is_some() { n } else { n.min(4096) };
         let n = count as usize;
         let axis = on_data!(self, |g| Axis::read(g, pattern, reserve(n), || self.check()));
-        axis.cross(&rows, n, first, reserve(size), || self.check())
+        axis.cross(rows, n, first, reserve(size), || self.check())
     }
 
     pub(super) fn path_product(

@@ -55,7 +55,7 @@ impl Component {
         let mut probes: Vec<_> = self.spokes.iter().map(|s| g.probe(s.order)).collect();
         let mut work = (self.minimum / 8).min(1 << 18);
         let mut total = 0u64;
-        for group in pairs.chunk_by(|a,b| a.0 == b.0) {
+        for group in pairs.chunk_by(|a, b| a.0 == b.0) {
             check();
             let c = group[0].0;
             let mut size = group.len() as u64;
@@ -86,7 +86,9 @@ impl Component {
         let partner = self.partner?;
         let (order, first) = if let Some(order) = order {
             let first = order[0] == partner;
-            if !first && order.last() != Some(&partner) { return None }
+            // A singleton leaves every prefix in its original order,
+            // even if the planner inserts it between star arms.
+            if n != 1 && !first && order.last() != Some(&partner) { return None }
             let indices: Vec<_> = order.into_iter().filter(|&i| i != partner)
                 .map(|i| self.members.iter().position(|&j| j == i)).collect::<Option<_>>()?;
             if !self.spokes[indices[0]].starts_with_center() { return None }
@@ -148,5 +150,35 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             tr.finish("path-factor", out.len());
         }
         Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{UNBOUND, bgp::sorted_probe_tests::Triples};
+
+    #[test]
+    fn only_a_singleton_can_move_out_of_the_middle_of_a_planned_star() {
+        let constant = |id| Slot::Const(Some(TermId(id)));
+        let pats = [
+            [Slot::Var(0), constant(1), Slot::Var(1)],
+            [Slot::Var(3), constant(2), constant(4)],
+            [Slot::Var(0), constant(3), Slot::Var(2)],
+        ];
+        for count in [1, 2] {
+            let mut triples: Vec<_> = (1..=256).flat_map(|i| [[i, 1, 5], [i, 3, 6]]).collect();
+            triples.extend((1..=count).map(|i| [i, 2, 4]));
+            let graph = Triples::new(&triples);
+            let accepts = |order| {
+                let part = Component::compile(&graph, &pats, 1).unwrap();
+                part.plan(&graph, Some(order), count, || {}, || {
+                    (vec![UNBOUND; 4], PathBuffer { values: Vec::new(), charge: None, unit: 56 })
+                }).is_some()
+            };
+            assert_eq!(accepts(vec![0, 1, 2]), count == 1);
+            assert!(accepts(vec![1, 0, 2]));
+            assert!(accepts(vec![0, 2, 1]));
+        }
     }
 }
