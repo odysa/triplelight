@@ -73,7 +73,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                 }
             }
         } else {
-            self.probe_row(pat, &rows[..w], &mut out);
+            self.probe_row(pat, &rows[..w], &mut out, &super::Expansion::new(None, 0));
         }
         if out.is_empty() { return Some(out) }
         let group = out.len();

@@ -2,12 +2,14 @@
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 pub(super) mod scan;
 mod degree;
+mod expansion;
 mod flat;
 mod product;
 mod spokes;
 mod triangle;
 mod witness;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
+use self::expansion::Expansion;
 use super::{storage_failure, UNBOUND};
 use super::plan_trace::Trace;
 use super::pattern::{vars_of, Slot};
@@ -332,10 +334,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.chunks_exact(w).any(|row| row[o] != UNBOUND || row[s] != UNBOUND) { return None }
         // POS key order: predicate, object, subject.
         let order = Perm::Pos.order();
-        let mut matches: Vec<[TermId; 3]> = Vec::with_capacity(r.rows.min(1 << 24) as usize);
+        let mut matches = if self.budget.is_some() { Vec::new() } else { Vec::with_capacity(r.rows.min(1 << 24) as usize) };
         let mut keep = |b: TripleBatch, all: bool| {
+            self.check();
             // `r.objects` is ascending, so membership is a binary search.
-            matches.extend((0..b.len()).filter(|&i| all || r.objects.binary_search(&b.cols[1][i]).is_ok()).map(|i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]));
+            matches.extend((0..b.len())
+                .filter(|&i| (s != o || b.cols[1][i] == b.cols[2][i])
+                    && (all || r.objects.binary_search(&b.cols[1][i]).is_ok()))
+                .map(|i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]));
+            self.check_budget(rows.len().saturating_mul(matches.len().saturating_add(1)));
         };
         // One probe per object, unless that costs more than one scan of the predicate (a dense range).
         if r.objects.len() as u64 * PROBE_ROWS > self.count(Perm::Pos, &[p]) {
@@ -348,9 +355,6 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if matches.is_empty() { return Some(Vec::new()) }
         let n_rows = rows.len() / w;
         let out = if n_rows >= PAR_EXTEND_MIN_ROWS {
-            if s != o {
-                self.check_budget(rows.len().saturating_add(rows.len().saturating_mul(matches.len())));
-            }
             let parts: Vec<Vec<TermId>> = rows.par_chunks(w * PAR_EXTEND_CHUNK).map(|chunk| {
                 self.check();
                 let mut out = Vec::with_capacity(chunk.len().saturating_mul(matches.len()));
@@ -389,7 +393,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if let Some(out) = self.extend_pairs(pat, rows) { return (out, "cursor") }
         if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
         if rows.len() / w.max(1) >= 2 * MORSEL {
-            let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).map(|c| self.extend_seq(pat, c)).collect();
+            let size = Expansion::new(self.budget, rows.len());
+            let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).panic_fuse()
+                .map(|c| self.extend_chunk(pat, c, &size)).collect();
             (parts.concat(), "probe-par")
         } else {
             (self.extend_seq(pat, rows), "probe")
@@ -421,19 +427,31 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let (Slot::Const(Some(c)), Slot::Var(kv), Slot::Var(fv)) = (pat[cpos], pat[kpos], pat[fpos]) else { return None };
         if kv == fv { return None }
         if rows.chunks_exact(w).any(|r| r[kv] == UNBOUND || r[fv] != UNBOUND) { return None }
-        if !rows.chunks_exact(w).map(|r| r[kv]).is_sorted() { return None }
+        let mut previous = rows[kv];
+        let mut unique = true;
+        for row in rows[w..].chunks_exact(w) {
+            if row[kv] < previous { return None }
+            unique &= row[kv] != previous;
+            previous = row[kv];
+        }
         let perm = Perm::ALL.into_iter().find(|p| p.order() == [cpos, kpos, fpos])?;
-        if self.count(perm, &[c]) > PROBE_ROWS * n as u64 { return None }
-        let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).map(|chunk| {
+        let total = self.count(perm, &[c]);
+        if total > PROBE_ROWS * n as u64 { return None }
+        // A strictly increasing key uses each scanned triple at most once,
+        // even across task boundaries. Only skip the shared accounting when
+        // the *whole* index interval would fit alongside the input.
+        let direct = unique && self.budget.is_none_or(|budget| {
+            total.saturating_add(n as u64).saturating_mul(w as u64) <= budget.available() / 8
+        });
+        let size = Expansion::new(self.budget, rows.len());
+        let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).panic_fuse().map(|chunk| {
             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
-            let mut out = Vec::with_capacity(chunk.len());
             let mut scan = self.snap.scan_from(perm, &[c], lo);
             let (mut batch, mut at) = (TripleBatch::default(), 0usize);
-            // The values of the current key, reused by consecutive rows with that key.
-            let (mut key, mut vals): (Option<TermId>, Vec<TermId>) = (None, Vec::new());
             // The scan's next row (key, free value), or None at its end or past `hi`.
             let mut next = || -> Option<(TermId, TermId)> {
                 while at >= batch.len() {
+                    self.check();
                     batch = scan.next()?.unwrap_or_else(|e| storage_failure(e));
                     at = 0;
                 }
@@ -443,22 +461,23 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 Some(r)
             };
             let mut pending = next();
-            self.check();
-            for row in chunk.chunks_exact(w) {
-                let k = row[kv];
-                if key != Some(k) {
-                    vals.clear();
-                    while let Some((pk, _)) = pending && pk < k { pending = next() }
-                    while let Some((pk, f)) = pending && pk == k { vals.push(f); pending = next() }
-                    key = Some(k);
+            let mut visit = |k: TermId, emit: &mut dyn FnMut(TermId)| {
+                while let Some((pk, _)) = pending && pk < k { pending = next() }
+                while let Some((pk, f)) = pending && pk == k { emit(f); pending = next() }
+            };
+            if direct {
+                let mut out = Vec::with_capacity(chunk.len());
+                for row in chunk.chunks_exact(w) {
+                    visit(row[kv], &mut |f| {
+                        let slot = out.len() + fv;
+                        out.extend_from_slice(row);
+                        out[slot] = f;
+                    });
                 }
-                for &f in &vals {
-                    let at = out.len() + fv;
-                    out.extend_from_slice(row);
-                    out[at] = f;
-                }
+                out
+            } else {
+                size.runs(chunk, w, kv, fv, || self.check(), |_| {}, visit)
             }
-            out
         }).collect();
         Some(parts.concat())
     }
@@ -629,6 +648,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // coalesce each run before inserting once into `index` (and probing `keys` once per distinct `k`).
         let mut run: Option<(TermId, bool, u32, u32)> = None;
         for b in self.snap.scan(perm, &[c]) {
+            self.check();
             let b = b.unwrap_or_else(|e| storage_failure(e));
             for i in 0..b.len() {
                 let (k, f) = (b.cols[1][i], b.cols[2][i]);
@@ -656,30 +676,21 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             index.insert(rk, (start, len));
         }
         if index.is_empty() { return Some(Vec::new()) }
-        let out = if n_rows >= PAR_EXTEND_MIN_ROWS {
-            let parts: Vec<Vec<TermId>> = rows.par_chunks(w * PAR_EXTEND_CHUNK).map(|chunk| {
+        let size = Expansion::new(self.budget, rows.len());
+        let expand = |chunk: &[TermId]| {
+            let mut out = Vec::with_capacity(chunk.len());
+            let mut locations = [(0u32, 0u32); CHECK_ROWS];
+            for batch in chunk.chunks(w * CHECK_ROWS) {
                 self.check();
-                let mut out = Vec::with_capacity(chunk.len());
-                for r in chunk.chunks_exact(w) {
-                    if let Some(&(start, len)) = index.get(&r[kv]) {
-                        for &f in &vals[start as usize..(start + len) as usize] {
-                            let at = out.len() + fv;
-                            out.extend_from_slice(r);
-                            out[at] = f;
-                        }
-                    }
+                let mut count = 0usize;
+                for (location, r) in locations.iter_mut().zip(batch.chunks_exact(w)) {
+                    *location = index.get(&r[kv]).copied().unwrap_or_default();
+                    count = count.saturating_add(location.1 as usize);
                 }
-                out
-            }).collect();
-            let total: usize = parts.iter().map(Vec::len).sum();
-            self.check_budget(rows.len().saturating_add(total));
-            parts.concat()
-        } else {
-            let mut out = Vec::with_capacity(rows.len());
-            for (i, r) in rows.chunks_exact(w).enumerate() {
-                if i.is_multiple_of(CHECK_ROWS) { self.check() }
-                if let Some(&(start, len)) = index.get(&r[kv]) {
-                    for &f in &vals[start as usize..(start + len) as usize] {
+                size.claim(count.saturating_mul(w));
+                for (&(start, len), r) in locations.iter().zip(batch.chunks_exact(w)) {
+                    for (j, &f) in vals[start as usize..(start + len) as usize].iter().enumerate() {
+                        if j != 0 && j.is_multiple_of(4096) { self.check() }
                         let at = out.len() + fv;
                         out.extend_from_slice(r);
                         out[at] = f;
@@ -687,6 +698,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 }
             }
             out
+        };
+        let out = if n_rows >= PAR_EXTEND_MIN_ROWS {
+            rows.par_chunks(w * PAR_EXTEND_CHUNK).panic_fuse().map(expand).collect::<Vec<_>>().concat()
+        } else {
+            expand(rows)
         };
         Some(out)
     }
@@ -721,15 +737,31 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             let i = i as usize;
             sorted.extend_from_slice(&rows[i * w..(i + 1) * w]);
         }
-        // Per morsel of sorted rows: its output and where each row's extensions end in it.
-        let parts: Vec<(Vec<TermId>, Vec<usize>)> = sorted.par_chunks(w * MORSEL).map(|chunk| {
-            let mut out = Vec::with_capacity(chunk.len());
-            let mut ends = Vec::with_capacity(chunk.len() / w);
-            self.check();
-            for row in chunk.chunks_exact(w) {
-                self.probe_row(pat, row, &mut out);
-                ends.push(out.len());
+        let pairs = match *pat {
+            [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] if s != o => {
+                let (free, perm) = if kv == s { (o, Perm::Pso) } else { (s, Perm::Pos) };
+                sorted.chunks_exact(w).all(|r| r[free] == UNBOUND).then_some((p, free, perm))
             }
+            _ => None,
+        };
+        // Per morsel of sorted rows: its output and where each row's extensions end in it.
+        let size = Expansion::new(self.budget, rows.len());
+        let parts: Vec<(Vec<TermId>, Vec<usize>)> = sorted.par_chunks(w * MORSEL).panic_fuse().map(|chunk| {
+            let mut ends = Vec::with_capacity(chunk.len() / w);
+            let out = if let Some((p, free, perm)) = pairs {
+                let mut probe = self.snap.probe(perm);
+                size.runs(chunk, w, kv, free, || self.check(), |n| ends.push(n), |id, emit| {
+                    probe.visit(&[p, id], emit).unwrap_or_else(|e| storage_failure(e));
+                })
+            } else {
+                let mut out = Vec::with_capacity(chunk.len());
+                self.check();
+                for row in chunk.chunks_exact(w) {
+                    self.probe_row(pat, row, &mut out, &size);
+                    ends.push(out.len());
+                }
+                out
+            };
             (out, ends)
         }).collect();
         // Input row -> (morsel, start, end) of its extensions, then gather in input order.
@@ -786,42 +818,36 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             }
             return Some(out);
         }
+        let size = Expansion::new(self.budget, rows.len());
         let expand = |chunk: &[TermId]| {
             let mut probe = self.snap.probe(perm);
-            let mut out = Vec::with_capacity(chunk.len());
-            for (i, row) in chunk.chunks_exact(w).enumerate() {
-                if i.is_multiple_of(CHECK_ROWS) { self.check(); }
-                probe.visit(&[p, row[key]], &mut |id| {
-                    if out.len().is_multiple_of(w * CHECK_ROWS) {
-                        self.check();
-                        self.check_budget(rows.len().saturating_add(out.len()).saturating_add(w));
-                    }
-                    let slot = out.len() + free;
-                    out.extend_from_slice(row);
-                    out[slot] = id;
-                }).unwrap_or_else(|e| storage_failure(e));
-            }
-            out
+            size.runs(chunk, w, key, free, || self.check(), |_| {}, |id, emit| {
+                probe.visit(&[p, id], emit).unwrap_or_else(|e| storage_failure(e));
+            })
         };
         Some(if rows.len() / w >= 2 * MORSEL {
-            rows.par_chunks(w * MORSEL).map(expand).collect::<Vec<_>>().concat()
+            rows.par_chunks(w * MORSEL).panic_fuse().map(expand).collect::<Vec<_>>().concat()
         } else {
             expand(rows)
         })
     }
 
     fn extend_seq(&self, pat: &[Slot; 3], rows: &[TermId]) -> Vec<TermId> {
+        self.extend_chunk(pat, rows, &Expansion::new(self.budget, rows.len()))
+    }
+
+    fn extend_chunk(&self, pat: &[Slot; 3], rows: &[TermId], size: &Expansion<'_>) -> Vec<TermId> {
         let w = self.w;
         let mut out = Vec::with_capacity(rows.len());
         for (i, row) in rows.chunks_exact(w.max(1)).enumerate() {
             if i.is_multiple_of(CHECK_ROWS) { self.check() }
-            self.probe_row(pat, &row[..w], &mut out)
+            self.probe_row(pat, &row[..w], &mut out, size)
         }
         out
     }
 
     /// Appends `row`'s extensions by `pat` (one index probe), in index order.
-    fn probe_row(&self, pat: &[Slot; 3], row: &[TermId], out: &mut Vec<TermId>) {
+    fn probe_row(&self, pat: &[Slot; 3], row: &[TermId], out: &mut Vec<TermId>, size: &Expansion<'_>) {
         let fixed: [Option<TermId>; 3] = std::array::from_fn(|i| match pat[i] {
             Slot::Const(c) => c,
             Slot::Var(v) => (row[v] != UNBOUND).then_some(row[v]),
@@ -829,18 +855,20 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let (perm, prefix, n) = choose_perm(&fixed);
         if n == 3 {
             // Fully bound: a membership probe, no scan.
-            if self.count(perm, &prefix) > 0 { out.extend_from_slice(row) }
+            if self.count(perm, &prefix) > 0 { size.claim(row.len()); out.extend_from_slice(row) }
             return;
         }
         let order = perm.order();
         if n == 2 && self.w == 1 && matches!(pat[order[2]], Slot::Var(0)) && row[0] == UNBOUND {
             // Single-variable two-constant scan (e.g. LUBM Q14): copy column 2 directly instead of per-row `push_extension`.
             if let Some(tails) = self.snap.matching_tail(perm, &prefix[..2]) {
+                size.claim(tails.len());
                 out.reserve(tails.len());
                 out.extend(tails.iter().map(|t| t[1]));
                 return;
             }
             if let Some(rows) = self.snap.matching_rows(perm, &prefix[..2]) {
+                size.claim(rows.len());
                 out.reserve(rows.len());
                 out.extend(rows.iter().map(|t| t[2]));
                 return;
@@ -848,26 +876,31 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             for batch in self.snap.scan(perm, &prefix[..2]) {
                 self.check();
                 let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                size.claim(batch.len());
                 out.extend_from_slice(&batch.cols[2]);
             }
             return;
         }
         // Compact layout: rows without their first key column; `t[k - 1]` is key position `k` (k >= n >= 1).
         if let Some(tails) = self.snap.matching_tail(perm, &prefix[..n]) {
-            for t in tails { push_extension(out, row, pat, &order, n, |k| t[k - 1]); }
+            for chunk in tails.chunks(4096) {
+                self.check();
+                size.append(out, row, pat, &order, n, chunk.len(), |i, k| chunk[i][k - 1]);
+            }
             return;
         }
         if let Some(rows) = self.snap.matching_rows(perm, &prefix[..n]) {
-            for t in rows { push_extension(out, row, pat, &order, n, |k| t[k]); }
+            for chunk in rows.chunks(4096) {
+                self.check();
+                size.append(out, row, pat, &order, n, chunk.len(), |i, k| chunk[i][k]);
+            }
             return;
         }
         // Which key columns bind new variables, and which must equal an already-bound value (repeated variable).
         for batch in self.snap.scan(perm, &prefix[..n]) {
             self.check();
-            self.check_budget(out.len());
             let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            #[allow(clippy::needless_range_loop)] // columnar batch: one row across several columns
-            for i in 0..batch.len() { push_extension(out, row, pat, &order, n, |k| batch.cols[k][i]); }
+            size.append(out, row, pat, &order, n, batch.len(), |i, k| batch.cols[k][i]);
         }
     }
 

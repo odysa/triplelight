@@ -902,3 +902,15 @@ fn disconnected_equalities_scan_once_and_charge_only_matching_rows() {
         assert_eq!(bgp.extend(&pat, &mixed), bgp.extend_seq(&pat, &mixed));
     }
 }
+
+#[test]
+fn over_budget_parallel_probe_stops_before_reading_the_entire_input() {
+    let snap = Triples::new(&[[7, 9, 9], [7, 9, 10], [7, 9, 11]]);
+    let rows: Vec<_> = (0..(8 * MORSEL)).flat_map(|_| [TermId(7), UNBOUND, UNBOUND]).collect();
+    let budget = crate::MemoryBudget::new((rows.len() * 8 + 64 * 3 * 8) as u64);
+    let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, interrupt: None, budget: Some(&budget) };
+    let pat = [Slot::Var(0), Slot::Var(1), Slot::Var(2)];
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| bgp.extend(&pat, &rows)));
+    assert!(result.unwrap_err().is::<crate::OverBudgetStop>());
+    assert!(snap.scans.load(AtomicOrdering::Relaxed) < MORSEL);
+}
