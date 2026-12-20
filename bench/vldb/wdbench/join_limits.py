@@ -10,6 +10,7 @@ import resource
 import subprocess
 from types import SimpleNamespace
 
+import anchor
 from prepare import digest
 from run import canonical, check_body
 from worker import session
@@ -149,18 +150,18 @@ def main():
     parser.add_argument("--baseline", type=Path, required=True, help="wdbench-ids baseline")
     parser.add_argument("--candidate", type=Path, required=True, help="wdbench-ids candidate")
     parser.add_argument("--runs", type=int, default=5)
-    parser.add_argument("--suite", choices=("expansion", "membership"), default="expansion")
-    parser.add_argument("--memory-mb", type=int, choices=(1, 8), default=1)
+    parser.add_argument("--suite", choices=("expansion", "membership", "anchor"), default="expansion")
+    parser.add_argument("--memory-mb", type=int, choices=(1, 8, 64), default=1)
     args = parser.parse_args()
-    if args.suite == "expansion" and args.memory_mb != 1:
-        parser.error("expansion requires a 1 MiB budget")
+    allowed = {"expansion": (1,), "membership": (1, 8), "anchor": (1, 64)}
+    if args.memory_mb not in allowed[args.suite]:
+        parser.error(f"{args.suite} accepts MiB budgets {allowed[args.suite]}")
     if args.runs < 1:
         parser.error("provide at least one measured iteration")
     out = args.output
     out.mkdir()
     source, store = out / "data.nt", out / "store"
-    members = args.suite == "membership"
-    records = member_triples() if members else triples()
+    records = {"expansion": triples, "membership": member_triples, "anchor": anchor.triples}[args.suite]()
     with source.open("x", encoding="ascii") as target:
         for count, triple in enumerate(records, 1):
             print(triple, file=target)
@@ -170,14 +171,17 @@ def main():
         memory_mb=args.memory_mb, max_rows=100000, max_bytes=32 << 20, expected_triples=count,
     )
     binaries = {"A": args.baseline.resolve(), "B": args.candidate.resolve()}
-    scenarios = list(membership() if members else workload())
-    if members:
-        # Follow every tight-budget baseline refusal with a positive control.
-        scenarios.sort(key=lambda case: case[0].split("-")[0])
-    baseline = scenarios
-    if members and args.memory_mb == 1:
-        baseline = [(tag, query, variables, None if tag.endswith("-large") else answer)
-                    for tag, query, variables, answer in scenarios]
+    refusals = set()
+    if args.suite == "anchor":
+        scenarios, refusals = anchor.workload(expected, args.memory_mb)
+    elif args.suite == "membership":
+        scenarios = sorted(membership(), key=lambda case: case[0].split("-")[0])
+        if args.memory_mb == 1:
+            refusals = {"pos-large", "spo-large"}
+    else:
+        scenarios = list(workload())
+    baseline = [(tag, query, variables, None if tag in refusals else answer)
+                for tag, query, variables, answer in scenarios]
     signatures = {}
     boot = Path("/proc/sys/kernel/random/boot_id")
     receipt = dict(
@@ -186,7 +190,7 @@ def main():
         binaries={key: digest(path.read_bytes()) for key, path in binaries.items()},
         policy={k: v for k, v in vars(controls).items() if k != "store"},
         suite=args.suite, answers={name: answer for name, _, _, answer in scenarios},
-        baseline_overrides={a[0]: a[3] for a, b in zip(baseline, scenarios, strict=True) if a[3] != b[3]},
+        baseline_overrides={tag: None for tag in sorted(refusals)},
         boot=boot.read_text().strip() if boot.exists() else None,
         system=platform.system(), kernel=platform.release(), machine=platform.machine(),
         threads=os.environ.get("RAYON_NUM_THREADS"), runs=args.runs, blocks=[],
@@ -199,6 +203,8 @@ def main():
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
         seconds = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
         receipt["blocks"].append(dict(binary=key, worker_cpu_s=seconds, **block))
+    if receipt["boot"] and boot.read_text().strip() != receipt["boot"]:
+        raise RuntimeError("boot changed")
     with (out / "measurements.json").open("x") as target:
         json.dump(receipt, target, indent=2)
         target.write("\n")

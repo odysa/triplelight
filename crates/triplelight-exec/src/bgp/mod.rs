@@ -1,6 +1,7 @@
 //! Basic-graph-pattern evaluation over flat row buffers (`w` IDs per row, no per-row allocation), parallelized
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 pub(super) mod scan;
+mod anchor;
 mod degree;
 mod expansion;
 mod flat;
@@ -186,7 +187,7 @@ const LF_SMALL_LIST_MAX: usize = 8;
 type FilterRows<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>) + 'a;
 
 struct Consumer<'a> {
-    filter: &'a mut FilterRows<'a>,
+    filter: Option<&'a mut FilterRows<'a>>,
     distinct: Option<witness::Witnesses>,
 }
 
@@ -207,6 +208,8 @@ pub(super) struct Bgp<'a, S: Snapshot + ?Sized> {
 
 /// Input rows between two interrupt checks inside a probe join (each row may extend into many).
 const CHECK_ROWS: usize = 64;
+/// Keep a disconnected interval behind connected work when costs are close.
+const DISCONNECTED_COST: u64 = 1_000_000;
 
 /// Appends `row` extended by one matching index row, where `value(k)` is that row's value at key position `k`.
 /// A variable bound by the row must equal the index value (repeated variable); otherwise the candidate is dropped.
@@ -264,7 +267,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         };
         let extended = out.len();
         for s in pat { if let Slot::Var(v) = s { bound.insert(*v); } }
-        (post.filter)(&mut out, bound);
+        if let Some(filter) = &mut post.filter { filter(&mut out, bound); }
         if let Some(d) = &mut post.distinct {
             d.after_join(pat, bound, &mut out, fused, || self.check());
         }
@@ -276,7 +279,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
     /// their variables are bound).
     pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_greedy_with(pats, leaves, false, rows, &mut Consumer { filter, distinct: None }, &mut None, trace)
+        self.eval_greedy_with(pats, leaves, false, rows, &mut Consumer { filter: Some(filter), distinct: None }, &mut None, trace)
     }
 
     fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
@@ -284,6 +287,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
         let mut bound = self.bound_in_every_row(&rows);
+        let fuse = self.budget.is_some() && self.ranges.is_none() && !sample
+            && selection.is_none() && post.filter.is_none() && post.distinct.is_none();
         let mut sampled_steps = 0usize;
         while !remaining.is_empty() && !rows.is_empty() {
             let is_bound_leaf = |pi: usize| {
@@ -305,6 +310,16 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                         .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
             };
             let pi = remaining.remove(k);
+            if fuse && let &[a, b] = remaining.as_slice() {
+                let start = trace.is_some().then(std::time::Instant::now);
+                if let Some(out) = self.anchored_tail(&pats[pi], &pats[a], &pats[b], &bound, &rows) {
+                    if let (Some(tr), Some(t)) = (trace.as_deref_mut(), start) {
+                        tr.note("tail", format_args!("{a},{b}"));
+                        tr.step(Some(pi), "anchored-tail", rows.len() / w, out.len() / w, out.len() / w, t);
+                    }
+                    return out;
+                }
+            }
             // Early removal could change the sample used to choose the
             // next pattern. Wait until there is at most one choice.
             let active = if remaining.len() <= 1 { &mut *selection } else { &mut None };
@@ -317,7 +332,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 
     pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_order_with(pats, order, rows, &mut Consumer { filter, distinct: None }, &mut None, trace)
+        self.eval_order_with(pats, order, rows, &mut Consumer { filter: Some(filter), distinct: None }, &mut None, trace)
     }
 
     fn eval_order_with(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
@@ -340,7 +355,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             None => { let (perm, prefix, n) = choose_perm(&fixed); self.count(perm, &prefix[..n]) as f64 }
         };
         let connected = pat.iter().any(|s| matches!(s, Slot::Var(v) if bound.contains(v)));
-        if bound.is_empty() || connected { c } else { c * 1e6 } // avoid cross products
+        if bound.is_empty() || connected { c } else { c * DISCONNECTED_COST as f64 }
     }
 
     /// The pushed-down object range of `pat` if it has one and neither its subject nor its object is bound
@@ -1006,13 +1021,21 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         let (first, rest) = self.lf_first_candidates(&plans, order[0], row, &counts, true);
         if first.is_empty() { return Vec::new() }
+        // Only complete solutions contribute to the output. A root key
+        // or a partial binding can still fail a deeper intersection.
+        let size = Expansion::new(self.budget, 0);
         let run = |vals: &[TermId], r: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + '_>]| {
             let mut out = Vec::with_capacity(vals.len().min(64).saturating_mul(self.w));
+            let mut emit = |solution: &[TermId]| {
+                if out.len().is_multiple_of(LF_CHECK_ROWS) { self.check() }
+                size.claim(solution.len());
+                out.extend_from_slice(solution);
+            };
             let mut next_min = TermId(0);
             for (idx, &x) in vals.iter().enumerate() {
                 if idx.is_multiple_of(LF_CHECK_ROWS) { self.check() }
                 match lf_match_rest(&rest, x, &mut next_min, probes) {
-                    Some(true) => { r[order[0]] = x; self.lf_depth(&plans, &counts, &order, 1, r, probes, &mut out) }
+                    Some(true) => { r[order[0]] = x; self.lf_depth(&plans, &counts, &order, 1, r, probes, &mut emit) }
                     Some(false) => {}
                     None => break,
                 }
@@ -1020,11 +1043,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             out
         };
         if first.len() >= LF_PAR_MIN {
-            let parts: Vec<Vec<TermId>> = first.par_chunks(LF_PAR_CHUNK).map(|vals| {
+            let parts: Vec<Vec<TermId>> = first.par_chunks(LF_PAR_CHUNK).panic_fuse().map(|vals| {
                 let (mut r, mut probes) = (row.to_vec(), self.make_probes(&plans));
                 run(vals, &mut r, &mut probes)
             }).collect();
-            self.check_budget(parts.iter().map(Vec::len).sum());
             parts.concat()
         } else {
             let (mut r, mut probes) = (row.to_vec(), self.make_probes(&plans));
@@ -1582,21 +1604,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
     }
 
-    fn lf_depth<'b>(&self, plans: &[(Perm, [Slot; 3])], counts: &[u64], order: &[usize], d: usize, row: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + 'b>], out: &mut Vec<TermId>) {
-        if d == order.len() { out.extend_from_slice(row); return }
+    fn lf_depth<'b>(
+        &self,
+        plans: &[(Perm, [Slot; 3])],
+        counts: &[u64],
+        order: &[usize],
+        d: usize,
+        row: &mut [TermId],
+        probes: &mut [Box<dyn Probe + 'b>],
+        emit: &mut impl FnMut(&[TermId]),
+    ) {
+        if d == order.len() { emit(row); return }
         let v = order[d];
         let mut its = build_leap_iters(plans, v, row, Some(counts));
-        if d + 1 == order.len() {
-            self.leap_iters(its.as_mut_slice(), probes, true, |x, _| {
-                let start = out.len();
-                out.extend_from_slice(row);
-                out[start + v] = x;
-            });
-            return;
-        }
         self.leap_iters(its.as_mut_slice(), probes, true, |x, probes| {
             row[v] = x;
-            self.lf_depth(plans, counts, order, d + 1, row, probes, out);
+            if d + 1 == order.len() {
+                emit(row);
+            } else {
+                self.lf_depth(plans, counts, order, d + 1, row, probes, emit);
+            }
         });
         row[v] = UNBOUND;
     }
