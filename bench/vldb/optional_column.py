@@ -65,26 +65,30 @@ def digest(path):
 
 
 def prepare(args):
-    directory = args.directory
+    build_suite(args.directory, args.binary, edges(args.items, args.noise), cases(args.items),
+                items=args.items, noise=args.noise)
+
+
+def build_suite(directory, binary, triples, requests, **metadata):
     directory.mkdir(parents=True)
     queries = directory / "queries"
     queries.mkdir()
     source = directory / "data.nt"
     with source.open("x") as out:
-        for count, (s, p, o) in enumerate(edges(args.items, args.noise), 1):
+        for count, (s, p, o) in enumerate(triples, 1):
             out.write(f"<{NS}{s}> <{NS}{p}> <{NS}{o}> .\n")
     answers, checksums = {}, {}
-    for name, columns, pattern, rows in cases(args.items):
+    for name, columns, pattern, rows in requests:
         selection = " ".join(f"?{x}" for x in columns)
         path = queries / f"{name}.rq"
         path.write_text(f"{PREFIX} SELECT {selection} WHERE {{ {pattern} }}\n")
         answers[name] = expected(columns, rows)
         checksums[name] = digest(path)
     store = directory / "store"
-    subprocess.run([args.binary, "build-disk", source, store, "--orders=4",
+    subprocess.run([binary, "build-disk", source, store, "--orders=4",
                     "--build-external", "--parallel-load=1"], check=True)
     oracle = dict(triples=count, sha256=digest(source), answers=answers,
-                  items=args.items, noise=args.noise,
+                  **metadata,
                   query_sha256=checksums, manifest_sha256=digest(store / "MANIFEST"))
     (directory / "oracle.json").write_text(json.dumps(oracle, indent=2) + "\n")
 
@@ -94,12 +98,18 @@ def pressure(args):
     oracle = json.loads((args.directory / "oracle.json").read_text())
     if digest(store / "MANIFEST") != oracle["manifest_sha256"] or oracle["items"] < 256:
         raise ValueError("expected the prepared graph with at least 256 seeds")
+    run_pressure(args, oracle, LEFT, ["?x :fan ?x", ":anchor :fan ?x"], "r x", oracle["items"] * 128)
+
+
+def run_pressure(args, oracle, left, patterns, variables, rows):
+    store = args.directory / "store"
+    selection = " ".join("?" + v for v in variables.split())
     binaries = [("base", args.baseline), ("candidate", args.binary)]
     report = dict(oracle=oracle, stats=True, memory_mib=1,
                   rayon_threads=os.getenv("RAYON_NUM_THREADS"),
                   binaries={label: digest(path) for label, path in binaries}, samples=[])
-    for pattern in ["?x :fan ?x", ":anchor :fan ?x"]:
-        query = f"{PREFIX} SELECT ?r ?x WHERE {{ {LEFT} OPTIONAL {{ {pattern} }} }}"
+    for pattern in patterns:
+        query = f"{PREFIX} SELECT {selection} WHERE {{ {left} OPTIONAL {{ {pattern} }} }}"
         for trial in range(args.runs):
             for label, binary in binaries if trial % 2 == 0 else reversed(binaries):
                 with server(binary, store, True, query_memory_mib=1) as (url, pid):
@@ -118,7 +128,7 @@ def pressure(args):
                     if follow_up != expected(["k"], [("item",)]):
                         raise RuntimeError("incorrect answer after refusal")
                     report["samples"].append(dict(label=label, trial=trial, pattern=pattern,
-                        status=503, expected_rows=oracle["items"] * 128, follow_up=follow_up,
+                        status=503, expected_rows=rows, follow_up=follow_up,
                         query_sha256=hashlib.sha256(query.encode()).hexdigest(),
                         refusal_ms=elapsed, ready_peak_kib=ready, refusal_peak_kib=peak))
     args.report.write_text(json.dumps(report, indent=2) + "\n")
