@@ -125,6 +125,17 @@ impl ExternalSort {
     pub(super) fn push(&mut self, record: Vec<u8>) -> io::Result<()> {
         self.push_slice(&record)
     }
+    /// A one-based hint into the current run. A flush reuses the positions, so
+    /// callers must check the record itself before relying on a match.
+    pub(super) fn push_with_hint(&mut self, record: &[u8]) -> io::Result<u32> {
+        self.push_slice(record)?;
+        u32::try_from(self.entries.len()).map_err(|_| bad("sort run too large for record hint"))
+    }
+    pub(super) fn pending_record(&self, hint: u32) -> Option<&[u8]> {
+        let entry = self.entries.get(hint.checked_sub(1)? as usize)?;
+        let start = entry.off as usize;
+        Some(&self.arena[start..start + entry.len as usize])
+    }
     fn flush(&mut self) -> io::Result<()> {
         if self.entries.is_empty() {
             return Ok(());
@@ -158,21 +169,28 @@ impl ExternalSort {
         self.runs.push(path);
         Ok(())
     }
-    /// Adopt sorted files from other private sorters on the same filesystem.
-    /// Each successful rename transfers cleanup ownership to this sorter.
-    /// `observed_max` is the largest record in those files (their sorter's `observed_max()`).
-    pub(super) fn import_sorted(&mut self, paths: &[PathBuf], observed_max: usize) -> io::Result<()> {
-        if !self.entries.is_empty() || !self.runs.is_empty() { return Err(bad("import requires an empty sorter")); }
-        for source in paths {
+    /// Leave this worker's share of the final merge as separate runs. When
+    /// larger terms force a narrower combined merge, finish_stream reduces the
+    /// imported runs again using the maximum record size across all workers.
+    pub(super) fn finish_shard(&mut self, workers: usize) -> io::Result<()> {
+        self.prepare_merge(self.merge_width() / workers.max(1))
+    }
+    /// Adopt the runs of a finished sorter on the same filesystem. Each
+    /// successful rename transfers ownership to this sorter's private directory.
+    pub(super) fn import_shard(&mut self, shard: Self) -> io::Result<()> {
+        if !self.entries.is_empty() || !shard.entries.is_empty() {
+            return Err(bad("cannot import unflushed sort records"));
+        }
+        if shard.observed_max > self.max_record {
+            return Err(bad("imported record exceeds configured maximum"));
+        }
+        for source in &shard.runs {
             let path = self.path();
             fs::rename(source, &path)?;
             self.runs.push(path);
         }
-        self.observed_max = self.observed_max.max(observed_max);
+        self.observed_max = self.observed_max.max(shard.observed_max);
         Ok(())
-    }
-    pub(super) fn observed_max(&self) -> usize {
-        self.observed_max
     }
     /// Merge width: heads are sized for the largest record actually seen, never narrower than the construction-time
     /// width (which assumed `max_record`).
@@ -183,8 +201,6 @@ impl ExternalSort {
     fn io_buf_capacity(&self, width: usize) -> usize {
         (self.merge_budget / width.max(1) / 4).clamp(BUF, IO_BUF)
     }
-    /// Returns a private scratch file containing sorted length-prefixed records.
-    /// It remains valid until this sorter is dropped.
     /// Merge rounds until at most `limit` runs remain (`limit` of at least 1).
     fn reduce_runs(&mut self, limit: usize) -> io::Result<()> {
         let width = self.merge_width();
@@ -212,26 +228,28 @@ impl ExternalSort {
         }
         Ok(())
     }
-    pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
+    fn prepare_merge(&mut self, limit: usize) -> io::Result<()> {
         self.flush()?;
         self.arena = Vec::new();
         self.entries = Vec::new();
+        self.reduce_runs(limit)
+    }
+    /// Returns a private scratch file containing sorted length-prefixed records.
+    /// It remains valid until this sorter is dropped.
+    pub(super) fn finish(&mut self) -> io::Result<PathBuf> {
+        self.prepare_merge(1)?;
         if self.runs.is_empty() {
             let path = self.path();
             File::create(&path)?;
             self.runs.push(path);
         }
-        self.reduce_runs(1)?;
         Ok(self.runs[0].clone())
     }
     /// Like `finish`, but the last merge is not written out: the returned stream yields the sorted records straight
     /// from at most one merge width of runs. The stream borrows the sorter, so the scratch directory outlives it.
     pub(super) fn finish_stream(&mut self) -> io::Result<SortedStream<'_>> {
-        self.flush()?;
-        self.arena = Vec::new();
-        self.entries = Vec::new();
         let width = self.merge_width();
-        self.reduce_runs(width)?;
+        self.prepare_merge(width)?;
         let max = self.max_record;
         let buf_cap = self.io_buf_capacity(width);
         let mut readers = self
@@ -351,6 +369,65 @@ fn merge(paths: &[PathBuf], dest: &Path, max: usize, buf_cap: usize) -> io::Resu
 mod tests {
     use super::*;
     #[test]
+    fn hints_name_only_entries_in_the_current_run() {
+        let mut sort = ExternalSort::new(&std::env::temp_dir(), 20_000, 1000).unwrap();
+        sort.run_budget = 40;
+        let a = sort.push_with_hint(b"one").unwrap();
+        let b = sort.push_with_hint(b"two").unwrap();
+        assert_eq!(sort.pending_record(0), None);
+        assert_eq!(sort.pending_record(a), Some(b"one".as_slice()));
+        assert_eq!(sort.pending_record(b), Some(b"two".as_slice()));
+        assert_eq!(sort.push_with_hint(b"new").unwrap(), a);
+        assert_eq!(sort.pending_record(a), Some(b"new".as_slice()));
+        assert_eq!(sort.pending_record(b), None);
+        sort.finish().unwrap();
+        assert_eq!(sort.pending_record(a), None);
+    }
+
+    #[test]
+    fn shard_merge_streams_small_groups_and_bounds_large_ones() {
+        let parent = std::env::temp_dir();
+        let mut combined = ExternalSort::new(&parent, 1 << 20, 1000).unwrap();
+        let mut expected = Vec::new();
+        for count in [0, 15, 200] {
+            let mut shard = ExternalSort::new(&parent, 1 << 20, 1000).unwrap();
+            shard.run_budget = 100;
+            expected.extend(push_all(&mut shard, count));
+            let dir = shard.dir.clone();
+            shard.finish_shard(3).unwrap();
+            assert!(shard.runs.len() <= FAN_IN / 3);
+            if count == 15 { assert_eq!(shard.runs.len(), 3) }
+            combined.import_shard(shard).unwrap();
+            assert!(!dir.exists());
+        }
+        expected.sort_unstable();
+        let dir = combined.dir.clone();
+        let mut stream = combined.finish_stream().unwrap();
+        assert_eq!(drain(&mut stream), expected);
+        stream.discard().unwrap();
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+        drop(combined);
+        assert!(!dir.exists());
+    }
+
+    #[test]
+    fn failed_shard_transfer_cleans_both_scratch_directories() {
+        let parent = std::env::temp_dir();
+        let mut combined = ExternalSort::new(&parent, 1 << 20, 1000).unwrap();
+        let mut shard = ExternalSort::new(&parent, 1 << 20, 1000).unwrap();
+        let (source, dest) = (shard.dir.clone(), combined.dir.clone());
+        shard.run_budget = 100;
+        push_all(&mut shard, 15);
+        shard.finish_shard(1).unwrap();
+        fs::remove_file(&shard.runs[1]).unwrap();
+        assert_eq!(combined.import_shard(shard).unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert!(!source.exists());
+        assert_eq!(fs::read_dir(&dest).unwrap().count(), 1);
+        drop(combined);
+        assert!(!dest.exists());
+    }
+
+    #[test]
     fn multiple_passes_keep_duplicates_and_clean_scratch() {
         let parent = std::env::temp_dir();
         let scratch;
@@ -462,8 +539,9 @@ mod tests {
         assert_eq!(sort.merge_width(), 8, "a 15 MiB record needs wider heads");
         // Imported runs carry the largest record their sorter saw.
         let mut other = ExternalSort::new(&parent, 128 * 1024 * 1024, 16 * 1024 * 1024 + 10).unwrap();
-        other.import_sorted(&[], 14 * 1024 * 1024).unwrap();
-        assert_eq!(other.observed_max(), 14 * 1024 * 1024);
+        sort.finish_shard(1).unwrap();
+        other.import_shard(sort).unwrap();
+        assert_eq!(other.merge_width(), 8);
     }
 
     #[test]
