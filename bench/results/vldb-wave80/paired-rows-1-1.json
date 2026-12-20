@@ -1,0 +1,3463 @@
+{
+  "dataset": "synthetic",
+  "builder": "171b362778b260b889758f81c82a623ba514e1cfe22beb6964f01e14baa10bc1",
+  "input_sha256": "3d815310bec8be4c9ab04a593738048bf69814a1994d75224c805e5f1afa2fe0",
+  "manifest_sha256": "339fa51d441c33cc43ba19b373af69259bfd8a4538bfa23d65861cc95bc36d9b",
+  "binaries": {
+    "A": "c968ddf274e73d3c3cac97a8aae33711dcaa6702b6f0017ee5046b2e2b42b6f8",
+    "B": "231b4f28281717ca84488f68d963dcfd6dc3e1191af51bc1eb18d2eb0da6ce55"
+  },
+  "policy": {
+    "cache_mb": 32,
+    "timeout": 20,
+    "grace": 2,
+    "startup_timeout": 120,
+    "memory_mb": 1,
+    "max_rows": 100000,
+    "max_bytes": 33554432,
+    "expected_triples": 105147
+  },
+  "suite": "paired",
+  "operation": "rows",
+  "threads": 1,
+  "runs": 5,
+  "answers": {
+    "paired-g1-k1": [
+      8192,
+      "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+    ],
+    "paired-g16-k1": [
+      8192,
+      "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+    ],
+    "paired-g128-k1": [
+      8192,
+      "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+    ],
+    "paired-g128-k2": [
+      16384,
+      "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+    ],
+    "paired-g128-k8": null,
+    "projected-step1": [
+      19115,
+      "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+    ],
+    "projected-step2": [
+      5462,
+      "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+    ],
+    "skewed-source": [
+      8208,
+      "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+    ],
+    "asymmetric": [
+      7680,
+      "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+    ]
+  },
+  "queries": {
+    "paired-g1-k1": "011e265f9ab6f1bca232b5041d3371101d6e7eb888803e60d103ccfb6d268217",
+    "paired-g16-k1": "127cacfed87d4874228926ad0281fbc6f9a16764d3e24bbb977153b043d7a551",
+    "paired-g128-k1": "1835d2fbd88591b84171dd1048c78040229839e259a74f6c475e21f01b407fbc",
+    "paired-g128-k2": "27f565e48bc82e536fc078d2a09cee5da925bb4ec9c93d7d922b42b7cd97bfeb",
+    "paired-g128-k8": "1c7021e54127aeafa2908a976cdf5af6956cea897c5b8001f1909ca1dda6c2ef",
+    "projected-step1": "eede5bf83dd97e748ffd4b4a28cf3ed966a4df88bf035f686bbe1337df707833",
+    "projected-step2": "20dc4b7c6cd52e2494cbb4cc78d81e179014b68da708584e3b3eca9ba57ad52b",
+    "skewed-source": "80d9cd2759bf6ef06ded7c098b8cbf18cc082485f9abf5ffa5a8c6e3b420e758",
+    "asymmetric": "5f525e9d78d017b2fac6c257c53c2641ae37fa346ed04cef9e5e80b4a027ddb5"
+  },
+  "system": "Linux",
+  "kernel": "7.0.0-1021-gcp",
+  "machine": "x86_64",
+  "blocks": [
+    {
+      "binary": "A",
+      "worker_cpu_s": 9.586679,
+      "peak_kib": 72580,
+      "samples": [
+        {
+          "case": "paired-g1-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 7256359,
+          "id_rows": 8192,
+          "wall_ns": 14288571,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 44954612,
+          "id_rows": 8192,
+          "wall_ns": 48980230,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 310508245,
+          "id_rows": 8192,
+          "wall_ns": 313525182,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 308862465,
+          "id_rows": 16384,
+          "wall_ns": 316576083,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -2,
+          "status": "memory_limit",
+          "ids_ns": 156488892,
+          "wall_ns": 156764511,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 337941442,
+          "id_rows": 19115,
+          "wall_ns": 341517554,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 97828648,
+          "id_rows": 5462,
+          "wall_ns": 101359482,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 44270666,
+          "id_rows": 8208,
+          "wall_ns": 49416423,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 43832582,
+          "id_rows": 7680,
+          "wall_ns": 47666984,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 5985952,
+          "id_rows": 8192,
+          "wall_ns": 8933724,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 44019511,
+          "id_rows": 8192,
+          "wall_ns": 46861450,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 307874103,
+          "id_rows": 8192,
+          "wall_ns": 311690943,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 308322741,
+          "id_rows": 16384,
+          "wall_ns": 314932616,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -1,
+          "status": "memory_limit",
+          "ids_ns": 155480709,
+          "wall_ns": 155799621,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 329509011,
+          "id_rows": 19115,
+          "wall_ns": 332547554,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 97872111,
+          "id_rows": 5462,
+          "wall_ns": 99142472,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 43892248,
+          "id_rows": 8208,
+          "wall_ns": 47544323,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 45136137,
+          "id_rows": 7680,
+          "wall_ns": 48277267,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 6011311,
+          "id_rows": 8192,
+          "wall_ns": 9328097,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 43357534,
+          "id_rows": 8192,
+          "wall_ns": 46330134,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 307610771,
+          "id_rows": 8192,
+          "wall_ns": 311808818,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 309902289,
+          "id_rows": 16384,
+          "wall_ns": 317436261,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 0,
+          "status": "memory_limit",
+          "ids_ns": 157887114,
+          "wall_ns": 158187757,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 333256003,
+          "id_rows": 19115,
+          "wall_ns": 336852665,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 98280707,
+          "id_rows": 5462,
+          "wall_ns": 99617047,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 44799892,
+          "id_rows": 8208,
+          "wall_ns": 49251057,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 43785957,
+          "id_rows": 7680,
+          "wall_ns": 46988976,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 5876865,
+          "id_rows": 8192,
+          "wall_ns": 9497242,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 44070537,
+          "id_rows": 8192,
+          "wall_ns": 47134873,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 307575801,
+          "id_rows": 8192,
+          "wall_ns": 311731018,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 309649302,
+          "id_rows": 16384,
+          "wall_ns": 317175470,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 1,
+          "status": "memory_limit",
+          "ids_ns": 155797464,
+          "wall_ns": 156097044,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 331402494,
+          "id_rows": 19115,
+          "wall_ns": 335171762,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 97755381,
+          "id_rows": 5462,
+          "wall_ns": 99006409,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 43464372,
+          "id_rows": 8208,
+          "wall_ns": 48044736,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 43735084,
+          "id_rows": 7680,
+          "wall_ns": 46959811,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 5915840,
+          "id_rows": 8192,
+          "wall_ns": 9150218,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 43716293,
+          "id_rows": 8192,
+          "wall_ns": 46829751,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 308891850,
+          "id_rows": 8192,
+          "wall_ns": 313293810,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 308073100,
+          "id_rows": 16384,
+          "wall_ns": 316003590,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 2,
+          "status": "memory_limit",
+          "ids_ns": 156907005,
+          "wall_ns": 157181384,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 336889883,
+          "id_rows": 19115,
+          "wall_ns": 340852612,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 97441042,
+          "id_rows": 5462,
+          "wall_ns": 98732106,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 43743796,
+          "id_rows": 8208,
+          "wall_ns": 48234710,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 43873044,
+          "id_rows": 7680,
+          "wall_ns": 47141579,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 5957992,
+          "id_rows": 8192,
+          "wall_ns": 9151018,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 43744794,
+          "id_rows": 8192,
+          "wall_ns": 46795067,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 310044166,
+          "id_rows": 8192,
+          "wall_ns": 314431606,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 310529195,
+          "id_rows": 16384,
+          "wall_ns": 317261020,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 3,
+          "status": "memory_limit",
+          "ids_ns": 156760088,
+          "wall_ns": 157020650,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 330926201,
+          "id_rows": 19115,
+          "wall_ns": 334542239,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 97485704,
+          "id_rows": 5462,
+          "wall_ns": 98680180,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 43610230,
+          "id_rows": 8208,
+          "wall_ns": 48249608,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 43569440,
+          "id_rows": 7680,
+          "wall_ns": 46849943,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 5902438,
+          "id_rows": 8192,
+          "wall_ns": 9121883,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 43452085,
+          "id_rows": 8192,
+          "wall_ns": 46610897,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 307624855,
+          "id_rows": 8192,
+          "wall_ns": 312001330,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 308117579,
+          "id_rows": 16384,
+          "wall_ns": 315931136,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 4,
+          "status": "memory_limit",
+          "ids_ns": 156381437,
+          "wall_ns": 156644917,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 333154170,
+          "id_rows": 19115,
+          "wall_ns": 336923341,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 98278425,
+          "id_rows": 5462,
+          "wall_ns": 99510511,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 43750239,
+          "id_rows": 8208,
+          "wall_ns": 48349752,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 43985944,
+          "id_rows": 7680,
+          "wall_ns": 47252098,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        }
+      ]
+    },
+    {
+      "binary": "B",
+      "worker_cpu_s": 0.853223000000001,
+      "peak_kib": 53168,
+      "samples": [
+        {
+          "case": "paired-g1-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1890208,
+          "id_rows": 8192,
+          "wall_ns": 8867533,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1955053,
+          "id_rows": 8192,
+          "wall_ns": 5496305,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1489918,
+          "id_rows": 8192,
+          "wall_ns": 4289259,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1566001,
+          "id_rows": 16384,
+          "wall_ns": 8202885,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -2,
+          "status": "memory_limit",
+          "ids_ns": 1418556,
+          "wall_ns": 1656914,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1931099,
+          "id_rows": 19115,
+          "wall_ns": 6134112,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1672367,
+          "id_rows": 5462,
+          "wall_ns": 3173993,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 42446901,
+          "id_rows": 8208,
+          "wall_ns": 46942163,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 44275900,
+          "id_rows": 7680,
+          "wall_ns": 48845425,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 830307,
+          "id_rows": 8192,
+          "wall_ns": 5536044,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1374396,
+          "id_rows": 8192,
+          "wall_ns": 4151274,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1254603,
+          "id_rows": 8192,
+          "wall_ns": 4127330,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1602707,
+          "id_rows": 16384,
+          "wall_ns": 8481654,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -1,
+          "status": "memory_limit",
+          "ids_ns": 1293468,
+          "wall_ns": 1567496,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1760640,
+          "id_rows": 19115,
+          "wall_ns": 5305129,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 2072152,
+          "id_rows": 5462,
+          "wall_ns": 3912920,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 43092803,
+          "id_rows": 8208,
+          "wall_ns": 47654374,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 42938598,
+          "id_rows": 7680,
+          "wall_ns": 46128403,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 766202,
+          "id_rows": 8192,
+          "wall_ns": 4082379,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1419044,
+          "id_rows": 8192,
+          "wall_ns": 4629572,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1380235,
+          "id_rows": 8192,
+          "wall_ns": 4157508,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1582766,
+          "id_rows": 16384,
+          "wall_ns": 8410478,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 0,
+          "status": "memory_limit",
+          "ids_ns": 2044408,
+          "wall_ns": 2268968,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 2348645,
+          "id_rows": 19115,
+          "wall_ns": 6801815,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1076269,
+          "id_rows": 5462,
+          "wall_ns": 2854138,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 42389756,
+          "id_rows": 8208,
+          "wall_ns": 46204884,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 42847384,
+          "id_rows": 7680,
+          "wall_ns": 46140986,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 861279,
+          "id_rows": 8192,
+          "wall_ns": 4045195,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1418542,
+          "id_rows": 8192,
+          "wall_ns": 4355598,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1364859,
+          "id_rows": 8192,
+          "wall_ns": 4306363,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1412836,
+          "id_rows": 16384,
+          "wall_ns": 8606948,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 1,
+          "status": "memory_limit",
+          "ids_ns": 2217282,
+          "wall_ns": 2433544,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 2452348,
+          "id_rows": 19115,
+          "wall_ns": 6544715,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1490487,
+          "id_rows": 5462,
+          "wall_ns": 3115405,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 42478250,
+          "id_rows": 8208,
+          "wall_ns": 46306700,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 42726901,
+          "id_rows": 7680,
+          "wall_ns": 46234080,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 801859,
+          "id_rows": 8192,
+          "wall_ns": 4080810,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1377955,
+          "id_rows": 8192,
+          "wall_ns": 4312558,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1356270,
+          "id_rows": 8192,
+          "wall_ns": 4369956,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1416529,
+          "id_rows": 16384,
+          "wall_ns": 8187876,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 2,
+          "status": "memory_limit",
+          "ids_ns": 1813427,
+          "wall_ns": 2014690,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 2438099,
+          "id_rows": 19115,
+          "wall_ns": 6683589,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1481219,
+          "id_rows": 5462,
+          "wall_ns": 3165363,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 42840930,
+          "id_rows": 8208,
+          "wall_ns": 46659293,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 42594054,
+          "id_rows": 7680,
+          "wall_ns": 45933524,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 803001,
+          "id_rows": 8192,
+          "wall_ns": 4695520,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1374682,
+          "id_rows": 8192,
+          "wall_ns": 4429613,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1279909,
+          "id_rows": 8192,
+          "wall_ns": 4130400,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1457134,
+          "id_rows": 16384,
+          "wall_ns": 8036310,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 3,
+          "status": "memory_limit",
+          "ids_ns": 2147643,
+          "wall_ns": 2420723,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 2416595,
+          "id_rows": 19115,
+          "wall_ns": 7099229,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1423902,
+          "id_rows": 5462,
+          "wall_ns": 3171788,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 42404880,
+          "id_rows": 8208,
+          "wall_ns": 46362103,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 42696361,
+          "id_rows": 7680,
+          "wall_ns": 45999349,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 802759,
+          "id_rows": 8192,
+          "wall_ns": 3982094,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1392040,
+          "id_rows": 8192,
+          "wall_ns": 4340406,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1357374,
+          "id_rows": 8192,
+          "wall_ns": 4185966,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1405308,
+          "id_rows": 16384,
+          "wall_ns": 8528545,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 4,
+          "status": "memory_limit",
+          "ids_ns": 2374763,
+          "wall_ns": 2650529,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 2475556,
+          "id_rows": 19115,
+          "wall_ns": 6686569,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1572629,
+          "id_rows": 5462,
+          "wall_ns": 3406335,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 42421518,
+          "id_rows": 8208,
+          "wall_ns": 46258723,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 42658375,
+          "id_rows": 7680,
+          "wall_ns": 45920748,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        }
+      ]
+    },
+    {
+      "binary": "B",
+      "worker_cpu_s": 0.8550059999999993,
+      "peak_kib": 53420,
+      "samples": [
+        {
+          "case": "paired-g1-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1821209,
+          "id_rows": 8192,
+          "wall_ns": 8769183,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1929596,
+          "id_rows": 8192,
+          "wall_ns": 5454271,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1332528,
+          "id_rows": 8192,
+          "wall_ns": 4003446,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1534822,
+          "id_rows": 16384,
+          "wall_ns": 8423552,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -2,
+          "status": "memory_limit",
+          "ids_ns": 1389717,
+          "wall_ns": 1701626,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1978551,
+          "id_rows": 19115,
+          "wall_ns": 6012635,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 1551435,
+          "id_rows": 5462,
+          "wall_ns": 3209889,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 42587446,
+          "id_rows": 8208,
+          "wall_ns": 46968453,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 44036472,
+          "id_rows": 7680,
+          "wall_ns": 48453316,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 828432,
+          "id_rows": 8192,
+          "wall_ns": 5498479,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1481193,
+          "id_rows": 8192,
+          "wall_ns": 4309003,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1394666,
+          "id_rows": 8192,
+          "wall_ns": 4456001,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1610813,
+          "id_rows": 16384,
+          "wall_ns": 8927580,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -1,
+          "status": "memory_limit",
+          "ids_ns": 1321290,
+          "wall_ns": 1629536,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1750119,
+          "id_rows": 19115,
+          "wall_ns": 5748206,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 1897557,
+          "id_rows": 5462,
+          "wall_ns": 3873687,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 42974158,
+          "id_rows": 8208,
+          "wall_ns": 47833547,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 43441278,
+          "id_rows": 7680,
+          "wall_ns": 46799373,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 814903,
+          "id_rows": 8192,
+          "wall_ns": 4350403,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1458140,
+          "id_rows": 8192,
+          "wall_ns": 4949782,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1296555,
+          "id_rows": 8192,
+          "wall_ns": 4252204,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1547288,
+          "id_rows": 16384,
+          "wall_ns": 8387736,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 0,
+          "status": "memory_limit",
+          "ids_ns": 2032101,
+          "wall_ns": 2308182,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 2436591,
+          "id_rows": 19115,
+          "wall_ns": 6836669,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 1167257,
+          "id_rows": 5462,
+          "wall_ns": 2963530,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 42154236,
+          "id_rows": 8208,
+          "wall_ns": 46032554,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 42630498,
+          "id_rows": 7680,
+          "wall_ns": 46248888,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 935327,
+          "id_rows": 8192,
+          "wall_ns": 4308047,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1344855,
+          "id_rows": 8192,
+          "wall_ns": 4205923,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1384909,
+          "id_rows": 8192,
+          "wall_ns": 4375260,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1456746,
+          "id_rows": 16384,
+          "wall_ns": 8954001,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 1,
+          "status": "memory_limit",
+          "ids_ns": 2202875,
+          "wall_ns": 2534980,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 2480538,
+          "id_rows": 19115,
+          "wall_ns": 6749909,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 1647826,
+          "id_rows": 5462,
+          "wall_ns": 3313512,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 42557107,
+          "id_rows": 8208,
+          "wall_ns": 46537741,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 42301523,
+          "id_rows": 7680,
+          "wall_ns": 45524062,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 759933,
+          "id_rows": 8192,
+          "wall_ns": 4150527,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1404571,
+          "id_rows": 8192,
+          "wall_ns": 4332767,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1303227,
+          "id_rows": 8192,
+          "wall_ns": 4285225,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1374906,
+          "id_rows": 16384,
+          "wall_ns": 8568362,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 2,
+          "status": "memory_limit",
+          "ids_ns": 2063816,
+          "wall_ns": 2353514,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 2341796,
+          "id_rows": 19115,
+          "wall_ns": 6602257,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 1562617,
+          "id_rows": 5462,
+          "wall_ns": 3331718,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 42358727,
+          "id_rows": 8208,
+          "wall_ns": 46289223,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 42747057,
+          "id_rows": 7680,
+          "wall_ns": 46444576,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 742623,
+          "id_rows": 8192,
+          "wall_ns": 4697446,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1455155,
+          "id_rows": 8192,
+          "wall_ns": 4644178,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1406097,
+          "id_rows": 8192,
+          "wall_ns": 4223619,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1613862,
+          "id_rows": 16384,
+          "wall_ns": 8193203,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 3,
+          "status": "memory_limit",
+          "ids_ns": 1971237,
+          "wall_ns": 2179108,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 2373974,
+          "id_rows": 19115,
+          "wall_ns": 6930504,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 1450397,
+          "id_rows": 5462,
+          "wall_ns": 3191971,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 42455304,
+          "id_rows": 8208,
+          "wall_ns": 46375363,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 42379856,
+          "id_rows": 7680,
+          "wall_ns": 45585316,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 842864,
+          "id_rows": 8192,
+          "wall_ns": 3948658,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1447098,
+          "id_rows": 8192,
+          "wall_ns": 4385780,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1359412,
+          "id_rows": 8192,
+          "wall_ns": 4173631,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1353075,
+          "id_rows": 16384,
+          "wall_ns": 8490697,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 4,
+          "status": "memory_limit",
+          "ids_ns": 2029350,
+          "wall_ns": 2272876,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 2341549,
+          "id_rows": 19115,
+          "wall_ns": 6658013,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 1534922,
+          "id_rows": 5462,
+          "wall_ns": 3324173,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 42563421,
+          "id_rows": 8208,
+          "wall_ns": 46575627,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 42592091,
+          "id_rows": 7680,
+          "wall_ns": 45824073,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        }
+      ]
+    },
+    {
+      "binary": "A",
+      "worker_cpu_s": 9.607004,
+      "peak_kib": 68684,
+      "samples": [
+        {
+          "case": "paired-g1-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 7190295,
+          "id_rows": 8192,
+          "wall_ns": 14240818,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 44526553,
+          "id_rows": 8192,
+          "wall_ns": 48521370,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 310477311,
+          "id_rows": 8192,
+          "wall_ns": 313267095,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 311676038,
+          "id_rows": 16384,
+          "wall_ns": 319373777,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -2,
+          "status": "memory_limit",
+          "ids_ns": 157954796,
+          "wall_ns": 158212992,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 333080946,
+          "id_rows": 19115,
+          "wall_ns": 336690103,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 98413213,
+          "id_rows": 5462,
+          "wall_ns": 102387536,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 44023774,
+          "id_rows": 8208,
+          "wall_ns": 49589210,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -2,
+          "status": "ok",
+          "ids_ns": 43937570,
+          "id_rows": 7680,
+          "wall_ns": 47777422,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 6034519,
+          "id_rows": 8192,
+          "wall_ns": 8947331,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 43811505,
+          "id_rows": 8192,
+          "wall_ns": 46567096,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 307549183,
+          "id_rows": 8192,
+          "wall_ns": 312065764,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 309835523,
+          "id_rows": 16384,
+          "wall_ns": 316418546,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": -1,
+          "status": "memory_limit",
+          "ids_ns": 155902102,
+          "wall_ns": 156185442,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 332721552,
+          "id_rows": 19115,
+          "wall_ns": 335996143,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 97988075,
+          "id_rows": 5462,
+          "wall_ns": 99347279,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 43594702,
+          "id_rows": 8208,
+          "wall_ns": 47416523,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": -1,
+          "status": "ok",
+          "ids_ns": 44374975,
+          "id_rows": 7680,
+          "wall_ns": 47574043,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 5857583,
+          "id_rows": 8192,
+          "wall_ns": 9294661,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 43467268,
+          "id_rows": 8192,
+          "wall_ns": 46290827,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 310319463,
+          "id_rows": 8192,
+          "wall_ns": 314525660,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 308361679,
+          "id_rows": 16384,
+          "wall_ns": 315677226,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 0,
+          "status": "memory_limit",
+          "ids_ns": 158838995,
+          "wall_ns": 159139804,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 333968608,
+          "id_rows": 19115,
+          "wall_ns": 337502500,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 97491757,
+          "id_rows": 5462,
+          "wall_ns": 98802699,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 43526095,
+          "id_rows": 8208,
+          "wall_ns": 48079816,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 0,
+          "status": "ok",
+          "ids_ns": 44111482,
+          "id_rows": 7680,
+          "wall_ns": 47412111,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 5805296,
+          "id_rows": 8192,
+          "wall_ns": 9343303,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 44197986,
+          "id_rows": 8192,
+          "wall_ns": 47499366,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 308602082,
+          "id_rows": 8192,
+          "wall_ns": 313028340,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 311864886,
+          "id_rows": 16384,
+          "wall_ns": 319543948,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 1,
+          "status": "memory_limit",
+          "ids_ns": 155869399,
+          "wall_ns": 156119406,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 333415609,
+          "id_rows": 19115,
+          "wall_ns": 337442645,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 99502524,
+          "id_rows": 5462,
+          "wall_ns": 100924903,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 43688812,
+          "id_rows": 8208,
+          "wall_ns": 48237525,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 1,
+          "status": "ok",
+          "ids_ns": 44072306,
+          "id_rows": 7680,
+          "wall_ns": 47283367,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 6019018,
+          "id_rows": 8192,
+          "wall_ns": 9341219,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 43735470,
+          "id_rows": 8192,
+          "wall_ns": 46960356,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 309657928,
+          "id_rows": 8192,
+          "wall_ns": 313806747,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 309934059,
+          "id_rows": 16384,
+          "wall_ns": 317872144,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 2,
+          "status": "memory_limit",
+          "ids_ns": 158846765,
+          "wall_ns": 159168981,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 331980726,
+          "id_rows": 19115,
+          "wall_ns": 336017666,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 99373060,
+          "id_rows": 5462,
+          "wall_ns": 100663829,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 44361901,
+          "id_rows": 8208,
+          "wall_ns": 49094176,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 2,
+          "status": "ok",
+          "ids_ns": 44057946,
+          "id_rows": 7680,
+          "wall_ns": 47363441,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 5904626,
+          "id_rows": 8192,
+          "wall_ns": 9141233,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 43529403,
+          "id_rows": 8192,
+          "wall_ns": 46875051,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 309519483,
+          "id_rows": 8192,
+          "wall_ns": 313936781,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 310449968,
+          "id_rows": 16384,
+          "wall_ns": 318312615,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 3,
+          "status": "memory_limit",
+          "ids_ns": 155987928,
+          "wall_ns": 156248115,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 332024103,
+          "id_rows": 19115,
+          "wall_ns": 335714699,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 97887861,
+          "id_rows": 5462,
+          "wall_ns": 99121992,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 43515037,
+          "id_rows": 8208,
+          "wall_ns": 47969502,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 3,
+          "status": "ok",
+          "ids_ns": 44129458,
+          "id_rows": 7680,
+          "wall_ns": 47360040,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        },
+        {
+          "case": "paired-g1-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 5898159,
+          "id_rows": 8192,
+          "wall_ns": 9007826,
+          "start": 1,
+          "typed": [
+            8192,
+            "60c4018770aa958c8f6df180b37b283730f3ee2d60d4d245bf7ba18ee4752955"
+          ],
+          "wire_sha256": "41d0df31632fbf76f9c2c61e2a30629f9c9fa8b28e1cf2e54b3f6c631d9b8144"
+        },
+        {
+          "case": "paired-g16-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 43538987,
+          "id_rows": 8192,
+          "wall_ns": 46754559,
+          "start": 1,
+          "typed": [
+            8192,
+            "c28bda968ed0d543ee7f8ee5d338aeac5e5c556fccc7acf020b7678a549eeb35"
+          ],
+          "wire_sha256": "cea45fa9105e10f76e4cac88f48b58a64906a6dacb2c51ff16fab2d590eee854"
+        },
+        {
+          "case": "paired-g128-k1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 307141767,
+          "id_rows": 8192,
+          "wall_ns": 311284104,
+          "start": 1,
+          "typed": [
+            8192,
+            "f4803d3927a795ca050e97625c8991b9eec0d5f74fed08a392cf03c676bed97a"
+          ],
+          "wire_sha256": "cf9052511eb0079e8e4c25d61e9f9ae068db13043a495327cf0c3a159b6d4e95"
+        },
+        {
+          "case": "paired-g128-k2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 309505335,
+          "id_rows": 16384,
+          "wall_ns": 317372960,
+          "start": 1,
+          "typed": [
+            16384,
+            "77baa2d83ad25adad494e38cdd3fd033549be922ddb4df5d11449ff329e10b77"
+          ],
+          "wire_sha256": "9dfdb87f3b558297634797d02de49af69f237da106f168156346e91a51b0a693"
+        },
+        {
+          "case": "paired-g128-k8",
+          "index": 4,
+          "status": "memory_limit",
+          "ids_ns": 160011427,
+          "wall_ns": 160287584,
+          "start": 1
+        },
+        {
+          "case": "projected-step1",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 332859817,
+          "id_rows": 19115,
+          "wall_ns": 336483198,
+          "start": 1,
+          "typed": [
+            19115,
+            "d9dd24d7ae75b9f4124c4f3a9b4a06d0de79e5394cea4ebd13dcc81c8a9e7196"
+          ],
+          "wire_sha256": "4f2e25e6bad3d97956dfc10b8d3dfa2741bc04b76f414e6671b3d960d99e1dae"
+        },
+        {
+          "case": "projected-step2",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 97763946,
+          "id_rows": 5462,
+          "wall_ns": 98909254,
+          "start": 1,
+          "typed": [
+            5462,
+            "36059d0ff50bb4807a63c7549718c260205a6057b408405d253e3724c0377020"
+          ],
+          "wire_sha256": "1563dfc157ec3b744fd8a30cf176911d94516adfda5385b99a69b85092e143cb"
+        },
+        {
+          "case": "skewed-source",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 43597541,
+          "id_rows": 8208,
+          "wall_ns": 48071256,
+          "start": 1,
+          "typed": [
+            8208,
+            "5db3bd2699ee14a92a87b5c77ea9a3d26ad8962f30694bb178270f44db304989"
+          ],
+          "wire_sha256": "3aa0765ae9ea91d98e60c05ef38d70b60107dee3d769edb138215282cf515c9a"
+        },
+        {
+          "case": "asymmetric",
+          "index": 4,
+          "status": "ok",
+          "ids_ns": 44511782,
+          "id_rows": 7680,
+          "wall_ns": 48012071,
+          "start": 1,
+          "typed": [
+            7680,
+            "1aa64cf76bf708f6385cc874ceea1b20d2a06537897686c2838a54ac41b2b415"
+          ],
+          "wire_sha256": "29e9844aaa552b6cabaa97d204beaf2da8c16f14202a2a4be58696b531533cfa"
+        }
+      ]
+    }
+  ]
+}
