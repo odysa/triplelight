@@ -76,7 +76,7 @@ pub(crate) fn order(n: usize, desc: &[bool], limit: Option<usize>, mut key: impl
 /// build. Sort its dictionary in *value* space, coalescing equal keys such as
 /// 1, 1.0 and "01"^^xsd:integer before finding the cutoff. All rows at that
 /// cutoff remain eligible. Only ties can require a secondary-key lookup.
-pub(super) fn ranked_top(
+pub(crate) fn ranked_top(
     n: usize,
     desc: &[bool],
     top: usize,
