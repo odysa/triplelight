@@ -377,3 +377,65 @@ does not resolve a throughput benefit. Larger, dedicated ingestion trials
 are needed to separate codec work from parsing, sorting, writing and host
 load. The default and forced adaptive balance release suites both passed
 all 252 active storage tests, with six ignored tests in each invocation.
+
+## Borrowing subject bit ranges
+
+Commit `e7ede45e` adds `TL_SHARED_POS=slice`. The
+[wire specification and proof](../../bench/vldb/adaptive_frames.md)
+describe its bounded two-frame window, gap rebasing, predicate bitmap
+and independent verification. The [per-frame replay](sliced-prices.csv.gz)
+contains the 36,864 additional choices from the same 1,024 POS samples
+and six rates. The 79,872 existing records matched exactly. The
+[summary](sliced-summary.csv) includes counts of sliced frames, those
+requiring masks, and frames that improve both dimensions strictly.
+
+At 1,000 reads per 1,000 POS frames, each dataset and codec combination
+used fewer bytes for both storage and uncached reads than the corresponding
+`balance` policy. Each pair below is **stored POS payload / requested POS
+and OSP bytes**. The local baseline is the payload of the same frames
+under the same codec. The unchanged directory is excluded.
+
+| Store | Codec | Local | Balance | Slice | Slices | Masked |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| LUBM-100 | V5 | 572,288 | 318,122 / 676,990 | 240,318 / 627,716 | 559 | 82 |
+| BSBM | V5 | 599,200 | 356,093 / 679,294 | 307,308 / 626,159 | 525 | 57 |
+| WDBench | V5 | 955,776 | 569,136 / 1,103,202 | 445,692 / 1,018,220 | 648 | 323 |
+| LUBM-100 | Adaptive | 319,490 | 235,492 / 364,450 | 178,815 / 361,565 | 478 | 128 |
+| BSBM | Adaptive | 384,099 | 268,154 / 442,137 | 219,695 / 413,729 | 487 | 59 |
+| WDBench | Adaptive | 773,182 | 466,739 / 902,313 | 351,821 / 834,430 | 662 | 294 |
+
+The WDBench adaptive replay at rate 1,000 reduces local POS payload by
+54.50% with 7.92% more requested bytes. Of the 662 sliced frames, 378
+have both fewer stored bytes and fewer requested bytes than their
+`balance` choice. Across the sweep, storage and reads trade off
+monotonically. At zero price a complete 22- or 24-byte reference always
+beats a slice, whose header alone needs 27 bytes.
+
+| Reads per 1,000 | Stored B | Requested B | Sliced frames | Masked |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 245,593 | 1,535,261 | 0 | 0 |
+| 250 | 314,173 | 926,652 | 521 | 240 |
+| 500 | 337,848 | 856,138 | 626 | 280 |
+| 1,000 | 351,821 | 834,430 | 662 | 294 |
+| 2,000 | 377,315 | 817,205 | 610 | 264 |
+| 6,000 | 461,836 | 793,478 | 447 | 152 |
+
+The [77 release builds](slice-builds.jsonl) repeat the seven 65,537-row
+inputs with the environment values recorded for each variant. All
+passed native verification, dictionary parity and complete Python
+verification of 20,185,396 ordered row positions. The reused V5,
+adaptive and balance controls matched their previous file hashes.
+The [154 embedded scans](slice-reads.csv) had matching ordered digests.
+Across all builds the POS and OSP byte counters and OSP read counts
+matched the independently parsed descriptors. All second passes fit in
+the decoded cache. The builds used 1,415 unmasked and 160 masked slices.
+
+The small BSBM prefix exposes the cost omitted by the pricing rule.
+At rate 1,000 on adaptive indexes, POS payload falls from 44,802 to
+18,855 bytes and requests fall from 72,336 to 68,381 bytes. However
+the number of OSP reads rises from 128 to 501. The first scan in this
+single pilot took 596 µs for balance and 730 µs for slices. The LUBM
+prefix stores 10 extra bytes while saving 43 requested bytes. The sparse
+grid, interleaved, offset and wide inputs showed no additional savings
+at this rate. The byte results motivate testing syscall cost and workload
+skew before recommending any physical layout.

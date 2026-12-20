@@ -338,3 +338,120 @@ never changes eligibility, since the original span determines whether
 a complete reference is possible. It checks all decoded choices against
 the actual POS rows. Its CSV rows report payload sizes, excluding the
 unchanged directory. There is no timing inference from the sampled file.
+
+## Subject bit slices
+
+Set `TL_SHARED_POS=slice` to add a candidate to the priced `balance`
+policy. It uses the same `TL_POS_READS_PER_K` and does not change any OSP
+frame. POS headers `RDFPOS07` and `RDFPOS08` designate ordinary and
+adaptive OSP sources. Earlier POS encodings remain readable. A new
+candidate may borrow just part of a packed lane, even when the interval
+contains rows for other predicates.
+
+Previously the reader fetched and decoded every column of a contributing
+OSP frame. An endpoint candidate could keep some rows local.
+
+```mermaid
+flowchart LR
+  D[POS reference] --> F[Complete OSP payload]
+  F --> A[Check CRC and decode O, S and P]
+  A --> R[Project selected rows]
+  L[Optional inline POS rows] --> R
+```
+
+For a sliced frame the directory supplies P and any constant O. A
+nonconstant O lane is local. The reader requests the necessary byte
+intervals of S directly and validates them before use.
+
+```mermaid
+flowchart LR
+  K[POS last key] --> O[Predicate and object values]
+  L[Inline object lane if needed] --> O
+  D[Slice descriptors] --> B[Packed OSP subject bytes]
+  B --> V[CRC, alignment and restarts]
+  V --> M[Optional selection bitmap]
+  O --> J[Combine in logical POS order]
+  M --> J
+  J --> C[Directory fences and sorted uniqueness]
+```
+
+### Scope and correctness
+
+The extra candidate requires a single predicate and an OSP interval
+contained in at most two source frames. The writer keeps the two latest
+validated OSP payloads plus their decoded subject and predicate pairs.
+It needs no extra source reads and stores no per-predicate lists of ranks.
+For 256 triples per source frame, the extra live source data are at most
+12,342 packed bytes and 8,192 bytes of subject and predicate IDs. Allocator
+capacity, scratch arrays and the normal scatter data are additional.
+
+For a source piece starting at row `a`, containing `m` rows at bit width
+`w`, its byte range within the packed subject lane runs from
+`floor(a w / 8)` to `ceil((a + m) w / 8)`, exclusive. The first
+`a w mod 8` bits and any bits after the final field belong to neighbors.
+After alignment and clearing unused bits, every remaining field has
+exactly its original value. Ordinary and rotated offsets reuse their
+original bases. For a gap lane, the first selected absolute subject
+replaces the original base and the first gap is cleared. Interior
+absolute restarts retain their values and have their positions rebased
+by subtracting `a`. Induction within each resulting run recovers the
+original subjects. A source dictionary lane declines this candidate.
+
+The two pieces in physical order reconstruct the subjects of the full
+interval, including any other predicates. When necessary, a bitmap keeps
+exactly the positions of the target predicate. Stable filtering has the
+same order as POS at fixed predicate. The local O lane therefore pairs
+with the selected S values one for one. The projection reader enforces
+valid bounds, restart order, selection cardinality and endpoints, and the
+usual final-key and ordering checks. The old candidates remain available.
+The slice wins only if it improves the same integer objective including
+all its metadata and source bytes. Complete ties retain the prior choice.
+
+### Wire representation
+
+A sliced payload has marker 253 at offset 24, an otherwise invalid first
+lane width. The first 24 bytes are the first source descriptor. Byte 25
+contains the inline object lane flag or zero for a constant object.
+Byte 26 is the piece count, one or two. The optional second descriptor
+follows at byte 27.
+
+| Descriptor offset | Type | Meaning |
+| ---: | --- | --- |
+| 0 | u64 | Absolute offset of the first requested subject byte in OSP |
+| 8 | u64 | Original offset base or first absolute ID of the cropped gap lane |
+| 16 | u32 | CRC-32C of the exact requested bytes, including neighboring bits |
+| 20 | u8 | Covered source row count minus one |
+| 21 | u8 | Source subject lane flag |
+| 22 | u8 | Start row in the original source frame |
+| 23 | u8 | Number of interior gap restarts |
+
+All integers are little-endian. Restart records follow both descriptors
+in piece order. Each is a one-byte position and an eight-byte absolute
+ID. If the total covered row count exceeds the logical POS row count, a
+bitmap follows with the first source row in the least significant bit.
+Nonzero padding is invalid. The optional eight-byte object base and
+unaltered packed object lane finish the payload.
+
+The POS frame checksum binds its metadata, mask, restarts and any
+inline object data. Slices checksum only the borrowed bytes of the OSP
+payload. Mutating an unrelated OSP byte can leave the POS read valid.
+Full-store verification still checks every OSP frame. The independent
+Python verifier reads the complete original OSP frames, checks exact
+offsets and CRCs, reconstructs bases and restarts, rebuilds the selection
+bitmap from predicates and verifies the inline objects against OSP.
+This stricter replay avoids relying on the Rust bit alignment algorithm.
+
+```sh
+TL_SHARED_POS=slice TL_POS_READS_PER_K=1000 TL_ADAPTIVE=all \
+  "$TL" build-disk "$INPUT" "$WORK/slice" --build-external --orders=4
+"$TL" verify "$WORK/slice"
+python3 bench/vldb/verify_frames.py "$WORK/v5" "$WORK/slice"
+TRIPLELIGHT_TRACE_BLOCK_CACHE=1 cargo run --release --locked --example pos_projection_probe -- \
+  "$WORK/all" "$WORK/balance" "$WORK/slice"
+```
+
+The `projected_pos_prices` replay now also emits six `slice` rows per
+codec and sampled POS frame. Two sliced source reads can cost more in
+system calls and page faults than a single combined read of two adjacent
+full frames. Masks, alignment and filtering add CPU work. The byte model
+does not price these effects.
