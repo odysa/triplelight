@@ -126,12 +126,12 @@ def pressure(args, *, guard, recovery, guard_bytes, coverage):
             raise ValueError(f"query changed: {k}")
         queries[k] = path.read_bytes()
 
-    report = dict(memory_mib=args.memory_mib, oracle_sha256=digest(root / "oracle.json"), versions={})
+    report = dict(stats=args.stats, memory_mib=args.memory_mib, oracle_sha256=digest(root / "oracle.json"), versions={})
     for label, binary in [("A", args.baseline), ("B", args.binary)]:
         if binary is None:
             continue
         with tempfile.TemporaryFile() as trace, server(
-            binary, root / "store", True, plan_log=trace, query_memory_mib=args.memory_mib
+            binary, root / "store", args.stats, plan_log=trace, query_memory_mib=args.memory_mib
         ) as (url, _):
             results = {}
             for k, text in queries.items():
@@ -157,6 +157,7 @@ def pressure_options(sub):
     check.add_argument("--binary", type=Path, required=True)
     check.add_argument("--baseline", type=Path)
     check.add_argument("--memory-mib", type=int, default=1)
+    check.add_argument("--no-stats", dest="stats", action="store_false", help="use greedy HTTP plans")
     check.add_argument("--require-coverage", action="store_true", help="verify the default physical plans")
 
 
