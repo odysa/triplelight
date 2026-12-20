@@ -363,10 +363,26 @@ fn read_dictionary<const N: usize>(
             id.0 = id.0.rotate_right(TAG_BITS);
         }
     }
-    unpack(body, rows, col, 0, bit_width((count - 1) as u64), false)?;
-    for row in rows {
+    // Resolve each ordinal directly into its destination. At most seven
+    // bits starting anywhere in a byte fit in a two-byte window. One
+    // sentinel byte keeps the final load inside the temporary buffer.
+    const MAX_BITS: usize = (MAX_SYMBOLS - 1).ilog2() as usize + 1;
+    let mut bytes = [0u8; (ROWS * MAX_BITS).div_ceil(8) + 1];
+    let bits = bit_width((count - 1) as u64);
+    let len = packed_len(rows.len(), bits);
+    bytes[..len].copy_from_slice(take(body, len)?);
+    let used = rows.len() * usize::from(bits) % 8;
+    if used != 0 && bytes[len - 1] >> used != 0 {
+        return Err(invalid("nonzero dictionary ordinal padding"));
+    }
+    let mask = (1_u16 << bits) - 1;
+    for (i, row) in rows.iter_mut().enumerate() {
+        let bit = i * usize::from(bits);
+        let at = bit / 8;
+        let word = u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+        let ordinal = (word >> (bit % 8)) & mask;
         row[col] = dict
-            .get(row[col].0 as usize)
+            .get(usize::from(ordinal))
             .ok_or_else(|| invalid("invalid column ordinal"))?[0];
     }
     Ok(())

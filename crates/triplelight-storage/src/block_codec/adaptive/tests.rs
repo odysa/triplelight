@@ -213,3 +213,26 @@ fn collisions_preserve_first_occurrence_ordinals_up_to_the_symbol_limit() {
     assert_eq!(codes, std::array::from_fn(|i| (i % MAX_SYMBOLS) as u64));
     assert_eq!(symbolize(&values, &mut symbols, &mut codes), None);
 }
+
+#[test]
+fn dictionary_ordinals_span_bytes_and_reject_nonzero_padding() {
+    for alphabet in [2usize, 3, 5, 9, 17, 33, 65, 128] {
+        let bits = bit_width((alphabet - 1) as u64);
+        let symbols: Vec<_> = (0..alphabet as u64).collect();
+        for n in [alphabet + 1, 251, 255, 256] {
+            let codes: Vec<_> = symbols.iter().copied().cycle().take(n).collect();
+            let mut payload = vec![alphabet as u8, bits];
+            pack(&symbols, bits as usize, &mut payload);
+            pack(&codes, bits as usize, &mut payload);
+            let mut frame = lane(DICTIONARY, 1, &payload);
+            let rows = decode(&frame, n).unwrap();
+            assert!(rows.iter().zip(codes).all(|(row, c)| row[2].0 == c + 1));
+            if !(n * bits as usize).is_multiple_of(8) {
+                *frame.last_mut().unwrap() |= 0x80;
+                assert!(decode(&frame, n).is_err());
+            }
+            frame.pop();
+            assert!(decode(&frame, n).is_err());
+        }
+    }
+}
