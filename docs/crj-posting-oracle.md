@@ -2235,3 +2235,145 @@ python3 -B -m "$s" project "$PRIVATE/sink.jsonl" "$WORKER" \
     "$PRIVATE/sink-worker/probe" --revision 87cae88ea6e894e8087413adf04b22248e0c39c9 \
     > "$PRIVATE/sink-runs.jsonl"
 ```
+
+## When an optimal order can be computed with advice
+
+Consider the subproblem with one common target $t$ and a set of distinct
+sources. Reversing the graph and the requests gives the common-source
+version. A different target in a right or a joint contact can never be
+a demand. Only the left axis can supply a citation here. First remove
+free rows, which can always be finalized immediately. A left contact at
+$t$ itself would already yield direct success.
+
+Fix a reverse prefix length $y$. Let $d_s(y)$ be the least forward
+length that, with that reverse prefix, gives an ordinary physical proof
+for $(s,t)$. It is the first feasible point on $s$'s ordinary
+staircase. The following decomposition assumes access to the completed
+profiles and truth values.
+
+* For a **positive** source, create a virtual root with an arc to $s$
+  of cost $d_s(y)$. For each retained non-self neighbor $v$ with a
+  positive demanded answer, add $v\to s$ of cost its discovery rank
+  at $s$. An order must pay for one such incoming edge per vertex and
+  cannot use a directed cycle. Conversely a rooted spanning branching
+  gives a feasible parent-before-child order. The positive optimum is
+  the minimum branching cost, a classical polynomial-time problem
+  [solved by Edmonds](https://nvlpubs.nist.gov/nistpubs/jres/71B/jresv71Bn4p233_A1b.pdf).
+* For a **negative** source, if the shared reverse stream has exhausted,
+  every such row is free at this $y$. Otherwise its ordinary price is
+  the full forward length $L_s$. A shortcut is eligible only on a
+  complete nonempty window with all its non-self neighbors demanded
+  and negative. Draw arcs from the source to **all** these prerequisites.
+  Set $b_s=e_s$ for these sources (the seed end rank), $b_s=L_s$ for
+  the rest. The negative optimum equals $\sum_s b_s$ plus the minimum
+  cost of a directed feedback vertex set with weights $L_s-b_s$.
+
+For the second equality, vertices with an unmet prerequisite at their
+turn must pay full price. They intersect every directed cycle since the
+first vertex in that cycle is such a vertex. Conversely process a feedback
+set first at full price, then remove sinks of the remaining acyclic graph
+one by one at their base prices. All required predecessors are available.
+The two signs have no cross-dependency. A negative source cannot reach a
+positive source in one step, and positive citations use only true facts.
+Minimize $y$ plus the two costs over zero and the reverse thresholds.
+If every row is negative, paired execution for any fixed order costs
+exactly twice its directional optimum. Each round buys one shared
+reverse step. Until that cursor is exhausted, the current distinct
+source needs its full or shortcut price, independently of the
+other forward streams. Exhaustion stops all remaining work.
+
+### Width one
+
+Here every vertex has at most one potential prerequisite. Let $p_s$
+be its price, infinity when absent. The directed cycles of this partial
+function are vertex-disjoint. Write $b_s(y)=\min(d_s(y),p_s)$. The
+exact all-order directional cost is
+
+$$
+\min_y \left[y+\sum_s b_s(y)
+    + \sum_C\min_{s\in C}\big(d_s(y)-b_s(y)\big)\right].
+$$
+
+Every cycle $C$ must retain one ordinary anchor. Paying its smallest
+penalty suffices, since the other cheaper choices now form an acyclic
+graph. Ties can use the ordinary proof. The
+[algorithm](../bench/vldb/crj/postings/spoke_order.py) sweeps $y$ in
+increasing order. Each change decreases one $d_s$. Its anchor penalty
+is nonincreasing, so a cycle minimum can be updated in constant time.
+For $M$ staircase changes and $n$ sources the sweep, including sorting
+and order reconstruction, costs $O(n+M\log(2+M))$ after the profiles
+are available.
+
+The [checker](../bench/vldb/crj/postings/order_checks.py) validates
+each advised prefix allocation, its reconstructed order, a separate
+fixed-order cut and a real paired schedule. Across the three-vertex
+graphs, all targets, orientations and closures, the 6,144 optima agree
+with all 36,864 order evaluations. There are 896 instances with at
+least one prerequisite cycle.
+
+The following [measurements](../bench/results/crj-posting-oracle/sink/order-checks.json)
+use the hidden-exit family with $L=k^2$ and the last source as winner.
+The paired column assumes the order was supplied. Computing that advice
+from full forward profiles and the one shared reverse profile consumes
+the deliveries in the final column, even if their results are cached.
+
+| $k$ | Best directional price | Paired with advice | Blind sink policy | Full profile deliveries |
+|---:|---:|---:|---:|---:|
+| 2 | 5 | 10 | 13 | 54 |
+| 4 | 19 | 38 | 83 | 642 |
+| 8 | 71 | 142 | 583 | 9,186 |
+| 16 | 271 | 542 | 4,367 | 139,074 |
+
+### Hardness from width two
+
+Both deciding an all-order directional budget and deciding a best
+paired-execution budget are NP-complete at every fixed width at least
+two. This holds for positive-length queries on one target with only
+negative demands. For membership, guess an order and prefixes, or
+simulate the paired execution in a guessed order. Each physical
+stream is polynomial in the explicit graph size.
+
+Reduce from [Karp's Node Cover, item 5](https://www.cs.umd.edu/~gasarch/BLOGPAPERS/Karp.pdf#page=14).
+Use simple connected undirected instances with at least two vertices.
+Connectivity can be enforced by a fresh universal center with $k+2$
+additional leaves and budget $k+1$, for a nontrivial original budget
+$k$. The center is forced.
+
+Replace each undirected vertex with a root and a directed binary
+fan-out chain to its neighbors' roots. For degree above two, send one
+arc to a neighbor and the other to the next private chain vertex,
+until the last vertex has two neighbor arcs. For degree one pad the
+root with a private dead-end child. The resulting $n$ core vertices
+form a strongly connected graph. Each has two outgoing edges, including
+any edge to one of the $p$ dead ends. Every full core traversal costs
+$F=3n+p$, since it sees $2n$ edges and $n+p$ list ends.
+
+The minimum directed feedback set size equals the original vertex
+cover size $\tau$. Each undirected edge gives a directed cycle contained
+in its two endpoint gadgets. Projecting any feedback set to the owners
+of its vertices therefore covers every original edge. Conversely remove
+the roots of a vertex cover. Internal chain vertices can lie on a cycle
+only with their own root, because they have a unique incoming chain
+edge. A remaining cycle would use an edge between uncovered roots.
+
+Demand every core vertex and dead end against a fresh target with
+$nF+p+1$ otherwise isolated incoming parents. No reverse prefix within
+the full forward budget helps. A dead end needs one delivery. Every core
+vertex needs three if both its children are earlier in the order and
+$F$ otherwise. Thus
+
+$$
+ D^*_w=p+3n+(F-3)\tau.
+$$
+
+Test this expression with $k$ in place of $\tau$, or twice that value
+for the paired decision problem. This proves hardness even without
+joint contacts. The finite checker instantiates edges, a path, a
+triangle, a degree-three star and a four-cycle at widths two and four.
+It tests every core order after the dead ends, which can always move
+first without increasing cost.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_order
+python3 -B -m bench.vldb.crj.postings.order_checks | cmp - "$r/sink/order-checks.json"
+```
