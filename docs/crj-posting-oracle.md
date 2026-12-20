@@ -1914,3 +1914,55 @@ width counterexample.
 python3 -B -m unittest bench.vldb.crj.postings.test_spokes
 python3 -B -m bench.vldb.crj.postings.spoke_checks | cmp - "$r/spokes/checks.json"
 ```
+
+### Measured chronological schedules and exact cuts
+
+The [private replay driver](../bench/vldb/crj/postings/spoke_dispatch.py)
+uses the same ten first-distinct batches and the meeting trace commitments.
+The [public ledger](../bench/results/crj-posting-oracle/spokes/runs.jsonl)
+covers all 30 worker runs at `e3fcee753313bb380856af72d18b6cd5131fd384`.
+All typed answers agree with the independent reference. No eligible
+batch fell back. Every event, edge, round, prior-table hit or miss, seal,
+relay and two-sided verdict agrees with the independent replay. The
+[cut receipts](../bench/results/crj-posting-oracle/spokes/predictions.jsonl)
+include the successive lower and upper bounds. All 20 chronological
+optima closed exactly. Only the offline inspection uses those extra
+events. The ordinary optima come from the earlier prefix inspection.
+
+| Policy | Worker events | Edges | Rounds | Exact optimum | Extra offline inspections |
+|---|---:|---:|---:|---:|---:|
+| meeting | 666,578 | 413,589 | 333,289 | 409,593 | See original prefix receipts |
+| spokes1 | 587,922 | 357,717 | 293,961 | 361,926 | 208,359 |
+| spokes4 | 571,764 | 344,761 | 285,882 | 352,586 | 198,813 |
+
+| Policy | Prior misses | Prior negative | Prior positive | Seals | Two-sided seals | Two-sided positives |
+|---|---:|---:|---:|---:|---:|---:|
+| spokes1 | 8,169 | 2,699 | 38 | 2,083 | 17 | 2 |
+| spokes4 | 22,772 | 4,704 | 49 | 2,385 | 19 | 3 |
+
+The two widths reduce total graph events relative to ordinary meeting
+by 11.80% and 14.22%, respectively. Each improves seven queries and ties
+three. On `c2rpqs/143` the exact optima are 397,758, 351,671 and 342,344
+in table order. That one query supplies 93,426 of the 94,814 saved events
+at width four. These are work counts, with no wall-time guarantee.
+The two-sided columns count which proof was selected. Assessing the
+marginal benefit requires replaying the schedule without those proofs
+because a different stop changes later prefix lengths.
+
+The public command rechecks per-query comparisons and the arithmetic
+of bound refinement. Privately regenerating the cuts also checks the
+native proposed flow on each pass. Use the original `SOURCE`, `STORE`,
+`READER`, ordinary trace directories and `flow` helper specified above.
+Set `WORKER` to a separately built `wdbench-ids` at the indicated revision.
+
+```sh
+s=bench.vldb.crj.postings.spoke_dispatch
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/spokes.jsonl"
+cmp "$PRIVATE/spokes.jsonl" "$r/spokes/predictions.jsonl"
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/spoke-worker"
+python3 -B -m "$s" project "$PRIVATE/spokes.jsonl" "$WORKER" \
+    "$PRIVATE/spoke-worker/probe" --revision e3fcee753313bb380856af72d18b6cd5131fd384 \
+    > "$PRIVATE/spoke-runs.jsonl"
+```
