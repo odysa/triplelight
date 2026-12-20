@@ -53,8 +53,13 @@ fn ucschar(c: char) -> bool {
         || (0x10000..=0xdfffd).contains(&n) && (n & 0xffff) <= 0xfffd
 }
 fn iprivate(c: char) -> bool { matches!(c as u32, 0xe000..=0xf8ff | 0xf0000..=0xffffd | 0x100000..=0x10fffd) }
-fn unreserved(c: char) -> bool { c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~') || (!c.is_ascii() && ucschar(c)) }
-fn sub_delim(c: char) -> bool { matches!(c, '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=') }
+const fn ascii_unreserved(c: char) -> bool { c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~') }
+fn unreserved(c: char) -> bool { ascii_unreserved(c) || (!c.is_ascii() && ucschar(c)) }
+const fn sub_delim(c: char) -> bool { matches!(c, '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=') }
+
+fn valid_escape(bytes: &[u8]) -> bool {
+    matches!(bytes, [b'%', a, b, ..] if a.is_ascii_hexdigit() && b.is_ascii_hexdigit())
+}
 
 /// Validate a component and its percent escapes in one pass.
 fn component(input: &str, allowed: impl Fn(char) -> bool) -> Result<(), InvalidIri> {
@@ -63,7 +68,7 @@ fn component(input: &str, allowed: impl Fn(char) -> bool) -> Result<(), InvalidI
     while i < bytes.len() {
         let b = bytes[i];
         if b == b'%' {
-            if !(bytes.get(i + 1).is_some_and(u8::is_ascii_hexdigit) && bytes.get(i + 2).is_some_and(u8::is_ascii_hexdigit)) { return Err(InvalidIri) }
+            if !valid_escape(&bytes[i..]) { return Err(InvalidIri) }
             i += 3;
         } else if b.is_ascii() {
             if !allowed(char::from(b)) { return Err(InvalidIri) }
@@ -100,11 +105,47 @@ fn authority(input: &str) -> Result<(), InvalidIri> {
     }
     Ok(())
 }
+/// ASCII unreserved and sub-delimiter characters are legal in a registered
+/// host, path, query and fragment. A slash or question mark either starts a
+/// component or is legal there. Flag percent escapes for a separate check
+/// and leave any context-dependent character to the full grammar.
+fn simple_components(input: &str) -> bool {
+    const FRAGMENT: u8 = 1;
+    const ESCAPE: u8 = 2;
+    const OTHER: u8 = 4;
+    const CLASS: [u8; 256] = {
+        let mut table = [OTHER; 256];
+        let mut i = 0;
+        while i < 128 {
+            let c = i as u8 as char;
+            if ascii_unreserved(c) || sub_delim(c) || matches!(c, '/' | '?') {
+                table[i] = 0;
+            }
+            i += 1;
+        }
+        table[b'#' as usize] = FRAGMENT;
+        table[b'%' as usize] = ESCAPE;
+        table
+    };
+    let mut fragments = 0usize;
+    let mut flags = 0;
+    for b in input.bytes() {
+        let class = CLASS[b as usize];
+        flags |= class;
+        fragments += usize::from(class & FRAGMENT);
+    }
+    flags & OTHER == 0 && fragments <= 1
+        && (flags & ESCAPE == 0 || input.match_indices('%').all(|(i, _)| valid_escape(&input.as_bytes()[i..])))
+}
 fn validate_absolute(input: &str) -> Result<(), InvalidIri> {
     let (scheme, remainder) = input.split_once(':').ok_or(InvalidIri)?;
     let mut chars = scheme.chars();
     if !chars.next().is_some_and(|c| c.is_ascii_alphabetic()) ||
         !chars.all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)) { return Err(InvalidIri) }
+    if simple_components(remainder) { return Ok(()) }
+    validate_components(remainder)
+}
+fn validate_components(remainder: &str) -> Result<(), InvalidIri> {
     let (before_fragment, fragment) = match remainder.split_once('#') { Some((a, b)) => (a, Some(b)), None => (remainder, None) };
     if let Some(fragment) = fragment { component(fragment, |c| unreserved(c) || sub_delim(c) || ":@/?".contains(c))?; }
     let (before_query, query) = match before_fragment.split_once('?') { Some((a, b)) => (a, Some(b)), None => (before_fragment, None) };
@@ -213,6 +254,20 @@ fn resolve_reference(base: &str, reference: &str) -> Result<Iri, InvalidIri> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn simple_components_agree_with_the_full_grammar() {
+        for prefix in ["", "//", "//h/", "?", "?#"] {
+            for a in 0..=127u8 {
+                for b in 0..=127u8 {
+                    let rest = format!("{prefix}{}{}", char::from(a), char::from(b));
+                    assert_eq!(validate_absolute(&format!("a:{rest}")), validate_components(&rest), "{rest:?}");
+                }
+            }
+        }
+        for rest in ["", "//", "//?x?", "#", "//#?", "///###", "<x>", "x>y", "%2F", "%20%20", "//host/%09%zz", "%#1", "//h:80/", "猫", "?#猫"] {
+            assert_eq!(validate_absolute(&format!("a:{rest}")), validate_components(rest), "{rest:?}");
+        }
+    }
     #[test]
     fn preserves_valid_iris_without_normalization() {
         for iri in ["urn:example:猫", "https://user:pass@[2001:db8::1]:443/a%20b?x=1#frag", "file:///tmp/a", "a:", "https://example.org/?a?b"] {
