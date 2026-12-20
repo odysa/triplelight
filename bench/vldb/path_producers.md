@@ -66,3 +66,41 @@ its separate disk block cache.
 
 Run the offline controls with `python3 -m unittest bench.vldb.test_path_membership
 bench.vldb.test_path_producers`.
+
+## Isolate sparse edge lookup before a product
+
+Use this synthetic suite with a baseline that already filters the producer
+while scanning it. Older engines can materialize over a billion combinations
+on the empty case before testing the path. Set `W` to a fresh directory and
+use the two release directories above. Keep the default sizes for coverage.
+
+```sh
+python3 bench/vldb/path_products.py prepare "$W" --binary "$A/triplelight"
+python3 bench/vldb/modes.py "$W/queries" "$W/store" "$W/pair.json" \
+  --baseline "$A" --release "$B" --runs 5
+python3 bench/vldb/path_membership.py verify "$W" "$W/pair.json"
+python3 bench/vldb/path_products.py pressure "$W" "$W/pressure.json" \
+  --baseline "$A/triplelight" --binary "$B/triplelight" --memory-mib 1 --require-coverage
+python3 -m unittest bench.vldb.test_path_products
+```
+
+The defaults use 8,192 items and 32 colors. The Python oracle follows incoming
+edges to find every valid key, then joins the resulting edges with independent
+color, mode and member domains. Several paths lead to the same key. Only
+different input edges can add witnesses. The control with a hidden key thus
+returns the same item three times per color. The query with no hits can
+avoid reading any of its 4,096 independent pool members.
+
+| Controls | Default rows per query | What they check |
+|---|---:|---|
+| object, subject | 160, 128 | Both index directions and identity versus positive reachability |
+| hidden, three | 160, 480 | Duplicate projected solutions and a third factor |
+| miss | 0 | Empty selection before multiplying the other domains |
+| broad, skew | 512, 512 | Fall back for a large closure or a high-degree accepted key |
+
+The coverage check requires the sparse plan on the first five and the
+ordinary evaluator on the last two. The pressure guard yields 262,208
+three-column rows, so the default 1 MiB limit must reject it. As above,
+both servers must answer the recovery query after that refusal. Vary
+`--items` to scale the scanned edge domain or `--colors` to scale the
+answer. Omit `--require-coverage` when changing these parameters.
