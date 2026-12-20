@@ -143,6 +143,9 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.ground_checks | cmp - bench/results/crj-posting-oracle/sink/ground-checks.json
           python3 -B -m bench.vldb.crj.postings.sink_dispatch report > "$RUNNER_TEMP/crj-sink-ledger.json"
           python3 -B -m bench.vldb.crj.postings.ground_dispatch report > "$RUNNER_TEMP/crj-ground-ledger.json"
+          python3 -B -m bench.vldb.crj.postings.ground_replay report > "$RUNNER_TEMP/crj-order-witnesses.json"
+          python3 -B -m bench.vldb.crj.postings.sink_checks --solo | cmp - bench/results/crj-posting-oracle/solo/checks.json
+          python3 -B -m bench.vldb.crj.postings.sink_dispatch --solo report > "$RUNNER_TEMP/crj-solo-ledger.json"
           python3 -B -m bench.vldb.crj.postings.relay_dispatch report > "$RUNNER_TEMP/crj-relay-ledger.json"
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch report > "$RUNNER_TEMP/crj-spokes-ledger.json"
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch --ablate report > "$RUNNER_TEMP/crj-axes-ledger.json"
