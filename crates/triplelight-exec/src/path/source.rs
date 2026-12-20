@@ -2,6 +2,7 @@
 //! suffix. Propagate possible witnesses backwards first, then select on
 //! the source column as the BGP is produced. The producer still determines
 //! input order and multiplicity, including repeated values of that column.
+mod closed;
 mod factors;
 
 use super::{Ctx, GraphPattern, Perm, Row, Slot, Snapshot, UNBOUND};

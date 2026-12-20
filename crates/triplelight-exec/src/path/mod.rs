@@ -45,7 +45,6 @@
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
 mod choice;
-mod closed;
 mod crj;
 pub(crate) use crj::Crj;
 mod cycles;
