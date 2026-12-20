@@ -18,6 +18,7 @@ enum Plan {
     Overlap,
     Count,
     Pivot,
+    Lazy,
 }
 
 fn policy() -> Option<Plan> {
@@ -27,6 +28,7 @@ fn policy() -> Option<Plan> {
         Ok("overlap") => Some(Plan::Overlap),
         Ok("count") => Some(Plan::Count),
         Ok("pivot") => Some(Plan::Pivot),
+        Ok("lazy") => Some(Plan::Lazy),
         _ => None,
     })
 }
@@ -117,7 +119,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     // The aggregate caller checks the sole COUNT(*), grouping and input.
     pub(crate) fn try_count_open(&self, inner: &GraphPattern) -> Option<u64> {
         let plan = policy()?;
-        if !matches!(plan, Plan::Count | Plan::Pivot) {
+        if !matches!(plan, Plan::Count | Plan::Pivot | Plan::Lazy) {
             return None;
         }
         let GraphPattern::Join { left, right } = inner else {
@@ -215,13 +217,39 @@ impl Suffix {
         Some(lower)
     }
 
+    fn lazy<S: Snapshot + ?Sized>(
+        &self,
+        ctx: &Scope<'_, S>,
+        mut total: u64,
+        trace: Option<&mut Diagnostics>,
+    ) -> Option<u64> {
+        let mut cover = pivot::Lazy::new(ctx, self.incoming(), self.walk.predicate?)?;
+        let hits = self.overlap(
+            ctx.graph,
+            || ctx.check(),
+            |key, suffix| {
+                let n = cover.extra(key, || ctx.check())?;
+                let degree = count(suffix, &[self.edge, key]);
+                total = total.checked_add(degree.checked_mul(n)?)?;
+                Some(true)
+            },
+        )?;
+        if let Some(t) = trace {
+            t.note("overlap_keys", hits);
+            cover.report(t);
+        }
+        Some(total)
+    }
+
     fn aggregate<S: Snapshot + ?Sized>(&self, ctx: &Scope<'_, S>, plan: Plan) -> Option<u64> {
         let edges = ctx
             .graph
             .count(Perm::Pso, &[self.edge])
             .unwrap_or_else(|e| storage_failure(e));
         let mut trace = Diagnostics::open();
-        let pivot = if plan == Plan::Pivot {
+        let pivot = if plan == Plan::Lazy {
+            self.lazy(ctx, edges, trace.as_mut())
+        } else if plan == Plan::Pivot {
             self.walk.predicate.and_then(|p| {
                 pivot::count_union(ctx, self.incoming(), p, self.edge, edges, trace.as_mut())
             })
@@ -233,8 +261,13 @@ impl Suffix {
             t.note("suffix_edges", edges);
             t.note("multiplicity", result.unwrap_or(0));
             t.note("fallback", result.is_none());
-            t.note("pivot_declined", plan == Plan::Pivot && pivot.is_none());
-            let label = if pivot.is_some() {
+            t.note(
+                "pivot_declined",
+                matches!(plan, Plan::Pivot | Plan::Lazy) && pivot.is_none(),
+            );
+            let label = if plan == Plan::Lazy && pivot.is_some() {
+                "open-lazy"
+            } else if pivot.is_some() {
                 "open-pivot"
             } else {
                 "open-count"

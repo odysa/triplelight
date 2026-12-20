@@ -58,7 +58,7 @@ impl Diagnostics {
                 .open(path)
                 .and_then(|mut f| f.write_all(body.as_bytes()))
             {
-                eprintln!("TL_CRJ_CLOSED_LOG write failed: {error}");
+                eprintln!("property path diagnostics write failed: {error}");
             }
         }
     }

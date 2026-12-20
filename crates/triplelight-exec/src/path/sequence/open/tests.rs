@@ -80,6 +80,7 @@ fn all_three_vertex_steps_keep_identity_overlap_and_hidden_witnesses_in_order() 
             let n = expected.len() as u64;
             assert!(query.one_step(&scope, 7).unwrap() <= n);
             assert_eq!(query.backwards(&scope, 7, None), Some(n));
+            assert_eq!(query.lazy(&scope, 7, None), Some(n));
             assert_eq!(
                 pivot::count_union(&scope, query.incoming(), TermId(8), TermId(9), 7, None),
                 Some(n)
@@ -112,7 +113,7 @@ fn pivot_union_counts_repeated_leaves_cycles_and_maximum_ids_only_once() {
         interrupt: None,
     };
     let query = shape(false);
-    for plan in [Plan::Count, Plan::Pivot] {
+    for plan in [Plan::Lazy, Plan::Count, Plan::Pivot] {
         assert_eq!(query.aggregate(&scope, plan), Some(9));
     }
     assert_eq!(budget.used(), 0);
@@ -131,7 +132,7 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
             budget: Some(&budget),
             interrupt: None,
         };
-        for plan in [Plan::Pivot, Plan::Count] {
+        for plan in [Plan::Lazy, Plan::Pivot, Plan::Count] {
             if let Some(n) = query.aggregate(&scope, plan) {
                 assert_eq!(n, 6);
             }
@@ -142,7 +143,13 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
         drop(reservation);
         assert_eq!(budget.used(), 0);
     }
-    for plan in [Plan::Count, Plan::Pivot, Plan::Overlap, Plan::Witness] {
+    for plan in [
+        Plan::Lazy,
+        Plan::Count,
+        Plan::Pivot,
+        Plan::Overlap,
+        Plan::Witness,
+    ] {
         let result = std::panic::catch_unwind(|| {
             let stop = Interrupt::new();
             stop.cancel();
@@ -151,7 +158,7 @@ fn every_refused_stage_releases_memory_and_cancelled_search_never_publishes_rows
                 budget: Some(&budget),
                 interrupt: Some(&stop),
             };
-            if matches!(plan, Plan::Pivot | Plan::Count) {
+            if matches!(plan, Plan::Pivot | Plan::Count | Plan::Lazy) {
                 query.aggregate(&scope, plan);
             } else {
                 query.rows(&scope, plan);
@@ -174,7 +181,10 @@ fn pivot_declines_excess_work_and_scalar_fallback_remains_exact() {
         interrupt: None,
     };
     assert!(pivot::count_union(&scope, Perm::Pos, TermId(8), TermId(9), 18, None).is_none());
-    assert_eq!(shape(false).aggregate(&scope, Plan::Pivot), Some(324));
+    assert!(shape(false).lazy(&scope, 18, None).is_none());
+    for plan in [Plan::Pivot, Plan::Lazy] {
+        assert_eq!(shape(false).aggregate(&scope, plan), Some(324));
+    }
 }
 
 #[test]
@@ -212,9 +222,36 @@ fn every_four_vertex_step_matches_weighted_transitive_closure() {
             interrupt: None,
         };
         assert_eq!(
+            shape(false).lazy(&scope, 10, None),
+            Some(expected),
+            "mask {bits}"
+        );
+        assert_eq!(
             pivot::count_union(&scope, Perm::Pos, TermId(8), TermId(9), 10, None),
             Some(expected),
             "mask {bits}"
         );
     }
+}
+
+#[test]
+fn lazy_skips_both_inactive_targets_and_a_leaf_range_larger_than_the_budget() {
+    let mut data = vec![[1, 9, 2], [1, 9, 3], [2, 8, 1], [1, 8, 2]];
+    for i in 0..700 {
+        data.push([100 + i, 8, 1]);
+        data.push([900 + i, 8, 1700 + i]);
+    }
+    let graph = Triples::new(&data);
+    let budget = MemoryBudget::new(4096);
+    let scope = Scope {
+        graph: &graph,
+        budget: Some(&budget),
+        interrupt: None,
+    };
+    let query = shape(false);
+    assert!(pivot::count_union(&scope, Perm::Pos, TermId(8), TermId(9), 2, None).is_none());
+    assert!(query.backwards(&scope, 2, None).is_none());
+    assert_eq!(query.lazy(&scope, 2, None), Some(1404));
+    assert!(query.lazy(&scope, u64::MAX, None).is_none());
+    assert_eq!(budget.used(), 0);
 }

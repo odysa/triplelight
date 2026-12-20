@@ -54,9 +54,12 @@ fn arm() -> Option<String> {
     if std::env::var_os("TL_CRJ_STRIP").is_some() {
         return None;
     }
-    std::env::var("TL_CRJ_OPEN")
-        .ok()
-        .filter(|name| matches!(name.as_str(), "witness" | "overlap" | "count" | "pivot"))
+    std::env::var("TL_CRJ_OPEN").ok().filter(|name| {
+        matches!(
+            name.as_str(),
+            "witness" | "overlap" | "count" | "pivot" | "lazy"
+        )
+    })
 }
 
 #[test]
@@ -74,18 +77,21 @@ fn open_star_preserves_private_keys_and_the_full_order_in_both_directions() {
             let (rows, trace) = execute(&graph, &request);
             assert_eq!(rows, execute(&graph, &reference).0, "{request}");
             if let Some(plan) = arm() {
-                let strategy =
-                    if projection.starts_with('(') && matches!(plan.as_str(), "count" | "pivot") {
-                        if plan == "pivot" && step != ":missing" {
-                            "open-pivot"
-                        } else {
-                            "open-count"
-                        }
-                    } else if plan != "witness" && disjoint {
-                        "open-empty"
+                let strategy = if projection.starts_with('(')
+                    && matches!(plan.as_str(), "count" | "pivot" | "lazy")
+                {
+                    if plan == "lazy" && step != ":missing" {
+                        "open-lazy"
+                    } else if plan == "pivot" && step != ":missing" {
+                        "open-pivot"
                     } else {
-                        "open-witness"
-                    };
+                        "open-count"
+                    }
+                } else if plan != "witness" && disjoint {
+                    "open-empty"
+                } else {
+                    "open-witness"
+                };
                 assert!(
                     trace.contains(&format!("strategy={strategy}")),
                     "{request} {trace}"
@@ -128,7 +134,9 @@ fn optional_scope_bound_sources_and_projection_do_not_lose_duplicates() {
             "{q}"
         );
         assert!(
-            !trace.contains("strategy=open-count") && !trace.contains("strategy=open-pivot"),
+            !trace.contains("strategy=open-count")
+                && !trace.contains("strategy=open-pivot")
+                && !trace.contains("strategy=open-lazy"),
             "{q} {trace}"
         );
     }

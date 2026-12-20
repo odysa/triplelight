@@ -2,8 +2,10 @@
 //! Count the union of their full postings. Keep the largest posting
 //! compressed, using its cardinality and successor queries for subtraction.
 use super::{Diagnostics, Perm, Probe, Scope, Snapshot, TermId, UNBOUND, count, seek};
+use crate::{id_hash::FastSet, limits::Reservation};
 use std::{cmp::Reverse, collections::BinaryHeap};
 
+#[derive(Clone, Copy)]
 struct Key {
     id: TermId,
     degree: u64,
@@ -15,6 +17,9 @@ struct Cover {
     keys: Vec<Key>,
     seen: Vec<bool>,
     queue: Vec<usize>,
+}
+
+struct Union {
     residual: BinaryHeap<Entry>,
     fuel: u64,
     active: u64,
@@ -24,16 +29,12 @@ struct Cover {
 }
 
 impl Cover {
-    fn spend(&mut self) -> Option<()> {
-        self.fuel = self.fuel.checked_sub(1)?;
-        Some(())
-    }
-
     /// Breadth-first search in the induced graph on step targets. Seek
     /// past all other predecessors, including high-degree leaf ranges.
     fn collect(
         &mut self,
         root: usize,
+        union: &mut Union,
         index: &mut dyn Probe,
         p: TermId,
         check: &impl Fn(),
@@ -49,7 +50,6 @@ impl Cover {
         while head < self.queue.len() {
             let current = self.queue[head];
             head += 1;
-            self.active += 1;
             let row = [p, self.keys[current].id];
             if self.keys[current].degree > self.keys[pivot].degree {
                 pivot = current
@@ -57,7 +57,7 @@ impl Cover {
             let mut i = 0;
             while i < self.keys.len() {
                 check();
-                self.spend()?;
+                union.spend()?;
                 let Some(v) = seek(index, &row, self.keys[i].id) else {
                     break;
                 };
@@ -76,27 +76,52 @@ impl Cover {
         }
         Some(pivot)
     }
+}
+
+impl Union {
+    fn new(capacity: usize, fuel: u64) -> Self {
+        Self {
+            residual: BinaryHeap::with_capacity(capacity),
+            fuel,
+            active: 0,
+            pivot_values: 0,
+            residual_values: 0,
+            membership: 0,
+        }
+    }
+
+    fn spend(&mut self) -> Option<()> {
+        self.fuel = self.fuel.checked_sub(1)?;
+        Some(())
+    }
+
+    fn report(&self, t: &mut Diagnostics) {
+        t.note("active_rows", self.active);
+        t.note("pivot_values", self.pivot_values);
+        t.note("residual_values", self.residual_values);
+        t.note("membership_seeks", self.membership);
+    }
 
     /// All distinct nonroot predecessors in the pivot contribute once.
     /// Merge the remaining postings, ignoring the root, duplicates and
     /// members of the pivot. Reuse the pivot successor across gaps.
     fn extra(
         &mut self,
-        root: usize,
+        target: TermId,
+        pivot: Key,
+        postings: impl Iterator<Item = TermId>,
         index: &mut dyn Probe,
         p: TermId,
         check: &impl Fn(),
     ) -> Option<u64> {
-        let pivot = self.collect(root, index, p, check)?;
-        let target = self.keys[root].id;
-        let row = [p, self.keys[pivot].id];
-        self.pivot_values = self.pivot_values.saturating_add(self.keys[pivot].degree);
+        let row = [p, pivot.id];
+        self.pivot_values = self.pivot_values.saturating_add(pivot.degree);
         let cycle = seek(index, &row, target) == Some(target);
-        let mut n = self.keys[pivot].degree.checked_sub(u64::from(cycle))?;
-        for &i in &self.queue {
-            if i != pivot {
+        let mut n = pivot.degree.checked_sub(u64::from(cycle))?;
+        for key in postings {
+            self.active += 1;
+            if key != pivot.id {
                 check();
-                let key = self.keys[i].id;
                 let first = seek(index, &[p, key], UNBOUND)?;
                 self.residual.push(Reverse((first, key)));
             }
@@ -169,13 +194,8 @@ pub(super) fn count_union<S: Snapshot + ?Sized>(
         keys,
         seen: vec![false; n],
         queue: Vec::with_capacity(n),
-        residual: BinaryHeap::with_capacity(n),
-        fuel,
-        active: 0,
-        pivot_values: 0,
-        residual_values: 0,
-        membership: 0,
     };
+    let mut union = Union::new(n, fuel);
     let mut suffix = ctx.graph.probe(Perm::Pso);
     let mut total = base;
     let mut hits = 0;
@@ -186,17 +206,151 @@ pub(super) fn count_union<S: Snapshot + ?Sized>(
             continue;
         }
         hits += 1;
-        let extra = cover.extra(i, &mut *index, p, &|| ctx.check())?;
+        let pivot = cover.collect(i, &mut union, &mut *index, p, &|| ctx.check())?;
+        let extra = union.extra(
+            cover.keys[i].id,
+            cover.keys[pivot],
+            cover.queue.iter().map(|&rank| cover.keys[rank].id),
+            &mut *index,
+            p,
+            &|| ctx.check(),
+        )?;
         total = total.checked_add(degree.checked_mul(extra)?)?;
     }
     if let Some(t) = trace {
         t.note("step_keys", n);
         t.note("overlap_keys", hits);
-        t.note("active_rows", cover.active);
-        t.note("pivot_values", cover.pivot_values);
-        t.note("residual_values", cover.residual_values);
-        t.note("membership_seeks", cover.membership);
+        union.report(t);
         t.note("pivot_bytes", unit * cap as u64);
     }
     Some(total)
+}
+
+/// Stream the same induced search by co-seeking the next predecessor
+/// directly against the index of step targets. Retain no global key array.
+/// The queue contains only active postings for the current suffix key.
+pub(super) struct Lazy<'a> {
+    _work: Option<Reservation<'a>>,
+    index: Box<dyn Probe + 'a>,
+    domain: Box<dyn Probe + 'a>,
+    predicate: TermId,
+    limit: usize,
+    queue: Vec<TermId>,
+    seen: FastSet<TermId>,
+    union: Union,
+    peak: usize,
+    seeks: u64,
+}
+
+impl<'a> Lazy<'a> {
+    // One queue slot and one heap entry. Allow an additional 40 bytes per
+    // ID plus fixed slack for the hash table, reserved before insertion.
+    const UNIT: u64 = 64;
+    const FIXED: u64 = 256;
+
+    pub(super) fn new<S: Snapshot + ?Sized>(
+        ctx: &Scope<'a, S>,
+        incoming: Perm,
+        predicate: TermId,
+    ) -> Option<Self> {
+        let mut index = ctx.graph.probe(incoming);
+        let edges = count(&mut *index, &[predicate]);
+        let mut n = edges.min(1 << 16);
+        if let Some(b) = ctx.budget {
+            n = n.min(b.available().saturating_sub(Self::FIXED) / Self::UNIT);
+        }
+        if n == 0 && edges != 0 {
+            return None;
+        }
+        let work = ctx
+            .budget
+            .map(|b| b.try_charge(n * Self::UNIT + Self::FIXED))
+            .transpose()
+            .ok()?;
+        let limit = n as usize;
+        let mut seen = FastSet::default();
+        seen.try_reserve(limit).ok()?;
+        Some(Self {
+            _work: work,
+            index,
+            domain: ctx.graph.probe(incoming),
+            predicate,
+            limit,
+            queue: Vec::with_capacity(limit),
+            seen,
+            union: Union::new(limit, edges.saturating_mul(16)),
+            peak: 0,
+            seeks: 0,
+        })
+    }
+
+    pub(super) fn report(&self, t: &mut Diagnostics) {
+        self.union.report(t);
+        t.note("pivot_bytes", self.limit as u64 * Self::UNIT + Self::FIXED);
+        t.note("max_active", self.peak);
+        t.note("induced_seeks", self.seeks);
+    }
+
+    fn discover(&mut self, key: TermId, check: &impl Fn()) -> Option<()> {
+        let row = [self.predicate, key];
+        let mut from = UNBOUND;
+        loop {
+            check();
+            self.union.spend()?;
+            self.seeks += 1;
+            let Some(x) = seek(&mut *self.index, &row, from) else {
+                break;
+            };
+            self.seeks += 1;
+            let Some(next) = seek(&mut *self.domain, &[self.predicate], x) else {
+                break;
+            };
+            if next != x {
+                from = next;
+                continue;
+            }
+            if !self.seen.contains(&x) {
+                if self.queue.len() == self.limit {
+                    return None;
+                }
+                self.seen.insert(x);
+                self.queue.push(x);
+            }
+            let Some(after) = x.0.checked_add(1) else {
+                break;
+            };
+            from = TermId(after);
+        }
+        Some(())
+    }
+
+    pub(super) fn extra(&mut self, root: TermId, check: impl Fn()) -> Option<u64> {
+        self.queue.clear();
+        self.seen.clear();
+        self.seen.insert(root);
+        self.queue.push(root);
+        let mut head = 0;
+        let mut pivot = Key {
+            id: root,
+            degree: 0,
+        };
+        while head < self.queue.len() {
+            let id = self.queue[head];
+            head += 1;
+            let degree = count(&mut *self.index, &[self.predicate, id]);
+            if degree > pivot.degree {
+                pivot = Key { id, degree }
+            }
+            self.discover(id, &check)?;
+        }
+        self.peak = self.peak.max(self.queue.len());
+        self.union.extra(
+            root,
+            pivot,
+            self.queue.iter().copied(),
+            &mut *self.index,
+            self.predicate,
+            &check,
+        )
+    }
 }
