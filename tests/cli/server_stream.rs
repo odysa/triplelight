@@ -31,9 +31,13 @@ fn start(name: &str, rows: usize) -> Server {
 }
 
 fn query(port: u16, version: &str, q: &str) -> Vec<u8> {
+    query_with_accept(port, version, q, "application/sparql-results+json")
+}
+
+fn query_with_accept(port: u16, version: &str, q: &str, accept: &str) -> Vec<u8> {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(120))).unwrap();
-    write!(s, "POST /sparql HTTP/{version}\r\nHost: localhost\r\nContent-Type: application/sparql-query\r\nAccept: application/sparql-results+json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{q}", q.len()).unwrap();
+    write!(s, "POST /sparql HTTP/{version}\r\nHost: localhost\r\nContent-Type: application/sparql-query\r\nAccept: {accept}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{q}", q.len()).unwrap();
     let mut r = Vec::new();
     s.read_to_end(&mut r).unwrap();
     r
@@ -79,6 +83,29 @@ fn a_large_json_answer_is_chunked_complete_and_identical_over_http_1_0() {
     assert!(head10.starts_with("HTTP/1.1 200") || head10.starts_with("HTTP/1.0 200"), "{head10}");
     assert!(!head10.to_ascii_lowercase().contains("transfer-encoding: chunked"), "{head10}");
     assert_eq!(identity, chunked);
+}
+
+#[test]
+fn delimited_negotiation_preserves_exact_fields_and_non_select_formats() {
+    let server = start("delimited", 2);
+    let post = |accept, query| body_of(&query_with_accept(server.1, "1.1", query, accept));
+    let q = r#"SELECT ?s ?o ?text ?missing WHERE {
+        ?s <urn:p> ?o VALUES (?text ?missing) { ("a,\"b\"\n\tα"@fr UNDEF) }
+    } ORDER BY DESC(?s)"#;
+    let (head, body) = post("text/csv, text/tab-separated-values;q=0.8", q);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.to_ascii_lowercase().contains("content-type: text/csv; charset=utf-8\r\n"), "{head}");
+    assert_eq!(body, "s,o,text,missing\r\nurn:s1,v1,\"a,\"\"b\"\"\n\tα\",\r\nurn:s0,v0,\"a,\"\"b\"\"\n\tα\",\r\n".as_bytes());
+    let (head, body) = post("text/csv;q=0, TEXT/TAB-SEPARATED-VALUES", q);
+    assert!(head.to_ascii_lowercase().contains("content-type: text/tab-separated-values; charset=utf-8\r\n"), "{head}");
+    assert_eq!(body, "?s\t?o\t?text\t?missing\n<urn:s1>\t\"v1\"\t\"a,\\\"b\\\"\\n\\tα\"@fr\t\n<urn:s0>\t\"v0\"\t\"a,\\\"b\\\"\\n\\tα\"@fr\t\n".as_bytes());
+    let (head, body) = post("text/csv", "ASK { ?s <urn:p> ?o }");
+    assert!(head.contains("application/sparql-results+json"), "{head}");
+    assert_eq!(body, br#"{"head":{},"boolean":true}"#);
+    let (head, body) = post("text/tab-separated-values", "CONSTRUCT { <urn:s0> <urn:p> ?o } WHERE { <urn:s0> <urn:p> ?o }");
+    assert!(head.contains("application/n-triples"), "{head}");
+    assert_eq!(body, b"<urn:s0> <urn:p> \"v0\" .\n");
+    assert!(post("text/csv", "SELECT ?s WHERE {").0.starts_with("HTTP/1.1 400"));
 }
 
 #[test]
@@ -153,6 +180,84 @@ fn source_error_keeps_the_written_prefix_framed() {
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     assert_eq!(body_of(&output).1, b"{");
     assert!(output.ends_with(b"0\r\n\r\n"));
+}
+
+#[test]
+fn direct_windows_match_eager_projection_and_pin_the_snapshot_during_updates() {
+    use triplelight::exec::{Interrupt, MemoryBudget, Options, QueryResult, query_with, results::{JsonQuery, query_for_json, serialize_ids_v}};
+    use triplelight::storage::{DiskBase, MemorySnapshot, Snapshot};
+    use triplelight::store::{Store, StoreUpdate};
+
+    fn check(s: &impl Snapshot, text: &str, between: impl FnOnce()) {
+        let opts = Options { raw_ids: true, ..Default::default() };
+        let QueryResult::Ids(rows) = query_with(s, text, &opts).unwrap() else { panic!("{text}") };
+        let expected = serialize_ids_v(&rows, s, s.has_rdf12_terms()).unwrap();
+        let JsonQuery::Scan(scan) = query_for_json(s, text, &opts).unwrap() else { panic!("eager: {text}") };
+        assert_eq!(scan.content_type().contains("version=1.2"), s.has_rdf12_terms());
+        let mut windows = scan.windows(s);
+        let mut actual = windows.next().unwrap().unwrap().concat();
+        assert!(!actual.ends_with("]}}"));
+        between();
+        for chunks in windows { actual.extend(chunks.unwrap()); }
+        assert!(actual == expected, "mismatched projection for {text}");
+    }
+
+    // One formatting worker means an 8K window. Exercise an exact window
+    // boundary, a partial final window, reordered columns and duplicate bags.
+    rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| {
+        let mut nt = String::new();
+        for i in 0..12_288 {
+            nt.push_str(&format!("<urn:s{i}> <urn:p> <urn:o> .\n<urn:s> <urn:p{i}> <urn:o> .\n<urn:s> <urn:p> \"v{i} \\\"東京\\n\" .\n"));
+        }
+        #[cfg(feature = "rdf-12")]
+        nt.push_str("<urn:s> <urn:p> \"test\"@en--ltr .\n");
+        let queries = [
+            "SELECT ?p ?s ?o { ?s ?p ?o }",
+            "SELECT ?o ?s { ?s <urn:p> ?o }",
+            "SELECT ?p { ?s ?p <urn:o> }",
+            "SELECT ?p ?o { <urn:s> ?p ?o }",
+            "SELECT ?p { <urn:s> ?p <urn:o> }",
+            "SELECT ?s { ?s <urn:p> <urn:o> }",
+            "SELECT ?o { <urn:s> <urn:p> ?o }",
+        ];
+        let mem = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+        for q in queries { check(&mem, q, || {}); }
+        let opts = Options { raw_ids: true, ..Default::default() };
+        for q in [
+            "SELECT ?s { ?s <urn:p> ?s }",
+            "SELECT ?missing { ?s <urn:p> ?o }",
+            "SELECT ?s { ?s <urn:absent> ?o }",
+            "SELECT DISTINCT ?s { ?s <urn:p> ?o }",
+            "SELECT ?s { ?s ?p ?o } LIMIT 1",
+            "SELECT ?s { ?s ?p ?o FILTER (isIRI(?o)) }",
+            "SELECT ?o { <urn:s0> <urn:p> ?o }",
+        ] {
+            assert!(matches!(query_for_json(&mem, q, &opts), Ok(JsonQuery::Buffered(_))), "{q}");
+        }
+        let budget = MemoryBudget::new(32 << 20);
+        let stop = Interrupt::new();
+        for opts in [Options { memory_budget: Some(&budget), ..opts }, Options { interrupt: Some(&stop), ..opts }] {
+            assert!(matches!(query_for_json(&mem, queries[5], &opts), Ok(JsonQuery::Buffered(_))));
+        }
+        stop.cancel();
+        assert!(matches!(query_for_json(&mem, queries[5], &Options { interrupt: Some(&stop), ..opts }),
+            Err(e) if e.kind == triplelight::exec::QueryErrorKind::Cancelled));
+
+        // The disk base keeps four indexes. The subject/object prefix
+        // reads OSP instead of SOP. Both old and new views must work.
+        let dir = std::env::temp_dir().join(format!("tl-scan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("input.nt");
+        std::fs::write(&input, nt).unwrap();
+        let store = Store::open_with(dir.join("db"), Some(&input), Box::new(DiskBase { workers: 1 })).unwrap();
+        check(&*store.snapshot(), queries[4], || {
+            store.update("DELETE DATA { <urn:s> <urn:p9999> <urn:o> }; INSERT DATA { <urn:s> <urn:new> <urn:o> }").unwrap();
+        });
+        check(&*store.snapshot(), queries[4], || {});
+        drop(store);
+        std::fs::remove_dir_all(dir).unwrap();
+    });
 }
 
 #[cfg(feature = "rdf-12")]

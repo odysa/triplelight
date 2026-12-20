@@ -1,0 +1,69 @@
+# Import a trusted dictionary-coded HDT benchmark
+
+The separate `triplelight-import-hdt` tool reads a four-section,
+front-coded dictionary and bitmap triples in SPO order. It supports the
+trusted benchmark layout below. Keep arbitrary uploads out of this tool.
+The underlying HDT reader can allocate for lengths from file headers.
+The Rust crate has its own lockfile. The database and query server have
+no dependency on the HDT parser or its query index.
+
+## Reproduce the derived WDBench base
+
+Obtain the HDT from the [Zenodo release](https://doi.org/10.5281/zenodo.13741626).
+Set `hdt` to its local path and `work` to a directory on a disk with ample
+free space. The input alone occupies 13,455,782,866 bytes. Leave space
+for the published base, temporary sorted runs and separate verification.
+The destination must be new. Use release builds, a 64-bit host and one
+worker for the measured configuration.
+
+```bash
+set -euo pipefail
+export RAYON_NUM_THREADS=4
+sha=d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f
+printf '%s  %s\n' "$sha" "$hdt" | sha256sum -c -
+m=bench/vldb/hdt/Cargo.toml
+cargo test --locked --release --manifest-path "$m" --target-dir "$work/build"
+cargo build --locked --release --manifest-path "$m" --target-dir "$work/build"
+cargo build --locked --release --features server --bin triplelight --target-dir "$work/build"
+bin=$work/build/release
+/usr/bin/time -v "$bin/triplelight-import-hdt" "$hdt" "$work/base" 1 1253567798 --wdbench-13741626
+mkdir -p "$work/verify"
+sha256sum "$work/base/MANIFEST"
+/usr/bin/time -v "$bin/triplelight" verify "$work/base" --scratch="$work/verify" --cache-mb=128
+```
+
+With the flag omitted, the ordinary strict parser rejects invalid terms.
+The explicit variant hashes the entire opened input and rewinds the same
+descriptor. It checks dictionary dimensions, protects the replacement
+namespace against collisions and requires exactly one language-tag
+replacement and 54 IRI substitutions. See the [one-based object ID
+ledger](../wdbench/variant.json). Object IDs in that ledger include the
+shared prefix. No triples are dropped. The original and derived graphs
+can answer queries differently. Use [the sensitivity protocol](../wdbench/sensitivity.md)
+and report the graph label with every measurement.
+
+## How the input flows
+
+The adapter checks front-coded blocks and dictionary sections, maps
+overlapping subject and object domains and keeps the predicate
+namespace distinct. It checks the SPO order and the declared number of
+edges. It holds the bitmaps and predicate sequence while streaming packed
+object IDs with a bounded read buffer. It builds no reverse HDT index.
+There is no graph-sized N-Triples text intermediate.
+
+The [external builder](../../../crates/triplelight-storage/src/external_build/coded.rs)
+accepts two iterators. Their contract is independent of HDT.
+
+1. Each successful term has the next zero-based source code. The builder
+   completes this pass before reading the first edge.
+2. Edge items contain three u32 codes. Each must address an existing
+   term in a valid RDF position. Every code must be used. Equal terms
+   may have different source codes and duplicate triples collapse.
+3. The translation table needs eight bytes and one usage bit per
+   source code. If it cannot fit the advisory build budget, the build
+   fails before publication. Other index and staging memory is separate.
+
+The [Wave 48 receipt](../../../docs/perf-vldb-wave48.md) pins the
+measured tool revisions, binary hashes, counts and costs. For exact
+historical timing reproduction build those revisions in separate trees.
+Use [the WDBench driver](../wdbench/README.md) for query coverage.

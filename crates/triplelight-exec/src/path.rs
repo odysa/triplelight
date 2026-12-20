@@ -184,13 +184,52 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         })
     }
 
+    /// Test a bag of bound sources against a fixed endpoint. Reversing
+    /// the entire link handles a fixed subject and an incoming object.
+    fn filter_reachable(&self, s: Endpoint, p: &P, o: Endpoint, rows: &mut Vec<Row>) -> bool {
+        let (key, target, mut reverse) = match (s, o) {
+            (Endpoint::Column(k), Endpoint::Term(x)) => (k, x, false),
+            (Endpoint::Term(x), Endpoint::Column(k)) => (k, x, true),
+            _ => return false,
+        };
+        let mut path = p;
+        while let P::Rev(q) = path { reverse = !reverse; path = q; }
+        let (P::Star(q) | P::Plus(q)) = path else { return false };
+        let Some((id, dir)) = simple_link(q, reverse) else { return false };
+        let zero = matches!(path, P::Star(_));
+        let mut identity = zero;
+        for (i, row) in rows.iter().enumerate() {
+            if i.is_multiple_of(4096) { self.check() }
+            if row[key] == UNBOUND { return false }
+            identity &= row[key] == target;
+        }
+        if identity { return true }
+        let spare = (rows.capacity() - rows.len()) as u64 * size_of::<Row>() as u64;
+        let _input = self.reserve((rows.len() as u64).saturating_mul(self.row_bytes()).saturating_add(spare));
+        let memory = self.reserve(4 * Membership::NODE_BYTES);
+        let mut search = on_data!(self, |g| Membership::new(g, id, dir, target, zero, memory));
+        let mut i = 0usize;
+        rows.retain(|row| {
+            if i.is_multiple_of(4096) { self.check() }
+            i += 1;
+            search.reaches(row[key], || self.check())
+        });
+        self.check();
+        true
+    }
+
     pub(super) fn eval_path(&self, subject: &TermPattern, path: &Ppe, object: &TermPattern, input: Vec<Row>) -> Vec<Row> {
         if input.is_empty() { return input }
         let (Some(s), Some(o)) = (self.endpoint(subject), self.endpoint(object)) else {
             return Vec::new();
         };
         let p = self.resolve_path(path);
-        let out = self.expand_path(s, &p, o, input);
+        let mut input = input;
+        let out = if self.filter_reachable(s, &p, o, &mut input) {
+            input
+        } else {
+            self.expand_path(s, &p, o, input)
+        };
         #[cfg(feature = "rdf-12")]
         let out = {
             let mut rows = out;
@@ -1158,6 +1197,210 @@ fn prefix_sum(v: &mut [u32]) {
     for x in v { acc += *x; *x = acc }
 }
 
+/// A fixed-endpoint closure over already bound rows is an existence test.
+/// A forward DFS and a reverse search take turns, one index seek each.
+/// They share one verdict per node for this operator and active graph.
+///
+/// Each forward node is opened at most once over *all* source bindings.
+/// A witness proves every open DFS node: tree ancestors reach the current
+/// vertex, and each suspended component still on Tarjan's stack has a
+/// back path to one such ancestor. A component popped normally instead
+/// has exhausted all exits without finding a witness. Conversely, once
+/// the reverse queue empties, its discovered set is the exact answer.
+#[derive(Clone, Copy)]
+enum Verdict {
+    Active(usize),
+    No,
+    Yes,
+    /// A successful node also discovered (and queued) in reverse.
+    Reverse,
+}
+
+struct Frame {
+    last: TermId,
+    index: usize,
+    low: usize,
+}
+
+impl Frame {
+    /// The target can be a direct witness even inside a redundant run.
+    fn skip_through(&mut self, mut through: u64, target: TermId) {
+        if self.last < target { through = through.min(target.0 - 1); }
+        self.last = TermId(through);
+    }
+}
+
+struct Membership<'a> {
+    predicate: TermId,
+    target: TermId,
+    forward: Box<dyn crate::storage::Probe + 'a>,
+    backward: Box<dyn crate::storage::Probe + 'a>,
+    verdicts: FastMap<TermId, Verdict>,
+    active: Vec<TermId>,
+    path: Vec<Frame>,
+    queue: std::collections::VecDeque<TermId>,
+    last: TermId,
+    memory: Option<crate::Reservation<'a>>,
+}
+
+impl<'a> Membership<'a> {
+    // Map entry, open frame, active stack and reverse frontier with
+    // headroom for hash load and geometric growth.
+    const NODE_BYTES: u64 = 192;
+
+    fn new<S: Snapshot + ?Sized>(
+        g: &'a S, predicate: TermId, reverse: bool, target: TermId, zero: bool, memory: Option<crate::Reservation<'a>>,
+    ) -> Self {
+        let (f, b) = if reverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
+        let mut search = Self {
+            predicate, target, forward: g.probe(f), backward: g.probe(b),
+            verdicts: FastMap::default(), active: Vec::new(), path: Vec::new(),
+            queue: std::collections::VecDeque::new(), last: UNBOUND, memory,
+        };
+        search.room();
+        search.queue.push_back(target);
+        // For '+' the target is a possible *source* only via a cycle.
+        if zero { search.verdicts.insert(target, Verdict::Reverse); }
+        search
+    }
+
+    /// Reserve before inserting a new vertex. The reverse seed can
+    /// occupy a frontier position without a corresponding '+' verdict.
+    fn room(&mut self) {
+        if let Some(memory) = &mut self.memory {
+            let bytes = Self::NODE_BYTES.saturating_mul((self.verdicts.len() as u64 + 2).max(4));
+            if bytes > memory.bytes() {
+                memory.try_resize(bytes).unwrap_or_else(|e| crate::limits::over_budget(e));
+            }
+        }
+    }
+
+    fn open(&mut self, node: TermId) {
+        self.room();
+        let low = self.active.len();
+        self.verdicts.insert(node, Verdict::Active(low));
+        self.active.push(node);
+        self.path.push(Frame { last: UNBOUND, index: low, low });
+    }
+
+    fn resolve(&mut self, start: usize, verdict: Verdict, check: &impl Fn()) {
+        for (i, node) in self.active.drain(start..).enumerate() {
+            if i != 0 && i.is_multiple_of(4096) { check() }
+            let state = self.verdicts.get_mut(&node).unwrap();
+            if !matches!(state, Verdict::Reverse) { *state = verdict }
+        }
+    }
+
+    fn next(probe: &mut dyn crate::storage::Probe, p: TermId, x: TermId, last: &mut TermId) -> Option<TermId> {
+        // UNBOUND is zero and graph IDs are strictly positive.
+        let from = TermId(last.0.checked_add(1)?);
+        *last = probe.seek(&[p, x], from).unwrap_or_else(|e| storage_failure(e))?;
+        Some(*last)
+    }
+
+    /// A reverse hit can prove an ancestor without proving an active
+    /// descendant. Return the hit's discovery index. Forward search can
+    /// use it when the current vertex is an ancestor of the hit.
+    fn reverse_step(&mut self) -> Option<usize> {
+        let x = self.queue[0];
+        let Some(y) = Self::next(&mut *self.backward, self.predicate, x, &mut self.last) else {
+            self.queue.pop_front();
+            self.last = UNBOUND;
+            return None;
+        };
+        let hit = match self.verdicts.get(&y) {
+            Some(Verdict::Reverse) => return None,
+            Some(Verdict::Active(i)) => Some(*i),
+            Some(Verdict::Yes) => None,
+            Some(Verdict::No) => unreachable!("a completed negative component cannot reach the target"),
+            None => { self.room(); None }
+        };
+        self.verdicts.insert(y, Verdict::Reverse);
+        if y != self.target { self.queue.push_back(y); }
+        hit
+    }
+
+    fn reaches(&mut self, source: TermId, check: impl Fn()) -> bool {
+        if let Some(v) = self.verdicts.get(&source) {
+            return matches!(v, Verdict::Yes | Verdict::Reverse);
+        }
+        if self.queue.is_empty() { return false }
+        check();
+        self.open(source);
+        let (mut lo, mut hi) = (source.0, source.0);
+        let mut proven = 0usize;
+        let mut steps = 0usize;
+        loop {
+            steps += 1;
+            if steps.is_multiple_of(2048) { check() }
+            if let Some(index) = self.reverse_step() { proven = proven.max(index + 1); }
+            if self.queue.is_empty() {
+                // Unmarked vertices have no route to the target. Keep
+                // exact reverse marks even on the interrupted DFS stack.
+                self.resolve(0, Verdict::No, &check);
+                self.path.clear();
+                return matches!(self.verdicts[&source], Verdict::Reverse);
+            }
+            let frame = self.path.last_mut().unwrap();
+            if frame.index < proven {
+                self.resolve(0, Verdict::Yes, &check);
+                self.path.clear();
+                return true;
+            }
+            let x = self.active[frame.index];
+            // A frame at lowlink zero already reaches the root, which
+            // reaches every active vertex. If the unique active IDs fill
+            // an interval, its internal edges cannot add a witness or
+            // lower this lowlink. Stale extrema after pops only prevent
+            // the cardinality equality. No IDs are inferred from order.
+            if frame.low == 0 && hi - lo == self.active.len() as u64 - 1
+                && frame.last.0 >= lo - 1 && frame.last.0 < hi
+            {
+                frame.skip_through(hi, self.target);
+            }
+            let Some(y) = Self::next(&mut *self.forward, self.predicate, x, &mut frame.last) else {
+                let closed = self.path.pop().unwrap();
+                if closed.last == UNBOUND && let Some(parent) = self.path.last_mut()
+                    && let Some(next) = x.0.checked_add(1)
+                {
+                    // No outgoing edge here. A one-key seek proves the same
+                    // for every ID up to the next source of this predicate.
+                    // Skip those sinks in the parent's adjacency, except for
+                    // the target itself, which needs no further edge.
+                    let source = self.forward.seek(&[self.predicate], TermId(next))
+                        .unwrap_or_else(|e| storage_failure(e));
+                    parent.skip_through(source.map_or(u64::MAX, |id| id.0 - 1), self.target);
+                }
+                if closed.index == closed.low {
+                    self.resolve(closed.index, Verdict::No, &check);
+                } else {
+                    let parent = self.path.last_mut().unwrap();
+                    parent.low = parent.low.min(closed.low);
+                }
+                if self.path.is_empty() { return false }
+                continue;
+            };
+            // The nonempty edge into the target also proves '+' when
+            // searching from the target itself.
+            let state = self.verdicts.get(&y);
+            if y == self.target || matches!(state, Some(Verdict::Yes | Verdict::Reverse)) {
+                self.resolve(0, Verdict::Yes, &check);
+                self.path.clear();
+                return true;
+            }
+            match state {
+                Some(Verdict::Active(i)) => frame.low = frame.low.min(*i),
+                Some(_) => {}
+                None => {
+                    lo = lo.min(y.0);
+                    hi = hi.max(y.0);
+                    self.open(y);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod csr_tests {
     use super::*;
@@ -1167,6 +1410,162 @@ mod csr_tests {
     const P2: u64 = 1001;
     /// An ID in no triple (a constant written in the query that is not in the graph).
     const ABSENT: u64 = 9999;
+
+    /// Independent Warshall oracle for every directed graph on three
+    /// nodes, both directions, every source order and all four targets
+    /// (including one term outside the graph).
+    #[test]
+    fn membership_matches_every_three_node_graph() {
+        for bits in 0usize..512 {
+            let mut triples = Vec::new();
+            let mut reachable = [[false; 4]; 4];
+            for (i, row) in reachable[..3].iter_mut().enumerate() {
+                for (j, slot) in row[..3].iter_mut().enumerate() {
+                    if bits & (1 << (3 * i + j)) != 0 {
+                        *slot = true;
+                        triples.push([i as u64 + 1, P1, j as u64 + 1]);
+                    }
+                }
+            }
+            for k in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 {
+                        reachable[i][j] |= reachable[i][k] && reachable[k][j];
+                    }
+                }
+            }
+            let snap = Triples::new(&triples);
+            for reverse in [false, true] {
+                for zero in [false, true] {
+                    for target in 0..4 {
+                        for order in [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]] {
+                            let id = |i: usize| TermId(i as u64 + 1);
+                            let mut search = Membership::new(&snap, TermId(P1), reverse, id(target), zero, None);
+                            for from in order.into_iter().chain([3,2,0,1]) {
+                                let expected = (zero && from == target)
+                                    || if reverse { reachable[target][from] } else { reachable[from][target] };
+                                assert_eq!(search.reaches(id(from), || {}), expected,
+                                    "{bits:b} reverse={reverse} zero={zero} {order:?} {from}->{target}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reverse_hit_does_not_certify_a_dead_descendant() {
+        // While 5 explores 2, reverse search from 10 discovers 5. The
+        // tree edge 5 -> 2 gives no proof in the opposite direction.
+        let graph = Triples::new(&[[1,P1,10], [5,P1,2], [5,P1,10], [2,P1,3], [3,P1,2]]);
+        let mut search = Membership::new(&graph, TermId(P1), false, TermId(10), false, None);
+        for (id, yes) in [(5,true), (2,false), (3,false), (1,true), (10,false)] {
+            assert_eq!(search.reaches(TermId(id), || {}), yes, "{id}");
+        }
+    }
+
+    use std::cell::Cell;
+
+    fn metered<'a>(graph: &'a Triples, reverse: bool, target: u64, calls: &'a Cell<usize>) -> Membership<'a> {
+        use crate::storage::{Probe, StorageError};
+        struct Meter<'a>(Box<dyn Probe + 'a>, &'a Cell<usize>);
+        impl Probe for Meter<'_> {
+            fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(prefix) }
+            fn seek(&mut self, prefix: &[TermId], from: TermId) -> Result<Option<TermId>, StorageError> {
+                self.1.set(self.1.get() + 1);
+                self.0.seek(prefix, from)
+            }
+        }
+        let mut search = Membership::new(graph, TermId(P1), reverse, TermId(target), false, None);
+        search.forward = Box::new(Meter(search.forward, calls));
+        search.backward = Box::new(Meter(search.backward, calls));
+        search
+    }
+
+    #[test]
+    fn a_sink_interval_can_contain_a_direct_witness_or_end_before_an_indirect_one() {
+        for direct in [false, true] {
+            for via in [false, true] {
+                let mut edges: Vec<_> = (100..1124).filter(|&id| direct || id != 900).map(|id| [5000,P1,id]).collect();
+                edges.extend((1..65).map(|id| [id,P1,900]));
+                if via { edges.push([1001,P1,900]); }
+                for reverse in [false, true] {
+                    if reverse { for edge in &mut edges { edge.swap(0, 2) } }
+                    let graph = Triples::new(&edges);
+                    let calls = Cell::new(0usize);
+                    let mut search = metered(&graph, reverse, 900, &calls);
+                    assert_eq!(search.reaches(TermId(5000), || {}), direct || via);
+                    assert!(calls.get() <= 16, "{}", calls.get());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dense_active_interval_skips_internal_edges_without_losing_an_exit() {
+        for exit in [false, true] {
+            let mut edges: Vec<_> = (100..132).flat_map(|x| (100..132).map(move |y| [x,P1,y])).collect();
+            edges.extend((2000..2512).map(|s| [s,P1,5000]));
+            if exit { edges.push([131,P1,5000]); }
+            let graph = Triples::new(&edges);
+            let calls = Cell::new(0usize);
+            let mut search = metered(&graph, false, 5000, &calls);
+            for x in 100..132 {
+                assert_eq!(search.reaches(TermId(x), || {}), exit);
+            }
+            // One back edge, one tree edge and one end marker per vertex,
+            // plus the reverse work. Neither side exhausts its adjacency.
+            assert!(calls.get() <= 32 * 6, "{}", calls.get());
+        }
+    }
+
+    #[test]
+    fn shared_suffix_and_dead_cycle_are_not_walked_per_source() {
+        const TARGET: u64 = 5000;
+        for positive in [false, true] {
+            let mut edges: Vec<_> = (100..148).map(|s| [s,P1,1]).collect();
+            edges.extend((1..32).map(|s| [s,P1,s + 1]));
+            edges.push([32,P1,if positive { TARGET } else { 1 }]);
+            // A full reverse traversal must read 512 unrelated incoming
+            // edges. Forward DFS per distinct source takes >= 48 * 33.
+            edges.extend((2000..2512).map(|s| [s,P1,TARGET]));
+            let graph = Triples::new(&edges);
+            let calls = Cell::new(0usize);
+            let mut search = metered(&graph, false, TARGET, &calls);
+            for id in 100..148 { assert_eq!(search.reaches(TermId(id), || {}), positive) }
+            // At most one edge and an end marker for each of the 80
+            // forward vertices, plus at most as many reverse probes.
+            let before = calls.get();
+            assert!(before <= 320, "{before}");
+            for id in (100..148).rev() { assert_eq!(search.reaches(TermId(id), || {}), positive) }
+            assert_eq!(calls.get(), before);
+        }
+    }
+
+    #[test]
+    fn membership_matches_seek_bfs_on_larger_interlocking_components() {
+        for seed in [13, 210, 0xdcea_2173] {
+            let mut edges = graph(seed);
+            edges.extend([[2, P1, u64::MAX], [u64::MAX, P1, 200]]);
+            let snap = Triples::new(&edges);
+            let c = ctx(&snap, false, CsrLimits::default());
+            for reverse in [false, true] {
+                for zero in [false, true] {
+                    let p = if zero { P::Star(Box::new(link(P1))) } else { P::Plus(Box::new(link(P1))) };
+                    for target in [1, 24, 200, u64::MAX] {
+                        let mut search = Membership::new(&snap, TermId(P1), reverse, TermId(target), zero, None);
+                        for x in (1..=60).rev().chain([200, 210, u64::MAX, ABSENT, 1, 24]) {
+                            let mut ends = c.terms();
+                            c.step(&p, reverse, TermId(x), &mut ends);
+                            assert_eq!(search.reaches(TermId(x), || {}), ends.values.contains(&TermId(target)),
+                                "seed={seed} reverse={reverse} zero={zero} {x}->{target}");
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /// Random graph over nodes 1..=60 with two predicates: cycles, self-loops, nodes 200..=209 only as objects, and
     /// nodes that occur only under the other predicate.

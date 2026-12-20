@@ -4,6 +4,9 @@ This protocol measures how many complete answers TripleLight returns under
 fixed budgets. It runs one observation per query per mode. Use a separate
 repeated-run design for performance rankings.
 
+[Build the derived base from the pinned HDT](../hdt/README.md) and keep the
+import and deep verification receipts with the query evidence.
+
 ## Scope and provenance
 
 The input is the [Zenodo HDT release](https://doi.org/10.5281/zenodo.13741626)
@@ -254,6 +257,12 @@ before filesystem and buffer overhead. The serialized index has two
 bitmaps, one offset per triple, one offset per distinct subject-predicate
 pair and one count per predicate. With up to 31 bits per offset, allow
 about 9.4 GiB after the build. Measure actual space on the target machine.
+
+### Check sensitivity to the object mapping
+
+The [mapping sensitivity audit](sensitivity.md) classifies patterns using
+the affected predicates and two independent parsers. This structural
+check leaves typed answer coverage and graph-variant labels unchanged.
 
 ### Verify the derived graph
 
