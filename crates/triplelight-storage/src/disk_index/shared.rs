@@ -13,6 +13,8 @@ const PARTIAL: &[u8; 8] = b"RDFPOS05";
 const PARTIAL_ADAPTIVE: &[u8; 8] = b"RDFPOS06";
 const SLICED: &[u8; 8] = b"RDFPOS07";
 const SLICED_ADAPTIVE: &[u8; 8] = b"RDFPOS08";
+const CAPPED: &[u8; 8] = b"RDFPOS09";
+const CAPPED_ADAPTIVE: &[u8; 8] = b"RDFPOS10";
 pub(super) const REFERENCE: usize = 22;
 pub(super) const FILTER_REFERENCE: usize = REFERENCE + 2;
 
@@ -22,9 +24,22 @@ pub(super) enum Projection {
     Filtered,
     Partial,
     Sliced,
+    Capped,
 }
 
 impl Projection {
+    pub(super) fn partial(self) -> bool {
+        matches!(self, Self::Partial | Self::Sliced | Self::Capped)
+    }
+
+    pub(super) fn accepts_slice(self, data: &[u8]) -> bool {
+        match self {
+            Self::Sliced => block_codec::slice::encoded(data),
+            Self::Capped => block_codec::slice::encoded(data) || block_codec::slice::merged(data),
+            _ => false,
+        }
+    }
+
     pub(super) fn magic(self, adaptive: bool) -> &'static [u8; 8] {
         match (self, adaptive) {
             (Self::Direct, false) => MAGIC,
@@ -35,6 +50,8 @@ impl Projection {
             (Self::Partial, true) => PARTIAL_ADAPTIVE,
             (Self::Sliced, false) => SLICED,
             (Self::Sliced, true) => SLICED_ADAPTIVE,
+            (Self::Capped, false) => CAPPED,
+            (Self::Capped, true) => CAPPED_ADAPTIVE,
         }
     }
 }
@@ -49,6 +66,8 @@ pub(super) fn format(magic: &[u8]) -> Option<(Format, Projection)> {
         m if m == PARTIAL_ADAPTIVE => Some((Format::Adaptive, Projection::Partial)),
         m if m == SLICED => Some((Format::Rotated, Projection::Sliced)),
         m if m == SLICED_ADAPTIVE => Some((Format::Adaptive, Projection::Sliced)),
+        m if m == CAPPED => Some((Format::Rotated, Projection::Capped)),
+        m if m == CAPPED_ADAPTIVE => Some((Format::Adaptive, Projection::Capped)),
         _ => None,
     }
 }

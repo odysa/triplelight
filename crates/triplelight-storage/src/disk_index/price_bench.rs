@@ -234,13 +234,14 @@ fn projected_pos_prices() {
             let range =
                 || window.interval((first % BLOCK_ROWS) as usize, (last - first + 1) as usize);
             if let Some(out) = &mut output {
-                let candidates = balance::alternatives(
+                let candidates = balance::Frame::new(
                     rows,
                     version,
                     whole.as_deref(),
                     edges.as_ref().and_then(|e| e.donors(&donor, first, last)),
                     can_slice.then(range),
                 )
+                .alternatives()
                 .unwrap();
                 export_menu(out, &file, codec, (id, a, b), rows, &candidates);
             }
@@ -252,9 +253,9 @@ fn projected_pos_prices() {
                         .filter(|_| policy != "budget")
                         .and_then(|e| e.donors(&donor, first, last));
                     let slice = (policy == "slice" && can_slice).then(range);
-                    let data =
-                        balance::choose(rate, rows, version, whole.as_deref(), donors, slice)
-                            .unwrap();
+                    let data = balance::Frame::new(rows, version, whole.as_deref(), donors, slice)
+                        .choose(rate)
+                        .unwrap();
                     let stored = data.len();
                     let (kind, source, _) = check(&file, codec, &data, rows, 0, &mut decoded);
                     assert!(stored <= local && prev.0 <= stored && prev.1 >= stored + source);

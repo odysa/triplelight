@@ -10,6 +10,7 @@ const ROWS: usize = 256;
 const HEADER: usize = header_len(3);
 const PIECE: usize = 24;
 const MARKER: u8 = 253;
+const MERGED: u8 = 252;
 type Key = [TermId; 3];
 
 fn width(flag: u8) -> Option<usize> {
@@ -265,24 +266,55 @@ fn decode_subjects<const N: usize>(
     Ok(())
 }
 
+fn packed_range(piece: &[u8]) -> Option<Range<u64>> {
+    let skip = usize::from(piece[22]);
+    let count = usize::from(piece[20]) + 1;
+    let bits = width(piece[21])?;
+    let size = ((skip * bits) % 8 + count * bits).div_ceil(8);
+    let offset = u64::from_le_bytes(piece[..8].try_into().unwrap());
+    let end = offset.checked_add(size as u64)?;
+    (size > 0).then_some(offset..end)
+}
+
 // Reading a small intervening gap may cost less than a second
 // positional read. Only the two individual ranges are consumed.
 fn combined(first: &[u8], second: &[u8], limit: u16) -> Option<Range<u64>> {
-    let range = |piece: &[u8]| {
-        let skip = usize::from(piece[22]);
-        let count = usize::from(piece[20]) + 1;
-        let bits = width(piece[21])?;
-        let size = ((skip * bits) % 8 + count * bits).div_ceil(8);
-        let offset = u64::from_le_bytes(piece[..8].try_into().unwrap());
-        let end = offset.checked_add(size as u64)?;
-        (size > 0).then_some(offset..end)
-    };
-    let left = range(first)?;
-    let right = range(second)?;
+    let left = packed_range(first)?;
+    let right = packed_range(second)?;
     let gap = right.start.checked_sub(left.end)?;
     let max_bytes = (2 * (HEADER + 24 * ROWS)) as u64;
     (gap <= u64::from(limit) && right.end - left.start <= max_bytes)
         .then_some(left.start..right.end)
+}
+
+/// Exact requests of a newly encoded slice. A caller may alternatively
+/// persist the combined interval when both pieces require source bytes.
+pub(crate) fn requests(data: &[u8]) -> (usize, usize, Option<usize>) {
+    let first = packed_range(data);
+    let next = (data[26] == 2).then_some(&data[HEADER..]);
+    let second = next.and_then(packed_range);
+    let mut size = 0;
+    let mut calls = 0;
+    for range in [first, second].into_iter().flatten() {
+        size += (range.end - range.start) as usize;
+        calls += 1;
+    }
+    let merged = next
+        .and_then(|piece| combined(data, piece, u16::MAX))
+        .map(|range| (range.end - range.start) as usize);
+    (size, calls, merged)
+}
+
+pub(crate) fn require_merge(data: &mut [u8]) -> io::Result<()> {
+    if requests(data).2.is_none() {
+        return Err(invalid("POS replay lost its combined read"));
+    }
+    data[24] = MERGED;
+    Ok(())
+}
+
+pub(crate) fn merged(data: &[u8]) -> bool {
+    data.get(24) == Some(&MERGED)
 }
 
 pub(crate) fn project<const N: usize>(
@@ -297,7 +329,7 @@ pub(crate) fn project<const N: usize>(
     if N != 3
         || !(1..=ROWS).contains(&n)
         || data.len() < HEADER
-        || !encoded(data)
+        || !(encoded(data) || merged(data))
         || !matches!(data[26], 1 | 2)
     {
         return Err(invalid("invalid sliced POS frame"));
@@ -317,12 +349,15 @@ pub(crate) fn project<const N: usize>(
     if total < n {
         return Err(invalid("short subject selection"));
     }
+    let max_gap = if merged(data) { u16::MAX } else { max_gap };
     let joined = if max_gap != 0
         && let Some(range) = second.and_then(|next| combined(data, next, max_gap))
     {
         let mut bytes = vec![0; (range.end - range.start) as usize];
         read(range.start, &mut bytes)?;
         Some((range.start, bytes))
+    } else if merged(data) {
+        return Err(invalid("invalid mandatory combined read"));
     } else {
         None
     };

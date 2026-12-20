@@ -70,14 +70,23 @@ fn borrowed_bits_cross_boundaries_preserve_resets_and_check_selection() {
                     let gap = combined(&data, &data[HEADER..], u16::MAX).unwrap();
                     let extra = (gap.end - gap.start) as usize - charge;
                     assert!(extra > 0);
-                    for limit in [extra - 1, extra, extra + 1] {
+                    assert_eq!(requests(&data), (charge, 2, Some(charge + extra)));
+                    let mut fixed = data.clone();
+                    require_merge(&mut fixed).unwrap();
+                    assert!(merged(&fixed) && !encoded(&fixed));
+                    for (payload, limit, joined) in [
+                        (&data, extra - 1, false),
+                        (&data, extra, true),
+                        (&data, extra + 1, true),
+                        (&fixed, 0, true),
+                    ] {
                         let mut calls = Vec::new();
                         let mut decoded = Vec::new();
                         let mut run = |source: &[u8]| {
                             calls.clear();
                             project(
                                 codec,
-                                &data,
+                                payload,
                                 expected.len(),
                                 *expected.last().unwrap(),
                                 &mut decoded,
@@ -90,16 +99,18 @@ fn borrowed_bits_cross_boundaries_preserve_resets_and_check_selection() {
                                 },
                             )?;
                             assert_eq!(decoded, expected);
-                            assert_eq!(calls.len(), if limit >= extra { 1 } else { 2 });
+                            assert_eq!(calls.len(), if joined { 1 } else { 2 });
                             assert_eq!(
                                 calls.iter().sum::<usize>(),
-                                charge + if limit >= extra { extra } else { 0 }
+                                charge + if joined { extra } else { 0 }
                             );
                             Ok::<_, io::Error>(())
                         };
                         run(&file).unwrap();
                         assert!(run(&stale).is_err());
                     }
+                    fixed[HEADER..HEADER + 8].copy_from_slice(&data[..8]);
+                    assert!(read(&fixed, &file).is_err());
                     for end in 0..data.len() {
                         assert!(read(&data[..end], &file).is_err());
                     }
@@ -146,6 +157,9 @@ fn rotated_and_constant_subject_lanes_round_trip() {
             .encode(&make(&rows, Format::Rotated), &rows)
             .unwrap();
         assert_eq!(charge > 0, shuffled);
+        assert!(require_merge(&mut data.clone()).is_err());
+        let mut invalid = data.clone();
+        invalid[24] = MERGED;
         let mut out = Vec::new();
         project(
             Format::Rotated,
@@ -162,6 +176,18 @@ fn rotated_and_constant_subject_lanes_round_trip() {
         )
         .unwrap();
         assert_eq!(out, rows);
+        assert!(
+            project(
+                Format::Rotated,
+                &invalid,
+                rows.len(),
+                *rows.last().unwrap(),
+                &mut out,
+                0,
+                |_, _| panic!("no read before rejecting missing second interval"),
+            )
+            .is_err()
+        );
     }
 }
 

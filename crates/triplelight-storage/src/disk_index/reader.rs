@@ -76,13 +76,12 @@ where
             {
                 super::shared::project(source, bytes, n, codec, out)?;
             } else if let Some(source) = &self.osp
-                && matches!(self.pos_kind, Some(super::shared::Projection::Partial | super::shared::Projection::Sliced))
+                && self.pos_kind.is_some_and(super::shared::Projection::partial)
                 && super::balance::has_donor(bytes)
             {
                 super::balance::project(source, bytes, n, codec, out)?;
             } else if let Some(source) = &self.osp
-                && self.pos_kind == Some(super::shared::Projection::Sliced)
-                && block_codec::slice::encoded(bytes)
+                && self.pos_kind.is_some_and(|kind| kind.accepts_slice(bytes))
             {
                 block_codec::slice::project(codec, bytes, n, self.last_keys[idx], out, self.slice_gap, |offset, buf| {
                     if offset < super::HEADER || offset.checked_add(buf.len() as u64).is_none() {

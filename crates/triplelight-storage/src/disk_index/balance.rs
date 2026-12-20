@@ -1,6 +1,9 @@
 //! Choose POS representations at a specified price for uncached reads.
 //! Each candidate is self-contained and the directory is fixed size. The
 //! sum of the per-frame minima is therefore optimal for the additive model.
+mod calls;
+pub(super) use calls::assign;
+
 use super::{
     BLOCK_ROWS, DiskIndex, Format, HEADER, IndexVersion, invalid, read_exact_at_traced, shared,
 };
@@ -10,20 +13,13 @@ use std::{borrow::Cow, fs::File, io};
 const ROWS: usize = BLOCK_ROWS as usize;
 const FRAME_HEADER: usize = block_codec::header_len(3);
 const TRAILER: usize = 17;
+const INLINE: u8 = 0;
+const WHOLE: u8 = 1;
+const SLICE: u8 = 2;
+const MERGED: u8 = 3;
 const PREFIX: u8 = 254;
 const SUFFIX: u8 = 255;
 const PER_K: u32 = 1000;
-
-pub(super) fn read_rate(input: Option<&str>) -> io::Result<u32> {
-    input.map_or(Ok(PER_K), |s| {
-        s.parse::<u32>().map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "TL_POS_READS_PER_K must be an unsigned 32-bit integer",
-            )
-        })
-    })
-}
 
 /// Only the two endpoint frames need consideration for a single borrowed
 /// prefix/suffix. An intervening frame would need a second split point.
@@ -95,82 +91,179 @@ impl Donor {
     }
 }
 
-/// In ties prefer fewer source bytes, which in particular preserves a
-/// materialized frame at the break-even price. The largest possible
-/// payload plus two donors is less than 19 KiB, even at u32::MAX reads.
-pub(super) fn choose<'a>(
-    rate: u32,
-    rows: &[[TermId; 3]],
+type Key = [TermId; 3];
+
+/// The alternatives for one complete POS frame at the instant the last
+/// contributing OSP block is still available.
+pub(super) struct Frame<'a> {
+    rows: &'a [Key],
     version: IndexVersion,
     whole: Option<&'a [u8]>,
     donors: Option<[Donor; 2]>,
-    slice: Option<block_codec::slice::Interval<'_>>,
-) -> io::Result<Cow<'a, [u8]>> {
-    let price = |stored: usize, source: usize| {
-        (
-            u64::from(PER_K) * stored as u64 + u64::from(rate) * (stored + source) as u64,
-            source,
-        )
-    };
-    let full = whole.map(|data| (price(data.len(), length(data, 10) + length(data, 16)), data));
-    // This bound often eliminates encoding all three local alternatives.
-    if let Some((score, data)) = full
-        && score < price(FRAME_HEADER, 0)
-    {
-        return Ok(Cow::Borrowed(data));
-    }
-    let mut best: Cow<[u8]> = Cow::Owned(version.encode(rows)?);
-    let mut goal = price(best.len(), 0);
-    let sliced = slice.and_then(|span| span.encode(&best, rows));
-    if let Some((score, data)) = full
-        && score < goal
-    {
-        best = Cow::Borrowed(data);
-        goal = score;
-    }
-    for donor in donors.into_iter().flatten() {
-        let source = donor.source_bytes();
-        if price(FRAME_HEADER + TRAILER, source) >= goal {
-            continue;
-        }
-        let data = donor.encode(rows, version)?;
-        let score = price(data.len(), source);
-        if score < goal {
-            goal = score;
-            best = Cow::Owned(data);
-        }
-    }
-    if let Some((data, source)) = sliced
-        && price(data.len(), source) < goal
-    {
-        best = Cow::Owned(data);
-    }
-    Ok(best)
+    slice: Option<block_codec::slice::Interval<'a>>,
 }
 
-/// Enumerate each physically legal representation, including choices
-/// that the production price bound would prune before encoding.
-#[cfg(test)]
-pub(super) fn alternatives(
-    rows: &[[TermId; 3]],
-    version: IndexVersion,
-    whole: Option<&[u8]>,
-    donors: Option<[Donor; 2]>,
-    slice: Option<block_codec::slice::Interval<'_>>,
-) -> io::Result<Vec<Vec<u8>>> {
-    let mut frames = vec![version.encode(rows)?];
-    if let Some(reference) = whole {
-        frames.push(reference.to_vec());
+impl<'a> Frame<'a> {
+    pub(super) fn new(
+        rows: &'a [Key],
+        version: IndexVersion,
+        whole: Option<&'a [u8]>,
+        donors: Option<[Donor; 2]>,
+        slice: Option<block_codec::slice::Interval<'a>>,
+    ) -> Self {
+        Self {
+            rows,
+            version,
+            whole,
+            donors,
+            slice,
+        }
     }
-    for donor in donors.into_iter().flatten() {
-        frames.push(donor.encode(rows, version)?);
+
+    pub(super) fn unpriced(self) -> io::Result<Cow<'a, [u8]>> {
+        match self.whole {
+            Some(data) => Ok(Cow::Borrowed(data)),
+            None => Ok(Cow::Owned(self.version.encode(self.rows)?)),
+        }
     }
-    if let Some((bytes, _)) = slice.and_then(|range| range.encode(&frames[0], rows))
-        && bytes.len() <= shared::MAX_BYTES
-    {
-        frames.push(bytes);
+
+    /// In ties prefer fewer source bytes, preserving a materialized frame
+    /// at the break-even price. The largest payload plus two donors is
+    /// less than 19 KiB, even at u32::MAX reads.
+    pub(super) fn choose(self, rate: u32) -> io::Result<Cow<'a, [u8]>> {
+        let Self {
+            rows,
+            version,
+            whole,
+            donors,
+            slice,
+        } = self;
+        let price = |stored: usize, source: usize| {
+            (
+                u64::from(PER_K) * stored as u64 + u64::from(rate) * (stored + source) as u64,
+                source,
+            )
+        };
+        let full = whole.map(|data| (price(data.len(), length(data, 10) + length(data, 16)), data));
+        // This bound often eliminates encoding all three local alternatives.
+        if let Some((score, data)) = full
+            && score < price(FRAME_HEADER, 0)
+        {
+            return Ok(Cow::Borrowed(data));
+        }
+        let mut best: Cow<[u8]> = Cow::Owned(version.encode(rows)?);
+        let mut goal = price(best.len(), 0);
+        let sliced = slice.and_then(|span| span.encode(&best, rows));
+        if let Some((score, data)) = full
+            && score < goal
+        {
+            best = Cow::Borrowed(data);
+            goal = score;
+        }
+        for donor in donors.into_iter().flatten() {
+            let source = donor.source_bytes();
+            if price(FRAME_HEADER + TRAILER, source) >= goal {
+                continue;
+            }
+            let data = donor.encode(rows, version)?;
+            let score = price(data.len(), source);
+            if score < goal {
+                goal = score;
+                best = Cow::Owned(data);
+            }
+        }
+        if let Some((data, source)) = sliced
+            && price(data.len(), source) < goal
+        {
+            best = Cow::Owned(data);
+        }
+        Ok(best)
     }
-    Ok(frames)
+
+    /// Include options pruned by the scalar model. The price of a donor
+    /// call is unknown until we have seen every frame's marginal gains.
+    pub(super) fn alternatives(self) -> io::Result<Vec<Vec<u8>>> {
+        let Self {
+            rows,
+            version,
+            whole,
+            donors,
+            slice,
+        } = self;
+        let mut frames = vec![version.encode(rows)?];
+        if let Some(reference) = whole {
+            frames.push(reference.to_vec());
+        }
+        for donor in donors.into_iter().flatten() {
+            frames.push(donor.encode(rows, version)?);
+        }
+        if let Some((bytes, _)) = slice.and_then(|range| range.encode(&frames[0], rows))
+            && bytes.len() <= shared::MAX_BYTES
+        {
+            frames.push(bytes);
+        }
+        Ok(frames)
+    }
+
+    /// Keep the cheapest action at each allowance. A lower-call action
+    /// remains feasible at all larger allowances.
+    pub(super) fn profile(self, id: u32, rate: u32) -> io::Result<[u8; 36]> {
+        let mut best = [(u64::MAX, usize::MAX, INLINE); 3];
+        for data in self.alternatives()? {
+            let stored = data.len();
+            let mut offer = |kind, source, calls: usize| {
+                let price =
+                    u64::from(PER_K) * stored as u64 + u64::from(rate) * (stored + source) as u64;
+                for previous in &mut best[calls..] {
+                    if (price, source) < (previous.0, previous.1) {
+                        *previous = (price, source, kind);
+                    }
+                }
+            };
+            if stored < FRAME_HEADER {
+                offer(WHOLE, length(&data, 10) + length(&data, 16), 1);
+            } else if has_donor(&data) {
+                offer(data[24], length(&data, stored - 7), 1);
+            } else if block_codec::slice::encoded(&data) {
+                let (bytes, requests, combined) = block_codec::slice::requests(&data);
+                offer(SLICE, bytes, requests);
+                if let Some(merged) = combined {
+                    offer(MERGED, merged, 1);
+                }
+            } else {
+                offer(INLINE, 0, 0);
+            }
+        }
+        Ok(calls::record(
+            id,
+            best.map(|(price, _, kind)| (price, kind)),
+        ))
+    }
+
+    /// Deterministic OSP replay encodes only the selected alternative.
+    pub(super) fn realize(self, id: u32, record: &[u8; 36]) -> io::Result<Cow<'a, [u8]>> {
+        let lost = || invalid("POS replay lost its selected representation");
+        let kind = calls::choice(record, id)?;
+        let bytes = match kind {
+            INLINE => self.version.encode(self.rows)?,
+            WHOLE => return self.whole.map(Cow::Borrowed).ok_or_else(lost),
+            PREFIX | SUFFIX => self.donors.ok_or_else(lost)?[usize::from(kind == SUFFIX)]
+                .encode(self.rows, self.version)?,
+            SLICE | MERGED => {
+                let local = self.version.encode(self.rows)?;
+                let (mut data, _) = self
+                    .slice
+                    .and_then(|s| s.encode(&local, self.rows))
+                    .ok_or_else(lost)?;
+                if kind == MERGED {
+                    block_codec::slice::require_merge(&mut data)?;
+                }
+                data
+            }
+            _ => return Err(lost()),
+        };
+        Ok(Cow::Owned(bytes))
+    }
 }
 
 pub(super) fn has_donor(bytes: &[u8]) -> bool {
@@ -247,22 +340,4 @@ pub(super) fn project<const N: usize>(
         out.rotate_right(hits);
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn price_defaults_and_invalid_values() {
-        assert_eq!(read_rate(None).unwrap(), 1_000);
-        assert_eq!(read_rate(Some("0")).unwrap(), 0);
-        assert_eq!(read_rate(Some("4294967295")).unwrap(), u32::MAX);
-        for value in ["", "-1", "1.0", "reads", "4294967296"] {
-            assert_eq!(
-                read_rate(Some(value)).unwrap_err().kind(),
-                io::ErrorKind::InvalidInput
-            );
-        }
-    }
 }

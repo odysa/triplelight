@@ -28,7 +28,7 @@ def gaps(path):
     counts = Counter()
     with ExitStack() as stack:
         index = Index(path, stack)
-        check(index.sliced, f"{path} must use RDFPOS07 or RDFPOS08")
+        check(index.sliced and not index.capped, f"{path} must use RDFPOS07 or RDFPOS08")
         for frame in range(index.blocks):
             start = index.offsets[frame]
             if (index.entry(frame)[4] & 0xFFFFFFFF) < 51:

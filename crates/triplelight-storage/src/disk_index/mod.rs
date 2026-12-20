@@ -736,7 +736,7 @@ where
         } else {
             0
         };
-        let partial_pos = matches!(pos_kind, Some(shared::Projection::Partial | shared::Projection::Sliced));
+        let partial_pos = pos_kind.is_some_and(shared::Projection::partial);
         let mut osp = partial_pos.then(|| File::open(path.as_ref().with_file_name("osp"))).transpose()?;
         for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
             let w = row_bytes(N) as usize;

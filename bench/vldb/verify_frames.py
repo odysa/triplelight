@@ -126,11 +126,12 @@ class Index:
         with path.open("rb") as source:
             data = self.data = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
         self.magic, self.count, width = HEADER.unpack_from(data)
-        self.sliced = self.magic in (b"RDFPOS07", b"RDFPOS08")
+        self.capped = self.magic in (b"RDFPOS09", b"RDFPOS10")
+        self.sliced = self.capped or self.magic in (b"RDFPOS07", b"RDFPOS08")
         self.partial = self.sliced or self.magic in (b"RDFPOS05", b"RDFPOS06")
         self.filtered = self.partial or self.magic in (b"RDFPOS03", b"RDFPOS04")
         self.projected = self.filtered or self.magic in (b"RDFPOS01", b"RDFPOS02")
-        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06", b"RDFPOS08")
+        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06", b"RDFPOS08", b"RDFPOS10")
         check(width == BLOCK and (self.magic in (b"RDFIDX05", b"RDFIDX06")
               or (self.projected and path.name == "pos")), f"{path} unsupported format")
         n = self.blocks = (self.count + BLOCK - 1) // BLOCK
@@ -237,6 +238,7 @@ class Index:
             pieces.append(PIECE.unpack_from(payload, cursor))
             cursor += PIECE.size
         source = []
+        extents = []
         previous = None
         for index, (offset, base, crc, end, flag, skip, resets) in enumerate(pieces):
             # A zero-width subject lane may end at the next frame boundary.
@@ -268,6 +270,7 @@ class Index:
                 pos += (bits * len(rows) + 7) // 8
             check(begin + start + skip * bits // 8 == offset, "incorrect OSP slice offset")
             raw = data[start + skip * bits // 8:start + (stop * bits + 7) // 8]
+            extents.append((offset, offset + len(raw)))
             check(crc32c(raw) == crc, "slice CRC mismatch")
             expected_base = rows[skip][1] if 65 <= flag <= 127 else ROW.unpack_from(data)[1]
             check(base == expected_base, "slice base mismatch")
@@ -277,6 +280,12 @@ class Index:
                   "slice restart mismatch")
             cursor += len(expected)
             source.extend(rows[skip:stop])
+        if payload[24] == 252:
+            check(self.capped and len(extents) == 2, "invalid merged slice")
+            (a, b), (c, d) = extents
+            check(a < b <= c < d and d - a <= 2 * (27 + BLOCK * 24), "invalid merged interval")
+        else:
+            check(payload[24] == 253, "invalid slice marker")
         predicate = last[0]
         check(len(source) >= count and source[0][2] == source[-1][2] == predicate, "bad slice endpoints")
         if len(source) > count:
@@ -308,7 +317,7 @@ class Index:
             rows = self.project(payload, count)
         elif self.partial and payload[24] in (254, 255):
             rows = self.combine(payload, count)
-        elif self.sliced and payload[24] == 253:
+        elif self.sliced and payload[24] in (252, 253):
             rows = self.splice(payload, count, entry[:3])
         else:
             rows = decode(payload, count, self.adaptive)

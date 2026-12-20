@@ -19,6 +19,8 @@ use std::{
 
 const ROWS: usize = BLOCK_ROWS as usize;
 type Key = [TermId; 3];
+// Retain one restart rank per predicate to replay without a second map.
+type Buckets = HashMap<TermId, (u64, Range<u64>)>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PosLayout {
@@ -28,13 +30,39 @@ pub(crate) enum PosLayout {
     Budget(u32),
     Balance(u32),
     Slice(u32),
+    Cap(u32, u16),
+}
+
+fn read_rate(input: Option<&str>) -> io::Result<u32> {
+    input.map_or(Ok(1000), |s| {
+        s.parse::<u32>().map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "TL_POS_READS_PER_K must be an unsigned 32-bit integer",
+            )
+        })
+    })
+}
+
+fn call_limit(input: Option<&str>) -> io::Result<u16> {
+    input
+        .unwrap_or("1000")
+        .parse::<u16>()
+        .ok()
+        .filter(|&v| v <= 2000)
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "TL_POS_CALLS_PER_K must be an integer between 0 and 2000",
+            )
+        })
 }
 
 impl PosLayout {
     pub(crate) fn selected() -> io::Result<Option<Self>> {
         let rate = || {
             let value = std::env::var_os("TL_POS_READS_PER_K");
-            balance::read_rate(value.as_ref().map(|s| s.to_string_lossy()).as_deref())
+            read_rate(value.as_ref().map(|s| s.to_string_lossy()).as_deref())
         };
         Ok(match std::env::var("TL_SHARED_POS").as_deref() {
             Ok("transpose") => Some(Self::Transpose),
@@ -43,6 +71,11 @@ impl PosLayout {
             Ok("budget") => Some(Self::Budget(rate()?)),
             Ok("balance") => Some(Self::Balance(rate()?)),
             Ok("slice") => Some(Self::Slice(rate()?)),
+            Ok("cap") => {
+                let value = std::env::var_os("TL_POS_CALLS_PER_K");
+                let limit = call_limit(value.as_ref().map(|s| s.to_string_lossy()).as_deref())?;
+                Some(Self::Cap(rate()?, limit))
+            }
             _ => None,
         })
     }
@@ -53,6 +86,7 @@ impl PosLayout {
             Self::Filter | Self::Budget(_) => shared::Projection::Filtered,
             Self::Balance(_) => shared::Projection::Partial,
             Self::Slice(_) => shared::Projection::Sliced,
+            Self::Cap(_, _) => shared::Projection::Capped,
         }
     }
 }
@@ -61,9 +95,9 @@ impl DiskIndex<3> {
     /// Decode only PSO boundary blocks to recover each predicate's range.
     /// For bounded ingestion, decline the plan before creating the destination
     /// if partial block storage for the distinct predicates would be too large.
-    fn buckets(&self, limit: usize) -> io::Result<Option<HashMap<TermId, Range<u64>>>> {
+    fn buckets(&self, limit: usize) -> io::Result<Option<Buckets>> {
         let mut next = 0;
-        let mut ranges = HashMap::<TermId, Range<u64>>::default();
+        let mut ranges = Buckets::default();
         let mut head = None;
         let mut buffer = Vec::new();
         for (id, &[last, ..]) in self.last_keys.iter().enumerate() {
@@ -78,9 +112,9 @@ impl DiskIndex<3> {
                         return Ok(None);
                     }
                     if let Some(prev) = head {
-                        ranges.get_mut(&prev).unwrap().end = next;
+                        ranges.get_mut(&prev).unwrap().1.end = next;
                     }
-                    ranges.insert(p, next..self.rows);
+                    ranges.insert(p, (next, next..self.rows));
                     head = Some(p);
                 }
                 next += 1;
@@ -154,11 +188,77 @@ pub(crate) fn transpose_pos(
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
     out.write_all(&header)?;
-    let mut directory = Vec::with_capacity(osp.block_count() * 36);
+    let mut directory = Vec::with_capacity(osp.block_count());
+    if let PosLayout::Cap(rate, calls) = layout {
+        scatter(&osp, layout, version, &mut ranges, |id, _, frame| {
+            directory.push(frame.profile(id, rate)?);
+            Ok(())
+        })?;
+        if directory.len() != osp.block_count() {
+            return Err(invalid("incomplete POS profile"));
+        }
+        let limit = directory.len() as u64 * u64::from(calls) / 1000;
+        balance::assign(&mut directory, limit);
+        for (first, range) in ranges.values_mut() {
+            range.start = *first;
+        }
+    }
+    let mut written = 0;
+    scatter(&osp, layout, version, &mut ranges, |id, last, frame| {
+        let bytes = match layout {
+            PosLayout::Budget(rate) | PosLayout::Balance(rate) | PosLayout::Slice(rate) => frame.choose(rate)?,
+            PosLayout::Cap(_, _) => {
+                let profile = directory.get(written).ok_or_else(|| invalid("unexpected POS replay frame"))?;
+                frame.realize(id, profile)?
+            }
+            _ => frame.unpriced()?,
+        };
+        out.write_all(&bytes)?;
+        let mut entry = [0; 36];
+        for (dst, term) in entry[..24].as_chunks_mut::<8>().0.iter_mut().zip(last) {
+            dst.copy_from_slice(&term.0.to_le_bytes());
+        }
+        entry[24..28].copy_from_slice(&block_codec::crc32c(&bytes).to_le_bytes());
+        entry[28..32].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
+        entry[32..].copy_from_slice(&id.to_le_bytes());
+        if matches!(layout, PosLayout::Cap(_, _)) {
+            directory[written] = entry;
+        } else {
+            directory.push(entry);
+        }
+        written += 1;
+        Ok(())
+    })?;
+    if written != osp.block_count() {
+        return Err(invalid("incomplete POS projection"));
+    }
+    drop(osp);
+    out.write_all(directory.as_flattened())?;
+    let footer = Sha256::new()
+        .chain_update(header)
+        .chain_update(directory.as_flattened())
+        .finalize();
+    out.write_all(&footer)?;
+    out.flush()?;
+    out.get_ref().sync_all()?;
+    drop(directory);
+    Ok(Some(DiskIndex::<3>::open(path)?.identity()))
+}
+
+/// Both passes visit frames in deterministic OSP completion order.
+/// The second pass can reproduce the chosen payload without a spool.
+fn scatter(
+    osp: &DiskIndex<3>,
+    layout: PosLayout,
+    version: IndexVersion,
+    ranges: &mut Buckets,
+    mut flush: impl FnMut(u32, Key, balance::Frame<'_>) -> io::Result<()>,
+) -> io::Result<()> {
     let mut partial = HashMap::<u32, Partial>::default();
     let mut rank = 0;
-    let mut window = matches!(layout, PosLayout::Slice(_)).then(block_codec::slice::Window::default);
-    let partial_donors = matches!(layout, PosLayout::Balance(_) | PosLayout::Slice(_));
+    let mut window = matches!(layout, PosLayout::Slice(_) | PosLayout::Cap(_, _))
+        .then(block_codec::slice::Window::default);
+    let partial_donors = layout.format().partial();
     osp.visit_encoded(0..osp.block_count(), |offset, data, rows| {
         if let Some(window) = &mut window {
             window.advance(offset, data, rows);
@@ -166,7 +266,7 @@ pub(crate) fn transpose_pos(
         for &[o, s, p] in rows {
             let pos = ranges
                 .get_mut(&p)
-                .and_then(Iterator::next)
+                .and_then(|(_, range)| range.next())
                 .ok_or_else(|| invalid("unexpected OSP predicate"))?;
             let id = (pos / BLOCK_ROWS) as u32;
             let n = (osp.len() - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
@@ -197,52 +297,24 @@ pub(crate) fn transpose_pos(
                 } else {
                     None
                 };
-                let bytes = match layout {
-                    PosLayout::Budget(rate) | PosLayout::Balance(rate) | PosLayout::Slice(rate) => {
-                        let donors = if homogeneous && partial_donors {
-                            b.edges.donors(&osp, b.first, rank - 1)
-                        } else {
-                            None
-                        };
-                        let slice = window.as_ref()
-                            .filter(|_| homogeneous && whole.is_some())
-                            .map(|w| w.interval((b.first % BLOCK_ROWS) as usize, span as usize));
-                        balance::choose(rate, rows, version, whole, donors, slice)?
-                    }
-                    _ => match whole {
-                        Some(reference) => std::borrow::Cow::Borrowed(reference),
-                        None => std::borrow::Cow::Owned(version.encode(rows)?),
-                    },
+                let donors = if homogeneous && partial_donors {
+                    b.edges.donors(osp, b.first, rank - 1)
+                } else {
+                    None
                 };
-                out.write_all(&bytes)?;
-                for term in rows[n - 1] {
-                    directory.extend_from_slice(&term.0.to_le_bytes())
-                }
-                directory.extend_from_slice(&block_codec::crc32c(&bytes).to_le_bytes());
-                directory.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-                directory.extend_from_slice(&id.to_le_bytes());
+                let slice = window.as_ref()
+                    .filter(|_| homogeneous && whole.is_some())
+                    .map(|w| w.interval((b.first % BLOCK_ROWS) as usize, span as usize));
+                flush(id, rows[n - 1], balance::Frame::new(rows, version, whole, donors, slice))?;
                 partial.remove(&id);
             }
         }
         Ok(())
     })?;
-    if !partial.is_empty()
-        || ranges.values().any(|r| !r.is_empty())
-        || directory.len() != osp.block_count() * 36
-    {
+    if !partial.is_empty() || ranges.values().any(|(_, r)| !r.is_empty()) {
         return Err(invalid("incomplete POS projection"));
     }
-    drop(osp);
-    out.write_all(&directory)?;
-    let footer = Sha256::new()
-        .chain_update(header)
-        .chain_update(&directory)
-        .finalize();
-    out.write_all(&footer)?;
-    out.flush()?;
-    out.get_ref().sync_all()?;
-    drop(directory);
-    Ok(Some(DiskIndex::<3>::open(path)?.identity()))
+    Ok(())
 }
 
 #[cfg(test)]
@@ -251,6 +323,29 @@ mod tests {
     use crate::disk_index::write_index;
     use std::fs::{self, File};
     use std::os::unix::fs::FileExt;
+
+    #[test]
+    fn price_defaults_and_invalid_values() {
+        assert_eq!(call_limit(None).unwrap(), 1_000);
+        for v in [0, 755, 1_000, 2_000] {
+            assert_eq!(call_limit(Some(&v.to_string())).unwrap(), v);
+        }
+        for value in ["", "-1", "1.0", "calls", "2001", "65536"] {
+            assert_eq!(
+                call_limit(Some(value)).unwrap_err().kind(),
+                io::ErrorKind::InvalidInput
+            );
+        }
+        assert_eq!(read_rate(None).unwrap(), 1_000);
+        assert_eq!(read_rate(Some("0")).unwrap(), 0);
+        assert_eq!(read_rate(Some("4294967295")).unwrap(), u32::MAX);
+        for value in ["", "-1", "1.0", "reads", "4294967296"] {
+            assert_eq!(
+                read_rate(Some(value)).unwrap_err().kind(),
+                io::ErrorKind::InvalidInput
+            );
+        }
+    }
 
     fn prepare(dir: &Path, keys: &[[u64; 3]]) -> Vec<Key> {
         let mut pos = Vec::new();
@@ -284,6 +379,8 @@ mod tests {
                 PosLayout::Transpose, PosLayout::Share, PosLayout::Filter, PosLayout::Budget(1000),
                 PosLayout::Balance(0), PosLayout::Balance(1000), PosLayout::Balance(u32::MAX),
                 PosLayout::Slice(1000), PosLayout::Slice(6000),
+                PosLayout::Cap(1000, 0), PosLayout::Cap(1000, 755),
+                PosLayout::Cap(1000, 2000), PosLayout::Cap(u32::MAX, 1250),
             ] {
                 let identity = transpose_pos(&dir, mode, 4 << 20).unwrap().unwrap();
                 let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();
