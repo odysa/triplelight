@@ -83,7 +83,7 @@ pub(crate) fn ranked_top(
     top: usize,
     dict: &(impl crate::storage::Dictionary + ?Sized),
     id: impl Fn(usize, usize) -> crate::model::TermId,
-    mut decode: impl FnMut(crate::model::TermId) -> Option<Term>,
+    decode: impl FnMut(crate::model::TermId) -> Option<Term>,
     mut check: impl FnMut(),
 ) -> Option<Vec<usize>> {
     if !(1..=2).contains(&desc.len()) || n < 4096 || !(1..=512).contains(&top) || top > n / 8 {
@@ -95,85 +95,133 @@ pub(crate) fn ranked_top(
         return Some(winners);
     }
     let mut codes = crate::id_hash::IdMap::default();
-    let mut counts = Vec::<usize>::new();
+    let mut entries = Vec::new();
     let mut lane = Vec::with_capacity(n);
     for i in 0..n {
         if i.is_multiple_of(4096) { check(); }
-        let c = *codes.entry(id(i, 0)).or_insert_with(|| {
-            counts.push(0);
-            (counts.len() - 1) as u16
+        let key = id(i, 0);
+        let c = *codes.entry(key).or_insert_with(|| {
+            entries.push((key, 0));
+            (entries.len() - 1) as u16
         });
         // Avoid resolving any keys before the distinct-value guard succeeds.
         if (i == 255 && codes.len() == 256) || codes.len() > (n / 8).min(4096) { return None }
-        counts[c as usize] += 1;
+        entries[c as usize].1 += 1;
         lane.push(c);
     }
-    let mut values: Vec<_> = codes.into_iter().map(|(id, code)| (code as usize, key_of(decode(id)))).collect();
-    values.sort_unstable_by(|a, b| key_cmp(&a.1, &b.1));
-    if desc[0] { values.reverse(); }
-    // A class's rank is the number of rows STRICTLY better than it. A rank
-    // >= top loses regardless of any later sort key.
-    let mut rank = vec![top; counts.len()];
-    let mut class_size = vec![0; top];
-    let mut before = 0;
-    for equal in values.chunk_by(|a, b| key_cmp(&a.1, &b.1).is_eq()) {
-        let mut size = 0;
-        for (code, _) in equal {
-            rank[*code] = before;
-            size += counts[*code];
+    RankedColumn { entries, lane, top }.select(desc, dict, |i| id(i, 1), decode, check)
+}
+
+/// Each code maps to a primary term and frequency. Two codes may map to
+/// the same term or value. They coalesce before selecting the cutoff.
+pub(crate) struct RankedColumn {
+    entries: Vec<(crate::model::TermId, usize)>,
+    lane: Vec<u16>,
+    top: usize,
+}
+
+impl RankedColumn {
+    /// A grouped join has already assigned consecutive slots to pairs of
+    /// counts. Use those slots directly instead of hashing every score again.
+    pub(crate) fn from_slots(
+        scores: impl ExactSizeIterator<Item = crate::model::TermId>,
+        slots: impl ExactSizeIterator<Item = usize>,
+        top: usize,
+        mut check: impl FnMut(),
+    ) -> Option<Self> {
+        let n = slots.len();
+        if n < 4096 || !(1..=512).contains(&top) || top > n / 8 || scores.len() > (n / 8).min(4096) {
+            return None;
         }
-        class_size[before] = size;
-        before += size;
-        if before >= top { break }
+        let mut entries: Vec<_> = scores.map(|id| (id, 0)).collect();
+        let mut lane = Vec::with_capacity(n);
+        for (i, slot) in slots.enumerate() {
+            if i.is_multiple_of(4096) { check(); }
+            entries[slot].1 += 1;
+            lane.push(slot as u16);
+        }
+        Some(Self { entries, lane, top })
     }
-    // With no ties or no secondary key, stable scatter is the entire sort.
-    if desc.len() == 1 || class_size.iter().all(|&size| size <= 1) {
-        let mut out = vec![0; top];
-        let mut next: Vec<_> = (0..top).collect();
+
+    pub(crate) fn select(
+        self,
+        desc: &[bool],
+        dict: &(impl crate::storage::Dictionary + ?Sized),
+        secondary: impl Fn(usize) -> crate::model::TermId,
+        mut decode: impl FnMut(crate::model::TermId) -> Option<Term>,
+        mut check: impl FnMut(),
+    ) -> Option<Vec<usize>> {
+        if !(1..=2).contains(&desc.len()) { return None; }
+        let Self { entries, lane, top } = self;
+        let n = lane.len();
+        let mut values: Vec<_> = entries.iter().enumerate()
+            .map(|(code, &(id, _))| (code, key_of(decode(id)))).collect();
+        values.sort_unstable_by(|a, b| key_cmp(&a.1, &b.1));
+        if desc[0] { values.reverse(); }
+        // A class's rank is the number of rows STRICTLY better than it. A rank
+        // >= top loses regardless of any later sort key.
+        let mut rank = vec![top; entries.len()];
+        let mut class_size = vec![0; top];
+        let mut before = 0;
+        for equal in values.chunk_by(|a, b| key_cmp(&a.1, &b.1).is_eq()) {
+            let mut size = 0;
+            for (code, _) in equal {
+                rank[*code] = before;
+                size += entries[*code].1;
+            }
+            class_size[before] = size;
+            before += size;
+            if before >= top { break }
+        }
+        // With no ties or no secondary key, stable scatter is the entire sort.
+        if desc.len() == 1 || class_size.iter().all(|&size| size <= 1) {
+            let mut out = vec![0; top];
+            let mut next: Vec<_> = (0..top).collect();
+            for (i, c) in lane.into_iter().enumerate() {
+                if i.is_multiple_of(4096) { check(); }
+                let r = rank[c as usize];
+                if r < top && next[r] < top {
+                    out[next[r]] = i;
+                    next[r] += 1;
+                }
+            }
+            return Some(out);
+        }
+        // Only the last qualifying class can overflow the prefix. If it is
+        // dominated by stored IRIs, select that suffix in dictionary order
+        // with a lexical repair. Earlier classes contain at most k-1 rows.
+        let cut = class_size.iter().rposition(|&size| size > 0)?;
+        let suffix = if !desc[1] && class_size[cut] >= 4096 {
+            iri::ascending(dict, n, top - cut, |i| {
+                (rank[lane[i] as usize] == cut).then(|| secondary(i))
+            }, &mut check)
+        } else { None };
+        let bound = if suffix.is_some() { cut } else { top };
+        if bound == 0 { return suffix }
+        // A large cutoff tie might span the whole input. Prune each 2k window
+        // back to k so later keys occupy bounded space, even under extreme skew.
+        type Candidate = (usize, Key, usize);
+        let cmp = |a: &Candidate, b: &Candidate| {
+            a.0.cmp(&b.0).then_with(|| {
+                let c = key_cmp(&a.1, &b.1);
+                if desc[1] { c.reverse() } else { c }
+            }).then(a.2.cmp(&b.2))
+        };
+        let mut winners = Vec::with_capacity(top * 2);
         for (i, c) in lane.into_iter().enumerate() {
             if i.is_multiple_of(4096) { check(); }
             let r = rank[c as usize];
-            if r < top && next[r] < top {
-                out[next[r]] = i;
-                next[r] += 1;
+            if r >= bound { continue }
+            let value = if class_size[r] > 1 { decode(secondary(i)) } else { None };
+            winners.push((r, key_of(value), i));
+            if winners.len() == top * 2 {
+                winners.select_nth_unstable_by(top - 1, cmp);
+                winners.truncate(top);
             }
         }
-        return Some(out);
+        winners.sort_unstable_by(cmp);
+        Some(winners.into_iter().take(top).map(|(_, _, i)| i).chain(suffix.into_iter().flatten()).collect())
     }
-    // Only the last qualifying class can overflow the prefix. If it is
-    // dominated by stored IRIs, select that suffix in dictionary order
-    // with a lexical repair. Earlier classes contain at most k-1 rows.
-    let cut = class_size.iter().rposition(|&size| size > 0)?;
-    let suffix = if !desc[1] && class_size[cut] >= 4096 {
-        iri::ascending(dict, n, top - cut, |i| {
-            (rank[lane[i] as usize] == cut).then(|| id(i, 1))
-        }, &mut check)
-    } else { None };
-    let bound = if suffix.is_some() { cut } else { top };
-    if bound == 0 { return suffix }
-    // A large cutoff tie might span the whole input. Prune each 2k window
-    // back to k so later keys occupy bounded space, even under extreme skew.
-    type Candidate = (usize, Key, usize);
-    let cmp = |a: &Candidate, b: &Candidate| {
-        a.0.cmp(&b.0).then_with(|| {
-            let c = key_cmp(&a.1, &b.1);
-            if desc[1] { c.reverse() } else { c }
-        }).then(a.2.cmp(&b.2))
-    };
-    let mut winners = Vec::with_capacity(top * 2);
-    for (i, c) in lane.into_iter().enumerate() {
-        if i.is_multiple_of(4096) { check(); }
-        let r = rank[c as usize];
-        if r >= bound { continue }
-        let value = if class_size[r] > 1 { decode(id(i, 1)) } else { None };
-        winners.push((r, key_of(value), i));
-        if winners.len() == top * 2 {
-            winners.select_nth_unstable_by(top - 1, cmp);
-            winners.truncate(top);
-        }
-    }
-    winners.sort_unstable_by(cmp);
-    Some(winners.into_iter().take(top).map(|(_, _, i)| i).chain(suffix.into_iter().flatten()).collect())
 }
 
 #[cfg(test)]
@@ -286,6 +334,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn count_slots_can_share_values_and_have_unused_codes() {
+        use crate::model::TermId;
+        let pool = [None, typed("01", "integer"), typed("1", "decimal"), typed("9", "integer"),
+            typed("-1", "integer"), typed("2", "integer"), typed("1.0", "double")];
+        // Slots 1 and 2 share a term, 3 and 4 have the same value, and 5 is unused.
+        let scores = [0, 1, 1, 2, 6, 4, 3].map(TermId);
+        let slots: Vec<_> = (0..5000).map(|i| [1, 3, 4, 2, 0, 6, 1][i % 7]).collect();
+        let decode = |id: TermId| pool[id.0 as usize].clone();
+        let second = |i: usize| TermId((i % pool.len()) as u64);
+        for desc in [&[true][..], &[false], &[true, false], &[false, true], &[false, false]] {
+            let expected = order_reference(slots.len(), desc, None,
+                &|i, k| decode(if k == 0 { scores[slots[i]] } else { second(i) }));
+            for top in [1, 511, 512] {
+                let column = RankedColumn::from_slots(scores.into_iter(), slots.iter().copied(), top, || {}).unwrap();
+                let actual = column.select(desc, &Unordered, second, decode, || {}).unwrap();
+                assert_eq!(actual, expected[..top]);
+            }
+        }
+        let many = (0..4097).map(|i| TermId(i as u64));
+        assert!(RankedColumn::from_slots(many, (0..40000).map(|i| i % 4097), 1,
+            || panic!("guard should decline before scanning rows")).is_none());
     }
 
     #[test]

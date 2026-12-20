@@ -4,7 +4,7 @@
 use super::{Expression, OrderExpression, TermId, UNBOUND};
 use crate::expr::{
     NumExpr,
-    order::{order, ranked_top},
+    order::{RankedColumn, order, ranked_top},
 };
 use crate::id_hash::FastMap;
 use std::collections::HashMap;
@@ -105,31 +105,38 @@ impl<'a> Ranking<'a> {
             groups.push((key, code));
         }
         let decode = |id| (id != UNBOUND).then(|| resolve(id));
-        let prefix = ranked_top(
-            groups.len(),
-            &self.desc,
+        let id = |i: usize, k: usize| {
+            if k == 0 {
+                scores[groups[i].1].2
+            } else {
+                groups[i].0
+            }
+        };
+        let prefix = RankedColumn::from_slots(
+            scores.iter().map(|&(_, _, value)| value),
+            groups.iter().map(|&(_, slot)| slot),
             self.top,
-            dict,
-            |i, k| {
-                if k == 0 {
-                    scores[groups[i].1].2
-                } else {
-                    groups[i].0
-                }
-            },
-            decode,
             &mut check,
         )
+        .and_then(|column| column.select(&self.desc, dict, |i| groups[i].0, decode, &mut check))
+        // Many different count pairs can still have very few scores.
+        .or_else(|| {
+            ranked_top(
+                groups.len(),
+                &self.desc,
+                self.top,
+                dict,
+                id,
+                decode,
+                &mut check,
+            )
+        })
         .unwrap_or_else(|| {
             order(groups.len(), &self.desc, Some(self.top), |i, k| {
                 if i.is_multiple_of(4096) {
                     check();
                 }
-                decode(if k == 0 {
-                    scores[groups[i].1].2
-                } else {
-                    groups[i].0
-                })
+                decode(id(i, k))
             })
         });
         for i in prefix {
