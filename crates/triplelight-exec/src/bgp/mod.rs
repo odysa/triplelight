@@ -9,7 +9,7 @@ mod witness;
 use super::{storage_failure, UNBOUND};
 use super::plan_trace::Trace;
 use super::pattern::{vars_of, Slot};
-use super::range::{ObjRange, Ranges};
+use super::pattern::range::{ObjRange, Ranges};
 use crate::model::{Perm, TermId, TripleBatch};
 use crate::storage::{Probe, Snapshot};
 use rayon::prelude::*;
@@ -47,7 +47,7 @@ impl ProjectedBgp {
                 // SPARQL leaves the order of tied solutions unspecified. This rule may
                 // change which tied rows survive a slice with ORDER BY.
                 GraphPattern::Slice { inner, .. }
-                    if matches!(super::range::slice_input(inner), GraphPattern::OrderBy { .. }) => {
+                    if matches!(super::pattern::range::slice_input(inner), GraphPattern::OrderBy { .. }) => {
                         // An outer DISTINCT cannot consume duplicates on the other side of a slice.
                         distinct = false;
                         inner
