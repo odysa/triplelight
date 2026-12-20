@@ -2,7 +2,7 @@
 
 import unittest
 
-from packed_compare import checked_outcomes
+from packed_compare import PROTOCOL, checked_outcomes, unpack, validate
 
 
 class PackedComparison(unittest.TestCase):
@@ -17,3 +17,23 @@ class PackedComparison(unittest.TestCase):
         for rows in broken:
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 checked_outcomes(rows, expected)
+
+    def test_portable_records_reject_surplus_private_fields_and_segment_gaps(self):
+        shapes = {"multiple_bgps/1": "single"}
+        item = [["timeout", 1, {"tail.sparse": 1}, None]]
+        public = dict(**PROTOCOL, samples_sha256="0" * 64, receipt_sha256="1" * 64,
+                      binaries={"ids": "2" * 64}, arms=["off"], cohort="pairs",
+                      filter_mode="off", shapes=shapes, attempts={"ids.off": item})
+        validate(public)
+        rows = unpack(item, shapes, False)
+        self.assertEqual(checked_outcomes(rows, shapes), {"multiple_bgps/1": "timeout"})
+        for change in ({"private": "extra"}, {"arms": ["invalid"]}, {"samples_sha256": "bad"},
+                       {"shapes": {"unrecognized": "single"}}, {"filter_mode": "other"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate(dict(public, **change))
+        with self.assertRaises(ValueError):
+            unpack([["timeout", 2, {}, None]], shapes, False)
+        with self.assertRaises(ValueError):
+            checked_outcomes(unpack([["timeout", 1, {"private": 1}, None]], shapes, False), shapes)
+        with self.assertRaises(ValueError):
+            unpack([["timeout", 1, {}, 1]], shapes, True)
