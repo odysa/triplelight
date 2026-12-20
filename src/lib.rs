@@ -12,7 +12,7 @@ pub use triplelight_shacl as shacl;
 /// Storage traits and implementations.
 pub mod storage {
     pub use triplelight_core::storage::*;
-    pub use triplelight_core::column::FunctionalColumn;
+    pub use triplelight_core::column::{FunctionalColumn, PredicateColumn};
     pub use triplelight_storage::*;
 }
 
