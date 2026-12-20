@@ -8,6 +8,7 @@ use super::{Diagnostics, Perm, Probe, Scope, Snapshot, Suffix, TermId, UNBOUND, 
 pub(super) enum Method {
     Chain,
     Cover,
+    Recover,
     Reciprocal,
     Orbit,
 }
@@ -17,6 +18,7 @@ impl Method {
         match value {
             "chain" => Some(Self::Chain),
             "cover" => Some(Self::Cover),
+            "recover" => Some(Self::Recover),
             "reciprocal" => Some(Self::Reciprocal),
             "orbit" => Some(Self::Orbit),
             _ => None,
@@ -27,6 +29,7 @@ impl Method {
         match self {
             Self::Chain => "open-chain",
             Self::Cover => "open-cover",
+            Self::Recover => "open-recover",
             Self::Reciprocal => "open-reciprocal",
             Self::Orbit => "open-orbit",
         }
@@ -75,6 +78,33 @@ impl Total {
     }
 }
 
+/// Exact set difference when the number of unresolved keys is at most
+/// one. Never infer emptiness or a key from the exclusive-or alone.
+#[derive(Default)]
+struct Remainder {
+    roots: usize,
+    key: u64,
+    weight: u64,
+}
+
+impl Remainder {
+    fn include(&mut self, key: TermId, degree: u64) -> Option<()> {
+        self.roots = self.roots.checked_add(1)?;
+        self.key ^= key.0;
+        self.weight = self.weight.checked_add(degree)?;
+        Some(())
+    }
+
+    fn consume(&mut self, key: TermId, degree: u64) -> Option<()> {
+        if degree != 0 {
+            self.roots = self.roots.checked_sub(1)?;
+            self.key ^= key.0;
+            self.weight = self.weight.checked_sub(degree)?;
+        }
+        Some(())
+    }
+}
+
 struct Search<'a> {
     incoming: Box<dyn Probe + 'a>,
     outgoing: Box<dyn Probe + 'a>,
@@ -88,11 +118,12 @@ struct Search<'a> {
     compact: usize,
     exact: usize,
     covered: usize,
+    recovered: usize,
 }
 
-impl Search<'_> {
+impl<'a> Search<'a> {
     const BYTES: u64 = (size_of::<Self>()
-        + 2 * size_of::<Total>()
+        + 2 * (size_of::<Total>() + size_of::<Remainder>())
         + size_of::<Option<(TermId, Answer)>>()
         + size_of::<Option<(TermId, Orbit)>>()) as u64;
 
@@ -204,21 +235,24 @@ impl Search<'_> {
         ctx: &Scope<'_, S>,
         start: (TermId, Orbit),
         edge: TermId,
-        hits: usize,
-        weight: u64,
-    ) -> Option<Total> {
+        mut left: Remainder,
+    ) -> Option<(Total, Remainder)> {
         let (root, path) = start;
         let check = || ctx.check();
-        if hits == 1 || path.period == self.edges {
+        if left.roots == 1 || path.period == self.edges {
             // A period as large as the predicate consumes every edge.
             // In that case every overlap key is on this same cycle.
             let mut answer = path.root()?;
-            answer.extra = answer.extra.checked_mul(weight)?;
-            answer.volume = Volume::functional(path.tail.checked_add(path.period)?, hits as u64)?;
-            return Some(Total {
-                roots: hits,
-                sum: answer,
-            });
+            answer.extra = answer.extra.checked_mul(left.weight)?;
+            answer.volume =
+                Volume::functional(path.tail.checked_add(path.period)?, left.roots as u64)?;
+            return Some((
+                Total {
+                    roots: left.roots,
+                    sum: answer,
+                },
+                Remainder::default(),
+            ));
         }
         let mut suffix = ctx.graph.probe(Perm::Pso);
         let mut total = Total::default();
@@ -234,30 +268,53 @@ impl Search<'_> {
                 tail: path.tail.saturating_sub(i),
                 period: path.period,
             };
+            left.consume(at, links)?;
             total.contribute(rest.root()?, links)?;
-            if total.roots == hits {
-                return Some(total);
+            if left.roots == 0 {
+                return Some((total, left));
             }
         }
-        if path.period != 0 {
-            self.partial = total.roots;
-            return None;
+        if path.period == 0 {
+            // The terminal source has indegree zero. Returning to the
+            // current simple path would require a second incoming edge.
+            let mut path = path;
+            at = root;
+            while left.roots != 0 {
+                check();
+                let Some(next) = self.extend(at) else { break };
+                at = next;
+                path.tail = path.tail.checked_add(1)?;
+                self.charge()?;
+                let links = count(&mut *suffix, &[edge, at]);
+                left.consume(at, links)?;
+                total.contribute(path.root()?, links)?;
+            }
         }
-        // The terminal source has indegree zero. Returning to the
-        // current simple path would require a second incoming edge.
-        let mut path = path;
-        at = root;
-        while total.roots < hits {
-            check();
-            self.partial = total.roots;
-            at = self.extend(at)?;
-            path.tail = path.tail.checked_add(1)?;
-            self.charge()?;
-            let links = count(&mut *suffix, &[edge, at]);
-            total.contribute(path.root()?, links)?;
+        Some((total, left))
+    }
+
+    /// Compact discovery also handles a recovered root that branches.
+    fn individual<S: Snapshot + ?Sized>(
+        &mut self,
+        ctx: &Scope<'a, S>,
+        compact: &mut Option<Lazy<'a>>,
+        incoming: Perm,
+        root: TermId,
+        method: Method,
+    ) -> Option<Answer> {
+        let check = || ctx.check();
+        if method != Method::Reciprocal
+            && let Some(orbit) = self.discover(root, &check)
+        {
+            self.exact += 1;
+            return orbit.root();
         }
-        self.partial = 0;
-        Some(total)
+        if compact.is_none() {
+            *compact = Some(Lazy::new(ctx, incoming, self.predicate, true)?);
+        }
+        let (extra, volume) = compact.as_mut()?.measured(root, check)?;
+        self.compact += 1;
+        Some(Answer { extra, volume })
     }
 
     fn report(&self, t: &mut Diagnostics) {
@@ -270,6 +327,7 @@ impl Search<'_> {
         t.note("orbit_extensions", self.advanced);
         t.note("partial_roots", self.partial);
         t.note("cover_roots", self.covered);
+        t.note("recovered_roots", self.recovered);
         t.note("chain_roots", self.exact);
         t.note("reciprocal_roots", self.shared);
         t.note("compact_roots", self.compact);
@@ -283,22 +341,28 @@ impl Suffix {
         &self,
         ctx: &Scope<'_, S>,
         trial: &mut Search<'_>,
-    ) -> Option<Total> {
+        method: Method,
+    ) -> Option<(Total, Remainder)> {
         let mut start = None;
-        let mut weight = 0u64;
+        let mut left = Remainder::default();
         let check = || ctx.check();
         let hits = self.overlap(ctx.graph, check, |id, suffix| {
             if start.is_none() {
                 start = Some((id, trial.discover(id, &check)?));
             }
             trial.charge()?;
-            weight = weight.checked_add(count(suffix, &[self.edge, id]))?;
+            left.include(id, count(suffix, &[self.edge, id]))?;
             Some(true)
         })?;
         if hits == 0 {
-            return Some(Total::default());
+            return Some((Total::default(), left));
         }
-        trial.cover(ctx, start?, self.edge, hits, weight)
+        let (total, left) = trial.cover(ctx, start?, self.edge, left)?;
+        if left.roots > 1 || left.roots == 1 && method == Method::Cover {
+            trial.partial = total.roots;
+            return None;
+        }
+        Some((total, left))
     }
 
     pub(super) fn orbit<S: Snapshot + ?Sized>(
@@ -335,13 +399,26 @@ impl Suffix {
             compact: 0,
             exact: 0,
             covered: 0,
+            recovered: 0,
         };
         let mut compact = None;
-        let result = if matches!(method, Method::Cover | Method::Orbit)
-            && let Some(total) = self.cohort(ctx, &mut trial)
+        let result = if matches!(method, Method::Cover | Method::Recover | Method::Orbit)
+            && let Some((mut total, left)) = self.cohort(ctx, &mut trial, method)
         {
             trial.covered = total.roots;
-            Some(total)
+            if left.roots == 0 {
+                Some(total)
+            } else {
+                // Every consumed key was distinct and in the overlap.
+                // Its complement is proved to be this single weighted ID.
+                trial
+                    .individual(ctx, &mut compact, incoming, TermId(left.key), method)
+                    .and_then(|answer| {
+                        total.contribute(answer, left.weight)?;
+                        trial.recovered = 1;
+                        Some(total)
+                    })
+            }
         } else {
             let mut last = None;
             let mut total = Total::default();
@@ -353,18 +430,8 @@ impl Suffix {
                 {
                     trial.shared += 1;
                     answer
-                } else if method != Method::Reciprocal
-                    && let Some(orbit) = trial.discover(root, &check)
-                {
-                    trial.exact += 1;
-                    orbit.root()?
                 } else {
-                    if compact.is_none() {
-                        compact = Some(Lazy::new(ctx, incoming, p, true)?);
-                    }
-                    let (extra, volume) = compact.as_mut()?.measured(root, check)?;
-                    trial.compact += 1;
-                    Answer { extra, volume }
+                    trial.individual(ctx, &mut compact, incoming, root, method)?
                 };
                 last = Some((root, answer));
                 total.contribute(answer, count(suffix, &[self.edge, root]))?;

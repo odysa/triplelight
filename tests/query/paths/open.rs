@@ -65,6 +65,7 @@ fn arm() -> Option<String> {
                 | "compact"
                 | "chain"
                 | "cover"
+                | "recover"
                 | "reciprocal"
                 | "orbit"
         )
@@ -147,6 +148,7 @@ fn optional_scope_bound_sources_and_projection_do_not_lose_duplicates() {
                 && !trace.contains("strategy=open-compact")
                 && !trace.contains("strategy=open-chain")
                 && !trace.contains("strategy=open-cover")
+                && !trace.contains("strategy=open-recover")
                 && !trace.contains("strategy=open-reciprocal")
                 && !trace.contains("strategy=open-orbit"),
             "{q} {trace}"
@@ -259,6 +261,7 @@ fn disabling_count_pushdown_keeps_ordinary_grouping_over_the_row_plan() {
         "compact",
         "chain",
         "cover",
+        "recover",
         "reciprocal",
         "orbit",
     ] {
