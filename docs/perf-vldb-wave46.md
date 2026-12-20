@@ -1,5 +1,12 @@
 # Wave 46 · Exact verification one predicate at a time
 
+On the [Wave 48 derived WDBench graph](perf-vldb-wave48.md), the
+external verifier checked **1,253,567,798 triples in 396.22 s**, down
+from 557.69 s. Temporary storage fell from 15.04 GB to 2.02 GB and
+peak process memory rose 0.5%. Both revisions used a 128 MiB decoded cache
+target. The improvement comes from comparing pairs within a predicate
+and writing only the oversized runs to temporary storage.
+
 The external verifier checked the same 10,882,381-triple WatDiv SF100
 snapshot in **2.086 s**, down from **4.334 s** at a 128 MiB cache target.
 Sampled scratch fell from 124.539 MiB to zero. Peak process memory
@@ -93,6 +100,44 @@ large predicate that still spilled. The latter used a third less scratch.
 With one more predicate than the limit, the fallback took 0.1% longer
 and used 2.3 MiB more peak RSS. On WatDiv SF100, CPU time fell by
 36.0% and wall time by 51.9%.
+
+### A billion triples on a separate host
+
+[WDBench samples](../bench/results/vldb-wave46/wdbench.json) use the
+same two executables and cache target on the immutable Wave 48
+`derived-55-v1` store. Its four orders contain **1,253,567,798 triples**.
+The six files total 26,451,598,094 bytes. The import substitutes one
+language tag and 54 IRIs under a pinned source hash. This comparison
+checks consistency of the derived graph. [Wave 49](perf-vldb-wave49.md)
+checks the two source releases separately.
+
+| Input | Scratch wall s | CPU s | Peak RSS MiB | Sampled scratch MiB | Ratio |
+|---|---:|---:|---:|---:|---:|
+| WDBench derived | 557.69 → 396.22 | 797.13 → 627.85 | 1,206.3 → 1,212.5 | 14,345.945 → 1,925.705 | 1.408× |
+
+In execution order, the four elapsed times were 571.967 s (A),
+396.402 s (B), 396.029 s (B) and 543.407 s (A). The median wall time
+fell 29.0%, CPU time fell 21.2% and peak RSS rose 0.5%. Sampled logical
+scratch fell 86.6%.
+An independent pass over a file with the same PSO digest counted 8,604
+contiguous predicate IDs. Of these, 29 have more than 6,291,456 rows.
+The largest has 252,406,041 rows, so its pairs occupy 2,019,248,328
+bytes. Wave 41 partitions all triples into 15,042,813,576 bytes.
+The sampled maxima matched both file sizes.
+
+For the same comparison, follow the build instructions below, set
+`WD_STORE` to the imported snapshot and use an empty writable
+`SCRATCH` directory with free space for the larger file plus overhead.
+
+```bash
+RAYON_NUM_THREADS=4 python3 -B bench/vldb/verify.py "$A" wdbench.json --candidate "$B" \
+    --mode scratch --input "$WD_STORE" --scratch "$SCRATCH" --cache-mb=128 --sample-space-ms=40
+```
+
+To recover the run lengths, open the PSO file with
+`DiskIndex::<3>::open`. Starting at row zero, read the first field with
+`get(row)?[0]`, obtain `range(&[predicate])?`, record its length and
+advance directly to the end of that range. Repeat until the index ends.
 
 ### Earlier prototype
 
@@ -238,9 +283,10 @@ multiple changes, including the earlier predicate cursors.
 
 ## Protocol
 
-All 288 samples ran on one Linux x86-64 boot with four logical CPUs,
-four Rayon threads and an explicit 128 MiB cache target. The receipts
-replace the shared boot identifier with its SHA-256 digest. Independent
+The 288 non-WDBench samples share one Linux x86-64 boot. The four
+WDBench samples share a second boot. Both hosts used four logical CPUs,
+four Rayon threads and an explicit 128 MiB cache target. Receipts
+replace each boot identifier with its SHA-256 digest. Independent
 arm64 rebuilds of all ten generated controls matched each of the
 66 file digests recorded on x86-64.
 
