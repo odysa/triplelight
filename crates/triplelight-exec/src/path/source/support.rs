@@ -2,6 +2,8 @@
 //! supported key, expand its incident edge once and replay the matching
 //! seed bits. A pair's internal path witnesses never multiply its result.
 //! Distinct intermediate bindings still own separate solution occurrences.
+mod bridge;
+
 use super::factors::axis;
 use crate::{
     Ctx, Row,
