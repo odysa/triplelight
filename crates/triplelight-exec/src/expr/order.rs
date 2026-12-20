@@ -1,4 +1,5 @@
 //! ORDER BY: the order of a solution sequence under its keys, with LIMIT as top-k.
+mod iri;
 use std::cmp::Ordering;
 use triplelight_rdf::Term;
 
@@ -80,20 +81,25 @@ pub(crate) fn ranked_top(
     n: usize,
     desc: &[bool],
     top: usize,
-    mut primary: impl FnMut(usize) -> crate::model::TermId,
+    dict: &(impl crate::storage::Dictionary + ?Sized),
+    id: impl Fn(usize, usize) -> crate::model::TermId,
     mut decode: impl FnMut(crate::model::TermId) -> Option<Term>,
-    mut secondary: impl FnMut(usize) -> Option<Term>,
     mut check: impl FnMut(),
 ) -> Option<Vec<usize>> {
     if !(1..=2).contains(&desc.len()) || n < 4096 || !(1..=512).contains(&top) || top > n / 8 {
         return None;
+    }
+    if desc == [false]
+        && let Some(winners) = iri::ascending(dict, n, top, |i| Some(id(i, 0)), &mut check)
+    {
+        return Some(winners);
     }
     let mut codes = crate::id_hash::IdMap::default();
     let mut counts = Vec::<usize>::new();
     let mut lane = Vec::with_capacity(n);
     for i in 0..n {
         if i.is_multiple_of(4096) { check(); }
-        let c = *codes.entry(primary(i)).or_insert_with(|| {
+        let c = *codes.entry(id(i, 0)).or_insert_with(|| {
             counts.push(0);
             (counts.len() - 1) as u16
         });
@@ -134,6 +140,17 @@ pub(crate) fn ranked_top(
         }
         return Some(out);
     }
+    // Only the last qualifying class can overflow the prefix. If it is
+    // dominated by stored IRIs, select that suffix in dictionary order
+    // with a lexical repair. Earlier classes contain at most k-1 rows.
+    let cut = class_size.iter().rposition(|&size| size > 0)?;
+    let suffix = if !desc[1] && class_size[cut] >= 4096 {
+        iri::ascending(dict, n, top - cut, |i| {
+            (rank[lane[i] as usize] == cut).then(|| id(i, 1))
+        }, &mut check)
+    } else { None };
+    let bound = if suffix.is_some() { cut } else { top };
+    if bound == 0 { return suffix }
     // A large cutoff tie might span the whole input. Prune each 2k window
     // back to k so later keys occupy bounded space, even under extreme skew.
     type Candidate = (usize, Key, usize);
@@ -147,8 +164,8 @@ pub(crate) fn ranked_top(
     for (i, c) in lane.into_iter().enumerate() {
         if i.is_multiple_of(4096) { check(); }
         let r = rank[c as usize];
-        if r >= top { continue }
-        let value = if class_size[r] > 1 { secondary(i) } else { None };
+        if r >= bound { continue }
+        let value = if class_size[r] > 1 { decode(id(i, 1)) } else { None };
         winners.push((r, key_of(value), i));
         if winners.len() == top * 2 {
             winners.select_nth_unstable_by(top - 1, cmp);
@@ -156,13 +173,20 @@ pub(crate) fn ranked_top(
         }
     }
     winners.sort_unstable_by(cmp);
-    Some(winners.into_iter().take(top).map(|(_, _, i)| i).collect())
+    Some(winners.into_iter().take(top).map(|(_, _, i)| i).chain(suffix.into_iter().flatten()).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use triplelight_rdf::{Literal, NamedNode};
+
+    struct Unordered;
+    impl crate::storage::Dictionary for Unordered {
+        fn lookup(&self, _: &Term) -> std::io::Result<Option<crate::model::TermId>> { unreachable!() }
+        fn resolve(&self, _: crate::model::TermId) -> std::io::Result<Term> { unreachable!() }
+        fn with_term(&self, _: crate::model::TermId, _: &mut dyn FnMut(triplelight_rdf::TermRef<'_>)) -> std::io::Result<()> { unreachable!() }
+    }
 
     /// The answer `order` must give, computed the plain way: a stable sort of all rows by `order_cmp` on each key in
     /// turn (stable, so ties keep input order), then the first `limit`.
@@ -255,9 +279,9 @@ mod tests {
                 let get = |i: usize, k: usize| pool[rows[i][k]].clone();
                 let expected = order_reference(n, desc, None, &get);
                 for top in [1, 10, 512] {
-                    let ids = ranked_top(n, desc, top,
-                        |i| crate::model::TermId(rows[i][0] as u64),
-                        |id| pool[id.0 as usize].clone(), |i| get(i, 1), || {}).unwrap();
+                    let ids = ranked_top(n, desc, top, &Unordered,
+                        |i, k| crate::model::TermId(rows[i][k] as u64),
+                        |id| pool[id.0 as usize].clone(), || {}).unwrap();
                     assert_eq!(ids, expected[..top]);
                 }
             }
@@ -267,12 +291,11 @@ mod tests {
     #[test]
     fn ranked_top_skips_losing_ties_and_declines_distinct_columns_before_decode() {
         use crate::model::TermId;
-        let mut seen = Vec::new();
-        let best = ranked_top(4096, &[false, true], 2, |i| TermId(i.min(3) as u64),
-            |id| Some(Literal::from(id.0 as i64).into()), |i| { seen.push(i); None }, || {});
+        let best = ranked_top(4096, &[false, true], 2, &Unordered,
+            |i, k| { assert_eq!(k, 0, "losing tie"); TermId(i.min(3) as u64) },
+            |id| Some(Literal::from(id.0 as i64).into()), || {});
         assert_eq!(best, Some(vec![0, 1]));
-        assert!(seen.is_empty());
-        assert!(ranked_top(4096, &[true], 2, |i| TermId(i as u64),
-            |_| panic!("distinct keys"), |_| unreachable!(), || {}).is_none());
+        assert!(ranked_top(4096, &[true], 2, &Unordered, |i, _| TermId(i as u64),
+            |_| panic!("distinct keys"), || {}).is_none());
     }
 }

@@ -75,6 +75,7 @@ impl<'a> Ranking<'a> {
     /// Key IDs need no decoding at all unless the comparator asks for them.
     pub(super) fn select(
         &self,
+        dict: &(impl crate::storage::Dictionary + ?Sized),
         pairs: impl Iterator<Item = (TermId, u64, u64)>,
         mut score: impl FnMut(&Expression, u64, u64) -> TermId,
         resolve: impl Fn(TermId) -> Term,
@@ -103,9 +104,9 @@ impl<'a> Ranking<'a> {
             groups.len(),
             &self.desc,
             self.top,
-            |i| groups[i].3,
+            dict,
+            |i, k| if k == 0 { groups[i].3 } else { groups[i].0 },
             decode,
-            |i| decode(groups[i].0),
             &mut check,
         )
         .unwrap_or_else(|| {
