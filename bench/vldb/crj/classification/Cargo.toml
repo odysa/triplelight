@@ -1,0 +1,15 @@
+[package]
+name = "crj-classify"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace]
+
+[[bin]]
+name = "crj-classify"
+path = "classify.rs"
+
+[dependencies]
+triplelight-sparql = { path = "../../../../crates/triplelight-sparql" }

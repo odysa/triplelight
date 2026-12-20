@@ -1,0 +1,33 @@
+{
+  "format": "crj-splits-v1",
+  "splits": {
+    "tiny": {
+      "sizes": [
+        4
+      ],
+      "cases": 18,
+      "graph_sha256": "7c16bf95d8817c2499b3a464aeaccaae1650c8f10a810e883455ac6f95179912",
+      "manifest_sha256": "09494070bcfe2e3e7f636a6d81bc9665812f047da928b7e054357234cc437b67"
+    },
+    "train": {
+      "sizes": [
+        8,
+        32,
+        128
+      ],
+      "cases": 54,
+      "graph_sha256": "4dd8ccc70c1a284f17473bb07d690115cd7ba49ad0d2aed5d1bcdf1cbf1371a4",
+      "manifest_sha256": "d85d5ea11cff4ef0139aa022b83f559828fc6400b0bb6e067404b0a39439a6f6"
+    },
+    "held": {
+      "sizes": [
+        16,
+        64,
+        256
+      ],
+      "cases": 54,
+      "graph_sha256": "cddee5b7e1720d6969581c8ff36fd37ff1b9eea37aedf16fa3feee76c62a0be5",
+      "manifest_sha256": "e13051dc8809de60a27b592a5d9966b7734c77f7246a4eaa8d2178bfc17dad82"
+    }
+  }
+}

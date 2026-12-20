@@ -13,6 +13,7 @@ import time
 
 from prepare import cases, digest, manifest
 from worker import session
+from dispatch import STRATEGIES, capture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cgroup_v2 import Budget
@@ -202,6 +203,8 @@ def run(args):
         timeout_s=args.timeout, grace_s=args.grace, memory_mib=args.memory_mb,
         max_rows=args.max_rows, max_bytes=args.max_bytes,
     )
+    if getattr(args, "crj", None):
+        receipt.update(crj=args.crj, dispatch_log=args.dispatch_log)
     if args.blank_node_check:
         receipt["blank_node_check"] = args.blank_node_check
     if args.cgroup:
@@ -211,11 +214,13 @@ def run(args):
     (args.output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
     records = {m: {} for m in binaries}
     try:
-        with (args.output / "samples.jsonl").open("x") as out:
+        with capture(args) as after, (args.output / "samples.jsonl").open("x") as out:
             for mode, binary in binaries.items():
                 with session(mode, binary, args) as worker:
                     for case in selected:
                         sample, body = worker.ask(case.query)
+                        if after is not None:
+                            after(case.key)
                         if body is not None:
                             sample.update(check_body(body, case.variables, args.max_rows, sample.get("id_rows"),
                                                      args.blank_node_check))
@@ -249,6 +254,8 @@ def main(argv=None):
     parser.add_argument("output", type=Path, help="new output directory")
     parser.add_argument("--http", type=Path, help="TripleLight server executable")
     parser.add_argument("--ids", type=Path, help="wdbench-ids executable")
+    parser.add_argument("--crj", choices=STRATEGIES, help="opt-in strategy on a CRJ-enabled build")
+    parser.add_argument("--dispatch-log", action="store_true", help="diagnostic pass only, one mode at a time")
     parser.add_argument("--suite", choices=("gate", "full"), default="gate")
     parser.add_argument("--timeout", type=float, default=60, help="per-query deadline in seconds")
     parser.add_argument("--grace", type=float, default=2, help="extra wall seconds for complete transfer or cancellation")
@@ -263,6 +270,10 @@ def main(argv=None):
     parser.add_argument("--require-complete", action="store_true", help="also fail on any incomplete or missing reference case")
     parser.add_argument("--fixture-triples", type=int, help="mark a test run on a small graph of this size")
     args = parser.parse_args(argv)
+    if args.dispatch_log and (not args.crj or (args.http and args.ids)):
+        parser.error("--dispatch-log needs --crj and one mode")
+    if args.crj == "observe" and not args.dispatch_log:
+        parser.error("use --dispatch-log with --crj observe")
     if not (args.http or args.ids):
         parser.error("provide --http and/or --ids")
     if not (args.store / "MANIFEST").is_file() or (args.store / "CURRENT").exists():
