@@ -370,3 +370,97 @@ sessions with `--cohort single`, export each `public.json` using
 `packed_compare.py`, and add `--reference reference.json` to the checker.
 This uses the pinned independent V5 proof and includes both live interfaces.
 Any incomplete three-way comparison is kept outside the comparison totals.
+
+## Grouping disjoint physical reads under a byte cap
+
+The target filter emits disjoint windows. An ordinary reader may allocate
+one scratch buffer and issue a positional read for every singleton. The
+opt-in grouping experiment minimizes a weighted combination of bytes and
+read calls subject to a 256 KiB limit per call. Each group reuses one
+bounded read buffer. A group can cover holes between requested frames.
+Only requested frames enter the existing checksum, order, prefix and
+projection checks. Bytes fetched across a hole are ignored. This has the
+same corruption scope as reading the requested frames separately. Full
+store verification remains necessary to detect damage in skipped frames.
+
+For each target batch consider n requested, disjoint frames in ascending
+physical order, with offset interval [sᵢ, eᵢ). Groups partition this order
+without splitting frames. Each group is one exact positional read of the
+span from its first offset through its last byte. Define P as the sum of
+the requested lengths and T as the read count for ordinary adjacent reads
+without holes. The grouping method and comparator use the same maximum
+read size M. Use multiplier K ∈ {1, 2, 4} and a per-read price λ in bytes.
+
+    λ = 0                                        if T = 1
+    λ = min(4096, floor((K − 1) P / (T − 1)))    otherwise
+
+Let F(i) be the minimum weighted cost of serving the first i frames, with
+F(0) = 0. Every last group starts at some j no later than i. Conversely
+every legal last group can follow an optimal partition ending at j − 1.
+
+    F(i) = eᵢ + λ + min { F(j − 1) − sⱼ | 1 ≤ j ≤ i, eᵢ − sⱼ ≤ M }
+
+The minimum breaks ties toward fewer calls. A new left endpoint dominates
+any earlier candidate with a greater or equal pair of adjusted cost and
+call count. It expires no earlier since its offset is larger. A monotone
+deque removes dominated candidates from the back and expired candidates
+from the front. Each candidate enters and leaves at most once. Parent
+links recover an optimal partition in O(n) time and space. This is a
+standard sliding minimum applied to one batch of a compressed join.
+
+If the selected plan reads W bytes with C calls, the exact contiguous
+partition is a feasible comparator. Since W ≥ P,
+
+    W + λ C ≤ P + λ T
+    C ≤ T
+    W − P ≤ λ (T − C) ≤ (K − 1) P
+
+The second inequality follows from the first when λ is positive. At
+zero price it follows from the tie rule. The last bound uses C ≥ 1.
+As K increases, the chosen price cannot decrease for the same requests.
+Writing the optimality inequality at both prices and adding shows that
+the call count cannot increase, and then the bytes cannot decrease. This
+is optimality for a fixed weighted objective. It does not guarantee
+minimum call count among all partitions satisfying the byte cap. Actual
+performance depends on device, cache state and read sizes.
+
+Only multi-window requests with at most 2,048 frames and monotone offsets
+are eligible. This covers the worst-case two-frame windows from 1,024
+candidate words. Shared OSP projections and legacy checksum formats use
+the ordinary path. The plan and deque occupy at most 144 KiB of payload
+and the deque is dropped before allocating the target read buffer. They
+fit inside the same existing per-filter 1 MiB scratch charge. A refusal
+before planning still uses the normal fallback. Once a read or callback
+starts, an error aborts the operation without retry or re-emission.
+
+```mermaid
+flowchart LR
+    F["Checked target intervals"] --> R["Index reader"]
+    R --> A["Ordinary adjacent reads"]
+    R --> G["Partition by physical offsets"]
+    G --> B["One bounded buffer"]
+    B --> V["Requested slices only"]
+    A --> V
+    V --> C["CRC, fences and exact masks"]
+```
+
+Use `--fetch off|exact|twice|quad` to control `TL_PACKED_FETCH`.
+The off arm keeps ordinary reads. Exact runs the optimizer at K = 1.
+The other arms allow K = 2 or K = 4. Keep the search, filter, multi-list
+policy and binary fixed in all four trials. For synthetic data run
+`packed_tail.py bench` with `--diagnostics`. For the single-variable
+WDBench cohort use the same public dispatch ledgers as above.
+
+```sh
+python3 bench/vldb/packed_fetch.py off.json exact.json twice.json quad.json check.json
+python3 bench/vldb/packed_fetch.py off/public.json exact/public.json \
+  twice/public.json quad/public.json checks.json --reference reference.json
+```
+
+The checker retains byte amplification alongside read-call reductions,
+checks the price and byte certificate for each trace on ingestion, and
+compares logical demand and typed answers across methods. Only eligible
+target groups contribute to these read-call and byte counters. They count
+bounded read requests to the positional reader. They exclude the source,
+prefix discovery, metadata probes, operating-system read-ahead, partial
+read retries and unrelated store work. They do not count device I/O.

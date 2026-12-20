@@ -171,9 +171,9 @@ def prepare(root, n, needles=False):
 
 
 @contextmanager
-def setting(arm, seed=None, filter_mode=None, trace=False, multi=None, borrow=False, search="restart"):
+def setting(arm, seed=None, filter_mode=None, trace=False, multi=None, borrow=False, search="restart", fetch="off"):
     keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT", "TL_PACKED_BGP", "TL_PACKED_FILTER",
-            "TL_PACKED_ORDER", "TL_PACKED_MULTI", "TL_PACKED_BORROW", "TL_PACKED_SEARCH")
+            "TL_PACKED_ORDER", "TL_PACKED_MULTI", "TL_PACKED_BORROW", "TL_PACKED_SEARCH", "TL_PACKED_FETCH")
     saved = {k: os.environ.get(k) for k in keys}
     try:
         for key in keys:
@@ -188,6 +188,7 @@ def setting(arm, seed=None, filter_mode=None, trace=False, multi=None, borrow=Fa
             if borrow:
                 os.environ["TL_PACKED_BORROW"] = "1"
             os.environ["TL_PACKED_SEARCH"] = search
+            os.environ["TL_PACKED_FETCH"] = fetch
             if multi:
                 os.environ["TL_PACKED_MULTI"] = multi
             if filter_mode:
@@ -254,7 +255,7 @@ def bench(args):
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
         cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
         os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "plain"),
-        bgp_seed=args.seed, filter_mode=args.filter, multi=args.multi, borrow=args.borrow, search=args.search, reference=info, attempts=[],
+        bgp_seed=args.seed, filter_mode=args.filter, multi=args.multi, borrow=args.borrow, search=args.search, fetch=args.fetch, reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)
 
@@ -274,7 +275,7 @@ def bench(args):
                     if stamp and boot.read_text().strip() != stamp:
                         raise RuntimeError("boot changed")
                     result = attempt["queries"] = {}
-                    with setting(arm, args.seed, args.filter, multi=args.multi, borrow=args.borrow, search=args.search):
+                    with setting(arm, args.seed, args.filter, multi=args.multi, borrow=args.borrow, search=args.search, fetch=args.fetch):
                         groups = [[item] for item in suite] if args.isolated else [suite]
                         for group in groups:
                             result.update(modes.measure(release, args.store, mode, group, args.runs))
@@ -303,7 +304,7 @@ def bench(args):
             if arm in ("main", "off"):
                 continue
             checks = coverage[arm] = {}
-            with setting(arm, args.seed, args.filter, trace=True, multi=args.multi, borrow=args.borrow, search=args.search), tempfile.TemporaryFile() as log:
+            with setting(arm, args.seed, args.filter, trace=True, multi=args.multi, borrow=args.borrow, search=args.search, fetch=args.fetch), tempfile.TemporaryFile() as log:
                 with server(binary["candidate"] / "triplelight", args.store, True, plan_log=log) as (url, _):
                     def events(prefix):
                         end = os.fstat(log.fileno()).st_size
@@ -317,7 +318,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry ", "packed_directory "))
+                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry ", "packed_directory ", "packed_fetch "))
                         save()
 
 
@@ -344,6 +345,8 @@ def main():
                      help="multi-list shrinking mask suite using the --needles fixture")
     run.add_argument("--search", choices=("restart", "resume", "gallop"), default="restart",
                      help="locate ascending candidate words in the block directory")
+    run.add_argument("--fetch", choices=("off", "exact", "twice", "quad"), default="off",
+                     help="group disjoint frame reads under a bounded byte multiplier")
     run.add_argument("--prime", action="store_true",
                      help="run the same seven ordinary posting queries before every multi-list arm")
     run.add_argument("--borrow", action="store_true", help="allow one scratch loan from a sibling index")

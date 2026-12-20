@@ -65,6 +65,16 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(events(raw), {"directory.gallop": 1, "directory.words": 35,
                                       "directory.comparisons": 52})
 
+    def test_read_grouping_charges_every_intervening_byte(self):
+        row = b"packed_fetch multiple=2 requested=3 payload=300 contiguous=3 calls=2 fetched=449 price=150"
+        self.assertEqual(events(row), {"fetch.twice": 1, "fetch.requested": 3, "fetch.payload": 300,
+                                      "fetch.contiguous": 3, "fetch.calls": 2, "fetch.fetched": 449,
+                                      "fetch.allowance": 150})
+        self.assertEqual(events(row + b" partial"), {})
+        for bad in [row.replace(b"449", b"451"), row.replace(b"150", b"151"), row.replace(b"calls=2", b"calls=4")]:
+            with self.assertRaises(ValueError):
+                events(bad)
+
     def test_boundary_replays_are_separate_from_checked_reads(self):
         raw = (b"packed_carry replays=6\n"
                b"packed_carry replays=8 partial\n"

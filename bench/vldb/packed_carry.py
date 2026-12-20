@@ -59,6 +59,7 @@ def compare(first, second):
     settings = ("binaries", "manifest_sha256", "query_sha256", "cache_mib", "cache_scope",
                 "os_pages", "boot", "stats", "rayon_threads", "packed_source", "reference",
                 "filter_mode", "multi", "bgp_seed", "borrow")
+    require(first.get("fetch", "off") == second.get("fetch", "off"), "read planner changed")
     require(first.get("search", "restart") == second.get("search", "restart"), "search changed")
     require(all(first[k] == second[k] for k in settings if k != option), "settings changed")
     for trial in (first, second):
