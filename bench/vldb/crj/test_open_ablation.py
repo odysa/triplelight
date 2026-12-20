@@ -6,8 +6,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from open_ablation import POLICIES, PROFILES, generate, plan
-from open_metrics import check_event, check_sample
+from open_ablation import EXPERIMENTS, POLICIES, PROFILES, generate, plan
+from open_metrics import ORBIT_TAGS, check_event, check_sample
 from replay_campaign import check_fixture
 from trials import checksum, controls, schedule
 
@@ -24,6 +24,36 @@ class OpenAblation(unittest.TestCase):
         timing = sum(queries[p] for p, _, _, s in jobs if s == "timed")
         self.assertEqual(diagnostics * len(POLICIES), 1056)
         self.assertEqual(timing * len(POLICIES) * 2 * 2 * (1 + 3), 9728)
+
+    def test_orbit_schedule(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            queries = {name: len(generate(Path(tmp) / name, **profile)["cases"])
+                       for name, profile in EXPERIMENTS.items()}
+        self.assertEqual(queries, {"default": 28, "pressure": 5, "orbit": 32})
+        jobs = list(plan(EXPERIMENTS, ["ids", "http"], [1, 8], ["diagnostics", "timed"]))
+        self.assertEqual(len(set(jobs)), 20)
+        arms = ("main", "disabled", "open-count", "open-compact", *ORBIT_TAGS)
+        attempts = Counter()
+        for profile, _, _, stage in jobs:
+            factor = 1 if stage == "diagnostics" else 2 * 2 * (1 + 3)
+            attempts[stage] += queries[profile] * len(arms) * factor
+        self.assertEqual(attempts, dict(diagnostics=2340, timed=20160))
+
+    def test_cover_must_be_complete_or_resolve_a_single_remainder(self):
+        answer = dict(step=4, suffix=4, overlap=4, rows=11,
+                      work=dict(active_rows=10, max_active=3, pivot_values=4, residual_values=6))
+        event = dict(strategy="open-recover", suffix_edges=4, rows=1, multiplicity=11, overlap_keys=4,
+                     orbit_probes=18, orbit_bytes=384, orbit_extensions=0, orbit_attempts=2,
+                     recovered_roots=1, chain_roots=1, cover_roots=3, reciprocal_roots=0,
+                     compact_roots=0, partial_roots=0,
+                     **{"logical_" + key: value for key, value in answer["work"].items()})
+        check_event(event, answer, 1)
+        for corrupt in (dict(strategy="open-cover"), dict(orbit_probes=65), dict(orbit_bytes=513),
+                        dict(orbit_attempts=1), dict(pivot_bytes=0), dict(logical_max_active=4),
+                        dict(recovered_roots=0), dict(cover_roots=4), dict(partial_roots=1),
+                        dict(cover_roots=2, chain_roots=2, recovered_roots=2)):
+            with self.assertRaises(ValueError):
+                check_event(dict(event, **corrupt), answer, 1)
 
     def test_zero_active_and_attempted_fallback(self):
         answer = dict(rows=10, suffix=10, overlap=0, step=3,

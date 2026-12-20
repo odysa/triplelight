@@ -222,7 +222,7 @@ def main(argv=None):
     p.add_argument("--policies", nargs="+", default=list(DEFAULT_POLICIES),
                    help="Standard policies, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement. "
-                        "Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,reciprocal,orbit}.")
+                        "Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,recover,reciprocal,orbit}.")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):
         p.add_argument("--" + field, type=int, default=default)
