@@ -24,6 +24,21 @@ class PredicateGridTests(unittest.TestCase):
         self.assertEqual(len(set(pairs)), 8)
         self.assertEqual(len({p for _, p in pairs}), 3)
 
+    def test_sparse_grid_preserves_object_equality_and_interleaves_terms(self):
+        dense, sparse = io.BytesIO(), io.BytesIO()
+        build_ordered.generate(dense, "predicates", 8, 3)
+        build_ordered.generate(sparse, "sparse-predicates", 8, 3)
+        terms = set()
+        predicates = set()
+        for before, after in zip(dense.getvalue().splitlines(), sparse.getvalue().splitlines(), strict=True):
+            s, p, o, dot = after.split()
+            self.assertEqual(before.split(), [s, p, b"<urn:o" + o.split(b"-o")[1], dot])
+            terms.update((s, p, o))
+            predicates.add(p)
+        ordered = sorted(terms)
+        positions = sorted(ordered.index(p) for p in predicates)
+        self.assertTrue(all(b > a + 1 for a, b in zip(positions, positions[1:])))
+
     def test_bad_predicate_count_never_creates_an_output(self):
         with tempfile.TemporaryDirectory() as root:
             out = Path(root) / "grid.nt"

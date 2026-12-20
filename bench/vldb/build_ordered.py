@@ -24,23 +24,32 @@ For exact verification, compare long predicate runs with more predicates
 than fit the cursor budget. Build each snapshot once and keep it immutable.
 
     python3 bench/vldb/build_ordered.py runs.nt --pattern predicates --predicates 8604 --rows 4405248
-    python3 bench/vldb/build_ordered.py spill.nt --pattern predicates --predicates 9558 --rows 2446848
+    python3 bench/vldb/build_ordered.py sparse.nt --pattern sparse-predicates --predicates 8604 --rows 4405248
+    python3 bench/vldb/build_ordered.py limit.nt --pattern predicates --predicates 24576 --rows 6291456
+    python3 bench/vldb/build_ordered.py spill.nt --pattern predicates --predicates 24577 --rows 6291712
 
 The grid visits each (subject, predicate) pair once and cycles through
-65,521 objects using an affine map. Each predicate occurs 512 times in
-the first example and 256 times in the second. A partial last row is allowed.
+65,521 objects using an affine map. The sparse variant relabels objects
+to interleave them with predicate IRIs in dictionary order. Predicate
+frequencies and object equality stay the same. The last two examples
+straddle the compact cursor limit at 256 rows per predicate.
 """
 import argparse
 import math
 from pathlib import Path
 
+PREDICATE_PATTERNS = ("predicates", "sparse-predicates")
+
 
 def generate(out, pattern, rows, predicates=None):
-    if pattern == "predicates":
+    if pattern in PREDICATE_PATTERNS:
         for i in range(rows):
             s, p = divmod(i, predicates)
             o = (s * 11939 + p * 131) % 65521
-            out.write(b"<urn:s%04d> <urn:p%05d> <urn:o%05d> .\n" % (s, p, o))
+            if pattern == "sparse-predicates":
+                out.write(b"<urn:s%04d> <urn:p%05d> <urn:p%05d-o%05d> .\n" % (s, p, o % predicates, o))
+            else:
+                out.write(b"<urn:s%04d> <urn:p%05d> <urn:o%05d> .\n" % (s, p, o))
         return
 
     if pattern == "unique":
@@ -69,8 +78,8 @@ def generate(out, pattern, rows, predicates=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("output", type=Path, help="new .nt file")
-    parser.add_argument("--pattern", choices=("unique", "ordered", "partial", "random", "late", "predicates"), default="unique")
-    parser.add_argument("--predicates", type=int, help="distinct predicate count for --pattern predicates")
+    parser.add_argument("--pattern", choices=("unique", "ordered", "partial", "random", "late", *PREDICATE_PATTERNS), default="unique")
+    parser.add_argument("--predicates", type=int, help="distinct predicate count for a predicate grid")
     parser.add_argument("--rows", type=int, help="default 4,300,000 unique or 4,194,304 grid rows before the late append")
     args = parser.parse_args()
     if args.output.suffix != ".nt":
@@ -78,11 +87,11 @@ def main():
     rows = args.rows if args.rows is not None else (4_300_000 if args.pattern == "unique" else 4_194_304)
     if rows < 1:
         parser.error("--rows must be positive")
-    if args.pattern == "predicates":
+    if args.pattern in PREDICATE_PATTERNS:
         if args.predicates is None or not 1 <= args.predicates <= rows:
-            parser.error("--pattern predicates requires --predicates between 1 and the row count")
+            parser.error("predicate grids require --predicates between 1 and the row count")
     elif args.predicates is not None:
-        parser.error("--predicates requires --pattern predicates")
+        parser.error("--predicates requires a predicate grid")
     with args.output.open("xb") as out:
         generate(out, args.pattern, rows, args.predicates)
 
