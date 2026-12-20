@@ -17,7 +17,7 @@ from run import TRIPLES, ISOLATED_BNODES, check_body, graph, unique_object
 from worker import session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from open_metrics import check_trace
+from open_metrics import PLANS, check_trace
 
 ARMS = ("off", "witness", "overlap", "count", "pivot")
 
@@ -170,7 +170,7 @@ if __name__ == "__main__":
     for name in ("store", "source", "binary", "reference", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--mode", choices=("http", "ids"), required=True)
-    parser.add_argument("--arms", choices=ARMS + ("lazy", "compact"), nargs="+", default=ARMS)
+    parser.add_argument("--arms", choices=("off", *PLANS), nargs="+", default=ARMS)
     parser.add_argument("--forms", choices=("select", "count"), nargs="+", default=("select", "count"))
     parser.add_argument("--ids", choices=IDS, nargs="+", default=IDS)
     parser.add_argument("--memory-mb", type=int, default=1024)

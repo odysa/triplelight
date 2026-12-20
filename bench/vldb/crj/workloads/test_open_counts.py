@@ -31,7 +31,7 @@ def enumerate_paths(arcs, suffix):
 
 class OpenCounts(unittest.TestCase):
     def test_exact_private_witnesses_and_independent_work(self):
-        for family in oc.FAMILIES:
+        for family in oc.FAMILIES + oc.ORBIT_FAMILIES:
             for n in (2, 3, 7):
                 for fanout in (1, 4):
                     with self.subTest(family=family, n=n, fanout=fanout):
@@ -41,12 +41,13 @@ class OpenCounts(unittest.TestCase):
     def test_freeze_physical_reversal_and_typed_queries(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "one"
-            meta = oc.generate(folder, [4])
-            self.assertEqual(meta, oc.generate(Path(tmp) / "two", [4]))
+            all_families = oc.FAMILIES + oc.ORBIT_FAMILIES
+            meta = oc.generate(folder, [4], families=all_families)
+            self.assertEqual(meta, oc.generate(Path(tmp) / "two", [4], families=all_families))
             graph = (folder / "graph.nt").read_bytes()
             self.assertEqual(hashlib.sha256(graph).hexdigest(), meta["graph_sha256"])
             self.assertEqual(len(set(graph.splitlines())), meta["triples"])
-            self.assertEqual(len(meta["cases"]), 2 * len(oc.FAMILIES))
+            self.assertEqual(len(meta["cases"]), 2 * len(all_families))
             relations = defaultdict(set)
             for line in graph.decode().splitlines():
                 s, p, o, _ = line.split()
