@@ -137,7 +137,7 @@ fn main() {
         Some("verify") => {
             let usage = "usage: triplelight verify <directory> [--cache-mb=N] [--scratch=<temporary-directory>]";
             if matches!(&args[2..], [help] if help == "--help" || help == "-h") {
-                println!("{usage}\n    --cache-mb  Override the decoded block cache target in MiB.\n    --scratch  Existing directory outside the snapshot. Uses 12 bytes per triple or 24 for wide IDs.");
+                println!("{usage}\n    --cache-mb  Override the decoded block cache target in MiB.\n    --scratch  Existing directory outside the snapshot. Allow up to 12 bytes per default graph triple or 24 for wide IDs.");
                 return;
             }
             let Some((directory, scratch)) = verify_arguments(&args[2..]) else {

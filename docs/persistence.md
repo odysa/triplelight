@@ -171,21 +171,29 @@ algorithm. Plain `verify` needs no scratch and can finish faster, especially
 when the cache holds SPO. See the [measured tradeoffs](perf-vldb-wave41.md).
 
 Use an existing writable directory you control outside the immutable
-base. Allow 12 bytes per **default graph** triple, or 24 if any SPO ID
-requires the wider layout, plus filesystem overhead. The compact layout
-supports base tags 1 through 4 and ordinals below 2^29. One private file
-is unlinked immediately and its space released on close. An I/O error
-fails verification. Keep the directory and its ancestors stable during use.
+base. For the worst case allow 12 bytes per **default graph** triple, or
+24 if any SPO ID requires the wider layout, plus filesystem overhead.
+The compact layout supports base tags 1 through 4 and ordinals below
+2^29. The verifier unlinks its private file immediately and releases its
+space on close. An I/O error fails verification. Keep the directory and
+its ancestors stable during use.
 
-The external algorithm reads triple blocks outside the query cache.
-It partitions rows by SPO key range, sorts one range at a time and compares
-every key with SPO. If a bounded directory of predicate runs fits, one
-external comparison suffices and the remaining orders are checked by
-streaming exact pairs per predicate. Otherwise each non-SPO order reuses
-the same scratch file. A sort holds up to 4,194,304 triples (48 MiB compact
-or 96 MiB wide). Write buffers are released before sorting. Dictionary,
-reference, RDF 1.2 and named-graph checks still apply. Quad orders and
-their catalog use the ordinary verification path.
+The external algorithm reads triple blocks outside the query cache. When
+there are at most 24,576 distinct predicates (12,288 for wide IDs) and at
+least as many PSO blocks as predicates, it compares one predicate at a
+time. It checks the predicate of each row, sorts the POS endpoint pairs
+into subject–object order and compares them with the corresponding PSO
+run. A run of up to 6,291,456 pairs fits in memory. Larger runs reuse the
+scratch file, with 8 bytes per pair (16 for wide IDs) in the largest run.
+The remaining orders stream through per-predicate cursors against PSO or
+POS, with at most 48 MiB of active endpoint pairs.
+
+Otherwise the verifier partitions each non-SPO order by SPO key range,
+sorts one range of up to 4,194,304 triples at a time and compares every
+key with SPO. Both algorithms release write buffers before sorting. A
+sort holds up to 48 MiB of compact records or 96 MiB of wide records.
+Dictionary, reference, RDF 1.2 and named-graph checks still apply.
+Quad orders and their catalog use the ordinary verification path.
 
 ## Block cache
 
