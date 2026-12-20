@@ -157,10 +157,13 @@ def report(folder):
         require(elapsed > 0, "missing elapsed seconds")
         n = sum(a["attempts"] for a in arms.values())
         ok = sum(a["hdt_matches"] for a in arms.values())
+        first = corpus.distribution(p[0]["meter_ns"] for a in arms.values() for p in a["target"]
+                                    if p[0]["usable"])
+        residual = elapsed * 10**9 - sum(a["wall_ns"] for a in arms.values())
         campaigns[tag] = dict(utc_seconds=times, elapsed_s=elapsed, attempts=n, hdt_matches=ok,
                               submitted_per_s=round(n / elapsed, 6), typed_per_s=round(ok / elapsed, 6),
-                              unclocked_ceiling_ns=(elapsed + 1) * 10**9 - sum(a["wall_ns"] for a in arms.values()),
-                              arms=arms)
+                              unclocked_ns=residual, unclocked_ceiling_ns=residual + 10**9,
+                              first_target_clock=first, arms=arms)
     require(len(boots) == 1 and len(set(hashes.values())) == len(hashes), "boot drift or reused packs")
     windows.sort(key=lambda t: t["started"])
     require(all(a["complete"] <= b["started"] for a, b in zip(windows, windows[1:])), "overlapping jobs")

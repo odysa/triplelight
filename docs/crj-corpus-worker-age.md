@@ -1,5 +1,8 @@
 # Does the HTTP loss on the empty bag depend on worker age?
 
+[Measured controls](crj-corpus-worker-age-results.md) ·
+[Per-pass ledger](../bench/results/crj-corpus/worker-age/summary.json)
+
 The [mirrored study](crj-corpus-mirror-results.md) put `c2rpqs/124`
 immediately after a large result. On HTTP that large result timed out
 on main and disabled. Both workers survived. It exceeded the byte cap
