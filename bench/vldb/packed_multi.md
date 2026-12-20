@@ -183,3 +183,41 @@ untimed pass. Use `wdbench/packed_dispatch.py --cohort pairs` for the
 timing-free real-query ledger. Cross `--multi off` and `--multi adaptive` with
 a separate `--borrow` switch and hold the query budget and answer caps fixed.
 Preserve all errors, memory limits, capped results and missing references.
+
+## Paired WDBench diagnostic
+
+Run each session on the same WDBench base and private corpus with both
+the HTTP server and `wdbench-ids`. Use the candidate Python harness for all
+arms. The variable `JENA` denotes the full validated Jena pack. The leading
+controls disable every experimental flag, including when comparing two
+different executables.
+
+```sh
+v=bench/vldb/wdbench
+run_case() {
+  label=$1
+  release=$2
+  shift 2
+  path="$OUT/wd-$label"
+  python3 "$v/packed_dispatch.py" "$SOURCE" "$STORE" "$path" \
+    --http "$release/triplelight" --ids "$release/wdbench-ids" \
+    --cohort pairs --order pair --filter hybrid "$@"
+  python3 "$v/packed_compare.py" "$SOURCE" "$path" "$JENA" \
+    "$path/checked.json" --export "$path/public.json"
+}
+run_case main "$A" --arms off
+for m in off adaptive
+do
+  run_case "$m-local" "$B" --multi "$m" --arms off plain stream full adaptive
+  run_case "$m-loan" "$B" --multi "$m" --borrow --arms off stream full adaptive
+done
+python3 "$v/packed_matrix.py" "$OUT" "$OUT/matrix.json"
+```
+
+The matrix checks all 184 frozen pair-eligible case identities, both
+interfaces, fixed budgets and byte-identical candidate executables. It
+separates call counts, activated queries and typed completions. An
+oversized response after a memory failure remains a failure. A primary
+completion lost by any arm or a mismatched digest causes a nonzero exit
+after the report has been written. Any matched Jena rows are accounted
+for by `packed_compare.py` using the published graph-mapping scope.
