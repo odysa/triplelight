@@ -87,7 +87,7 @@ def streams(meta, arm):
     if not meta["diagnostics"]:
         return []
     settings = meta.get("policy_controls", {}).get(arm, {})
-    names = [k for k in ("support", "closed") if settings.get(k)]
+    names = [k for k in ("support", "closed", "bridge", "domain") if settings.get(k)]
     if arm in meta["factor_policy"] or settings.get("crj") == "auto":
         names.append("factor")
     return names
