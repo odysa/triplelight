@@ -356,7 +356,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
         *stats.write().unwrap() = Some((snap.base_id(), std::sync::Arc::new(st)));
     };
     refresh(&stats, &store.snapshot());
-    let port = args.get(3).filter(|a| !a.starts_with("--")).map(String::as_str).unwrap_or("7878");
+    let port = server_port(args);
     let server = listen(port);
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
@@ -459,6 +459,22 @@ fn idle_timeouts() -> (std::time::Duration, std::time::Duration) {
     let ms = |name: &str, default: u64| std::time::Duration::from_millis(
         std::env::var(name).ok().and_then(|v| v.parse().ok()).filter(|&v: &u64| v > 0).unwrap_or(default));
     (ms("TRIPLELIGHT_READ_IDLE_MS", 10_000), ms("TRIPLELIGHT_WRITE_IDLE_MS", 60_000))
+}
+
+fn server_port(args: &[String]) -> &str {
+    args.get(3).filter(|a| !a.starts_with("--")).map(String::as_str).unwrap_or("7878")
+}
+
+#[test]
+fn flags_can_follow_the_snapshot_without_an_explicit_port() {
+    for command in ["serve", "serve-store"] {
+        let mut args = vec![String::from("triplelight"), command.into(), "snapshot".into()];
+        assert_eq!(server_port(&args), "7878");
+        args.push("--disk".into());
+        assert_eq!(server_port(&args), "7878");
+        args.insert(3, "9001".into());
+        assert_eq!(server_port(&args), "9001");
+    }
 }
 
 /// The server on `port`, its connections under `idle_timeouts`.
@@ -566,7 +582,7 @@ fn serve_memory(args: &[String]) {
 }
 
 fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
-            let port = args.get(3).map(String::as_str).unwrap_or("7878");
+            let port = server_port(args);
             // Optimizer statistics (on by default, --no-stats disables) are built on a background thread so the
             // server answers immediately: until they are ready, joins use the greedy order. Join and leapfrog orders
             // then come from the cost model, which a work gate skips for small queries (round-2 benchmarks).
