@@ -84,6 +84,7 @@ impl Layout {
             codes: reserve(self.n)?,
             sets: reserve(self.sets)?,
             hash: IdState::default(),
+            last: None,
         })
     }
 }
@@ -94,6 +95,7 @@ pub(super) struct Column {
     codes: Vec<u16>,
     sets: Vec<u128>,
     hash: IdState,
+    last: Option<TermId>,
 }
 
 impl Column {
@@ -109,7 +111,11 @@ impl Column {
     }
 
     pub(super) fn append(&mut self, id: TermId, labels: u128) -> Option<()> {
-        if labels == 0 || self.codes.len() == self.codes.capacity() {
+        if labels == 0
+            || self.codes.len() == self.codes.capacity()
+            || self.last.is_some_and(|last| last.0 >= id.0)
+            || (!labels.is_power_of_two() && self.sets.len() == self.sets.capacity())
+        {
             return None;
         }
         let number = id.0 >> 8;
@@ -130,14 +136,12 @@ impl Column {
         let code = if labels.is_power_of_two() {
             labels.trailing_zeros() as u16
         } else {
-            if self.sets.len() == self.sets.capacity() {
-                return None;
-            }
             let code = self.sets.len() + FIRST_SET;
             self.sets.push(labels);
             code as u16
         };
         self.codes.push(code);
+        self.last = Some(id);
         Some(())
     }
 

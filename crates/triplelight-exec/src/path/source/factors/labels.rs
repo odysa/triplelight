@@ -3,6 +3,8 @@
 //! For each outer label remember which inner labels have been decided.
 //! Every unseen bit is a real demand, in the original first-use order.
 mod column;
+#[cfg(test)]
+mod tests;
 
 use super::{Demands, fan};
 use crate::{
@@ -158,7 +160,7 @@ impl Plan {
         let palette = Palette::read(graph, self.labels)?;
         stats.width = palette.width;
         let layout = Layout::plan(self.label_edges)?;
-        let width = self.link_edges.min(65536).max(128) as usize;
+        let width = self.link_edges.clamp(128, 65536) as usize;
         let bytes = layout
             .bytes()
             .checked_add((width as u64) * 8 + ctx.row_bytes() * 2)?;

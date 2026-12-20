@@ -181,7 +181,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             target,
             count: 0,
         };
-        let result = if let Some(plan) = labels::Plan::recognize(self, patterns, [source,target]) {
+        let result = if let Some(plan) = labels::Plan::recognize(self, patterns, [source, target]) {
             plan.filter(self, &input[0], &mut batch)
         } else {
             self.produce_demands(patterns, input, &mut batch)

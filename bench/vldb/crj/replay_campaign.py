@@ -93,7 +93,7 @@ def check_logs(root, rows):
     for samples in rows.values():
         for r in samples:
             seen["events", r["worker"]].extend(r["batches"])
-            for name in ("factor", "support", "closed", "bridge"):
+            for name in ("factor", "support", "closed", "bridge", "domain"):
                 if name + "_stats" in r:
                     seen[name, r["worker"]].extend(r[name + "_stats"])
     for (name, i), records in seen.items():
