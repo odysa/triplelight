@@ -1025,8 +1025,18 @@ fn finalize_pairs(
 
     if let Some(rank) = rank {
         let mut row = self.empty_row();
-        let (key_left, mut keep_left) = self.group_test(left_having, left);
-        let (key_right, mut keep_right) = self.group_test(right_having, right);
+        let left_test = self.residual_test(left_having, left);
+        let mut right_test = self.residual_test(right_having, right);
+        // Both sides see the same bound key. Pure tests reading only that
+        // key need one EBV decision even if they occur on both sides.
+        if let Some(test) = left_test
+            && right_test == Some(test)
+            && crate::expr_vars(test).iter().all(|v| self.vars.get(v) == Some(&left.key_col))
+        {
+            right_test = None;
+        }
+        let (key_left, mut keep_left) = self.group_test(left_test, left);
+        let (key_right, mut keep_right) = self.group_test(right_test, right);
         let keep = |key, l, r| keep_left(key, l) && keep_right(key, r);
         let having = if key_left || key_right { Having::PerGroup(keep) } else { Having::PerPair(keep) };
         let winners = phase::sort(|| rank.select(
@@ -1095,6 +1105,19 @@ fn finalize_pairs(
     out
 }
 
+/// Both counts are positive on the intersection. Remove a proven true
+/// conjunct without touching the other expression, including its errors.
+fn residual_test<'b>(&self, expr: Option<&'b Expression>, side: &SideSpec<'_>) -> Option<&'b Expression> {
+    let mut test = expr?;
+    let positive = |e| self.is_positive_count_check(e, &side.agg_cols);
+    while let Expression::And(a, b) = test {
+        if positive(a) { test = b; }
+        else if positive(b) { test = a; }
+        else { break }
+    }
+    (!positive(test)).then_some(test)
+}
+
 /// Every key here came from a matching edge. BOUND(key) is constant,
 /// but reading its value requires a separate decision for each group.
 /// The two sides use separate rows, as in independent subqueries.
@@ -1111,16 +1134,24 @@ fn group_test<'b>(
         }
     }
     let keyed = expr.is_some_and(|e| reads_value(e, side.key_col, &self.vars));
+    let counted = expr.is_some_and(|e| crate::expr_vars(e).iter()
+        .any(|v| self.vars.get(v).is_some_and(|col| side.agg_cols.contains(col))));
     let mut memo = crate::id_hash::FastMap::default();
     let mut row = expr.map(|_| self.empty_row());
     (keyed, move |key, n| {
         let (Some(expr), Some(row)) = (expr, row.as_mut()) else { return true };
-        if !keyed && let Some(&result) = memo.get(&n) { return result }
         row[side.key_col] = key;
-        let id = self.intern(&Literal::new_typed_literal(n.to_string(), xsd::INTEGER).into());
+        if !counted { return self.ebv(expr, row) }
+        // A key-dependent EBV cannot be cached by count. Its literal ID can.
+        let cached = memo.get(&n).copied();
+        let id = match cached {
+            Some((_, result)) if !keyed => return result,
+            Some((id, _)) => id,
+            None => self.intern(&Literal::new_typed_literal(n.to_string(), xsd::INTEGER).into()),
+        };
         for &i in &side.agg_cols { row[i] = id; }
         let result = self.ebv(expr, row);
-        if !keyed && memo.len() < 4096 { memo.insert(n, result); }
+        if cached.is_none() && memo.len() < 4096 { memo.insert(n, (id, result)); }
         result
     })
 }
@@ -1566,6 +1597,7 @@ mod tests {
             _ => panic!("expected solutions"),
         };
         let ratio = "xsd:float(?monthCount)/?monthBeforeCount";
+        let both = query.replace("GROUP BY ?product }", "GROUP BY ?product HAVING (COUNT(?review) > 0) }");
         for (q, ranked) in [
             (query.to_owned(), true),
             (query.replace("DESC(", "ASC(").replace("LIMIT 10", "OFFSET 3 LIMIT 7"), true),
@@ -1581,6 +1613,14 @@ mod tests {
             (query.replace(" > 0)", " > 1 && !BOUND(?product))"), true),
             // Neighboring products share counts. A rejected key must never
             // poison the next group's score, in either subquery or order.
+            (both.replace(" > 0)", r#" > 0 && STRENDS(STR(?product), "1"))"#), true),
+            (both.replace(" > 0)", r#" > 0 && IF(STRENDS(STR(?product), "1"), 1/0, true))"#), true),
+            (both.replacen(" > 0)", r#" > 0 && STRENDS(STR(?product), "1"))"#, 1)
+                .replace(" > 0)", r#" > 0 && !STRENDS(STR(?product), "1"))"#), true),
+            (both.replace(" > 0)", r#" > 2 && STRENDS(STR(?product), "1"))"#), true),
+            (query.replace(" > 0)", r#" > 2 && STRENDS(STR(?product), "1"))"#), true),
+            (query.replace(" > 0)", r#" > 0 && STRENDS(STR(?product), "1") && COUNT(?review) > 2)"#), true),
+            (query.replace("COUNT(?review) > 0)", r#"STRENDS(STR(?product), "1") && COUNT(?review) > 0)"#), true),
             (query.replace(" > 0)", r#" > 0 && STRENDS(STR(?product), "1"))"#), true),
             (query.replacen(" > 0)", r#" > 0 && !STRENDS(STR(?product), "1"))"#, 1), true),
             (query.replace(" > 0)", r#" > 0 && IF(STRENDS(STR(?product), "1"), 1/0, true))"#), true),
