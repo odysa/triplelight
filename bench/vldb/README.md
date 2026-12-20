@@ -9,6 +9,10 @@ Use the [WDBench protocol](wdbench/README.md) for independent coverage
 checks of 2,658 query patterns on the HDT-derived Wikidata graph. Those
 one-shot observations have separate budgets and graph provenance.
 
+Use the [offline SELECT verifier](verify_select.md) for saved responses
+that are expensive to materialize in the client. It computes the same
+typed digest in bounded memory and leaves the timed drivers unchanged.
+
 ## Build, verify and measure over HTTP
 
 Run from the root of a checkout. Save each revision's binary separately. The

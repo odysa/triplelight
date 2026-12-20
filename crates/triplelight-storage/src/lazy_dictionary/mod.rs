@@ -738,27 +738,43 @@ impl LazyIndex {
             first_id: u64,
             last_id: u64,
             kind: u64,
-            first_text: Vec<u8>,
-            last_text: Vec<u8>,
             contiguous: bool,
         }
         const BATCH: usize = 64;
-        let mut previous: Option<(u64, Vec<u8>)> = None;
+        const READ_BYTES: usize = 256 << 10;
         let mut count = 0u64;
         // Track per-kind contiguous ID interval: None = unseen, Some(Some((lo, hi))) = contiguous, Some(None) = has gap.
         let mut kind_state: [Option<Option<(u64, u64)>>; 5] = [None; 5];
-        for batch_start in (0..self.entries.len()).step_by(BATCH) {
-            let batch_end = (batch_start + BATCH).min(self.entries.len());
-            let summaries: Vec<BlockSummary> = (batch_start..batch_end)
-                .into_par_iter()
-                .map(|index| {
-                    let meta = &self.entries[index];
-                    let mut bytes = vec![0; meta.length];
-                    exact(&self.file, &mut bytes, meta.offset)?;
-                    if Sha256::digest(&bytes).as_slice() != meta.hash {
+        for (batch, entries) in self.entries.chunks(BATCH).enumerate() {
+            // The directory validator guarantees adjacency. Coalesce small
+            // blocks and keep parallel reads for batches with large terms.
+            let offset = entries[0].offset;
+            let len: usize = entries.iter().map(|meta| meta.length).sum();
+            let shared = if len <= READ_BYTES {
+                let mut bytes = vec![0; len];
+                exact(&self.file, &mut bytes, offset)?;
+                Some(bytes)
+            } else {
+                None
+            };
+            let summaries: Vec<BlockSummary> = entries
+                .par_iter()
+                .enumerate()
+                .map(|(position, meta)| {
+                    let index = batch * BATCH + position;
+                    let mut local;
+                    let data: &[u8] = if let Some(bytes) = &shared {
+                        let start = (meta.offset - offset) as usize;
+                        &bytes[start..start + meta.length]
+                    } else {
+                        local = vec![0; meta.length];
+                        exact(&self.file, &mut local, meta.offset)?;
+                        &local
+                    };
+                    if Sha256::digest(data).as_slice() != meta.hash {
                         return Err(bad("dictionary block checksum mismatch"));
                     }
-                    let block = self.format.decode(&bytes, true)?;
+                    let block = self.format.decode(data, true)?;
                     let ids = block.ids();
                     if ids.is_empty()
                         || ids.windows(2).any(|w| w[0] >= w[1])
@@ -767,6 +783,9 @@ impl LazyIndex {
                     {
                         return Err(bad("invalid dictionary block order"));
                     }
+                    // This binds the block's last text to the directory
+                    // and checks the first against the previous boundary,
+                    // including across batches. No text copies need to survive.
                     self.check_unified_block(index, meta, &block)?;
                     let kind = id_kind(ids[0].0);
                     let mut prev_text: Option<&[u8]> = None;
@@ -795,19 +814,11 @@ impl LazyIndex {
                         first_id: ids[0].0,
                         last_id: ids[ids.len() - 1].0,
                         kind,
-                        first_text: block.nt_bytes(0).to_vec(),
-                        last_text: block.nt_bytes(ids.len() - 1).to_vec(),
                         contiguous,
                     })
                 })
                 .collect::<io::Result<_>>()?;
             for s in summaries {
-                if let Some((pk, ptext)) = &previous
-                    && *pk == s.kind
-                    && ptext.as_slice() >= s.first_text.as_slice()
-                {
-                    return Err(bad("dictionary terms not strictly sorted inside a kind"));
-                }
                 if s.kind < 5 {
                     let slot = &mut kind_state[s.kind as usize];
                     *slot = Some(match *slot {
@@ -819,7 +830,6 @@ impl LazyIndex {
                     });
                 }
                 count += s.count;
-                previous = Some((s.kind, s.last_text));
             }
         }
         let ranges = std::array::from_fn(|k| kind_state[k].flatten());

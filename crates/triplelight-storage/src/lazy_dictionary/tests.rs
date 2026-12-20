@@ -196,6 +196,12 @@
         })).unwrap();
         let actual = dir.join(UNIFIED_FILE);
         assert_eq!(std::fs::read(expected).unwrap(), std::fs::read(&actual).unwrap());
+        let index = LazyIndex::open(&actual, Order::Unified).unwrap();
+        assert_eq!(index.check_text_order().unwrap(), entries.len() as u64);
+        let last = index.entries.last().unwrap();
+        let tail = last.offset + last.length as u64 - 1;
+        OpenOptions::new().write(true).open(&actual).unwrap().set_len(tail).unwrap();
+        assert_eq!(index.check_text_order().unwrap_err().kind(), ErrorKind::UnexpectedEof);
         std::fs::remove_file(actual).unwrap();
 
         // A malformed short term after the large one still fails despite its valid kind prefix.
@@ -312,6 +318,26 @@
     }
 
     #[test]
+    fn unified_verification_rejects_duplicate_text_across_batches() {
+        let dir = std::env::temp_dir().join(format!("rdf-dict-boundary-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join(UNIFIED_FILE);
+        // Each individual block is sorted and all hashes and directory
+        // entries agree. Only the first term of block 65 breaks the order.
+        let boundary = 64 * 256u64;
+        let rows = (0..boundary + 2).map(|n| {
+            let text = if n == boundary { n - 1 } else { n };
+            let iri = NamedNode::new(format!("urn:{text:05}")).unwrap();
+            Ok((TermId((id_tag::IRI << 60) | n), iri.into()))
+        });
+        write_index_checked(&path, Order::Unified, rows, false).unwrap();
+        let index = LazyIndex::open(&path, Order::Unified).unwrap();
+        assert_eq!(index.entries.len(), 65);
+        assert_eq!(index.check_text_order().unwrap_err().kind(), ErrorKind::InvalidData);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn unified_dictionary_reports_a_corrupt_directory_or_block() {
         let dir = std::env::temp_dir().join(format!("rdf-unified-corrupt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -327,6 +353,7 @@
         bad_block[20] ^= 0xff;
         std::fs::write(&path, &bad_block).unwrap();
         let u = LazyIndex::open(&path, Order::Unified).unwrap();
+        assert_eq!(u.check_text_order().unwrap_err().kind(), ErrorKind::InvalidData);
         assert!(u.find_term(rows.iter().find(|(_, t)| t.starts_with('<')).unwrap().1.as_bytes()).is_err() || u.for_each(&mut |_, _| Ok(())).is_err());
         // A flipped byte in the directory fails at open; truncation fails at open.
         let mut bad_dir = good.clone();

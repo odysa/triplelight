@@ -71,9 +71,9 @@ def ready(proc, port):
     raise TimeoutError("server did not start")
 
 
-def drain(port, request):
+def drain(port, request, *, media=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=180)
-    headers = {"Accept": "application/sparql-results+json",
+    headers = {"Accept": media or "application/sparql-results+json",
                "Content-Type": "application/x-www-form-urlencoded", "Connection": "close"}
     try:
         start = time.perf_counter_ns()
@@ -82,7 +82,10 @@ def drain(port, request):
         if response.status != 200:
             raise RuntimeError(f"HTTP {response.status}")
         body = response.read()
-        return (time.perf_counter_ns() - start) / 1e6, body
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+        if media and response.getheader("Content-Type") != media + "; charset=utf-8":
+            raise RuntimeError(f"unexpected content type {response.getheader('Content-Type')!r} for {media}")
+        return elapsed, body
     finally:
         conn.close()
 
@@ -101,7 +104,7 @@ def stop(proc):
     raise TimeoutError("server did not stop")
 
 
-def measure_start(binary, store, name, query, count, expected=None, answer=None):
+def measure_start(binary, store, name, query, count, expected=None, answer=None, *, media=None):
     """Drain count requests on one fresh server and validate their complete response bodies."""
     if count < 1:
         raise ValueError("need a positive request count")
@@ -117,7 +120,7 @@ def measure_start(binary, store, name, query, count, expected=None, answer=None)
     try:
         ready(proc, port)
         for i in range(count):
-            elapsed, body = drain(port, request)
+            elapsed, body = drain(port, request, media=media)
             samples.append(elapsed)
             digest = hashlib.sha256(body).hexdigest()
             if wire is None:
@@ -141,10 +144,10 @@ def measure_start(binary, store, name, query, count, expected=None, answer=None)
     return wire, sample, samples
 
 
-def measure(binary, store, name, query, runs, expected, validate):
+def measure(binary, store, name, query, runs, expected, validate, *, media=None):
     # Parse and sort only after the last server in the ABBA block.
     wire, sample, samples = measure_start(binary, store, name, query, runs + 2, expected,
-                                         ANSWERS[name] if validate else None)
+                                         ANSWERS[name] if validate else None, media=media)
     sample.update(warmup_ms=samples[:2], timed_ms=samples[2:], median_ms=statistics.median(samples[2:]))
     return wire, sample
 

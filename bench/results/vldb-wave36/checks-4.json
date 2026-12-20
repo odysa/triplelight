@@ -1,0 +1,128 @@
+{
+  "input_sha256": "4857aea0425223567324fd119e5816e7628bd38f710fc27fecb6110aa8a2e302",
+  "answers": {
+    "product": [
+      49152,
+      "f5efcf8f71501c029a0b572ddcd8a0cfb1151bdb1a519a4572ed92564586f96a"
+    ],
+    "reverse": [
+      1536,
+      "c5be17da6295866d3f91fa0390c23d10b9fa51b596f752eb9c9549b63092442f"
+    ],
+    "repeated": [
+      3072,
+      "8f8c7006efe3a8e681b5f03c6444da0aaf818a81279639a2d871bf2916fb3390"
+    ],
+    "connected": [
+      192,
+      "104cbe88be2d54258d09f251a56656377cea4bc6770a01136b216bf3b921729d"
+    ],
+    "duplicate": [
+      49152,
+      "b5bfd0655a12c770fd78d52ce7b2dc5950c0e3053c2bc3fe5872c0ad486a0b58"
+    ],
+    "exhausted": [
+      0,
+      "d33b202c020cbde1c4a7bb26d0b02e66645407dcef42c63543cff899b8f979c8"
+    ]
+  },
+  "query_memory_mib": 1,
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "rayon_num_threads": "4",
+  "refusal_sha256": "4ee857ce567c36fd370911b994107519a97985e8526e29517781b9e83efe7694",
+  "point_sha256": "a30df1f4a483182e94b121c08a148cae59383213dd92feb9889bbee48bf56a35",
+  "samples": [
+    {
+      "label": "A",
+      "warmup_ns": [
+        46184825,
+        19254081
+      ],
+      "rejection_ns": [
+        15972934,
+        15038014,
+        14999457,
+        14632570,
+        14384393,
+        14441259,
+        15110180,
+        14551526,
+        14745213
+      ],
+      "server_peak_kib": 124152,
+      "point_answer": [
+        16,
+        "475114a10b9907d65ff328e391f6d255b2bdfa2efdd34dfa663902d3b46314fc"
+      ]
+    },
+    {
+      "label": "B",
+      "warmup_ns": [
+        1594178,
+        1202050
+      ],
+      "rejection_ns": [
+        634011,
+        495802,
+        650430,
+        495927,
+        565777,
+        430837,
+        512343,
+        441365,
+        541644
+      ],
+      "server_peak_kib": 26148,
+      "point_answer": [
+        16,
+        "475114a10b9907d65ff328e391f6d255b2bdfa2efdd34dfa663902d3b46314fc"
+      ]
+    },
+    {
+      "label": "B",
+      "warmup_ns": [
+        1473293,
+        1201663
+      ],
+      "rejection_ns": [
+        659582,
+        639196,
+        600631,
+        569968,
+        626572,
+        575390,
+        560083,
+        562579,
+        581282
+      ],
+      "server_peak_kib": 26260,
+      "point_answer": [
+        16,
+        "475114a10b9907d65ff328e391f6d255b2bdfa2efdd34dfa663902d3b46314fc"
+      ]
+    },
+    {
+      "label": "A",
+      "warmup_ns": [
+        23112412,
+        18940733
+      ],
+      "rejection_ns": [
+        15967898,
+        14807828,
+        14870152,
+        14576213,
+        14741984,
+        14432461,
+        14617580,
+        14516862,
+        14924089
+      ],
+      "server_peak_kib": 124340,
+      "point_answer": [
+        16,
+        "475114a10b9907d65ff328e391f6d255b2bdfa2efdd34dfa663902d3b46314fc"
+      ]
+    }
+  ]
+}

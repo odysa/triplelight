@@ -199,3 +199,21 @@ fn shell_does_not_initialize_a_store_in_an_unrelated_directory() {
     assert!(!root.join("CURRENT").exists());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn delimited_modes_preserve_computed_terms_duplicates_and_typed_escaping() {
+    let query = r#"SELECT ?x ?s ?missing WHERE { VALUES (?x ?s ?missing) {
+        ( <urn:one,é> "a,\"b\"\n\tα"@fr UNDEF )
+        ( <urn:two> -3.5 UNDEF )
+        ( <urn:two> -3.5 UNDEF )
+    } } ORDER BY ?x"#;
+    let run = |format| stdout(shell(&["shell", ":memory:", format, "-c", query], ""));
+    assert_eq!(
+        run("-csv"),
+        "x,s,missing\r\n\"urn:one,é\",\"a,\"\"b\"\"\n\tα\",\r\nurn:two,-3.5,\r\nurn:two,-3.5,\r\n",
+    );
+    assert_eq!(
+        run("-tsv"),
+        "?x\t?s\t?missing\n<urn:one,é>\t\"a,\\\"b\\\"\\n\\tα\"@fr\t\n<urn:two>\t-3.5\t\n<urn:two>\t-3.5\t\n",
+    );
+}

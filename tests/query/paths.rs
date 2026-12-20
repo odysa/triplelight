@@ -184,3 +184,160 @@ fn a_constant_anchors_zero_length_paths_even_after_a_join() {
     assert_eq!(rows("SELECT ?x WHERE { VALUES ?x { :p } ?x :p? :p }"), v(&["<p>"]));
     assert_eq!(rows("SELECT ?x WHERE { VALUES ?x { :p } ?x :p? ?y }"), v(&[]));
 }
+
+#[test]
+fn anchored_closure_preserves_each_join_edge_in_index_order() {
+    use std::fmt::Write;
+    use triplelight::exec::{plan_trace, Options};
+
+    // Two categories per item. There are distinct paths to c0, a cycle
+    // at c1 and a self-loop. The chain exceeds the speculative walk cap.
+    let mut graph = String::new();
+    for i in 0..1024 {
+        for k in [i % 32, (i + 1) % 32] {
+            writeln!(graph, "<urn:t:i{i}> <urn:t:edge> <urn:t:c{k}> .").unwrap();
+            writeln!(graph, "<urn:t:c{k}> <urn:t:inv> <urn:t:i{i}> .").unwrap();
+        }
+    }
+    for (a, b) in (1..25).map(|a| (a, 0)).chain([(1, 2), (2, 1), (3, 3)]) {
+        writeln!(graph, "<urn:t:c{a}> <urn:t:up> <urn:t:c{b}> .").unwrap();
+    }
+    for a in 1..200 {
+        writeln!(graph, "<urn:t:c{a}> <urn:t:step> <urn:t:c{}> .", a - 1).unwrap();
+    }
+    let snap = MemorySnapshot::from_ntriples(graph.as_bytes()).unwrap();
+    let select = |q: &str| {
+        let QueryResult::Solutions { rows, .. } = query(&snap, q).unwrap() else { panic!("{q}") };
+        rows
+    };
+    // A union with a missing link denotes the same set but uses the
+    // general path evaluator. Compare without sorting, even across ties.
+    for (pattern, plan) in [
+        ("?x :edge/:up* :c1", "path-probe"),
+        ("?x :edge ?m . ?m :up+ :c0", "path-scan"),
+        ("?m :inv ?x . ?m :up+ :c1", "path-probe"),
+        ("?x :edge ?m . :c1 (^:up)* ?m", "path-probe"),
+        ("?x :edge ?m . :c3 ^(:up+) ?m", "path-probe"),
+        ("?x :edge ?m . :c3 :up? ?m", "path-probe"),
+        ("?x :edge ?m . ?m :up* :missing", "path-probe"),
+        ("?x :edge ?m . ?m :step* :c0", "fallback"),
+    ] {
+        let q = format!("PREFIX : <urn:t:> SELECT ?x ?m WHERE {{ {pattern} }}");
+        let reference = q.replace(":up", "(:up|:never)").replace(":step", "(:step|:never)");
+        let trace = plan_trace::explain(&snap, &q, &Options::default()).unwrap();
+        if plan == "fallback" {
+            assert!(!trace.contains("strategy=path-"), "{trace}");
+        } else {
+            assert!(trace.contains(plan), "{trace}");
+        }
+        let full = select(&reference);
+        assert_eq!(select(&q), full, "{q}");
+        for (offset, limit) in [(0, 1), (1, 10), (33, 7), (180, 150)] {
+            let sliced = format!("{q} OFFSET {offset} LIMIT {limit}");
+            let expected: Vec<_> = full.iter().skip(offset).take(limit).cloned().collect();
+            assert_eq!(select(&sliced), expected, "{sliced}");
+        }
+        if plan != "fallback" {
+            let sliced = format!("{q} OFFSET 5 LIMIT 17");
+            let trace = plan_trace::explain(&snap, &sliced, &Options::default()).unwrap();
+            assert!(trace.contains("first=22"), "{trace}");
+            if plan == "path-probe" && pattern.starts_with("?x :edge") && full.len() > 22 {
+                assert!(trace.contains("merge=1"), "{trace}");
+                let all = format!("{q} LIMIT {}", full.len());
+                let trace = plan_trace::explain(&snap, &all, &Options::default()).unwrap();
+                assert!(!trace.contains("merge=1"), "{trace}");
+                assert_eq!(select(&all), full, "{all}");
+            }
+        }
+    }
+}
+
+#[test]
+fn short_path_slices_are_exact_prefixes_of_full_evaluation() {
+    use triplelight::exec::{plan_trace, Options};
+    let snap = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let select = |q: &str| {
+        let QueryResult::Solutions { rows, .. } = query(&snap, q).unwrap() else { panic!("{q}") };
+        rows
+    };
+    // Reversing the entire closure keeps its start order and swaps
+    // columns. Reversing its link changes the order of discovery.
+    for path in [
+        "?x :p* ?y", "?x :p+ ?y", "?x :p? ?y", "?x :p* ?x",
+        "?x ^(:p+) ?y", "?x (^:p)+ ?y", "?x ^(:p*) ?y", "?x (^:p)* ?y",
+        "?x :absent* ?y", "?x :absent+ ?y", "?x :absent? :z",
+        ":a :p+ ?x", "?x :p+ :c", "?x ^:p* :a", ":z :p* ?x",
+    ] {
+        for projection in ["?x ?y", "?x"] {
+            let base = format!("PREFIX : <http://ex/> SELECT {projection} WHERE {{ {path} }}");
+            let full = select(&base);
+            for (offset, limit) in [(0, 1), (1, 0), (1, 3), (4, 11), (20, 2)] {
+                let q = format!("{base} OFFSET {offset} LIMIT {limit}");
+                let want: Vec<_> = full.iter().skip(offset).take(limit).cloned().collect();
+                assert_eq!(select(&q), want, "{q}");
+            }
+            let trace = plan_trace::explain(&snap, &format!("{base} LIMIT 2"), &Options::default()).unwrap();
+            assert!(trace.contains("path-first-k"), "{path} {trace}");
+        }
+    }
+}
+
+#[test]
+fn limited_walks_preserve_sequence_witnesses_and_release_every_reservation() {
+    use triplelight::exec::{MemoryBudget, Options, query_with};
+    let snap = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let budget = MemoryBudget::new(1 << 20);
+    let held = budget.try_charge(97).unwrap();
+    for pattern in [
+        "?s :p* ?o", "?s :p+ ?s", "?s (^:p)? ?o", "?s ^(:p*) ?o",
+        "?s (:p+|^(:q*)) ?o", "?s (:p*/:p?) ?o", "?s (:p|:q)+ ?o",
+        "?s (:p?/:q*) :b", ":a (:r/:s)+ ?o", "?s (!:q)+ ?o",
+        "VALUES ?s { :a :a :b :a UNDEF } ?s :p+ ?o",
+        "VALUES ?o { :b :b :x2 :zzz } ?s (:p?|:q*) ?o",
+        "?s :q ?m . ?m :p+ ?o", "?s :p* ?m . ?m :p+ ?o",
+    ] {
+        let q = format!("PREFIX : <http://ex/> SELECT * WHERE {{ {pattern} }}");
+        let run = |memory_budget| {
+            let out = query_with(&snap, &q, &Options { memory_budget, ..Options::default() }).unwrap();
+            let QueryResult::Solutions { rows, .. } = out else { panic!("{pattern}") };
+            rows
+        };
+        assert_eq!(run(Some(&budget)), run(None), "{pattern}");
+        assert_eq!(budget.used(), held.bytes(), "{pattern}");
+    }
+}
+
+#[test]
+fn shared_successors_need_one_adjacency_list_and_large_walks_stop_cleanly() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    use std::fmt::Write;
+    let mut data = String::new();
+    for i in 0..128 {
+        writeln!(data, "<urn:start> <urn:p> <urn:a{i}> .").unwrap();
+        writeln!(data, "<urn:b{i}> <urn:p> <urn:end> .").unwrap();
+        for j in 0..128 {
+            writeln!(data, "<urn:a{i}> <urn:p> <urn:b{j}> .").unwrap();
+        }
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    // The middle layer has 16,384 edges but only 128 new nodes.
+    let budget = MemoryBudget::new(64 << 10);
+    let run = |q: &str| query_with(&snap, q, &Options { memory_budget: Some(&budget), ..Options::default() });
+    for q in [
+        "SELECT * WHERE { ?s <urn:p>* ?o }",
+        "SELECT * WHERE { ?s (<urn:p>*/<urn:p>*) ?o }",
+        "SELECT * WHERE { ?s (<urn:p>+|^<urn:p>+) ?o }",
+        "SELECT * WHERE { <urn:start> (<urn:p>/<urn:p>) ?o }",
+        "SELECT * WHERE { ?s <urn:p> ?o . ?x <urn:none>* <urn:other> }",
+    ] {
+        assert_eq!(run(q).unwrap_err().kind, QueryErrorKind::ResourceLimit, "{q}");
+        assert_eq!(budget.used(), 0);
+    }
+    let QueryResult::Solutions { rows, .. } = run("SELECT * WHERE { <urn:start> <urn:p>+ ?o }").unwrap() else { panic!() };
+    assert_eq!(rows.len(), 257);
+    assert_eq!(budget.used(), 0);
+    let tiny = MemoryBudget::new(512);
+    let q = "SELECT * WHERE { ?s <urn:absent>* ?o }";
+    assert_eq!(query_with(&snap, q, &Options { memory_budget: Some(&tiny), ..Options::default() }).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(tiny.used(), 0);
+}
