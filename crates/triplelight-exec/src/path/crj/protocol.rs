@@ -6,7 +6,7 @@ use crate::model::TermId;
 pub(super) type Pair = (TermId, TermId);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Mode { Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto }
+pub(super) enum Mode { Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub }
 
 impl Mode {
     fn parse(name: &str) -> Option<Self> {
@@ -33,6 +33,8 @@ impl Mode {
             Self::Paired => "paired",
             Self::Meeting => "meeting",
             Self::Auto => "auto",
+            // A factor-specific rule requested through the pair API only.
+            Self::Hub => "hub",
         }
     }
 }
@@ -53,7 +55,7 @@ pub(super) fn config() -> Option<&'static Config> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Proof { Zero(bool), Forward, Reverse, Meet, Exhaust }
+pub(super) enum Proof { Zero(bool), Forward, Reverse, Meet, Hub, Exhaust }
 
 impl Proof {
     pub(super) fn yes(self) -> bool { !matches!(self, Self::Zero(false) | Self::Exhaust) }
@@ -63,6 +65,7 @@ impl Proof {
             Self::Forward => "forward",
             Self::Reverse => "reverse",
             Self::Meet => "meet",
+            Self::Hub => "hub",
             Self::Exhaust => "exhaust",
         }
     }

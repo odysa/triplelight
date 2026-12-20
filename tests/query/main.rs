@@ -12,6 +12,7 @@ mod optimizer;
 mod optional;
 mod distinct;
 mod paths;
+mod reachability;
 mod range_pushdown;
 #[cfg(feature = "rdfs")]
 mod rdfs;

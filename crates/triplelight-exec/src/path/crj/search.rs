@@ -5,6 +5,32 @@ use super::index::{END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
 use super::telemetry::Meter;
 use crate::{UNBOUND, model::{Perm, TermId}, storage::{Probe, Snapshot}, storage_failure};
+use std::num::NonZeroU32;
+
+/// Each mark records the last interior arrival, or None before the
+/// first. Never advance past a label, so later pivots recover the same
+/// first exterior in constant time. Ordinals remain stable across growth.
+pub(super) type Mark = Option<NonZeroU32>;
+
+pub(super) struct Hub<'a> {
+    source: &'a mut Mark,
+    target: &'a mut Mark,
+    outside: &'a dyn Fn(TermId) -> bool,
+    left: Option<TermId>,
+    right: Option<TermId>,
+}
+
+impl<'a> Hub<'a> {
+    pub(super) fn new(source: &'a mut Mark, target: &'a mut Mark, outside: &'a dyn Fn(TermId) -> bool) -> Self {
+        Self { source, target, outside, left: None, right: None }
+    }
+
+    fn proves(&mut self, searches: &Searches<'_>, f: u32, r: u32, space: &Space<'_>) -> bool {
+        if self.left.is_none() { self.left = searches.forward.first_outside(f, self.source, self.outside, space) }
+        if self.right.is_none() { self.right = searches.reverse.first_outside(r, self.target, self.outside, space) }
+        self.left.is_some() && self.left == self.right
+    }
+}
 
 struct Cursor {
     root: TermId,
@@ -59,6 +85,10 @@ impl<'g> Side<'g> {
         Some(id)
     }
 
+    /// Reading a certificate never starts a cursor. A skipped root may
+    /// belong to the factor without having consumed any search state.
+    fn lookup(&self, root: TermId) -> Option<u32> { self.roots.find(root) }
+
     fn count(&self) -> usize { self.roots.len() }
 
     fn exhausted(&self, id: u32) -> bool { self.roots.get(id).done() }
@@ -84,7 +114,9 @@ impl<'g> Side<'g> {
             c.last = value;
             meter.event(pair, reverse, c.work, y, false, space)?;
             let (ix, new) = self.seen.intern(Arrival { origin: id, value, next: END }, space)?;
-            if new && value != c.root {
+            // Include a real nonempty return to the root in discovery
+            // order. The root seed alone is never an arrival.
+            if new {
                 if c.first == END { c.first = ix }
                 if c.next == END { c.next = ix }
                 if c.tail != END { self.seen.edit(c.tail).next = ix }
@@ -93,6 +125,10 @@ impl<'g> Side<'g> {
             }
         } else {
             c.last = UNBOUND;
+            // A return is a valid witness but never a second expansion.
+            if c.next != END && self.seen.get(c.next).value == c.root {
+                c.next = self.seen.get(c.next).next;
+            }
             if c.next == END { c.node = UNBOUND }
             else {
                 let next = self.seen.get(c.next);
@@ -108,20 +144,40 @@ impl<'g> Side<'g> {
         meter.probe(false, || self.probe.count(&[p, root])).unwrap_or_else(|e| storage_failure(e))
     }
 
+    fn arrivals<'a>(
+        &'a self, id: Option<u32>, mark: Mark, space: &'a Space<'_>,
+    ) -> impl Iterator<Item = (NonZeroU32, TermId)> + 'a {
+        let mut i = match (id, mark) {
+            (None, _) => END,
+            (Some(_), Some(m)) => self.seen.get(m.get() - 1).next,
+            (Some(root), None) => self.roots.get(root).first,
+        };
+        let mut n = 0usize;
+        std::iter::from_fn(move || {
+            if i == END { return None }
+            if n.is_multiple_of(4096) { space.check() }
+            n += 1;
+            let ix = NonZeroU32::new(i + 1)?;
+            let node = self.seen.get(i);
+            debug_assert_eq!(Some(node.origin), id);
+            i = node.next;
+            Some((ix, node.value))
+        })
+    }
+
+    fn first_outside(&self, id: u32, mark: &mut Mark, outside: &dyn Fn(TermId) -> bool, space: &Space<'_>) -> Option<TermId> {
+        for (ix, v) in self.arrivals(Some(id), *mark, space) {
+            if outside(v) { return Some(v) }
+            *mark = Some(ix);
+        }
+        None
+    }
+
     fn intersects(&self, id: u32, other: &Self, there: u32, space: &Space<'_>) -> bool {
         if self.roots.get(id).len > other.roots.get(there).len {
             return other.intersects(there, self, id, space)
         }
-        let mut i = self.roots.get(id).first;
-        let mut n = 0usize;
-        while i != END {
-            if n.is_multiple_of(4096) { space.check() }
-            n += 1;
-            let node = self.seen.get(i);
-            if other.has(there, node.value) { return true }
-            i = node.next;
-        }
-        false
+        self.arrivals(Some(id), None, space).any(|(_, v)| other.has(there, v))
     }
 }
 
@@ -143,15 +199,41 @@ impl<'g> Searches<'g> {
 
     pub(super) fn counts(&self) -> (usize, usize) { (self.forward.count(), self.reverse.count()) }
 
-    fn known(&self, pair: Pair, f: u32, r: u32) -> Option<Proof> {
+    fn side(&self, reverse: bool) -> &Side<'g> {
+        if reverse { &self.reverse } else { &self.forward }
+    }
+
+    pub(super) fn exhausted(&self, s: TermId, t: TermId) -> (bool, bool) {
+        let done = |side: &Side<'_>, root| side.lookup(root).is_some_and(|i| side.exhausted(i));
+        (done(&self.forward, s), done(&self.reverse, t))
+    }
+
+    pub(super) fn arrivals<'a>(
+        &'a self, root: Option<TermId>, reverse: bool, space: &'a Space<'_>,
+    ) -> impl Iterator<Item = TermId> + 'a {
+        let side = self.side(reverse);
+        side.arrivals(root.and_then(|v| side.lookup(v)), None, space).map(|(_, v)| v)
+    }
+
+    pub(super) fn first_outside(
+        &self, root: TermId, reverse: bool, mark: &mut Mark, outside: &dyn Fn(TermId) -> bool, space: &Space<'_>,
+    ) -> Option<TermId> {
+        let side = self.side(reverse);
+        side.first_outside(side.lookup(root)?, mark, outside, space)
+    }
+
+    fn known(&self, pair: Pair, f: u32, r: u32, hub: &mut Option<Hub<'_>>, space: &Space<'_>) -> Option<Proof> {
         if self.forward.has(f, pair.1) { return Some(Proof::Forward) }
         if self.reverse.has(r, pair.0) { return Some(Proof::Reverse) }
+        // Equal immutable first-exterior labels are more restrictive
+        // than arbitrary meetings. Test them even on a warm pivot.
+        if hub.as_mut().is_some_and(|h| h.proves(self, f, r, space)) { return Some(Proof::Hub) }
         if self.forward.exhausted(f) || self.reverse.exhausted(r) { return Some(Proof::Exhaust) }
         None
     }
 
     pub(super) fn resolve(
-        &mut self, pair: Pair, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
+        &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Proof> {
         let (s, t) = pair;
         let f = self.forward.open(s, mode == Mode::Independent, space)?;
@@ -163,7 +245,7 @@ impl<'g> Searches<'g> {
             return Some(Proof::Zero(incident(&mut **out) || incident(&mut **incoming)))
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
-        if let Some(proof) = self.known(pair, f, r) { return Some(proof) }
+        if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
         if mode == Mode::Meeting && self.forward.intersects(f, &self.reverse, r, space) {
@@ -186,7 +268,7 @@ impl<'g> Searches<'g> {
             // first one settles this pair by discovery or exhaustion.
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
-            if let Some(proof) = self.known(pair, f, r) { return Some(proof) }
+            if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
             if mode == Mode::Meeting && (x.is_some_and(|v| self.reverse.has(r, v))
                 || y.is_some_and(|v| self.forward.has(f, v)))
             {

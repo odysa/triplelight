@@ -138,8 +138,8 @@ impl Meter {
         Some(())
     }
 
-    pub(super) fn report(&self, cfg: &Config, walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
-        let fallback = reason == "capacity";
+    pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
+        let fallback = matches!(reason, "capacity" | "policy");
         let eligible = fallback || matches!(reason, "eligible" | "observe_capacity" | "auto_hold");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
@@ -151,7 +151,7 @@ impl Meter {
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
                  \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"trace_omitted\":{}}}\n",
-                cfg.mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
+                mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );
             if let Err(e) = append(path).and_then(|mut f| f.write_all(line.as_bytes())) {
@@ -159,9 +159,36 @@ impl Meter {
             }
         }
         if !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
-            && let Err(e) = trace.write(path, cfg.mode, plus, inverse, known)
+            && let Err(e) = trace.write(path, mode, plus, inverse, known)
         {
             eprintln!("TL_CRJ_TRACE write failed: {e}");
         }
+    }
+}
+
+impl Meter {
+    /// The aggregate stream is safe to publish. Only explicit tracing
+    /// of a small complete run also writes private keys and weights.
+    pub(super) fn factor(&self, cfg: &Config, keys: [&[TermId]; 2], mass: [&[u64]; 2], [count,bulk,scanned]: [u64;3]) {
+        if cfg.log.is_some() && let Some(file) = std::env::var_os("TL_CRJ_FACTOR_LOG")
+            && let Err(e) = append(Path::new(&file)).and_then(|mut f|
+                writeln!(f, "{{\"v\":1,\"count\":{count},\"bulk\":{bulk},\"scanned\":{scanned},\"sources\":{},\"targets\":{}}}", keys[0].len(), keys[1].len())) {
+            eprintln!("TL_CRJ_FACTOR_LOG write failed: {e}");
+        }
+        if cfg.trace.is_none() || self.trace.is_none() { return }
+        let Some(file) = std::env::var_os("TL_CRJ_TRACE_FACTORS") else { return };
+        let write = || -> io::Result<()> {
+            let mut w = io::BufWriter::new(append(Path::new(&file))?);
+            write!(w,"{{\"count\":{count}")?;
+            for (i,side) in ["source","target"].iter().enumerate() {
+                write!(w,",\"{side}_ids\":[")?;
+                let mut sep = "";
+                for TermId(k) in keys[i] { write!(w,"{sep}{k}")?; sep = ","; }
+                write!(w,"],\"{side}_weights\":{:?}",mass[i])?;
+            }
+            writeln!(w,"}}")?;
+            w.flush()
+        };
+        if let Err(e) = write() { eprintln!("TL_CRJ_TRACE_FACTORS write failed: {e}"); }
     }
 }
