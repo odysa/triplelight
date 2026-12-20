@@ -2805,3 +2805,208 @@ python3 -B -m "$s" project "$WORKER" "$PRIVATE/bid-worker/probe" \
     --revision 495c42b3d8a2cc7815b634fc997534a4c758be7a > "$PRIVATE/bid-worker.jsonl"
 python3 -B -m "$s" report --ledger "$PRIVATE/bid-worker.jsonl"
 ```
+
+## Sign equivalence and simultaneous exclusion
+
+Fix the distinct demanded pairs, one orientation, one predicate, two
+variable endpoints and either plus or star. An offline plan chooses one
+deterministic prefix per role root. It can buy the prefixes in either
+direction and discharge the demands in any proof order. Charge a posting
+cell once per orientation and a delivery once per role root using it.
+No unobserved adjacency signs, external answers or free traversals are
+available. A known absent predicate and the active-domain test for a star
+diagonal retain their original zero-work rules.
+
+### Which negative facts can be shared?
+
+Let $p=(s,t)$ and let $A_s,B_t$ be the first $w$ distinct non-self
+neighbors in the forward and reverse seed postings seen so far. A side
+is complete only after its seed list end, with a nonempty untruncated
+window. Draw $p\to q$ when a distinct, non-diagonal demand $q$ belongs to
+
+$$
+(A_s\times\{t\})\ \cup\ (\{s\}\times B_t)\ \cup\ (A_s\times B_t).
+$$
+
+Every such arc says that **true** $q$ implies true $p$. The witnessed
+edge or edges concatenate with the path for $q$. Thus **false** $p$
+implies false $q$. The arcs persist even if a cursor later overflows its
+window. Every strongly connected component (SCC) has one sign. Ordinary
+chronological proofs already transmit a grounded positive along reverse
+arcs. Contracting an SCC also transmits a grounded negative. An arbitrary
+cycle on its own supplies neither sign.
+
+Consider a second rule. Each member of a proposed negative group must
+have **its own** complete cut. It chooses either complete axis, or their
+cross product when both sides are complete. Every corresponding demand
+must be previously false or in this group. Missing pairs and skipped
+diagonals invalidate the cut. Test the physical direct, meeting and free
+certificates first. The whole rule applies to any nonempty group passing
+these checks, including the special case of every member of a sink SCC.
+
+**Shortest witness proof.** If some grouped pair is true, choose one with
+a shortest witnessing walk among all true group members. A star identity
+is already settled. A shortest nonempty walk of length greater than one
+cannot start or end with a self-loop, even on a plus diagonal. A one-edge
+answer was seen at the complete posting. A two-edge answer at a joint cut
+was seen at the common vertex. In all other cases delete the initial edge,
+the final edge, or both as specified by the cut. A strictly shorter
+nonempty true demand remains. It cannot be previously false or belong
+to this group. This proves simultaneous exclusion.
+
+For example, take edges $0\leftrightarrow1$ and $1\to2$. Request
+$(0,2),(1,2)$. Reveal the full posting of 0 and just the first
+neighbor of 1. The two rows are equivalent. Using that equivalence to
+supply the **missing** cut of 1 would prove two true demands false.
+Adding a second neighbor outside the retained window is unsafe for the
+same reason. No provisional sign may propagate to help justify its own
+group.
+
+The [finite oracle](../bench/vldb/crj/postings/signs.py) uses six proof
+systems. Every system includes the ordinary direct, meeting, exhaustion
+and earlier-demand rules.
+
+| System | Extra negative transfer | Simultaneous exclusion |
+|---|---|---|
+| `chronology` | None | No |
+| `component` | Within witnessed SCCs | No |
+| `one_way` | Along every witnessed arc | No |
+| `simultaneous` | None | Yes |
+| `coupled` | Within witnessed SCCs | Yes |
+| `combined` | Along every witnessed arc | Yes |
+
+At fixed prefixes, compute the ordinary positive closure and ground the
+physical negatives. For simultaneous exclusion, start with all remaining
+unresolved rows. Repeatedly drop each row with no complete cut supported
+by previous negatives and surviving rows. No member of any valid group
+can be deleted, by induction. The survivors can themselves be discharged
+as one group. Alternate exclusion and allowed transfers to a fixed point.
+All premises persist. This calculates exact feasibility for a given
+prefix vector. In particular it does not force the online scheduler's
+choice of which component to inspect first.
+
+### A paid exhaustion invariant
+
+For a final set of paid cells write $F_s$ when every posting cell of
+every forward-reachable vertex from $s$, including $s$ itself and all
+list ends, is paid. Define $R_t$ symmetrically. Each is exactly the set
+of cells sufficient to exhaust that root in its own orientation. **Every
+nonfree negative $(s,t)$ in all six systems has $F_s$ or $R_t$.**
+
+A physical exhaustion gives one side immediately. For the other steps
+use induction on completed proofs. If $p$ is false, its paid side passes
+to any demand $q$ on an outgoing arc because reachability on that side
+can only shrink. This includes transfer around an SCC. A free off-graph
+star negative cannot occur in a required non-diagonal contact. If the
+predicate is absent all demands use the common free rules.
+
+For simultaneous exclusion, let $d_F(s)$ be the shortest distance to a
+vertex with **any** unpaid outgoing cell. Use infinity if none exists.
+Define $d_R(t)$ on reverse postings. If a newly discharged group violates
+the claim, choose a violating member minimizing the finite sum
+$d_F(s)+d_R(t)$. A complete forward posting has no missing seed cell,
+so $d_F(s)>0$ and some retained non-self neighbor has distance one less.
+The reverse case is symmetric. Choose the corresponding shorter premise
+on the required axis or both such neighbors for the product. Both
+distances stay finite and their sum decreases. This contradicts either
+the induction hypothesis on an earlier negative or minimality in the
+group. A chronological complete cut is the special case of a singleton
+group. This argument uses *distance to an unpaid cell*, separate from
+the shortest positive witness argument.
+
+**Conversion to an ordinary plan.** Retain every paid prefix. For each
+nonfree negative, finish an exhaustion on a paid side. Such completions
+require no additional distinct cells. Positive transfers along reverse
+arcs can be replayed from their true witnesses in increasing dependency
+distance. These are ordinary chronological proofs. Even the ordinary
+negative cuts can now be omitted. Thus the optimal pure posting cost
+is identical in all six systems. This statement concerns all-order
+directional plans. A particular online schedule can still change both
+its reads and deliveries.
+
+Let $r$ bound the number of roots per orientation. Each oriented cell
+has at most one delivery per such root. For any stronger certificate
+using $U$ cells and $E$ deliveries, $U\le E$ and the converted plan
+uses at most $rU$ deliveries. With $J_{\rm strong}$ and
+$J_{\rm chron}$ the respective optimal prices,
+
+$$
+(\alpha+\beta)J_{\rm chron}
+\ \le\ (\alpha+r\beta)J_{\rm strong},
+\qquad J_{\rm strong}\le J_{\rm chron}.
+$$
+
+The result includes either zero price and is independent of which
+physical cursor purchased a shared cell. It does not grant unpriced,
+externally resolved negatives. For example, on $0\to1$, handing out
+$(1,2)$ as a free negative would let the two cells for 0 settle $(0,2)$
+without paying for an exhaustion from 0 or to 2. Seek locality, block
+decoding, scheduling work and elapsed time have no price in this theorem.
+
+### Separating the optima
+
+Use plus throughout. Each source has a demand to the same unreachable
+target. Give that target more fresh, unrequested incoming leaves than the
+total delivery cost of the indicated ordinary forward plan. A reverse
+exhaustion is then too expensive at every tariff, and the reverse
+contacts cannot supply a cut. Order the indicated first neighbors before
+any private chain or shared tail.
+
+* **Ring.** Link $k\ge2$ sources in a directed ring, then attach a fresh
+  private chain of length $L\ge1$ to each. Every full forward prefix has
+  $P=2k(L+1)$ cells, the same set for every source. No complete cut can
+  account for a private child. Chronology and simultaneous exclusion
+  alone require $kP$ deliveries. SCC transfer needs $P+k-1$ by exhausting
+  one root and taking one first edge from every other. This is necessary
+  because any unexhausted member needs an outgoing contact to share a
+  component. One-way transfer needs $P+k-2$. One exhausted anchor reaches
+  its successor and another $k-2$ first edges propagate to all remaining
+  members. Any gap before the last vertex requires another full anchor,
+  which costs more. All attain $U=P$. For fixed $k=r$ and growing $L$,
+  the ratio against SCC transfer approaches the conversion bound at every
+  tariff.
+* **Path.** Remove the closing ring edge. For $k=2,L=1$ the forward
+  prefixes cost seven and three. SCCs cannot help. A one-way transfer
+  from the first exhaustion suffices even if the second prefix is empty.
+* **Shared tail.** Use $k$ disjoint pairs $a_i\leftrightarrow b_i$.
+  Each of these sources also points to $z$. Add a chain of length $L$
+  from $z$. Demand the $2k$ paired sources and $z$. Use width at least
+  two. Write $Z=2L+1$. The common pure posting optimum is $Z+6k$.
+  Each paired source exhausts in $Z+6$ deliveries. In chronological
+  order $z$ needs its own exhaustion, and the first member of each pair
+  needs an exhaustion. Its partner then needs a complete seed list of
+  three deliveries. Thus $E=Z+k(Z+9)$. SCC transfer replaces each
+  partner's three deliveries by one, giving $Z+k(Z+7)$. Unrestricted
+  one-way transfer needs $k(Z+6)$ since the first exhaustion can also
+  settle $z$, but there is no arc between different pairs. With
+  simultaneous exclusion, exhaust $z$ and complete the two seed lists
+  in each pair. Their only obligations are each other and the already
+  false $z$ demand. This attains the posting lower bound in deliveries
+  too. Taking $L=k$ separates simultaneous exclusion from anchored
+  transfer by a linear factor in $k$.
+
+Each indicated plan minimizes both coordinates together on these families.
+This need not hold in general. On disjoint cycles
+$0\to1\to2\to0$ and $3\to5\to4\to3$ request $(0,3),(1,4),(2,5)$.
+At width one, completing all six seed lists costs $(U,E)=(12,12)$.
+Each pair has only a joint cut to the next pair. Simultaneous exclusion
+succeeds with no anchored negative. Its optimum for deliveries alone is
+12, for postings alone six and at price $(1,1)$ the optimum is 24.
+The two separate minima cannot be combined.
+
+The [checker](../bench/vldb/crj/postings/sign_checks.py) enumerates
+every directional prefix vector for all directed graphs on three
+vertices with demands $(0,2),(1,2)$ and on two with diagonal demands.
+It includes self loops, both path lengths, both orientations and widths
+one and four. Across these 4,224 instances and 1,771,520 vectors, each
+system has the same delivery minimum. The [separate witnesses](../bench/results/crj-posting-oracle/signs/checks.json)
+add 135,317 exhaustive vectors with strict differences. Every vector,
+including an incomplete one, must pass the independent graph truth check
+and the paid exhaustion invariant for each inferred negative. The
+finite oracle caps prefix lengths and vector counts. Exceeding a cap
+raises a limit error.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_signs
+python3 -B -m bench.vldb.crj.postings.sign_checks | cmp - "$r/signs/checks.json"
+```
