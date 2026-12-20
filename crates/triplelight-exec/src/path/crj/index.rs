@@ -126,4 +126,20 @@ impl<T: Record> Table<T> {
             chunk.fill(END);
         }
     }
+
+    /// Clear a finished row or strip. Keep small buffers hot, but release
+    /// oversized ones and return their charges before the next residency.
+    /// Otherwise one large frontier can force all later, tiny rows to
+    /// clear its entire hash table.
+    pub(super) fn recycle(&mut self, space: &mut Space<'_>) {
+        if self.slots.len() <= 256 {
+            self.clear(space);
+        } else {
+            let bytes = self.records.capacity() * size_of::<T>()
+                + self.slots.capacity() * size_of::<u32>();
+            self.records = Vec::new();
+            self.slots = Vec::new();
+            space.resize(space.bytes - bytes as u64).expect("a smaller reservation always fits");
+        }
+    }
 }
