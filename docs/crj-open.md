@@ -81,6 +81,10 @@ numerical counters. It never records graph keys or result terms.
 | `lazy` | As for `overlap` | Discover active postings from indexed successors for each root |
 | `compact` | As for `overlap` | Reuse the linked active-key vector for the residual heap |
 
+[Counting weighted predecessor orbits](crj-orbits.md) describes five
+additional opt-in controls for functional walks, shared coverage,
+single-key recovery and reciprocal counts.
+
 ### Ordered enumeration
 
 For the non-inverted case seek between POS keys of $p$ and PSO keys of

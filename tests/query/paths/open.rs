@@ -57,7 +57,17 @@ fn arm() -> Option<String> {
     std::env::var("TL_CRJ_OPEN").ok().filter(|name| {
         matches!(
             name.as_str(),
-            "witness" | "overlap" | "count" | "pivot" | "lazy" | "compact"
+            "witness"
+                | "overlap"
+                | "count"
+                | "pivot"
+                | "lazy"
+                | "compact"
+                | "chain"
+                | "cover"
+                | "recover"
+                | "reciprocal"
+                | "orbit"
         )
     })
 }
@@ -78,21 +88,17 @@ fn open_star_preserves_private_keys_and_the_full_order_in_both_directions() {
             assert_eq!(rows, execute(&graph, &reference).0, "{request}");
             if let Some(plan) = arm() {
                 let strategy = if projection.starts_with('(')
-                    && matches!(plan.as_str(), "count" | "pivot" | "lazy" | "compact")
+                    && !matches!(plan.as_str(), "witness" | "overlap")
                 {
-                    if plan == "compact" && step != ":missing" {
-                        "open-compact"
-                    } else if plan == "lazy" && step != ":missing" {
-                        "open-lazy"
-                    } else if plan == "pivot" && step != ":missing" {
-                        "open-pivot"
+                    if step == ":missing" {
+                        "open-count".to_string()
                     } else {
-                        "open-count"
+                        format!("open-{plan}")
                     }
                 } else if plan != "witness" && disjoint {
-                    "open-empty"
+                    "open-empty".to_string()
                 } else {
-                    "open-witness"
+                    "open-witness".to_string()
                 };
                 assert!(
                     trace.contains(&format!("strategy={strategy}")),
@@ -139,7 +145,12 @@ fn optional_scope_bound_sources_and_projection_do_not_lose_duplicates() {
             !trace.contains("strategy=open-count")
                 && !trace.contains("strategy=open-pivot")
                 && !trace.contains("strategy=open-lazy")
-                && !trace.contains("strategy=open-compact"),
+                && !trace.contains("strategy=open-compact")
+                && !trace.contains("strategy=open-chain")
+                && !trace.contains("strategy=open-cover")
+                && !trace.contains("strategy=open-recover")
+                && !trace.contains("strategy=open-reciprocal")
+                && !trace.contains("strategy=open-orbit"),
             "{q} {trace}"
         );
     }
@@ -243,7 +254,17 @@ fn disabling_count_pushdown_keeps_ordinary_grouping_over_the_row_plan() {
         arm().is_some(),
         "{trace}"
     );
-    for policy in ["count", "pivot", "lazy", "compact"] {
+    for policy in [
+        "count",
+        "pivot",
+        "lazy",
+        "compact",
+        "chain",
+        "cover",
+        "recover",
+        "reciprocal",
+        "orbit",
+    ] {
         assert!(
             !trace.contains(&format!("strategy=open-{policy}")),
             "{trace}"

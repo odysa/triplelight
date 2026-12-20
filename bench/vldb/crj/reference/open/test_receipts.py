@@ -1,4 +1,4 @@
-"""Bind all 240 local WDBench attempts to the independent graph and answers."""
+"""Bind the local WDBench attempts to the independent graph and answers."""
 from collections import Counter
 import json
 from pathlib import Path
@@ -37,7 +37,8 @@ class OpenEvidence(unittest.TestCase):
         for mode in ("ids", "http"):
             oversized = "oversized_rows" if mode == "ids" else "oversized_bytes"
             cohorts = {"": dict(memory_limit=26, ok=14, unsupported_bnode=4, **{oversized: 4}),
-                       "lazy": dict(memory_limit=14, ok=40)}
+                       "lazy": dict(memory_limit=14, ok=40),
+                       "orbit": dict(ok=55, unsupported_bnode=1)}
             if mode == "ids":
                 cohorts["compact"] = dict(ok=36)
             for phase, expected in cohorts.items():
@@ -46,6 +47,17 @@ class OpenEvidence(unittest.TestCase):
                     with path.open() as stream:
                         info = json.loads(next(stream))
                     self.assertEqual(info["mode"], mode)
+                    if phase == "orbit":
+                        token = ("binary", mode)
+                        self.assertEqual(common.setdefault(token, info["binary_sha256"]), info["binary_sha256"])
+                        if path.stem in ("expanded", "bnodes"):
+                            self.assertEqual(info["arms"], ["orbit"])
+                            self.assertEqual(info["forms"], ["select"])
+                        else:
+                            self.assertEqual(info["arms"], ["compact", "chain", "cover", "recover", "reciprocal", "orbit"])
+                            self.assertEqual(info["forms"], ["count"])
+                            self.assertEqual(info["query_sha256"], ref["query_sha256"])
+                            self.assertEqual(path.stem, str(info["memory_mib"]) + "m")
                     self.assertEqual(info["source_hdt_sha256"], ref["hdt_sha256"])
                     for key in ("graph_variant", "mapping_sha256", "source_sha256",
                                 "source_commit", "expected_triples"):

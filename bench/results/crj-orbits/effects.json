@@ -1,0 +1,5521 @@
+{
+  "attempts": {
+    "ok": 21476,
+    "memory_limit": 1024
+  },
+  "groups": {
+    "default1": {
+      "work": {
+        "open-chain": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5456,
+          "chain_roots": 36,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 34,
+          "orbit_attempts": 74,
+          "orbit_probes": 7508,
+          "orbit_extensions": 0,
+          "membership_seeks": 864,
+          "logical_active_rows": 452,
+          "active_rows": 200,
+          "logical_pivot_values": 2524,
+          "pivot_values": 2530,
+          "logical_residual_values": 2088,
+          "residual_values": 1830
+        },
+        "open-cover": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 420,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 24,
+          "orbit_attempts": 48,
+          "orbit_probes": 2120,
+          "orbit_extensions": 0,
+          "membership_seeks": 844,
+          "logical_active_rows": 74692,
+          "active_rows": 40,
+          "logical_pivot_values": 2940,
+          "pivot_values": 2520,
+          "logical_residual_values": 75912,
+          "residual_values": 1680
+        },
+        "open-recover": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 420,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 24,
+          "orbit_attempts": 48,
+          "orbit_probes": 2120,
+          "orbit_extensions": 0,
+          "membership_seeks": 844,
+          "logical_active_rows": 74692,
+          "active_rows": 40,
+          "logical_pivot_values": 2940,
+          "pivot_values": 2520,
+          "logical_residual_values": 75912,
+          "residual_values": 1680
+        },
+        "open-reciprocal": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5456,
+          "chain_roots": 0,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 8,
+          "compact_roots": 32,
+          "orbit_attempts": 0,
+          "orbit_probes": 28,
+          "orbit_extensions": 0,
+          "membership_seeks": 450,
+          "logical_active_rows": 452,
+          "active_rows": 980,
+          "logical_pivot_values": 2524,
+          "pivot_values": 1696,
+          "logical_residual_values": 2088,
+          "residual_values": 1780
+        },
+        "open-orbit": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 420,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 8,
+          "compact_roots": 16,
+          "orbit_attempts": 40,
+          "orbit_probes": 2128,
+          "orbit_extensions": 0,
+          "membership_seeks": 420,
+          "logical_active_rows": 74692,
+          "active_rows": 24,
+          "logical_pivot_values": 2940,
+          "pivot_values": 1680,
+          "logical_residual_values": 75912,
+          "residual_values": 840
+        }
+      }
+    },
+    "default8": {
+      "work": {
+        "open-chain": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5456,
+          "chain_roots": 36,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 34,
+          "orbit_attempts": 74,
+          "orbit_probes": 7508,
+          "orbit_extensions": 0,
+          "membership_seeks": 864,
+          "logical_active_rows": 452,
+          "active_rows": 200,
+          "logical_pivot_values": 2524,
+          "pivot_values": 2530,
+          "logical_residual_values": 2088,
+          "residual_values": 1830
+        },
+        "open-cover": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 420,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 24,
+          "orbit_attempts": 48,
+          "orbit_probes": 2120,
+          "orbit_extensions": 0,
+          "membership_seeks": 844,
+          "logical_active_rows": 74692,
+          "active_rows": 40,
+          "logical_pivot_values": 2940,
+          "pivot_values": 2520,
+          "logical_residual_values": 75912,
+          "residual_values": 1680
+        },
+        "open-recover": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 420,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 24,
+          "orbit_attempts": 48,
+          "orbit_probes": 2120,
+          "orbit_extensions": 0,
+          "membership_seeks": 844,
+          "logical_active_rows": 74692,
+          "active_rows": 40,
+          "logical_pivot_values": 2940,
+          "pivot_values": 2520,
+          "logical_residual_values": 75912,
+          "residual_values": 1680
+        },
+        "open-reciprocal": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5456,
+          "chain_roots": 0,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 8,
+          "compact_roots": 32,
+          "orbit_attempts": 0,
+          "orbit_probes": 28,
+          "orbit_extensions": 0,
+          "membership_seeks": 450,
+          "logical_active_rows": 452,
+          "active_rows": 980,
+          "logical_pivot_values": 2524,
+          "pivot_values": 1696,
+          "logical_residual_values": 2088,
+          "residual_values": 1780
+        },
+        "open-orbit": {
+          "attempted": 28,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 420,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 8,
+          "compact_roots": 16,
+          "orbit_attempts": 40,
+          "orbit_probes": 2128,
+          "orbit_extensions": 0,
+          "membership_seeks": 420,
+          "logical_active_rows": 74692,
+          "active_rows": 24,
+          "logical_pivot_values": 2940,
+          "pivot_values": 1680,
+          "logical_residual_values": 75912,
+          "residual_values": 840
+        }
+      },
+      "ids": {
+        "measured": {
+          "main": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 744405640,
+            "serial_qps": 451.36681,
+            "worker_high_water": 79368192,
+            "p50_ms": 0.447344,
+            "p95_ms": 16.517796,
+            "p99_ms": 18.326673
+          },
+          "disabled": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 746162506,
+            "serial_qps": 450.30405,
+            "worker_high_water": 83537920,
+            "p50_ms": 0.441902,
+            "p95_ms": 16.768693,
+            "p99_ms": 18.57437
+          },
+          "open-count": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 250503986,
+            "serial_qps": 1341.29602,
+            "worker_high_water": 14098432,
+            "p50_ms": 0.059765,
+            "p95_ms": 8.208143,
+            "p99_ms": 8.401734
+          },
+          "open-compact": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 255886770,
+            "serial_qps": 1313.08078,
+            "worker_high_water": 14053376,
+            "p50_ms": 0.047049,
+            "p95_ms": 8.495577,
+            "p99_ms": 9.173623
+          },
+          "open-chain": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 253977176,
+            "serial_qps": 1322.95352,
+            "worker_high_water": 14032896,
+            "p50_ms": 0.045419,
+            "p95_ms": 8.602867,
+            "p99_ms": 8.92142
+          },
+          "open-cover": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 46374857,
+            "serial_qps": 7245.30536,
+            "worker_high_water": 14090240,
+            "p50_ms": 0.051534,
+            "p95_ms": 0.117177,
+            "p99_ms": 0.138281
+          },
+          "open-recover": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 44985749,
+            "serial_qps": 7469.03203,
+            "worker_high_water": 14073856,
+            "p50_ms": 0.049876,
+            "p95_ms": 0.113499,
+            "p99_ms": 0.126167
+          },
+          "open-reciprocal": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 250738383,
+            "serial_qps": 1340.04214,
+            "worker_high_water": 13971456,
+            "p50_ms": 0.045184,
+            "p95_ms": 8.411172,
+            "p99_ms": 8.741835
+          },
+          "open-orbit": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 41598318,
+            "serial_qps": 8077.24966,
+            "worker_high_water": 15941632,
+            "p50_ms": 0.0451,
+            "p95_ms": 0.083733,
+            "p99_ms": 0.104824
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            1.709744,
+            1.587726
+          ],
+          "wins": [
+            "disjoint-16-reverse",
+            "split-16-forward",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "losses": [
+            "leaf-16-forward",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "disjoint-192-forward"
+          ],
+          "mixed": [
+            "disjoint-16-forward",
+            "leaf-16-reverse",
+            "overlap-16-reverse",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse"
+          ]
+        },
+        "recovery_rotations": {
+          "geomean": [
+            1.029283,
+            1.250621
+          ],
+          "wins": [
+            "disjoint-16-reverse",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "leaf-192-reverse",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-forward",
+            "split-192-reverse",
+            "chain-192-forward",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "losses": [
+            "cycle-16-reverse"
+          ],
+          "mixed": [
+            "disjoint-16-forward",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "cycle-16-forward",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "chain-192-reverse"
+          ]
+        },
+        "compact_excluding_family": {
+          "chain": 1.68038,
+          "cycle": 1.0882,
+          "disjoint": 1.78766,
+          "domain": 1.802905,
+          "leaf": 1.820363,
+          "overlap": 1.742336,
+          "split": 1.747984
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 14.861775,
+              "wins": 28,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "disabled": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 14.81524,
+              "wins": 28,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "open-count": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.943646,
+              "wins": 27,
+              "ties": 0,
+              "losses": {
+                "disjoint-192-forward": 0.954414
+              },
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "open-compact": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.645563,
+              "wins": 18,
+              "ties": 0,
+              "losses": {
+                "leaf-16-forward": 0.861257,
+                "leaf-16-reverse": 0.870635,
+                "domain-16-forward": 0.969786,
+                "domain-16-reverse": 0.802008,
+                "overlap-16-forward": 0.789445,
+                "split-16-reverse": 0.984435,
+                "disjoint-192-forward": 0.787299,
+                "leaf-192-forward": 0.918582,
+                "leaf-192-reverse": 0.943902,
+                "domain-192-forward": 0.915738
+              },
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.492491,
+              "wins": 14,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.872706,
+                "leaf-16-forward": 0.855051,
+                "leaf-16-reverse": 0.832281,
+                "domain-16-forward": 0.697666,
+                "domain-16-reverse": 0.650235,
+                "overlap-16-forward": 0.758896,
+                "split-16-reverse": 0.941662,
+                "chain-16-forward": 0.670071,
+                "chain-16-reverse": 0.891034,
+                "disjoint-192-forward": 0.904004,
+                "disjoint-192-reverse": 0.840983,
+                "leaf-192-forward": 0.994005,
+                "chain-192-forward": 0.991387,
+                "chain-192-reverse": 0.937319
+              },
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.190967,
+              "wins": 24,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.980578,
+                "chain-16-forward": 0.98361,
+                "cycle-16-reverse": 0.971704,
+                "disjoint-192-forward": 0.945782
+              },
+              "largest_gain": "overlap-192-forward"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.141711,
+              "wins": 23,
+              "ties": 0,
+              "losses": {
+                "domain-16-reverse": 0.957783,
+                "cycle-16-reverse": 0.934846,
+                "disjoint-192-forward": 0.913503,
+                "disjoint-192-reverse": 0.91589,
+                "leaf-192-forward": 0.965525
+              },
+              "largest_gain": "overlap-192-reverse"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.582161,
+              "wins": 15,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.875562,
+                "leaf-16-forward": 0.919616,
+                "leaf-16-reverse": 0.975005,
+                "domain-16-forward": 0.89126,
+                "domain-16-reverse": 0.891789,
+                "overlap-16-forward": 0.896556,
+                "overlap-16-reverse": 0.935599,
+                "split-16-reverse": 0.826685,
+                "disjoint-192-forward": 0.865377,
+                "leaf-192-forward": 0.964738,
+                "leaf-192-reverse": 0.985379,
+                "domain-192-forward": 0.968555,
+                "split-192-forward": 0.961774
+              },
+              "largest_gain": "cycle-192-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.102562,
+              "wins": 17,
+              "ties": 0,
+              "losses": {
+                "overlap-16-reverse": 0.884938,
+                "split-16-forward": 0.968383,
+                "cycle-16-forward": 0.927986,
+                "cycle-16-reverse": 0.899854,
+                "disjoint-192-forward": 0.870902,
+                "leaf-192-forward": 0.924122,
+                "leaf-192-reverse": 0.894781,
+                "domain-192-forward": 0.877367,
+                "overlap-192-reverse": 0.967562,
+                "split-192-reverse": 0.999168,
+                "cycle-192-reverse": 0.996254
+              },
+              "largest_gain": "chain-192-forward"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.253175,
+              "wins": 5,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.889991,
+                "disjoint-16-reverse": 0.754684,
+                "leaf-16-forward": 0.769084,
+                "leaf-16-reverse": 0.695999,
+                "domain-16-forward": 0.666128,
+                "domain-16-reverse": 0.562224,
+                "overlap-16-forward": 0.692404,
+                "overlap-16-reverse": 0.93703,
+                "split-16-forward": 0.928173,
+                "split-16-reverse": 0.8332,
+                "chain-16-forward": 0.681237,
+                "chain-16-reverse": 0.786563,
+                "disjoint-192-forward": 0.955826,
+                "disjoint-192-reverse": 0.789489,
+                "leaf-192-forward": 0.846904,
+                "leaf-192-reverse": 0.826078,
+                "domain-192-forward": 0.873482,
+                "domain-192-reverse": 0.926433,
+                "overlap-192-forward": 0.833336,
+                "split-192-forward": 0.760673,
+                "split-192-reverse": 0.828462,
+                "chain-192-forward": 0.796409,
+                "chain-192-reverse": 0.817404
+              },
+              "largest_gain": "cycle-192-reverse"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.043143,
+              "wins": 18,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.927909,
+                "leaf-16-forward": 0.996593,
+                "leaf-16-reverse": 0.975343,
+                "domain-16-forward": 0.959773,
+                "split-16-forward": 0.887315,
+                "split-16-reverse": 0.953652,
+                "chain-16-forward": 0.934017,
+                "chain-16-reverse": 0.98207,
+                "overlap-192-reverse": 0.937952,
+                "chain-192-reverse": 0.996224
+              },
+              "largest_gain": "leaf-192-forward"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.040073,
+              "wins": 16,
+              "ties": 0,
+              "losses": {
+                "leaf-16-forward": 0.936539,
+                "leaf-16-reverse": 0.892954,
+                "domain-16-reverse": 0.899325,
+                "overlap-16-forward": 0.88053,
+                "chain-16-reverse": 0.983033,
+                "cycle-16-reverse": 0.959957,
+                "disjoint-192-forward": 0.909776,
+                "disjoint-192-reverse": 0.909738,
+                "leaf-192-forward": 0.952157,
+                "leaf-192-reverse": 0.957908,
+                "domain-192-forward": 0.945468,
+                "chain-192-reverse": 0.978653
+              },
+              "largest_gain": "overlap-192-forward"
+            }
+          }
+        }
+      },
+      "http": {
+        "measured": {
+          "main": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 909061901,
+            "serial_qps": 369.61179,
+            "worker_high_water": 114896896,
+            "p50_ms": 0.884293,
+            "p95_ms": 17.408177,
+            "p99_ms": 19.799235
+          },
+          "disabled": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 907048161,
+            "serial_qps": 370.43237,
+            "worker_high_water": 115458048,
+            "p50_ms": 0.888943,
+            "p95_ms": 17.469133,
+            "p99_ms": 19.469152
+          },
+          "open-count": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 380126842,
+            "serial_qps": 883.91548,
+            "worker_high_water": 28033024,
+            "p50_ms": 0.420734,
+            "p95_ms": 9.050734,
+            "p99_ms": 9.190443
+          },
+          "open-compact": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 379360419,
+            "serial_qps": 885.70126,
+            "worker_high_water": 26394624,
+            "p50_ms": 0.420586,
+            "p95_ms": 9.116384,
+            "p99_ms": 9.266736
+          },
+          "open-chain": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 385242207,
+            "serial_qps": 872.17858,
+            "worker_high_water": 26324992,
+            "p50_ms": 0.41401,
+            "p95_ms": 9.24789,
+            "p99_ms": 9.519872
+          },
+          "open-cover": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 168974339,
+            "serial_qps": 1988.46761,
+            "worker_high_water": 26415104,
+            "p50_ms": 0.415484,
+            "p95_ms": 0.528389,
+            "p99_ms": 0.871025
+          },
+          "open-recover": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 167375859,
+            "serial_qps": 2007.45796,
+            "worker_high_water": 26320896,
+            "p50_ms": 0.409962,
+            "p95_ms": 0.514683,
+            "p99_ms": 0.892629
+          },
+          "open-reciprocal": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 379401901,
+            "serial_qps": 885.60442,
+            "worker_high_water": 26140672,
+            "p50_ms": 0.409222,
+            "p95_ms": 9.176444,
+            "p99_ms": 9.33171
+          },
+          "open-orbit": {
+            "attempts": 336,
+            "completed": 336,
+            "elapsed_ns": 165302865,
+            "serial_qps": 2032.63265,
+            "worker_high_water": 26361856,
+            "p50_ms": 0.410125,
+            "p95_ms": 0.502641,
+            "p99_ms": 0.900328
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            1.309006,
+            1.212909
+          ],
+          "wins": [
+            "disjoint-16-forward",
+            "cycle-16-forward",
+            "cycle-16-reverse",
+            "overlap-192-reverse",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward",
+            "cycle-192-reverse"
+          ],
+          "losses": [
+            "domain-16-reverse",
+            "overlap-16-forward",
+            "split-16-reverse",
+            "disjoint-192-forward",
+            "disjoint-192-reverse",
+            "split-192-reverse"
+          ],
+          "mixed": [
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "overlap-16-reverse",
+            "split-16-forward",
+            "chain-16-forward",
+            "chain-16-reverse",
+            "leaf-192-forward",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "domain-192-reverse",
+            "overlap-192-forward",
+            "split-192-forward"
+          ]
+        },
+        "recovery_rotations": {
+          "geomean": [
+            1.007037,
+            0.99916
+          ],
+          "wins": [
+            "disjoint-16-forward",
+            "domain-16-reverse",
+            "split-16-forward",
+            "split-16-reverse",
+            "leaf-192-reverse",
+            "domain-192-forward",
+            "overlap-192-forward",
+            "overlap-192-reverse",
+            "split-192-reverse",
+            "cycle-192-reverse"
+          ],
+          "losses": [
+            "overlap-16-forward",
+            "chain-16-reverse",
+            "cycle-16-reverse",
+            "disjoint-192-forward",
+            "chain-192-forward",
+            "chain-192-reverse",
+            "cycle-192-forward"
+          ],
+          "mixed": [
+            "disjoint-16-reverse",
+            "leaf-16-forward",
+            "leaf-16-reverse",
+            "domain-16-forward",
+            "overlap-16-reverse",
+            "chain-16-forward",
+            "cycle-16-forward",
+            "disjoint-192-reverse",
+            "leaf-192-forward",
+            "domain-192-reverse",
+            "split-192-forward"
+          ]
+        },
+        "compact_excluding_family": {
+          "chain": 1.296083,
+          "cycle": 1.001071,
+          "disjoint": 1.314648,
+          "domain": 1.312917,
+          "leaf": 1.313218,
+          "overlap": 1.309875,
+          "split": 1.311647
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 3.075577,
+              "wins": 28,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "disabled": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 3.059225,
+              "wins": 28,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "open-count": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.276965,
+              "wins": 16,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.94911,
+                "disjoint-16-reverse": 0.917924,
+                "leaf-16-forward": 0.934283,
+                "leaf-16-reverse": 0.959029,
+                "domain-16-forward": 0.98874,
+                "domain-16-reverse": 0.970725,
+                "overlap-16-reverse": 0.935622,
+                "split-16-forward": 0.992298,
+                "split-16-reverse": 0.974411,
+                "chain-16-reverse": 0.930417,
+                "disjoint-192-forward": 0.948417,
+                "disjoint-192-reverse": 0.931228
+              },
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "open-compact": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.260387,
+              "wins": 13,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-reverse": 0.99952,
+                "leaf-16-forward": 0.961429,
+                "leaf-16-reverse": 0.956951,
+                "domain-16-forward": 0.972596,
+                "domain-16-reverse": 0.925576,
+                "overlap-16-forward": 0.940339,
+                "overlap-16-reverse": 0.995146,
+                "split-16-reverse": 0.967866,
+                "chain-16-forward": 0.987027,
+                "chain-16-reverse": 0.928051,
+                "disjoint-192-forward": 0.967305,
+                "disjoint-192-reverse": 0.938481,
+                "leaf-192-forward": 0.997551,
+                "split-192-forward": 0.965442,
+                "split-192-reverse": 0.991137
+              },
+              "largest_gain": "cycle-192-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.273273,
+              "wins": 18,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-reverse": 0.948949,
+                "leaf-16-reverse": 0.979182,
+                "domain-16-reverse": 0.985856,
+                "overlap-16-forward": 0.979177,
+                "chain-16-reverse": 0.939705,
+                "disjoint-192-forward": 0.94861,
+                "disjoint-192-reverse": 0.964558,
+                "leaf-192-reverse": 0.979978,
+                "domain-192-forward": 0.989713,
+                "chain-192-reverse": 0.935882
+              },
+              "largest_gain": "cycle-192-reverse"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.016599,
+              "wins": 20,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.954525,
+                "disjoint-16-reverse": 0.963292,
+                "leaf-16-reverse": 0.975672,
+                "overlap-16-forward": 0.939962,
+                "disjoint-192-forward": 0.909841,
+                "disjoint-192-reverse": 0.956897,
+                "cycle-192-forward": 0.969158,
+                "cycle-192-reverse": 0.955288
+              },
+              "largest_gain": "leaf-192-forward"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.003338,
+              "wins": 15,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-reverse": 0.936052,
+                "leaf-16-reverse": 0.971977,
+                "overlap-16-forward": 0.96135,
+                "overlap-16-reverse": 0.994416,
+                "chain-16-forward": 0.9953,
+                "chain-16-reverse": 0.931661,
+                "cycle-16-forward": 0.981079,
+                "cycle-16-reverse": 0.978455,
+                "disjoint-192-forward": 0.951808,
+                "disjoint-192-reverse": 0.985202,
+                "chain-192-forward": 0.958519,
+                "chain-192-reverse": 0.961807,
+                "cycle-192-forward": 0.95029
+              },
+              "largest_gain": "split-192-reverse"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.255889,
+              "wins": 12,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.999849,
+                "disjoint-16-reverse": 0.966462,
+                "leaf-16-forward": 0.976469,
+                "leaf-16-reverse": 0.947973,
+                "domain-16-forward": 0.994588,
+                "overlap-16-forward": 0.934883,
+                "overlap-16-reverse": 0.927738,
+                "split-16-forward": 0.974698,
+                "split-16-reverse": 0.987222,
+                "chain-16-reverse": 0.922443,
+                "disjoint-192-forward": 0.946449,
+                "disjoint-192-reverse": 0.966495,
+                "domain-192-reverse": 0.992403,
+                "overlap-192-forward": 0.987489,
+                "split-192-forward": 0.933373,
+                "split-192-reverse": 0.94461
+              },
+              "largest_gain": "cycle-192-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 0.98988,
+              "wins": 8,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.990539,
+                "leaf-16-forward": 0.954496,
+                "leaf-16-reverse": 0.977297,
+                "domain-16-forward": 0.97075,
+                "domain-16-reverse": 0.938855,
+                "overlap-16-forward": 0.960336,
+                "overlap-16-reverse": 0.96101,
+                "split-16-reverse": 0.947005,
+                "chain-16-forward": 0.942677,
+                "chain-16-reverse": 0.987598,
+                "cycle-16-forward": 0.909432,
+                "cycle-16-reverse": 0.919473,
+                "disjoint-192-reverse": 0.972964,
+                "leaf-192-forward": 0.946147,
+                "overlap-192-forward": 0.954363,
+                "overlap-192-reverse": 0.923254,
+                "split-192-forward": 0.947476,
+                "split-192-reverse": 0.984986,
+                "cycle-192-forward": 0.981106,
+                "cycle-192-reverse": 0.973741
+              },
+              "largest_gain": "chain-192-forward"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.252484,
+              "wins": 13,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-reverse": 0.98511,
+                "leaf-16-forward": 0.965343,
+                "domain-16-forward": 0.982575,
+                "domain-16-reverse": 0.934843,
+                "overlap-16-reverse": 0.988299,
+                "split-16-forward": 0.996206,
+                "chain-16-reverse": 0.914116,
+                "leaf-192-forward": 0.967566,
+                "leaf-192-reverse": 0.942833,
+                "domain-192-forward": 0.943447,
+                "domain-192-reverse": 0.942321,
+                "overlap-192-forward": 0.994214,
+                "split-192-reverse": 0.95185,
+                "chain-192-forward": 0.963945,
+                "chain-192-reverse": 0.891226
+              },
+              "largest_gain": "cycle-192-reverse"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.013216,
+              "wins": 19,
+              "ties": 0,
+              "losses": {
+                "disjoint-16-forward": 0.915435,
+                "overlap-16-forward": 0.977752,
+                "split-16-forward": 0.995651,
+                "split-16-reverse": 0.995404,
+                "disjoint-192-forward": 0.955909,
+                "disjoint-192-reverse": 0.971271,
+                "split-192-forward": 0.980309,
+                "split-192-reverse": 0.972429,
+                "cycle-192-reverse": 0.908836
+              },
+              "largest_gain": "chain-16-reverse"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "disjoint-16-forward",
+              "disjoint-16-reverse",
+              "leaf-16-forward",
+              "leaf-16-reverse",
+              "domain-16-forward",
+              "domain-16-reverse",
+              "overlap-16-forward",
+              "overlap-16-reverse",
+              "split-16-forward",
+              "split-16-reverse",
+              "chain-16-forward",
+              "chain-16-reverse",
+              "cycle-16-forward",
+              "cycle-16-reverse",
+              "disjoint-192-forward",
+              "disjoint-192-reverse",
+              "leaf-192-forward",
+              "leaf-192-reverse",
+              "domain-192-forward",
+              "domain-192-reverse",
+              "overlap-192-forward",
+              "overlap-192-reverse",
+              "split-192-forward",
+              "split-192-reverse",
+              "chain-192-forward",
+              "chain-192-reverse",
+              "cycle-192-forward",
+              "cycle-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.003582,
+              "wins": 15,
+              "ties": 0,
+              "losses": {
+                "leaf-16-forward": 0.984597,
+                "domain-16-forward": 0.977889,
+                "domain-16-reverse": 0.916167,
+                "split-16-reverse": 0.980394,
+                "chain-16-forward": 0.964644,
+                "cycle-16-forward": 0.976157,
+                "cycle-16-reverse": 0.989506,
+                "disjoint-192-reverse": 0.971014,
+                "leaf-192-forward": 0.986608,
+                "domain-192-forward": 0.953416,
+                "chain-192-reverse": 0.994991,
+                "cycle-192-forward": 0.98978,
+                "cycle-192-reverse": 0.992594
+              },
+              "largest_gain": "split-16-forward"
+            }
+          }
+        }
+      }
+    },
+    "orbit1": {
+      "work": {
+        "open-chain": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 228,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 88,
+          "orbit_attempts": 336,
+          "orbit_probes": 41084,
+          "orbit_extensions": 0,
+          "membership_seeks": 166,
+          "logical_active_rows": 992,
+          "active_rows": 2970,
+          "logical_pivot_values": 906,
+          "pivot_values": 924,
+          "logical_residual_values": 1330,
+          "residual_values": 3250
+        },
+        "open-cover": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 76,
+          "cover_roots": 1244,
+          "partial_roots": 1248,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 46,
+          "orbit_attempts": 166,
+          "orbit_probes": 27684,
+          "orbit_extensions": 192,
+          "membership_seeks": 82,
+          "logical_active_rows": 158080,
+          "active_rows": 1000,
+          "logical_pivot_values": 2088,
+          "pivot_values": 880,
+          "logical_residual_values": 157236,
+          "residual_values": 1344
+        },
+        "open-recover": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 30,
+          "cover_roots": 2076,
+          "partial_roots": 416,
+          "recovered_roots": 8,
+          "reciprocal_roots": 0,
+          "compact_roots": 28,
+          "orbit_attempts": 94,
+          "orbit_probes": 17524,
+          "orbit_extensions": 192,
+          "membership_seeks": 36,
+          "logical_active_rows": 306568,
+          "active_rows": 620,
+          "logical_pivot_values": 2932,
+          "pivot_values": 864,
+          "logical_residual_values": 304884,
+          "residual_values": 1004
+        },
+        "open-reciprocal": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 0,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 120,
+          "orbit_attempts": 0,
+          "orbit_probes": 140,
+          "orbit_extensions": 0,
+          "membership_seeks": 208,
+          "logical_active_rows": 424,
+          "active_rows": 5370,
+          "logical_pivot_values": 844,
+          "pivot_values": 956,
+          "logical_residual_values": 824,
+          "residual_values": 5618
+        },
+        "open-orbit": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 28,
+          "cover_roots": 2076,
+          "partial_roots": 416,
+          "recovered_roots": 8,
+          "reciprocal_roots": 0,
+          "compact_roots": 28,
+          "orbit_attempts": 92,
+          "orbit_probes": 17528,
+          "orbit_extensions": 192,
+          "membership_seeks": 36,
+          "logical_active_rows": 306568,
+          "active_rows": 620,
+          "logical_pivot_values": 2932,
+          "pivot_values": 864,
+          "logical_residual_values": 304884,
+          "residual_values": 1004
+        }
+      }
+    },
+    "orbit8": {
+      "work": {
+        "open-chain": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 228,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 88,
+          "orbit_attempts": 336,
+          "orbit_probes": 41084,
+          "orbit_extensions": 0,
+          "membership_seeks": 166,
+          "logical_active_rows": 992,
+          "active_rows": 2970,
+          "logical_pivot_values": 906,
+          "pivot_values": 924,
+          "logical_residual_values": 1330,
+          "residual_values": 3250
+        },
+        "open-cover": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 76,
+          "cover_roots": 1244,
+          "partial_roots": 1248,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 46,
+          "orbit_attempts": 166,
+          "orbit_probes": 27684,
+          "orbit_extensions": 192,
+          "membership_seeks": 82,
+          "logical_active_rows": 158080,
+          "active_rows": 1000,
+          "logical_pivot_values": 2088,
+          "pivot_values": 880,
+          "logical_residual_values": 157236,
+          "residual_values": 1344
+        },
+        "open-recover": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 30,
+          "cover_roots": 2076,
+          "partial_roots": 416,
+          "recovered_roots": 8,
+          "reciprocal_roots": 0,
+          "compact_roots": 28,
+          "orbit_attempts": 94,
+          "orbit_probes": 17524,
+          "orbit_extensions": 192,
+          "membership_seeks": 36,
+          "logical_active_rows": 306568,
+          "active_rows": 620,
+          "logical_pivot_values": 2932,
+          "pivot_values": 864,
+          "logical_residual_values": 304884,
+          "residual_values": 1004
+        },
+        "open-reciprocal": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 0,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 120,
+          "orbit_attempts": 0,
+          "orbit_probes": 140,
+          "orbit_extensions": 0,
+          "membership_seeks": 208,
+          "logical_active_rows": 424,
+          "active_rows": 5370,
+          "logical_pivot_values": 844,
+          "pivot_values": 956,
+          "logical_residual_values": 824,
+          "residual_values": 5618
+        },
+        "open-orbit": {
+          "attempted": 32,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 5488,
+          "chain_roots": 28,
+          "cover_roots": 2076,
+          "partial_roots": 416,
+          "recovered_roots": 8,
+          "reciprocal_roots": 0,
+          "compact_roots": 28,
+          "orbit_attempts": 92,
+          "orbit_probes": 17528,
+          "orbit_extensions": 192,
+          "membership_seeks": 36,
+          "logical_active_rows": 306568,
+          "active_rows": 620,
+          "logical_pivot_values": 2932,
+          "pivot_values": 864,
+          "logical_residual_values": 304884,
+          "residual_values": 1004
+        }
+      },
+      "ids": {
+        "measured": {
+          "main": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 2317717975,
+            "serial_qps": 165.68021,
+            "worker_high_water": 94019584,
+            "p50_ms": 0.508753,
+            "p95_ms": 17.003207,
+            "p99_ms": 17.30913
+          },
+          "disabled": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 2290140295,
+            "serial_qps": 167.67532,
+            "worker_high_water": 91975680,
+            "p50_ms": 0.505088,
+            "p95_ms": 16.911238,
+            "p99_ms": 17.314961
+          },
+          "open-count": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1126280993,
+            "serial_qps": 340.94511,
+            "worker_high_water": 14090240,
+            "p50_ms": 0.114571,
+            "p95_ms": 8.74561,
+            "p99_ms": 8.991834
+          },
+          "open-compact": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1139077838,
+            "serial_qps": 337.1148,
+            "worker_high_water": 16068608,
+            "p50_ms": 0.153164,
+            "p95_ms": 8.636865,
+            "p99_ms": 8.797769
+          },
+          "open-chain": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1173163658,
+            "serial_qps": 327.32006,
+            "worker_high_water": 14000128,
+            "p50_ms": 0.167282,
+            "p95_ms": 8.911424,
+            "p99_ms": 9.033531
+          },
+          "open-cover": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 701780724,
+            "serial_qps": 547.17946,
+            "worker_high_water": 14090240,
+            "p50_ms": 0.120079,
+            "p95_ms": 8.820071,
+            "p99_ms": 9.105833
+          },
+          "open-recover": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 272824275,
+            "serial_qps": 1407.49939,
+            "worker_high_water": 14077952,
+            "p50_ms": 0.082064,
+            "p95_ms": 8.597078,
+            "p99_ms": 8.81812
+          },
+          "open-reciprocal": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1145196968,
+            "serial_qps": 335.3135,
+            "worker_high_water": 14086144,
+            "p50_ms": 0.154838,
+            "p95_ms": 8.718423,
+            "p99_ms": 8.877688
+          },
+          "open-orbit": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 279409474,
+            "serial_qps": 1374.32706,
+            "worker_high_water": 14032896,
+            "p50_ms": 0.09057,
+            "p95_ms": 8.60829,
+            "p99_ms": 8.882381
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            4.77751,
+            4.258178
+          ],
+          "wins": [
+            "weighted-chain-16-forward",
+            "weighted-chain-16-reverse",
+            "cycle-noise-16-forward",
+            "cycle-noise-16-reverse",
+            "cycle-miss-16-forward",
+            "cycle-miss-16-reverse",
+            "cycle-fan-16-forward",
+            "cycle-fan-16-reverse",
+            "lasso-16-forward",
+            "lasso-16-reverse",
+            "weighted-chain-192-forward",
+            "weighted-chain-192-reverse",
+            "cycle-noise-192-forward",
+            "cycle-noise-192-reverse",
+            "cycle-miss-192-forward",
+            "cycle-miss-192-reverse",
+            "cycle-fan-192-forward",
+            "cycle-fan-192-reverse",
+            "lasso-192-forward",
+            "lasso-192-reverse"
+          ],
+          "losses": [
+            "cycle-gap-16-forward",
+            "cycle-gap-16-reverse",
+            "late-fork-16-reverse",
+            "cycle-gap-192-forward",
+            "cycle-gap-192-reverse",
+            "late-fork-192-forward",
+            "late-fork-192-reverse"
+          ],
+          "mixed": [
+            "late-fork-16-forward",
+            "oneway-16-forward",
+            "oneway-16-reverse",
+            "oneway-192-forward",
+            "oneway-192-reverse"
+          ]
+        },
+        "recovery_rotations": {
+          "geomean": [
+            0.862132,
+            0.87661
+          ],
+          "wins": [],
+          "losses": [
+            "weighted-chain-16-forward",
+            "weighted-chain-16-reverse",
+            "cycle-noise-16-forward",
+            "cycle-noise-16-reverse",
+            "cycle-miss-16-forward",
+            "cycle-miss-16-reverse",
+            "cycle-gap-16-reverse",
+            "cycle-fan-16-forward",
+            "cycle-fan-16-reverse",
+            "late-fork-16-forward",
+            "late-fork-16-reverse",
+            "oneway-16-reverse",
+            "weighted-chain-192-forward",
+            "weighted-chain-192-reverse",
+            "cycle-noise-192-reverse",
+            "cycle-miss-192-forward",
+            "cycle-miss-192-reverse",
+            "lasso-192-forward",
+            "late-fork-192-reverse",
+            "oneway-192-reverse"
+          ],
+          "mixed": [
+            "cycle-gap-16-forward",
+            "lasso-16-forward",
+            "lasso-16-reverse",
+            "oneway-16-forward",
+            "cycle-noise-192-forward",
+            "cycle-gap-192-forward",
+            "cycle-gap-192-reverse",
+            "cycle-fan-192-forward",
+            "cycle-fan-192-reverse",
+            "lasso-192-reverse",
+            "late-fork-192-forward",
+            "oneway-192-forward"
+          ]
+        },
+        "compact_excluding_family": {
+          "cycle-fan": 3.848613,
+          "cycle-gap": 5.682085,
+          "cycle-miss": 3.856093,
+          "cycle-noise": 3.822224,
+          "lasso": 4.019964,
+          "late-fork": 5.799518,
+          "oneway": 5.634728,
+          "weighted-chain": 4.099312
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 16.546105,
+              "wins": 32,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "disabled": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 16.265609,
+              "wins": 32,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "open-count": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 4.046351,
+              "wins": 24,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.580522,
+                "cycle-gap-16-reverse": 0.537214,
+                "late-fork-16-forward": 0.773376,
+                "late-fork-16-reverse": 0.73239,
+                "oneway-16-reverse": 0.997796,
+                "cycle-gap-192-forward": 0.98245,
+                "late-fork-192-forward": 0.541621,
+                "late-fork-192-reverse": 0.544231
+              },
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "open-compact": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 4.517875,
+              "wins": 21,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.864175,
+                "cycle-gap-16-reverse": 0.825824,
+                "late-fork-16-forward": 0.918218,
+                "late-fork-16-reverse": 0.839069,
+                "oneway-16-forward": 0.964535,
+                "oneway-16-reverse": 0.863626,
+                "cycle-gap-192-forward": 0.971089,
+                "cycle-gap-192-reverse": 0.979331,
+                "late-fork-192-forward": 0.729675,
+                "late-fork-192-reverse": 0.680845,
+                "oneway-192-reverse": 0.968318
+              },
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 4.363618,
+              "wins": 22,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.977424,
+                "cycle-gap-16-reverse": 0.934635,
+                "late-fork-16-forward": 0.703693,
+                "late-fork-16-reverse": 0.773058,
+                "oneway-16-forward": 0.879603,
+                "oneway-16-reverse": 0.779092,
+                "late-fork-192-forward": 0.820794,
+                "late-fork-192-reverse": 0.773599,
+                "oneway-192-forward": 0.835898,
+                "oneway-192-reverse": 0.819759
+              },
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.814546,
+              "wins": 12,
+              "ties": 0,
+              "losses": {
+                "weighted-chain-16-forward": 0.866095,
+                "weighted-chain-16-reverse": 0.748354,
+                "cycle-noise-16-forward": 0.88686,
+                "cycle-noise-16-reverse": 0.747188,
+                "cycle-gap-16-forward": 0.924694,
+                "cycle-gap-16-reverse": 0.893176,
+                "lasso-16-forward": 0.765952,
+                "lasso-16-reverse": 0.978866,
+                "late-fork-16-forward": 0.948178,
+                "late-fork-16-reverse": 0.795517,
+                "oneway-16-forward": 0.747408,
+                "oneway-16-reverse": 0.94355,
+                "weighted-chain-192-forward": 0.968482,
+                "cycle-noise-192-reverse": 0.988789,
+                "lasso-192-forward": 0.82464,
+                "lasso-192-reverse": 0.950603,
+                "late-fork-192-forward": 0.945558,
+                "late-fork-192-reverse": 0.990592,
+                "oneway-192-forward": 0.986568,
+                "oneway-192-reverse": 0.797083
+              },
+              "largest_gain": "cycle-miss-192-reverse"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 0.870095,
+              "wins": 1,
+              "ties": 0,
+              "losses": {
+                "weighted-chain-16-forward": 0.773089,
+                "weighted-chain-16-reverse": 0.605515,
+                "cycle-noise-16-forward": 0.697585,
+                "cycle-noise-16-reverse": 0.891144,
+                "cycle-miss-16-forward": 0.702295,
+                "cycle-miss-16-reverse": 0.729728,
+                "cycle-gap-16-forward": 0.992922,
+                "cycle-gap-16-reverse": 0.918677,
+                "cycle-fan-16-forward": 0.73242,
+                "cycle-fan-16-reverse": 0.659601,
+                "lasso-16-forward": 0.978887,
+                "lasso-16-reverse": 0.95165,
+                "late-fork-16-forward": 0.898992,
+                "late-fork-16-reverse": 0.817652,
+                "oneway-16-forward": 0.957956,
+                "oneway-16-reverse": 0.80409,
+                "weighted-chain-192-forward": 0.913931,
+                "weighted-chain-192-reverse": 0.902931,
+                "cycle-noise-192-forward": 0.952308,
+                "cycle-noise-192-reverse": 0.94451,
+                "cycle-miss-192-forward": 0.810806,
+                "cycle-miss-192-reverse": 0.924946,
+                "cycle-gap-192-forward": 0.995331,
+                "cycle-fan-192-forward": 0.979588,
+                "cycle-fan-192-reverse": 0.961428,
+                "lasso-192-forward": 0.870183,
+                "lasso-192-reverse": 0.990056,
+                "late-fork-192-forward": 0.967422,
+                "late-fork-192-reverse": 0.960795,
+                "oneway-192-forward": 0.96572,
+                "oneway-192-reverse": 0.828516
+              },
+              "largest_gain": "cycle-gap-192-reverse"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 4.499642,
+              "wins": 20,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.865363,
+                "cycle-gap-16-reverse": 0.767502,
+                "late-fork-16-forward": 0.847337,
+                "late-fork-16-reverse": 0.878056,
+                "oneway-16-forward": 0.937651,
+                "oneway-16-reverse": 0.863404,
+                "cycle-gap-192-forward": 0.99141,
+                "cycle-gap-192-reverse": 0.997629,
+                "late-fork-192-forward": 0.728199,
+                "late-fork-192-reverse": 0.674287,
+                "oneway-192-forward": 0.946204,
+                "oneway-192-reverse": 0.809729
+              },
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.035351,
+              "wins": 10,
+              "ties": 0,
+              "losses": {
+                "cycle-noise-16-forward": 0.933921,
+                "cycle-noise-16-reverse": 0.888683,
+                "cycle-miss-16-forward": 0.963656,
+                "cycle-miss-16-reverse": 0.889139,
+                "cycle-gap-16-forward": 0.884135,
+                "cycle-gap-16-reverse": 0.883579,
+                "cycle-fan-16-forward": 0.879284,
+                "cycle-fan-16-reverse": 0.919555,
+                "weighted-chain-192-forward": 0.949457,
+                "weighted-chain-192-reverse": 0.939371,
+                "cycle-noise-192-forward": 0.963276,
+                "cycle-noise-192-reverse": 0.968185,
+                "cycle-miss-192-forward": 0.969246,
+                "cycle-miss-192-reverse": 0.973477,
+                "cycle-gap-192-forward": 0.963503,
+                "cycle-gap-192-reverse": 0.960052,
+                "cycle-fan-192-forward": 0.966916,
+                "cycle-fan-192-reverse": 0.971064,
+                "lasso-192-forward": 0.974517,
+                "lasso-192-reverse": 0.994012,
+                "late-fork-192-forward": 0.888986,
+                "late-fork-192-reverse": 0.880101
+              },
+              "largest_gain": "weighted-chain-16-reverse"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 2.404799,
+              "wins": 23,
+              "ties": 0,
+              "losses": {
+                "cycle-miss-16-forward": 0.958873,
+                "cycle-fan-16-reverse": 0.979292,
+                "late-fork-16-forward": 0.742153,
+                "late-fork-16-reverse": 0.971767,
+                "oneway-16-reverse": 0.825703,
+                "cycle-fan-192-reverse": 0.997025,
+                "late-fork-192-forward": 0.868053,
+                "late-fork-192-reverse": 0.780946,
+                "oneway-192-forward": 0.847278
+              },
+              "largest_gain": "cycle-noise-192-reverse"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 2.085458,
+              "wins": 22,
+              "ties": 0,
+              "losses": {
+                "cycle-noise-16-reverse": 0.83846,
+                "cycle-gap-16-forward": 0.931286,
+                "cycle-gap-16-reverse": 0.972242,
+                "lasso-16-forward": 0.782473,
+                "late-fork-16-reverse": 0.972929,
+                "oneway-16-forward": 0.780211,
+                "lasso-192-forward": 0.947662,
+                "lasso-192-reverse": 0.960151,
+                "late-fork-192-forward": 0.9774,
+                "oneway-192-reverse": 0.962061
+              },
+              "largest_gain": "cycle-miss-192-forward"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.004052,
+              "wins": 11,
+              "ties": 0,
+              "losses": {
+                "weighted-chain-16-reverse": 0.940457,
+                "cycle-noise-16-forward": 0.983912,
+                "cycle-noise-16-reverse": 0.986169,
+                "cycle-miss-16-forward": 0.981882,
+                "cycle-miss-16-reverse": 0.974572,
+                "cycle-gap-16-forward": 0.998626,
+                "cycle-fan-16-reverse": 0.967685,
+                "lasso-16-forward": 0.988756,
+                "lasso-16-reverse": 0.957255,
+                "late-fork-16-reverse": 0.955598,
+                "weighted-chain-192-forward": 0.999254,
+                "weighted-chain-192-reverse": 0.988752,
+                "cycle-noise-192-forward": 0.986788,
+                "cycle-noise-192-reverse": 0.988716,
+                "cycle-miss-192-forward": 0.993079,
+                "cycle-miss-192-reverse": 0.991296,
+                "cycle-gap-192-forward": 0.979503,
+                "cycle-gap-192-reverse": 0.981659,
+                "cycle-fan-192-forward": 0.988108,
+                "cycle-fan-192-reverse": 0.993836,
+                "lasso-192-forward": 0.998365
+              },
+              "largest_gain": "oneway-192-reverse"
+            }
+          }
+        }
+      },
+      "http": {
+        "measured": {
+          "main": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 2519083597,
+            "serial_qps": 152.43639,
+            "worker_high_water": 119111680,
+            "p50_ms": 1.189599,
+            "p95_ms": 17.619845,
+            "p99_ms": 17.842411
+          },
+          "disabled": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 2536131228,
+            "serial_qps": 151.41172,
+            "worker_high_water": 119533568,
+            "p50_ms": 1.159196,
+            "p95_ms": 17.723732,
+            "p99_ms": 18.024165
+          },
+          "open-count": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1291527699,
+            "serial_qps": 297.32231,
+            "worker_high_water": 28196864,
+            "p50_ms": 0.512721,
+            "p95_ms": 9.305466,
+            "p99_ms": 9.465853
+          },
+          "open-compact": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1326846595,
+            "serial_qps": 289.40799,
+            "worker_high_water": 28610560,
+            "p50_ms": 0.557504,
+            "p95_ms": 9.415464,
+            "p99_ms": 9.527473
+          },
+          "open-chain": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1340493885,
+            "serial_qps": 286.46158,
+            "worker_high_water": 28471296,
+            "p50_ms": 0.555657,
+            "p95_ms": 9.520539,
+            "p99_ms": 9.717638
+          },
+          "open-cover": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 871418315,
+            "serial_qps": 440.66092,
+            "worker_high_water": 28299264,
+            "p50_ms": 0.515286,
+            "p95_ms": 9.63066,
+            "p99_ms": 9.790017
+          },
+          "open-recover": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 425648960,
+            "serial_qps": 902.15186,
+            "worker_high_water": 28413952,
+            "p50_ms": 0.465261,
+            "p95_ms": 9.361192,
+            "p99_ms": 9.58986
+          },
+          "open-reciprocal": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 1329106290,
+            "serial_qps": 288.91595,
+            "worker_high_water": 28708864,
+            "p50_ms": 0.549956,
+            "p95_ms": 9.450949,
+            "p99_ms": 9.612394
+          },
+          "open-orbit": {
+            "attempts": 384,
+            "completed": 384,
+            "elapsed_ns": 429788340,
+            "serial_qps": 893.46305,
+            "worker_high_water": 28581888,
+            "p50_ms": 0.471789,
+            "p95_ms": 9.415841,
+            "p99_ms": 9.689015
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            2.443944,
+            2.526977
+          ],
+          "wins": [
+            "weighted-chain-16-reverse",
+            "cycle-noise-16-forward",
+            "cycle-noise-16-reverse",
+            "cycle-miss-16-forward",
+            "cycle-miss-16-reverse",
+            "cycle-fan-16-forward",
+            "cycle-fan-16-reverse",
+            "lasso-16-forward",
+            "lasso-16-reverse",
+            "weighted-chain-192-forward",
+            "weighted-chain-192-reverse",
+            "cycle-noise-192-forward",
+            "cycle-noise-192-reverse",
+            "cycle-miss-192-forward",
+            "cycle-miss-192-reverse",
+            "cycle-fan-192-forward",
+            "cycle-fan-192-reverse",
+            "lasso-192-forward",
+            "lasso-192-reverse"
+          ],
+          "losses": [
+            "cycle-gap-16-forward",
+            "late-fork-16-forward",
+            "late-fork-16-reverse",
+            "cycle-gap-192-forward",
+            "cycle-gap-192-reverse",
+            "late-fork-192-forward",
+            "late-fork-192-reverse",
+            "oneway-192-reverse"
+          ],
+          "mixed": [
+            "weighted-chain-16-forward",
+            "cycle-gap-16-reverse",
+            "oneway-16-forward",
+            "oneway-16-reverse",
+            "oneway-192-forward"
+          ]
+        },
+        "recovery_rotations": {
+          "geomean": [
+            0.989437,
+            0.992654
+          ],
+          "wins": [
+            "weighted-chain-16-reverse",
+            "cycle-noise-16-reverse",
+            "cycle-miss-16-forward",
+            "cycle-miss-16-reverse",
+            "cycle-miss-192-reverse"
+          ],
+          "losses": [
+            "cycle-gap-16-forward",
+            "cycle-fan-16-reverse",
+            "lasso-16-forward",
+            "lasso-16-reverse",
+            "late-fork-16-forward",
+            "weighted-chain-192-reverse",
+            "cycle-gap-192-forward",
+            "cycle-gap-192-reverse",
+            "cycle-fan-192-forward",
+            "lasso-192-reverse"
+          ],
+          "mixed": [
+            "weighted-chain-16-forward",
+            "cycle-noise-16-forward",
+            "cycle-gap-16-reverse",
+            "cycle-fan-16-forward",
+            "late-fork-16-reverse",
+            "oneway-16-forward",
+            "oneway-16-reverse",
+            "weighted-chain-192-forward",
+            "cycle-noise-192-forward",
+            "cycle-noise-192-reverse",
+            "cycle-miss-192-forward",
+            "cycle-fan-192-reverse",
+            "lasso-192-forward",
+            "late-fork-192-forward",
+            "late-fork-192-reverse",
+            "oneway-192-forward",
+            "oneway-192-reverse"
+          ]
+        },
+        "compact_excluding_family": {
+          "cycle-fan": 2.26138,
+          "cycle-gap": 2.844453,
+          "cycle-miss": 2.242874,
+          "cycle-noise": 2.24435,
+          "lasso": 2.335032,
+          "late-fork": 2.863913,
+          "oneway": 2.836438,
+          "weighted-chain": 2.355783
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 5.059229,
+              "wins": 32,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "disabled": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 5.085052,
+              "wins": 32,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "open-count": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 2.399657,
+              "wins": 24,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.791389,
+                "cycle-gap-16-reverse": 0.877528,
+                "late-fork-16-forward": 0.860408,
+                "late-fork-16-reverse": 0.959176,
+                "cycle-gap-192-forward": 0.963806,
+                "cycle-gap-192-reverse": 0.963897,
+                "late-fork-192-forward": 0.847847,
+                "late-fork-192-reverse": 0.8749
+              },
+              "largest_gain": "cycle-miss-192-forward"
+            }
+          },
+          "open-compact": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 2.48344,
+              "wins": 23,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.882651,
+                "late-fork-16-forward": 0.913467,
+                "late-fork-16-reverse": 0.973577,
+                "oneway-16-forward": 0.979935,
+                "cycle-gap-192-forward": 0.976903,
+                "cycle-gap-192-reverse": 0.982195,
+                "late-fork-192-forward": 0.89473,
+                "late-fork-192-reverse": 0.883249,
+                "oneway-192-reverse": 0.916004
+              },
+              "largest_gain": "cycle-noise-192-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 2.498646,
+              "wins": 23,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.956211,
+                "late-fork-16-forward": 0.910142,
+                "late-fork-16-reverse": 0.960851,
+                "oneway-16-reverse": 0.991564,
+                "cycle-gap-192-forward": 0.988,
+                "cycle-gap-192-reverse": 0.994349,
+                "late-fork-192-forward": 0.939528,
+                "late-fork-192-reverse": 0.962614,
+                "oneway-192-reverse": 0.945189
+              },
+              "largest_gain": "cycle-miss-192-forward"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.504963,
+              "wins": 22,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.886273,
+                "late-fork-16-forward": 0.936316,
+                "late-fork-16-reverse": 0.971668,
+                "oneway-16-reverse": 0.988894,
+                "weighted-chain-192-reverse": 0.993187,
+                "cycle-noise-192-reverse": 0.95104,
+                "cycle-gap-192-forward": 0.996016,
+                "cycle-gap-192-reverse": 0.996382,
+                "lasso-192-reverse": 0.948582,
+                "oneway-192-reverse": 0.972749
+              },
+              "largest_gain": "cycle-miss-192-forward"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 0.990632,
+              "wins": 12,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.908901,
+                "cycle-fan-16-forward": 0.944647,
+                "cycle-fan-16-reverse": 0.925519,
+                "lasso-16-forward": 0.947004,
+                "lasso-16-reverse": 0.958447,
+                "late-fork-16-forward": 0.884687,
+                "late-fork-16-reverse": 0.970404,
+                "oneway-16-forward": 0.993274,
+                "weighted-chain-192-forward": 0.992977,
+                "weighted-chain-192-reverse": 0.897874,
+                "cycle-noise-192-reverse": 0.982517,
+                "cycle-miss-192-forward": 0.977296,
+                "cycle-gap-192-forward": 0.986606,
+                "cycle-gap-192-reverse": 0.994285,
+                "cycle-fan-192-forward": 0.940865,
+                "lasso-192-reverse": 0.940826,
+                "late-fork-192-forward": 0.976202,
+                "late-fork-192-reverse": 0.993417,
+                "oneway-192-forward": 0.99179,
+                "oneway-192-reverse": 0.960959
+              },
+              "largest_gain": "weighted-chain-16-reverse"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 2.482072,
+              "wins": 24,
+              "ties": 0,
+              "losses": {
+                "cycle-gap-16-forward": 0.86741,
+                "late-fork-16-forward": 0.940619,
+                "late-fork-16-reverse": 0.927479,
+                "cycle-gap-192-forward": 0.985479,
+                "cycle-gap-192-reverse": 0.987259,
+                "late-fork-192-forward": 0.94165,
+                "late-fork-192-reverse": 0.884516,
+                "oneway-192-reverse": 0.945927
+              },
+              "largest_gain": "cycle-miss-192-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 0.993914,
+              "wins": 9,
+              "ties": 0,
+              "losses": {
+                "cycle-noise-16-forward": 0.956679,
+                "cycle-noise-16-reverse": 0.955063,
+                "cycle-miss-16-forward": 0.999985,
+                "cycle-miss-16-reverse": 0.89618,
+                "cycle-gap-16-forward": 0.923072,
+                "cycle-gap-16-reverse": 0.954631,
+                "oneway-16-forward": 0.976312,
+                "weighted-chain-192-forward": 0.977789,
+                "weighted-chain-192-reverse": 0.952266,
+                "cycle-noise-192-forward": 0.999272,
+                "cycle-noise-192-reverse": 0.994114,
+                "cycle-miss-192-forward": 0.983993,
+                "cycle-miss-192-reverse": 0.99468,
+                "cycle-gap-192-forward": 0.988768,
+                "cycle-gap-192-reverse": 0.987778,
+                "cycle-fan-192-forward": 0.98703,
+                "cycle-fan-192-reverse": 0.98721,
+                "lasso-192-forward": 0.985964,
+                "lasso-192-reverse": 0.99005,
+                "late-fork-192-forward": 0.952318,
+                "late-fork-192-reverse": 0.917553,
+                "oneway-192-forward": 0.962338,
+                "oneway-192-reverse": 0.969122
+              },
+              "largest_gain": "weighted-chain-16-reverse"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.660271,
+              "wins": 17,
+              "ties": 0,
+              "losses": {
+                "cycle-miss-16-forward": 0.947313,
+                "cycle-gap-16-reverse": 0.971755,
+                "cycle-fan-16-forward": 0.947257,
+                "late-fork-16-forward": 0.972046,
+                "late-fork-16-reverse": 0.988868,
+                "oneway-16-forward": 0.94095,
+                "cycle-miss-192-forward": 0.986661,
+                "cycle-miss-192-reverse": 0.984437,
+                "cycle-gap-192-forward": 0.991952,
+                "cycle-gap-192-reverse": 0.99796,
+                "cycle-fan-192-forward": 0.994049,
+                "cycle-fan-192-reverse": 0.996844,
+                "late-fork-192-forward": 0.915722,
+                "late-fork-192-reverse": 0.953898,
+                "oneway-192-reverse": 0.971668
+              },
+              "largest_gain": "cycle-noise-192-reverse"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.519194,
+              "wins": 26,
+              "ties": 0,
+              "losses": {
+                "weighted-chain-16-forward": 0.919747,
+                "weighted-chain-16-reverse": 0.897718,
+                "cycle-noise-16-reverse": 0.969088,
+                "cycle-gap-16-forward": 0.975104,
+                "oneway-16-reverse": 0.98208,
+                "cycle-noise-192-reverse": 0.967963
+              },
+              "largest_gain": "cycle-miss-192-forward"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "weighted-chain-16-forward",
+              "weighted-chain-16-reverse",
+              "cycle-noise-16-forward",
+              "cycle-noise-16-reverse",
+              "cycle-miss-16-forward",
+              "cycle-miss-16-reverse",
+              "cycle-gap-16-forward",
+              "cycle-gap-16-reverse",
+              "cycle-fan-16-forward",
+              "cycle-fan-16-reverse",
+              "lasso-16-forward",
+              "lasso-16-reverse",
+              "late-fork-16-forward",
+              "late-fork-16-reverse",
+              "oneway-16-forward",
+              "oneway-16-reverse",
+              "weighted-chain-192-forward",
+              "weighted-chain-192-reverse",
+              "cycle-noise-192-forward",
+              "cycle-noise-192-reverse",
+              "cycle-miss-192-forward",
+              "cycle-miss-192-reverse",
+              "cycle-gap-192-forward",
+              "cycle-gap-192-reverse",
+              "cycle-fan-192-forward",
+              "cycle-fan-192-reverse",
+              "lasso-192-forward",
+              "lasso-192-reverse",
+              "late-fork-192-forward",
+              "late-fork-192-reverse",
+              "oneway-192-forward",
+              "oneway-192-reverse"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.000551,
+              "wins": 14,
+              "ties": 0,
+              "losses": {
+                "cycle-miss-16-reverse": 0.956834,
+                "cycle-gap-16-reverse": 0.976113,
+                "lasso-16-forward": 0.970456,
+                "lasso-16-reverse": 0.986493,
+                "late-fork-16-forward": 0.971134,
+                "oneway-16-forward": 0.943902,
+                "oneway-16-reverse": 0.985132,
+                "cycle-miss-192-forward": 0.996281,
+                "cycle-miss-192-reverse": 0.997236,
+                "cycle-gap-192-forward": 0.991298,
+                "cycle-gap-192-reverse": 0.994871,
+                "cycle-fan-192-forward": 0.990483,
+                "lasso-192-forward": 0.986908,
+                "lasso-192-reverse": 0.990391,
+                "late-fork-192-forward": 0.950172,
+                "late-fork-192-reverse": 0.998568,
+                "oneway-192-forward": 0.968206,
+                "oneway-192-reverse": 0.968367
+              },
+              "largest_gain": "weighted-chain-16-reverse"
+            }
+          }
+        }
+      }
+    },
+    "pressure1": {
+      "work": {
+        "open-chain": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 1,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 6,
+          "orbit_attempts": 7,
+          "orbit_probes": 65541,
+          "orbit_extensions": 0,
+          "membership_seeks": 65539,
+          "logical_active_rows": 32777,
+          "active_rows": 10,
+          "logical_pivot_values": 196615,
+          "pivot_values": 196614,
+          "logical_residual_values": 163842,
+          "residual_values": 131076
+        },
+        "open-cover": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 1,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 6,
+          "orbit_attempts": 11,
+          "orbit_probes": 65546,
+          "orbit_extensions": 0,
+          "membership_seeks": 65539,
+          "logical_active_rows": 32777,
+          "active_rows": 10,
+          "logical_pivot_values": 196615,
+          "pivot_values": 196614,
+          "logical_residual_values": 163842,
+          "residual_values": 131076
+        },
+        "open-recover": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 1,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 6,
+          "orbit_attempts": 11,
+          "orbit_probes": 65546,
+          "orbit_extensions": 0,
+          "membership_seeks": 65539,
+          "logical_active_rows": 32777,
+          "active_rows": 10,
+          "logical_pivot_values": 196615,
+          "pivot_values": 196614,
+          "logical_residual_values": 163842,
+          "residual_values": 131076
+        },
+        "open-reciprocal": {
+          "attempted": 5,
+          "refused": 1,
+          "peak_orbit": 336,
+          "peak_buffers": 49488,
+          "chain_roots": 0,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 2,
+          "compact_roots": 4,
+          "orbit_attempts": 0,
+          "orbit_probes": 4,
+          "orbit_extensions": 0,
+          "membership_seeks": 32769,
+          "logical_active_rows": 10,
+          "active_rows": 6,
+          "logical_pivot_values": 196614,
+          "pivot_values": 131076,
+          "logical_residual_values": 131076,
+          "residual_values": 65538
+        },
+        "open-orbit": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 1,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 2,
+          "compact_roots": 4,
+          "orbit_attempts": 9,
+          "orbit_probes": 65548,
+          "orbit_extensions": 0,
+          "membership_seeks": 32769,
+          "logical_active_rows": 32777,
+          "active_rows": 6,
+          "logical_pivot_values": 196615,
+          "pivot_values": 131076,
+          "logical_residual_values": 163842,
+          "residual_values": 65538
+        }
+      },
+      "ids": {
+        "measured": {
+          "main": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 43487256,
+            "serial_qps": 0.0,
+            "worker_high_water": 26529792,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "disabled": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 42027906,
+            "serial_qps": 0.0,
+            "worker_high_water": 26910720,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "open-count": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 97274564,
+            "serial_qps": 0.0,
+            "worker_high_water": 33050624,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "open-compact": {
+            "attempts": 60,
+            "completed": 48,
+            "elapsed_ns": 306828884,
+            "serial_qps": 156.43899,
+            "worker_high_water": 31375360,
+            "p50_ms": 0.091603,
+            "p95_ms": 16.294831,
+            "p99_ms": 16.308116
+          },
+          "open-chain": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 303814528,
+            "serial_qps": 197.48891,
+            "worker_high_water": 20426752,
+            "p50_ms": 3.504238,
+            "p95_ms": 16.365024,
+            "p99_ms": 16.640179
+          },
+          "open-cover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 300661016,
+            "serial_qps": 199.56029,
+            "worker_high_water": 20328448,
+            "p50_ms": 3.526203,
+            "p95_ms": 16.096255,
+            "p99_ms": 16.742735
+          },
+          "open-recover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 302782910,
+            "serial_qps": 198.16178,
+            "worker_high_water": 20393984,
+            "p50_ms": 3.500361,
+            "p95_ms": 16.309703,
+            "p99_ms": 16.387077
+          },
+          "open-reciprocal": {
+            "attempts": 60,
+            "completed": 48,
+            "elapsed_ns": 191933784,
+            "serial_qps": 250.08625,
+            "worker_high_water": 31313920,
+            "p50_ms": 0.069865,
+            "p95_ms": 8.23431,
+            "p99_ms": 8.365361
+          },
+          "open-orbit": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 187367664,
+            "serial_qps": 320.22601,
+            "worker_high_water": 20328448,
+            "p50_ms": 1.877336,
+            "p95_ms": 8.201556,
+            "p99_ms": 8.679632
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            1.51122,
+            1.412565
+          ],
+          "wins": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "losses": [],
+          "mixed": []
+        },
+        "recovery_rotations": {
+          "geomean": [
+            1.361897,
+            1.170397
+          ],
+          "wins": [
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "losses": [],
+          "mixed": [
+            "leaf-32768-forward",
+            "domain-32768-forward",
+            "chain-32768-forward"
+          ]
+        },
+        "compact_excluding_family": {
+          "domain": 1.577562,
+          "leaf": 1.627889,
+          "overlap": 1.316681,
+          "split": 1.341332
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "disabled": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "open-count": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "open-compact": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 1.459342,
+              "wins": 4,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.279564,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.965302,
+                "domain-32768-forward": 0.959916
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.253119,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.853667,
+                "chain-32768-forward": 0.986003
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.266914,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.868899
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 0.948863,
+              "wins": 2,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.909568,
+                "domain-32768-forward": 0.877284
+              },
+              "largest_gain": "split-32768-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 1.074208,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "overlap-32768-forward": 0.996632
+              },
+              "largest_gain": "domain-32768-forward"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.021103,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.955736,
+                "split-32768-forward": 0.991472
+              },
+              "largest_gain": "domain-32768-forward"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 0.989111,
+              "wins": 1,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.98059,
+                "domain-32768-forward": 0.98247,
+                "overlap-32768-forward": 0.99105,
+                "chain-32768-forward": 0.985822
+              },
+              "largest_gain": "split-32768-forward"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.537989,
+              "wins": 4,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "overlap-32768-forward"
+            }
+          }
+        }
+      },
+      "http": {
+        "measured": {
+          "main": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 95229041,
+            "serial_qps": 0.0,
+            "worker_high_water": 85688320,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "disabled": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 95293449,
+            "serial_qps": 0.0,
+            "worker_high_water": 85684224,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "open-count": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 158237469,
+            "serial_qps": 0.0,
+            "worker_high_water": 90021888,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "open-compact": {
+            "attempts": 60,
+            "completed": 48,
+            "elapsed_ns": 356653534,
+            "serial_qps": 134.58439,
+            "worker_high_water": 75423744,
+            "p50_ms": 0.953663,
+            "p95_ms": 17.145369,
+            "p99_ms": 17.301595
+          },
+          "open-chain": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 339087837,
+            "serial_qps": 176.9453,
+            "worker_high_water": 32620544,
+            "p50_ms": 4.17363,
+            "p95_ms": 17.171702,
+            "p99_ms": 17.299525
+          },
+          "open-cover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 337403497,
+            "serial_qps": 177.82863,
+            "worker_high_water": 32649216,
+            "p50_ms": 4.252707,
+            "p95_ms": 17.114449,
+            "p99_ms": 17.351825
+          },
+          "open-recover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 333728340,
+            "serial_qps": 179.78695,
+            "worker_high_water": 32567296,
+            "p50_ms": 4.189883,
+            "p95_ms": 16.8303,
+            "p99_ms": 17.045887
+          },
+          "open-reciprocal": {
+            "attempts": 60,
+            "completed": 48,
+            "elapsed_ns": 238071521,
+            "serial_qps": 201.62008,
+            "worker_high_water": 75476992,
+            "p50_ms": 0.966662,
+            "p95_ms": 8.896614,
+            "p99_ms": 9.005655
+          },
+          "open-orbit": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 217506810,
+            "serial_qps": 275.85343,
+            "worker_high_water": 32440320,
+            "p50_ms": 2.409077,
+            "p95_ms": 8.948747,
+            "p99_ms": 9.118707
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            1.371814,
+            1.364037
+          ],
+          "wins": [
+            "leaf-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "losses": [],
+          "mixed": [
+            "domain-32768-forward"
+          ]
+        },
+        "recovery_rotations": {
+          "geomean": [
+            1.260272,
+            1.246917
+          ],
+          "wins": [
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "losses": [
+            "leaf-32768-forward"
+          ],
+          "mixed": [
+            "domain-32768-forward",
+            "chain-32768-forward"
+          ]
+        },
+        "compact_excluding_family": {
+          "domain": 1.499733,
+          "leaf": 1.493652,
+          "overlap": 1.223934,
+          "split": 1.277337
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "disabled": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "open-count": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "open-compact": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 1.367986,
+              "wins": 4,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.314684,
+              "wins": 5,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.279305,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.970079,
+                "chain-32768-forward": 0.984358
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.253222,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.94701,
+                "domain-32768-forward": 0.998141
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 1.010354,
+              "wins": 2,
+              "ties": 0,
+              "losses": {
+                "overlap-32768-forward": 0.994393,
+                "split-32768-forward": 0.978918
+              },
+              "largest_gain": "domain-32768-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 0.975333,
+              "wins": 1,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.935097,
+                "overlap-32768-forward": 0.989777,
+                "split-32768-forward": 0.972341
+              },
+              "largest_gain": "leaf-32768-forward"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.027655,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "split-32768-forward": 0.990053
+              },
+              "largest_gain": "leaf-32768-forward"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.020813,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "chain-32768-forward": 0.982875
+              },
+              "largest_gain": "domain-32768-forward"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.353967,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.98976
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          }
+        }
+      }
+    },
+    "pressure8": {
+      "work": {
+        "open-chain": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 1,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 6,
+          "orbit_attempts": 7,
+          "orbit_probes": 65541,
+          "orbit_extensions": 0,
+          "membership_seeks": 65539,
+          "logical_active_rows": 32777,
+          "active_rows": 10,
+          "logical_pivot_values": 196615,
+          "pivot_values": 196614,
+          "logical_residual_values": 163842,
+          "residual_values": 131076
+        },
+        "open-cover": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 1,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 6,
+          "orbit_attempts": 11,
+          "orbit_probes": 65546,
+          "orbit_extensions": 0,
+          "membership_seeks": 65539,
+          "logical_active_rows": 32777,
+          "active_rows": 10,
+          "logical_pivot_values": 196615,
+          "pivot_values": 196614,
+          "logical_residual_values": 163842,
+          "residual_values": 131076
+        },
+        "open-recover": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 1,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 0,
+          "compact_roots": 6,
+          "orbit_attempts": 11,
+          "orbit_probes": 65546,
+          "orbit_extensions": 0,
+          "membership_seeks": 65539,
+          "logical_active_rows": 32777,
+          "active_rows": 10,
+          "logical_pivot_values": 196615,
+          "pivot_values": 196614,
+          "logical_residual_values": 163842,
+          "residual_values": 131076
+        },
+        "open-reciprocal": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 49488,
+          "chain_roots": 0,
+          "cover_roots": 0,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 2,
+          "compact_roots": 4,
+          "orbit_attempts": 0,
+          "orbit_probes": 4,
+          "orbit_extensions": 0,
+          "membership_seeks": 32769,
+          "logical_active_rows": 10,
+          "active_rows": 6,
+          "logical_pivot_values": 196614,
+          "pivot_values": 131076,
+          "logical_residual_values": 131076,
+          "residual_values": 65538
+        },
+        "open-orbit": {
+          "attempted": 5,
+          "refused": 0,
+          "peak_orbit": 336,
+          "peak_buffers": 400,
+          "chain_roots": 0,
+          "cover_roots": 1,
+          "partial_roots": 0,
+          "recovered_roots": 0,
+          "reciprocal_roots": 2,
+          "compact_roots": 4,
+          "orbit_attempts": 9,
+          "orbit_probes": 65548,
+          "orbit_extensions": 0,
+          "membership_seeks": 32769,
+          "logical_active_rows": 32777,
+          "active_rows": 6,
+          "logical_pivot_values": 196615,
+          "pivot_values": 131076,
+          "logical_residual_values": 163842,
+          "residual_values": 65538
+        }
+      },
+      "ids": {
+        "measured": {
+          "main": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 4796030914,
+            "serial_qps": 0.0,
+            "worker_high_water": 78229504,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "disabled": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 4791925402,
+            "serial_qps": 0.0,
+            "worker_high_water": 74289152,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "open-count": {
+            "attempts": 60,
+            "completed": 48,
+            "elapsed_ns": 1563947108,
+            "serial_qps": 30.69158,
+            "worker_high_water": 75489280,
+            "p50_ms": 6.534281,
+            "p95_ms": 9.913904,
+            "p99_ms": 10.016434
+          },
+          "open-compact": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 368823378,
+            "serial_qps": 162.67949,
+            "worker_high_water": 37117952,
+            "p50_ms": 3.576594,
+            "p95_ms": 16.041195,
+            "p99_ms": 16.118166
+          },
+          "open-chain": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 296557931,
+            "serial_qps": 202.32135,
+            "worker_high_water": 20303872,
+            "p50_ms": 3.503337,
+            "p95_ms": 15.81364,
+            "p99_ms": 16.050524
+          },
+          "open-cover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 295194929,
+            "serial_qps": 203.25552,
+            "worker_high_water": 20377600,
+            "p50_ms": 3.488465,
+            "p95_ms": 15.640071,
+            "p99_ms": 15.845013
+          },
+          "open-recover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 298409061,
+            "serial_qps": 201.06628,
+            "worker_high_water": 20320256,
+            "p50_ms": 3.466991,
+            "p95_ms": 16.052641,
+            "p99_ms": 16.385153
+          },
+          "open-reciprocal": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 249365849,
+            "serial_qps": 240.61033,
+            "worker_high_water": 37175296,
+            "p50_ms": 1.795853,
+            "p95_ms": 11.167651,
+            "p99_ms": 11.363525
+          },
+          "open-orbit": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 180866422,
+            "serial_qps": 331.73653,
+            "worker_high_water": 20316160,
+            "p50_ms": 1.830513,
+            "p95_ms": 7.935608,
+            "p99_ms": 8.106285
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            1.46543,
+            1.505708
+          ],
+          "wins": [
+            "leaf-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "losses": [
+            "domain-32768-forward"
+          ],
+          "mixed": []
+        },
+        "recovery_rotations": {
+          "geomean": [
+            1.267975,
+            1.369129
+          ],
+          "wins": [
+            "leaf-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "losses": [],
+          "mixed": [
+            "domain-32768-forward"
+          ]
+        },
+        "compact_excluding_family": {
+          "chain": 1.340408,
+          "domain": 1.736496,
+          "leaf": 1.615154,
+          "overlap": 1.375234,
+          "split": 1.384421
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "disabled": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "open-count": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [
+              "split-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 12.4996,
+              "wins": 4,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "domain-32768-forward"
+            }
+          },
+          "open-compact": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.482361,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.78718
+              },
+              "largest_gain": "chain-32768-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.280471,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.906701,
+                "domain-32768-forward": 0.987961
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.247168,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.90685,
+                "domain-32768-forward": 0.872148
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.312667,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.943562
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.158662,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.945948,
+                "split-32768-forward": 0.991271
+              },
+              "largest_gain": "chain-32768-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.157669,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.796772
+              },
+              "largest_gain": "chain-32768-forward"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.026703,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.999836,
+                "split-32768-forward": 0.999674
+              },
+              "largest_gain": "domain-32768-forward"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 0.950102,
+              "wins": 1,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.849119,
+                "domain-32768-forward": 0.924314,
+                "overlap-32768-forward": 0.983216,
+                "chain-32768-forward": 0.999602
+              },
+              "largest_gain": "split-32768-forward"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.279373,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.832159
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          }
+        }
+      },
+      "http": {
+        "measured": {
+          "main": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 4890766783,
+            "serial_qps": 0.0,
+            "worker_high_water": 122880000,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "disabled": {
+            "attempts": 60,
+            "completed": 0,
+            "elapsed_ns": 4887085961,
+            "serial_qps": 0.0,
+            "worker_high_water": 113831936,
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": null
+          },
+          "open-count": {
+            "attempts": 60,
+            "completed": 48,
+            "elapsed_ns": 1658627412,
+            "serial_qps": 28.93959,
+            "worker_high_water": 155095040,
+            "p50_ms": 7.859335,
+            "p95_ms": 13.161993,
+            "p99_ms": 13.300966
+          },
+          "open-compact": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 412632706,
+            "serial_qps": 145.40777,
+            "worker_high_water": 61833216,
+            "p50_ms": 4.066317,
+            "p95_ms": 16.913843,
+            "p99_ms": 17.00605
+          },
+          "open-chain": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 334698983,
+            "serial_qps": 179.26556,
+            "worker_high_water": 32702464,
+            "p50_ms": 4.131587,
+            "p95_ms": 17.005397,
+            "p99_ms": 17.192394
+          },
+          "open-cover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 332394826,
+            "serial_qps": 180.50822,
+            "worker_high_water": 32681984,
+            "p50_ms": 4.164684,
+            "p95_ms": 16.923142,
+            "p99_ms": 17.114069
+          },
+          "open-recover": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 335320562,
+            "serial_qps": 178.93326,
+            "worker_high_water": 32649216,
+            "p50_ms": 4.189614,
+            "p95_ms": 17.077111,
+            "p99_ms": 17.403813
+          },
+          "open-reciprocal": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 299363736,
+            "serial_qps": 200.42508,
+            "worker_high_water": 62099456,
+            "p50_ms": 2.421327,
+            "p95_ms": 12.472999,
+            "p99_ms": 12.954005
+          },
+          "open-orbit": {
+            "attempts": 60,
+            "completed": 60,
+            "elapsed_ns": 216996030,
+            "serial_qps": 276.50275,
+            "worker_high_water": 32653312,
+            "p50_ms": 2.393738,
+            "p95_ms": 8.966609,
+            "p99_ms": 9.071316
+          }
+        },
+        "compact_rotations": {
+          "geomean": [
+            1.491604,
+            1.45333
+          ],
+          "wins": [
+            "domain-32768-forward",
+            "overlap-32768-forward",
+            "split-32768-forward",
+            "chain-32768-forward"
+          ],
+          "losses": [
+            "leaf-32768-forward"
+          ],
+          "mixed": []
+        },
+        "recovery_rotations": {
+          "geomean": [
+            1.312478,
+            1.25752
+          ],
+          "wins": [
+            "overlap-32768-forward",
+            "split-32768-forward"
+          ],
+          "losses": [
+            "chain-32768-forward"
+          ],
+          "mixed": [
+            "leaf-32768-forward",
+            "domain-32768-forward"
+          ]
+        },
+        "compact_excluding_family": {
+          "chain": 1.326052,
+          "domain": 1.609138,
+          "leaf": 1.646432,
+          "overlap": 1.38355,
+          "split": 1.421136
+        },
+        "vs_orbit": {
+          "main": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "disabled": {
+            "common": [],
+            "gained": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "lost": [],
+            "paired": null
+          },
+          "open-count": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [
+              "split-32768-forward"
+            ],
+            "lost": [],
+            "paired": {
+              "geomean": 4.764838,
+              "wins": 4,
+              "ties": 0,
+              "losses": {},
+              "largest_gain": "domain-32768-forward"
+            }
+          },
+          "open-compact": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.471857,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.940054
+              },
+              "largest_gain": "chain-32768-forward"
+            }
+          },
+          "open-chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.30019,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "chain-32768-forward": 0.987877
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.29466,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "chain-32768-forward": 0.983017
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.28418,
+              "wins": 4,
+              "ties": 0,
+              "losses": {
+                "chain-32768-forward": 0.989985
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          },
+          "open-reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.209349,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "overlap-32768-forward": 0.994662,
+                "split-32768-forward": 0.998242
+              },
+              "largest_gain": "chain-32768-forward"
+            }
+          }
+        },
+        "ablations": {
+          "compact/chain": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.132032,
+              "wins": 2,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.840286,
+                "overlap-32768-forward": 0.990868,
+                "split-32768-forward": 0.985867
+              },
+              "largest_gain": "chain-32768-forward"
+            }
+          },
+          "chain/cover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.004271,
+              "wins": 3,
+              "ties": 0,
+              "losses": {
+                "domain-32768-forward": 0.965573,
+                "split-32768-forward": 0.999789
+              },
+              "largest_gain": "leaf-32768-forward"
+            }
+          },
+          "cover/recover": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.008161,
+              "wins": 2,
+              "ties": 0,
+              "losses": {
+                "overlap-32768-forward": 0.989243,
+                "split-32768-forward": 0.989917,
+                "chain-32768-forward": 0.992961
+              },
+              "largest_gain": "leaf-32768-forward"
+            }
+          },
+          "compact/reciprocal": {
+            "common": [
+              "leaf-32768-forward",
+              "domain-32768-forward",
+              "overlap-32768-forward",
+              "split-32768-forward",
+              "chain-32768-forward"
+            ],
+            "gained": [],
+            "lost": [],
+            "paired": {
+              "geomean": 1.217065,
+              "wins": 2,
+              "ties": 0,
+              "losses": {
+                "leaf-32768-forward": 0.850225,
+                "domain-32768-forward": 0.984416,
+                "chain-32768-forward": 0.99228
+              },
+              "largest_gain": "overlap-32768-forward"
+            }
+          }
+        }
+      }
+    }
+  }
+}

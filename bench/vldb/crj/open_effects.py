@@ -27,25 +27,26 @@ def observed(rows):
     return results
 
 
-def timing(summary, routes):
-    values, comparisons = summary["query_ms_or_status"], {}
+def paired(values, baseline, treatment):
+    a, b = values[baseline], values[treatment]
+    common = [k for k in a if not isinstance(a[k], dict) and not isinstance(b[k], dict)]
+    data = {name: {k: values[name][k] for k in common} for name in (baseline, treatment)}
+    return dict(common=common,
+                gained=[k for k in a if isinstance(a[k], dict) and not isinstance(b[k], dict)],
+                lost=[k for k in a if not isinstance(a[k], dict) and isinstance(b[k], dict)],
+                paired=compare(data, baseline, treatment) if common else None)
+
+
+def timing(summary, routes, treatment="open-compact"):
+    values = summary["query_ms_or_status"]
+    require(values.keys() == routes.keys() and treatment in values, "missing timing arm")
     for arm, times in values.items():
         require(set(times) == set(routes[arm]), "missing cases")
         for key, v in times.items():
             status = routes[arm][key]["status"]
             require((type(v) in (int, float) and v > 0 and status == "ok") or
                     (isinstance(v, dict) and v == {status: 16}), "timing and diagnostic disagree")
-    for arm in values:
-        if arm == "open-compact":
-            continue
-        a, b = values[arm], values["open-compact"]
-        common = [k for k in a if not isinstance(a[k], dict) and not isinstance(b[k], dict)]
-        data = {name: {k: values[name][k] for k in common} for name in (arm, "open-compact")}
-        comparisons[arm] = dict(common=common,
-            gained=[k for k in a if isinstance(a[k], dict) and not isinstance(b[k], dict)],
-            lost=[k for k in a if not isinstance(a[k], dict) and isinstance(b[k], dict)],
-            paired=compare(data, arm, "open-compact") if common else None)
-    return comparisons
+    return {arm: paired(values, arm, treatment) for arm in values if arm != treatment}
 
 
 def report(root, tmp):

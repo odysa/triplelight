@@ -1,0 +1,21 @@
+{
+  "worker_builds": {
+    "main": {
+      "commit": "adf1826bb29dd4ffcf7e0fd0198b901e267dfd56",
+      "worker_archive_sha256": "eaa1fbe1c48e086b7c5160e68f9ea5d3711be442a9920760597ee017c4138745"
+    },
+    "release": {
+      "commit": "01764bd699ed9ca43d68f573953b07568b509371",
+      "worker_archive_sha256": "55385cac9f59b63250692ad489f5985529247374c832b011927767102d4d3fee"
+    }
+  },
+  "operator_tree": {
+    "path": "crates/triplelight-exec/src/path/sequence",
+    "git_tree": "fe6f12d4683806ca3cfed65916c9b9d1f1a51889"
+  },
+  "driver_commit": "01764bd699ed9ca43d68f573953b07568b509371",
+  "driver_archive_sha256": "88fa23fd4e31aea2164f52c156cc14bd35f278b9ab6b3b810c89ee75520352a9",
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "results_archive_sha256": "bd3da5b83c7e6f9b76d63b34ecb0bf5e677c2f9b69b344aaef5b44301441860c",
+  "campaign_sha256": "289c4dc0c6f1b348272e8f841a6815c450bcfabe8dd93a9420e25f57fa58da7d"
+}

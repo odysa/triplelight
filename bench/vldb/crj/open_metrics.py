@@ -1,11 +1,58 @@
 """Check executor diagnostics against independent HDT or synthetic work."""
 
 
+ORBIT_PLANS = ("chain", "cover", "recover", "reciprocal", "orbit")
+ORBIT_TAGS = tuple("open-" + plan for plan in ORBIT_PLANS)
+COUNT_PLANS = ("count", "pivot", "lazy", "compact", *ORBIT_PLANS)
+PLANS = ("witness", "overlap", *COUNT_PLANS)
+
+
+def check_orbit_budget(event, answer, memory_mib):
+    """A physical refusal must obey the same probe and reservation caps."""
+    minimum = event["chain_roots"] + int(bool(event["cover_roots"] or event["partial_roots"]))
+    if (event["orbit_probes"] > 16 * answer["step"]
+            or event["orbit_extensions"] > answer["step"] or event["orbit_attempts"] < minimum
+            or not 0 < event["orbit_bytes"] <= 512
+            or event["orbit_bytes"] + event.get("pivot_bytes", 0) > memory_mib << 20):
+        raise ValueError("orbit allowance or reservation exceeded")
+
+
+def check_orbit(event, answer):
+    """Compare the covered roots' logical posting sizes to independent full BFS."""
+    work = answer["work"]
+    names = ("active_rows", "max_active", "pivot_values", "residual_values")
+    if any(event["logical_" + name] != work[name] for name in names):
+        raise ValueError("incorrect logical posting volume")
+    if any(event.get(name, 0) > work[name] for name in names):
+        raise ValueError("physical postings exceed logical volume")
+    chain, cover, shared, compact = (event[k + "_roots"] for k in ("chain", "cover", "reciprocal", "compact"))
+    plan = event["strategy"]
+    missing, partial = event["recovered_roots"], event["partial_roots"]
+    if (chain + cover + shared + compact != answer["overlap"]
+            or missing not in (0, 1) or missing and (not cover or shared or plan not in ("open-recover", "open-orbit"))
+            or cover and (cover + missing != answer["overlap"] or partial)
+            or partial and (partial >= answer["overlap"] or plan != "open-cover" and partial + 1 == answer["overlap"])
+            or (cover or partial) and plan not in ("open-cover", "open-recover", "open-orbit")
+            or shared and plan not in ("open-reciprocal", "open-orbit")
+            or chain and plan == "open-reciprocal"):
+        raise ValueError("overlap coverage or ablation drift")
+    if compact:
+        if (event["active_rows"] < compact or event["max_active"] * 16 > event["pivot_bytes"]
+                or event["shifted"] > answer["step"] * 64
+                or event["membership_seeks"] > event["residual_values"]
+                or event["induced_seeks"] < event["active_rows"]):
+            raise ValueError("invalid compact fallback work")
+    elif any(name in event for name in (*names, "pivot_bytes", "shifted", "induced_seeks", "membership_seeks")):
+        raise ValueError("unexpected compact traversal")
+    if not shared and event.get("pivot_values", 0) + chain + cover != work["pivot_values"]:
+        raise ValueError("a functional root must have a singleton pivot")
+
+
 def check_event(event, answer, memory_mib):
     n = answer["rows"]
     strategy = event["strategy"]
     if strategy not in ("open-lower", "open-empty", "open-witness", "open-count",
-                        "open-pivot", "open-lazy", "open-compact"):
+                        "open-pivot", "open-lazy", "open-compact", *ORBIT_TAGS):
         raise ValueError("unknown sequence diagnostic")
     if any((type(value) is not int or value < 0)
            for key, value in event.items() if key not in ("strategy", "fallback", "pivot_declined")):
@@ -19,6 +66,8 @@ def check_event(event, answer, memory_mib):
         raise ValueError("incorrect direct lower bound")
     if any(type(event[key]) is not bool for key in ("fallback", "pivot_declined") if key in event):
         raise ValueError("invalid fallback markers")
+    if strategy in ORBIT_TAGS or "orbit_bytes" in event:
+        check_orbit_budget(event, answer, memory_mib)
     if event.get("fallback"):
         if event.get("rows", 0) != 0 or event.get("multiplicity", 0) != 0:
             raise ValueError("partial result from a refused operator")
@@ -35,6 +84,9 @@ def check_event(event, answer, memory_mib):
         if (event["rows"] != 1 or event["multiplicity"] != n
                 or event["overlap_keys"] != answer["overlap"]):
             raise ValueError("incorrect aggregate or overlap")
+        if strategy in ORBIT_TAGS:
+            check_orbit(event, answer)
+            return
         if strategy == "open-count":
             fields = ("visited",)
         elif strategy in ("open-pivot", "open-lazy", "open-compact"):
@@ -65,7 +117,7 @@ def check_trace(plan, events, answer, memory_mib, *, aggregate, completed):
         if plan != "off" and completed:
             raise ValueError("no sequence diagnostics on a complete answer")
         return
-    if plan not in ("witness", "overlap", "count", "pivot", "lazy", "compact"):
+    if plan not in PLANS:
         raise ValueError("unexpected open path operator")
     for event in events:
         if (event.get("v") != 1 or "elapsed_ns" not in event or "rows" not in event
@@ -75,8 +127,10 @@ def check_trace(plan, events, answer, memory_mib, *, aggregate, completed):
             check_event(event, answer, memory_mib)
         except KeyError as exc:
             raise ValueError(f"incomplete sequence diagnostic or oracle, missing {exc}") from exc
-    if aggregate and plan in ("count", "pivot", "lazy", "compact"):
+    if aggregate and plan in COUNT_PLANS:
         scalar, *events = events
+        if (plan in ORBIT_PLANS) != ("orbit_bytes" in scalar):
+            raise ValueError("missing or misplaced orbit counters")
         declines = plan != "count" and scalar["strategy"] == "open-count"
         if (scalar["strategy"] not in ("open-count", "open-" + plan)
                 or scalar.get("pivot_declined") is not declines):

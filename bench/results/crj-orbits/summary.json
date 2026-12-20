@@ -1,0 +1,3742 @@
+{
+  "default1-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 252,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 26947584,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 27238400,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14008320,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14159872,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13987840,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14077952,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14016512,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13910016,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14036992,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse"
+    ]
+  },
+  "default1-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 252,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 60461056,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 60796928,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 25800704,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 25980928,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26087424,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26206208,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26226688,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26419200,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26128384,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse"
+    ]
+  },
+  "default8-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 252,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 59990016,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 62619648,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 16031744,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14073856,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14172160,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13893632,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14049280,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 16211968,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 14036992,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ]
+  },
+  "default8-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 4032,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 79368192,
+        "p50_ms": 0.447344,
+        "p95_ms": 16.517796,
+        "p99_ms": 18.326673,
+        "serial_qps": 451.36681124554616,
+        "sum_query_medians_ms": 58.12374225,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 83537920,
+        "p50_ms": 0.441902,
+        "p95_ms": 16.768693,
+        "p99_ms": 18.57437,
+        "serial_qps": 450.30405213097106,
+        "sum_query_medians_ms": 58.481006,
+        "paired_gm_by_block": [
+          0.99898643,
+          1.00733455
+        ]
+      },
+      "open-count": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 14098432,
+        "p50_ms": 0.059765,
+        "p95_ms": 8.208143,
+        "p99_ms": 8.401734,
+        "serial_qps": 1341.2960223315567,
+        "sum_query_medians_ms": 18.302234,
+        "paired_gm_by_block": [
+          6.9724224,
+          8.50748746
+        ]
+      },
+      "open-compact": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 14053376,
+        "p50_ms": 0.047049,
+        "p95_ms": 8.495577,
+        "p99_ms": 9.173623,
+        "serial_qps": 1313.0807817848497,
+        "sum_query_medians_ms": 18.99144325,
+        "paired_gm_by_block": [
+          8.85277185,
+          9.28519386
+        ]
+      },
+      "open-chain": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 14032896,
+        "p50_ms": 0.045419,
+        "p95_ms": 8.602867,
+        "p99_ms": 8.92142,
+        "serial_qps": 1322.9535239812258,
+        "sum_query_medians_ms": 18.84303675,
+        "paired_gm_by_block": [
+          10.2076305,
+          9.81274702
+        ]
+      },
+      "open-cover": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 14090240,
+        "p50_ms": 0.051534,
+        "p95_ms": 0.117177,
+        "p99_ms": 0.138281,
+        "serial_qps": 7245.305360186879,
+        "sum_query_medians_ms": 1.630191,
+        "paired_gm_by_block": [
+          11.58928763,
+          13.55973973
+        ]
+      },
+      "open-recover": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 14073856,
+        "p50_ms": 0.049876,
+        "p95_ms": 0.113499,
+        "p99_ms": 0.126167,
+        "serial_qps": 7469.032026120094,
+        "sum_query_medians_ms": 1.56207825,
+        "paired_gm_by_block": [
+          14.70535643,
+          11.78802101
+        ]
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 13971456,
+        "p50_ms": 0.045184,
+        "p95_ms": 8.411172,
+        "p99_ms": 8.741835,
+        "serial_qps": 1340.0421426503337,
+        "sum_query_medians_ms": 18.53633525,
+        "paired_gm_by_block": [
+          9.37238014,
+          9.47029478
+        ]
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 15941632,
+        "p50_ms": 0.0451,
+        "p95_ms": 0.083733,
+        "p99_ms": 0.104824,
+        "serial_qps": 8077.249661873348,
+        "sum_query_medians_ms": 1.3320125,
+        "paired_gm_by_block": [
+          15.13597255,
+          14.74234094
+        ]
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "disjoint-16-forward": 0.381296,
+        "disjoint-16-reverse": 0.34233375,
+        "leaf-16-forward": 0.3603225,
+        "leaf-16-reverse": 0.34371075,
+        "domain-16-forward": 0.35982525,
+        "domain-16-reverse": 0.34617475,
+        "overlap-16-forward": 0.366019,
+        "overlap-16-reverse": 0.34298875,
+        "split-16-forward": 0.38999625,
+        "split-16-reverse": 0.37703,
+        "chain-16-forward": 0.4045925,
+        "chain-16-reverse": 0.3847875,
+        "cycle-16-forward": 0.4709845,
+        "cycle-16-reverse": 0.44953475,
+        "disjoint-192-forward": 0.4572755,
+        "disjoint-192-reverse": 0.44076475,
+        "leaf-192-forward": 0.46528225,
+        "leaf-192-reverse": 0.465316,
+        "domain-192-forward": 0.48720525,
+        "domain-192-reverse": 0.50565475,
+        "overlap-192-forward": 0.52821525,
+        "overlap-192-reverse": 0.50353625,
+        "split-192-forward": 0.73059075,
+        "split-192-reverse": 0.713233,
+        "chain-192-forward": 6.930926,
+        "chain-192-reverse": 6.392739,
+        "cycle-192-forward": 17.839301,
+        "cycle-192-reverse": 16.34410625
+      },
+      "disabled": {
+        "disjoint-16-forward": 0.3793655,
+        "disjoint-16-reverse": 0.33601775,
+        "leaf-16-forward": 0.35273875,
+        "leaf-16-reverse": 0.33867575,
+        "domain-16-forward": 0.36140625,
+        "domain-16-reverse": 0.36322725,
+        "overlap-16-forward": 0.358514,
+        "overlap-16-reverse": 0.34274425,
+        "split-16-forward": 0.37602025,
+        "split-16-reverse": 0.363214,
+        "chain-16-forward": 0.39816375,
+        "chain-16-reverse": 0.376281,
+        "cycle-16-forward": 0.46994525,
+        "cycle-16-reverse": 0.43488175,
+        "disjoint-192-forward": 0.4447075,
+        "disjoint-192-reverse": 0.4467645,
+        "leaf-192-forward": 0.464497,
+        "leaf-192-reverse": 0.48930325,
+        "domain-192-forward": 0.48891325,
+        "domain-192-reverse": 0.51554675,
+        "overlap-192-forward": 0.53480725,
+        "overlap-192-reverse": 0.49888225,
+        "split-192-forward": 0.75317275,
+        "split-192-reverse": 0.717034,
+        "chain-192-forward": 6.80261125,
+        "chain-192-reverse": 6.224425,
+        "cycle-192-forward": 18.3249865,
+        "cycle-192-reverse": 16.52415925
+      },
+      "open-count": {
+        "disjoint-16-forward": 0.0582,
+        "disjoint-16-reverse": 0.04115425,
+        "leaf-16-forward": 0.0527475,
+        "leaf-16-reverse": 0.04282525,
+        "domain-16-forward": 0.04366175,
+        "domain-16-reverse": 0.047734,
+        "overlap-16-forward": 0.05007225,
+        "overlap-16-reverse": 0.05403275,
+        "split-16-forward": 0.05363475,
+        "split-16-reverse": 0.055671,
+        "chain-16-forward": 0.04870625,
+        "chain-16-reverse": 0.0455335,
+        "cycle-16-forward": 0.10718525,
+        "cycle-16-reverse": 0.10923575,
+        "disjoint-192-forward": 0.03823025,
+        "disjoint-192-reverse": 0.0408575,
+        "leaf-192-forward": 0.06308475,
+        "leaf-192-reverse": 0.06632225,
+        "domain-192-forward": 0.059689,
+        "domain-192-reverse": 0.0651735,
+        "overlap-192-forward": 0.0887745,
+        "overlap-192-reverse": 0.091867,
+        "split-192-forward": 0.1283775,
+        "split-192-reverse": 0.123615,
+        "chain-192-forward": 0.090816,
+        "chain-192-reverse": 0.08938825,
+        "cycle-192-forward": 8.30283675,
+        "cycle-192-reverse": 8.2428075
+      },
+      "open-compact": {
+        "disjoint-16-forward": 0.05317875,
+        "disjoint-16-reverse": 0.0422545,
+        "leaf-16-forward": 0.034559,
+        "leaf-16-reverse": 0.03172375,
+        "domain-16-forward": 0.03839575,
+        "domain-16-reverse": 0.035781,
+        "overlap-16-forward": 0.0361015,
+        "overlap-16-reverse": 0.04495,
+        "split-16-forward": 0.04138625,
+        "split-16-reverse": 0.04299225,
+        "chain-16-forward": 0.0437995,
+        "chain-16-reverse": 0.0416725,
+        "cycle-16-forward": 0.14795975,
+        "cycle-16-reverse": 0.14342025,
+        "disjoint-192-forward": 0.03153625,
+        "disjoint-192-reverse": 0.03828725,
+        "leaf-192-forward": 0.03562375,
+        "leaf-192-reverse": 0.0332145,
+        "domain-192-forward": 0.03604575,
+        "domain-192-reverse": 0.0443045,
+        "overlap-192-forward": 0.11124775,
+        "overlap-192-reverse": 0.11126725,
+        "split-192-forward": 0.0638205,
+        "split-192-reverse": 0.05911225,
+        "chain-192-forward": 0.1169085,
+        "chain-192-reverse": 0.11430525,
+        "cycle-192-forward": 8.67621675,
+        "cycle-192-reverse": 8.74137825
+      },
+      "open-chain": {
+        "disjoint-16-forward": 0.044765,
+        "disjoint-16-reverse": 0.03548375,
+        "leaf-16-forward": 0.03431,
+        "leaf-16-reverse": 0.03032625,
+        "domain-16-forward": 0.027622,
+        "domain-16-reverse": 0.02900975,
+        "overlap-16-forward": 0.0347045,
+        "overlap-16-reverse": 0.0507945,
+        "split-16-forward": 0.0427375,
+        "split-16-reverse": 0.04112425,
+        "chain-16-forward": 0.028802,
+        "chain-16-reverse": 0.03335675,
+        "cycle-16-forward": 0.15944175,
+        "cycle-16-reverse": 0.15938175,
+        "disjoint-192-forward": 0.036211,
+        "disjoint-192-reverse": 0.0316605,
+        "leaf-192-forward": 0.03854875,
+        "leaf-192-reverse": 0.03712025,
+        "domain-192-forward": 0.041084,
+        "domain-192-reverse": 0.04014325,
+        "overlap-192-forward": 0.10551975,
+        "overlap-192-reverse": 0.1149975,
+        "split-192-forward": 0.05667925,
+        "split-192-reverse": 0.0591615,
+        "chain-192-forward": 0.05499125,
+        "chain-192-reverse": 0.05773675,
+        "cycle-192-forward": 8.64307875,
+        "cycle-192-reverse": 8.7742445
+      },
+      "open-cover": {
+        "disjoint-16-forward": 0.05029825,
+        "disjoint-16-reverse": 0.047018,
+        "leaf-16-forward": 0.0446115,
+        "leaf-16-reverse": 0.04357225,
+        "domain-16-forward": 0.0414665,
+        "domain-16-reverse": 0.05159825,
+        "overlap-16-forward": 0.05012175,
+        "overlap-16-reverse": 0.054208,
+        "split-16-forward": 0.04604475,
+        "split-16-reverse": 0.049357,
+        "chain-16-forward": 0.042279,
+        "chain-16-reverse": 0.04240825,
+        "cycle-16-forward": 0.045115,
+        "cycle-16-reverse": 0.0441455,
+        "disjoint-192-forward": 0.0378845,
+        "disjoint-192-reverse": 0.0401025,
+        "leaf-192-forward": 0.04551725,
+        "leaf-192-reverse": 0.0449355,
+        "domain-192-forward": 0.04703475,
+        "domain-192-reverse": 0.043331,
+        "overlap-192-forward": 0.12662325,
+        "overlap-192-reverse": 0.114327,
+        "split-192-forward": 0.074512,
+        "split-192-reverse": 0.07141125,
+        "chain-192-forward": 0.069049,
+        "chain-192-reverse": 0.07063425,
+        "cycle-192-forward": 0.09704375,
+        "cycle-192-reverse": 0.095541
+      },
+      "open-recover": {
+        "disjoint-16-forward": 0.054206,
+        "disjoint-16-reverse": 0.0415925,
+        "leaf-16-forward": 0.044764,
+        "leaf-16-reverse": 0.04467375,
+        "domain-16-forward": 0.0432045,
+        "domain-16-reverse": 0.04273075,
+        "overlap-16-forward": 0.0483615,
+        "overlap-16-reverse": 0.0533895,
+        "split-16-forward": 0.05189225,
+        "split-16-reverse": 0.05175575,
+        "chain-16-forward": 0.04526575,
+        "chain-16-reverse": 0.0431825,
+        "cycle-16-forward": 0.04253825,
+        "cycle-16-reverse": 0.042471,
+        "disjoint-192-forward": 0.0365915,
+        "disjoint-192-reverse": 0.0344805,
+        "leaf-192-forward": 0.03744425,
+        "leaf-192-reverse": 0.041306,
+        "domain-192-forward": 0.04094375,
+        "domain-192-reverse": 0.0405955,
+        "overlap-192-forward": 0.10612625,
+        "overlap-192-reverse": 0.12189,
+        "split-192-forward": 0.0696445,
+        "split-192-reverse": 0.06821575,
+        "chain-192-forward": 0.060665,
+        "chain-192-reverse": 0.070902,
+        "cycle-192-forward": 0.0893085,
+        "cycle-192-reverse": 0.09393675
+      },
+      "open-reciprocal": {
+        "disjoint-16-forward": 0.0449115,
+        "disjoint-16-reverse": 0.038405,
+        "leaf-16-forward": 0.03690075,
+        "leaf-16-reverse": 0.03552675,
+        "domain-16-forward": 0.03528675,
+        "domain-16-reverse": 0.0397865,
+        "overlap-16-forward": 0.04099975,
+        "overlap-16-reverse": 0.0379175,
+        "split-16-forward": 0.038231,
+        "split-16-reverse": 0.036103,
+        "chain-16-forward": 0.0430015,
+        "chain-16-reverse": 0.04239175,
+        "cycle-16-forward": 0.1453,
+        "cycle-16-reverse": 0.14940275,
+        "disjoint-192-forward": 0.03466375,
+        "disjoint-192-reverse": 0.042086,
+        "leaf-192-forward": 0.03741375,
+        "leaf-192-reverse": 0.034674,
+        "domain-192-forward": 0.03812475,
+        "domain-192-reverse": 0.04149725,
+        "overlap-192-forward": 0.0761765,
+        "overlap-192-reverse": 0.0903585,
+        "split-192-forward": 0.0479115,
+        "split-192-reverse": 0.052525,
+        "chain-192-forward": 0.11469275,
+        "chain-192-reverse": 0.1167985,
+        "cycle-192-forward": 8.48321725,
+        "cycle-192-reverse": 8.56203125
+      },
+      "open-orbit": {
+        "disjoint-16-forward": 0.0512945,
+        "disjoint-16-reverse": 0.03491675,
+        "leaf-16-forward": 0.04012625,
+        "leaf-16-reverse": 0.0364375,
+        "domain-16-forward": 0.039592,
+        "domain-16-reverse": 0.04461425,
+        "overlap-16-forward": 0.04573025,
+        "overlap-16-reverse": 0.0405275,
+        "split-16-forward": 0.0376145,
+        "split-16-reverse": 0.043672,
+        "chain-16-forward": 0.0429835,
+        "chain-16-reverse": 0.037436,
+        "cycle-16-forward": 0.03882125,
+        "cycle-16-reverse": 0.045431,
+        "disjoint-192-forward": 0.04005625,
+        "disjoint-192-reverse": 0.037647,
+        "leaf-192-forward": 0.03878125,
+        "leaf-192-reverse": 0.0351885,
+        "domain-192-forward": 0.0393625,
+        "domain-192-reverse": 0.038514,
+        "overlap-192-forward": 0.07488975,
+        "overlap-192-reverse": 0.077785,
+        "split-192-forward": 0.04981575,
+        "split-192-reverse": 0.04764875,
+        "chain-192-forward": 0.055469,
+        "chain-192-reverse": 0.06159775,
+        "cycle-192-forward": 0.07701725,
+        "cycle-192-reverse": 0.0790425
+      }
+    }
+  },
+  "default8-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 252,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 92237824,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 94023680,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 25923584,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26120192,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26443776,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26042368,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26443776,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26308608,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 25153536,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ]
+  },
+  "default8-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 4032,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 114896896,
+        "p50_ms": 0.884293,
+        "p95_ms": 17.408177,
+        "p99_ms": 19.799235,
+        "serial_qps": 369.6117939057706,
+        "sum_query_medians_ms": 72.6715355,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 115458048,
+        "p50_ms": 0.888943,
+        "p95_ms": 17.469133,
+        "p99_ms": 19.469152,
+        "serial_qps": 370.43237001833245,
+        "sum_query_medians_ms": 72.32238625,
+        "paired_gm_by_block": [
+          0.99153477,
+          1.01962105
+        ]
+      },
+      "open-count": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 28033024,
+        "p50_ms": 0.420734,
+        "p95_ms": 9.050734,
+        "p99_ms": 9.190443,
+        "serial_qps": 883.9154799807586,
+        "sum_query_medians_ms": 29.56893575,
+        "paired_gm_by_block": [
+          2.35026637,
+          2.47013578
+        ]
+      },
+      "open-compact": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 26394624,
+        "p50_ms": 0.420586,
+        "p95_ms": 9.116384,
+        "p99_ms": 9.266736,
+        "serial_qps": 885.7012570939827,
+        "sum_query_medians_ms": 29.53807425,
+        "paired_gm_by_block": [
+          2.36346363,
+          2.52279941
+        ]
+      },
+      "open-chain": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 26324992,
+        "p50_ms": 0.41401,
+        "p95_ms": 9.24789,
+        "p99_ms": 9.519872,
+        "serial_qps": 872.1785772554252,
+        "sum_query_medians_ms": 30.07029375,
+        "paired_gm_by_block": [
+          2.4353345,
+          2.39758375
+        ]
+      },
+      "open-cover": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 26415104,
+        "p50_ms": 0.415484,
+        "p95_ms": 0.528389,
+        "p99_ms": 0.871025,
+        "serial_qps": 1988.467609865898,
+        "sum_query_medians_ms": 12.060614,
+        "paired_gm_by_block": [
+          3.01186178,
+          3.04058562
+        ]
+      },
+      "open-recover": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 26320896,
+        "p50_ms": 0.409962,
+        "p95_ms": 0.514683,
+        "p99_ms": 0.892629,
+        "serial_qps": 2007.4579572434038,
+        "sum_query_medians_ms": 11.948005,
+        "paired_gm_by_block": [
+          3.07216978,
+          3.06249882
+        ]
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 26140672,
+        "p50_ms": 0.409222,
+        "p95_ms": 9.176444,
+        "p99_ms": 9.33171,
+        "serial_qps": 885.604418729573,
+        "sum_query_medians_ms": 29.64575225,
+        "paired_gm_by_block": [
+          2.47090085,
+          2.42896517
+        ]
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 26361856,
+        "p50_ms": 0.410125,
+        "p95_ms": 0.502641,
+        "p99_ms": 0.900328,
+        "serial_qps": 2032.6326467481372,
+        "sum_query_medians_ms": 11.8830455,
+        "paired_gm_by_block": [
+          3.09378856,
+          3.05992523
+        ]
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "disjoint-16-forward": 1.2968295,
+        "disjoint-16-reverse": 0.79372525,
+        "leaf-16-forward": 0.77929725,
+        "leaf-16-reverse": 0.779419,
+        "domain-16-forward": 0.801755,
+        "domain-16-reverse": 0.796289,
+        "overlap-16-forward": 0.75734075,
+        "overlap-16-reverse": 0.7857595,
+        "split-16-forward": 0.80764825,
+        "split-16-reverse": 0.81351675,
+        "chain-16-forward": 0.81698825,
+        "chain-16-reverse": 0.8333795,
+        "cycle-16-forward": 0.89023825,
+        "cycle-16-reverse": 0.86162825,
+        "disjoint-192-forward": 0.89407725,
+        "disjoint-192-reverse": 0.8607125,
+        "leaf-192-forward": 0.88902275,
+        "leaf-192-reverse": 0.85792875,
+        "domain-192-forward": 0.9636845,
+        "domain-192-reverse": 0.90062075,
+        "overlap-192-forward": 1.038334,
+        "overlap-192-reverse": 0.94150725,
+        "split-192-forward": 1.5761045,
+        "split-192-reverse": 1.13431175,
+        "chain-192-forward": 7.38836825,
+        "chain-192-reverse": 6.97799875,
+        "cycle-192-forward": 19.23460175,
+        "cycle-192-reverse": 17.20044825
+      },
+      "disabled": {
+        "disjoint-16-forward": 1.36479225,
+        "disjoint-16-reverse": 0.814723,
+        "leaf-16-forward": 0.75305275,
+        "leaf-16-reverse": 0.7586515,
+        "domain-16-forward": 0.7629375,
+        "domain-16-reverse": 0.80290475,
+        "overlap-16-forward": 0.789074,
+        "overlap-16-reverse": 0.75285025,
+        "split-16-forward": 0.83363525,
+        "split-16-reverse": 0.790341,
+        "chain-16-forward": 0.792846,
+        "chain-16-reverse": 0.81384675,
+        "cycle-16-forward": 0.8830535,
+        "cycle-16-reverse": 0.87210225,
+        "disjoint-192-forward": 0.8652135,
+        "disjoint-192-reverse": 0.86593825,
+        "leaf-192-forward": 0.8847175,
+        "leaf-192-reverse": 0.886723,
+        "domain-192-forward": 0.95513875,
+        "domain-192-reverse": 0.89346825,
+        "overlap-192-forward": 0.98788725,
+        "overlap-192-reverse": 0.91998525,
+        "split-192-forward": 1.566337,
+        "split-192-reverse": 1.1747605,
+        "chain-192-forward": 7.37382775,
+        "chain-192-reverse": 6.964391,
+        "cycle-192-forward": 18.85765525,
+        "cycle-192-reverse": 17.34153225
+      },
+      "open-count": {
+        "disjoint-16-forward": 0.780616,
+        "disjoint-16-reverse": 0.40189475,
+        "leaf-16-forward": 0.38424875,
+        "leaf-16-reverse": 0.3926355,
+        "domain-16-forward": 0.385283,
+        "domain-16-reverse": 0.3783215,
+        "overlap-16-forward": 0.41009775,
+        "overlap-16-reverse": 0.37935375,
+        "split-16-forward": 0.3877765,
+        "split-16-reverse": 0.38442225,
+        "chain-16-forward": 0.39032675,
+        "chain-16-reverse": 0.38361875,
+        "cycle-16-forward": 0.454314,
+        "cycle-16-reverse": 0.46794875,
+        "disjoint-192-forward": 0.385994,
+        "disjoint-192-reverse": 0.3677645,
+        "leaf-192-forward": 0.43090225,
+        "leaf-192-reverse": 0.414155,
+        "domain-192-forward": 0.40739075,
+        "domain-192-reverse": 0.4125665,
+        "overlap-192-forward": 0.46360375,
+        "overlap-192-reverse": 0.5037855,
+        "split-192-forward": 0.540285,
+        "split-192-reverse": 0.53336925,
+        "chain-192-forward": 0.45819475,
+        "chain-192-reverse": 0.456786,
+        "cycle-192-forward": 9.1104215,
+        "cycle-192-reverse": 9.102859
+      },
+      "open-compact": {
+        "disjoint-16-forward": 0.83180675,
+        "disjoint-16-reverse": 0.43761975,
+        "leaf-16-forward": 0.395413,
+        "leaf-16-reverse": 0.39178475,
+        "domain-16-forward": 0.37899225,
+        "domain-16-reverse": 0.36072575,
+        "overlap-16-forward": 0.3841625,
+        "overlap-16-reverse": 0.403488,
+        "split-16-forward": 0.40904,
+        "split-16-reverse": 0.38184,
+        "chain-16-forward": 0.38172525,
+        "chain-16-reverse": 0.3826435,
+        "cycle-16-forward": 0.491793,
+        "cycle-16-reverse": 0.5167725,
+        "disjoint-192-forward": 0.39368125,
+        "disjoint-192-reverse": 0.37062875,
+        "leaf-192-forward": 0.37341775,
+        "leaf-192-reverse": 0.3927445,
+        "domain-192-forward": 0.387681,
+        "domain-192-reverse": 0.41004325,
+        "overlap-192-forward": 0.4650085,
+        "overlap-192-reverse": 0.4681915,
+        "split-192-forward": 0.404862,
+        "split-192-reverse": 0.40799125,
+        "chain-192-forward": 0.51321975,
+        "chain-192-reverse": 0.4813715,
+        "cycle-192-forward": 9.1236465,
+        "cycle-192-reverse": 9.19777975
+      },
+      "open-chain": {
+        "disjoint-16-forward": 0.83975125,
+        "disjoint-16-reverse": 0.41547825,
+        "leaf-16-forward": 0.41426375,
+        "leaf-16-reverse": 0.40088625,
+        "domain-16-forward": 0.39041175,
+        "domain-16-reverse": 0.38421875,
+        "overlap-16-forward": 0.40002925,
+        "overlap-16-reverse": 0.41985825,
+        "split-16-forward": 0.40049525,
+        "split-16-reverse": 0.403208,
+        "chain-16-forward": 0.4049375,
+        "chain-16-reverse": 0.3874485,
+        "cycle-16-forward": 0.54076925,
+        "cycle-16-reverse": 0.562031,
+        "disjoint-192-forward": 0.3860725,
+        "disjoint-192-reverse": 0.3809275,
+        "leaf-192-forward": 0.394672,
+        "leaf-192-reverse": 0.375009,
+        "domain-192-forward": 0.3811605,
+        "domain-192-reverse": 0.395012,
+        "overlap-192-forward": 0.487245,
+        "overlap-192-reverse": 0.50711025,
+        "split-192-forward": 0.427306,
+        "split-192-reverse": 0.41421,
+        "chain-192-forward": 0.40725225,
+        "chain-192-reverse": 0.405361,
+        "cycle-192-forward": 9.29934875,
+        "cycle-192-reverse": 9.44582
+      },
+      "open-cover": {
+        "disjoint-16-forward": 0.7850695,
+        "disjoint-16-reverse": 0.42175825,
+        "leaf-16-forward": 0.4291365,
+        "leaf-16-reverse": 0.399449,
+        "domain-16-forward": 0.3973355,
+        "domain-16-reverse": 0.41099825,
+        "overlap-16-forward": 0.3840085,
+        "overlap-16-reverse": 0.424829,
+        "split-16-forward": 0.4020205,
+        "split-16-reverse": 0.39687575,
+        "chain-16-forward": 0.397753,
+        "chain-16-reverse": 0.4238505,
+        "cycle-16-forward": 0.41520225,
+        "cycle-16-reverse": 0.39981175,
+        "disjoint-192-forward": 0.37029425,
+        "disjoint-192-reverse": 0.377902,
+        "leaf-192-forward": 0.407902,
+        "leaf-192-reverse": 0.397747,
+        "domain-192-forward": 0.40400825,
+        "domain-192-reverse": 0.4191905,
+        "overlap-192-forward": 0.4900805,
+        "overlap-192-reverse": 0.4827115,
+        "split-192-forward": 0.422679,
+        "split-192-reverse": 0.43516325,
+        "chain-192-forward": 0.42248475,
+        "chain-192-reverse": 0.4548355,
+        "cycle-192-forward": 0.44464625,
+        "cycle-192-reverse": 0.442871
+      },
+      "open-recover": {
+        "disjoint-16-forward": 0.8575915,
+        "disjoint-16-reverse": 0.40983175,
+        "leaf-16-forward": 0.411624,
+        "leaf-16-reverse": 0.3979365,
+        "domain-16-forward": 0.3952955,
+        "domain-16-reverse": 0.4108195,
+        "overlap-16-forward": 0.39274625,
+        "overlap-16-reverse": 0.403192,
+        "split-16-forward": 0.4037765,
+        "split-16-reverse": 0.39870825,
+        "chain-16-forward": 0.384925,
+        "chain-16-reverse": 0.38413175,
+        "cycle-16-forward": 0.39398675,
+        "cycle-16-reverse": 0.3845715,
+        "disjoint-192-forward": 0.387374,
+        "disjoint-192-reverse": 0.38908,
+        "leaf-192-forward": 0.38646275,
+        "leaf-192-reverse": 0.39277475,
+        "domain-192-forward": 0.39718975,
+        "domain-192-reverse": 0.40067075,
+        "overlap-192-forward": 0.4862965,
+        "overlap-192-reverse": 0.472558,
+        "split-192-forward": 0.431169,
+        "split-192-reverse": 0.4475015,
+        "chain-192-forward": 0.3879165,
+        "chain-192-reverse": 0.41659,
+        "cycle-192-forward": 0.43598975,
+        "cycle-192-reverse": 0.487295
+      },
+      "open-reciprocal": {
+        "disjoint-16-forward": 0.82234725,
+        "disjoint-16-reverse": 0.423146,
+        "leaf-16-forward": 0.40159875,
+        "leaf-16-reverse": 0.388109,
+        "domain-16-forward": 0.38756175,
+        "domain-16-reverse": 0.3937335,
+        "overlap-16-forward": 0.38193325,
+        "overlap-16-reverse": 0.37615675,
+        "split-16-forward": 0.3808985,
+        "split-16-reverse": 0.38947625,
+        "chain-16-forward": 0.395716,
+        "chain-16-reverse": 0.380331,
+        "cycle-16-forward": 0.50380525,
+        "cycle-16-reverse": 0.522253,
+        "disjoint-192-forward": 0.38519325,
+        "disjoint-192-reverse": 0.3816925,
+        "leaf-192-forward": 0.37848625,
+        "leaf-192-reverse": 0.3895795,
+        "domain-192-forward": 0.40662325,
+        "domain-192-reverse": 0.3893295,
+        "overlap-192-forward": 0.44495,
+        "overlap-192-reverse": 0.46606125,
+        "split-192-forward": 0.39141375,
+        "split-192-reverse": 0.388839,
+        "chain-192-forward": 0.5084605,
+        "chain-192-reverse": 0.483795,
+        "cycle-192-forward": 9.2178535,
+        "cycle-192-reverse": 9.26640875
+      },
+      "open-orbit": {
+        "disjoint-16-forward": 0.82247175,
+        "disjoint-16-reverse": 0.43783,
+        "leaf-16-forward": 0.4112765,
+        "leaf-16-reverse": 0.40940925,
+        "domain-16-forward": 0.38967075,
+        "domain-16-reverse": 0.389731,
+        "overlap-16-forward": 0.408536,
+        "overlap-16-reverse": 0.405456,
+        "split-16-forward": 0.39078625,
+        "split-16-reverse": 0.3945175,
+        "chain-16-forward": 0.3867425,
+        "chain-16-reverse": 0.4123085,
+        "cycle-16-forward": 0.401585,
+        "cycle-16-reverse": 0.3930395,
+        "disjoint-192-forward": 0.40698775,
+        "disjoint-192-reverse": 0.39492425,
+        "leaf-192-forward": 0.3743345,
+        "leaf-192-reverse": 0.382671,
+        "domain-192-forward": 0.38512225,
+        "domain-192-reverse": 0.39230975,
+        "overlap-192-forward": 0.4505875,
+        "overlap-192-reverse": 0.45152175,
+        "split-192-forward": 0.41935425,
+        "split-192-reverse": 0.41163975,
+        "chain-192-forward": 0.404704,
+        "chain-192-reverse": 0.4331325,
+        "cycle-192-forward": 0.4587965,
+        "cycle-192-reverse": 0.46359925
+      }
+    }
+  },
+  "orbit1-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 288,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 18,
+          "memory_limit": 14
+        },
+        "completed": 18,
+        "hwm_bytes": 26972160,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 18,
+          "memory_limit": 14
+        },
+        "completed": 18,
+        "hwm_bytes": 27336704,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 13914112,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 13881344,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 14118912,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 13959168,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 14213120,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 14020608,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 14061568,
+        "events": {}
+      }
+    },
+    "common": [
+      "weighted-chain-16-forward",
+      "weighted-chain-16-reverse",
+      "cycle-noise-16-forward",
+      "cycle-noise-16-reverse",
+      "cycle-miss-16-forward",
+      "cycle-miss-16-reverse",
+      "cycle-gap-16-forward",
+      "cycle-gap-16-reverse",
+      "cycle-fan-16-forward",
+      "cycle-fan-16-reverse",
+      "lasso-16-forward",
+      "lasso-16-reverse",
+      "late-fork-16-forward",
+      "late-fork-16-reverse",
+      "oneway-16-forward",
+      "oneway-16-reverse",
+      "oneway-192-forward",
+      "oneway-192-reverse"
+    ]
+  },
+  "orbit1-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 288,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 18,
+          "memory_limit": 14
+        },
+        "completed": 18,
+        "hwm_bytes": 58638336,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 18,
+          "memory_limit": 14
+        },
+        "completed": 18,
+        "hwm_bytes": 58642432,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 26042368,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28401664,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28368896,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28258304,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 25120768,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28127232,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 26271744,
+        "events": {}
+      }
+    },
+    "common": [
+      "weighted-chain-16-forward",
+      "weighted-chain-16-reverse",
+      "cycle-noise-16-forward",
+      "cycle-noise-16-reverse",
+      "cycle-miss-16-forward",
+      "cycle-miss-16-reverse",
+      "cycle-gap-16-forward",
+      "cycle-gap-16-reverse",
+      "cycle-fan-16-forward",
+      "cycle-fan-16-reverse",
+      "lasso-16-forward",
+      "lasso-16-reverse",
+      "late-fork-16-forward",
+      "late-fork-16-reverse",
+      "oneway-16-forward",
+      "oneway-16-reverse",
+      "oneway-192-forward",
+      "oneway-192-reverse"
+    ]
+  },
+  "orbit8-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 288,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 72933376,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 74981376,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 14028800,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 13946880,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 13819904,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 14061568,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 13893632,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 14065664,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 16117760,
+        "events": {}
+      }
+    },
+    "common": [
+      "weighted-chain-16-forward",
+      "weighted-chain-16-reverse",
+      "cycle-noise-16-forward",
+      "cycle-noise-16-reverse",
+      "cycle-miss-16-forward",
+      "cycle-miss-16-reverse",
+      "cycle-gap-16-forward",
+      "cycle-gap-16-reverse",
+      "cycle-fan-16-forward",
+      "cycle-fan-16-reverse",
+      "lasso-16-forward",
+      "lasso-16-reverse",
+      "late-fork-16-forward",
+      "late-fork-16-reverse",
+      "oneway-16-forward",
+      "oneway-16-reverse",
+      "weighted-chain-192-forward",
+      "weighted-chain-192-reverse",
+      "cycle-noise-192-forward",
+      "cycle-noise-192-reverse",
+      "cycle-miss-192-forward",
+      "cycle-miss-192-reverse",
+      "cycle-gap-192-forward",
+      "cycle-gap-192-reverse",
+      "cycle-fan-192-forward",
+      "cycle-fan-192-reverse",
+      "lasso-192-forward",
+      "lasso-192-reverse",
+      "late-fork-192-forward",
+      "late-fork-192-reverse",
+      "oneway-192-forward",
+      "oneway-192-reverse"
+    ]
+  },
+  "orbit8-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 4608,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 94019584,
+        "p50_ms": 0.508753,
+        "p95_ms": 17.003207,
+        "p99_ms": 17.30913,
+        "serial_qps": 165.68020964673235,
+        "sum_query_medians_ms": 187.71200125,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 91975680,
+        "p50_ms": 0.505088,
+        "p95_ms": 16.911238,
+        "p99_ms": 17.314961,
+        "serial_qps": 167.67531702681123,
+        "sum_query_medians_ms": 185.4259005,
+        "paired_gm_by_block": [
+          1.02290107,
+          1.0114708
+        ]
+      },
+      "open-count": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 14090240,
+        "p50_ms": 0.114571,
+        "p95_ms": 8.74561,
+        "p99_ms": 8.991834,
+        "serial_qps": 340.94511261986645,
+        "sum_query_medians_ms": 89.83540925,
+        "paired_gm_by_block": [
+          4.02436132,
+          4.166919
+        ]
+      },
+      "open-compact": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 16068608,
+        "p50_ms": 0.153164,
+        "p95_ms": 8.636865,
+        "p99_ms": 8.797769,
+        "serial_qps": 337.1148021580594,
+        "sum_query_medians_ms": 90.7666175,
+        "paired_gm_by_block": [
+          3.55873688,
+          3.79043357
+        ]
+      },
+      "open-chain": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 14000128,
+        "p50_ms": 0.167282,
+        "p95_ms": 8.911424,
+        "p99_ms": 9.033531,
+        "serial_qps": 327.32006091514984,
+        "sum_query_medians_ms": 93.76493625,
+        "paired_gm_by_block": [
+          3.87362103,
+          3.71724696
+        ]
+      },
+      "open-cover": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 14090240,
+        "p50_ms": 0.120079,
+        "p95_ms": 8.820071,
+        "p99_ms": 9.105833,
+        "serial_qps": 547.1794634245326,
+        "sum_query_medians_ms": 55.13872825,
+        "paired_gm_by_block": [
+          9.27124968,
+          8.99812464
+        ]
+      },
+      "open-recover": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 14077952,
+        "p50_ms": 0.082064,
+        "p95_ms": 8.597078,
+        "p99_ms": 8.81812,
+        "serial_qps": 1407.4993876552958,
+        "sum_query_medians_ms": 19.91304075,
+        "paired_gm_by_block": [
+          19.72075348,
+          18.4122343
+        ]
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 14086144,
+        "p50_ms": 0.154838,
+        "p95_ms": 8.718423,
+        "p99_ms": 8.877688,
+        "serial_qps": 335.31349691802535,
+        "sum_query_medians_ms": 91.63140925,
+        "paired_gm_by_block": [
+          3.99771857,
+          3.4166702
+        ]
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 14032896,
+        "p50_ms": 0.09057,
+        "p95_ms": 8.60829,
+        "p99_ms": 8.882381,
+        "serial_qps": 1374.3270566408926,
+        "sum_query_medians_ms": 20.20010725,
+        "paired_gm_by_block": [
+          17.00190148,
+          16.14034216
+        ]
+      }
+    },
+    "common": [
+      "weighted-chain-16-forward",
+      "weighted-chain-16-reverse",
+      "cycle-noise-16-forward",
+      "cycle-noise-16-reverse",
+      "cycle-miss-16-forward",
+      "cycle-miss-16-reverse",
+      "cycle-gap-16-forward",
+      "cycle-gap-16-reverse",
+      "cycle-fan-16-forward",
+      "cycle-fan-16-reverse",
+      "lasso-16-forward",
+      "lasso-16-reverse",
+      "late-fork-16-forward",
+      "late-fork-16-reverse",
+      "oneway-16-forward",
+      "oneway-16-reverse",
+      "weighted-chain-192-forward",
+      "weighted-chain-192-reverse",
+      "cycle-noise-192-forward",
+      "cycle-noise-192-reverse",
+      "cycle-miss-192-forward",
+      "cycle-miss-192-reverse",
+      "cycle-gap-192-forward",
+      "cycle-gap-192-reverse",
+      "cycle-fan-192-forward",
+      "cycle-fan-192-reverse",
+      "lasso-192-forward",
+      "lasso-192-reverse",
+      "late-fork-192-forward",
+      "late-fork-192-reverse",
+      "oneway-192-forward",
+      "oneway-192-reverse"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "weighted-chain-16-forward": 0.41006975,
+        "weighted-chain-16-reverse": 0.38418025,
+        "cycle-noise-16-forward": 0.474645,
+        "cycle-noise-16-reverse": 0.42629275,
+        "cycle-miss-16-forward": 0.47963875,
+        "cycle-miss-16-reverse": 0.40376025,
+        "cycle-gap-16-forward": 0.46673825,
+        "cycle-gap-16-reverse": 0.399985,
+        "cycle-fan-16-forward": 0.4467495,
+        "cycle-fan-16-reverse": 0.41658075,
+        "lasso-16-forward": 0.40559325,
+        "lasso-16-reverse": 0.3929145,
+        "late-fork-16-forward": 0.37916525,
+        "late-fork-16-reverse": 0.36451625,
+        "oneway-16-forward": 0.332659,
+        "oneway-16-reverse": 0.32087675,
+        "weighted-chain-192-forward": 9.02049625,
+        "weighted-chain-192-reverse": 7.97178475,
+        "cycle-noise-192-forward": 16.926668,
+        "cycle-noise-192-reverse": 15.379011,
+        "cycle-miss-192-forward": 16.87781875,
+        "cycle-miss-192-reverse": 15.034639,
+        "cycle-gap-192-forward": 17.023168,
+        "cycle-gap-192-reverse": 15.23301525,
+        "cycle-fan-192-forward": 17.01681375,
+        "cycle-fan-192-reverse": 15.092984,
+        "lasso-192-forward": 10.85209425,
+        "lasso-192-reverse": 9.62491725,
+        "late-fork-192-forward": 7.592463,
+        "late-fork-192-reverse": 6.4938005,
+        "oneway-192-forward": 0.54623475,
+        "oneway-192-reverse": 0.5217275
+      },
+      "disabled": {
+        "weighted-chain-16-forward": 0.40410725,
+        "weighted-chain-16-reverse": 0.35063325,
+        "cycle-noise-16-forward": 0.45656325,
+        "cycle-noise-16-reverse": 0.401709,
+        "cycle-miss-16-forward": 0.45756925,
+        "cycle-miss-16-reverse": 0.4095915,
+        "cycle-gap-16-forward": 0.45306225,
+        "cycle-gap-16-reverse": 0.4194725,
+        "cycle-fan-16-forward": 0.45709875,
+        "cycle-fan-16-reverse": 0.401125,
+        "lasso-16-forward": 0.389776,
+        "lasso-16-reverse": 0.36644125,
+        "late-fork-16-forward": 0.364919,
+        "late-fork-16-reverse": 0.34594275,
+        "oneway-16-forward": 0.336352,
+        "oneway-16-reverse": 0.33384125,
+        "weighted-chain-192-forward": 9.01702,
+        "weighted-chain-192-reverse": 7.832592,
+        "cycle-noise-192-forward": 16.716509,
+        "cycle-noise-192-reverse": 15.0493395,
+        "cycle-miss-192-forward": 16.57761375,
+        "cycle-miss-192-reverse": 14.88817175,
+        "cycle-gap-192-forward": 16.69675575,
+        "cycle-gap-192-reverse": 15.061097,
+        "cycle-fan-192-forward": 16.71644075,
+        "cycle-fan-192-reverse": 15.07377075,
+        "lasso-192-forward": 11.026815,
+        "lasso-192-reverse": 9.50372425,
+        "late-fork-192-forward": 7.51339325,
+        "late-fork-192-reverse": 6.3365965,
+        "oneway-192-forward": 0.56068775,
+        "oneway-192-reverse": 0.50716925
+      },
+      "open-count": {
+        "weighted-chain-16-forward": 0.0825035,
+        "weighted-chain-16-reverse": 0.0754915,
+        "cycle-noise-16-forward": 0.11717025,
+        "cycle-noise-16-reverse": 0.10606825,
+        "cycle-miss-16-forward": 0.11261875,
+        "cycle-miss-16-reverse": 0.10540025,
+        "cycle-gap-16-forward": 0.1029325,
+        "cycle-gap-16-reverse": 0.1031265,
+        "cycle-fan-16-forward": 0.1071725,
+        "cycle-fan-16-reverse": 0.11069575,
+        "lasso-16-forward": 0.08317175,
+        "lasso-16-reverse": 0.086435,
+        "late-fork-16-forward": 0.04261825,
+        "late-fork-16-reverse": 0.0433705,
+        "oneway-16-forward": 0.0496555,
+        "oneway-16-reverse": 0.04946575,
+        "weighted-chain-192-forward": 4.3653455,
+        "weighted-chain-192-reverse": 4.4220545,
+        "cycle-noise-192-forward": 8.4529855,
+        "cycle-noise-192-reverse": 8.52133975,
+        "cycle-miss-192-forward": 8.54261,
+        "cycle-miss-192-reverse": 8.54381525,
+        "cycle-gap-192-forward": 8.591928,
+        "cycle-gap-192-reverse": 8.699764,
+        "cycle-fan-192-forward": 8.457268,
+        "cycle-fan-192-reverse": 8.53067825,
+        "lasso-192-forward": 5.4721045,
+        "lasso-192-reverse": 5.45300175,
+        "late-fork-192-forward": 0.0881595,
+        "late-fork-192-reverse": 0.0897375,
+        "oneway-192-forward": 0.11450425,
+        "oneway-192-reverse": 0.1122165
+      },
+      "open-compact": {
+        "weighted-chain-16-forward": 0.11889525,
+        "weighted-chain-16-reverse": 0.1100295,
+        "cycle-noise-16-forward": 0.1624555,
+        "cycle-noise-16-reverse": 0.14678975,
+        "cycle-miss-16-forward": 0.14942575,
+        "cycle-miss-16-reverse": 0.14670375,
+        "cycle-gap-16-forward": 0.153227,
+        "cycle-gap-16-reverse": 0.1585295,
+        "cycle-fan-16-forward": 0.146874,
+        "cycle-fan-16-reverse": 0.14716575,
+        "lasso-16-forward": 0.121333,
+        "lasso-16-reverse": 0.117528,
+        "late-fork-16-forward": 0.0506,
+        "late-fork-16-reverse": 0.04968775,
+        "oneway-16-forward": 0.046255,
+        "oneway-16-reverse": 0.04281425,
+        "weighted-chain-192-forward": 4.4924425,
+        "weighted-chain-192-reverse": 4.43794675,
+        "cycle-noise-192-forward": 8.465529,
+        "cycle-noise-192-reverse": 8.56827225,
+        "cycle-miss-192-forward": 8.55649525,
+        "cycle-miss-192-reverse": 8.49886,
+        "cycle-gap-192-forward": 8.49257225,
+        "cycle-gap-192-reverse": 8.51196725,
+        "cycle-fan-192-forward": 8.46058825,
+        "cycle-fan-192-reverse": 8.54266975,
+        "lasso-192-forward": 5.75791175,
+        "lasso-192-reverse": 5.764685,
+        "late-fork-192-forward": 0.118769,
+        "late-fork-192-reverse": 0.1122635,
+        "oneway-192-forward": 0.05812275,
+        "oneway-192-reverse": 0.0592085
+      },
+      "open-chain": {
+        "weighted-chain-16-forward": 0.07124725,
+        "weighted-chain-16-reverse": 0.062879,
+        "cycle-noise-16-forward": 0.17395,
+        "cycle-noise-16-reverse": 0.16517675,
+        "cycle-miss-16-forward": 0.15506125,
+        "cycle-miss-16-reverse": 0.16499525,
+        "cycle-gap-16-forward": 0.17330725,
+        "cycle-gap-16-reverse": 0.1794175,
+        "cycle-fan-16-forward": 0.16703825,
+        "cycle-fan-16-reverse": 0.16004025,
+        "lasso-16-forward": 0.08984,
+        "lasso-16-reverse": 0.09156475,
+        "late-fork-16-forward": 0.03877825,
+        "late-fork-16-reverse": 0.04577875,
+        "oneway-16-forward": 0.042182,
+        "oneway-16-reverse": 0.0386235,
+        "weighted-chain-192-forward": 4.73159175,
+        "weighted-chain-192-reverse": 4.7243835,
+        "cycle-noise-192-forward": 8.78826775,
+        "cycle-noise-192-reverse": 8.84983075,
+        "cycle-miss-192-forward": 8.82799,
+        "cycle-miss-192-reverse": 8.730418,
+        "cycle-gap-192-forward": 8.814267,
+        "cycle-gap-192-reverse": 8.8661535,
+        "cycle-fan-192-forward": 8.750078,
+        "cycle-fan-192-reverse": 8.797225,
+        "lasso-192-forward": 5.90847975,
+        "lasso-192-reverse": 5.79941025,
+        "late-fork-192-forward": 0.1336005,
+        "late-fork-192-reverse": 0.1275575,
+        "oneway-192-forward": 0.04567825,
+        "oneway-192-reverse": 0.05012475
+      },
+      "open-cover": {
+        "weighted-chain-16-forward": 0.05382675,
+        "weighted-chain-16-reverse": 0.04343225,
+        "cycle-noise-16-forward": 0.050324,
+        "cycle-noise-16-reverse": 0.0387815,
+        "cycle-miss-16-forward": 0.161712,
+        "cycle-miss-16-reverse": 0.16457825,
+        "cycle-gap-16-forward": 0.16395775,
+        "cycle-gap-16-reverse": 0.17145875,
+        "cycle-fan-16-forward": 0.1583935,
+        "cycle-fan-16-reverse": 0.1634245,
+        "lasso-16-forward": 0.0388175,
+        "lasso-16-reverse": 0.04682725,
+        "late-fork-16-forward": 0.052251,
+        "late-fork-16-reverse": 0.04710875,
+        "oneway-16-forward": 0.0358425,
+        "oneway-16-reverse": 0.0467765,
+        "weighted-chain-192-forward": 0.10517275,
+        "weighted-chain-192-reverse": 0.11117275,
+        "cycle-noise-192-forward": 0.11815325,
+        "cycle-noise-192-reverse": 0.11703675,
+        "cycle-miss-192-forward": 8.79397075,
+        "cycle-miss-192-reverse": 8.7039705,
+        "cycle-gap-192-forward": 8.74864825,
+        "cycle-gap-192-reverse": 8.83545475,
+        "cycle-fan-192-forward": 8.68776825,
+        "cycle-fan-192-reverse": 8.82347825,
+        "lasso-192-forward": 0.11451975,
+        "lasso-192-reverse": 0.121974,
+        "late-fork-192-forward": 0.15390825,
+        "late-fork-192-reverse": 0.16333725,
+        "oneway-192-forward": 0.05391175,
+        "oneway-192-reverse": 0.04873825
+      },
+      "open-recover": {
+        "weighted-chain-16-forward": 0.0480465,
+        "weighted-chain-16-reverse": 0.03514225,
+        "cycle-noise-16-forward": 0.03958375,
+        "cycle-noise-16-reverse": 0.04625325,
+        "cycle-miss-16-forward": 0.039404,
+        "cycle-miss-16-reverse": 0.040015,
+        "cycle-gap-16-forward": 0.17605525,
+        "cycle-gap-16-reverse": 0.176354,
+        "cycle-fan-16-forward": 0.03823325,
+        "cycle-fan-16-reverse": 0.037405,
+        "lasso-16-forward": 0.04960875,
+        "lasso-16-reverse": 0.04552525,
+        "late-fork-16-forward": 0.0495405,
+        "late-fork-16-reverse": 0.0484195,
+        "oneway-16-forward": 0.0459395,
+        "oneway-16-reverse": 0.03986275,
+        "weighted-chain-192-forward": 0.09924875,
+        "weighted-chain-192-reverse": 0.09485425,
+        "cycle-noise-192-forward": 0.1050455,
+        "cycle-noise-192-reverse": 0.11179575,
+        "cycle-miss-192-forward": 0.10345725,
+        "cycle-miss-192-reverse": 0.106893,
+        "cycle-gap-192-forward": 8.70457425,
+        "cycle-gap-192-reverse": 8.73304675,
+        "cycle-fan-192-forward": 0.1135355,
+        "cycle-fan-192-reverse": 0.11799675,
+        "lasso-192-forward": 0.1208445,
+        "lasso-192-reverse": 0.12703625,
+        "late-fork-192-forward": 0.157467,
+        "late-fork-192-reverse": 0.158424,
+        "oneway-192-forward": 0.0527725,
+        "oneway-192-reverse": 0.05066025
+      },
+      "open-reciprocal": {
+        "weighted-chain-16-forward": 0.11724475,
+        "weighted-chain-16-reverse": 0.11699575,
+        "cycle-noise-16-forward": 0.16511175,
+        "cycle-noise-16-reverse": 0.1488485,
+        "cycle-miss-16-forward": 0.152183,
+        "cycle-miss-16-reverse": 0.1505315,
+        "cycle-gap-16-forward": 0.15343775,
+        "cycle-gap-16-reverse": 0.14733375,
+        "cycle-fan-16-forward": 0.14660725,
+        "cycle-fan-16-reverse": 0.15208025,
+        "lasso-16-forward": 0.12271275,
+        "lasso-16-reverse": 0.122776,
+        "late-fork-16-forward": 0.046694,
+        "late-fork-16-reverse": 0.0519965,
+        "oneway-16-forward": 0.04496575,
+        "oneway-16-reverse": 0.04280325,
+        "weighted-chain-192-forward": 4.495796,
+        "weighted-chain-192-reverse": 4.4884315,
+        "cycle-noise-192-forward": 8.578875,
+        "cycle-noise-192-reverse": 8.66606275,
+        "cycle-miss-192-forward": 8.61612675,
+        "cycle-miss-192-reverse": 8.5734875,
+        "cycle-gap-192-forward": 8.670286,
+        "cycle-gap-192-reverse": 8.67100575,
+        "cycle-fan-192-forward": 8.562414,
+        "cycle-fan-192-reverse": 8.595657,
+        "lasso-192-forward": 5.76733975,
+        "lasso-192-reverse": 5.73267625,
+        "late-fork-192-forward": 0.11852875,
+        "late-fork-192-reverse": 0.11118225,
+        "oneway-192-forward": 0.051706,
+        "oneway-192-reverse": 0.0495115
+      },
+      "open-orbit": {
+        "weighted-chain-16-forward": 0.06214875,
+        "weighted-chain-16-reverse": 0.058037,
+        "cycle-noise-16-forward": 0.056744,
+        "cycle-noise-16-reverse": 0.05190325,
+        "cycle-miss-16-forward": 0.0561075,
+        "cycle-miss-16-reverse": 0.0548355,
+        "cycle-gap-16-forward": 0.17731025,
+        "cycle-gap-16-reverse": 0.19196525,
+        "cycle-fan-16-forward": 0.05220125,
+        "cycle-fan-16-reverse": 0.0567085,
+        "lasso-16-forward": 0.05067875,
+        "lasso-16-reverse": 0.04783825,
+        "late-fork-16-forward": 0.05510675,
+        "late-fork-16-reverse": 0.05921775,
+        "oneway-16-forward": 0.04795575,
+        "oneway-16-reverse": 0.049575,
+        "weighted-chain-192-forward": 0.1085955,
+        "weighted-chain-192-reverse": 0.1050515,
+        "cycle-noise-192-forward": 0.11030625,
+        "cycle-noise-192-reverse": 0.11836375,
+        "cycle-miss-192-forward": 0.127598,
+        "cycle-miss-192-reverse": 0.11556675,
+        "cycle-gap-192-forward": 8.74540875,
+        "cycle-gap-192-reverse": 8.69161675,
+        "cycle-fan-192-forward": 0.11590125,
+        "cycle-fan-192-reverse": 0.12273075,
+        "lasso-192-forward": 0.1388725,
+        "lasso-192-reverse": 0.12831225,
+        "late-fork-192-forward": 0.16276975,
+        "late-fork-192-reverse": 0.1648885,
+        "oneway-192-forward": 0.05464575,
+        "oneway-192-reverse": 0.06114575
+      }
+    }
+  },
+  "orbit8-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 288,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 93958144,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 104648704,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 25759744,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28340224,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28475392,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28336128,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 26193920,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 28073984,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 32,
+        "hwm_bytes": 26185728,
+        "events": {}
+      }
+    },
+    "common": [
+      "weighted-chain-16-forward",
+      "weighted-chain-16-reverse",
+      "cycle-noise-16-forward",
+      "cycle-noise-16-reverse",
+      "cycle-miss-16-forward",
+      "cycle-miss-16-reverse",
+      "cycle-gap-16-forward",
+      "cycle-gap-16-reverse",
+      "cycle-fan-16-forward",
+      "cycle-fan-16-reverse",
+      "lasso-16-forward",
+      "lasso-16-reverse",
+      "late-fork-16-forward",
+      "late-fork-16-reverse",
+      "oneway-16-forward",
+      "oneway-16-reverse",
+      "weighted-chain-192-forward",
+      "weighted-chain-192-reverse",
+      "cycle-noise-192-forward",
+      "cycle-noise-192-reverse",
+      "cycle-miss-192-forward",
+      "cycle-miss-192-reverse",
+      "cycle-gap-192-forward",
+      "cycle-gap-192-reverse",
+      "cycle-fan-192-forward",
+      "cycle-fan-192-reverse",
+      "lasso-192-forward",
+      "lasso-192-reverse",
+      "late-fork-192-forward",
+      "late-fork-192-reverse",
+      "oneway-192-forward",
+      "oneway-192-reverse"
+    ]
+  },
+  "orbit8-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 4608,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 119111680,
+        "p50_ms": 1.189599,
+        "p95_ms": 17.619845,
+        "p99_ms": 17.842411,
+        "serial_qps": 152.43638617523814,
+        "sum_query_medians_ms": 205.17773675,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 119533568,
+        "p50_ms": 1.159196,
+        "p95_ms": 17.723732,
+        "p99_ms": 18.024165,
+        "serial_qps": 151.41172339998488,
+        "sum_query_medians_ms": 206.314138,
+        "paired_gm_by_block": [
+          1.00056727,
+          0.98910845
+        ]
+      },
+      "open-count": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 28196864,
+        "p50_ms": 0.512721,
+        "p95_ms": 9.305466,
+        "p99_ms": 9.465853,
+        "serial_qps": 297.3223108550613,
+        "sum_query_medians_ms": 104.7506515,
+        "paired_gm_by_block": [
+          2.05841307,
+          2.16106862
+        ]
+      },
+      "open-compact": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 28610560,
+        "p50_ms": 0.557504,
+        "p95_ms": 9.415464,
+        "p99_ms": 9.527473,
+        "serial_qps": 289.40798540467296,
+        "sum_query_medians_ms": 107.387265,
+        "paired_gm_by_block": [
+          2.03420326,
+          2.04063606
+        ]
+      },
+      "open-chain": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 28471296,
+        "p50_ms": 0.555657,
+        "p95_ms": 9.520539,
+        "p99_ms": 9.717638,
+        "serial_qps": 286.4615827770076,
+        "sum_query_medians_ms": 108.66367675,
+        "paired_gm_by_block": [
+          2.00920133,
+          2.04053479
+        ]
+      },
+      "open-cover": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 28299264,
+        "p50_ms": 0.515286,
+        "p95_ms": 9.63066,
+        "p99_ms": 9.790017,
+        "serial_qps": 440.66092413951617,
+        "sum_query_medians_ms": 69.63785125,
+        "paired_gm_by_block": [
+          3.39591135,
+          3.32934599
+        ]
+      },
+      "open-recover": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 28413952,
+        "p50_ms": 0.465261,
+        "p95_ms": 9.361192,
+        "p99_ms": 9.58986,
+        "serial_qps": 902.1518577186233,
+        "sum_query_medians_ms": 32.7662745,
+        "paired_gm_by_block": [
+          5.02455441,
+          5.19480124
+        ]
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 28708864,
+        "p50_ms": 0.549956,
+        "p95_ms": 9.450949,
+        "p99_ms": 9.612394,
+        "serial_qps": 288.91594516492734,
+        "sum_query_medians_ms": 107.5586025,
+        "paired_gm_by_block": [
+          2.02491766,
+          2.05132999
+        ]
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 512
+        },
+        "completed": 32,
+        "hwm_bytes": 28581888,
+        "p50_ms": 0.471789,
+        "p95_ms": 9.415841,
+        "p99_ms": 9.689015,
+        "serial_qps": 893.4630474153859,
+        "sum_query_medians_ms": 33.074517,
+        "paired_gm_by_block": [
+          4.9714788,
+          5.15664097
+        ]
+      }
+    },
+    "common": [
+      "weighted-chain-16-forward",
+      "weighted-chain-16-reverse",
+      "cycle-noise-16-forward",
+      "cycle-noise-16-reverse",
+      "cycle-miss-16-forward",
+      "cycle-miss-16-reverse",
+      "cycle-gap-16-forward",
+      "cycle-gap-16-reverse",
+      "cycle-fan-16-forward",
+      "cycle-fan-16-reverse",
+      "lasso-16-forward",
+      "lasso-16-reverse",
+      "late-fork-16-forward",
+      "late-fork-16-reverse",
+      "oneway-16-forward",
+      "oneway-16-reverse",
+      "weighted-chain-192-forward",
+      "weighted-chain-192-reverse",
+      "cycle-noise-192-forward",
+      "cycle-noise-192-reverse",
+      "cycle-miss-192-forward",
+      "cycle-miss-192-reverse",
+      "cycle-gap-192-forward",
+      "cycle-gap-192-reverse",
+      "cycle-fan-192-forward",
+      "cycle-fan-192-reverse",
+      "lasso-192-forward",
+      "lasso-192-reverse",
+      "late-fork-192-forward",
+      "late-fork-192-reverse",
+      "oneway-192-forward",
+      "oneway-192-reverse"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "weighted-chain-16-forward": 1.28360575,
+        "weighted-chain-16-reverse": 0.8187015,
+        "cycle-noise-16-forward": 0.9185475,
+        "cycle-noise-16-reverse": 0.80725275,
+        "cycle-miss-16-forward": 0.871486,
+        "cycle-miss-16-reverse": 0.84061625,
+        "cycle-gap-16-forward": 0.89038625,
+        "cycle-gap-16-reverse": 0.817451,
+        "cycle-fan-16-forward": 0.8886285,
+        "cycle-fan-16-reverse": 0.8342285,
+        "lasso-16-forward": 0.84727125,
+        "lasso-16-reverse": 0.79636675,
+        "late-fork-16-forward": 0.7606835,
+        "late-fork-16-reverse": 0.762535,
+        "oneway-16-forward": 0.79241875,
+        "oneway-16-reverse": 0.72188225,
+        "weighted-chain-192-forward": 10.03057325,
+        "weighted-chain-192-reverse": 8.3757415,
+        "cycle-noise-192-forward": 17.53612375,
+        "cycle-noise-192-reverse": 15.81176425,
+        "cycle-miss-192-forward": 17.51171075,
+        "cycle-miss-192-reverse": 15.7172485,
+        "cycle-gap-192-forward": 17.623956,
+        "cycle-gap-192-reverse": 15.943202,
+        "cycle-fan-192-forward": 17.52081625,
+        "cycle-fan-192-reverse": 15.90223025,
+        "lasso-192-forward": 11.546098,
+        "lasso-192-reverse": 10.3561545,
+        "late-fork-192-forward": 8.176855,
+        "late-fork-192-reverse": 7.411934,
+        "oneway-192-forward": 1.0725395,
+        "oneway-192-reverse": 0.98872775
+      },
+      "disabled": {
+        "weighted-chain-16-forward": 1.3155825,
+        "weighted-chain-16-reverse": 0.85335375,
+        "cycle-noise-16-forward": 0.91647275,
+        "cycle-noise-16-reverse": 0.8430455,
+        "cycle-miss-16-forward": 0.9269645,
+        "cycle-miss-16-reverse": 0.85799375,
+        "cycle-gap-16-forward": 0.90005075,
+        "cycle-gap-16-reverse": 0.834829,
+        "cycle-fan-16-forward": 0.85716375,
+        "cycle-fan-16-reverse": 0.859821,
+        "lasso-16-forward": 0.84806025,
+        "lasso-16-reverse": 0.79793925,
+        "late-fork-16-forward": 0.780996,
+        "late-fork-16-reverse": 0.76135625,
+        "oneway-16-forward": 0.76698375,
+        "oneway-16-reverse": 0.7191645,
+        "weighted-chain-192-forward": 9.63636,
+        "weighted-chain-192-reverse": 8.769947,
+        "cycle-noise-192-forward": 17.702675,
+        "cycle-noise-192-reverse": 16.0226505,
+        "cycle-miss-192-forward": 17.56584475,
+        "cycle-miss-192-reverse": 16.14145575,
+        "cycle-gap-192-forward": 17.63818,
+        "cycle-gap-192-reverse": 16.10582025,
+        "cycle-fan-192-forward": 17.59881275,
+        "cycle-fan-192-reverse": 15.99692125,
+        "lasso-192-forward": 11.621393,
+        "lasso-192-reverse": 10.438582,
+        "late-fork-192-forward": 8.10006025,
+        "late-fork-192-reverse": 7.171934,
+        "oneway-192-forward": 0.995076,
+        "oneway-192-reverse": 0.96864825
+      },
+      "open-count": {
+        "weighted-chain-16-forward": 0.59984325,
+        "weighted-chain-16-reverse": 0.513406,
+        "cycle-noise-16-forward": 0.49840775,
+        "cycle-noise-16-reverse": 0.49601125,
+        "cycle-miss-16-forward": 0.49118225,
+        "cycle-miss-16-reverse": 0.486024,
+        "cycle-gap-16-forward": 0.47012325,
+        "cycle-gap-16-reverse": 0.4654875,
+        "cycle-fan-16-forward": 0.462337,
+        "cycle-fan-16-reverse": 0.462671,
+        "lasso-16-forward": 0.4241035,
+        "lasso-16-reverse": 0.42709025,
+        "late-fork-16-forward": 0.38135525,
+        "late-fork-16-reverse": 0.405838,
+        "oneway-16-forward": 0.40564275,
+        "oneway-16-reverse": 0.41238525,
+        "weighted-chain-192-forward": 4.83206475,
+        "weighted-chain-192-reverse": 4.92524275,
+        "cycle-noise-192-forward": 9.0908555,
+        "cycle-noise-192-reverse": 9.1334665,
+        "cycle-miss-192-forward": 9.26774425,
+        "cycle-miss-192-reverse": 9.1166865,
+        "cycle-gap-192-forward": 9.2177905,
+        "cycle-gap-192-reverse": 9.194291,
+        "cycle-fan-192-forward": 9.13687325,
+        "cycle-fan-192-reverse": 9.2785605,
+        "lasso-192-forward": 6.066551,
+        "lasso-192-reverse": 6.0676525,
+        "late-fork-192-forward": 0.50161475,
+        "late-fork-192-reverse": 0.47940425,
+        "oneway-192-forward": 0.51725525,
+        "oneway-192-reverse": 0.52269
+      },
+      "open-compact": {
+        "weighted-chain-16-forward": 0.5974865,
+        "weighted-chain-16-reverse": 0.56166125,
+        "cycle-noise-16-forward": 0.558011,
+        "cycle-noise-16-reverse": 0.51565925,
+        "cycle-miss-16-forward": 0.53443575,
+        "cycle-miss-16-reverse": 0.50901725,
+        "cycle-gap-16-forward": 0.5243375,
+        "cycle-gap-16-reverse": 0.53279325,
+        "cycle-fan-16-forward": 0.5391965,
+        "cycle-fan-16-reverse": 0.54610375,
+        "lasso-16-forward": 0.482754,
+        "lasso-16-reverse": 0.4853445,
+        "late-fork-16-forward": 0.4048725,
+        "late-fork-16-reverse": 0.4119315,
+        "oneway-16-forward": 0.38676975,
+        "oneway-16-reverse": 0.40128325,
+        "weighted-chain-192-forward": 5.09002225,
+        "weighted-chain-192-reverse": 5.04763425,
+        "cycle-noise-192-forward": 9.30212375,
+        "cycle-noise-192-reverse": 9.33004775,
+        "cycle-miss-192-forward": 9.33308075,
+        "cycle-miss-192-reverse": 9.2734755,
+        "cycle-gap-192-forward": 9.34304725,
+        "cycle-gap-192-reverse": 9.36883275,
+        "cycle-fan-192-forward": 9.2365405,
+        "cycle-fan-192-reverse": 9.37245425,
+        "lasso-192-forward": 6.4722185,
+        "lasso-192-reverse": 6.38974575,
+        "late-fork-192-forward": 0.5293525,
+        "late-fork-192-reverse": 0.48397925,
+        "oneway-192-forward": 0.42579175,
+        "oneway-192-reverse": 0.39726075
+      },
+      "open-chain": {
+        "weighted-chain-16-forward": 0.5591765,
+        "weighted-chain-16-reverse": 0.42983375,
+        "cycle-noise-16-forward": 0.5832795,
+        "cycle-noise-16-reverse": 0.5399215,
+        "cycle-miss-16-forward": 0.534444,
+        "cycle-miss-16-reverse": 0.56798525,
+        "cycle-gap-16-forward": 0.56803525,
+        "cycle-gap-16-reverse": 0.5581145,
+        "cycle-fan-16-forward": 0.5273785,
+        "cycle-fan-16-reverse": 0.5392385,
+        "lasso-16-forward": 0.45554575,
+        "lasso-16-reverse": 0.45475325,
+        "late-fork-16-forward": 0.40339875,
+        "late-fork-16-reverse": 0.406547,
+        "oneway-16-forward": 0.396154,
+        "oneway-16-reverse": 0.391652,
+        "weighted-chain-192-forward": 5.20564325,
+        "weighted-chain-192-reverse": 5.30065625,
+        "cycle-noise-192-forward": 9.30890325,
+        "cycle-noise-192-reverse": 9.385289,
+        "cycle-miss-192-forward": 9.484905,
+        "cycle-miss-192-reverse": 9.32307025,
+        "cycle-gap-192-forward": 9.44917675,
+        "cycle-gap-192-reverse": 9.484759,
+        "cycle-fan-192-forward": 9.35791075,
+        "cycle-fan-192-reverse": 9.4938845,
+        "lasso-192-forward": 6.56435775,
+        "lasso-192-reverse": 6.45396525,
+        "late-fork-192-forward": 0.55585675,
+        "late-fork-192-reverse": 0.52746725,
+        "oneway-192-forward": 0.4424555,
+        "oneway-192-reverse": 0.40991825
+      },
+      "open-cover": {
+        "weighted-chain-16-forward": 0.5403035,
+        "weighted-chain-16-reverse": 0.4180455,
+        "cycle-noise-16-forward": 0.42107225,
+        "cycle-noise-16-reverse": 0.41210075,
+        "cycle-miss-16-forward": 0.56416825,
+        "cycle-miss-16-reverse": 0.5485605,
+        "cycle-gap-16-forward": 0.526489,
+        "cycle-gap-16-reverse": 0.57433675,
+        "cycle-fan-16-forward": 0.5567425,
+        "cycle-fan-16-reverse": 0.5295745,
+        "lasso-16-forward": 0.4098435,
+        "lasso-16-reverse": 0.4213275,
+        "late-fork-16-forward": 0.4149995,
+        "late-fork-16-reverse": 0.41112375,
+        "oneway-16-forward": 0.421015,
+        "oneway-16-reverse": 0.3905975,
+        "weighted-chain-192-forward": 0.48386,
+        "weighted-chain-192-reverse": 0.5036165,
+        "cycle-noise-192-forward": 0.480339,
+        "cycle-noise-192-reverse": 0.471067,
+        "cycle-miss-192-forward": 9.613132,
+        "cycle-miss-192-reverse": 9.47045525,
+        "cycle-gap-192-forward": 9.52584325,
+        "cycle-gap-192-reverse": 9.5041495,
+        "cycle-fan-192-forward": 9.41393775,
+        "cycle-fan-192-reverse": 9.52394325,
+        "lasso-192-forward": 0.5628765,
+        "lasso-192-reverse": 0.50566275,
+        "late-fork-192-forward": 0.607015,
+        "late-fork-192-reverse": 0.55296,
+        "oneway-192-forward": 0.43682275,
+        "oneway-192-reverse": 0.4218705
+      },
+      "open-recover": {
+        "weighted-chain-16-forward": 0.58744825,
+        "weighted-chain-16-reverse": 0.46567575,
+        "cycle-noise-16-forward": 0.4117425,
+        "cycle-noise-16-reverse": 0.425246,
+        "cycle-miss-16-forward": 0.42828475,
+        "cycle-miss-16-reverse": 0.39660625,
+        "cycle-gap-16-forward": 0.53993125,
+        "cycle-gap-16-reverse": 0.55461275,
+        "cycle-fan-16-forward": 0.395462,
+        "cycle-fan-16-reverse": 0.396702,
+        "lasso-16-forward": 0.3827645,
+        "lasso-16-reverse": 0.39313725,
+        "late-fork-16-forward": 0.39211625,
+        "late-fork-16-reverse": 0.410589,
+        "oneway-16-forward": 0.3920345,
+        "oneway-16-reverse": 0.39772475,
+        "weighted-chain-192-forward": 0.46229425,
+        "weighted-chain-192-reverse": 0.455286,
+        "cycle-noise-192-forward": 0.4760455,
+        "cycle-noise-192-reverse": 0.486658,
+        "cycle-miss-192-forward": 0.46552675,
+        "cycle-miss-192-reverse": 0.5115205,
+        "cycle-gap-192-forward": 9.4358505,
+        "cycle-gap-192-reverse": 9.48415075,
+        "cycle-fan-192-forward": 0.50664175,
+        "cycle-fan-192-reverse": 0.522445,
+        "lasso-192-forward": 0.53126125,
+        "lasso-192-reverse": 0.50152825,
+        "late-fork-192-forward": 0.57755425,
+        "late-fork-192-reverse": 0.544346,
+        "oneway-192-forward": 0.4183305,
+        "oneway-192-reverse": 0.4167575
+      },
+      "open-reciprocal": {
+        "weighted-chain-16-forward": 0.5935685,
+        "weighted-chain-16-reverse": 0.50079175,
+        "cycle-noise-16-forward": 0.52536275,
+        "cycle-noise-16-reverse": 0.50713525,
+        "cycle-miss-16-forward": 0.52908175,
+        "cycle-miss-16-reverse": 0.531981,
+        "cycle-gap-16-forward": 0.51528325,
+        "cycle-gap-16-reverse": 0.5458315,
+        "cycle-fan-16-forward": 0.51139575,
+        "cycle-fan-16-reverse": 0.52414425,
+        "lasso-16-forward": 0.49745075,
+        "lasso-16-reverse": 0.49198975,
+        "late-fork-16-forward": 0.41690675,
+        "late-fork-16-reverse": 0.392427,
+        "oneway-16-forward": 0.40975625,
+        "oneway-16-reverse": 0.4073395,
+        "weighted-chain-192-forward": 5.002766,
+        "weighted-chain-192-reverse": 5.03114675,
+        "cycle-noise-192-forward": 9.27291875,
+        "cycle-noise-192-reverse": 9.2812325,
+        "cycle-miss-192-forward": 9.3679245,
+        "cycle-miss-192-reverse": 9.29918,
+        "cycle-gap-192-forward": 9.425067,
+        "cycle-gap-192-reverse": 9.4171295,
+        "cycle-fan-192-forward": 9.3252905,
+        "cycle-fan-192-reverse": 9.3338845,
+        "lasso-192-forward": 6.55807625,
+        "lasso-192-reverse": 6.4517435,
+        "late-fork-192-forward": 0.557112,
+        "late-fork-192-reverse": 0.48467325,
+        "oneway-192-forward": 0.43977375,
+        "oneway-192-reverse": 0.410238
+      },
+      "open-orbit": {
+        "weighted-chain-16-forward": 0.5386095,
+        "weighted-chain-16-reverse": 0.4067785,
+        "cycle-noise-16-forward": 0.409197,
+        "cycle-noise-16-reverse": 0.40232075,
+        "cycle-miss-16-forward": 0.393315,
+        "cycle-miss-16-reverse": 0.390034,
+        "cycle-gap-16-forward": 0.59404825,
+        "cycle-gap-16-reverse": 0.53045325,
+        "cycle-fan-16-forward": 0.4186345,
+        "cycle-fan-16-reverse": 0.42862675,
+        "lasso-16-forward": 0.4041845,
+        "lasso-16-reverse": 0.4101815,
+        "late-fork-16-forward": 0.443226,
+        "late-fork-16-reverse": 0.42311125,
+        "oneway-16-forward": 0.39468925,
+        "oneway-16-reverse": 0.394984,
+        "weighted-chain-192-forward": 0.465564,
+        "weighted-chain-192-reverse": 0.507071,
+        "cycle-noise-192-forward": 0.47304375,
+        "cycle-noise-192-reverse": 0.4953175,
+        "cycle-miss-192-forward": 0.47634175,
+        "cycle-miss-192-reverse": 0.488602,
+        "cycle-gap-192-forward": 9.56394625,
+        "cycle-gap-192-reverse": 9.538664,
+        "cycle-fan-192-forward": 0.538485,
+        "cycle-fan-192-reverse": 0.503545,
+        "lasso-192-forward": 0.51340125,
+        "lasso-192-reverse": 0.533072,
+        "late-fork-192-forward": 0.59163375,
+        "late-fork-192-reverse": 0.54795325,
+        "oneway-192-forward": 0.4217935,
+        "oneway-192-reverse": 0.433689
+      }
+    }
+  },
+  "pressure1-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 45,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 26128384,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 26505216,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 26755072,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 25112576,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 20324352,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 20254720,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 20287488,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 24981504,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 20385792,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure1-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 720,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 26529792
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 26910720
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 33050624
+      },
+      "open-compact": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 31375360
+      },
+      "open-chain": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20426752
+      },
+      "open-cover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20328448
+      },
+      "open-recover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20393984
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 31313920
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20328448
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.060714,
+        "domain-32768-forward": 0.0591025,
+        "overlap-32768-forward": 16.15684275,
+        "split-32768-forward": 3.57812925,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-chain": {
+        "leaf-32768-forward": 0.055744,
+        "domain-32768-forward": 0.04911,
+        "overlap-32768-forward": 16.211441,
+        "split-32768-forward": 3.510456,
+        "chain-32768-forward": 4.719264
+      },
+      "open-cover": {
+        "leaf-32768-forward": 0.05832575,
+        "domain-32768-forward": 0.04367425,
+        "overlap-32768-forward": 15.89258175,
+        "split-32768-forward": 3.5406505,
+        "chain-32768-forward": 4.62079575
+      },
+      "open-recover": {
+        "leaf-32768-forward": 0.05948025,
+        "domain-32768-forward": 0.0444535,
+        "overlap-32768-forward": 16.03611025,
+        "split-32768-forward": 3.520126,
+        "chain-32768-forward": 4.68725075
+      },
+      "open-reciprocal": {
+        "leaf-32768-forward": 0.0525255,
+        "domain-32768-forward": 0.0448825,
+        "overlap-32768-forward": 8.13895375,
+        "split-32768-forward": 1.9323155,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-orbit": {
+        "leaf-32768-forward": 0.05774775,
+        "domain-32768-forward": 0.05116075,
+        "overlap-32768-forward": 8.13149275,
+        "split-32768-forward": 1.9038685,
+        "chain-32768-forward": 4.686391
+      }
+    }
+  },
+  "pressure1-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 45,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 66916352,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 66531328,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 77262848,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 46047232,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32571392,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32505856,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32632832,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 41938944,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32497664,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure1-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 720,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 85688320
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 85684224
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 90021888
+      },
+      "open-compact": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 75423744
+      },
+      "open-chain": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32620544
+      },
+      "open-cover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32649216
+      },
+      "open-recover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32567296
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 75476992
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32440320
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.572416,
+        "domain-32768-forward": 0.4411915,
+        "overlap-32768-forward": 16.91668325,
+        "split-32768-forward": 4.09058125,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-chain": {
+        "leaf-32768-forward": 0.569263,
+        "domain-32768-forward": 0.47181375,
+        "overlap-32768-forward": 17.091401,
+        "split-32768-forward": 4.20694,
+        "chain-32768-forward": 5.35353375
+      },
+      "open-cover": {
+        "leaf-32768-forward": 0.5283725,
+        "domain-32768-forward": 0.45531825,
+        "overlap-32768-forward": 16.99288925,
+        "split-32768-forward": 4.2492085,
+        "chain-32768-forward": 5.192801
+      },
+      "open-recover": {
+        "leaf-32768-forward": 0.5158075,
+        "domain-32768-forward": 0.424164,
+        "overlap-32768-forward": 16.76759675,
+        "split-32768-forward": 4.19860425,
+        "chain-32768-forward": 5.2832795
+      },
+      "open-reciprocal": {
+        "leaf-32768-forward": 0.55586225,
+        "domain-32768-forward": 0.44575625,
+        "overlap-32768-forward": 8.8068515,
+        "split-32768-forward": 2.38298325,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-orbit": {
+        "leaf-32768-forward": 0.54466975,
+        "domain-32768-forward": 0.424954,
+        "overlap-32768-forward": 8.85650775,
+        "split-32768-forward": 2.4343035,
+        "chain-32768-forward": 5.27531825
+      }
+    }
+  },
+  "pressure8-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 45,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 80826368,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 81317888,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 62894080,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 28704768,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 19992576,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 20262912,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 20324352,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 28712960,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 20316160,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure8-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 720,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 78229504
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 74289152
+      },
+      "open-count": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 75489280
+      },
+      "open-compact": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 37117952
+      },
+      "open-chain": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20303872
+      },
+      "open-cover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20377600
+      },
+      "open-recover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20320256
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 37175296
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 20316160
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": 4.674754,
+        "domain-32768-forward": 5.36339325,
+        "overlap-32768-forward": 9.79859325,
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": 8.73460075
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.05311825,
+        "domain-32768-forward": 0.0381855,
+        "overlap-32768-forward": 15.782787,
+        "split-32768-forward": 3.5891275,
+        "chain-32768-forward": 10.08712125
+      },
+      "open-chain": {
+        "leaf-32768-forward": 0.0457925,
+        "domain-32768-forward": 0.04792525,
+        "overlap-32768-forward": 15.68806875,
+        "split-32768-forward": 3.4944675,
+        "chain-32768-forward": 4.63288525
+      },
+      "open-cover": {
+        "leaf-32768-forward": 0.0458,
+        "domain-32768-forward": 0.04230725,
+        "overlap-32768-forward": 15.639724,
+        "split-32768-forward": 3.4956085,
+        "chain-32768-forward": 4.61217125
+      },
+      "open-recover": {
+        "leaf-32768-forward": 0.05393825,
+        "domain-32768-forward": 0.0457715,
+        "overlap-32768-forward": 15.90669875,
+        "split-32768-forward": 3.48285075,
+        "chain-32768-forward": 4.6140085
+      },
+      "open-reciprocal": {
+        "leaf-32768-forward": 0.0521375,
+        "domain-32768-forward": 0.04588725,
+        "overlap-32768-forward": 7.9385425,
+        "split-32768-forward": 1.82593125,
+        "chain-32768-forward": 9.750544
+      },
+      "open-orbit": {
+        "leaf-32768-forward": 0.0505045,
+        "domain-32768-forward": 0.04850925,
+        "overlap-32768-forward": 7.88716125,
+        "split-32768-forward": 1.8420095,
+        "chain-32768-forward": 4.54930875
+      }
+    }
+  },
+  "pressure8-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 45,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 84393984,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 85794816,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 89784320,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 43110400,
+        "events": {}
+      },
+      "open-chain": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32497664,
+        "events": {}
+      },
+      "open-cover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32370688,
+        "events": {}
+      },
+      "open-recover": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32632832,
+        "events": {}
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 42975232,
+        "events": {}
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 32473088,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure8-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 720,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 122880000
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 113831936
+      },
+      "open-count": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 155095040
+      },
+      "open-compact": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 61833216
+      },
+      "open-chain": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32702464
+      },
+      "open-cover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32681984
+      },
+      "open-recover": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32649216
+      },
+      "open-reciprocal": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 62099456
+      },
+      "open-orbit": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 32653312
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": 6.477074,
+        "domain-32768-forward": 6.71807825,
+        "overlap-32768-forward": 11.282301,
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": 10.2283495
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.477595,
+        "domain-32768-forward": 0.4209805,
+        "overlap-32768-forward": 16.775538,
+        "split-32768-forward": 4.09546875,
+        "chain-32768-forward": 11.780908
+      },
+      "open-chain": {
+        "leaf-32768-forward": 0.56837175,
+        "domain-32768-forward": 0.4203515,
+        "overlap-32768-forward": 16.93013575,
+        "split-32768-forward": 4.154179,
+        "chain-32768-forward": 5.20950075
+      },
+      "open-cover": {
+        "leaf-32768-forward": 0.54310175,
+        "domain-32768-forward": 0.43533875,
+        "overlap-32768-forward": 16.82642325,
+        "split-32768-forward": 4.15505375,
+        "chain-32768-forward": 5.18387075
+      },
+      "open-recover": {
+        "leaf-32768-forward": 0.51494475,
+        "domain-32768-forward": 0.42867975,
+        "overlap-32768-forward": 17.0094,
+        "split-32768-forward": 4.19737675,
+        "chain-32768-forward": 5.22061925
+      },
+      "open-reciprocal": {
+        "leaf-32768-forward": 0.561728,
+        "domain-32768-forward": 0.427645,
+        "overlap-32768-forward": 8.851223,
+        "split-32768-forward": 2.41409025,
+        "chain-32768-forward": 11.87256825
+      },
+      "open-orbit": {
+        "leaf-32768-forward": 0.5080505,
+        "domain-32768-forward": 0.408608,
+        "overlap-32768-forward": 8.898721,
+        "split-32768-forward": 2.4183415,
+        "chain-32768-forward": 5.2734315
+      }
+    }
+  }
+}
