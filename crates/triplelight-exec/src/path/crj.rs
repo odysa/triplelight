@@ -410,6 +410,8 @@ mod tests {
                         Mode::Shared { meeting: true, advance: false },
                         Mode::Shared { meeting: false, advance: true },
                         Mode::Shared { meeting: true, advance: true },
+                        Mode::Weighted { meeting: true, price: protocol::Price::Balanced },
+                        Mode::Weighted { meeting: false, price: protocol::Price::Balanced },
                         Mode::Weighted { meeting: true, price: protocol::Price::One },
                         Mode::Weighted { meeting: false, price: protocol::Price::One },
                         Mode::Weighted { meeting: true, price: protocol::Price::Four },
@@ -450,7 +452,7 @@ mod tests {
                                     let (events, rounds, seeks, _) = work;
                                     assert!(seeks <= items && items <= funded);
                                     assert!(rounds <= events && events <= 2 * rounds);
-                                    assert!(price as u128 * u128::from(funded) + u128::from(events) <= 2 * dual);
+                                    assert!((price as u128).max(1) * u128::from(funded) + u128::from(events) <= 2 * dual);
                                 }
                                 Mode::Seal { meeting } => {
                                     let (items, edge_items) = batch.meter.purchases();
@@ -481,6 +483,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn balanced_prices_follow_exact_integer_boundaries() {
+        let price = protocol::Price::Balanced;
+        for n in 1..=1024usize {
+            let j = price.current((1, n)) as usize;
+            assert_eq!(j as u32, price.current((n, 1)));
+            assert!((j-1)*(j-1) < n && n <= j*j);
+        }
+        assert_eq!(price.current((u32::MAX as usize, 0)), 65536);
     }
 
     #[test]

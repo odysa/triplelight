@@ -20,7 +20,8 @@ impl Record for Item {
 /// An entry is superseded by the immutable posting as soon as it is read.
 pub(super) struct Credit {
     key: Pair,
-    remaining: u8,
+    // A saturated item stays funded even as the price rises.
+    paid: u32,
 }
 
 impl Record for Credit {
@@ -33,17 +34,20 @@ impl Record for Credit {
 impl Side<'_> {
     // The private delivery token costs one. With integral dual increments
     // it cannot be partly funded, so only shared credits survive a round.
-    fn price(&self, root: u32, known: bool, alpha: u8) -> u8 {
+    fn price(&self, root: u32, known: bool, alpha: u32) -> u32 {
         if known { return 1 }
-        1 + self.credits.find(self.cell(root)).map_or(alpha, |i| self.credits.get(i).remaining)
+        let Some(i) = self.credits.find(self.cell(root)) else { return alpha + 1 };
+        let paid = self.credits.get(i).paid;
+        if paid == u32::MAX { 1 } else { 1 + alpha - paid }
     }
 
-    fn hold(&mut self, root: u32, remaining: u8, space: &mut Space<'_>) -> Option<()> {
+    fn hold(&mut self, root: u32, alpha: u32, remaining: u32, space: &mut Space<'_>) -> Option<()> {
         let key = self.cell(root);
-        let (index, fresh) = self.credits.intern(Credit { key, remaining }, space)?;
+        let paid = if remaining == 0 { u32::MAX } else { alpha - remaining };
+        let (index, fresh) = self.credits.intern(Credit { key, paid }, space)?;
         if !fresh {
-            debug_assert!(self.credits.get(index).remaining > remaining);
-            self.credits.edit(index).remaining = remaining;
+            debug_assert!(self.credits.get(index).paid < paid);
+            self.credits.edit(index).paid = paid;
         }
         Some(())
     }
@@ -93,7 +97,7 @@ impl Searches<'_> {
         let (meeting, advance, seal, alpha) = match mode {
             Mode::Shared { meeting, advance } => (meeting, advance, false, 0),
             Mode::Seal { meeting } => (meeting, true, true, 0),
-            Mode::Weighted { meeting, price } => (meeting, false, false, price as u8),
+            Mode::Weighted { meeting, price } => (meeting, false, false, price.current(self.counts())),
             _ => unreachable!(),
         };
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
@@ -121,7 +125,7 @@ impl Searches<'_> {
                 costs = [self.forward.price(f, left.is_some(), alpha),
                          self.reverse.price(r, right.is_some(), alpha)];
                 delta = costs[0].min(costs[1]);
-                meter.raise(delta);
+                meter.raise(alpha, delta);
             }
             let mut arrival = [None; 2];
             for (i, (side, root, cached)) in
@@ -136,7 +140,7 @@ impl Searches<'_> {
                         meter.fund();
                     }
                     if costs[i] > delta {
-                        side.hold(root, costs[i] - 1 - delta, space)?;
+                        side.hold(root, alpha, costs[i] - 1 - delta, space)?;
                         continue;
                     }
                 }
