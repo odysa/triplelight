@@ -3,7 +3,7 @@
 use crate::load;
 use std::io::Read;
 use std::time::Instant;
-use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_ids_v, serialize_csv, serialize_tsv, IdsJsonStream}};
+use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_csv, serialize_tsv, IdsJsonStream}};
 use triplelight::opt::stats::Stats;
 use triplelight::store::StoreUpdate;
 
@@ -108,6 +108,7 @@ type Resp = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 enum Reply { Whole(Resp), Stream(Box<JsonReply>) }
 
 struct JsonReply {
+    content_type: &'static str,
     stream: Option<IdsJsonStream<triplelight::exec::IdSolutions>>,
     first: std::collections::VecDeque<String>,
 }
@@ -117,6 +118,7 @@ impl JsonReply {
         // Read the head and the first window before the status line, so a
         // dictionary failure there still answers 500.
         let mut stream = IdsJsonStream::new(sol, snap.has_rdf12_terms());
+        let content_type = stream.content_type();
         let mut first = std::collections::VecDeque::new();
         for _ in 0..2 {
             if let Some(chunks) = stream.next_chunks(snap)? { first.extend(chunks); }
@@ -128,12 +130,12 @@ impl JsonReply {
             if let Some(trailer) = stream.next_chunks(snap)? { first.extend(trailer); }
             None
         };
-        Ok(Self { stream, first })
+        Ok(Self { content_type, stream, first })
     }
 
     fn respond(self, req: tiny_http::Request, snap: &impl triplelight::storage::Snapshot) {
         let mut body = JsonBody { chunks: self.first, pos: 0, windows: None };
-        let Some(mut stream) = self.stream else { return body.respond(req); };
+        let Some(mut stream) = self.stream else { return body.respond(req, self.content_type); };
 
         // The writer drains one window while the producer formats the next.
         // No queued windows: a stalled socket keeps at most two windows alive.
@@ -152,7 +154,7 @@ impl JsonReply {
                 return;
             }
             body.windows = Some(receiver);
-            body.respond(req);
+            body.respond(req, self.content_type);
         });
     }
 }
@@ -168,8 +170,8 @@ struct JsonBody {
 }
 
 impl JsonBody {
-    fn respond(self, req: tiny_http::Request) {
-        let header = tiny_http::Header::from_bytes("Content-Type", "application/sparql-results+json").unwrap();
+    fn respond(self, req: tiny_http::Request, content_type: &'static str) {
+        let header = tiny_http::Header::from_bytes("Content-Type", content_type).unwrap();
         // Completed windows know their size. Small answers can use
         // Content-Length without first joining the fragments into a string.
         let length = self.windows.is_none().then(|| self.chunks.iter().map(String::len).sum());
@@ -269,8 +271,8 @@ fn answer<S: triplelight::storage::Snapshot>(snap: &S, q: &str, opts: &Options<'
                         Err(e) => Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
                     };
                 }
-                QueryResult::Ids(sol) => match serialize_ids_v(&sol, snap, snap.has_rdf12_terms()) {
-                    Ok(b) => ("application/sparql-results+json", b),
+                QueryResult::Ids(sol) => match IdsJsonStream::new(sol, snap.has_rdf12_terms()).into_json(snap) {
+                    Ok(result) => result,
                     Err(e) => return Reply::Whole(tiny_http::Response::from_string(format!("storage error: {e}")).with_status_code(500)),
                 },
                 r => match fmt {
@@ -354,7 +356,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
         *stats.write().unwrap() = Some((snap.base_id(), std::sync::Arc::new(st)));
     };
     refresh(&stats, &store.snapshot());
-    let port = args.get(3).filter(|a| !a.starts_with("--")).map(String::as_str).unwrap_or("7878");
+    let port = server_port(args);
     let server = listen(port);
     // tests/cli/server_auth.rs (`spawn_server`) waits for this line, printed once the port is bound: keep its prefix.
     eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql and /update");
@@ -459,6 +461,22 @@ fn idle_timeouts() -> (std::time::Duration, std::time::Duration) {
     (ms("TRIPLELIGHT_READ_IDLE_MS", 10_000), ms("TRIPLELIGHT_WRITE_IDLE_MS", 60_000))
 }
 
+fn server_port(args: &[String]) -> &str {
+    args.get(3).filter(|a| !a.starts_with("--")).map(String::as_str).unwrap_or("7878")
+}
+
+#[test]
+fn flags_can_follow_the_snapshot_without_an_explicit_port() {
+    for command in ["serve", "serve-store"] {
+        let mut args = vec![String::from("triplelight"), command.into(), "snapshot".into()];
+        assert_eq!(server_port(&args), "7878");
+        args.push("--disk".into());
+        assert_eq!(server_port(&args), "7878");
+        args.insert(3, "9001".into());
+        assert_eq!(server_port(&args), "9001");
+    }
+}
+
 /// The server on `port`, its connections under `idle_timeouts`.
 fn listen(port: &str) -> tiny_http::Server {
     let listener = std::net::TcpListener::bind(format!("{}:{port}", bind_host())).expect("bind");
@@ -558,10 +576,13 @@ fn ablations(args: &[String]) -> Options<'static> {
     opts
 }
 
-/// `triplelight serve <data> [port]`: load a file into memory and answer queries (no updates).
+/// `triplelight serve <data> [port]` serves a file or disk snapshot without updates.
 fn serve_memory(args: &[String]) {
-            let snap = load(&args[2], args);
-            let port = args.get(3).map(String::as_str).unwrap_or("7878");
+    with_snapshot!(load(&args[2], args), snap => serve_snapshot(snap, args));
+}
+
+fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
+            let port = server_port(args);
             // Optimizer statistics (on by default, --no-stats disables) are built on a background thread so the
             // server answers immediately: until they are ready, joins use the greedy order. Join and leapfrog orders
             // then come from the cost model, which a work gate skips for small queries (round-2 benchmarks).
@@ -576,7 +597,7 @@ fn serve_memory(args: &[String]) {
             eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql");
             // One worker per core: queries run concurrently against the same immutable snapshot.
             let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
-            let (server, snap, stats) = (&server, &snap, &stats);
+            let (server, stats) = (&server, &stats);
             std::thread::scope(|scope| {
             if want_stats { scope.spawn(move || {
                 let t = Instant::now();

@@ -24,6 +24,7 @@ use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPat
 use crate::storage::Snapshot;
 use expr::Num;
 use rayon::prelude::*;
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use triplelight_rdf::{Literal, Term, Variable};
@@ -77,7 +78,22 @@ enum ExprMemo {
     Terms(IdMap<Option<Term>>),
 }
 
+/// SPARQL 1.1 §§18.3.1, 18.5.1.2. Blank-node witnesses contribute
+/// multiplicity, but only bindings of query variables distinguish solution
+/// mappings. Mask internal bindings on the key, never on the input row.
+fn solution_key<'r>(row: &'r [TermId], hidden: &[usize]) -> Cow<'r, [TermId]> {
+    let mut key = Cow::Borrowed(row);
+    for &i in hidden {
+        if row[i] != UNBOUND { key.to_mut()[i] = UNBOUND }
+    }
+    key
+}
+
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    fn hidden_solution_slots(&self) -> Vec<usize> {
+        self.vars.iter().filter_map(|(name, &i)| crate::sparql::is_internal_variable(name).then_some(i)).collect()
+    }
+
     pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
         if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
         let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
@@ -771,6 +787,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         kidx: &[usize],
         specs: &[Spec<'_>],
     ) -> Vec<Row> {
+        let hidden = if specs.iter().any(|s| matches!(s.kind, Kind::CountAll { distinct: true })) {
+            self.hidden_solution_slots()
+        } else { Vec::new() };
         enum GroupIndex {
             Empty,
             Single(usize, IdMap<usize>, Option<(TermId, usize)>),
@@ -872,7 +891,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
                 if let State::CountAll(n, set) = &mut states[i] {
-                    match set { Some(set) => { set.insert(r.to_vec()); } None => *n += 1 }
+                    match set { Some(set) => { set.insert(solution_key(r, &hidden).into_owned()); } None => *n += 1 }
                     continue;
                 }
                 let id = r[s.col];

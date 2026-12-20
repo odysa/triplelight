@@ -1,4 +1,4 @@
-//! Starting `serve-store` for a test: shared by every server test module, since they all pick ports in parallel.
+//! Starting a server for a test: shared by every server test module, since they all pick ports in parallel.
 //! A retry reruns the same command line: `--init` on a store that a failed attempt already built is a no-op (the store
 //! has a CURRENT), so a retried server opens what the first attempt loaded.
 use std::net::TcpListener;
@@ -14,11 +14,15 @@ use std::time::Duration;
 /// server it reached, so the server's own "serving SPARQL at ...:<port>" line on stderr is the signal, and a child
 /// that exits first is retried on a fresh port, a few times.
 pub fn spawn_server(dir: &Path, flags: &[&str], env: &[(&str, &str)], timeout: Duration) -> (u16, Child) {
+    spawn("serve-store", dir, flags, env, timeout)
+}
+
+pub fn spawn(command: &str, dir: &Path, flags: &[&str], env: &[(&str, &str)], timeout: Duration) -> (u16, Child) {
     use std::io::BufRead;
     (0..4).find_map(|attempt| {
         let port = { let l = TcpListener::bind("127.0.0.1:0").unwrap(); l.local_addr().unwrap().port() };
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_triplelight"));
-        cmd.arg("serve-store").arg(dir).arg(port.to_string()).args(flags).stdout(Stdio::null()).stderr(Stdio::piped())
+        cmd.arg(command).arg(dir).arg(port.to_string()).args(flags).stdout(Stdio::null()).stderr(Stdio::piped())
             .env_remove("TRIPLELIGHT_UPDATE_TOKEN").env_remove("TRIPLELIGHT_HOST");
         for (k, v) in env { cmd.env(k, v); }
         let mut child = cmd.spawn().unwrap();
