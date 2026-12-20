@@ -138,3 +138,33 @@ fn sparse_reordered_projections_keep_exact_typed_rows_and_first_occurrence() {
         }
     }
 }
+
+#[test]
+fn materialized_distinct_crosses_bitmap_words_and_respects_row_budgets() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, QueryErrorKind};
+    let mut body = String::from("?v ?w WHERE { VALUES (?v ?w) { ");
+    for i in 0..4200 {
+        let v = match i {
+            1 | 63 | 64 | 65 | 127 | 128 | 129 | 4095 | 4096 | 4097 => 0,
+            x => x,
+        };
+        write!(body, "({v} {}) ", v % 37).unwrap();
+    }
+    body.push_str("} }");
+    let snap = MemorySnapshot::from_triples([]);
+    let mut expected = rows(query(&snap, &format!("SELECT {body}")).unwrap());
+    let mut seen = HashSet::new();
+    expected.retain(|row| seen.insert(row.clone()));
+    assert_eq!(expected.len(), 4190);
+    let q = format!("SELECT DISTINCT {body}");
+    assert_eq!(rows(query(&snap, &q).unwrap()), expected);
+    let roomy = MemoryBudget::new(16 << 20);
+    let opts = Options { memory_budget: Some(&roomy), ..Default::default() };
+    assert_eq!(rows(query_with(&snap, &q, &opts).unwrap()), expected);
+    assert_eq!(roomy.used(), 0);
+    let small = MemoryBudget::new(128);
+    let opts = Options { memory_budget: Some(&small), ..Default::default() };
+    assert_eq!(query_with(&snap, &q, &opts).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(small.used(), 0);
+}

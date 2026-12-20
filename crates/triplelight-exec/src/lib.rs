@@ -784,12 +784,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 phase::join(|| self.join_within_budget(input, projected))
             }
             GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => {
-                let rows = self.eval(inner, input);
+                let mut rows = self.eval(inner, input);
                 if rows.len() <= 1 { return rows }
                 if self.vars.len() == 1 {
                     let mut seen: id_hash::FastSet<TermId> = id_hash::FastSet::default();
                     rows.into_iter().filter(|r| seen.insert(r[0])).collect()
+                } else if self.budget.is_none() {
+                    id_hash::retain_first_rows(&mut rows, || self.check());
+                    rows
                 } else {
+                    // A dense duplicate bitmap costs one bit per input.
+                    // Keep the one-pass plan under an explicit budget.
                     let mut seen: id_hash::FastSet<Row> = id_hash::FastSet::default();
                     rows.into_iter().filter(|r| {
                         if seen.contains(r) { return false }
