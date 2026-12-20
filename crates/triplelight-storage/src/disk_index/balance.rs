@@ -74,13 +74,16 @@ impl Donor {
         length(&self.descriptor, 10)
     }
 
-    fn encode(&self, rows: &[[TermId; 3]], version: IndexVersion) -> io::Result<Vec<u8>> {
-        let local = if self.side == PREFIX {
+    fn residual<'a>(&self, rows: &'a [Key]) -> &'a [Key] {
+        if self.side == PREFIX {
             &rows[self.hits..]
         } else {
             &rows[..rows.len() - self.hits]
-        };
-        let mut data = version.encode(local)?;
+        }
+    }
+
+    fn encode(&self, rows: &[Key], version: IndexVersion) -> io::Result<Vec<u8>> {
+        let mut data = version.encode(self.residual(rows))?;
         // The predicate is constant and its ordinary width is always zero.
         // Its base remains the predicate used to filter the donor.
         debug_assert_eq!(data[24], 0);
@@ -237,6 +240,75 @@ impl<'a> Frame<'a> {
         Ok(calls::record(
             id,
             best.map(|(price, _, kind)| (price, kind)),
+        ))
+    }
+
+    /// Predict exact byte counts without materializing the alternatives.
+    /// Ties must agree with the original inline, whole, prefix, suffix,
+    /// slice, merged evaluation order, even when evaluating slices first.
+    pub(super) fn measured_profile(self, id: u32, rate: u32) -> io::Result<[u8; 36]> {
+        if self.whole.is_none() && self.donors.is_none() && self.slice.is_none() {
+            return Ok(calls::record(id, [(0, INLINE); 3]));
+        }
+        if self.rows[0][0] != self.rows[self.rows.len() - 1][0] {
+            return self.profile(id, rate);
+        }
+        let policy = match self.version {
+            IndexVersion::V6(policy) => Some(policy),
+            _ => None,
+        };
+        let price = |kind: u8, size: usize, source: usize| {
+            let rank = match kind {
+                PREFIX => 2,
+                SUFFIX => 3,
+                SLICE => 4,
+                MERGED => 5,
+                _ => kind,
+            };
+            let score = u64::from(PER_K) * size as u64 + u64::from(rate) * (size + source) as u64;
+            (score, source, rank, kind)
+        };
+        let (stored, object) = block_codec::projected_size(self.rows, policy)?;
+        let mut best = [price(INLINE, stored, 0); 3];
+        if let Some(data) = self.whole {
+            let value = price(WHOLE, data.len(), length(data, 10) + length(data, 16));
+            best[1] = best[1].min(value);
+            best[2] = best[1];
+        }
+        if let Some((span, object)) = self.slice.zip(object)
+            && let Some((size, source, calls, merged)) = span.measure(self.rows.len(), object)
+            && size <= shared::MAX_BYTES
+        {
+            let value = price(SLICE, size, source);
+            for slot in &mut best[calls..] {
+                *slot = (*slot).min(value);
+            }
+            if let Some(combined) = merged {
+                best[1] = best[1].min(price(MERGED, size, combined));
+            }
+        }
+        for donor in self.donors.into_iter().flatten() {
+            let rows = donor.residual(self.rows);
+            let source = donor.source_bytes();
+            // Multiple distinct tuples require either a positive-width
+            // lane or at least one absolute restart at every transition.
+            let floor = FRAME_HEADER
+                + TRAILER
+                + if rows.len() > 1 {
+                    rows.len().div_ceil(8)
+                } else {
+                    0
+                };
+            if price(donor.side, floor, source) < best[1] {
+                let (size, _) = block_codec::projected_size(rows, policy)?;
+                let value = price(donor.side, size + TRAILER, source);
+                best[1] = best[1].min(value);
+                best[2] = best[2].min(value);
+            }
+        }
+        Ok(calls::record(
+            id,
+            best.map(|(score, _, _, kind)| (score, kind)),
         ))
     }
 

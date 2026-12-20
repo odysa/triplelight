@@ -35,6 +35,15 @@ fn borrowed_bits_cross_boundaries_preserve_resets_and_check_selection() {
                     .interval(skip, span)
                     .encode(&local, &expected)
                     .unwrap();
+                let policy = (codec == Format::Adaptive).then_some(Policy::All);
+                let (size, objects) =
+                    crate::block_codec::projected_size(&expected, policy).unwrap();
+                assert_eq!(size, local.len());
+                let expected_cost = window
+                    .interval(skip, span)
+                    .measure(expected.len(), objects.unwrap());
+                let (bytes, calls, merged_size) = requests(&data);
+                assert_eq!(expected_cost, Some((data.len(), bytes, calls, merged_size)));
                 seen_reset |= data[23] > 0;
                 seen_shift |= !(skip * width(data[21]).unwrap()).is_multiple_of(8);
                 let read = |data: &[u8], source: &[u8]| -> io::Result<Vec<Key>> {

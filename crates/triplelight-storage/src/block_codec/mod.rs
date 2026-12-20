@@ -1,7 +1,7 @@
 //! Internal codec for one block of sorted triple IDs.
 mod adaptive;
 pub(crate) mod slice;
-pub(super) use adaptive::Policy;
+pub(super) use adaptive::{Policy, projected_size};
 use crate::model::TermId;
 use std::io::{self, ErrorKind};
 

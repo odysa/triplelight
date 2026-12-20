@@ -263,3 +263,91 @@ cargo test --release --locked -p triplelight-storage --lib --no-run
 python3 bench/vldb/pos_allocator.py "$TEST_EXECUTABLE" \
   docs/adaptive-frames-v1/pos-options.csv.gz > "$WORK/allocations.jsonl"
 ```
+
+## Pricing without packing the candidates
+
+In the capped writer only, set `TL_POS_PROFILE=measure` for an experimental
+first pass. The existing `full` profile remains the default. Both paths
+use the same allocator and the same second-pass emitter. The measured
+profile avoids generating unselected payload bytes and checksums.
+
+```mermaid
+flowchart TD
+  subgraph Full
+    F[Frame and OSP endpoints] --> L[Encode local and donor alternatives]
+    L --> E[Pack slice, bitmap and CRCs]
+    E --> V[Read prices from generated payloads]
+  end
+  subgraph Measure
+    M[Frame and OSP endpoints] --> S[Price local lanes and whole reference]
+    S --> B[Count source intervals, restarts and object bytes]
+    B --> P[Reject dominated endpoint choices]
+    P --> C[Measure remaining residual lanes]
+  end
+  V --> G[Same two gains and three action tags]
+  C --> G
+  G --> H[Exact selection and OSP replay]
+```
+
+**Local size.** A constant-predicate POS frame has zero bits in its first
+lane. The other two lanes use the same adaptive decisions, including
+dictionary capacity, restart widths, rounded body lengths and the V5
+tie rule, with packing disabled at compile time. A sorted constant
+lane needs no body. With V5, when the high tag bits agree, rotation only
+shifts a span left and cannot improve the width. Otherwise both widths
+are computed explicitly. Mixed-predicate references take the full path.
+For a single feasible inline representation the gain vector is identically
+zero, so even its absolute price is unnecessary.
+
+**Slice size.** The source interval is fixed by the first OSP rank and
+span. Its descriptors and the materializing writer share the exact
+packed ranges and restart subranges. Each range excludes a restart at
+its first row, whose value is represented by the descriptor base. A
+second descriptor adds 24 bytes. Each interior reset adds nine, and an
+interrupted selection adds ceil(span / 8) mask bytes. A nonconstant object
+adds its eight-byte base and its packed lane. A dictionary object would
+require a separate representation and is rejected by both paths. Count
+nonempty packed extents for the separate request alternative. For a
+merged read count one request and include every byte from the first
+nonempty start to the second end.
+
+**Dominance.** A borrowed prefix or suffix uses exactly one request.
+Its residual costs at least 27 bytes of header plus 17 bytes of trailer.
+For m > 1 distinct residual tuples, the object and subject bodies together
+require at least ceil(m / 8) bytes. Any positive-width lane supplies that
+bound. If both widths vanish, the tuple can change only at restarts, which
+need at least 9(m − 1) bytes. The predicate is constant and the input keys
+are sorted and unique. This lower bound would need revisiting for future
+codecs with different zero-width semantics.
+
+Price the lower bound with the donor's exact request size. If it cannot
+improve the one-call optimum, it cannot improve the more permissive
+two-call optimum. For equal prices use the original source byte and
+action-order tie breakers, keeping comparisons identical when the
+slice is examined before an endpoint. The two-call ordinary slice
+dominates its merged alternative at allowance two, since it includes
+no gap bytes and wins ties. Thus a merged action only needs evaluation
+for allowance one, when both ranges are nonempty.
+
+### Price replay
+
+For each source store from the earlier sample panel, set
+`TL_POS_PROFILE_REPLAY` to a fresh output file. This compares both
+36-byte records directly at all six ordinary rates and the maximum
+u32 rate. The four adjacent head-to-head comparisons use ABBA then BAAB
+order with the same decoded input. The clock starts after preparing
+the endpoints. These timings isolate the choice computation and exclude
+the second OSP scan, disk and query costs.
+
+```sh
+TL_FRAME_DIR="$WD" TL_POS_PROFILE_REPLAY="$WORK/wd.csv" \
+  cargo test --release --locked -p triplelight-storage --lib \
+  disk_index::price_bench::projected_pos_prices -- --exact --ignored --nocapture
+```
+
+Repeat with the LUBM and BSBM stores. Prepend a `suite` field of `wd`,
+`lubm` or `bsbm` and keep a single header in the combined CSV. The
+[checker](pos_profile_check.py) reconstructs both gains and all three
+winning action tags directly from the independent menu tables. It
+checks their packed CRC against each measured record and validates
+coverage. The Rust comparison separately tests full byte equality.

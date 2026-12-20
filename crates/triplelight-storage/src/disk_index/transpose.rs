@@ -170,6 +170,12 @@ pub(crate) fn transpose_pos(
     let Some(osp) = DiskIndex::projection_source(&dir.join("osp"))? else {
         return Ok(None);
     };
+    let measured = matches!(layout, PosLayout::Cap(_, _))
+        && match std::env::var("TL_POS_PROFILE").as_deref() {
+            Ok("measure") => true,
+            Ok("full") | Err(std::env::VarError::NotPresent) => false,
+            _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, "TL_POS_PROFILE must be full or measure")),
+        };
     let path = dir.join("pos");
     let mut out = BufWriter::with_capacity(
         256 * 1024,
@@ -191,7 +197,7 @@ pub(crate) fn transpose_pos(
     let mut directory = Vec::with_capacity(osp.block_count());
     if let PosLayout::Cap(rate, calls) = layout {
         scatter(&osp, layout, version, &mut ranges, |id, _, frame| {
-            directory.push(frame.profile(id, rate)?);
+            directory.push(if measured { frame.measured_profile(id, rate)? } else { frame.profile(id, rate)? });
             Ok(())
         })?;
         if directory.len() != osp.block_count() {

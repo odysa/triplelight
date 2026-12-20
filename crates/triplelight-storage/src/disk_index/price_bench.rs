@@ -157,6 +157,11 @@ fn export_menu(
 fn projected_pos_prices() {
     let dir = PathBuf::from(env::var_os("TL_FRAME_DIR").expect("set TL_FRAME_DIR"));
     let export = env::var_os("TL_POS_REPLAY_DIR").map(PathBuf::from);
+    let mut profiles = env::var_os("TL_POS_PROFILE_REPLAY").map(|path| {
+        let mut out = BufWriter::new(File::create_new(path).unwrap());
+        writeln!(out,"codec,block,rate,profile_crc32c,full_a,measure_a,measure_b,full_b,measure_c,full_c,full_d,measure_d").unwrap();
+        out
+    });
     if let Some(root) = &export {
         fs::create_dir(root).unwrap();
     }
@@ -233,16 +238,47 @@ fn projected_pos_prices() {
             }
             let range =
                 || window.interval((first % BLOCK_ROWS) as usize, (last - first + 1) as usize);
-            if let Some(out) = &mut output {
-                let candidates = balance::Frame::new(
+            let make = || {
+                balance::Frame::new(
                     rows,
                     version,
                     whole.as_deref(),
                     edges.as_ref().and_then(|e| e.donors(&donor, first, last)),
                     can_slice.then(range),
                 )
-                .alternatives()
-                .unwrap();
+            };
+            if let Some(out) = &mut profiles {
+                use std::{hint::black_box, time::Instant};
+                for rate in [0, 250, 500, 1000, 2000, 6000, u32::MAX] {
+                    let mut expected = None;
+                    let times =
+                        [false, true, true, false, true, false, false, true].map(|measured| {
+                            let frame = black_box(make());
+                            let now = Instant::now();
+                            let record = if measured {
+                                frame.measured_profile(id as u32, rate)
+                            } else {
+                                frame.profile(id as u32, rate)
+                            }
+                            .unwrap();
+                            let elapsed = now.elapsed().as_nanos();
+                            assert_eq!(
+                                *expected.get_or_insert(record),
+                                record,
+                                "{name} block {id} rate {rate}"
+                            );
+                            elapsed
+                        });
+                    let crc = crate::block_codec::crc32c(&expected.unwrap());
+                    write!(out, "{name},{id},{rate},{crc}").unwrap();
+                    for time in times {
+                        write!(out, ",{time}").unwrap();
+                    }
+                    writeln!(out).unwrap();
+                }
+            }
+            if let Some(out) = &mut output {
+                let candidates = make().alternatives().unwrap();
                 export_menu(out, &file, codec, (id, a, b), rows, &candidates);
             }
             for policy in ["budget", "balance", "slice"] {
@@ -267,5 +303,8 @@ fn projected_pos_prices() {
         if let Some(mut out) = output {
             out.flush().unwrap();
         }
+    }
+    if let Some(mut out) = profiles {
+        out.flush().unwrap();
     }
 }

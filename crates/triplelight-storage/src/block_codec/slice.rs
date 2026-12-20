@@ -63,37 +63,63 @@ struct Frame {
     subjects: Vec<[TermId; 2]>,
 }
 
+struct Part<'a> {
+    range: Range<usize>,
+    base: u64,
+    flag: u8,
+    offset: u64,
+    source: &'a [u8],
+    restarts: &'a [[u8; RESTART]],
+}
+
 impl Frame {
-    /// Save the byte span, base, bit alignment and absolute restarts
-    /// needed to reconstruct this piece in isolation. The first gap is
+    /// Identify the byte span, base, bit alignment and absolute restarts
+    /// needed to reconstruct this interval in isolation. The first gap is
     /// discarded at read time and replaced by its saved absolute ID.
-    fn describe(&self, range: Range<usize>, dst: &mut [u8], resets: &mut Vec<u8>) -> Option<usize> {
+    fn part(&self, range: Range<usize>) -> Option<Part<'_>> {
         let lane = Lane::middle(&self.bytes, self.subjects.len())?;
         let bits = width(lane.flag)?;
         let start = lane.packed + range.start * bits / 8;
         let end = lane.packed + (range.end * bits).div_ceil(8);
         let source = self.bytes.get(start..end)?;
         let offset = self.offset.checked_add(start as u64)?;
-        dst[..8].copy_from_slice(&offset.to_le_bytes());
-        dst[16..20].copy_from_slice(&crc32c(source).to_le_bytes());
-        dst[20] = (range.len() - 1) as u8;
-        dst[21] = lane.flag;
-        dst[22] = range.start as u8;
-        if gaps(lane.flag) {
-            dst[8..16].copy_from_slice(&self.subjects[range.start][0].0.to_le_bytes());
-            let entries = &self.bytes[lane.start + 1..lane.packed];
-            for reset in entries.as_chunks::<RESTART>().0 {
-                let row = usize::from(reset[0]);
-                if range.start < row && row < range.end {
-                    dst[23] += 1;
-                    resets.push((row - range.start) as u8);
-                    resets.extend_from_slice(&reset[1..]);
-                }
-            }
+        let (base, restarts) = if gaps(lane.flag) {
+            let entries = self.bytes[lane.start + 1..lane.packed]
+                .as_chunks::<RESTART>()
+                .0;
+            let lo = entries.partition_point(|r| usize::from(r[0]) <= range.start);
+            let hi = entries.partition_point(|r| usize::from(r[0]) < range.end);
+            (self.subjects[range.start][0].0, &entries[lo..hi])
         } else {
-            dst[8..16].copy_from_slice(&self.bytes[8..16]);
+            (
+                u64::from_le_bytes(self.bytes[8..16].try_into().unwrap()),
+                &[][..],
+            )
+        };
+        Some(Part {
+            range,
+            base,
+            flag: lane.flag,
+            offset,
+            source,
+            restarts,
+        })
+    }
+}
+
+impl Part<'_> {
+    fn describe(&self, dst: &mut [u8], resets: &mut Vec<u8>) {
+        dst[..8].copy_from_slice(&self.offset.to_le_bytes());
+        dst[8..16].copy_from_slice(&self.base.to_le_bytes());
+        dst[16..20].copy_from_slice(&crc32c(self.source).to_le_bytes());
+        dst[20] = (self.range.len() - 1) as u8;
+        dst[21] = self.flag;
+        dst[22] = self.range.start as u8;
+        dst[23] = self.restarts.len() as u8;
+        for reset in self.restarts {
+            resets.push((usize::from(reset[0]) - self.range.start) as u8);
+            resets.extend_from_slice(&reset[1..]);
         }
-        Some(source.len())
     }
 }
 
@@ -132,28 +158,74 @@ pub(crate) struct Interval<'a> {
 }
 
 impl Interval<'_> {
-    pub(crate) fn encode(self, local: &[u8], rows: &[Key]) -> Option<(Vec<u8>, usize)> {
+    fn parts(&self) -> Option<(&Frame, Part<'_>, Option<Part<'_>>)> {
         let two = self.skip + self.span > ROWS;
         let first = if two {
             &self.window.previous
         } else {
             &self.window.current
         };
-        let current = &self.window.current;
-        let part = self.skip..(self.skip + self.span).min(ROWS);
-        let tail = 0..self.span - part.len();
+        let head = first.part(self.skip..(self.skip + self.span).min(ROWS))?;
+        let tail = if two {
+            Some(self.window.current.part(0..self.span - head.range.len())?)
+        } else {
+            None
+        };
+        Some((first, head, tail))
+    }
+
+    /// Exact stored bytes, source bytes, nonempty requests and cost of a
+    /// possible merged request. No mask, checksums or payloads are emitted.
+    pub(crate) fn measure(
+        self,
+        rows: usize,
+        object: usize,
+    ) -> Option<(usize, usize, usize, Option<usize>)> {
+        let (_, head, tail) = self.parts()?;
+        let mask = if rows == self.span {
+            0
+        } else {
+            self.span.div_ceil(8)
+        };
+        let mut stored = HEADER + RESTART * head.restarts.len() + mask + object;
+        let mut source = head.source.len();
+        let mut calls = usize::from(source > 0);
+        let mut merged = None;
+        if let Some(next) = tail {
+            stored += PIECE + RESTART * next.restarts.len();
+            source += next.source.len();
+            calls += usize::from(!next.source.is_empty());
+            if calls == 2 {
+                let length = usize::try_from(next.offset.checked_sub(head.offset)?).ok()?
+                    + next.source.len();
+                if source <= length && length <= 2 * (HEADER + 24 * ROWS) {
+                    merged = Some(length);
+                }
+            }
+        }
+        Some((stored, source, calls, merged))
+    }
+
+    pub(crate) fn encode(self, local: &[u8], rows: &[Key]) -> Option<(Vec<u8>, usize)> {
         let object = Lane::middle(local, rows.len())?;
-        let mut data = vec![0; HEADER + usize::from(two) * PIECE];
-        data[24..HEADER].copy_from_slice(&[MARKER, object.flag, 1 + u8::from(two)]);
+        let (first, head, tail) = self.parts()?;
+        let mut data = vec![0; HEADER + usize::from(tail.is_some()) * PIECE];
+        data[24..HEADER].copy_from_slice(&[MARKER, object.flag, 1 + u8::from(tail.is_some())]);
         let mut resets = Vec::new();
-        let mut source = first.describe(part.clone(), &mut data[..PIECE], &mut resets)?;
-        if two {
-            source += current.describe(tail.clone(), &mut data[HEADER..], &mut resets)?;
+        let mut source = head.source.len();
+        head.describe(&mut data[..PIECE], &mut resets);
+        let mut last = 0..0;
+        if let Some(next) = tail {
+            next.describe(&mut data[HEADER..], &mut resets);
+            source += next.source.len();
+            last = next.range;
         }
         data.extend_from_slice(&resets);
         if self.span != rows.len() {
             let mut selected = [0_u8; 2 * ROWS / 8];
-            let interval = first.subjects[part].iter().chain(&current.subjects[tail]);
+            let interval = first.subjects[head.range]
+                .iter()
+                .chain(&self.window.current.subjects[last]);
             for (i, &[_, p]) in interval.enumerate() {
                 if p == rows[0][0] {
                     selected[i / 8] |= 1 << (i % 8);

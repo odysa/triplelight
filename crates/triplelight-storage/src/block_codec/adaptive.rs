@@ -133,23 +133,29 @@ fn offsets(values: &mut [u64], base: u64, flag: u8) {
     }
 }
 
-fn emit_dictionary(values: &[u64], base: u64, flag: u8, best: usize, out: &mut Vec<u8>) -> bool {
+fn dictionary<const EMIT: bool>(
+    values: &[u64],
+    base: u64,
+    flag: u8,
+    best: usize,
+    out: &mut Vec<u8>,
+) -> Option<usize> {
     let mut symbols = [0; MAX_SYMBOLS];
     let mut codes = [0; ROWS];
-    let Some(n) = symbolize(values, &mut symbols, &mut codes) else {
-        return false;
-    };
+    let n = symbolize(values, &mut symbols, &mut codes)?;
     let width = flag & !ROTATED;
     let bits = bit_width((n - 1) as u64);
     let size = 2 + packed_len(n, width) + packed_len(values.len(), bits);
     if size >= best {
-        return false;
+        return None;
     }
-    out.extend_from_slice(&[n as u8, flag]);
-    offsets(&mut symbols[..n], base, flag);
-    pack(&symbols[..n], width as usize, out);
-    pack(&codes[..values.len()], bits as usize, out);
-    true
+    if EMIT {
+        out.extend_from_slice(&[n as u8, flag]);
+        offsets(&mut symbols[..n], base, flag);
+        pack(&symbols[..n], width as usize, out);
+        pack(&codes[..values.len()], bits as usize, out);
+    }
+    Some(size)
 }
 
 fn deltas(values: &mut [u64]) {
@@ -231,24 +237,24 @@ impl Policy {
                 *v = row[col].0;
             }
             let sorted = rows[0][..col] == rows[rows.len() - 1][..col];
-            let (base, flag) = self.encode_lane(values, col == 0, sorted, &mut out)?;
+            let (base, flag, _) = self.lane::<true>(values, col == 0, sorted, &mut out)?;
             out[col * 8..col * 8 + 8].copy_from_slice(&base.to_le_bytes());
             out[N * 8 + col] = flag;
         }
         Ok(out)
     }
 
-    fn encode_lane(
+    fn lane<const EMIT: bool>(
         self,
         values: &mut [u64],
         first: bool,
         sorted: bool,
         out: &mut Vec<u8>,
-    ) -> io::Result<(u64, u8)> {
+    ) -> io::Result<(u64, u8, usize)> {
         let (base, flag) = baseline(values, first)?;
         let width = flag & !ROTATED;
         if width == 0 {
-            return Ok((base, flag));
+            return Ok((base, flag, 0));
         }
         let size = packed_len(values.len(), width);
         let (try_gap, try_dict) = candidates(values, width, sorted);
@@ -262,23 +268,66 @@ impl Policy {
         if try_dict
             && self != Self::Gap
             && width > 1
-            && emit_dictionary(values, base, flag, gap.map_or(size, |(_, cost)| cost), out)
+            && let Some(cost) =
+                dictionary::<EMIT>(values, base, flag, gap.map_or(size, |(_, cost)| cost), out)
         {
-            return Ok((base, DICTIONARY));
+            return Ok((base, DICTIONARY, cost));
         }
         if let Some((bits, cost)) = gap {
             let first = values[0];
-            emit_gaps(values, bits, cost, out);
-            return Ok((first, GAP + bits));
+            if EMIT {
+                emit_gaps(values, bits, cost, out);
+            }
+            return Ok((first, GAP + bits, cost));
         }
-        if first {
-            deltas(values);
-        } else {
-            offsets(values, base, flag);
+        if EMIT {
+            if first {
+                deltas(values);
+            } else {
+                offsets(values, base, flag);
+            }
+            pack(values, usize::from(width), out);
         }
-        pack(values, usize::from(width), out);
-        Ok((base, flag))
+        Ok((base, flag, size))
     }
+}
+
+/// Exact byte count of a sorted, constant-predicate POS frame and the
+/// optional object portion of a subject-slice descriptor. Reuse the same
+/// lane decisions as the writer without transforming or packing values.
+pub(crate) fn projected_size(
+    rows: &[[TermId; 3]],
+    policy: Option<Policy>,
+) -> io::Result<(usize, Option<usize>)> {
+    let first = rows[0];
+    let last = rows[rows.len() - 1];
+    debug_assert_eq!(first[0], last[0]);
+    let mut scratch = [0; ROWS];
+    let mut shape = |col: usize| {
+        let sorted = col == 1 || first[1] == last[1];
+        if sorted && first[col] == last[col] {
+            return Ok((0, 0));
+        }
+        let values = &mut scratch[..rows.len()];
+        for (v, row) in values.iter_mut().zip(rows) {
+            *v = row[col].0;
+        }
+        if let Some(policy) = policy {
+            let (_, flag, bytes) = policy.lane::<false>(values, false, sorted, &mut Vec::new())?;
+            Ok::<_, io::Error>((flag, bytes))
+        } else {
+            let (_, flag) = baseline(values, false)?;
+            Ok((flag, packed_len(values.len(), flag & !ROTATED)))
+        }
+    };
+    let (flag, object) = shape(1)?;
+    let (_, subject) = shape(2)?;
+    let copied = match flag {
+        0 => Some(0),
+        DICTIONARY => None,
+        _ => Some(8 + object),
+    };
+    Ok((header_len(3) + object + subject, copied))
 }
 
 pub(super) fn decode_lane<const N: usize>(

@@ -236,3 +236,40 @@ fn dictionary_ordinals_span_bytes_and_reject_nonzero_padding() {
         }
     }
 }
+
+#[test]
+fn measured_pos_lengths_match_every_packed_length_and_codec() {
+    let mut seed = 0x0123_4567_89ab_cdef_u64;
+    let policies = [
+        None,
+        Some(Policy::Gap),
+        Some(Policy::Dictionary),
+        Some(Policy::All),
+    ];
+    for n in 1..=256u64 {
+        for family in 0..5 {
+            let rows: Vec<_> = (0..n)
+                .map(|i| {
+                    seed ^= seed << 7;
+                    seed ^= seed >> 9;
+                    seed ^= seed << 8;
+                    match family {
+                        0 => [1, 1, 1 + i * 173],
+                        1 => [1, 1 + i, 1 + (i % 4) * 0x1000_0000_0000_0001],
+                        2 => [1, 1 + i / 9, 1 + (i % 9) * 1007],
+                        3 => [1, 1 + i + u64::from(i > 86) * (1 << 61), seed | 1],
+                        _ => [1, 1 + i / 15, 1 + i % 15],
+                    }
+                    .map(TermId)
+                })
+                .collect();
+            for policy in policies {
+                let bytes = policy
+                    .map_or_else(|| encode(&rows, true), |p| p.encode(&rows))
+                    .unwrap();
+                let (cost, _) = projected_size(&rows, policy).unwrap();
+                assert_eq!(cost, bytes.len(), "n={n} family={family}");
+            }
+        }
+    }
+}
