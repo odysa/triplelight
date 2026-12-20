@@ -374,7 +374,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         &mut numeric_filter_memo,
                     );
                 };
-                let mut post = super::Consumer { filter: &mut filter, distinct };
+                let mut post = super::Consumer { filter: (!filters.is_empty()).then_some(&mut filter), distinct };
                 let result = match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
                     Some((order, est)) => {
                         if let Some(tr) = tr.as_mut() {
