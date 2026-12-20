@@ -3,10 +3,11 @@
 //! In component mode every retained edge can be in a closed walk.
 mod diagnostics;
 use super::super::{
-    Ctx, Endpoint, GraphPattern, PathBuffer, Perm, Ppe, Row, Slot, Snapshot, TermId, TermPattern,
-    Walk, crj, cycles, storage_failure,
+    Crj, Ctx, Endpoint, GraphPattern, PathBuffer, Perm, Ppe, Row, Slot, Snapshot, TermId,
+    TermPattern, Walk, crj, cycles, storage_failure,
 };
 use crate::{
+    Interrupt, MemoryBudget,
     sparql::TriplePattern,
     storage::{Probe, StorageError},
 };
@@ -105,12 +106,14 @@ impl Support<'_> {
         &self,
         depth: usize,
         check: impl Fn(),
-        mut emit: impl FnMut(&[usize]) -> Option<()>,
+        mut emit: impl FnMut(&[TermId]) -> Option<()>,
     ) -> Option<()> {
+        let mut path = [TermId(0); LIMIT + 1];
         let mut rank = [0; LIMIT + 1];
         let mut next = [0; LIMIT];
         let mut steps = 0usize;
         for start in 0..self.ids.len() {
+            path[0] = self.ids[start];
             rank[0] = start;
             next[0] = self.starts[start];
             let mut level = 0;
@@ -127,9 +130,10 @@ impl Support<'_> {
                     continue;
                 }
                 rank[level + 1] = self.ends[next[level]];
+                path[level + 1] = self.ids[rank[level + 1]];
                 next[level] += 1;
                 if level + 1 == depth {
-                    emit(&rank[..=depth])?;
+                    emit(&path[..=depth])?;
                 } else {
                     level += 1;
                     next[level] = self.starts[rank[level]];
@@ -172,7 +176,29 @@ impl Support<'_> {
     }
 }
 
-impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    pub(in crate::path) fn closed_prefix(
+        &self,
+        patterns: &[TriplePattern],
+        right: &GraphPattern,
+        input: &Row,
+    ) -> Option<Vec<Row>> {
+        let policy = policy()?;
+        let chain = self.closed_chain(patterns, right)?;
+        let batch = match policy {
+            Policy::Domain | Policy::Vertices => Some(self.crj_pairs(chain.path)?),
+            Policy::Components => None,
+        };
+        on_data!(self, |graph| {
+            let scope = Scope {
+                graph,
+                budget: self.budget,
+                interrupt: self.interrupt,
+            };
+            chain.produce(&scope, policy, input, batch)
+        })
+    }
+
     /// Greedy execution reads the first edge in PSO order. The only
     /// connected extension is always at least as selective as another
     /// unconstrained scan of the same predicate. Require a fresh slot on
@@ -234,14 +260,107 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             reverse: walk.reverse,
         })
     }
+}
 
-    fn support(
+/// The physical operator needs only the active snapshot, a query budget
+/// and an interrupt. Parsing, variable resolution and dispatch stay in Ctx.
+struct Scope<'a, S: Snapshot + ?Sized> {
+    graph: &'a S,
+    budget: Option<&'a MemoryBudget>,
+    interrupt: Option<&'a Interrupt>,
+}
+
+impl<'a, S: Snapshot + ?Sized> Scope<'a, S> {
+    fn check(&self) {
+        if let Some(i) = self.interrupt {
+            i.check()
+        }
+    }
+    fn list<T>(&self, unit: u64) -> PathBuffer<'a, T> {
+        PathBuffer {
+            values: Vec::new(),
+            charge: self
+                .budget
+                .map(|b| b.try_charge(0).expect("zero bytes fit every budget")),
+            unit,
+        }
+    }
+}
+
+impl Chain<'_> {
+    fn produce<S: Snapshot + ?Sized>(
         &self,
+        ctx: &Scope<'_, S>,
+        policy: Policy,
+        input: &Row,
+        mut batch: Option<Crj<'_>>,
+    ) -> Option<Vec<Row>> {
+        let mut trace = Diagnostics::begin();
+        let mut calls = 0usize;
+        let row_bytes = (size_of::<Row>() + input.len() * size_of::<TermId>()) as u64;
+        let result = (|| {
+            let _input = ctx
+                .budget
+                .map(|b| b.try_charge(row_bytes))
+                .transpose()
+                .ok()?;
+            let graph = Support::build(ctx, self.predicate, policy, trace.as_mut())?;
+            let mut rows = ctx.list(row_bytes);
+            graph.paths(
+                self.links,
+                || ctx.check(),
+                |path| {
+                    calls = calls.checked_add(1)?;
+                    if let Some(b) = batch.as_mut() {
+                        let from = path[self.links];
+                        let to = path[0];
+                        let keep = if self.reverse {
+                            b.test(to, from)?
+                        } else {
+                            b.test(from, to)?
+                        };
+                        if !keep {
+                            return Some(());
+                        }
+                    }
+                    rows.stage(|| {
+                        let mut row = input.clone();
+                        for (&slot, &v) in self.columns().iter().zip(path) {
+                            row[slot] = v
+                        }
+                        row
+                    })
+                },
+            )?;
+            Some(rows.values)
+        })();
+        if let Some(b) = batch {
+            b.finish(calls)
+        }
+        if let Some(mut t) = trace {
+            t.note("links", self.links);
+            t.note("prefixes", calls);
+            t.note("fallback", result.is_none());
+            let strategy = match policy {
+                Policy::Domain => "closed-domain",
+                Policy::Vertices => "closed-vertices",
+                Policy::Components => "closed-components",
+            };
+            t.finish(strategy, result.as_ref().map_or(0, Vec::len));
+        }
+        ctx.check();
+        result
+    }
+}
+
+impl<'a> Support<'a> {
+    fn build<S: Snapshot + ?Sized>(
+        ctx: &Scope<'a, S>,
         p: TermId,
         policy: Policy,
         mut trace: Option<&mut Diagnostics>,
     ) -> Option<Support<'a>> {
-        let (mut f, mut r) = on_data!(self, |g| (g.probe(Perm::Pso), g.probe(Perm::Pos)));
+        let (mut f, mut r) = (ctx.graph.probe(Perm::Pso), ctx.graph.probe(Perm::Pos));
         let mut forward = Measured {
             inner: &mut *f,
             seeks: 0,
@@ -250,20 +369,20 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             inner: &mut *r,
             seeks: 0,
         };
-        let mut ids = self.terms();
+        let mut ids = ctx.list(size_of::<TermId>() as u64);
         cycles::candidates(
             p,
             &mut forward,
             &mut reverse,
             |x| ids.stage(|| x),
-            || self.check(),
+            || ctx.check(),
         )?;
         if let Some(t) = trace.as_deref_mut() {
             t.note("candidates", ids.len());
             t.note("domain_seeks", forward.seeks + reverse.seeks);
         }
         forward.seeks = 0;
-        let mut labels = self.list(size_of::<usize>() as u64);
+        let mut labels = ctx.list(size_of::<usize>() as u64);
         if policy != Policy::Domain {
             if policy == Policy::Components {
                 labels.stage_capacity(ids.len())?
@@ -272,13 +391,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 &mut ids.values,
                 p,
                 &mut forward,
-                self.budget,
+                ctx.budget,
                 |label| {
                     if policy == Policy::Components {
                         labels.values.push(label)
                     }
                 },
-                || self.check(),
+                || ctx.check(),
             )?;
         }
         if let Some(t) = trace.as_deref_mut() {
@@ -286,11 +405,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             t.note("scc_seeks", forward.seeks);
         }
         forward.seeks = 0;
-        let mut order = self.list(size_of::<usize>() as u64);
+        let mut order = ctx.list(size_of::<usize>() as u64);
         order.stage_capacity(ids.len())?;
         for i in 0..ids.len() {
             if i.is_multiple_of(4096) {
-                self.check()
+                ctx.check()
             }
             order.values.push(i);
         }
@@ -301,21 +420,21 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             order.values.sort_unstable_by_key(|&i| {
                 comparisons += 1;
                 if comparisons.is_multiple_of(4096) {
-                    self.check()
+                    ctx.check()
                 }
                 (labels[i], i)
             });
         }
         let mut graph = Support {
             ids,
-            starts: self.list(size_of::<usize>() as u64),
-            ends: self.list(size_of::<usize>() as u64),
+            starts: ctx.list(size_of::<usize>() as u64),
+            ends: ctx.list(size_of::<usize>() as u64),
         };
         graph
             .starts
             .stage_capacity(graph.ids.len().checked_add(1)?)?;
         for source in 0..graph.ids.len() {
-            self.check();
+            ctx.check();
             graph.starts.values.push(graph.ends.len());
             let members = if labels.is_empty() {
                 &order[..]
@@ -329,7 +448,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 }
                 &order[a..b]
             };
-            graph.add_row(p, source, members, &mut forward, || self.check())?;
+            graph.add_row(p, source, members, &mut forward, || ctx.check())?;
         }
         graph.starts.values.push(graph.ends.len());
         if let Some(t) = trace {
@@ -344,74 +463,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             t.note("support_seeks", forward.seeks);
         }
         Some(graph)
-    }
-
-    pub(super) fn closed_prefix(
-        &self,
-        patterns: &[TriplePattern],
-        right: &GraphPattern,
-        input: &Row,
-    ) -> Option<Vec<Row>> {
-        let policy = policy()?;
-        let chain = self.closed_chain(patterns, right)?;
-        let mut trace = Diagnostics::begin();
-        let mut calls = 0usize;
-        let mut batch = match policy {
-            Policy::Domain | Policy::Vertices => Some(self.crj_pairs(chain.path)?),
-            Policy::Components => None,
-        };
-        let result = (|| {
-            let _input = self
-                .budget
-                .map(|b| b.try_charge(self.row_bytes()))
-                .transpose()
-                .ok()?;
-            let graph = self.support(chain.predicate, policy, trace.as_mut())?;
-            let mut rows = self.list(self.row_bytes());
-            graph.paths(
-                chain.links,
-                || self.check(),
-                |path| {
-                    calls = calls.checked_add(1)?;
-                    if let Some(b) = batch.as_mut() {
-                        let from = graph.ids[path[chain.links]];
-                        let to = graph.ids[path[0]];
-                        let keep = if chain.reverse {
-                            b.test(to, from)?
-                        } else {
-                            b.test(from, to)?
-                        };
-                        if !keep {
-                            return Some(());
-                        }
-                    }
-                    rows.stage(|| {
-                        let mut row = input.clone();
-                        for (&slot, &v) in chain.columns().iter().zip(path) {
-                            row[slot] = graph.ids[v]
-                        }
-                        row
-                    })
-                },
-            )?;
-            Some(rows.values)
-        })();
-        if let Some(b) = batch {
-            b.finish(calls)
-        }
-        if let Some(mut t) = trace {
-            t.note("links", chain.links);
-            t.note("prefixes", calls);
-            t.note("fallback", result.is_none());
-            let strategy = match policy {
-                Policy::Domain => "closed-domain",
-                Policy::Vertices => "closed-vertices",
-                Policy::Components => "closed-components",
-            };
-            t.finish(strategy, result.as_ref().map_or(0, Vec::len));
-        }
-        self.check();
-        result
     }
 }
 

@@ -2,6 +2,8 @@
 //! one-or-more links, only a vertex on a directed cycle can contribute.
 //! Work on the intersection of the predicate's subject and object IDs.
 //! No incoming/outgoing edge of a cycle can leave this candidate set.
+mod closed;
+
 use crate::{MemoryBudget, UNBOUND, storage_failure};
 use crate::model::TermId;
 use crate::storage::Probe;
@@ -219,7 +221,20 @@ mod tests {
                 }
             }
             let expected: Vec<_> = (0..4).filter(|&i| reach[i] & (1 << i) != 0).map(id).collect();
-            assert_eq!(cycles(&mut Graph { edges, seeks: 0 }), expected, "{bits:x}");
+            let mut graph = Graph { edges, seeks: 0 };
+            let mut ids: Vec<_> = (0..4).map(id).collect();
+            let mut labels = Vec::new();
+            retain(&mut ids, TermId(1), &mut graph, None, |label| labels.push(label), || {}).unwrap();
+            assert_eq!(ids, expected, "{bits:x}");
+            assert_eq!(ids.len(), labels.len());
+            for (&x, &a) in ids.iter().zip(&labels) {
+                for (&y, &b) in ids.iter().zip(&labels) {
+                    let i = (x.0 / 3 - 1) as usize;
+                    let j = (y.0 / 3 - 1) as usize;
+                    let mutual = reach[i] & (1 << j) != 0 && reach[j] & (1 << i) != 0;
+                    assert_eq!(a == b, mutual, "{bits:x}: {i}, {j}");
+                }
+            }
         }
     }
 

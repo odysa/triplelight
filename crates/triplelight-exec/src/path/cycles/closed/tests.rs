@@ -1,30 +1,13 @@
 use super::*;
-use crate::{Interrupt, MemoryBudget, Options, bgp::sorted_probe_tests::Triples, views::Views};
+use crate::{Interrupt, MemoryBudget, bgp::sorted_probe_tests::Triples};
 
-fn fixture(triples: &[[u64; 3]], budget: &MemoryBudget, run: impl FnOnce(&Ctx<'_, Triples>)) {
+fn fixture(triples: &[[u64; 3]], budget: &MemoryBudget, run: impl FnOnce(&Scope<'_, Triples>)) {
     let snap = Triples::new(triples);
-    let query = triplelight_sparql::Query::Ask {
-        dataset: None,
-        pattern: GraphPattern::Bgp {
-            patterns: Vec::new(),
-        },
-        base_iri: None,
+    let ctx = Scope {
+        graph: &snap,
+        budget: Some(budget),
+        interrupt: None,
     };
-    let opts = Options {
-        memory_budget: Some(budget),
-        ..Options::default()
-    };
-    let views = Views::new(None, &snap, None, None, &[]).unwrap();
-    let ctx = Ctx::for_query(
-        &snap,
-        None,
-        &views,
-        Vec::new(),
-        &query,
-        &opts,
-        crate::udf::QueryExtensions::default(),
-        Default::default(),
-    );
     run(&ctx);
     assert_eq!(budget.used(), 0);
 }
@@ -56,7 +39,7 @@ fn every_three_vertex_prefix_matches_the_positive_transitive_closure_in_order() 
             }
         }
         fixture(&triples, &budget, |ctx| {
-            let graph = ctx.support(TermId(100), Policy::Components, None).unwrap();
+            let graph = Support::build(ctx, TermId(100), Policy::Components, None).unwrap();
             for k in 1..=4 {
                 // Enumerate all assignments to every slot. Repeated IDs
                 // are legal even when these are distinct SPARQL slots.
@@ -77,13 +60,8 @@ fn every_three_vertex_prefix_matches_the_positive_transitive_closure_in_order() 
                     .paths(
                         k,
                         || {},
-                        |ranks| {
-                            got.push(
-                                ranks
-                                    .iter()
-                                    .map(|&i| graph.ids[i].0 as usize / 3)
-                                    .collect::<Vec<_>>(),
-                            );
+                        |ids| {
+                            got.push(ids.iter().map(|id| id.0 as usize / 3).collect::<Vec<_>>());
                             Some(())
                         },
                     )
@@ -114,7 +92,7 @@ fn separating_the_two_cyclic_components_removes_every_crossing_edge() {
             (Policy::Vertices, 5, 7),
             (Policy::Components, 5, 5),
         ] {
-            let graph = ctx.support(TermId(8), policy, None).unwrap();
+            let graph = Support::build(ctx, TermId(8), policy, None).unwrap();
             assert_eq!((graph.ids.len(), graph.ends.len()), (nodes, edges));
         }
     });
@@ -129,7 +107,7 @@ fn every_failed_stage_and_cancelled_traversal_returns_its_reservation() {
     for free in (0..=2048).step_by(8) {
         fixture(&edges, &budget, |ctx| {
             let held = budget.try_charge(budget.limit() - free).unwrap();
-            let graph = ctx.support(TermId(8), Policy::Components, None);
+            let graph = Support::build(ctx, TermId(8), Policy::Components, None);
             if let Some(g) = graph {
                 assert_eq!(g.ends.len(), 64);
             } else {
@@ -141,7 +119,7 @@ fn every_failed_stage_and_cancelled_traversal_returns_its_reservation() {
     let result = std::panic::catch_unwind(|| {
         let stop = Interrupt::new();
         fixture(&edges, &budget, |ctx| {
-            let graph = ctx.support(TermId(8), Policy::Components, None).unwrap();
+            let graph = Support::build(ctx, TermId(8), Policy::Components, None).unwrap();
             graph
                 .paths(
                     6,
@@ -158,7 +136,7 @@ fn every_failed_stage_and_cancelled_traversal_returns_its_reservation() {
     assert_eq!(budget.used(), 0);
     fixture(&edges, &budget, |ctx| {
         assert_eq!(
-            ctx.support(TermId(8), Policy::Components, None)
+            Support::build(ctx, TermId(8), Policy::Components, None)
                 .unwrap()
                 .ends
                 .len(),
