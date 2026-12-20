@@ -78,6 +78,8 @@ jobs:
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/deadline-meeting.json
           python3 -B bench/vldb/crj/corpus_io.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/io/meeting.json
           python3 -B bench/vldb/crj/corpus_influence.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/influence/meeting.json
+          python3 -B bench/vldb/crj/corpus_mirrors.py bench/results/crj-corpus --verify bench/results/crj-corpus/cohorts/mirrors.json
+          python3 -B bench/vldb/crj/corpus_mirror_balance.py --verify bench/results/crj-corpus/cohorts/balance.json
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-bridges > "$RUNNER_TEMP/crj-bridges.json"
           cmp bench/results/crj-bridges/summary.json "$RUNNER_TEMP/crj-bridges.json"
           python3 -B bench/vldb/crj/bridge_effects.py bench/results/crj-bridges > "$RUNNER_TEMP/bridge-effects.json"

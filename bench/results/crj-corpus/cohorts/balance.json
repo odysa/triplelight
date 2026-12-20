@@ -1,0 +1,207 @@
+{
+  "format": "crj-mirror-balance-v1",
+  "launches": 32,
+  "observed_design": {
+    "first": [
+      "main",
+      "disabled",
+      "forward",
+      "reverse",
+      "heuristic",
+      "independent",
+      "paired",
+      "meeting"
+    ],
+    "second": [
+      "disabled",
+      "forward",
+      "reverse",
+      "heuristic",
+      "independent",
+      "paired",
+      "meeting",
+      "main"
+    ],
+    "direct": {
+      "main": {
+        "disabled": [
+          4,
+          1
+        ],
+        "forward": [
+          21,
+          13
+        ],
+        "reverse": [
+          5,
+          6
+        ],
+        "heuristic": [
+          5,
+          11
+        ],
+        "independent": [
+          6,
+          25
+        ],
+        "paired": [
+          1,
+          9
+        ],
+        "meeting": [
+          1,
+          28
+        ]
+      },
+      "disabled": {
+        "main": [
+          4,
+          1
+        ],
+        "forward": null,
+        "reverse": null,
+        "heuristic": null,
+        "independent": null,
+        "paired": null,
+        "meeting": null
+      }
+    }
+  },
+  "proposed_design": {
+    "first": [
+      "forward",
+      "reverse",
+      "heuristic",
+      "main",
+      "disabled",
+      "independent",
+      "paired",
+      "meeting"
+    ],
+    "second": [
+      "meeting",
+      "paired",
+      "independent",
+      "disabled",
+      "main",
+      "heuristic",
+      "reverse",
+      "forward"
+    ],
+    "direct": {
+      "main": {
+        "forward": [
+          1,
+          3
+        ],
+        "reverse": [
+          5,
+          11
+        ],
+        "heuristic": [
+          3,
+          5
+        ],
+        "disabled": [
+          1,
+          1
+        ],
+        "independent": [
+          9,
+          7
+        ],
+        "paired": [
+          5,
+          3
+        ],
+        "meeting": [
+          11,
+          5
+        ]
+      },
+      "disabled": {
+        "forward": [
+          5,
+          11
+        ],
+        "reverse": [
+          3,
+          5
+        ],
+        "heuristic": [
+          7,
+          9
+        ],
+        "main": [
+          1,
+          1
+        ],
+        "independent": [
+          5,
+          3
+        ],
+        "paired": [
+          11,
+          5
+        ],
+        "meeting": [
+          3,
+          1
+        ]
+      }
+    }
+  },
+  "exhaustive": {
+    "second_orders": 40320,
+    "single_control_designs": 322560,
+    "valid_by_first_position": [
+      5040,
+      720,
+      240,
+      144,
+      144,
+      240,
+      720,
+      5040
+    ],
+    "minimax_by_first_position": [
+      [
+        7,
+        8
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        13,
+        16
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        13,
+        16
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        7,
+        8
+      ]
+    ],
+    "orders_with_two_controls": 2053,
+    "best_two_controls": [
+      3,
+      4
+    ]
+  }
+}
