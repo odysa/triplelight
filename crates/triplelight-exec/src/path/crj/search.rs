@@ -1,6 +1,7 @@
 //! All searches in one direction share a visited directory. A discovered
 //! vertex is also its queue entry. Each root owns a linked subsequence in
 //! discovery order, independently of how other searches are interleaved.
+mod arena;
 mod deferred;
 mod postings;
 
@@ -96,13 +97,14 @@ struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
     seen: Table<Arrival>,
+    arena: arena::Directory,
     postings: Table<postings::Item>,
     credits: Table<postings::Credit>,
     seal: Option<u32>,
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), postings: Table::new(), credits: Table::new(), seal: None } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -333,7 +335,7 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
-        if matches!(mode, Mode::Shared { .. } | Mode::Seal { .. } | Mode::Weighted { .. }) {
+        if mode.posts() {
             return self.shared(pair, p, (f, r), mode, meter, space);
         }
         if let Mode::Deferred(opening) = mode {
