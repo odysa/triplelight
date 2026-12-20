@@ -881,3 +881,167 @@ The protected alternative saves only 16 stored bytes on the same 262,144
 sampled rows. Such a small saving is unlikely to pay for an expensive
 search at build time. These samples omit page reuse, query skew, collector
 overhead, and the ingestion and decoding costs of the proposed format.
+
+## Guarded writer results
+
+The [implementation and proof](../../bench/vldb/pos_guard.md#writer-and-reader)
+extend the preceding offline menus to the actual store. These local
+experiments used release builds on the same shared Apple M1 Max.
+The writer is opt-in. We found little whole-store benefit and considerable
+solver cost under a tight cap.
+
+### Native menu audit
+
+The [physical receipts and peak memory controls](guard-controls.json)
+cover 12,271 actual packed endpoints over the stratified samples.
+All 4,092 LUBM, 4,088 BSBM and 4,091 WDBench payloads matched the
+independent Python calculations of stored bytes, request bytes,
+counts and CRC-32C. These alternatives reconstruct 3,141,376 ordered
+row positions. They are alternatives on overlapping blocks, not
+3,141,376 distinct source triples.
+
+The Rust solver consumed the independently validated menu table
+and exported [all choices](guard-decisions.csv.gz) before persisting
+the [replayed totals](guard-summary.csv.gz). Across six samples,
+three allowed endpoint sets, six prices and three caps, each policy
+made 331,776 frame choices. The base and raw plans matched every
+scalar optimum. Six base resource totals differed from the offline
+assignment at equal score. The local rule inherited these six ties.
+The raw and price totals matched the offline values throughout.
+Use the earlier dual certificates for their corresponding offline
+resource limits only.
+
+| Policy | Lower score | All three resources strictly lower | At least one resource worse |
+| --- | ---: | ---: | ---: |
+| Raw | 294/324 | 36/324 | 168/324 |
+| Local | 288/324 | 194/324 | 0/324 |
+| Price | 287/324 | 78/324 | 0/324 |
+| Best of protected policies | 292/324 | 78/324 | 0/324 |
+
+The local rule more often lowered all three coordinates. Choosing by
+target score can favor a larger byte reduction at an unchanged call
+count. Each protected variant remains within the realized base limits.
+
+### Repeated directory stress
+
+We repeated the adaptive WDBench menus to 4,896,750 logical frames,
+allocating 176,283,000 bytes of directory entries in every process.
+This isolates allocator scaling on repeated real menus. It does not
+test end-to-end WD ingestion. Each cap used the process sequence
+directory, base, best, best, base, directory. Timers start after
+allocating and filling the directory. The control touches the directory
+and runs no solver. Each cell reports both solver runs.
+
+| Calls per 1,000 | Base seconds | Best seconds | Best peak RSS bytes |
+| --- | ---: | ---: | ---: |
+| 500 | 0.412 / 0.404 | 5.898 / 5.575 | 179,961,856 / 179,961,856 |
+| 1,000 | 0.375 / 0.377 | 0.898 / 0.847 | 179,945,472 / 179,945,472 |
+
+The largest difference from a directory-only control was 131,072 RSS
+bytes. The time at cap 500 is a negative result for repeated price
+search. The base here reprices the packed menu once. A single-purpose
+capped writer can avoid the cost of the extra endpoints altogether.
+
+### Complete build panel and failures
+
+The [extra options](guard-options.csv.gz) extend the
+[previous seven inputs](#complete-tiny-stores) with 5,720 endpoints.
+Each input has 65,537 triples. The [196 successful builds](guard-builds.jsonl.gz)
+include an initial implementation and a repeat after moving endpoint
+ownership into donor construction. Every file and every independent
+ordered-row receipt matched across the two versions. Both sets passed
+native verification, independent comparison against ordinary V5 stores
+across 51,381,008 ordered rows, and three pairs of first and repeated
+POS scans with runtime gaps of 0, 128 and 65,535. All 1,176 scan digests
+matched. First scans used the persisted requests, repeat scans fetched
+zero payload bytes, and changing the runtime gap had no effect on
+request counts. OS page residency was uncontrolled.
+
+For each price of 1,000 we built 14 arms per input. Adaptive caps 500
+and 1,000 each use five policies in sequence, measured original,
+best, price, local and raw. Two further cases use V5 with best and raw
+at cap 1,000. Two adaptive best cases exercise caps 0 and 2,000. This
+fixed order precludes causal timing claims. The archive checker
+recomputes every scalar optimum using the quadratic dynamic program
+and verifies the persisted plans, query identities and request counters.
+
+The [24 rejected preflight records](guard-stale.jsonl.gz) contain
+14 BSBM and 10 LUBM attempts. Cargo reused a more recently built
+storage library from a different worktree when both shared a target.
+The CLI built 22 ordinary V6 indexes and two ordinary V5 indexes.
+Four cap-control file checks failed and 20 guard audits rejected the
+header. The run stopped before another store was built. For the
+replacement build we forced storage recompilation and checked both
+the linked formats and the store-open path. Keep separate targets
+per source tree and check the actual on-disk version. A successful
+compiler exit alone did not establish that the requested writer ran.
+During development the independent verifier's test fixture also needed
+a guard flag. An initial structure check rejected mutable attachment
+of endpoint state. The implementation now constructs immutable donors
+with their endpoint state and passes the existing structure gate.
+
+Across the 35 best-policy comparisons with the original capped writer,
+five lowered the joint score and three lowered all three resources.
+The other 30 were unchanged. The table lists every score improvement.
+Differences are absolute changes over each complete POS payload and
+one full uncached traversal. Negative numbers denote savings.
+
+| Adaptive fixture | Cap per 1,000 | Stored bytes | Requested bytes | Calls |
+| --- | ---: | ---: | ---: | ---: |
+| BSBM | 500 | −142 | −5 | 0 |
+| BSBM | 1,000 | −174 | −1,399 | 0 |
+| LUBM | 500 | −3 | −14 | −1 |
+| LUBM | 1,000 | −3 | −14 | −1 |
+| LUBM | 2,000 | −3 | −14 | −1 |
+
+Across 21 raw runs, seven improved the score while eight worsened at
+least one resource. At cap 500 the raw adaptive BSBM layout stored
+2,387 additional bytes to save 4,096 requested bytes. The protected
+choice saved just five requested bytes. The repeats covered 421
+packed prefixes and 603 packed suffixes per implementation.
+
+Relative to the measured cap control, the initial best implementation
+showed median CPU changes of +1.35% and +0.35% at caps 500 and 1,000.
+On the repeat these were +3.12% and −2.00%. Median wall changes ranged
+from −10.63% to +6.68% over the four comparisons, with an individual
+slowdown of 74.50%. The largest RSS and sampled temporary-space
+increases were 13.35% and 82.75%. Disk samples at 5 ms intervals can miss
+brief peaks. The results do not establish faster ingestion.
+
+### Guarded HTTP and embedded answers
+
+The [5,760 raw checks](guard-queries.jsonl.gz) and
+[latency and service-rate summary](guard-query-summary.csv) cover
+two input prefixes, 60 queries each, six layouts, two query interfaces,
+two orderings and an initial and repeated execution per process.
+The independent input parser computes the expected multiset of URI
+bindings or the exact typed integer count. It preserves duplicate UNION
+answers. All 5,760 checks passed, including 4,985,136 returned bindings.
+The embedded worker also verified its ID count. There were no timeouts.
+
+The table gives median percentage changes in service time for best
+against the measured capped writer, paired by query and ordering.
+Positive numbers denote slower execution. Each cell contains 120 pairs.
+Each fresh worker starts with an empty decoded cache. OS pages were
+uncontrolled. The host was shared with compilation jobs. The [replay
+summary](guard-summary.json) retains the number of regressions and the
+maximum slowdown in each group.
+
+| Input | Cap | Fresh HTTP | Repeat HTTP | Fresh Rust IDs | Repeat Rust IDs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BSBM | 500 | +3.35% | +1.71% | −0.21% | +9.39% |
+| BSBM | 1,000 | −0.82% | −6.68% | +5.73% | −2.13% |
+| LUBM | 500 | −4.34% | −0.03% | +0.63% | +1.06% |
+| LUBM | 1,000 | +10.63% | +2.03% | +0.84% | −7.34% |
+
+Several individual times increased by more than tenfold. Without
+controlled scheduling and page residency these samples establish answer
+parity and expose variability. They do not justify a default change.
+To rerun, place each store under its arm name and `db` subdirectory,
+then use the following command separately for `bsbm` and `lubm`.
+
+```sh
+python3 bench/vldb/pos_queries.py "$RELEASE" "$INPUTS/$LABEL.nt" "$STORES/$LABEL" \
+  --label "$LABEL" --groups 12 --arms 500-measure 500-best 500-raw 1000-measure 1000-best rawV5 \
+  > "$WORK/$LABEL-queries.jsonl"
+```

@@ -3,9 +3,9 @@
 The [capped allocator](pos_budget.md) minimizes an additive score. Giving
 it more physical layouts can reduce that score while **increasing** space,
 request bytes or calls. Here we test an extra packed representation and a
-componentwise safeguard. Everything below refers to a sampled, offline
-experiment. The numbers are independent of runtime cache residency. They
-do not measure ingestion or query latency.
+componentwise safeguard. The first experiment prices independent sampled
+menus offline. The [writer experiment](#writer-and-reader) adds actual
+storage, query and resource measurements.
 
 ## Packed endpoints
 
@@ -36,7 +36,7 @@ flowchart LR
   end
 ```
 
-The proposed little-endian cost model charges all bytes of the following
+The little-endian cost model charges all bytes of the following
 representation. The ordinary POS directory is equal in size for all
 alternatives and excluded from their scores.
 
@@ -179,3 +179,150 @@ call-count dynamic program over the raw actions. It does not reuse the
 two-gain reduction, its sort order or the Monge recurrence. The offline
 oracle column counts logically distinct probes within one search.
 The script can cache results across searches.
+
+## Writer and reader
+
+The experimental external builder accepts `TL_SHARED_POS=guard`. It
+reads `TL_POS_READS_PER_K` as the target price and `TL_POS_CALLS_PER_K`
+as the extra-call allowance per 1,000 logical POS frames. Values from
+0 through 2,000 are valid for the allowance. The actual hard cap is
+`floor(frame_count × allowance / 1000)`. Compare against
+`TL_SHARED_POS=cap TL_POS_PROFILE=measure` with the same parameters.
+The regular writer remains unchanged unless these modes are selected.
+
+| TL_POS_GUARD | Selection |
+| --- | --- |
+| raw | Add packed head and tail options and solve at the original target and cap. No componentwise protection. |
+| local | Replace each base action only with a packed alternative that fits all three original per-frame resources. |
+| price | Use the feasible price search above, falling back to the base assignment. |
+| best | Choose between the two protected results by target score and then calls. This is the default only within guard mode. |
+
+The guard uses the full menu of both physical endpoints. Each base
+assignment uses the original six options, including separate and merged
+subject reads. Call caps in price probes use the realized base call count.
+The raw mode can violate a base resource bound. The implementation checks
+the target cost and budget at the end, plus all three inequalities for
+every protected mode.
+
+A local replacement preserves each resource bound after summation.
+A price result is accepted only after checking all three totals. A
+choice between the two therefore preserves those totals and attains
+the smaller of their target scores. It need not improve every individual
+resource as much as the other plan does. For example, it can exchange
+a large drop in calls for a smaller decrease in stored bytes. A price
+ties the two components of the score, while a call cap only constrains
+the solution set. The results do not prove an exact multidimensional
+solver. A dual lower bound from a different base tie must be recomputed
+if the base resource limits differ.
+
+```mermaid
+flowchart LR
+  subgraph previous[Single-cap planning]
+    A[First OSP pass] --> B[Three scalar options per POS frame]
+    B --> C[Exact call allocator]
+    C --> D[Second pass and directory]
+  end
+  subgraph guard[Protected planning]
+    E[First OSP pass] --> F[Store packed menu in directory space]
+    F --> G[Base assignment and realized limits]
+    G --> H[Local replacements]
+    G --> I[Repeated exact call allocations at integer prices]
+    H --> J[Check limits and choose]
+    I --> J
+    J --> K[Second pass and directory]
+  end
+```
+
+### Space and work
+
+Each 36-byte workspace record replaces the directory entry that would
+otherwise be needed. Four bytes hold the frame ID. The next 16 bytes hold
+three pairs of 13-bit local and source lengths and two pairs using 13
+and 12 bits, respectively. This is `3 × 26 + 2 × 25 = 128` bits.
+The next eight bytes hold the inline size, slice request count, action
+selectors, current allowance and the whole and merged read sizes.
+The last eight bytes cache two 27-bit gains and three 3-bit winning
+choices. If a gain is too large a sentinel forces exact u64 recomputation
+at the current price. The encoder checks the entire unpacked menu for
+equality before using a record. The same buffer holds the final index
+directory after the second pass.
+
+The call allocator reuses a fixed histogram and does not copy the option
+table per price. Each trial requires a full menu scan plus allocation.
+Doubling, bisection and a final verification use at most 66 expanded
+solves over a u32 price domain in addition to the base solve. This can
+be expensive at tight caps. The scatter budgets 22 KiB per predicate
+in guard mode, up from 16 KiB. A retained endpoint needs at most
+`36 + 9 × 255 + 32 = 2363` bytes for its descriptor, restarts and mask.
+At most two incomplete logical frames per predicate retain such a head.
+The builder can decline projection if the predicate map will not fit.
+This bound covers the retained endpoint data. Process RSS also includes
+other indexes, caches, sorting, staging allocations and the runtime.
+
+`RDFPOS11` denotes a guarded V5 projection and `RDFPOS12` an adaptive
+projection. Only these versions accept markers 250 and 251. The previous
+representations remain available. Readers use the persisted merged
+decision even if the runtime coalescing option changes. The physical
+payload and descriptor checks cover lengths, mask padding, counts,
+checksum, sorted uniqueness and the fence. Checksums cover accidental
+corruption. The format assumes immutable siblings.
+
+### Replaying the native decisions
+
+The following commands compare actual native selections against the
+archived independent menu table. Use a new working directory.
+
+```sh
+D=docs/adaptive-frames-v1
+python3 bench/vldb/pos_guard_replay.py "$D" --export "$WORK/panel"
+TL_GUARD_MENUS="$WORK/panel" TL_GUARD_RESULTS="$WORK/choices.csv" \
+  cargo test --release --locked -p triplelight-storage --lib \
+  disk_index::balance::guard::tests::replay_guard_menus -- --exact --ignored
+python3 bench/vldb/pos_guard_replay.py "$D" --audit "$WORK/choices.csv" > "$WORK/replay.csv"
+gzip -dc "$D/guard-summary.csv.gz" | cmp - "$WORK/replay.csv"
+```
+
+The replay test also has a directory stress mode. Add
+`TL_GUARD_FRAMES=4896750 TL_GUARD_CALLS=500 TL_GUARD_STRESS=best`
+and use a distinct results file per invocation. Repeat with
+`TL_GUARD_CALLS=1000` and stress values `directory`, `base` and `best`.
+Measure the test executable itself with `/usr/bin/time -l` on macOS,
+excluding compiler and Cargo memory. These controls repeat the
+1,024-frame adaptive WDBench sample to the desired directory size.
+They do not build the full underlying graph.
+
+To regenerate the physical Rust endpoint checks, add
+`TL_POS_ENDPOINT_REPLAY="$WORK/wd-physical.csv"` to the ignored
+`projected_pos_prices` test. Run for each store separately. The output
+omits the suite field. The [archive checker](pos_guard_builds.py)
+recomputes the native table digests from the independent reference
+table after removing that field.
+
+For the seven complete small inputs, run the following per layout. Use
+fresh, separate build targets for each source checkout. On switching
+worktrees, confirm Cargo actually compiled the storage library. The
+[archive](../../docs/adaptive-frames-v1/README.md#guarded-writer-results)
+records a case where the executable linked stale object code.
+
+```sh
+cargo build --release --locked -p triplelight --bin triplelight --example pos_projection_probe --features server
+cargo build --release --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bin wdbench-ids
+R="${CARGO_TARGET_DIR:-target}/release"
+TL_SHARED_POS=guard TL_ADAPTIVE=all TL_POS_READS_PER_K=1000 \
+  TL_POS_CALLS_PER_K=500 TL_POS_GUARD=best \
+  "$R/triplelight" build-disk "$INPUT" "$DB" --build-external --parallel-load=1 --build-memory-mb=64
+"$R/triplelight" verify "$DB"
+python3 bench/vldb/verify_frames.py "$BASE" "$DB"
+python3 bench/vldb/pos_cap_check.py "$DB" --rate 1000 --calls-per-k 500 --label "$LABEL" \
+  --options "$D/cap-options.csv.gz" --endpoints "$D/guard-options.csv.gz" \
+  --probe "$R/examples/pos_projection_probe"
+```
+
+Use an ordinary V5 base as `$BASE`. Each label identifies one exact
+65,537-row fixture. To replay the archived aggregates directly, run
+
+```sh
+python3 bench/vldb/pos_guard_builds.py "$D" --query-table "$WORK/queries.csv" > "$WORK/guard.json"
+cmp "$D/guard-query-summary.csv" "$WORK/queries.csv"
+cmp "$D/guard-summary.json" "$WORK/guard.json"
+```

@@ -1,0 +1,115 @@
+{
+  "test_sha256": "ed9925ba91f7b2273034d386d0c72f3fdc17f462c76a443ad591d7291840ede4",
+  "physical": {
+    "lubm": {
+      "rows": 4092,
+      "sha256": "15aa775582f93761e2d6b83fe5cc3f8c9052998b8740d472ae786378eee37806"
+    },
+    "bsbm": {
+      "rows": 4088,
+      "sha256": "b6ad3b7d0a0d5dd3fcf1f63e97d3dea39531618088bf7a10fd64f0a4ed6d1099"
+    },
+    "wd": {
+      "rows": 4091,
+      "sha256": "56c469109ca8d5d0ef5c62f5d5b0eb66746d660c32fc60729d3fef809040cb34"
+    }
+  },
+  "memory": [
+    {
+      "calls_per_k": 500,
+      "mode": "directory",
+      "frames": 4896750,
+      "cap": 2448375,
+      "ns": 42,
+      "peak_rss_bytes": 179830784
+    },
+    {
+      "calls_per_k": 500,
+      "mode": "base",
+      "frames": 4896750,
+      "cap": 2448375,
+      "ns": 411869500,
+      "peak_rss_bytes": 179929088
+    },
+    {
+      "calls_per_k": 500,
+      "mode": "best",
+      "frames": 4896750,
+      "cap": 2448375,
+      "ns": 5898305833,
+      "peak_rss_bytes": 179961856
+    },
+    {
+      "calls_per_k": 500,
+      "mode": "best",
+      "frames": 4896750,
+      "cap": 2448375,
+      "ns": 5575012000,
+      "peak_rss_bytes": 179961856
+    },
+    {
+      "calls_per_k": 500,
+      "mode": "base",
+      "frames": 4896750,
+      "cap": 2448375,
+      "ns": 403990208,
+      "peak_rss_bytes": 179929088
+    },
+    {
+      "calls_per_k": 500,
+      "mode": "directory",
+      "frames": 4896750,
+      "cap": 2448375,
+      "ns": 208,
+      "peak_rss_bytes": 179847168
+    },
+    {
+      "calls_per_k": 1000,
+      "mode": "directory",
+      "frames": 4896750,
+      "cap": 4896750,
+      "ns": 0,
+      "peak_rss_bytes": 179847168
+    },
+    {
+      "calls_per_k": 1000,
+      "mode": "base",
+      "frames": 4896750,
+      "cap": 4896750,
+      "ns": 374612000,
+      "peak_rss_bytes": 179929088
+    },
+    {
+      "calls_per_k": 1000,
+      "mode": "best",
+      "frames": 4896750,
+      "cap": 4896750,
+      "ns": 898124583,
+      "peak_rss_bytes": 179945472
+    },
+    {
+      "calls_per_k": 1000,
+      "mode": "best",
+      "frames": 4896750,
+      "cap": 4896750,
+      "ns": 847212625,
+      "peak_rss_bytes": 179945472
+    },
+    {
+      "calls_per_k": 1000,
+      "mode": "base",
+      "frames": 4896750,
+      "cap": 4896750,
+      "ns": 377171750,
+      "peak_rss_bytes": 179945472
+    },
+    {
+      "calls_per_k": 1000,
+      "mode": "directory",
+      "frames": 4896750,
+      "cap": 4896750,
+      "ns": 0,
+      "peak_rss_bytes": 179863552
+    }
+  ]
+}
