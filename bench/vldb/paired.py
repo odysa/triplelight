@@ -8,31 +8,7 @@ import platform
 import statistics
 import time
 from run_queries import run, server
-from workload import SUITES
-
-
-def variants():
-    # Previously unseen constants exercise reuse across requests without caching answers.
-    tree, ranges, anti = [q for _, q in SUITES["bsbm"][1]]
-    return [
-        ("tree_CA", tree.replace("#US", "#CA")),
-        ("range_overlap", ranges.replace("2026-02-", "2026-03-")
-                                .replace("2026-04-01T00:00:00", "2026-05-01T00:00:00", 1)
-                                .replace("2026-04-", "2026-07-")),
-        ("anti_type31", anti.replace("ProductType0", "ProductType31")),
-    ]
-
-
-def rankings():
-    """Stress ties, offsets and the high-cardinality fallback on the same groups."""
-    name, q = SUITES["bsbm"][1][1]
-    return [
-        (name, q),
-        variants()[1],
-        ("reversed", q.replace("DESC(", "ASC(").replace("LIMIT 10", "OFFSET 50 LIMIT 20")),
-        ("single", q.replace(" ?product LIMIT 10", " LIMIT 11")),
-        ("product_first", q.split("ORDER BY")[0] + "ORDER BY ?product LIMIT 10"),
-    ]
+from workload import SUITES, variants
 
 
 def main():
