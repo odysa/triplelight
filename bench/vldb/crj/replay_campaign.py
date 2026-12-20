@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-from workloads import bridges, closed_counts, closed_walks, domains, products, returns, supports
+from workloads import bridges, closed_counts, closed_walks, domains, open_counts, products, returns, supports
 
 
 def unpack(root, destination):
@@ -35,7 +35,9 @@ def unpack(root, destination):
 
 
 def fixture(folder, spec):
-    if spec["split"] == "domains":
+    if spec["split"] == "open-counts":
+        open_counts.generate(folder, spec["sizes"], spec["fanout"], spec["families"], spec["directions"])
+    elif spec["split"] == "domains":
         domains.generate(folder, spec["sizes"], spec["families"])
     elif spec["split"] == "closed-counts":
         closed_counts.generate(folder, spec["sizes"], spec["links"], spec["families"])
@@ -107,7 +109,7 @@ def check_logs(root, rows):
     for samples in rows.values():
         for r in samples:
             seen["events", r["worker"]].extend(r["batches"])
-            for name in ("factor", "support", "closed", "bridge", "domain"):
+            for name in ("factor", "support", "closed", "bridge", "domain", "open"):
                 if name + "_stats" in r:
                     seen[name, r["worker"]].extend(r[name + "_stats"])
     for (name, i), records in seen.items():
