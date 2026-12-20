@@ -970,59 +970,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         out
     }
 
-    fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
-        let limit = self.order_limit.take();
-        let direct = match limit {
-            Some(expr::order::Limit::Rows(top)) => Some(top),
-            _ => None,
-        };
-        let alias = self.order_alias(inner, expression, &input, direct);
-        if let (Some(top), Some(bound)) = (direct, alias)
-            && self.budget.is_none()
-            && let Some(result) = self.try_ranked_groups(inner, expression, bound, top, &input)
-        {
-            return result;
-        }
-        let mut rows = self.eval(inner, input);
-        phase::sort(|| {
-            let limit = limit.and_then(|goal| goal.apply(&mut rows, || self.check()));
-            self.sort_rows(expression, limit, rows, alias)
-        })
-    }
-
-    /// A fresh alias computed immediately below ORDER BY can supply the same pure expression.
-    fn order_alias<'p>(
-        &self,
-        inner: &'p GraphPattern,
-        keys: &[OrderExpression],
-        input: &[Row],
-        limit: Option<usize>,
-    ) -> Option<(&'p Expression, usize)> {
-        let GraphPattern::Extend { inner, variable, expression } = inner else { return None };
-        let uses_expression = keys.iter().any(|key| match key {
-            OrderExpression::Asc(e) | OrderExpression::Desc(e) => e == expression,
-        });
-        // A grouped join can also rank by the alias name, or rank by
-        // the group key alone and compute the alias only for winners.
-        let grouped = matches!(limit, Some(1..=512)) && self.budget.is_none()
-            && matches!(inner.as_ref(), GraphPattern::Join { .. })
-            && matches!(keys.first(), Some(OrderExpression::Asc(Expression::Variable(_))
-                | OrderExpression::Desc(Expression::Variable(_))));
-        if (!uses_expression && !grouped) || impure(expression) {
-            return None;
-        }
-        let col = self.var(variable);
-        if input.iter().any(|row| row[col] != UNBOUND) {
-            return None;
-        }
-        let mut names = Vec::new();
-        walk_vars(inner, &mut names);
-        walk_expr(expression, &mut names);
-        // If the expression errors, Extend leaves this fresh column unbound. The operand columns
-        // are unchanged, so ordering by the alias reproduces both values and expression errors.
-        (!names.iter().any(|name| name == variable.as_str())).then_some((expression, col))
-    }
-
     /// The first `need` solutions of `p` in index order, when `p` is a one-pattern BGP (optionally under a
     /// projection) evaluated from a single all-unbound row; `None` for any other shape (the caller evaluates fully).
     fn first_matches(&self, p: &GraphPattern, input: &[Row], need: usize) -> Option<Vec<Row>> {

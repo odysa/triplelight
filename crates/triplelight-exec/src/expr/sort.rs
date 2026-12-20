@@ -8,9 +8,9 @@ use super::order::order;
 use super::order_cmp;
 use crate::limits::spill;
 use crate::model::TermId;
-use crate::sparql::{Expression, OrderExpression};
+use crate::sparql::{Expression, GraphPattern, OrderExpression};
 use crate::storage::Snapshot;
-use crate::{storage_failure, Ctx, Row, UNBOUND};
+use crate::{impure, phase, storage_failure, walk_expr, walk_vars, Ctx, Row, UNBOUND};
 use std::cmp::Ordering;
 use crate::id_hash::FastMap;
 use triplelight_rdf::Term;
@@ -26,7 +26,62 @@ const KEY_BYTES: u64 = 48 + std::mem::size_of::<Option<super::Num>>() as u64;
 const MAX_RUNS: usize = spill::MAX_PARTITIONS;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    pub(crate) fn sort_rows(
+    /// Resolve all ORDER BY decisions here so only one operator can consume
+    /// an enclosing slice. Group ranking requires a plain row limit.
+    pub(crate) fn eval_order_by(&self, inner: &GraphPattern, expression: &[OrderExpression], input: Vec<Row>) -> Vec<Row> {
+        let limit = self.order_limit.take();
+        let direct = match limit {
+            Some(super::order::Limit::Rows(top)) => Some(top),
+            _ => None,
+        };
+        let alias = self.order_alias(inner, expression, &input, direct);
+        if let (Some(top), Some(bound)) = (direct, alias)
+            && self.budget.is_none()
+            && let Some(result) = self.try_ranked_groups(inner, expression, bound, top, &input)
+        {
+            return result;
+        }
+        let mut rows = self.eval(inner, input);
+        phase::sort(|| {
+            let limit = limit.and_then(|goal| goal.apply(&mut rows, || self.check()));
+            self.sort_rows(expression, limit, rows, alias)
+        })
+    }
+
+    /// A fresh alias computed immediately below ORDER BY can supply the same pure expression.
+    fn order_alias<'p>(
+        &self,
+        inner: &'p GraphPattern,
+        keys: &[OrderExpression],
+        input: &[Row],
+        limit: Option<usize>,
+    ) -> Option<(&'p Expression, usize)> {
+        let GraphPattern::Extend { inner, variable, expression } = inner else { return None };
+        let uses_expression = keys.iter().any(|key| match key {
+            OrderExpression::Asc(e) | OrderExpression::Desc(e) => e == expression,
+        });
+        // A grouped join can also rank by the alias name, or rank by
+        // the group key alone and compute the alias only for winners.
+        let grouped = matches!(limit, Some(1..=512)) && self.budget.is_none()
+            && matches!(inner.as_ref(), GraphPattern::Join { .. })
+            && matches!(keys.first(), Some(OrderExpression::Asc(Expression::Variable(_))
+                | OrderExpression::Desc(Expression::Variable(_))));
+        if (!uses_expression && !grouped) || impure(expression) {
+            return None;
+        }
+        let col = self.var(variable);
+        if input.iter().any(|row| row[col] != UNBOUND) {
+            return None;
+        }
+        let mut names = Vec::new();
+        walk_vars(inner, &mut names);
+        walk_expr(expression, &mut names);
+        // If the expression errors, Extend leaves this fresh column unbound. The operand columns
+        // are unchanged, so ordering by the alias reproduces both values and expression errors.
+        (!names.iter().any(|name| name == variable.as_str())).then_some((expression, col))
+    }
+
+    fn sort_rows(
         &self,
         expression: &[OrderExpression],
         limit: Option<usize>,
