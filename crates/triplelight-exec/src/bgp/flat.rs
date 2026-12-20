@@ -1,8 +1,20 @@
 //! Flat BGP execution and optional wide-table access.
-use super::{Bgp, table_plan};
+use super::{Bgp, Selection, table_plan};
 use crate::*;
 use std::time::Instant;
 use triplelight_core::wide::{TableCatalog, TableId};
+
+/// Keep first-seen order and every duplicate of a successful binding.
+fn retain_selected(rows: &mut Vec<TermId>, width: usize, (slot, mut test): Selection<'_>) {
+    let mut end = 0;
+    for at in (0..rows.len()).step_by(width) {
+        if test(rows[at + slot]) {
+            if end != at { rows.copy_within(at..at + width, end) }
+            end += width;
+        }
+    }
+    rows.truncate(end);
+}
 
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// The first, explicitly forced physical path. It unions every matching table
@@ -113,7 +125,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         };
         let mut applied = vec![false; filters.len()];
         let mut pruned = false;
-        let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>, _| {
+        let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>| {
             if !pruned && available.contains(&star.subject_slot) {
                 let mut kept = Vec::with_capacity(rows.len());
                 for row in rows.chunks_exact(width) {
@@ -161,7 +173,15 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
     ) -> Vec<TermId> {
-        self.eval_flat(patterns, rows, filters, false)
+        self.eval_flat(patterns, rows, filters, false, None)
+    }
+
+    /// A unary test on a guaranteed bound column of a triple-term-free
+    /// BGP starting from the empty mapping. Retain producer order.
+    pub(crate) fn select_bgp_keys(
+        &self, patterns: &[TriplePattern], key: usize, test: impl FnMut(TermId) -> bool,
+    ) -> Vec<TermId> {
+        phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some((key, Box::new(test)))))
     }
 
     fn eval_flat(
@@ -170,6 +190,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
         sample: bool,
+        mut selection: Option<Selection<'_>>,
     ) -> Vec<TermId> {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
         let mut tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, rows.len()));
@@ -195,7 +216,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             tr.note("ranges", ranges.len());
             tr.note("filters", filters.len())
         }
-        let (out, strategy) = on_data!(self, |g| {
+        let (mut out, strategy) = on_data!(self, |g| {
             let bgp = bgp::Bgp {
                 snap: g,
                 w,
@@ -275,7 +296,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     let mut applied: Vec<bool> = filters.iter()
                         .map(|(_, vs)| vs.iter().all(|slot| bound.contains(slot)))
                         .collect();
-                    let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>, _| {
+                    let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>| {
                         self.apply_filters(rows, w, filters, available, &mut applied, &mut numeric_filter_memo)
                     };
                     // The remaining patterns extend the table-produced rows
@@ -320,10 +341,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             } else {
                 let projection = self.projected_bgp.as_ref()
                     .filter(|p| unbound_start && p.matches(patterns));
-                let mut witnesses = projection.filter(|_| self.budget.is_none())
+                let distinct = projection.filter(|_| self.budget.is_none())
                     .and_then(|p| p.witnesses(&pats, w, |name| self.vars.get(name).copied()));
                 let mut applied = vec![false; filters.len()];
-                let mut post = |rows: &mut Vec<TermId>, bound: &HashSet<usize>, pi: usize| {
+                let mut filter = |rows: &mut Vec<TermId>, bound: &HashSet<usize>| {
                     self.apply_filters(
                         rows,
                         w,
@@ -332,17 +353,15 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         &mut applied,
                         &mut numeric_filter_memo,
                     );
-                    if let Some(state) = &mut witnesses {
-                        state.after_join(&pats[pi], bound, rows, || self.check());
-                    }
                 };
+                let mut post = super::Consumer { filter: &mut filter, distinct };
                 let result = match self.planned_order_est(&pats, &rows, &ranges, tr.is_some()) {
                     Some((order, est)) => {
                         if let Some(tr) = tr.as_mut() {
                             tr.planned(&order, est)
                         }
                         (
-                            bgp.eval_order(&pats, &order, flat, &mut post, tr.as_mut()),
+                            bgp.eval_order_with(&pats, &order, flat, &mut post, &mut selection, tr.as_mut()),
                             "planner",
                         )
                     }
@@ -350,15 +369,23 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
                             p.leaves(&pats, |name| self.vars.get(name).copied())
                         });
-                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, tr.as_mut()), "greedy")
+                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
                     }
                 };
-                if let (Some(state), Some(tr)) = (witnesses, tr.as_mut()) {
+                if let (Some(state), Some(tr)) = (post.distinct, tr.as_mut()) {
                     state.explain(tr);
                 }
                 result
             }
         });
+        // Wide tables, leapfrog and unsupported scans preserve their
+        // ordinary order. Filter before converting the flat IDs to rows.
+        if let Some(filter) = selection {
+            let _input = self.reserve(out.capacity() as u64 * 8);
+            retain_selected(&mut out, w, filter);
+            if let Some(tr) = tr.as_mut() { tr.note("path_selection", "late") }
+            self.check();
+        }
         if let Some(tr) = tr {
             tr.finish(strategy, out.len() / w)
         }
@@ -472,7 +499,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // Preserve order for slices, expressions and other consumers.
         let sample = filter_node.is_none() && slice_node.is_none() && distinct_node.is_none()
             && self.budget.is_none() && patterns.len() >= 3;
-        let flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample));
+        let flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample, None));
         let bgp_rows = flat.len() / w;
         bgp_op.finish(bgp_rows);
         if let Some(op) = filter_op { op.finish(bgp_rows); }
