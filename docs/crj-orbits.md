@@ -254,3 +254,120 @@ The guard limits the extra probes when these checks fail. It does not
 bound retries, wall time or peak process memory. Keeping this switch
 off by default allows separate evaluation of successful cases and
 unsuccessful speculation.
+
+## Local feasibility evidence
+
+The [local records](../bench/results/crj-open/orbit/) use the Apple
+Silicon host, two threads and private diagnostics. The repaired build
+is `01764bd6`. We disabled release LTO and used 16 codegen units.
+They are functional, memory and work measurements. Host load, policy
+order and cache history were uncontrolled, so timings are retained
+for inspection without estimating a speedup.
+
+### Synthetic checks
+
+The [first HTTP pilot](../bench/results/crj-open/orbit/eager.jsonl.gz)
+used the eager version, an 8 MiB budget and the 32 orbit fixtures.
+All 256 requests returned the independently derived typed count. The
+[repaired run](../bench/results/crj-open/orbit/deferred.jsonl.gz) used
+both interfaces, a 128 MiB cache and 1 and 8 MiB query budgets. These
+local diagnostics used the same binary for all arms. The disabled arm
+supplies the control.
+
+| Arm | Verified results | Memory limit |
+|---|---:|---:|
+| Disabled | 204 | 56 |
+| Count | 248 | 12 |
+| Compact | 258 | 2 |
+| Chain | 260 | 0 |
+| Cover | 260 | 0 |
+| Recover | 260 | 0 |
+| Reciprocal | 258 | 2 |
+| Orbit | 260 | 0 |
+
+All 2,080 attempts are accounted for, including 72 refusals. Each of
+the 2,008 successful typed counts matched the independent formulas.
+The 32,768-node chain produced 98,305 witnesses. At 1 MiB compact and
+reciprocal both failed on this query in both interfaces. Orbit completed
+with 65,536 charged probes and a 336-byte reservation for the search,
+without any compact frontier.
+
+The following are observations from the embedded 1 MiB forward pass.
+Each generated graph has size parameter 192. The [generator](../bench/vldb/crj/workloads/open_counts.py)
+also supplies the opposite direction and a smaller size.
+
+| Case | Covered | Recovered | Compact roots | Charged probes | Outcome |
+|---|---:|---:|---:|---:|---|
+| Weighted chain | 191 | 0 | 0 | 764 | All active weights folded |
+| Cycle and stray edge | 192 | 0 | 0 | 767 | Stray edge has no demand |
+| Cycle and one missed key | 192 | 1 | 0 | 771 | Separate functional walk |
+| Cycle and one branching key | 192 | 1 | 1 | 769 | One compact fallback |
+| Cycle and two missed keys | 0 | 0 | 0 | 3,104 | 192-key sum discarded, final reverse BFS |
+| Lasso | 192 | 0 | 0 | 1,117 | Distinct tail and cycle weights |
+| Late branch | 0 | 0 | 1 | 762 | First walk rejected, also retried individually |
+| One-way neighbor | 0 | 0 | 2 | 4 | No reciprocal reuse |
+
+The two missed keys force complete rejection despite covering 192 of
+194 keys. The probe cap is reached before compact union also declines.
+On both overlap and disjoint-leaf two-way cases the reciprocal check
+resolved one of the two roots from the other. The effort can be wasted
+when a long walk branches near its end.
+
+### Billion-triple graph
+
+For each of the [embedded](../bench/results/crj-open/orbit/ids/) and
+[HTTP](../bench/results/crj-open/orbit/http/) workers, six arms ran
+derived counts at 1, 8 and 1,024 MiB for the three WDBench requests.
+All 108 typed aggregates matched the [HDT reference](crj-open-reference.md).
+The four additional original projections at 1,024 MiB matched their
+independent bags. Both 39,251-row `paths/143` answers carry the primary
+`unsupported_bnode` status and pass the secondary blank-node-aware
+comparison. The two `paths/155` projections match all 654,777 rows.
+`paths/144` remains count-only. Original projections and derived
+aggregates must be reported separately.
+
+| Query | Answer | Functional roots | Compact roots | Induced seeks, compact | Induced seeks, orbit | Extra probes | Charged scratch, orbit |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `paths/143` | 39,251 | 0 | 0 | 0 | 0 | 0 | 336 B |
+| `paths/144` | 28,205,549 | 750 | 1,008 | 525,908 | 523,640 | 4,998 | 3,408 B |
+| `paths/155` | 654,777 | 443 | 811 | 283,562 | 282,182 | 3,497 | 98,640 B |
+
+Neither nonempty real overlap was fully covered. The algorithm did
+not reuse any preceding reciprocal pair. It saved under 0.5% of
+induced seeks in each case and added more certificate probes than
+the number of induced seeks saved. These units have different costs.
+The measured work argues against choosing this policy by default.
+`paths/144` motivates a different experiment. Its large incoming leaf
+ranges coexist with just 1,758 keys which have both incoming and outgoing
+step edges. Building their sparse transpose may eliminate repeated
+induced discovery.
+
+### Reproduction
+
+Use the [existing HDT and worker setup](crj-open.md) and two separate
+binary directories for same-boot comparisons. For the local diagnostic
+schedule set `main` and `release` to the same candidate directory,
+omit `main` from the policy list, request only `--passes diagnostics`,
+and use `--threads 2 --cache-mb 128`.
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/workloads
+python3 -B -m unittest discover -s bench/vldb/crj -p test_open_ablation.py
+python3 -B -m unittest discover -s bench/vldb/crj/reference/open
+python3 -B bench/vldb/crj/open_ablation.py "$output" \
+  --main "$main" --release "$release" --threads 4 --cache-mb 512 \
+  --profiles default pressure orbit --memory-mb 1 8 \
+  --policies main disabled open-count open-compact open-chain open-cover \
+    open-recover open-reciprocal open-orbit
+```
+
+The full schedule includes 2,340 diagnostics and 20,160 timed-worker
+requests, of which 5,040 are warmups. Both interfaces run with one
+active query at a time. The first request in a process is a worker
+cold start. No OS cache eviction is implied. Only the pressure fixtures
+are timed at 1 MiB. The [pilot replay](../bench/vldb/crj/test_open_ablation.py)
+regenerates the corpus and reconstructs each receipt and diagnostic
+sidecar from the sample stream before validating it. The
+[HDT replay](../bench/vldb/crj/reference/open/test_receipts.py) checks
+the reference identity, original and derived requests, result signatures
+and independent posting volumes.

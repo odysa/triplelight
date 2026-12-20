@@ -1,5 +1,6 @@
 """The recommended run includes refusals, cold starts and warm samples."""
 from collections import Counter, defaultdict
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -107,7 +108,31 @@ class PilotEvidence(unittest.TestCase):
                         outcomes.update(self.review(batch, stream, suites[batch["suite"]]))
                 self.assertEqual(outcomes, counts)
 
-    def review(self, batch, stream, fixture):
+    def test_eager_and_deferred_orbit_diagnostics(self):
+        base = Path(__file__).resolve().parents[2] / "results/crj-open/orbit"
+        with tempfile.TemporaryDirectory() as tmp:
+            suites = {}
+            for name, profile in EXPERIMENTS.items():
+                path = Path(tmp) / name
+                suites[name] = generate(path, **profile), checksum(path / "manifest.json")
+            for version, counts in (("eager", dict(ok=256)), ("deferred", dict(ok=2008, memory_limit=72))):
+                expected = {("orbit", "http", 8)} if version == "eager" else {
+                    (suite, mode, cap) for suite in suites for mode in ("ids", "http") for cap in (1, 8)}
+                outcomes = Counter()
+                with gzip.open(base / (version + ".jsonl.gz"), "rb") as stream:
+                    for line in stream:
+                        batch = json.loads(line)
+                        manifest = batch["manifest"]
+                        expected.remove((batch["suite"], manifest["mode"], manifest["memory_mib"]))
+                        self.assertTrue(manifest["diagnostics"])
+                        self.assertEqual((manifest["threads"], manifest["cache_mib"]), (2, 128))
+                        self.assertEqual(list(manifest["policy_controls"]),
+                                         ["disabled", "open-count", "open-compact", *ORBIT_TAGS])
+                        outcomes.update(self.review(batch, stream, suites[batch["suite"]], historical=False))
+                self.assertEqual(expected, set())
+                self.assertEqual(outcomes, counts)
+
+    def review(self, batch, stream, fixture, historical=True):
         manifest, receipt = batch["manifest"], batch["receipt"]
         files = defaultdict(bytearray)
         files["manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
@@ -116,8 +141,9 @@ class PilotEvidence(unittest.TestCase):
         # domain arms. Verify their exact old layout without weakening inspect().
         for arm, values in manifest["policy_controls"].items():
             current = controls(arm)
-            for key in ("support", "closed", "bridge", "domain"):
-                self.assertIsNone(current.pop(key))
+            if historical:
+                for key in ("support", "closed", "bridge", "domain"):
+                    self.assertIsNone(current.pop(key))
             self.assertEqual(values, current)
         order = [(0, arm) for arm in arms] if manifest["diagnostics"] else list(schedule(arms, 1))
         self.assertEqual(manifest["schedule"], [list(v) for v in order])
