@@ -7,6 +7,15 @@ The underlying HDT reader can allocate for lengths from file headers.
 The Rust crate has its own lockfile. The database and query server have
 no dependency on the HDT parser or its query index.
 
+## Compare the archived WDBench inputs
+
+The [full comparison](../../../docs/perf-vldb-wave49.md) reads the raw HDT
+dictionary and consumes decompressed source rows once on standard input.
+It checks the two sets of decoded fields before constructing a derived base.
+Follow the linked commands to check the pinned file hashes and compare
+the output against the recorded source digest. The comparison does not
+need a TripleLight base or an HDT search index.
+
 ## Reproduce the derived WDBench base
 
 Obtain the HDT from the [Zenodo release](https://doi.org/10.5281/zenodo.13741626).

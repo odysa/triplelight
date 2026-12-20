@@ -63,6 +63,10 @@ each request, outside the measured interval. Filesystem caches remain warm.
 
 ## Compare HTTP and embedded Rust
 
+[Six fresh starts per arm](blocks.md) measures one warm suite and one timed suite per
+process. It supports paired HTTP and owned Rust comparisons, resource controls and
+offline checking. The commands below use repeated calls within each process.
+
 [Cross-engine setup and matching](engines/README.md) covers the generated
 LUBM, WatDiv and BSBM inputs. The [Oxigraph runner](oxigraph/README.md)
 uses the same owned-result protocol. See the [same-host comparison](../../docs/perf-vldb-wave22.md).

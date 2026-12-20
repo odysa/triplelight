@@ -1,0 +1,75 @@
+{
+  "triples": 269313,
+  "sha256": "b8fc8c7bdc7511552355568925bec8fba56a400b2bb38d32d88d43fdf9c3642b",
+  "answers": {
+    "forward": [
+      65536,
+      "1704f74f13c306bd6179a103f558692a653aa499217e05d4bb8345043e514588"
+    ],
+    "sparse_first": [
+      65536,
+      "1704f74f13c306bd6179a103f558692a653aa499217e05d4bb8345043e514588"
+    ],
+    "reverse": [
+      65536,
+      "1704f74f13c306bd6179a103f558692a653aa499217e05d4bb8345043e514588"
+    ],
+    "mixed": [
+      65536,
+      "1704f74f13c306bd6179a103f558692a653aa499217e05d4bb8345043e514588"
+    ],
+    "dense": [
+      65536,
+      "678de242ded0eb3417836e34314fc7fe8dbf19d27605b467b2645a0af22098ca"
+    ],
+    "complete": [
+      65536,
+      "5bd3574252b31de9d57545424f641f22b3da2bc0640eefe73d5fd4f8a8d14691"
+    ],
+    "filter_control": [
+      65536,
+      "1704f74f13c306bd6179a103f558692a653aa499217e05d4bb8345043e514588"
+    ],
+    "two_three": [
+      86016,
+      "5ba9447d4c02dc71d2f95244d8e86ae383e79f005ec66b6146cdff84cf3593f3"
+    ],
+    "three_two": [
+      86016,
+      "2f7cc413fdff02c21e23b1400017cec489e9ad1fbd5e984fc48f32640d99e52c"
+    ],
+    "miss": [
+      65536,
+      "e0f0a52f34a681697aefeb9357e3ca8422c663842f4474375cb4cca9ec0593bf"
+    ],
+    "fixed": [
+      65536,
+      "d9d88f3c2a2b25de9ff1c0b6277cbebda8da3d630ce4827d4c8645141f05fc0f"
+    ],
+    "duplicate": [
+      131072,
+      "422a9b6a69495f92921c980686e5f7be148ae938eef55aefccb960c7595045de"
+    ],
+    "partial_control": [
+      131072,
+      "4d4cd5ce15c49087e41d205ac59d6f7023854a294dfdc19502ff53bb70a02f1c"
+    ]
+  },
+  "items": 65536,
+  "query_sha256": {
+    "forward": "fac43a36a3126ef452dc8a9669565781775df1d5c613ff246b73f1e7155ff1e5",
+    "sparse_first": "4c66a27866ad573b4977b49c64cd2d0d31de2d11d24b3842a8a6115fcac8fcf2",
+    "reverse": "5e4713b0704b5fb5081edcfa629e0d07e2ae794410af4d41bb5cca3b867ee0d6",
+    "mixed": "91320da24cec2a2ef6f8b223a2a5c2767d7fe3c54ea4cb7b61147fcafbbb1bc5",
+    "dense": "3128aa4ee9297bf380458feca4204e219f077299dddbbd13950c5f0764ba4349",
+    "complete": "c67b1bda95e693306bc895ffc34fc3ddaf98c8a0b80f5344659948507abffb0c",
+    "filter_control": "881f8d8337cdb0382ca799edcee5919ea2b5419b278b288676486d337e67b339",
+    "two_three": "f51b96928ba007d2bb32b8693cc59ac3e8c700cd87e05008ce1317317b686341",
+    "three_two": "5111f04a3ed58aed289ffac49612d6d7f8e7248dfe044e82bf6849b7285a5f33",
+    "miss": "70d5817d4fc622ef7e83c63625bb8acc1d02129a05f94dd4e23ee08d8cbd70bc",
+    "fixed": "fd61c4a949c06a8dd05de68a9e3afa26e1f0e8cc13811b08a2f95ccc53f859d6",
+    "duplicate": "637de2b235f0f04a0f4e1555d9bcf54ec5cfa6361ce3d74ed7319d7fdcd369ab",
+    "partial_control": "b44c30d30c80a9eae7597f91f50c8cf628af5b5216364925df0bff7dc3742f2a"
+  },
+  "manifest_sha256": "a3c9854b7c8319b9768eee651cf36f649507fc0ebd733cabf279a230087ea086"
+}

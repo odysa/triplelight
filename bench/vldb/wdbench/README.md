@@ -12,8 +12,11 @@ import and deep verification receipts with the query evidence.
 The input is the [Zenodo HDT release](https://doi.org/10.5281/zenodo.13741626)
 with 1,253,567,798 triples. The [registered A3 plan](../../../docs/eval-plan/PLAN.md)
 uses the Figshare graph, whose [loader](../../eval/datasets.sh) checks
-1,257,169,959 source lines. Keep the two evaluations separate. The HDT run
-cannot satisfy A3 without an equivalence proof. The harness checks the triple
+1,257,169,959 source lines. [Wave 49](../../../docs/perf-vldb-wave49.md)
+matched every decoded source row against the original HDT and accounted for
+3,602,161 repetitions. This establishes set equality in the original HDT
+field representation. Keep the derived measurements separate because they
+use the substitutions below. The harness checks the triple
 count and records the base manifest hash. Retain the import receipt separately
 to substantiate provenance and graph identity.
 
@@ -311,6 +314,12 @@ and `mapped_triples=56` in the reference and `cross_variant=false` in
 the candidate receipt. Compare complete typed bags only. The fixture
 tests independently materialize a converted graph and check every triple,
 constant lookups, shared bindings, joins, OPTIONAL and property paths.
+
+### Public comparison receipts
+
+Use the [offline audit](audit.md) to check campaign completeness, create
+public packs without query text or host data and compare full or gate
+answers by graph, mode and mapping sensitivity.
 
 ### Separate blank-node diagnostic
 

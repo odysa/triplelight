@@ -1,6 +1,6 @@
-//! Ascending IRI top-k for dictionaries sorted by N-Triples spelling.
+//! IRI top-k for dictionaries sorted by N-Triples spelling.
 //!
-//! Let w be the lexically last of the k smallest (ID, position) pairs.
+//! For ascending order let w be the lexically last of the k smallest (ID, position) pairs.
 //! An excluded IRI lexically before w can only be a proper prefix of w:
 //! otherwise the first differing byte would have put it before w in the
 //! dictionary as well. At that prefix the next byte of w must sort before
@@ -9,6 +9,7 @@ use crate::id_hash::IdMap;
 use crate::model::{TermId, id_tag};
 use crate::storage::Dictionary;
 use crate::storage_failure;
+use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use triplelight_rdf::{NamedNode, Term};
 
@@ -22,16 +23,82 @@ fn retain<T: Ord>(heap: &mut BinaryHeap<T>, top: usize, item: T) {
 
 /// The selector skips rows outside the cutoff tie. Both scans visit rows
 /// in input order, and carry the original position to preserve all ties.
-pub(super) fn ascending(
+pub(super) fn select(
     dict: &(impl Dictionary + ?Sized),
     rows: usize,
     top: usize,
+    desc: bool,
     id: impl Fn(usize) -> Option<TermId>,
     check: &mut impl FnMut(),
 ) -> Option<Vec<usize>> {
     if !dict.iri_ids_in_text_order() {
         return None;
     }
+    if desc {
+        descending(dict, rows, top, id, check)
+    } else {
+        ascending(dict, rows, top, id, check)
+    }
+}
+
+/// The dictionary orders `<iri>`, while ORDER BY compares just `iri`.
+/// The highest excluded serialized key is an upper bound on the *values*
+/// of every excluded row: removing the final '>' strictly decreases a
+/// string. Oversample a bounded prefix and accept it only if the kth
+/// actual value clears that bound. Long prefix chains can require the
+/// ordinary sort. Reversing an ascending result would reverse ties too.
+fn descending(
+    dict: &(impl Dictionary + ?Sized),
+    rows: usize,
+    top: usize,
+    id: impl Fn(usize) -> Option<TermId>,
+    check: &mut impl FnMut(),
+) -> Option<Vec<usize>> {
+    let window = 2 * top + 16;
+    let mut heap = BinaryHeap::with_capacity(window + 1);
+    for i in 0..rows {
+        if i.is_multiple_of(4096) {
+            check();
+        }
+        let Some(key) = id(i) else { continue };
+        if id_tag::of(key) != id_tag::IRI {
+            return None;
+        }
+        retain(&mut heap, window + 1, (Reverse(key), i));
+    }
+    let read = |key| {
+        let Term::NamedNode(iri) = dict.resolve(key).unwrap_or_else(|e| storage_failure(e)) else {
+            return None;
+        };
+        (iri.as_str().len() <= 1024).then_some(iri)
+    };
+    let fence = if heap.len() > window {
+        let (Reverse(key), _) = heap.pop()?;
+        Some(read(key)?)
+    } else {
+        None
+    };
+    let mut winners = Vec::with_capacity(heap.len());
+    for (Reverse(key), i) in heap {
+        winners.push((read(key)?, i));
+    }
+    winners.sort_unstable_by(|(a, i), (b, j)| b.as_str().cmp(a.as_str()).then(i.cmp(j)));
+    if let Some(upper) = fence {
+        let bound = upper.as_str().bytes().chain(std::iter::once(b'>'));
+        if winners[top - 1].0.as_str().bytes().cmp(bound).is_lt() {
+            return None;
+        }
+    }
+    Some(winners.into_iter().take(top).map(|(_, i)| i).collect())
+}
+
+fn ascending(
+    dict: &(impl Dictionary + ?Sized),
+    rows: usize,
+    top: usize,
+    id: impl Fn(usize) -> Option<TermId>,
+    check: &mut impl FnMut(),
+) -> Option<Vec<usize>> {
     let mut heap = BinaryHeap::with_capacity(top);
     for i in 0..rows {
         if i.is_multiple_of(4096) {
@@ -217,6 +284,75 @@ mod tests {
                     assert_eq!(one.unwrap(), expected[..top]);
                     assert_eq!(dict.reads.get(), top);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn descending_cutoff_proves_or_declines_prefixes_and_duplicate_ties() {
+        let dict = Dict::new(
+            ["urn:x", "urn:x1", "urn:x9", "urn:y"]
+                .into_iter()
+                .map(str::to_owned),
+        );
+        let id = |s: &str| {
+            dict.lookup(&NamedNode::new(s).unwrap().into())
+                .unwrap()
+                .unwrap()
+        };
+        let mut keys = vec![id("urn:x"); 90];
+        keys.push(id("urn:x9"));
+        // The best actual value hides behind many copies of a shorter name.
+        assert!(descending(&dict, keys.len(), 1, |i| Some(keys[i]), &mut || {}).is_none());
+        keys.extend([id("urn:y"); 4]);
+        assert_eq!(
+            descending(&dict, keys.len(), 3, |i| Some(keys[i]), &mut || {}),
+            Some(vec![91, 92, 93])
+        );
+        keys[0] = TermId(id_tag::LITERAL << 60);
+        assert!(descending(&dict, keys.len(), 3, |i| Some(keys[i]), &mut || {}).is_none());
+    }
+
+    #[test]
+    fn descending_prefix_is_stable_for_primary_and_cutoff_columns() {
+        let dict = Dict::new((0..12000).map(|i| format!("urn:頁{i}")));
+        let n = 24576;
+        let id = |i: usize| TermId(BASE + ((i * 4021 + 31) % dict.keys.len()) as u64);
+        for better in [0, 7] {
+            let primary = |i| if i < better { 0 } else { 1 };
+            let mut expected: Vec<_> = (0..n).collect();
+            expected.sort_by_key(|&i| (primary(i), Reverse(dict.text(id(i)))));
+            for top in [1, 3, 10, 14, 100, 512] {
+                if better == 0 {
+                    dict.reads.set(0);
+                    let prefix = ranked_top(
+                        n,
+                        &[true],
+                        top,
+                        &dict,
+                        |i, _| id(i),
+                        |_| panic!("eager decode"),
+                        || {},
+                    );
+                    assert_eq!(prefix.unwrap(), expected[..top]);
+                    assert!(dict.reads.get() <= 2 * top + 17);
+                }
+                let prefix = ranked_top(
+                    n,
+                    &[false, true],
+                    top,
+                    &dict,
+                    |i, k| if k == 0 { TermId(primary(i)) } else { id(i) },
+                    |key| {
+                        if key.0 < BASE {
+                            Some(Literal::from(key.0 as i64).into())
+                        } else {
+                            Some(dict.resolve(key).unwrap())
+                        }
+                    },
+                    || {},
+                );
+                assert_eq!(prefix.unwrap(), expected[..top]);
             }
         }
     }

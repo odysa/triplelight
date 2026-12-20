@@ -1,0 +1,312 @@
+{
+  "memory_mib": 1,
+  "oracle_sha256": "9b0296f4ee80c859f30d139231d400f406d72569984f4d36a071b1b1380dfa2f",
+  "versions": {
+    "A": {
+      "binary_sha256": "ceafedfe85d1a763e782c40e2391942bfb54838e6706dac16b7b4799333ac744",
+      "results": {
+        "sinks": {
+          "answer": [
+            2050,
+            "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "backward": {
+          "answer": [
+            2049,
+            "9d4c5912bca0a3c917aa2585e1503329d0dd4ecd6ddc6eaaf1cb6d59a6aa3806"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "sinks2": {
+          "answer": [
+            2050,
+            "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "forward": {
+          "answer": [
+            2048,
+            "92e45d9d5cb12158c5413671cd4ca3b276c7938a36d4dda1e22ae0a87e830263"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "dense": {
+          "answer": [
+            41,
+            "ec237596667781463b396e69f3daeba797ce083a4b7d4d349fcca838211ea1d5"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "dense_rev": {
+          "answer": [
+            40,
+            "c5eafe4086bf99b5ab5e8b41b7af47cdfa29f61e7789fa95d0b99292981dfc9b"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "optional": {
+          "answer": [
+            2049,
+            "9d4c5912bca0a3c917aa2585e1503329d0dd4ecd6ddc6eaaf1cb6d59a6aa3806"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "chain": {
+          "answer": [
+            320,
+            "a4681a9c0c477d314bebe06739c192172e45f2e8085df1e33a3d23cb434f4418"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "ring": {
+          "answer": [
+            320,
+            "54756f96865a18ea038e407cfccf79dca9ecbef916b2c86ad20d6989c4e7e9e1"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "mixed": {
+          "answer": [
+            379,
+            "ebc7d499567e5f1cb7b5a9685a24f396ac121c24b470ff36929f5c0dcef20abf"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "mixed_rev": {
+          "answer": [
+            380,
+            "8fdea7cb74f66bbebcf9231f008a0b200d033c752885c75281c90c72d11c3a01"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "divert": {
+          "answer": [
+            371,
+            "e71e4246740fce5813baf3abc9fd043d15024156039b2f8c920d0f50d0db25ca"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "outside": {
+          "answer": [
+            1,
+            "5f6cce2d83681d2e28a05cda551026662f9db6de901fffdfe58fc14de9072343"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "noreach": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "control": {
+          "answer": [
+            4100,
+            "6c1eecc9f65d2e351b26ceeef5df0744168c5f99a657bd8868dc4a78b325fc3f"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            2050,
+            "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+          ],
+          "status": 200,
+          "plan": []
+        }
+      }
+    },
+    "B": {
+      "binary_sha256": "e70b44cb8192adbcb125f636cccc22323524b17ff07e889297b0ec57b03aa83c",
+      "results": {
+        "sinks": {
+          "answer": [
+            2050,
+            "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "backward": {
+          "answer": [
+            2049,
+            "9d4c5912bca0a3c917aa2585e1503329d0dd4ecd6ddc6eaaf1cb6d59a6aa3806"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "sinks2": {
+          "answer": [
+            2050,
+            "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "forward": {
+          "answer": [
+            2048,
+            "92e45d9d5cb12158c5413671cd4ca3b276c7938a36d4dda1e22ae0a87e830263"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "dense": {
+          "answer": [
+            41,
+            "ec237596667781463b396e69f3daeba797ce083a4b7d4d349fcca838211ea1d5"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "dense_rev": {
+          "answer": [
+            40,
+            "c5eafe4086bf99b5ab5e8b41b7af47cdfa29f61e7789fa95d0b99292981dfc9b"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "optional": {
+          "answer": [
+            2049,
+            "9d4c5912bca0a3c917aa2585e1503329d0dd4ecd6ddc6eaaf1cb6d59a6aa3806"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "chain": {
+          "answer": [
+            320,
+            "a4681a9c0c477d314bebe06739c192172e45f2e8085df1e33a3d23cb434f4418"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "ring": {
+          "answer": [
+            320,
+            "54756f96865a18ea038e407cfccf79dca9ecbef916b2c86ad20d6989c4e7e9e1"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "mixed": {
+          "answer": [
+            379,
+            "ebc7d499567e5f1cb7b5a9685a24f396ac121c24b470ff36929f5c0dcef20abf"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "mixed_rev": {
+          "answer": [
+            380,
+            "8fdea7cb74f66bbebcf9231f008a0b200d033c752885c75281c90c72d11c3a01"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "divert": {
+          "answer": [
+            371,
+            "e71e4246740fce5813baf3abc9fd043d15024156039b2f8c920d0f50d0db25ca"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "outside": {
+          "answer": [
+            1,
+            "5f6cce2d83681d2e28a05cda551026662f9db6de901fffdfe58fc14de9072343"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "noreach": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        },
+        "control": {
+          "answer": [
+            4100,
+            "6c1eecc9f65d2e351b26ceeef5df0744168c5f99a657bd8868dc4a78b325fc3f"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            2050,
+            "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-frontier"
+          ]
+        }
+      }
+    }
+  }
+}
