@@ -134,12 +134,14 @@ def main():
     binaries = {"A": args.baseline.resolve(), "B": args.candidate.resolve()}
     scenarios = list(workload())
     signatures = {}
+    boot = Path("/proc/sys/kernel/random/boot_id")
     receipt = dict(
         dataset="synthetic", builder=digest(args.builder.read_bytes()), input_sha256=digest(source.read_bytes()),
         manifest_sha256=digest((store / "MANIFEST").read_bytes()),
         binaries={key: digest(path.read_bytes()) for key, path in binaries.items()},
         policy={k: v for k, v in vars(controls).items() if k != "store"},
         answers={name: answer for name, _, _, answer in scenarios},
+        boot=boot.read_text().strip() if boot.exists() else None,
         system=platform.system(), kernel=platform.release(), machine=platform.machine(),
         threads=os.environ.get("RAYON_NUM_THREADS"), runs=args.runs, blocks=[],
     )
