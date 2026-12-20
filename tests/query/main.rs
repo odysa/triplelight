@@ -10,6 +10,8 @@ mod exec;
 mod functions;
 mod optimizer;
 mod optional;
+mod distinct_witnesses;
+mod distinct_top;
 mod paths;
 mod range_pushdown;
 #[cfg(feature = "rdfs")]

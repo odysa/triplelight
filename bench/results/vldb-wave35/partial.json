@@ -1,0 +1,411 @@
+{
+  "complete": true,
+  "timestamp": "2026-12-20T04:55:43Z",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "machine": "x86_64",
+  "cpus": 4,
+  "environment": {
+    "RAYON_NUM_THREADS": "4",
+    "TRIPLELIGHT_DEDUP_TERMS": null,
+    "TRIPLELIGHT_DEDUP_MAP_MB": null
+  },
+  "sequence": "ABBA",
+  "verify_store": "last A",
+  "verify_cache": "native default (RAM/4, 256 MiB if unknown)",
+  "binary_sha256": {
+    "A": "70804e0f4dd44fd22017750f73f312a9d37160739103ef303500550cee8e9271",
+    "B": "3761bb7df1837225cba423c74c1c7e3ef13c429c48d80b8637d5cf01af959676"
+  },
+  "input_sha256": {
+    "partial": "a30409006345e6a82007a92aa1349bd78bb10822e928acc711b9fd9ecda678f7"
+  },
+  "input_bytes": {
+    "partial": 142606336
+  },
+  "suites": {
+    "partial": {
+      "four": {
+        "build_flags": [
+          "--build-external",
+          "--orders=4"
+        ],
+        "build": [
+          {
+            "label": "A",
+            "wall_s": 1.152357212,
+            "cpu_s": 3.961117,
+            "user_s": 3.781203,
+            "sys_s": 0.179914,
+            "peak_rss_bytes": 268894208,
+            "sample_space_ms": 100,
+            "space_samples": 12,
+            "peak_sampled_allocated_bytes": 69201920
+          },
+          {
+            "label": "B",
+            "wall_s": 1.077930624,
+            "cpu_s": 3.467588,
+            "user_s": 3.290966,
+            "sys_s": 0.176622,
+            "peak_rss_bytes": 199827456,
+            "sample_space_ms": 100,
+            "space_samples": 11,
+            "peak_sampled_allocated_bytes": 66330624
+          },
+          {
+            "label": "B",
+            "wall_s": 1.06500158,
+            "cpu_s": 3.439047,
+            "user_s": 3.255365,
+            "sys_s": 0.18368199999999998,
+            "peak_rss_bytes": 199979008,
+            "sample_space_ms": 100,
+            "space_samples": 11,
+            "peak_sampled_allocated_bytes": 67117056
+          },
+          {
+            "label": "A",
+            "wall_s": 1.134110446,
+            "cpu_s": 3.934649,
+            "user_s": 3.730616,
+            "sys_s": 0.204033,
+            "peak_rss_bytes": 267051008,
+            "sample_space_ms": 100,
+            "space_samples": 12,
+            "peak_sampled_allocated_bytes": 70512640
+          }
+        ],
+        "verify": [
+          {
+            "label": "A",
+            "wall_s": 0.922620667,
+            "cpu_s": 3.467861,
+            "user_s": 3.11408,
+            "sys_s": 0.35378099999999996,
+            "peak_rss_bytes": 510238720
+          },
+          {
+            "label": "B",
+            "wall_s": 0.969542452,
+            "cpu_s": 3.640101,
+            "user_s": 3.273091,
+            "sys_s": 0.36701,
+            "peak_rss_bytes": 510423040
+          },
+          {
+            "label": "B",
+            "wall_s": 0.925649625,
+            "cpu_s": 3.477738,
+            "user_s": 3.106339,
+            "sys_s": 0.371399,
+            "peak_rss_bytes": 510562304
+          },
+          {
+            "label": "A",
+            "wall_s": 0.903011463,
+            "cpu_s": 3.3755620000000004,
+            "user_s": 3.013609,
+            "sys_s": 0.36195299999999997,
+            "peak_rss_bytes": 510291968
+          }
+        ],
+        "median_wall_s": {
+          "build": {
+            "A": 1.1432338290000001,
+            "B": 1.071466102,
+            "speedup": 1.0669808656251825
+          },
+          "verify": {
+            "A": 0.912816065,
+            "B": 0.9475960385,
+            "speedup": 0.9632966242080803
+          }
+        },
+        "files": {
+          "MANIFEST": {
+            "bytes": 170,
+            "sha256": "f777b5670d43d16ee85ef211e90690e1ecd0f87272c4acf4d75a0101fc17a561"
+          },
+          "dictionary.unified": {
+            "bytes": 22535,
+            "sha256": "d52f1e6aab9d0382dc99cd4f94cef2cd409b79ffe03a89d0cd7c7a5c7bc0e485"
+          },
+          "osp": {
+            "bytes": 5226552,
+            "sha256": "6060bae5d9a7e1c66bd800543b5092a3d07c4c7ab429acb79f6997d8fb5405e8"
+          },
+          "pos": {
+            "bytes": 5226552,
+            "sha256": "2b7d970d8228d976268ab3206d9d322ce734f8f0023c863682598aa03e2e613a"
+          },
+          "pso": {
+            "bytes": 5226552,
+            "sha256": "1ba83833acf952dc10aec172cd17103d48b12842a846e8becc18afbd7e3928aa"
+          },
+          "spo": {
+            "bytes": 5226552,
+            "sha256": "b8f461ada56978714aa3d59ed34ff64a8e710852180d50c6aff632184bf547e1"
+          }
+        }
+      },
+      "low_memory": {
+        "build_flags": [
+          "--build-external",
+          "--orders=4",
+          "--build-memory-mb=65"
+        ],
+        "build": [
+          {
+            "label": "A",
+            "wall_s": 1.392037736,
+            "cpu_s": 3.835356,
+            "user_s": 3.539406,
+            "sys_s": 0.29595,
+            "peak_rss_bytes": 124420096,
+            "sample_space_ms": 100,
+            "space_samples": 14,
+            "peak_sampled_allocated_bytes": 264847360
+          },
+          {
+            "label": "B",
+            "wall_s": 1.220179365,
+            "cpu_s": 2.6810519999999998,
+            "user_s": 2.4671279999999998,
+            "sys_s": 0.213924,
+            "peak_rss_bytes": 92778496,
+            "sample_space_ms": 100,
+            "space_samples": 13,
+            "peak_sampled_allocated_bytes": 167804928
+          },
+          {
+            "label": "B",
+            "wall_s": 1.227040185,
+            "cpu_s": 2.694298,
+            "user_s": 2.483197,
+            "sys_s": 0.21110099999999998,
+            "peak_rss_bytes": 97214464,
+            "sample_space_ms": 100,
+            "space_samples": 13,
+            "peak_sampled_allocated_bytes": 167280640
+          },
+          {
+            "label": "A",
+            "wall_s": 1.390973123,
+            "cpu_s": 3.812481,
+            "user_s": 3.481873,
+            "sys_s": 0.33060799999999996,
+            "peak_rss_bytes": 113795072,
+            "sample_space_ms": 100,
+            "space_samples": 14,
+            "peak_sampled_allocated_bytes": 264585216
+          }
+        ],
+        "verify": [
+          {
+            "label": "A",
+            "wall_s": 0.906809707,
+            "cpu_s": 3.397495,
+            "user_s": 3.055546,
+            "sys_s": 0.341949,
+            "peak_rss_bytes": 510676992
+          },
+          {
+            "label": "B",
+            "wall_s": 0.961428924,
+            "cpu_s": 3.6148819999999997,
+            "user_s": 3.227788,
+            "sys_s": 0.387094,
+            "peak_rss_bytes": 510386176
+          },
+          {
+            "label": "B",
+            "wall_s": 0.974880995,
+            "cpu_s": 3.643758,
+            "user_s": 3.290364,
+            "sys_s": 0.353394,
+            "peak_rss_bytes": 510377984
+          },
+          {
+            "label": "A",
+            "wall_s": 0.915300614,
+            "cpu_s": 3.412409,
+            "user_s": 3.055844,
+            "sys_s": 0.35656499999999997,
+            "peak_rss_bytes": 509992960
+          }
+        ],
+        "median_wall_s": {
+          "build": {
+            "A": 1.3915054295,
+            "B": 1.223609775,
+            "speedup": 1.137213397547433
+          },
+          "verify": {
+            "A": 0.9110551604999999,
+            "B": 0.9681549595000001,
+            "speedup": 0.9410220456552852
+          }
+        },
+        "files": {
+          "MANIFEST": {
+            "bytes": 170,
+            "sha256": "f777b5670d43d16ee85ef211e90690e1ecd0f87272c4acf4d75a0101fc17a561"
+          },
+          "dictionary.unified": {
+            "bytes": 22535,
+            "sha256": "d52f1e6aab9d0382dc99cd4f94cef2cd409b79ffe03a89d0cd7c7a5c7bc0e485"
+          },
+          "osp": {
+            "bytes": 5226552,
+            "sha256": "6060bae5d9a7e1c66bd800543b5092a3d07c4c7ab429acb79f6997d8fb5405e8"
+          },
+          "pos": {
+            "bytes": 5226552,
+            "sha256": "2b7d970d8228d976268ab3206d9d322ce734f8f0023c863682598aa03e2e613a"
+          },
+          "pso": {
+            "bytes": 5226552,
+            "sha256": "1ba83833acf952dc10aec172cd17103d48b12842a846e8becc18afbd7e3928aa"
+          },
+          "spo": {
+            "bytes": 5226552,
+            "sha256": "b8f461ada56978714aa3d59ed34ff64a8e710852180d50c6aff632184bf547e1"
+          }
+        }
+      },
+      "six": {
+        "build_flags": [
+          "--build-external",
+          "--orders=6"
+        ],
+        "build": [
+          {
+            "label": "A",
+            "wall_s": 1.513136573,
+            "cpu_s": 4.615753,
+            "user_s": 4.388618,
+            "sys_s": 0.227135,
+            "peak_rss_bytes": 298409984,
+            "sample_space_ms": 100,
+            "space_samples": 16,
+            "peak_sampled_allocated_bytes": 73383936
+          },
+          {
+            "label": "B",
+            "wall_s": 1.458782582,
+            "cpu_s": 4.003083999999999,
+            "user_s": 3.811368,
+            "sys_s": 0.191716,
+            "peak_rss_bytes": 142823424,
+            "sample_space_ms": 100,
+            "space_samples": 15,
+            "peak_sampled_allocated_bytes": 79400960
+          },
+          {
+            "label": "B",
+            "wall_s": 1.457067446,
+            "cpu_s": 4.009965,
+            "user_s": 3.825381,
+            "sys_s": 0.184584,
+            "peak_rss_bytes": 145235968,
+            "sample_space_ms": 100,
+            "space_samples": 15,
+            "peak_sampled_allocated_bytes": 78888960
+          },
+          {
+            "label": "A",
+            "wall_s": 1.521187065,
+            "cpu_s": 4.633074000000001,
+            "user_s": 4.393174,
+            "sys_s": 0.2399,
+            "peak_rss_bytes": 294412288,
+            "sample_space_ms": 100,
+            "space_samples": 16,
+            "peak_sampled_allocated_bytes": 81747968
+          }
+        ],
+        "verify": [
+          {
+            "label": "A",
+            "wall_s": 1.402875101,
+            "cpu_s": 5.164193,
+            "user_s": 4.724092,
+            "sys_s": 0.44010099999999996,
+            "peak_rss_bytes": 753811456
+          },
+          {
+            "label": "B",
+            "wall_s": 1.403491684,
+            "cpu_s": 5.226459,
+            "user_s": 4.777506,
+            "sys_s": 0.448953,
+            "peak_rss_bytes": 753950720
+          },
+          {
+            "label": "B",
+            "wall_s": 1.463510931,
+            "cpu_s": 5.4411629999999995,
+            "user_s": 4.973407,
+            "sys_s": 0.467756,
+            "peak_rss_bytes": 753700864
+          },
+          {
+            "label": "A",
+            "wall_s": 1.391230594,
+            "cpu_s": 5.154571,
+            "user_s": 4.702521,
+            "sys_s": 0.45204999999999995,
+            "peak_rss_bytes": 753405952
+          }
+        ],
+        "median_wall_s": {
+          "build": {
+            "A": 1.517161819,
+            "B": 1.457925014,
+            "speedup": 1.040630899690428
+          },
+          "verify": {
+            "A": 1.3970528475,
+            "B": 1.4335013075,
+            "speedup": 0.9745738215868351
+          }
+        },
+        "files": {
+          "MANIFEST": {
+            "bytes": 232,
+            "sha256": "6040dadb552a0f62fbbd321a30578923c8a2486b2565a068d32d639bee76c1eb"
+          },
+          "dictionary.unified": {
+            "bytes": 22535,
+            "sha256": "d52f1e6aab9d0382dc99cd4f94cef2cd409b79ffe03a89d0cd7c7a5c7bc0e485"
+          },
+          "ops": {
+            "bytes": 5226552,
+            "sha256": "199f894ec94f5c7953a8266b4e282a273edc4fb3dbcfc50fe4894e0421d60b4b"
+          },
+          "osp": {
+            "bytes": 5226552,
+            "sha256": "6060bae5d9a7e1c66bd800543b5092a3d07c4c7ab429acb79f6997d8fb5405e8"
+          },
+          "pos": {
+            "bytes": 5226552,
+            "sha256": "2b7d970d8228d976268ab3206d9d322ce734f8f0023c863682598aa03e2e613a"
+          },
+          "pso": {
+            "bytes": 5226552,
+            "sha256": "1ba83833acf952dc10aec172cd17103d48b12842a846e8becc18afbd7e3928aa"
+          },
+          "sop": {
+            "bytes": 5226552,
+            "sha256": "ab3b289f6d5b358434350aadc4f82db6225e012f44e52f7c32390605ff7e40c9"
+          },
+          "spo": {
+            "bytes": 5226552,
+            "sha256": "b8f461ada56978714aa3d59ed34ff64a8e710852180d50c6aff632184bf547e1"
+          }
+        }
+      }
+    }
+  }
+}
