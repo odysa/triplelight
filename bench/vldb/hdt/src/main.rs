@@ -1,10 +1,12 @@
-//! Convert a trusted four-section SPO HDT benchmark through the dictionary API.
+//! Stream a trusted four-section SPO HDT benchmark into the external dictionary builder.
 //! No HDT implementation or search index is linked into the database itself.
+mod dictionary;
+mod frame;
 mod objects;
 
 use hdt::Hdt;
 use hdt::containers::{Bitmap, ControlInfo, ControlType, Sequence};
-use hdt::four_sect_dict::FourSectDict;
+use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 use std::path::Path;
@@ -21,7 +23,7 @@ fn bad(error: impl std::fmt::Display) -> io::Error {
 
 // HDT stores unbracketed IRIs. Literals contain the raw lexical value, with
 // suffixes after the final quote. Do not unescape a raw backslash again.
-fn term(s: String) -> io::Result<Term> {
+fn term(s: &str) -> io::Result<Term> {
     if let Some(rest) = s.strip_prefix('"') {
         let (value, suffix) = rest
             .rsplit_once('"')
@@ -54,14 +56,8 @@ struct Domains {
 }
 
 impl Domains {
-    fn from_sections(d: &FourSectDict) -> io::Result<Self> {
-        let shared = d.shared.num_strings;
-        let counts = [
-            shared,
-            d.subjects.num_strings,
-            d.predicates.num_strings,
-            d.objects.num_strings,
-        ];
+    fn from_sections(counts: [usize; 4]) -> io::Result<Self> {
+        let [shared, subjects, predicates, objects] = counts;
         if counts
             .into_iter()
             .try_fold(0usize, usize::checked_add)
@@ -71,9 +67,9 @@ impl Domains {
         }
         Ok(Self {
             shared,
-            subjects: shared + d.subjects.num_strings,
-            predicates: d.predicates.num_strings,
-            objects: shared + d.objects.num_strings,
+            subjects: shared + subjects,
+            predicates,
+            objects: shared + objects,
         })
     }
 
@@ -156,27 +152,24 @@ fn import(
 ) -> io::Result<()> {
     let mut reader = BufReader::with_capacity(1 << 20, File::open(file)?);
     Hdt::read_header(&mut reader).map_err(bad)?;
-    let d = FourSectDict::read(&mut reader)
-        .map_err(bad)?
-        .validate()
-        .map_err(bad)?;
-    let domains = Domains::from_sections(&d)?;
-    eprintln!("{domains:?}");
-    let terms = [d.shared, d.subjects, d.predicates, d.objects]
-        .into_iter()
-        .flat_map(|section| {
-            (1..=section.num_strings).map(move |id| term(section.extract(id).map_err(bad)?))
-        });
-    // Delay reading the edge section until the last dictionary section
-    // has been consumed and dropped. Propagate a read failure as a row error.
-    let triples = std::iter::once_with(move || edges(reader, domains, expected)).flat_map(
-        |result| -> Box<dyn Iterator<Item = _>> {
-            match result {
-                Ok(rows) => Box::new(rows),
-                Err(e) => Box::new(std::iter::once(Err(e))),
-            }
-        },
-    );
+    // Hand the buffered reader across exactly once after all four
+    // dictionary payloads have passed their checksum checks.
+    let tail = Cell::new(None);
+    let terms = dictionary::terms(reader, &tail)?;
+    let open = || {
+        let (reader, counts) = tail
+            .take()
+            .ok_or_else(|| bad("incomplete HDT dictionary"))?;
+        let domains = Domains::from_sections(counts)?;
+        eprintln!("{domains:?}");
+        edges(reader, domains, expected)
+    };
+    let triples = std::iter::once_with(open).flat_map(|result| -> Box<dyn Iterator<Item = _>> {
+        match result {
+            Ok(rows) => Box::new(rows),
+            Err(e) => Box::new(std::iter::once(Err(e))),
+        }
+    });
     external_build::from_dictionary(directory, terms, triples, workers)
 }
 
@@ -200,6 +193,7 @@ fn main() -> io::Result<()> {
 mod tests {
     use super::*;
     use hdt::dict_sect_pfc::DictSectPFC;
+    use hdt::four_sect_dict::FourSectDict;
     use std::fs;
 
     fn tiny(objects: [usize; 5]) -> Vec<u8> {
@@ -266,6 +260,12 @@ mod tests {
         extra.push(0);
         let mut corrupt = data.clone();
         *corrupt.last_mut().unwrap() ^= 1;
+        let mut bad_dict = data.clone();
+        let triples = data
+            .windows(4)
+            .rposition(|cookie| cookie == b"$HDT")
+            .unwrap();
+        bad_dict[triples - 1] ^= 1;
         let duplicate = tiny([1, 1, 2, 1, 3]);
         let inversion = tiny([3, 1, 2, 1, 3]);
         for (name, bytes) in [
@@ -274,6 +274,7 @@ mod tests {
             ("extra", &extra[..]),
             ("truncated", &data[..data.len() - 1]),
             ("crc", &corrupt[..]),
+            ("dictionary-crc", &bad_dict[..]),
         ] {
             fs::write(&hdt, bytes).unwrap();
             let target = dir.join(name);
@@ -339,17 +340,17 @@ mod tests {
     fn lexical_values_are_raw_and_language_and_datatype_are_checked() {
         let q = "hello \"quoted\" \\n";
         assert_eq!(
-            term(format!("\"{q}\"")).unwrap(),
+            term(&format!("\"{q}\"")).unwrap(),
             Term::from(Literal::new_simple_literal(q))
         );
         assert_eq!(
-            term("\"123\"^^<urn:t>".into()).unwrap().to_string(),
+            term("\"123\"^^<urn:t>").unwrap().to_string(),
             "\"123\"^^<urn:t>"
         );
-        assert!(term("\"x\"@!".into()).is_err());
-        assert!(term("\"x".into()).is_err());
-        assert!(term("not a URL".into()).is_err());
-        assert!(term("\"x\"^^oops".into()).is_err());
+        assert!(term("\"x\"@!").is_err());
+        assert!(term("\"x").is_err());
+        assert!(term("not a URL").is_err());
+        assert!(term("\"x\"^^oops").is_err());
     }
 
     #[test]
