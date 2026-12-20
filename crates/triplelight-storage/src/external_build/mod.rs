@@ -83,6 +83,8 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
     let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
     Ok(six && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
 }
+mod coded;
+pub use coded::from_dictionary;
 mod intern;
 mod permutation;
 // Test-only failure injection: `checkpoint(n)` fails when the test selected phase `n`. Compiled out in normal builds.
@@ -110,7 +112,6 @@ pub(super) struct Builder {
     /// the catalog (so empty graphs get an ID too). Row IDs run triples, then quads, then graph names.
     quads: u64,
     graph_names: u64,
-    index_workers: usize,
     /// The orders `finish` writes (bits of `Perm::ALL` positions), from `KEPT_ORDERS` at construction.
     orders: u8,
     scratch: Vec<u8>,
@@ -125,6 +126,13 @@ struct DedupShard {
     lookback: u64,
 }
 struct ParsedShard { terms: ExternalSort, triples: u64, rows: Option<DedupShard> }
+/// How to recover triples after the global dictionary merge.
+enum Rows<'a> {
+    Occurrences,
+    Shards(Vec<DedupShard>),
+    Dictionary(coded::Input<'a>),
+}
+
 impl Builder {
     fn new(dir: &Path) -> io::Result<Self> { Self::with_budget(dir, MEMORY) }
     /// A builder that writes only `orders` (bits of `Perm::ALL` positions) instead of the process setting.
@@ -157,7 +165,7 @@ impl Builder {
     /// clean up under descriptor pressure, its parent retries after all joins.
     fn scratch_dir(&self) -> &Path { self.terms.scratch_dir() }
     /// Fold each finished worker's runs and row metadata into one dictionary merge.
-    fn combine(&mut self, results: Vec<io::Result<ParsedShard>>, dedup: bool, workers: usize) -> io::Result<Option<Vec<DedupShard>>> {
+    fn combine(&mut self, results: Vec<io::Result<ParsedShard>>, dedup: bool) -> io::Result<Option<Vec<DedupShard>>> {
         let mut dedup_rows = dedup.then(|| Vec::with_capacity(results.len()));
         for result in results {
             let ParsedShard { terms, triples, rows } = result?;
@@ -169,9 +177,6 @@ impl Builder {
                 _ => return Err(bad("inconsistent parse shards")),
             }
         }
-        // Fixed-width index keys are tiny compared to maximum-length RDF terms.
-        // Split the same global budget across the requested index workers.
-        self.index_workers = workers.min(self.orders.count_ones() as usize).max(1);
         Ok(dedup_rows)
     }
     fn with_budget(dir: &Path, bytes: usize) -> io::Result<Self> {
@@ -183,7 +188,6 @@ impl Builder {
             triples: 0,
             quads: 0,
             graph_names: 0,
-            index_workers: 1,
             orders: kept_orders_setting(),
             scratch: Vec::new(),
         }
@@ -252,31 +256,41 @@ impl Builder {
         Ok(())
     }
     fn finish(self, dir: &Path) -> io::Result<()> {
-        self.finish_with_budget(dir, budget_mb().saturating_mul(1_048_576), None)
+        self.finish_rows(dir, budget_mb().saturating_mul(1_048_576), Rows::Occurrences, 1)
     }
-    fn finish_with_budget(mut self, dir: &Path, budget: usize, dedup_rows: Option<Vec<DedupShard>>) -> io::Result<()> {
+
+    fn finish_rows(mut self, dir: &Path, budget: usize, source: Rows<'_>, workers: usize) -> io::Result<()> {
         let scratch = self.scratch_dir().to_path_buf();
         drop(self.scratch);
         // The last merge is not written out: records stream straight from the runs into the dictionary pass.
         let mut stream = self.terms.finish_stream()?;
         let mapping_budget = MEMORY.min(budget);
-        let mut direct = dedup_rows.as_deref().and_then(|shards| DirectMap::new(shards, mapping_budget));
+        let mut direct = match &source {
+            Rows::Occurrences => None,
+            Rows::Shards(shards) => DirectMap::new(shards, mapping_budget),
+            Rows::Dictionary(input) => Some(input.translation(budget)?),
+        };
         // FixedSort allocates its first run only when the direct table does not fit.
         let mut mapping = FixedSort::<17>::new(&scratch, mapping_budget)?;
         mapping.sort_parallel();
+        // Only the unified dictionary is public. Stage its input in the
+        // sorter's private directory so errors clean it up without touching
+        // files that a caller may have placed in the destination.
+        let dictionary = scratch.join(FILES[0]);
         let mut dict = BufWriter::with_capacity(
             256 * 1024,
             OpenOptions::new()
                 .read(true)
                 .write(true)
                 .create_new(true)
-                .open(dir.join(FILES[0]))?,
+                .open(&dictionary)?,
         );
         dict.write_all(b"RDFDIC01")?;
         dict.write_all(&0u64.to_le_bytes())?;
         let mut previous = Vec::new();
         let mut current = TermId(0);
         let mut unique = 0u64;
+        let mut runs = super::lazy_dictionary::StagedRuns::new();
         let mut r = Vec::new();
         while stream.next_record_into(&mut r)? {
             if r.len() < 10 || r[r.len() - 10] != 0 {
@@ -292,9 +306,7 @@ impl Builder {
                 }
                 current = TermId((kind << 60) | unique);
                 unique += 1;
-                dict.write_all(&current.0.to_le_bytes())?;
-                dict.write_all(&(text.len() as u64).to_le_bytes())?;
-                dict.write_all(text)?;
+                runs.write(&mut dict, current, text)?;
                 previous.clear();
                 previous.extend_from_slice(text);
             }
@@ -339,7 +351,10 @@ impl Builder {
         let mut graph_ids: Vec<u64> = Vec::new();
         let mut previous_id = None;
         let rows = self.triples + self.quads + self.graph_names;
-        if let Some(shards) = dedup_rows {
+        if let Rows::Dictionary(input) = source {
+            let table = direct.ok_or_else(|| bad("missing code translation"))?;
+            self.triples = input.write(table, &mut triples, &mut layout)?;
+        } else if let Rows::Shards(shards) = source {
             // The deduplicating parse reads N-Triples only; it has no quad or graph-name rows to remap.
             if self.quads + self.graph_names > 0 { return Err(bad("deduplicated build with named graphs")) }
             remap_dedup(&mut assignments, direct, &shards, &mut triples, self.triples, &mut layout)?;
@@ -385,13 +400,15 @@ impl Builder {
         drop(triples);
         drop(assignments);
         checkpoint(2)?;
-        let (dictionary_identity, rdf12) = super::lazy_dictionary::convert_unified(dir)?;
+        let (dictionary_identity, rdf12) = runs.publish(&dictionary, dir)?;
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
         let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0;
         let jobs: Vec<_> = FILES[1..].iter().copied().zip(Perm::ALL).enumerate().filter(kept).map(|(_, j)| j).collect();
-        let workers = self.index_workers;
+        // The number of retained permutations bounds useful parallelism.
+        // Split the global budget only among workers that can actually run.
+        let workers = workers.clamp(1, jobs.len());
         let run_budget = (budget / workers).min(MEMORY);
         for batch in jobs.chunks(workers) {
             let results = std::thread::scope(|scope| {
@@ -598,7 +615,7 @@ fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize) ->
         let scratch = builder.scratch_dir().to_path_buf();
         read_shard(&mut builder, &scratch, 0, input, hints, size)?.map(|shard| vec![shard])
     } else { None };
-    builder.finish_with_budget(dir, budget, rows)
+    builder.finish_rows(dir, budget, rows.map_or(Rows::Occurrences, Rows::Shards), 1)
 }
 
 pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: usize, dedup: Dedup) -> io::Result<()> {
@@ -632,8 +649,8 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         }
         handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io::Error::other("N-Triples worker panicked")))).collect::<Vec<_>>()
     });
-    let rows = combined.combine(results, dedup.is_some(), workers)?;
-    combined.finish_with_budget(dir, budget, rows)
+    let rows = combined.combine(results, dedup.is_some())?;
+    combined.finish_rows(dir, budget, rows.map_or(Rows::Occurrences, Rows::Shards), workers)
 }
 
 /// RDF 1.2 (task #101): the `triple_terms` table of a just-written dictionary, one row `(term, s, p, o)` per triple
@@ -863,6 +880,37 @@ pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u
 mod tests {
     use super::*;
     #[test]
+    fn builder_preserves_unowned_files_on_success_and_failure() {
+        let root = std::env::temp_dir().join(format!("rdf-build-owner-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let marker = b"unrelated data";
+        for name in ["success", "dictionary.unified", "spo", "MANIFEST"] {
+            let dir = root.join(name);
+            fs::create_dir(&dir).unwrap();
+            let mut builder = Builder::new(&dir).unwrap();
+            builder.add(["<urn:s>".into(), "<urn:p>".into(), "<urn:o>".into()]).unwrap();
+            // Simulate another writer creating files once the builder has
+            // acquired its private scratch directory.
+            fs::write(dir.join(FILES[0]), marker).unwrap();
+            if name != "success" { fs::write(dir.join(name), marker).unwrap() }
+            let result = builder.finish(&dir);
+            if name == "success" {
+                result.unwrap();
+                assert!(dir.join("MANIFEST").exists());
+            } else {
+                assert_eq!(result.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+                assert_eq!(fs::read(dir.join(name)).unwrap(), marker);
+                if name != "MANIFEST" { assert!(!dir.join("MANIFEST").exists()) }
+            }
+            assert_eq!(fs::read(dir.join(FILES[0])).unwrap(), marker);
+            assert!(fs::read_dir(&dir).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with('.')));
+            assert_eq!(from_nt(&dir, None).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+            assert_eq!(fs::read(dir.join(FILES[0])).unwrap(), marker);
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn one_mib_shard_spills_assignments_and_oversized_runs_without_changing_the_store() {
         let root = std::env::temp_dir().join(format!("rdf-one-shard-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
@@ -1072,10 +1120,9 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rdf-index-failure-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root); fs::create_dir(&root).unwrap();
         let mut builder = Builder::new(&root).unwrap();
-        builder.index_workers = 3;
         builder.add(["<urn:s>".into(), "<urn:p>".into(), "<urn:o>".into()]).unwrap();
         fs::write(root.join("spo"), b"collision").unwrap();
-        assert!(builder.finish(&root).is_err());
+        assert!(builder.finish_rows(&root, MEMORY, Rows::Occurrences, 3).is_err());
         assert!(!root.join("MANIFEST").exists());
         assert_eq!(fs::read(root.join("spo")).unwrap(), b"collision");
         assert!(!fs::read_dir(&root).unwrap().any(|entry| entry.unwrap().file_name().to_string_lossy().starts_with('.')));

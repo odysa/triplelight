@@ -1,8 +1,40 @@
 //! Flat BGP execution and optional wide-table access.
-use super::{Bgp, table_plan};
+use super::{Bgp, Selection, table_plan};
 use crate::*;
 use std::time::Instant;
 use triplelight_core::wide::{TableCatalog, TableId};
+
+/// Keep first-seen order and every duplicate of a successful binding.
+fn retain_selected(rows: &mut Vec<TermId>, width: usize, (slot, mut test): Selection<'_>) {
+    let mut end = 0;
+    for at in (0..rows.len()).step_by(width) {
+        if test(rows[at + slot]) {
+            if end != at { rows.copy_within(at..at + width, end) }
+            end += width;
+        }
+    }
+    rows.truncate(end);
+}
+
+/// Compile a full-width projection into independent row swaps. Each
+/// swap puts one slot at its final destination, so a cycle of length n
+/// takes n-1 swaps. Repeated selectors require the ordinary gather.
+fn projection_swaps(columns: &[usize]) -> Option<Vec<(usize, usize)>> {
+    let mut destination = vec![usize::MAX; columns.len()];
+    for (to, &from) in columns.iter().enumerate() {
+        if destination[from] != usize::MAX { return None }
+        destination[from] = to;
+    }
+    let mut swaps = Vec::new();
+    for i in 0..columns.len() {
+        while destination[i] != i {
+            let j = destination[i];
+            swaps.push((i, j));
+            destination.swap(i, j);
+        }
+    }
+    Some(swaps)
+}
 
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// The first, explicitly forced physical path. It unions every matching table
@@ -161,7 +193,28 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
     ) -> Vec<TermId> {
-        self.eval_flat(patterns, rows, filters, false)
+        self.eval_flat(patterns, rows, filters, false, None)
+    }
+
+    /// A fixed-endpoint closure over a slot produced by the BGP is a
+    /// unary selection, with no extra columns or duplicate elimination.
+    pub(crate) fn try_path_selection(&self, left: &GraphPattern, right: &GraphPattern, input: &[Row]) -> Option<Vec<Row>> {
+        let (GraphPattern::Bgp { patterns }, GraphPattern::Path { subject, path, object }) = (left, right) else { return None };
+        if patterns.is_empty() || !triple_term_free(patterns)
+            || input.len() != 1 || input[0].iter().any(|&id| id != UNBOUND)
+        {
+            return None;
+        }
+        let (key, test) = self.membership_test(subject, path, object)?;
+        if !patterns.iter().any(|t| self.slots(t).contains(&Slot::Var(key))) { return None }
+        let flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &[], false, Some((key, Box::new(test)))));
+        let w = self.vars.len();
+        let _flat = self.reserve(flat.capacity() as u64 * 8);
+        self.fits(((flat.len() / w) as u64).saturating_mul(self.row_bytes()));
+        Some(flat.chunks_exact(w).enumerate().map(|(i, row)| {
+            if i.is_multiple_of(4096) { self.check() }
+            row.to_vec()
+        }).collect())
     }
 
     fn eval_flat(
@@ -170,6 +223,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
         sample: bool,
+        mut selection: Option<Selection<'_>>,
     ) -> Vec<TermId> {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
         let mut tr = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, rows.len()));
@@ -195,7 +249,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             tr.note("ranges", ranges.len());
             tr.note("filters", filters.len())
         }
-        let (out, strategy) = on_data!(self, |g| {
+        let (mut out, strategy) = on_data!(self, |g| {
             let bgp = bgp::Bgp {
                 snap: g,
                 w,
@@ -340,7 +394,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                             tr.planned(&order, est)
                         }
                         (
-                            bgp.eval_order_with(&pats, &order, flat, &mut post, tr.as_mut()),
+                            bgp.eval_order_with(&pats, &order, flat, &mut post, &mut selection, tr.as_mut()),
                             "planner",
                         )
                     }
@@ -348,7 +402,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
                             p.leaves(&pats, |name| self.vars.get(name).copied())
                         });
-                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, tr.as_mut()), "greedy")
+                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
                     }
                 };
                 if let (Some(state), Some(tr)) = (post.distinct, tr.as_mut()) {
@@ -357,10 +411,47 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 result
             }
         });
+        // Wide tables, leapfrog and unsupported scans preserve their
+        // ordinary order. Filter before converting the flat IDs to rows.
+        if let Some(filter) = selection {
+            let _input = self.reserve(out.capacity() as u64 * 8);
+            retain_selected(&mut out, w, filter);
+            if let Some(tr) = tr.as_mut() { tr.note("path_selection", "late") }
+            self.check();
+        }
         if let Some(tr) = tr {
             tr.finish(strategy, out.len() / w)
         }
         out
+    }
+
+    /// With a single empty input, a complete binding identifies one
+    /// matching triple per pattern. The stored RDF graph is a set, so
+    /// even a repeated pattern cannot multiply that binding. A filter
+    /// can only remove solutions. Extra unbound projection slots are fine.
+    /// Leave graph views and internal witnesses to ordinary deduplication.
+    pub(crate) fn unique_bgp_rows(&self, patterns: &[TriplePattern], projection: Option<&[Variable]>) -> bool {
+        if self.data.get().is_some() { return false }
+        let kept = projection.map(|vars| {
+            let mut slots = vec![false; self.vars.len()];
+            for v in vars { slots[self.var(v)] = true }
+            slots
+        });
+        let visible = |v: &Variable| {
+            !sparql::is_internal_variable(v.as_str())
+                && kept.as_ref().is_none_or(|slots| slots[self.var(v)])
+        };
+        let identified = |tp: &TermPattern| match tp {
+            TermPattern::Variable(v) => visible(v),
+            TermPattern::NamedNode(_) | TermPattern::Literal(_) => true,
+            TermPattern::BlankNode(_) => false,
+            #[cfg(feature = "rdf-12")]
+            TermPattern::Triple(_) => false,
+        };
+        patterns.iter().all(|t| {
+            identified(&t.subject) && identified(&t.object)
+                && !matches!(&t.predicate, NamedNodePattern::Variable(v) if !visible(v))
+        })
     }
 
     /// Zero-explosion flat fast path for `SELECT` over `[Slice] -> [Distinct|Reduced] -> Project -> (Bgp | Filter(Bgp))`
@@ -470,7 +561,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // Preserve order for slices, expressions and other consumers.
         let sample = filter_node.is_none() && slice_node.is_none() && distinct_node.is_none()
             && self.budget.is_none() && patterns.len() >= 3;
-        let flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample));
+        let mut flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample, None));
         let bgp_rows = flat.len() / w;
         bgp_op.finish(bgp_rows);
         if let Some(op) = filter_op { op.finish(bgp_rows); }
@@ -481,7 +572,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let mut ids;
         let out_rows;
 
-        if distinct_node.is_none() {
+        if distinct_node.is_none() || self.unique_bgp_rows(patterns, Some(vars)) {
+            if let Some(op) = distinct_op { op.finish(bgp_rows) }
             let start_row = start.min(bgp_rows);
             let end_row = length.map_or(bgp_rows, |l| start_row.saturating_add(l).min(bgp_rows));
             out_rows = end_row - start_row;
@@ -490,6 +582,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let mut v = flat;
                 v.truncate(end_row * w);
                 ids = v;
+            } else if proj_w == w && (out_rows == bgp_rows || self.budget.is_some())
+                && let Some(swaps) = projection_swaps(&idx)
+            {
+                // Keep a single ID buffer when the whole result is consumed
+                // or a second one could exhaust an explicit memory budget.
+                for i in start_row..end_row {
+                    if i.is_multiple_of(4096) { self.check(); }
+                    let base = i * w;
+                    for &(a, b) in &swaps { flat.swap(base + a, base + b); }
+                    if start_row != 0 { flat.copy_within(base..base + w, base - start_row * w); }
+                }
+                flat.truncate(out_rows * w);
+                ids = flat;
             } else {
                 self.fits((flat.len().saturating_add(out_rows.saturating_mul(proj_w)) as u64).saturating_mul(8));
                 ids = Vec::with_capacity(out_rows * proj_w);
@@ -553,15 +658,26 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     }
                 }
                 cols => {
-                    let mut seen: id_hash::FastSet<Vec<TermId>> = id_hash::FastSet::default();
-                    let mut key = vec![UNBOUND; cols.len()];
-                    for (n, row) in flat.chunks_exact(w).enumerate() {
+                    // The BGP buffer is dead after projection. Compact the
+                    // selected slots within each row in increasing physical
+                    // order. Every move is leftward, so unread slots survive.
+                    // Each disjoint row now owns an immutable hash key.
+                    let mut slots = cols.to_vec();
+                    slots.sort_unstable();
+                    slots.dedup();
+                    let base = slots[0];
+                    let moves: Vec<_> = slots.iter().enumerate().filter_map(|(i, &src)| {
+                        (src != base + i).then_some((base + i, src))
+                    }).collect();
+                    let order: Vec<_> = cols.iter().map(|c| slots.binary_search(c).unwrap()).collect();
+                    let mut seen: id_hash::FastSet<&[TermId]> = id_hash::FastSet::default();
+                    for (n, row) in flat.chunks_exact_mut(w).enumerate() {
                         if n & 4095 == 0 { self.check(); }
-                        for (dst, &c) in key.iter_mut().zip(cols) { *dst = row[c]; }
-                        if !seen.contains(&key) {
-                            seen.insert(key.clone());
+                        for &(dst, src) in &moves { row[dst] = row[src] }
+                        let key = &row[base..base + slots.len()];
+                        if seen.insert(key) {
                             if distinct_seen >= start && length.is_none_or(|l| emitted < l) {
-                                ids.extend_from_slice(&key);
+                                ids.extend(order.iter().map(|&i| key[i]));
                                 emitted += 1;
                             }
                             distinct_seen += 1;

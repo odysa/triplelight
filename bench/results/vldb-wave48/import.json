@@ -1,0 +1,54 @@
+{
+  "boot": "0f8526e0-ba36-4f90-80e2-2f842399fff2",
+  "machine": "n2-highmem-4",
+  "kernel": "7.0.0-1021-gcp",
+  "rust": "1.100.0",
+  "rayon_threads": 4,
+  "dataset": "10.5281/zenodo.13741626",
+  "graph": "derived-55-v1",
+  "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f",
+  "source_bytes": 13455782866,
+  "source_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "shared": 33580954,
+  "subjects_only": 58917669,
+  "predicates": 8604,
+  "objects_only": 272296662,
+  "predicate_groups": 825288511,
+  "triples": 1253567798,
+  "substitutions": {
+    "language": 1,
+    "iri": 54
+  },
+  "build": {
+    "revision": "093305c9c58c7d3bdf32f35b463e95f99fdd1ced",
+    "workers": 1,
+    "binary_sha256": "f7de904cecf855a4c5054245bab35c5b5c2e39f1c5a75dddb365f640c96e5eaf",
+    "user_s": 1835.73,
+    "sys_s": 229.5,
+    "wall_s": 2169.78,
+    "peak_rss_kib": 7501892,
+    "exit_code": 0
+  },
+  "files_bytes": {
+    "MANIFEST": 170,
+    "dictionary.unified": 3086177252,
+    "osp": 5230626183,
+    "pos": 4723253938,
+    "pso": 5695211725,
+    "spo": 7716328826
+  },
+  "bytes": 26451598094,
+  "du_sb": 26451598094,
+  "manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "verify": {
+    "revision": "aa240c8aacd2ce7d64eb9bc4a9bdbf0d54f808f7",
+    "scratch": true,
+    "cache_mib": 128,
+    "binary_sha256": "58b50e3cac00760075a1fda82b79d4cc035a427253ad1f887a843be5fabe5da0",
+    "user_s": 835.41,
+    "sys_s": 58.25,
+    "wall_s": 644.36,
+    "peak_rss_kib": 1196252,
+    "exit_code": 0
+  }
+}

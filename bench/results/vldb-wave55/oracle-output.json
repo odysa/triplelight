@@ -1,0 +1,79 @@
+{
+  "items": 120000,
+  "triples": 364096,
+  "data_sha256": "391c87eecc633cfe4b40322c9bc4a6e4c9624ee665be2731a89ed13a76187067",
+  "answers": {
+    "index": [
+      1,
+      "2c497d5ba040ef7f723ccfd723ec4866742bc0da2ee67d6125eb25d0135aa1ad"
+    ],
+    "filter": [
+      1,
+      "2c497d5ba040ef7f723ccfd723ec4866742bc0da2ee67d6125eb25d0135aa1ad"
+    ],
+    "overlap": [
+      1,
+      "d9293b037b3b728396c031ee9af58dc3064897090c39113e4f972698a9762daa"
+    ],
+    "projected": [
+      1,
+      "118e5524e183a841d0eca85a7453a5a7da8a1cad46961106f6e58f36b5cfebe7"
+    ],
+    "one-key": [
+      1,
+      "2ed0104bd275a055b10b84e58906dbc9a4c427ad09067cee5adc3e03e4d01933"
+    ],
+    "scalar": [
+      1,
+      "06a990231881b0df8c33921bb1bf0bf9916780c41c08c101ffb3c88a21d74d86"
+    ],
+    "groups": [
+      512,
+      "f63fc6305947c9e3e16f6a5169eac91d4a54abccf9180cef71017c8c82b14d25"
+    ],
+    "singleton": [
+      17,
+      "6be06fd90799a5eac7c1529ba4e8b9bc8ef184335090e314f5526c193c839db2"
+    ],
+    "repeated": [
+      17,
+      "aa7c4b23f5c3b4417e1262bc03220e3961a11f16a59f4ed3f0d6d18cecb2c88e"
+    ],
+    "overlap-size": [
+      1,
+      "0da7137b889712725e2f12342bd2c7ae3fda04fcca9189aa2833cd4d8d8b97f2"
+    ],
+    "low-size": [
+      1,
+      "856a1ae2b8be82d0c2d512560082cca3935c9defb19e068466368b4b48436182"
+    ],
+    "values-size": [
+      1,
+      "7f31fedd705170812e2ae38272d96c3c778f4bcf5443f6a415e921c066fae0ca"
+    ],
+    "flat": [
+      8704,
+      "26adf970e451339aaf39d3312113cd6fb1a19d0846ece600849e885dc300906a"
+    ],
+    "materialized": [
+      8704,
+      "26adf970e451339aaf39d3312113cd6fb1a19d0846ece600849e885dc300906a"
+    ],
+    "sparse": [
+      1088,
+      "2e7e0016c1d764e978d263d3603482938b2760fa31a132335b073a73e879f1d5"
+    ],
+    "complete": [
+      4096,
+      "52b30693bc2bccbf7172735efe887ee624c6b3296d8eb6aed7272bf30beaca9c"
+    ],
+    "complete-all": [
+      120000,
+      "41f5e3f89884792b36eb2f1692db0fcbe94de462dd11eeddb802eaf895188624"
+    ],
+    "partial-all": [
+      120000,
+      "29624612197780521452dc0dcf9db2e5dc01a92d533147ea138d6fad6a0a3ff4"
+    ]
+  }
+}
