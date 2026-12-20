@@ -2,7 +2,7 @@
 from collections import Counter
 import re
 
-from trials import FRAME_POLICIES, require
+from trials import FRAME_POLICIES, FRONTIERS, require
 
 LOGICAL = ("v", "strategy", "eligible", "reason", "rows", "sources", "targets", "pairs", "plus",
            "inverse", "predicate_known", "events", "edges", "rounds", "counts", "fallback", "pruned_edges",
@@ -10,23 +10,44 @@ LOGICAL = ("v", "strategy", "eligible", "reason", "rows", "sources", "targets", 
 FRAME = ("frame_resumes", "frame_advances", "frame_ends", "direct_rounds", "root_questions",
          "root_bounds", "root_members")
 LANES = ("lane_reads", "lane_seeks", "lane_advances", "lane_members")
+DIRECTORY = ("ordered", "both", "limited", "rank", "adaptive")
+LIMITED = ("limited", "adaptive")
+RANKED = ("rank", "adaptive")
+RANK_FIELDS = ("rank_checks", "rank_hits", "rank_misses")
 COMBINED = ("meeting", "packed", "carry")
 
 
 def check_frontier(d, selected):
     fields = ("frontier_sorted", "frontier_hashed", "frontier_slots", "bracket_hits", "bracket_misses")
     if "frontier" not in d:
-        require(selected == "hash" and not any(k in d for k in fields), "missing frontier diagnostic")
+        optional = (*fields, *RANK_FIELDS, "frontier_capacity")
+        require(selected == "hash" and not any(k in d for k in optional), "missing frontier diagnostic")
         return
-    require(selected == d["frontier"] and selected in ("hash", "ordered", "bracket", "both"),
+    require(selected == d["frontier"] and selected in ("hash", *FRONTIERS),
             "wrong frontier")
     require(all(type(d.get(k)) is int and d[k] >= 0 for k in fields), "invalid frontier counters")
     require(d["frontier_sorted"] + d["frontier_hashed"] <= d["edges"]
             and 4 * d["frontier_hashed"] <= 3 * d["frontier_slots"], "invalid frontier occupancy")
-    if selected not in ("ordered", "both"):
+    if "frontier_capacity" in d or selected in (*LIMITED, *RANKED):
+        require(type(d.get("frontier_capacity")) is int
+                and d["frontier_sorted"] + d["frontier_hashed"] <= d["frontier_capacity"],
+                "unallocated discoveries")
+    if selected not in DIRECTORY:
         require(d["frontier_sorted"] == 0, "unrequested ordered run")
-    if selected not in ("bracket", "both"):
+    if selected in ("ordered", "hash"):
         require(d["bracket_hits"] + d["bracket_misses"] == 0, "unexpected bracketing")
+
+
+def check_rank(d):
+    if d.get("frontier") in RANKED:
+        require(all(type(d.get(k)) is int and d[k] >= 0 for k in RANK_FIELDS),
+                "invalid rank counters")
+        require(d["rank_checks"] == d["root_questions"] - d["root_bounds"]
+                - d["bracket_hits"] - d["bracket_misses"], "rank checks")
+        require(d["rank_misses"] + d["rank_hits"] + d["root_members"] <= d["rank_checks"],
+                "unearned certificate")
+    else:
+        require(not any(k in d for k in RANK_FIELDS), "unexpected rank counters")
 
 
 def check_work(batch, policy, *, ordered, frontier="hash"):
@@ -51,6 +72,7 @@ def check_work(batch, policy, *, ordered, frontier="hash"):
     else:
         require("demand_sha256" not in d, "unexpected traversal identity")
     check_frontier(d, frontier)
+    check_rank(d)
     if policy == "off":
         return
     require(d["frame_ends"] <= d["frame_advances"] <= d["frame_resumes"] <= d["edges"]
@@ -82,12 +104,25 @@ def compare(control, candidate, policy):
                 == candidate["frontier_sorted"] + candidate["frontier_hashed"], "changed discovery count")
         require(candidate["frontier_slots"] <= control["frontier_slots"], "additional hash slots")
     lane = 8192 if policy in ("packed", "carry") else 0
-    if candidate.get("frontier") in ("ordered", "both"):
+    if "frontier_capacity" in control and policy != "off":
+        if candidate.get("frontier") not in LIMITED:
+            require(control["frontier_capacity"] == candidate["frontier_capacity"],
+                    "unexpected vector growth")
+    if candidate.get("frontier") in DIRECTORY:
         # Each side grows by doubling and never recycles in paired meeting.
         # At a rehash, at most the final slots plus an old half-size
-        # buffer can coexist. Only the hash directory and lanes differ.
+        # buffer can coexist. Only the hash directory and lanes differ
+        # unless the lower growth step changed the record capacity.
         slots = control["frontier_slots"]
-        require(-6 * slots <= extra <= lane + 2 * slots, "unexplained directory charge")
+        if candidate.get("frontier") in LIMITED and control["frontier_capacity"] != candidate["frontier_capacity"]:
+            # A lower charge may also cover a smaller vector. Both
+            # buffers coexist, and the growth factor is at least 1.5.
+            # A 16-byte arrival costs at most 24 bytes per final slot
+            # under doubling and ceil(16 * 5/3) = 27 after a retry.
+            require(-6 * slots - 24 * control["frontier_capacity"] <= extra
+                    <= lane + 2 * slots + 27 * candidate["frontier_capacity"], "unexplained growth charge")
+        else:
+            require(-6 * slots <= extra <= lane + 2 * slots, "unexplained directory charge")
     else:
         require(0 <= extra <= lane, "unexpected charge")
 

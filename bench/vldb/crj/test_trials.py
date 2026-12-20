@@ -34,7 +34,7 @@ class CheckTrials(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_settings({name: controls(name)}, {name: base})
         for policy in ("meeting", "carry"):
-            for consumer in ("ordered", "bracket", "both"):
+            for consumer in ("ordered", "bracket", "both", "limited", "rank", "adaptive"):
                 args = Namespace(**controls(f"frame-{policy}+{consumer}"))
                 self.assertEqual(worker_env(args)["TL_CRJ_FRAME"], policy)
                 self.assertEqual(worker_env(args)["TL_CRJ_FRONTIER"], consumer)
