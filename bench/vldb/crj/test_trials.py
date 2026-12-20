@@ -1,0 +1,49 @@
+"""Basic invariants for test protocol and off-line campaign review."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from check_trials import percentile, summarize
+from trials import checksum, schedule
+
+
+class CheckTrials(unittest.TestCase):
+    def test_mirrors_balance_time_and_rotate(self):
+        order = list(schedule(["main", "paired", "meeting"], 3))
+        for i in range(3):
+            block = [tag for n, tag in order if n == i]
+            self.assertEqual(block, block[::-1])
+            self.assertEqual(block[0], ["main", "paired", "meeting"][i])
+            self.assertEqual(sorted(block[:3]), ["main", "meeting", "paired"])
+
+    def test_missing_and_altered_answers_fail(self):
+        order = list(schedule(["main", "paired"], 1))
+        m = dict(format="crj-trials-v1", query_sha256={"test": "a"*64}, mode="ids",
+                 schedule=order, warmups=0, runs=1, max_rows=100, diagnostics=False)
+        samples = [dict(worker=i, arm=arm, repeat=0, id="test", block=block, ids_ns=23,
+                        wall_ns=100, status="ok", typed=[1,"b"*64]) for i, (block,arm) in enumerate(order)]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "manifest.json").write_text(json.dumps(m))
+
+            def review():
+                (root / "samples.jsonl").write_text("".join(json.dumps(x)+"\n" for x in samples))
+                hashes = {p: checksum(root / p) for p in ("manifest.json", "samples.jsonl")}
+                (root / "complete.json").write_text(json.dumps(dict(digests=hashes, counts={"ok":len(samples)})))
+                return summarize(root)
+
+            self.assertEqual(review()["common"], ["test"])
+            samples[-1]["typed"][0] = 0
+            with self.assertRaisesRegex(ValueError, "answer drift"):
+                review()
+            samples.pop(1)
+            with self.assertRaisesRegex(ValueError, "reordered"):
+                review()
+
+    def test_nearest_rank(self):
+        self.assertEqual(percentile([i*1_000_000 for i in range(1, 101)], 99), 99)
+
+
+if __name__ == "__main__":
+    unittest.main()
