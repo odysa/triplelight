@@ -97,6 +97,52 @@ impl<'r> Solutions<'r> {
     }
 }
 
+/// Map grouping keys to encounter-order positions. The input outlives
+/// this index, so any contiguous set of slots can borrow an exact key
+/// directly from its first row, even if GROUP BY lists them out of order.
+enum GroupIndex<'r> {
+    Empty,
+    Single(usize, IdMap<usize>, Option<(TermId, usize)>),
+    Run(std::ops::Range<usize>, FastMap<&'r [TermId], usize>),
+    Sparse(Vec<usize>, FastMap<Vec<TermId>, usize>, Vec<TermId>),
+}
+
+impl<'r> GroupIndex<'r> {
+    fn new(columns: &[usize]) -> Self {
+        let mut slots = columns.to_vec();
+        slots.sort_unstable();
+        slots.dedup();
+        match slots.as_slice() {
+            [] => Self::Empty,
+            [col] => Self::Single(*col, IdMap::default(), None),
+            [a, .., b] if b - a + 1 == slots.len() => Self::Run(*a..b + 1, FastMap::default()),
+            _ => Self::Sparse(slots, FastMap::default(), Vec::with_capacity(columns.len())),
+        }
+    }
+
+    /// Return the existing group position, or assign the next one.
+    fn position(&mut self, row: &'r [TermId], next: usize) -> usize {
+        match self {
+            Self::Empty => 0,
+            Self::Single(col, map, last) => {
+                let key = row[*col];
+                if let Some((prev, group)) = *last && prev == key { return group }
+                let group = *map.entry(key).or_insert(next);
+                *last = Some((key, group));
+                group
+            }
+            Self::Run(range, map) => *map.entry(&row[range.clone()]).or_insert(next),
+            Self::Sparse(columns, map, key) => {
+                key.clear();
+                key.extend(columns.iter().map(|&i| row[i]));
+                if let Some(&group) = map.get(key.as_slice()) { return group }
+                map.insert(key.clone(), next);
+                next
+            }
+        }
+    }
+}
+
 enum Seen {
     None,
     Ids(FastSet<TermId>),
@@ -832,11 +878,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let hidden = if specs.iter().any(|s| matches!(s.kind, Kind::CountAll { distinct: true })) {
             self.hidden_solution_slots()
         } else { Vec::new() };
-        enum GroupIndex {
-            Empty,
-            Single(usize, IdMap<usize>, Option<(TermId, usize)>),
-            Multi(FastMap<Vec<TermId>, usize>, Vec<TermId>),
-        }
         let mut nums: IdMap<Option<Num>> = IdMap::default();
         let mut terms: IdMap<Term> = IdMap::default();
         let mut expr_row: Row = Vec::new();
@@ -857,7 +898,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 (Kind::Min | Kind::Max | Kind::Sample, Arg::Expr(_)) => State::BestTerm(None),
             }).collect()
         };
+        // COUNT(DISTINCT *) tracks whole solutions in State. Only a
+        // distinct value aggregate needs an additional per-group vector.
+        let distinct_values = specs.iter().any(|s| s.distinct && !matches!(s.kind, Kind::CountAll { .. }));
         let fresh_seen = || -> Vec<Seen> {
+            if !distinct_values { return Vec::new() }
             specs.iter().map(|s| {
                 if !s.distinct || matches!(s.kind, Kind::CountAll { .. }) {
                     Seen::None
@@ -868,70 +913,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }
             }).collect()
         };
-        // Per group and aggregate: the distinct values already folded (only for DISTINCT aggregates).
-        // Keep the first input row as the source of each group's output
-        // bindings. The multi-column index owns the only gathered key.
+        // The first input row supplies each group's output bindings.
         let mut groups: Vec<(&'r [TermId], Vec<State<'r>>, Vec<Seen>)> = Vec::new();
-        let mut index = match kidx {
-            [] => GroupIndex::Empty,
-            [col] => GroupIndex::Single(*col, IdMap::default(), None),
-            _ => GroupIndex::Multi(FastMap::default(), Vec::with_capacity(kidx.len())),
-        };
+        let mut index = GroupIndex::new(kidx);
         // MIN/MAX per (group, aggregate) that met an error.
         let mut poisoned: Vec<bool> = Vec::new();
         let mut held = self.reserve(0);
         let group_bytes = 64 + 8 * kidx.len() as u64 + 32 * specs.len() as u64;
         for (n, r) in rows.into_iter().enumerate() {
             if n.is_multiple_of(4096) { self.check() }
-            let g = match &mut index {
-                GroupIndex::Empty => {
-                    if groups.is_empty() {
-                        groups.push((r, fresh(), fresh_seen()));
-                        poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                    }
-                    0
+            let g = index.position(r, groups.len());
+            if g == groups.len() {
+                groups.push((r, fresh(), fresh_seen()));
+                // Keep the existing conservative charge even for a borrowed key.
+                if groups.len().is_multiple_of(4096) {
+                    Self::resize(&mut held, groups.len() as u64 * group_bytes);
                 }
-                GroupIndex::Single(col, map, last) => {
-                    let k = r[*col];
-                    if let Some((lk, lg)) = *last && lk == k {
-                        lg
-                    } else {
-                        let g = match map.get(&k) {
-                            Some(&g) => g,
-                            None => {
-                                let g = groups.len();
-                                map.insert(k, g);
-                                groups.push((r, fresh(), fresh_seen()));
-                                if groups.len().is_multiple_of(4096) {
-                                    Self::resize(&mut held, groups.len() as u64 * group_bytes);
-                                }
-                                poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                                g
-                            }
-                        };
-                        *last = Some((k, g));
-                        g
-                    }
-                }
-                GroupIndex::Multi(map, key) => {
-                    key.clear();
-                    key.extend(kidx.iter().map(|&i| r[i]));
-                    match map.get(key.as_slice()) {
-                        Some(&g) => g,
-                        None => {
-                            let g = groups.len();
-                            map.insert(key.clone(), g);
-                            groups.push((r, fresh(), fresh_seen()));
-                            // A key, its aggregate states and a table entry per group, charged every 4096 groups.
-                            if groups.len().is_multiple_of(4096) {
-                                Self::resize(&mut held, groups.len() as u64 * group_bytes);
-                            }
-                            poisoned.extend(std::iter::repeat_n(false, specs.len()));
-                            g
-                        }
-                    }
-                }
-            };
+                poisoned.extend(std::iter::repeat_n(false, specs.len()));
+            }
             let (_, states, seen) = &mut groups[g];
             for (i, s) in specs.iter().enumerate() {
                 if let State::CountAll(n, set) = &mut states[i] {
@@ -950,7 +949,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             }
                             continue;
                         }
-                        if let Seen::Ids(set) = &mut seen[i] && !set.insert(id) { continue }
+                        if let Some(Seen::Ids(set)) = seen.get_mut(i) && !set.insert(id) { continue }
                         match (&mut states[i], s.kind) {
                             (State::Count(n), _) => *n += 1,
                             (State::Sum(acc, n), _) => {
@@ -1052,7 +1051,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                 }
                                 continue;
                             };
-                            if let Seen::Terms(set) = &mut seen[i] {
+                            if let Some(Seen::Terms(set)) = seen.get_mut(i) {
                                 if set.contains(term) { continue }
                                 set.insert(term.clone());
                             }

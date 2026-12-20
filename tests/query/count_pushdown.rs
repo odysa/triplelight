@@ -421,6 +421,18 @@ fn distinct_solution_groups_match_general_across_spill_and_unbound_keys() {
            } GROUP BY ?g ?k"#,
         "SELECT ?s ?o (COUNT(DISTINCT *) AS ?d) WHERE { { ?s <urn:p> ?o } UNION { ?s <urn:p> ?o } } GROUP BY ?o ?s",
         "SELECT ?s (COUNT(DISTINCT *) AS ?d) (COUNT(*) AS ?n) WHERE { ?s <urn:p> [] } GROUP BY ?s",
+        // Reordered contiguous keys, sparse keys and repeated mappings
+        // exercise independent whole-solution, term and expression sets.
+        r#"SELECT ?g ?k (COUNT(DISTINCT *) AS ?n) (COUNT(*) AS ?m) (SUM(?v) AS ?sum) WHERE {
+             VALUES (?k ?g ?v) { (2 1 10) (1 1 20) (2 1 10) (2 UNDEF 30) (2 1 40) }
+           } GROUP BY ?g ?k"#,
+        r#"SELECT ?g ?k (COUNT(DISTINCT *) AS ?n) (COUNT(DISTINCT ?v) AS ?m)
+             (SUM(DISTINCT (?v + 1)) AS ?sum) WHERE {
+             VALUES (?k ?g ?v ?u) { (2 1 10 5) (1 1 20 5) (2 1 10 6) (2 UNDEF 30 4) (2 1 40 6) }
+           } GROUP BY ?g ?k"#,
+        r#"SELECT ?g ?k (COUNT(*) AS ?n) (SUM(?v + 1) AS ?sum) WHERE {
+             VALUES (?k ?v ?g) { (2 10 1) (1 20 1) (2 10 1) (2 30 UNDEF) (2 40 1) }
+           } GROUP BY ?g ?k"#,
     ] {
         let opts = Options { general_group: true, count_pushdown: false, ..Default::default() };
         let want = query_with(&snap, q, &opts).unwrap();
