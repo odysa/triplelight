@@ -500,9 +500,10 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     }
     let product = "PREFIX : <urn:> SELECT * WHERE { ?a :entry :tag . ?j :edge ?x . ?x :via* :x0 }";
     let star = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?x :via* :x0 }";
+    let mixed = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?j :peer ?z . ?x :via* :x0 }";
     let spokes = "PREFIX : <urn:> SELECT * WHERE { ?i :edge ?x . ?i :leaf ?y . ?i :peer ?z . ?x :via* :x0 }";
     for q in [
-        product, star, spokes,
+        product, star, spokes, mixed,
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x (:p|^:q)+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
@@ -511,7 +512,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     ] {
         for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
             let snap = Meter {
-                graph: if q == product { path_product_graph() } else if q == star || q == spokes { path_star_graph() }
+                graph: if q == product { path_product_graph() } else if [star, spokes, mixed].contains(&q) { path_star_graph() }
                     else { MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap() },
                 interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
                 seeks: 0.into(),
@@ -1187,6 +1188,86 @@ fn sparse_spokes_keep_duplicates_bindings_and_reject_unbounded_fanout() {
         let (rows, plan) = run(&format!("{wide} . {suffix}"), 4096).unwrap();
         assert!(plan.contains("path-spokes"), "{plan}");
         assert_eq!(rows.len(), n);
+    }
+}
+
+#[test]
+fn sparse_path_component_precedes_disjoint_factor_access_and_keeps_replay_order() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, plan_trace, query_with};
+    use triplelight::opt::Stats;
+    let mut nt = String::new();
+    for i in 0..400 {
+        writeln!(nt,"<urn:u{i}> <urn:many> <urn:tag> .").unwrap();
+        writeln!(nt,"<urn:u{i}> <urn:other> <urn:w{i}> .").unwrap();
+        if i < 7 { writeln!(nt,"<urn:u{i}> <urn:few> <urn:tag> .").unwrap() }
+        if i >= 320 { continue }
+        writeln!(nt,"<urn:i{i}> <urn:edge> <urn:x{i}> .").unwrap();
+        writeln!(nt,"<urn:i{i}> <urn:peer> <urn:y{i}> .").unwrap();
+        writeln!(nt,"<urn:i{i}> <urn:status> <urn:tag> .").unwrap();
+        if i > 1 { writeln!(nt,"<urn:i{i}> <urn:late> <urn:y{i}> .").unwrap() }
+    }
+    nt.push_str("<urn:i0> <urn:peer> <urn:bonus> .\n<urn:x0> <urn:via> <urn:t> .\n<urn:x1> <urn:via> <urn:t> .\n");
+    let graph = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
+    let stats = Stats::from_snapshot(&graph).unwrap();
+    for stats in [None, Some(&stats)] {
+        let run = |body: &str, tail: &str, bytes| {
+            let q = format!("PREFIX : <urn:> SELECT ?u ?x ?unused WHERE {{ {body} }} {tail}");
+            let budget = MemoryBudget::new(bytes);
+            let opts = Options { stats, memory_budget: Some(&budget), ..Default::default() };
+            let (answer, plan) = plan_trace::capture(|| query_with(&graph, &q, &opts));
+            assert_eq!(budget.used(), 0, "{body}");
+            answer.map(|answer| {
+                let QueryResult::Solutions { rows, .. } = answer else { panic!("SELECT") };
+                (rows, plan.join(" "))
+            })
+        };
+        let lead = "?i :edge ?x . ?i :peer ?y . ";
+        let suffix = " . ?x :via+ :t";
+        for (other, n, outer) in [
+            ("?u :few :tag", 21, "interval"),
+            ("?u :many :tag", 1200, "star"),
+            ("?u :other ?w", 1200, "star"),
+            ("?i :status :tag . ?u :many :tag", 1200, "star"),
+        ] {
+            let body = format!("{lead}{other}{suffix}");
+            let reference = body.replace(":via", "(:via|:missing)");
+            for tail in ["", "OFFSET 3 LIMIT 9", "ORDER BY ?u OFFSET 4 LIMIT 11"] {
+                let (rows, plan) = run(&body, tail, 1 << 20).unwrap();
+                assert!(plan.contains("strategy=path-factor"), "{plan}");
+                if stats.is_none() { assert!(plan.contains(&format!("outer={outer}")), "{plan}") }
+                if tail.is_empty() { assert_eq!(rows.len(), n) }
+                assert!(rows.iter().all(|r| r[2].is_none()));
+                let (expected, ordinary) = run(&reference, tail, 1 << 27).unwrap();
+                assert!(!ordinary.contains("path-factor"), "{ordinary}");
+                assert_eq!(rows, expected, "{body} {tail}");
+            }
+        }
+        // An independently joined pair of patterns can dwarf the budget.
+        // An absent key or a rejected center annihilates the product.
+        for body in [
+            "?i :edge ?x . ?u :many :tag . ?u :other ?w . ?x :via+ :missing",
+            "?i :edge ?x . ?i :late ?y . ?u :many :tag . ?u :other ?w . ?x :via+ :t",
+            "?i :edge ?x . ?i :late ?y . ?u :other ?u . ?x :via+ :t",
+        ] {
+            let (rows, plan) = run(body, "", 4096).unwrap();
+            assert!(rows.is_empty());
+            assert!(plan.contains("path-factor-empty"), "{plan}");
+        }
+        let too_large = format!("{lead}?u :many :tag{suffix}");
+        assert_eq!(run(&too_large, "", 4096).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+        // A shared variable is a join constraint and prevents factorization.
+        for body in [
+            "?i :edge ?x . ?i :peer ?y . ?y :other ?u . ?x :via+ :t",
+            "?i :edge ?x . ?i :edge ?x . ?u :few :tag . ?x :via+ :t",
+            "?i :edge ?x . ?i :peer ?y . ?u :other ?u . ?x :via+ :t",
+            "VALUES ?i { :i0 :i0 } ?i :edge ?x . ?i :peer ?y . ?u :few :tag . ?x :via+ :t",
+        ] {
+            let (rows, plan) = run(body, "", 1 << 27).unwrap();
+            assert!(!plan.contains("path-factor"), "{plan}");
+            let reference = body.replace(":via", "(:via|:missing)");
+            assert_eq!(rows, run(&reference, "", 1 << 27).unwrap().0);
+        }
     }
 }
 

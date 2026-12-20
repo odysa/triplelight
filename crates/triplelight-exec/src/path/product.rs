@@ -54,6 +54,25 @@ impl Axis {
         true
     }
 
+    /// A mixed product crosses an existing star with one compact axis.
+    /// Keep the two loop orders explicit, including equal projected rows.
+    fn cross(&self, rows: &[Row], count: usize, first: bool, capacity: usize, check: impl Fn()) -> Option<Vec<Row>> {
+        let mut out = Vec::with_capacity(capacity);
+        let mut emit = |source: &Row, i| {
+            if out.len().is_multiple_of(4096) { check() }
+            let mut row = source.clone();
+            if !self.bind(&mut row, i) { return None }
+            out.push(row);
+            Some(())
+        };
+        if first {
+            for i in 0..count { for row in rows { emit(row, i)? } }
+        } else {
+            for row in rows { for i in 0..count { emit(row, i)? } }
+        }
+        Some(out)
+    }
+
     fn expand(axes: &[Self], mut row: Row, size: usize, check: impl Fn()) -> Vec<Row> {
         let mut positions = vec![0; axes.len()];
         let mut out = Vec::with_capacity(size);
@@ -77,6 +96,23 @@ impl Axis {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// The star has already been restricted. Read its disjoint interval
+    /// once, replaying both factors in their original nested-loop order.
+    pub(super) fn attach_interval(
+        &self, pattern: &[Slot; 3], count: u64, rows: Vec<Row>, first: bool,
+    ) -> Option<Vec<Row>> {
+        let size = usize::try_from(count).ok()?.checked_mul(rows.len())?;
+        if size > isize::MAX as usize / size_of::<Row>() { return None }
+        let width = 3 - interval(pattern).2;
+        let axis_bytes = count.saturating_mul(8 * width as u64);
+        let bytes = (rows.capacity() as u64).saturating_add(size as u64).saturating_mul(self.row_bytes());
+        let _live = self.reserve(bytes.saturating_add(axis_bytes));
+        let reserve = |n: usize| if self.budget.is_some() { n } else { n.min(4096) };
+        let n = count as usize;
+        let axis = on_data!(self, |g| Axis::read(g, pattern, reserve(n), || self.check()));
+        axis.cross(&rows, n, first, reserve(size), || self.check())
+    }
+
     pub(super) fn path_product(
         &self, patterns: &[TriplePattern], input: &[Row], key: usize, right: &GraphPattern,
     ) -> Option<Vec<Row>> {

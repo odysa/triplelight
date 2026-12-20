@@ -2,6 +2,8 @@
 //! other edges are read only for surviving centers. Preserve the ordinary
 //! plan's nested-loop order, including duplicate projected witnesses and
 //! greedy plans whose first sample disappears after applying the test.
+mod mixed;
+
 use super::{Ctx, Demand, GraphPattern, Pair, PathBuffer, Perm, Row, Slot, Snapshot, TermId, Walk};
 use super::{first_edges, phase, plan_trace, storage_failure};
 use crate::sparql::TriplePattern;
