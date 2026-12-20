@@ -50,7 +50,7 @@ fn index(
     .unwrap();
     let mut result = DiskIndex::<3>::open(&path).unwrap();
     fs::remove_file(path).unwrap();
-    result.packed = Some(Box::new(Pool::new(mode, limit)));
+    result.packed = Some(Box::new(Pool::new(mode, Shape::Dense, limit)));
     (result, file)
 }
 
@@ -105,43 +105,46 @@ fn all_widths_and_extreme_ids_roundtrip_and_reject_corruption() {
 
 #[test]
 fn overlap_across_unaligned_blocks_all_versions_and_modes() {
-    let data: Vec<_> = rows(1, 15..2280)
-        .chain(rows(2, (117..2510).step_by(2)))
-        .chain(rows(3, (80..2487).step_by(3)))
-        .collect();
-    for mode in [Mode::Decoded, Mode::Stream, Mode::Reuse, Mode::Full] {
-        for v in [
-            None,
-            Some(IndexVersion::V3),
-            Some(IndexVersion::V4),
-            Some(IndexVersion::V5),
-        ] {
-            let (idx, _) = index(&data, v, mode, 1 << 19);
-            for n in 2u32..=8 {
-                let lists = || (0..n).map(|i| (&idx, key(u64::from(i % 3 + 1))));
-                let expected = (117..2280)
-                    .step_by(2)
-                    .filter(|x| n == 2 || (x - 80) % 3 == 0)
-                    .map(TermId)
-                    .collect::<Vec<_>>();
-                let mut seen = vec![];
-                let count =
-                    DiskIndex::intersect_tails(lists(), &|| {}, Some(&mut |x| seen.push(x)))
-                        .unwrap();
-                assert_eq!(seen, expected);
-                assert_eq!(count, Some(expected.len() as u64));
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let data: Vec<_> = rows(1, 15..2280)
+            .chain(rows(2, (117..2510).step_by(2)))
+            .chain(rows(3, (80..2487).step_by(3)))
+            .collect();
+        for mode in [Mode::Decoded, Mode::Stream, Mode::Reuse, Mode::Full] {
+            for v in [
+                None,
+                Some(IndexVersion::V3),
+                Some(IndexVersion::V4),
+                Some(IndexVersion::V5),
+            ] {
+                let (mut idx, _) = index(&data, v, mode, 1 << 19);
+                idx.packed.as_mut().unwrap().shape = shape;
+                for n in 2u32..=8 {
+                    let lists = || (0..n).map(|i| (&idx, key(u64::from(i % 3 + 1))));
+                    let expected = (117..2280)
+                        .step_by(2)
+                        .filter(|x| n == 2 || (x - 80) % 3 == 0)
+                        .map(TermId)
+                        .collect::<Vec<_>>();
+                    let mut seen = vec![];
+                    let count =
+                        DiskIndex::intersect_tails(lists(), &|| {}, Some(&mut |x| seen.push(x)))
+                            .unwrap();
+                    assert_eq!(seen, expected);
+                    assert_eq!(count, Some(expected.len() as u64));
+                    assert_eq!(
+                        DiskIndex::intersect_tails(lists(), &|| {}, None).unwrap(),
+                        count
+                    );
+                }
+                let pool = idx.packed.as_ref().unwrap();
                 assert_eq!(
-                    DiskIndex::intersect_tails(lists(), &|| {}, None).unwrap(),
-                    count
+                    pool.lookup(key(1)).unwrap().is_some(),
+                    matches!(mode, Mode::Reuse | Mode::Full)
                 );
+                idx.clear_cache().unwrap();
+                assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
             }
-            let pool = idx.packed.as_ref().unwrap();
-            assert_eq!(
-                pool.lookup(key(1)).unwrap().is_some(),
-                matches!(mode, Mode::Reuse | Mode::Full)
-            );
-            idx.clear_cache().unwrap();
-            assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
         }
     }
 }
@@ -196,112 +199,118 @@ fn disjoint_mixed_indexes_and_skew_are_safe() {
 
 #[test]
 fn resident_successor_filter_and_collection_agree_with_cursor_across_long_gap() {
-    let origin = u64::MAX - 24575;
-    let xs: Vec<u64> = (origin..origin + 1500)
-        .chain((u64::MAX - 1024..=u64::MAX).step_by(4))
-        .collect();
-    let data: Vec<_> = rows(1, xs.iter().copied())
-        .chain(rows(2, xs.iter().copied()))
-        .collect();
-    let (idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
-    let expected = xs.iter().copied().map(TermId).collect::<Vec<_>>();
-    assert_eq!(
-        DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
-        Some(xs.len() as u64)
-    );
-    let mut probe = idx.query_probe();
-    let mut baseline = idx.cursor();
-    let targets = std::iter::once(TermId(0))
-        .chain((origin - 1..=u64::MAX).step_by(7).map(TermId))
-        .collect::<Vec<_>>();
-    for k in [1, 2, 3, 1] {
-        let prefix = key(k);
-        for &t in targets.iter().chain(targets.iter().rev()) {
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let origin = u64::MAX - 24575;
+        let xs: Vec<u64> = (origin..origin + 1500)
+            .chain((u64::MAX - 1024..=u64::MAX).step_by(4))
+            .collect();
+        let data: Vec<_> = rows(1, xs.iter().copied())
+            .chain(rows(2, xs.iter().copied()))
+            .collect();
+        let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
+        idx.packed.as_mut().unwrap().shape = shape;
+        let expected = xs.iter().copied().map(TermId).collect::<Vec<_>>();
+        assert_eq!(
+            DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+            Some(xs.len() as u64)
+        );
+        let mut probe = idx.query_probe();
+        let mut baseline = idx.cursor();
+        let targets = std::iter::once(TermId(0))
+            .chain((origin - 1..=u64::MAX).step_by(7).map(TermId))
+            .collect::<Vec<_>>();
+        for k in [1, 2, 3, 1] {
+            let prefix = key(k);
+            for &t in targets.iter().chain(targets.iter().rev()) {
+                assert_eq!(
+                    probe.seek(&prefix, t).unwrap(),
+                    baseline.seek(&prefix, t).unwrap()
+                );
+            }
             assert_eq!(
-                probe.seek(&prefix, t).unwrap(),
-                baseline.seek(&prefix, t).unwrap()
+                probe.count(&prefix).unwrap(),
+                baseline.count(&prefix).unwrap()
             );
         }
-        assert_eq!(
-            probe.count(&prefix).unwrap(),
-            baseline.count(&prefix).unwrap()
+        let mut out = vec![TermId(0)];
+        assert!(!probe.collect_tail(&key(1), xs.len() - 1, &mut out).unwrap());
+        assert!(out.is_empty());
+        assert!(probe.collect_tail(&key(1), xs.len(), &mut out).unwrap());
+        assert_eq!(out, expected);
+        out.clear();
+        assert!(
+            probe
+                .intersect_tail(&key(1), &targets, &mut |x| out.push(x))
+                .unwrap()
         );
-    }
-    let mut out = vec![TermId(0)];
-    assert!(!probe.collect_tail(&key(1), xs.len() - 1, &mut out).unwrap());
-    assert!(out.is_empty());
-    assert!(probe.collect_tail(&key(1), xs.len(), &mut out).unwrap());
-    assert_eq!(out, expected);
-    out.clear();
-    assert!(
+        assert_eq!(
+            out,
+            targets
+                .into_iter()
+                .filter(|x| expected.binary_search(x).is_ok())
+                .collect::<Vec<_>>()
+        );
+        out.clear();
         probe
-            .intersect_tail(&key(1), &targets, &mut |x| out.push(x))
-            .unwrap()
-    );
-    assert_eq!(
-        out,
-        targets
-            .into_iter()
-            .filter(|x| expected.binary_search(x).is_ok())
-            .collect::<Vec<_>>()
-    );
-    out.clear();
-    probe
-        .visit(&key(1), &mut |x| {
-            if out.is_empty() {
-                idx.clear_cache().unwrap();
-            }
-            out.push(x)
-        })
-        .unwrap();
-    assert_eq!(out, expected);
-    let pool = idx.packed.as_ref().unwrap();
-    assert!(pool.available.load(Ordering::Relaxed) < pool.limit);
-    drop(probe);
-    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+            .visit(&key(1), &mut |x| {
+                if out.is_empty() {
+                    idx.clear_cache().unwrap();
+                }
+                out.push(x)
+            })
+            .unwrap();
+        assert_eq!(out, expected);
+        let pool = idx.packed.as_ref().unwrap();
+        assert!(pool.available.load(Ordering::Relaxed) < pool.limit);
+        drop(probe);
+        assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    }
 }
 
 #[test]
 fn malformed_frames_and_cancellation_never_publish_partial_masks() {
-    let data: Vec<_> = rows(1, 1..4097).chain(rows(2, 1..4097)).collect();
-    let (mut idx, file) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
-    let pool = idx.packed.as_ref().unwrap();
-    let calls = Cell::new(0);
-    assert!(
-        catch_unwind(AssertUnwindSafe(|| {
-            let _ = DiskIndex::intersect_tails(
-                pair(&idx),
-                &|| {
-                    calls.set(calls.get() + 1);
-                    assert!(calls.get() < 4);
-                },
-                None,
-            );
-        }))
-        .is_err()
-    );
-    assert!(pool.lookup(key(1)).unwrap().is_none());
-    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let data: Vec<_> = rows(1, 1..4097).chain(rows(2, 1..4097)).collect();
+        let (mut idx, file) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
+        idx.packed.as_mut().unwrap().shape = shape;
+        let pool = idx.packed.as_ref().unwrap();
+        let calls = Cell::new(0);
+        assert!(
+            catch_unwind(AssertUnwindSafe(|| {
+                let _ = DiskIndex::intersect_tails(
+                    pair(&idx),
+                    &|| {
+                        calls.set(calls.get() + 1);
+                        assert!(calls.get() < 4);
+                    },
+                    None,
+                );
+            }))
+            .is_err()
+        );
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+        assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
 
-    assert_eq!(
-        DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
-        Some(4096)
-    );
-    let b = idx.blocks[3];
-    let mut dirty = vec![0; b.length as usize];
-    file.read_exact_at(&mut dirty, b.offset).unwrap();
-    dirty[90] ^= 0x01;
-    file.write_all_at(&dirty, b.offset).unwrap();
-    idx.clear_cache().unwrap();
-    let run = |index: &DiskIndex| {
-        DiskIndex::intersect_tails(pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
-    };
-    let err = run(&idx);
-    assert!(err.to_string().contains("checksum"));
-    assert!(pool.lookup(key(1)).unwrap().is_none());
-    idx.blocks[3].checksum = block_codec::crc32c(&dirty);
-    assert_eq!(run(&idx).kind(), ErrorKind::InvalidData);
-    assert!(pool.lookup(key(1)).unwrap().is_none());
+        assert_eq!(
+            DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+            Some(4096)
+        );
+        let b = idx.blocks[3];
+        let mut dirty = vec![0; b.length as usize];
+        file.read_exact_at(&mut dirty, b.offset).unwrap();
+        dirty[90] ^= 0x01;
+        file.write_all_at(&dirty, b.offset).unwrap();
+        idx.clear_cache().unwrap();
+        let run = |index: &DiskIndex| {
+            DiskIndex::intersect_tails(pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
+        };
+        let err = run(&idx);
+        assert!(err.to_string().contains("checksum"));
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+        idx.blocks[3].checksum = block_codec::crc32c(&dirty);
+        assert_eq!(run(&idx).kind(), ErrorKind::InvalidData);
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+    }
 }
 
 #[test]
@@ -310,7 +319,7 @@ fn eviction_and_clear_respect_pinned_charges_and_racing_readers() {
     let (idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 15);
     let pool = idx.packed.as_ref().unwrap();
     let seed = idx
-        .project(idx.plan(key(1)).unwrap().unwrap(), &|| {})
+        .project(idx.plan(key(1), &|| {}).unwrap().unwrap(), &|| {})
         .unwrap()
         .unwrap();
     std::thread::scope(|s| {
@@ -334,12 +343,110 @@ fn eviction_and_clear_respect_pinned_charges_and_racing_readers() {
         pool.limit - seed._charge.bytes
     );
     drop(seed);
-    let plan = idx.plan(key(2)).unwrap().unwrap();
+    let plan = idx.plan(key(2), &|| {}).unwrap().unwrap();
     let pending = idx
         .project(plan, &|| idx.clear_cache().unwrap())
         .unwrap()
         .unwrap();
     assert!(pool.lookup(key(2)).unwrap().is_none());
     drop(pending);
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn mixed_sparse_and_dense_leapfrog_matches_independent_integer_intersection() {
+    let stride = [4, 47, 59];
+    let bound = 110_000;
+    let data: Vec<_> = stride
+        .iter()
+        .enumerate()
+        .flat_map(|(i, &step)| rows(i as u64 + 1, (1..bound).step_by(step)))
+        .collect();
+    let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 20);
+    idx.packed.as_mut().unwrap().shape = Shape::Adaptive;
+    for order in [[1, 2, 3], [3, 1, 2], [2, 3, 1]] {
+        for n in 2..=3 {
+            let mut out = vec![];
+            let plans = || order[..n].iter().map(|&i| (&idx, key(i)));
+            let expected: Vec<_> = (1..bound)
+                .filter(|&x| {
+                    order[..n]
+                        .iter()
+                        .all(|&i| (x - 1) % stride[i as usize - 1] as u64 == 0)
+                })
+                .map(TermId)
+                .collect();
+            let count =
+                DiskIndex::intersect_tails(plans(), &|| {}, Some(&mut |x| out.push(x))).unwrap();
+            assert_eq!(out, expected);
+            assert_eq!(count, Some(expected.len() as u64));
+            assert_eq!(
+                DiskIndex::intersect_tails(plans(), &|| {}, None).unwrap(),
+                count
+            );
+        }
+    }
+    let pool = idx.packed.as_ref().unwrap();
+    assert!(matches!(
+        pool.lookup(key(1)).unwrap().unwrap().tail,
+        Tail::Dense(_)
+    ));
+    assert!(matches!(
+        pool.lookup(key(3)).unwrap().unwrap().tail,
+        Tail::Sparse(_)
+    ));
+}
+
+#[test]
+fn sparse_edges_singletons_wide_holes_and_overwide_fallback() {
+    let hi = u64::MAX;
+    let lo = hi - u64::from(u32::MAX);
+    for n in [512usize, 513, 514, 768, 769, 770] {
+        let mut xs = (0..n).map(|i| lo + (i as u64 * 11)).collect::<Vec<_>>();
+        xs[n - 1] = hi;
+        let data: Vec<_> = rows(1, 1..256)
+            .chain(rows(2, xs.iter().copied()))
+            .chain(rows(3, xs.iter().copied()))
+            .collect();
+        let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 17);
+        idx.packed.as_mut().unwrap().shape = Shape::Sparse;
+        let mut output = vec![];
+        let plans = [(&idx, key(2)), (&idx, key(3))];
+        assert_eq!(
+            DiskIndex::intersect_tails(plans.into_iter(), &|| {}, Some(&mut |x| output.push(x.0)))
+                .unwrap(),
+            Some(n as u64)
+        );
+        assert_eq!(output, xs);
+        let mut probe = idx.query_probe();
+        for x in [0, lo, lo + 12, lo + 553, lo + 11111, hi - 1, hi] {
+            assert_eq!(
+                probe.seek(&key(2), TermId(x)).unwrap(),
+                xs.iter().find(|&&id| id >= x).copied().map(TermId)
+            );
+        }
+    }
+    let data: Vec<_> = rows(1, 1..1025)
+        .chain(rows(2, (1..1025).chain([hi])))
+        .collect();
+    let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 17);
+    idx.packed.as_mut().unwrap().shape = Shape::Sparse;
+    assert_eq!(
+        DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        None
+    );
+}
+
+#[test]
+fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
+    let data: Vec<_> = rows(1, (1..10000).step_by(7))
+        .chain(rows(2, (1..10000).step_by(11)))
+        .collect();
+    let (mut idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
+    idx.packed.as_mut().unwrap().shape = Shape::Sparse;
+    idx.last_keys[2][2].0 += 1;
+    let err = DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::InvalidData);
+    let pool = idx.packed.as_ref().unwrap();
     assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
 }

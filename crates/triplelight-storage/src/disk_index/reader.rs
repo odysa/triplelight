@@ -160,12 +160,36 @@ where
     }
 }
 
+/// Packed frames have passed CRC verification. The sink must check
+/// the offsets and fence through `tail_words` before publishing them.
+pub(super) enum TailFrame<'a> {
+    Packed { bytes: &'a [u8], prev: Option<[TermId;3]>, last: [TermId;3] },
+    Rows(&'a [[TermId;3]]),
+}
+
+impl TailFrame<'_> {
+    pub(super) fn words(self, mut add: impl FnMut(u64,u64) -> io::Result<()>) -> io::Result<()> {
+        match self {
+            Self::Packed { bytes, prev, last } => {
+                block_codec::tail_words(bytes, prev, last, &mut add)?;
+            }
+            Self::Rows(rows) => {
+                for row in rows {
+                    let x = row[2].0;
+                    add(x >> 6, 1 << (x & 63))?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 impl DiskIndex<3> {
-    /// Project a two-column prefix directly into aligned, nonempty words.
+    /// Project a two-column prefix one checked frame at a time.
     /// Boundary and nonstandard frames still use the ordinary validator.
     pub(super) fn fold_tail(
         &self, prefix: [TermId; 2], range: std::ops::Range<u64>, direct: bool,
-        check: &dyn Fn(), mut add: impl FnMut(u64, u64) -> io::Result<()>,
+        check: &dyn Fn(), mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
     ) -> io::Result<usize> {
         let mut decoded = Vec::new();
         let mut direct_frames = 0;
@@ -185,15 +209,13 @@ impl DiskIndex<3> {
                     let last = self.last_keys[i];
                     if last[..2] != prefix { return Err(invalid("unexpected tail prefix")) }
                     let prev = i.checked_sub(1).map(|j| self.last_keys[j]);
-                    block_codec::tail_words(bytes, prev, last, &mut add)?;
+                    accept(TailFrame::Packed { bytes, prev, last })?;
                     direct_frames += 1;
                 } else {
                     self.decode_checked(i, n, bytes, &mut decoded)?;
-                    for row in &decoded[lo..hi] {
-                        if row[..2] != prefix { return Err(invalid("unexpected tail prefix")) }
-                        let x = row[2].0;
-                        add(x >> 6, 1 << (x & 63))?;
-                    }
+                    let slice = &decoded[lo..hi];
+                    if slice.iter().any(|row| row[..2] != prefix) { return Err(invalid("unexpected tail prefix")) }
+                    accept(TailFrame::Rows(slice))?;
                 }
                 Ok(())
             })

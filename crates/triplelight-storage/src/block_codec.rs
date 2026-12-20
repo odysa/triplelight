@@ -272,16 +272,22 @@ unsafe fn crc32c_x86_64(mut bytes: &[u8]) -> u32 {
 /// Restrict this projection to plain FOR lanes. The ordinary decoder
 /// handles mixed tags, wide deltas and older formats.
 pub(super) fn plain_tail(bytes: &[u8]) -> bool {
-    matches!(bytes.get(24..27), Some([0, 0, 8..=32]))
+    let Some([0, 0, width @ 8..=32]) = bytes.get(24..27) else { return false };
+    // Only a canonical minimum can use the tight directory size bound.
+    // A valid nonminimal base remains readable by the ordinary decoder.
+    bytes.get(27..31).is_some_and(|b| {
+        let v = u32::from_le_bytes(b.try_into().unwrap());
+        v & (u32::MAX >> (32 - *width)) == 0
+    })
 }
 
 /// Consume one checked frame as aligned nonempty 64-bit ID masks. Validate
 /// all 256 offsets, including the order and upper fence, before publication.
 /// The caller discards all accumulated words on any error.
-pub(super) fn tail_words(
-    bytes: &[u8], previous: Option<[TermId; 3]>, last: [TermId; 3],
+pub(super) fn tail_words<'a>(
+    bytes: &'a [u8], previous: Option<[TermId; 3]>, last: [TermId; 3],
     add: &mut impl FnMut(u64, u64) -> io::Result<()>,
-) -> io::Result<()> {
+) -> io::Result<(u64,u8,&'a [u8])> {
     const DENSE: [u8; 256] = {
         let mut bytes = [0; 256];
         let mut i = 0;
@@ -310,7 +316,7 @@ pub(super) fn tail_words(
         add(word, first)?;
         for i in 1..4 { add(word + i, u64::MAX)? }
         if first != u64::MAX { add(word + 4, !first)? }
-        return Ok(());
+        return Ok((base, width as u8, body));
     }
     let limit = last[2].0.checked_sub(base).ok_or_else(|| invalid("invalid packed tail fence"))?;
     let mut prev = previous.filter(|p| p[..2] == last[..2]).map_or(0, |p| p[2].0);
@@ -334,7 +340,8 @@ pub(super) fn tail_words(
         bits |= 1 << (x & 63);
     }
     if prev != last[2].0 { return Err(invalid("invalid packed tail fence")) }
-    add(word,bits)
+    add(word,bits)?;
+    Ok((base, width as u8, body))
 }
 
 /// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.

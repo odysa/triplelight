@@ -1067,6 +1067,32 @@ mod verification_tests;
 mod tests {
     use super::*;
     use triplelight_rdf::{Literal, NamedNode, Triple};
+    #[test]
+    fn packed_tails_respect_derived_orders_and_overlay_edits() {
+        use crate::{model::Change, store::Overlay};
+        let dir = std::env::temp_dir().join(format!("rdf-packed-overlay-{}", std::process::id()));
+        let iri = |x:&str| NamedNode::new(format!("urn:{x}")).unwrap();
+        let triple = |i, p:&str| Triple::new(iri(&format!("item{i}")), iri(p), iri("yes"));
+        let rows = (0..1024).flat_map(|i| [triple(i, "a"), triple(i, "b")]);
+        let source = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples(rows)));
+        crate::external_build::from_dataset_keeping(&dir, &source, REQUIRED_ORDERS).unwrap();
+        let mut disk = DiskSnapshot::open(&dir).unwrap();
+        assert!(disk.kept(Perm::Ops).is_none());
+        for index in disk.indexes.iter_mut().flatten() { index.enable_test_tails() }
+        let base = Overlay::from_base(std::sync::Arc::new(disk));
+        let id = |x:&str| base.lookup(&iri(x).into()).unwrap().unwrap();
+        let lists = [(Perm::Pos,[id("a"),id("yes")]), (Perm::Ops,[id("yes"),id("b")])];
+        let count = |s:&Overlay| s.intersect_tails(&lists, &||{}, None).unwrap();
+        assert_eq!(count(&base),Some(1024));
+        let (other,_) = base.with_changes(&[(Change::Insert,triple(0,"c"))]).unwrap();
+        assert_eq!(count(&other),Some(1024));
+        let (edited,_) = other.with_changes(&[(Change::Delete,triple(1,"b"))]).unwrap();
+        assert_eq!(edited.intersect_tails(&lists,&||{},Some(&mut |_|panic!())).unwrap(),None);
+        assert_eq!(edited.count(Perm::Ops, &lists[1].1).unwrap(),1023);
+        assert_eq!(count(&base),Some(1024));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[cfg(feature = "rdf-12")]
     #[test]
     fn rdf12_parts_table_has_a_cache_share() {
@@ -1085,7 +1111,7 @@ mod tests {
             disk.verify_with_scratch(dir.parent().unwrap()).unwrap();
             let bytes = crate::disk_index::cache_budget_mb().saturating_mul(1 << 20) / shares / 16;
             let capacity = |width: usize| (bytes / crate::disk_index::BLOCK_ROWS as usize / width / 8).max(1);
-            assert_eq!(disk.index(Perm::Spo).shard_capacity(), capacity(3));
+            assert_eq!(disk.index(Perm::Spo).budgeted_groups(), capacity(3));
             assert_eq!(disk.triple_terms.as_ref().unwrap().shard_capacity(), capacity(4));
         }
         fs::remove_dir_all(&dir).unwrap();
@@ -1237,8 +1263,8 @@ mod tests {
         // Cache shares follow the kept files: 3 + 6 + 6 = 15 for the six-order dataset base, 3 + 4 + 4 = 11 for the
         // four-order one, so each kept index of the smaller base gets a larger share.
         let capacity = |shares: usize| (crate::disk_index::cache_budget_mb() * 1024 * 1024 / (shares * 16 * 256 * 24)).max(1);
-        assert_eq!(full.index(Perm::Spo).shard_capacity(), capacity(15));
-        assert_eq!(derived.index(Perm::Spo).shard_capacity(), capacity(11));
+        assert_eq!(full.index(Perm::Spo).budgeted_groups(), capacity(15));
+        assert_eq!(derived.index(Perm::Spo).budgeted_groups(), capacity(11));
         let rows = |view: &dyn Snapshot, perm: Perm, prefix: &[TermId]| -> Vec<[TermId; 3]> {
             let mut v = Vec::new();
             for b in view.scan(perm, prefix) {

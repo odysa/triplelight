@@ -2,10 +2,12 @@
 //! bounded part of its existing block-cache share. Retain only a complete
 //! single-prefix proof, never a partial scan, an intersection or a result.
 //! Wrapped probes can pin a resident projection but cannot trigger scans.
+mod runs;
 mod words;
 
 use super::DiskIndex;
 use crate::{Probe, model::TermId};
+use runs::Runs;
 use std::{
     io,
     ops::Range,
@@ -14,7 +16,7 @@ use std::{
         atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
-use words::{Layout, Words};
+use words::Words;
 
 const LISTS: usize = 8;
 const SLOTS: usize = 32;
@@ -27,6 +29,81 @@ enum Mode {
     Stream,
     Reuse,
     Full,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Dense,
+    Sparse,
+    Adaptive,
+}
+
+enum Layout {
+    Dense(words::Layout),
+    Sparse(runs::Layout),
+}
+
+impl Layout {
+    fn bytes(&self) -> Option<usize> {
+        match self {
+            Self::Dense(l) => l.bytes(),
+            Self::Sparse(l) => l.bytes(),
+        }
+    }
+}
+
+enum Tail {
+    Dense(Words),
+    Sparse(Runs),
+}
+
+impl Tail {
+    fn len(&self) -> u64 {
+        match self {
+            Self::Dense(v) => v.len(),
+            Self::Sparse(v) => v.len(),
+        }
+    }
+
+    fn seek(&self, x: TermId) -> Option<TermId> {
+        match self {
+            Self::Dense(v) => v.seek(x),
+            Self::Sparse(v) => v.seek(x),
+        }
+    }
+
+    fn contains(&self, x: TermId) -> bool {
+        match self {
+            Self::Dense(v) => v.contains(x),
+            Self::Sparse(v) => v.seek(x) == Some(x),
+        }
+    }
+
+    fn visit(&self, emit: &mut dyn FnMut(TermId)) {
+        match self {
+            Self::Dense(v) => v.visit(emit),
+            Self::Sparse(v) => v.visit(emit),
+        }
+    }
+
+    fn common<'a>(
+        lists: impl Iterator<Item = &'a Self>,
+        check: &dyn Fn(),
+        emit: Option<&mut dyn FnMut(TermId)>,
+    ) -> u64 {
+        let (mut masks, mut runs) = (Vec::new(), Vec::new());
+        for list in lists {
+            match list {
+                Self::Dense(v) => masks.push(v),
+                Self::Sparse(v) => runs.push(v),
+            }
+        }
+        if runs.is_empty() {
+            Words::common(&masks, check, emit)
+        } else {
+            Runs::common(&mut runs, &masks, check, emit)
+        }
+    }
 }
 
 struct Charge {
@@ -42,7 +119,7 @@ impl Drop for Charge {
 
 struct Posting {
     prefix: Key,
-    words: Words,
+    tail: Tail,
     _charge: Charge,
 }
 
@@ -118,6 +195,7 @@ impl Residents {
 
 pub(super) struct Pool {
     mode: Mode,
+    shape: Shape,
     limit: usize,
     available: Arc<AtomicUsize>,
     residents: Mutex<Residents>,
@@ -133,17 +211,31 @@ impl Pool {
             Ok("full") => Mode::Full,
             _ => return None,
         };
+        let shape = match std::env::var("TL_PACKED_LAYOUT").as_deref() {
+            Ok("sparse") => Shape::Sparse,
+            Ok("adaptive") => Shape::Adaptive,
+            _ => Shape::Dense,
+        };
         // Sacrifice whole groups of decoded blocks across all shards.
         // Preserve capacity on tiny caches where this would be too coarse.
         let groups = (*capacity / 16).min((32 << 20) / group_size);
         let limit = (groups * group_size).checked_sub(size_of::<Self>() + 64)?;
         *capacity -= groups;
-        Some(Box::new(Self::new(mode, limit)))
+        if tracing() {
+            eprintln!(
+                "packed_pool bytes={} directory={} posting_header={} slots={SLOTS}",
+                groups * group_size,
+                size_of::<Self>() + 64,
+                size_of::<Posting>() + 64
+            );
+        }
+        Some(Box::new(Self::new(mode, shape, limit)))
     }
 
-    fn new(mode: Mode, limit: usize) -> Self {
+    fn new(mode: Mode, shape: Shape, limit: usize) -> Self {
         Self {
             mode,
+            shape,
             limit,
             available: Arc::new(AtomicUsize::new(limit)),
             residents: Mutex::default(),
@@ -202,10 +294,21 @@ impl Pool {
     }
 }
 
-fn trace(action: &str, count: u64, bytes: usize, direct: usize) {
+fn tracing() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    if *ON.get_or_init(|| std::env::var_os("TL_PACKED_TRACE").is_some()) {
-        eprintln!("packed_tail action={action} rows={count} bytes={bytes} direct_frames={direct}");
+    *ON.get_or_init(|| std::env::var_os("TL_PACKED_TRACE").is_some())
+}
+
+fn trace(action: &str, tail: &Tail, bytes: usize, direct: usize) {
+    if tracing() {
+        let shape = match tail {
+            Tail::Dense(_) => "dense",
+            Tail::Sparse(_) => "sparse",
+        };
+        let count = tail.len();
+        eprintln!(
+            "packed_tail action={action} shape={shape} rows={count} bytes={bytes} direct_frames={direct}"
+        );
     }
 }
 
@@ -222,7 +325,7 @@ enum Plan {
 impl Plan {
     fn rows(&self) -> u64 {
         match self {
-            Self::Reuse(hit) => hit.words.len(),
+            Self::Reuse(hit) => hit.tail.len(),
             Self::Scan { range, .. } => range.end - range.start,
         }
     }
@@ -233,7 +336,7 @@ impl DiskIndex<3> {
         let n = plan.rows();
         let (key, range, layout, cost) = match plan {
             Plan::Reuse(hit) => {
-                trace("hit", n, hit._charge.bytes, 0);
+                trace("hit", &hit.tail, hit._charge.bytes, 0);
                 return Ok(Some(hit));
             }
             Plan::Scan {
@@ -250,27 +353,54 @@ impl DiskIndex<3> {
             return Ok(None);
         };
         let mut frames = 0;
-        let Some(words) = layout.build(n, check, |add| {
-            frames = self.fold_tail(key, range, pool.mode != Mode::Decoded, check, add)?;
-            Ok(())
-        })?
-        else {
-            return Ok(None);
+        let direct = pool.mode != Mode::Decoded;
+        let built = match layout {
+            Layout::Dense(layout) => layout
+                .build(n, check, |add| {
+                    frames =
+                        self.fold_tail(key, range, direct, check, |frame| frame.words(&mut *add))?;
+                    Ok(())
+                })?
+                .map(Tail::Dense),
+            Layout::Sparse(layout) => layout
+                .build(n, |accept| {
+                    frames = self.fold_tail(key, range, direct, check, accept)?;
+                    Ok(())
+                })?
+                .map(Tail::Sparse),
         };
-        trace("build", n, cost, frames);
+        let Some(tail) = built else { return Ok(None) };
+        trace("build", &tail, cost, frames);
         let posting = Arc::new(Posting {
             prefix: key,
-            words,
+            tail,
             _charge: charge,
         });
         Ok(Some(pool.publish(posting, generation)?))
+    }
+
+    /// Include any whole cache groups reassigned to checked tail projections.
+    #[cfg(test)]
+    pub(crate) fn budgeted_groups(&self) -> usize {
+        let group = 16 * super::BLOCK_ROWS as usize * super::row_bytes(3) as usize;
+        let bytes = self
+            .packed
+            .as_ref()
+            .map_or(0, |p| p.limit + size_of::<Pool>() + 64);
+        assert_eq!(bytes % group, 0);
+        self.shard_capacity() + bytes / group
+    }
+
+    #[cfg(test)]
+    pub(crate) fn enable_test_tails(&mut self) {
+        self.packed = Some(Box::new(Pool::new(Mode::Full, Shape::Adaptive, 1 << 18)));
     }
 
     pub(crate) fn has_packed_tails(&self) -> bool {
         self.packed.is_some()
     }
 
-    fn plan(&self, key: Key) -> io::Result<Option<Plan>> {
+    fn plan(&self, key: Key, check: &dyn Fn()) -> io::Result<Option<Plan>> {
         let Some(pool) = &self.packed else {
             return Ok(None);
         };
@@ -282,8 +412,16 @@ impl DiskIndex<3> {
         if n < MIN_ROWS {
             return Ok(None);
         }
-        let Some(layout) = Layout::new(self.get(range.start)?[2], self.get(range.end - 1)?[2], n)
-        else {
+        let (lo, hi) = (self.get(range.start)?[2], self.get(range.end - 1)?[2]);
+        let dense = || words::Layout::new(lo, hi, n).map(Layout::Dense);
+        let sparse =
+            || runs::Layout::new(lo, hi, &range, &self.last_keys, check).map(Layout::Sparse);
+        let layout = match pool.shape {
+            Shape::Dense => dense(),
+            Shape::Sparse => sparse(),
+            Shape::Adaptive => dense().or_else(sparse),
+        };
+        let Some(layout) = layout else {
             return Ok(None);
         };
         let Some(cost) = layout
@@ -316,7 +454,7 @@ impl DiskIndex<3> {
         let mut plans = Vec::with_capacity(lists.len());
         for (index, key) in lists {
             check();
-            let Some(plan) = index.plan(key)? else {
+            let Some(plan) = index.plan(key, check)? else {
                 return Ok(None);
             };
             plans.push((index, plan));
@@ -334,8 +472,11 @@ impl DiskIndex<3> {
             };
             pinned.push(posting);
         }
-        let words = pinned.iter().map(|p| &p.words).collect::<Vec<_>>();
-        Ok(Some(Words::common(&words, check, emit)))
+        Ok(Some(Tail::common(
+            pinned.iter().map(|p| &p.tail),
+            check,
+            emit,
+        )))
     }
 
     pub(crate) fn query_probe(&self) -> Box<dyn Probe + '_> {
@@ -370,7 +511,7 @@ impl<'a, P> ResidentProbe<'a, P> {
         }
     }
 
-    fn cached(&mut self, prefix: Key, repeated: bool) -> io::Result<Option<&Words>> {
+    fn cached(&mut self, prefix: Key, repeated: bool) -> io::Result<Option<&Tail>> {
         if self.previous != Some(prefix) {
             self.previous = Some(prefix);
             self.pinned = None;
@@ -383,7 +524,7 @@ impl<'a, P> ResidentProbe<'a, P> {
             self.pinned = self.pool.lookup(prefix)?;
             self.looked_up = true;
         }
-        Ok(self.pinned.as_ref().map(|p| &p.words))
+        Ok(self.pinned.as_ref().map(|p| &p.tail))
     }
 }
 

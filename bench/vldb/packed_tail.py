@@ -15,11 +15,13 @@ from pathlib import Path
 import platform
 import statistics
 import time
+import tempfile
 
 import modes
-from run_queries import canonical, load_queries
+from run_queries import canonical, load_queries, measure, server
 
 ARMS = ("off", "decoded", "stream", "reuse", "full")
+LAYOUTS = ("dense", "sparse", "adaptive")
 NS = "urn:tail:"
 
 
@@ -32,7 +34,7 @@ def graph(n):
         x = node(i)
         for predicate in ["all", "dense", "even" if i % 2 == 0 else "odd"]:
             yield x, predicate, NS + "yes"
-        for predicate, stride in [("third", 3), ("skew", 23), ("sparse", 47)]:
+        for predicate, stride in [("third", 3), ("skew", 23), ("sparse", 47), ("rarer", 53)]:
             if i % stride == 0:
                 yield x, predicate, NS + "yes"
         if i < 37:
@@ -86,12 +88,17 @@ def answers(n):
         "13-sparse": count(multiples(47)),
         "14-skew": count(multiples(23)),
         "15-tiny": count(19),
+        "16-sparse-pair": count(multiples(47 * 53)),
+        "17-mixed": count(multiples(4 * 47)),
+        "18-sparse-three": count(multiples(4 * 47 * 53)),
+        "19-skew-sparse": count(multiples(23 * 53)),
     }
 
 
 def queries():
     def query(names, select="(COUNT(*) AS ?n)", leaf=None):
-        patterns = [":origin :reverse ?x" if p == "reverse" else f"?x :{p} :yes" for p in names.split()]
+        extra = {"reverse": ":origin :reverse ?x", "fourth": "?x :leaf :second"}
+        patterns = [extra.get(p, f"?x :{p} :yes") for p in names.split()]
         if leaf:
             patterns.append(f"?x :leaf {leaf}")
         body = " . ".join(patterns)
@@ -113,6 +120,10 @@ def queries():
         "13-sparse": query("all sparse"),
         "14-skew": query("all skew"),
         "15-tiny": query("even tiny"),
+        "16-sparse-pair": query("sparse rarer"),
+        "17-mixed": query("sparse fourth"),
+        "18-sparse-three": query("sparse rarer fourth"),
+        "19-skew-sparse": query("skew rarer"),
     }
 
 
@@ -132,17 +143,25 @@ def prepare(root, n):
 
 
 @contextmanager
-def setting(arm):
-    saved = os.environ.copy()
+def setting(arm, trace=False):
+    keys = ("TL_PACKED_TRACE", "TL_PACKED_TAIL", "TL_PACKED_LAYOUT")
+    saved = {k: os.environ.get(k) for k in keys}
     try:
-        os.environ.pop("TL_PACKED_TRACE", None)
-        os.environ.pop("TL_PACKED_TAIL", None)
-        if arm in ARMS[1:]:
-            os.environ["TL_PACKED_TAIL"] = arm
+        for key in keys:
+            os.environ.pop(key, None)
+        if trace:
+            os.environ["TL_PACKED_TRACE"] = "1"
+        if arm not in ("off", "main"):
+            layout, mode = arm.split("-")
+            os.environ["TL_PACKED_TAIL"] = mode
+            os.environ["TL_PACKED_LAYOUT"] = layout
         yield
     finally:
-        os.environ.clear()
-        os.environ.update(saved)
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def bench(args):
@@ -151,11 +170,20 @@ def bench(args):
     if dict(suite) != queries() or info["answers"] != answers(info["items"]):
         raise ValueError("suite or reference answers changed")
     binary = {"candidate": args.release.resolve()}
-    arms = list(args.arms)
+    if args.only:
+        chosen = set(args.only)
+        suite = [(k, v) for k, v in suite if k in chosen]
+        if chosen != {k for k, _ in suite}:
+            raise ValueError("unrecognized query")
+        info["answers"] = {k: info["answers"][k] for k, _ in suite}
+    arms = ["off"] if "off" in args.arms else []
+    arms.extend(f"{layout}-{arm}" for layout in args.layouts for arm in args.arms if arm != "off")
     if args.baseline:
         binary["main"] = args.baseline.resolve()
         arms.insert(0, "main")
     names = sorted({"triplelight" if m == "http" else "examples/embedded_bench" for m in args.modes})
+    if args.diagnostics and "triplelight" not in names:
+        names.append("triplelight")
     boot = Path("/proc/sys/kernel/random/boot_id")
     stamp = boot.read_text().strip() if boot.exists() else None
     report = dict(
@@ -165,6 +193,8 @@ def bench(args):
         manifest_sha256=modes.sha256(args.store / "MANIFEST"),
         query_sha256={k: hashlib.sha256(q.encode()).hexdigest() for k, q in suite},
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
+        cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
+        os_pages="uncontrolled",
         reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)
@@ -184,9 +214,12 @@ def bench(args):
                 try:
                     if stamp and boot.read_text().strip() != stamp:
                         raise RuntimeError("boot changed")
+                    result = attempt["queries"] = {}
                     with setting(arm):
-                        result = modes.measure(release, args.store, mode, suite, args.runs)
-                    attempt["queries"] = result
+                        groups = [[item] for item in suite] if args.isolated else [suite]
+                        for group in groups:
+                            result.update(modes.measure(release, args.store, mode, group, args.runs))
+                            save()
                     actual = {k: r["rows_sha256"] for k, r in result.items()}
                     if actual != info["answers"]:
                         raise ValueError(f"answer mismatch {sorted(k for k in info['answers'] if actual.get(k) != info['answers'][k])}")
@@ -205,6 +238,28 @@ def bench(args):
             print(mode, name, *values, flush=True)
     if failures:
         raise SystemExit(f"{failures} failed attempts")
+    if args.diagnostics:
+        coverage = report["diagnostics"] = {}
+        for arm in arms:
+            if arm in ("main", "off"):
+                continue
+            checks = coverage[arm] = {}
+            with setting(arm, trace=True), tempfile.TemporaryFile() as log:
+                with server(binary["candidate"] / "triplelight", args.store, True, plan_log=log) as (url, _):
+                    def events(prefix):
+                        end = os.fstat(log.fileno()).st_size
+                        data = os.pread(log.fileno(), end - events.position, events.position)
+                        events.position = end
+                        return [s for s in data.decode(errors="replace").splitlines() if s.startswith(prefix)]
+
+                    events.position = 0
+                    checks["pools"] = events("packed_pool ")
+                    for name, text in suite:
+                        sample = measure(url, text, 1)
+                        if sample["rows_sha256"] != info["answers"][name]:
+                            raise ValueError(f"answer mismatch {arm} {name} diagnostic")
+                        checks[name] = events("packed_tail ")
+                        save()
 
 
 def main():
@@ -219,8 +274,13 @@ def main():
     run.add_argument("output", type=Path)
     run.add_argument("--release", type=Path, required=True)
     run.add_argument("--baseline", type=Path)
+    run.add_argument("--diagnostics", action="store_true",
+                     help="run a separate untimed HTTP trace after all timings")
     run.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
+    run.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=["adaptive"])
+    run.add_argument("--only", nargs="+", choices=sorted(queries()))
     run.add_argument("--modes", nargs="+", choices=("http", "owned", "ids"), default=["http", "owned", "ids"])
+    run.add_argument("--isolated", action="store_true", help="restart for each query without evicting OS pages")
     run.add_argument("--runs", type=int, default=7)
     run.add_argument("--passes", type=int, default=2)
     args = parser.parse_args()
@@ -229,8 +289,9 @@ def main():
             parser.error("need 32768 to 10^12 centers")
         prepare(args.directory, args.items)
     else:
-        if min(args.runs, args.passes) < 1 or len(set(args.modes)) != len(args.modes) or len(set(args.arms)) != len(args.arms):
-            parser.error("need distinct modes and arms and positive runs and passes")
+        choices = (args.modes, args.arms, args.layouts)
+        if min(args.runs, args.passes) < 1 or any(len(set(x)) != len(x) for x in choices):
+            parser.error("need distinct modes, arms and layouts and positive runs and passes")
         if not (args.store / "MANIFEST").is_file() or (args.store / "CURRENT").exists():
             parser.error("use an immutable build-disk base")
         bench(args)
