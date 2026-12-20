@@ -1497,7 +1497,14 @@ mod tests {
                     if !include {
                         continue;
                     }
-                    let reps = 1 + ((p + month as usize) % 3);
+                    // Include repeated small pairs and counts right at
+                    // the boundary (15 and 16) of the direct lookup.
+                    let reps = match p {
+                        0 | 1 => usize::from(day == 1),
+                        2 => usize::from(day <= 7 + month % 2),
+                        3 => usize::from(day <= 8),
+                        _ => 1 + ((p + month as usize) % 3),
+                    };
                     for _ in 0..reps {
                         let rev = iri(&format!(
                             "http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/instances/dataFromRatingSite1/Review{rid}"

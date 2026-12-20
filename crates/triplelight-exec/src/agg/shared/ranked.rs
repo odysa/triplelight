@@ -141,6 +141,10 @@ impl<'a> Ranking<'a> {
         }
         // A failed HAVING test is a property of the pair too. Cache it
         // separately from an eligible group whose score is unbound.
+        // Reserve a small square of the 4096 entries for exact direct
+        // addressing. Sparse or large counts still use full-width keys.
+        const SIDE: usize = 16;
+        let mut small = [[None; SIDE]; SIDE];
         let mut memo: FastMap<(u64, u64), Option<usize>> = FastMap::default();
         let mut scores = Vec::new();
         // Dense groups have a tight upper bound. Limit speculative space
@@ -150,15 +154,20 @@ impl<'a> Ranking<'a> {
             if i.is_multiple_of(4096) {
                 check();
             }
-            let code = if let Some(&slot) = memo.get(&(l, r)) {
-                slot
-            } else {
-                let slot = accepts(l, r).then(|| {
+            let mut evaluate = || {
+                accepts(l, r).then(|| {
                     let next = scores.len();
                     scores.push((l, r, score(self.expression, l, r)));
                     next
-                });
-                if memo.len() < 4096 {
+                })
+            };
+            let code = if (l | r) < SIDE as u64 {
+                *small[l as usize][r as usize].get_or_insert_with(evaluate)
+            } else if let Some(&slot) = memo.get(&(l, r)) {
+                slot
+            } else {
+                let slot = evaluate();
+                if memo.len() < 4096 - SIDE * SIDE {
                     memo.insert((l, r), slot);
                 }
                 slot
