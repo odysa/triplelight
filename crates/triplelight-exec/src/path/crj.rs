@@ -2,6 +2,7 @@
 //! receives one boolean verdict. Retention is committed only after the
 //! whole batch is decided. Failure drops the complete speculation.
 mod index;
+mod labels;
 mod protocol;
 pub(super) mod rectangle;
 mod search;
@@ -137,6 +138,12 @@ impl<'g> Crj<'g> {
         self.pivot((source, target), Some(Hub::new(left, right, &outside)))
     }
 
+    fn test_two(&mut self, s: TermId, t: TermId,
+        left: &mut labels::Labels, right: &mut labels::Labels, outside: impl Fn(TermId) -> bool,
+    ) -> Option<bool> {
+        self.pivot((s, t), Some(Hub::Two { left, right, outside: &outside }))
+    }
+
     fn retained(&self) -> bool { self.failure.is_none() && self.mode != Mode::Independent }
 
     /// Missing roots are pending. None means that no retained evidence
@@ -162,8 +169,13 @@ impl<'g> Crj<'g> {
 
     fn pivot(&mut self, pair: Pair, hub: Option<Hub<'_>>) -> Option<bool> {
         if self.failure.is_some() { return None }
-        if self.calls == 0 && hub.is_some() && self.mode == Mode::Paired { self.mode = Mode::Hub }
-        if hub.is_some() != (self.mode == Mode::Hub) || pair.0 == UNBOUND || pair.1 == UNBOUND {
+        let policy = match &hub {
+            Some(Hub::Two { .. }) => Mode::Two,
+            Some(Hub::First { .. }) => Mode::Hub,
+            None => self.cfg.mode,
+        };
+        if self.calls == 0 && self.mode == Mode::Paired { self.mode = policy }
+        if self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
             self.failure = Some("policy");
             return None
         }

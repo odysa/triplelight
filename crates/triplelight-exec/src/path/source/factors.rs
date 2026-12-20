@@ -28,6 +28,8 @@ fn policy() -> Option<Policy> {
         Ok("retire") => Some(Policy::Count(rectangle::Strategy::Retire)),
         Ok("hub") => Some(Policy::Count(rectangle::Strategy::Hub)),
         Ok("matching") => Some(Policy::Count(rectangle::Strategy::Matching)),
+        Ok("two") => Some(Policy::Count(rectangle::Strategy::Two)),
+        Ok("two_matched") => Some(Policy::Count(rectangle::Strategy::TwoMatched)),
         _ => None,
     })
 }
@@ -302,7 +304,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let batch = self.crj_pairs(path)?;
         let (n, m) = (self.count(p, &k), self.count(q, &h));
-        let bytes = rectangle::factor_reservation(n, m)?;
+        let bytes = rectangle::factor_reservation(n, m, strategy)?;
         let _held = match self.budget {
             Some(b) => Some(b.try_charge(bytes).ok()?),
             None => None,

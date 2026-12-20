@@ -6,7 +6,7 @@ use crate::model::TermId;
 pub(super) type Pair = (TermId, TermId);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Mode { Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub }
+pub(super) enum Mode { Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two }
 
 impl Mode {
     fn parse(name: &str) -> Option<Self> {
@@ -35,6 +35,7 @@ impl Mode {
             Self::Auto => "auto",
             // A factor-specific rule requested through the pair API only.
             Self::Hub => "hub",
+            Self::Two => "two",
         }
     }
 }

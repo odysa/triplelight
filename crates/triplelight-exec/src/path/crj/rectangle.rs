@@ -6,7 +6,10 @@
 //! label and is removed on reverse exhaustion. A row processes labelled
 //! groups first. Columns migrating from pending never need a second
 //! visit during that row. Empty groups leave the active list in O(1).
-use super::{Crj, Mark, TermId};
+use super::{
+    Crj, Mark, TermId,
+    labels::{Labels, Pending},
+};
 use crate::id_hash::IdMap;
 
 const NONE: usize = usize::MAX;
@@ -17,6 +20,8 @@ pub(in crate::path) enum Strategy {
     Retire,
     Hub,
     Matching,
+    Two,
+    TwoMatched,
 }
 
 struct Axis {
@@ -158,12 +163,23 @@ struct Tally {
 /// At most one column and one group per target occurrence. Allow
 /// two key directories and the group map at < 50% occupancy,
 /// both input arrays, all links, ranks, weights and live ordinals.
-pub(crate) fn factor_reservation(n: u64, m: u64) -> Option<u64> {
+pub(in crate::path) fn factor_reservation(n: u64, m: u64, strategy: Strategy) -> Option<u64> {
     let total = n.checked_add(m)?;
-    (total <= 1 << 24).then_some(512 + 256 * total)
+    if total > 1 << 24 {
+        return None;
+    }
+    let extra = if matches!(strategy, Strategy::Two | Strategy::TwoMatched) {
+        // A column can have only one singleton group, one permanent
+        // pair and two incidences. Include spare hash capacity, dense
+        // list growth, temporary restorations and all forward labels.
+        4096 * m + 4096
+    } else {
+        0
+    };
+    Some(512 + 256 * total + extra)
 }
 
-pub(crate) fn count_product(
+pub(in crate::path) fn count_product(
     mut batch: Crj<'_>,
     left: &[TermId],
     right: &[TermId],
@@ -177,8 +193,16 @@ pub(crate) fn count_product(
     let rows = left.len().checked_mul(right.len())?;
     let sources = Axis::new(left, || batch.check());
     let targets = Axis::new(right, || batch.check());
-    let total = Partition::new(&targets, || batch.check())
-        .discharge(&mut batch, &sources, &targets, strategy);
+    let total = match strategy {
+        Strategy::Two | Strategy::TwoMatched => discharge_two(
+            &mut batch,
+            &sources,
+            &targets,
+            strategy == Strategy::TwoMatched,
+        ),
+        _ => Partition::new(&targets, || batch.check())
+            .discharge(&mut batch, &sources, &targets, strategy),
+    };
     if let Some(tally) = &total {
         batch.record_product(
             [&sources.keys, &targets.keys],
@@ -320,6 +344,86 @@ impl Partition {
     }
 }
 
+/// The disjoint selector temporarily owns exactly the unvisited live
+/// columns. Bulk payment ends a row, so it never needs a group stamp.
+fn discharge_two(
+    batch: &mut Crj<'_>,
+    sources: &Axis,
+    targets: &Axis,
+    matching: bool,
+) -> Option<Tally> {
+    let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
+    let mut left = vec![Labels::EMPTY; sources.keys.len()];
+    let mut right = vec![Labels::EMPTY; targets.keys.len()];
+    if matching {
+        for (j, (&s, &t)) in sources.keys.iter().zip(&targets.keys).enumerate() {
+            batch.test_two(s, t, &mut left[j], &mut right[j], outside)?;
+        }
+    }
+    let mut pending = Pending::default();
+    let mut outstanding = vec![true; right.len()];
+    for (j, &key) in right.iter().enumerate() {
+        if j.is_multiple_of(4096) {
+            batch.check()
+        }
+        pending.add(j, key, targets.mass[j]);
+    }
+    let mut tally = Tally::default();
+    let mut visited = Vec::with_capacity(right.len());
+    for (i, &s) in sources.keys.iter().enumerate() {
+        batch.check();
+        if pending.remaining() == 0 {
+            break;
+        }
+        loop {
+            let Some(j) = pending.take(left[i]) else {
+                let contribution = sources.mass[i] * pending.remaining();
+                tally.answers += contribution;
+                tally.bulk += contribution;
+                break;
+            };
+            outstanding[j] = false;
+            let t = targets.keys[j];
+            let yes = batch.test_two(s, t, &mut left[i], &mut right[j], outside)?;
+            let (forward, reverse) = batch.exhausted(s, t)?;
+            if reverse {
+                for v in batch.arrivals(t, true) {
+                    tally.scanned += 1;
+                    if let Some(&r) = sources.rank.get(&v)
+                        && r >= i
+                    {
+                        tally.answers += sources.mass[r] * targets.mass[j];
+                    }
+                }
+            } else {
+                if yes {
+                    tally.answers += sources.mass[i] * targets.mass[j]
+                }
+                visited.push(j);
+            }
+            if forward {
+                for v in batch.arrivals(s, false) {
+                    tally.scanned += 1;
+                    if let Some(&c) = targets.rank.get(&v)
+                        && outstanding[c]
+                    {
+                        tally.answers += sources.mass[i] * targets.mass[c];
+                    }
+                }
+                break;
+            }
+        }
+        for (k, j) in visited.drain(..).enumerate() {
+            if k.is_multiple_of(4096) {
+                batch.check()
+            }
+            outstanding[j] = true;
+            pending.add(j, right[j], targets.mass[j]);
+        }
+    }
+    Some(tally)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -385,7 +489,13 @@ mod tests {
                         expected += u64::from(reach[a.0 as usize - 1] & (1 << (b.0 - 1)) != 0);
                     }
                 }
-                for plan in [Strategy::Retire, Strategy::Hub, Strategy::Matching] {
+                for plan in [
+                    Strategy::Retire,
+                    Strategy::Hub,
+                    Strategy::Matching,
+                    Strategy::Two,
+                    Strategy::TwoMatched,
+                ] {
                     let budget = MemoryBudget::new(1 << 18);
                     let batch =
                         Crj::new(&graph, positive(inverse), &cfg, Some(&budget), 0, None).unwrap();

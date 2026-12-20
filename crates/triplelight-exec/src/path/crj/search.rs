@@ -1,6 +1,7 @@
 //! All searches in one direction share a visited directory. A discovered
 //! vertex is also its queue entry. Each root owns a linked subsequence in
 //! discovery order, independently of how other searches are interleaved.
+use super::labels::Labels;
 use super::index::{END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
 use super::telemetry::Meter;
@@ -12,23 +13,44 @@ use std::num::NonZeroU32;
 /// first exterior in constant time. Ordinals remain stable across growth.
 pub(super) type Mark = Option<NonZeroU32>;
 
-pub(super) struct Hub<'a> {
-    source: &'a mut Mark,
-    target: &'a mut Mark,
-    outside: &'a dyn Fn(TermId) -> bool,
-    left: Option<TermId>,
-    right: Option<TermId>,
+pub(super) enum Hub<'a> {
+    First {
+        source: &'a mut Mark,
+        target: &'a mut Mark,
+        outside: &'a dyn Fn(TermId) -> bool,
+        left: Option<TermId>,
+        right: Option<TermId>,
+    },
+    Two {
+        left: &'a mut Labels,
+        right: &'a mut Labels,
+        outside: &'a dyn Fn(TermId) -> bool,
+    },
 }
 
 impl<'a> Hub<'a> {
     pub(super) fn new(source: &'a mut Mark, target: &'a mut Mark, outside: &'a dyn Fn(TermId) -> bool) -> Self {
-        Self { source, target, outside, left: None, right: None }
+        Self::First { source, target, outside, left: None, right: None }
+    }
+
+    fn advance(&mut self, x: Option<TermId>, y: Option<TermId>) {
+        // A direct proof or simultaneous exhaustion may decide the
+        // pivot, but these arrivals also belong to later witnesses.
+        if let Self::Two { left, right, outside } = self {
+            left.observe(x, *outside);
+            right.observe(y, *outside);
+        }
     }
 
     fn proves(&mut self, searches: &Searches<'_>, f: u32, r: u32, space: &Space<'_>) -> bool {
-        if self.left.is_none() { self.left = searches.forward.first_outside(f, self.source, self.outside, space) }
-        if self.right.is_none() { self.right = searches.reverse.first_outside(r, self.target, self.outside, space) }
-        self.left.is_some() && self.left == self.right
+        match self {
+            Self::Two { left, right, .. } => left.hits(**right),
+            Self::First { source, target, outside, left, right } => {
+                if left.is_none() { *left = searches.forward.first_outside(f, source, *outside, space) }
+                if right.is_none() { *right = searches.reverse.first_outside(r, target, *outside, space) }
+                left.is_some() && left == right
+            }
+        }
     }
 }
 
@@ -225,7 +247,7 @@ impl<'g> Searches<'g> {
     fn known(&self, pair: Pair, f: u32, r: u32, hub: &mut Option<Hub<'_>>, space: &Space<'_>) -> Option<Proof> {
         if self.forward.has(f, pair.1) { return Some(Proof::Forward) }
         if self.reverse.has(r, pair.0) { return Some(Proof::Reverse) }
-        // Equal immutable first-exterior labels are more restrictive
+        // Equal immutable exterior labels are more restrictive
         // than arbitrary meetings. Test them even on a warm pivot.
         if hub.as_mut().is_some_and(|h| h.proves(self, f, r, space)) { return Some(Proof::Hub) }
         if self.forward.exhausted(f) || self.reverse.exhausted(r) { return Some(Proof::Exhaust) }
@@ -268,6 +290,7 @@ impl<'g> Searches<'g> {
             // first one settles this pair by discovery or exhaustion.
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
+            if let Some(h) = &mut hub { h.advance(x,y) }
             if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
             if mode == Mode::Meeting && (x.is_some_and(|v| self.reverse.has(r, v))
                 || y.is_some_and(|v| self.forward.has(f, v)))
