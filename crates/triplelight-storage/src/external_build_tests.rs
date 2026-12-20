@@ -199,6 +199,7 @@ fn failure_after_each_early_deletion_publishes_no_manifest() {
         fail_at_on_this_thread(0);
         assert!(result.is_err(), "phase {phase} should fail");
         assert!(!out.join("MANIFEST").exists(), "phase {phase} must not publish a manifest");
+        assert!(!out.join(FILES[0]).exists(), "phase {phase} leaked the staged dictionary");
         assert!(DiskSnapshot::open(&out).is_err(), "phase {phase} must not open as a snapshot");
         for entry in fs::read_dir(&out).unwrap() {
             let name = entry.unwrap().file_name();
@@ -210,6 +211,7 @@ fn failure_after_each_early_deletion_publishes_no_manifest() {
         fail_at_on_this_thread(0);
         assert!(result.is_err());
         assert!(!out.join("MANIFEST").exists());
+        assert!(!out.join(FILES[0]).exists(), "parallel phase {phase} leaked the staged dictionary");
         for entry in fs::read_dir(&out).unwrap() {
             let name = entry.unwrap().file_name();
             assert!(!name.to_string_lossy().starts_with('.'), "left behind {name:?}");
