@@ -914,3 +914,72 @@ fn over_budget_parallel_probe_stops_before_reading_the_entire_input() {
     assert!(result.unwrap_err().is::<crate::OverBudgetStop>());
     assert!(snap.scans.load(AtomicOrdering::Relaxed) < MORSEL);
 }
+
+#[test]
+fn sorted_membership_compacts_only_bound_keys_and_preserves_duplicate_order() {
+    let mut edges = Vec::new();
+    for key in (1..=MERGE_MIN_ROWS as u64).filter(|k| k % 3 == 1) {
+        edges.push([key, 9001, 9002]);
+        edges.push([9002, 9003, key]);
+    }
+    let snap = Triples::new(&edges);
+    let input: Vec<_> = (0..MERGE_MIN_ROWS as u64).flat_map(|i| {
+        [TermId(20000 + i), TermId(2 + i / 2), UNBOUND]
+    }).collect();
+    let c = |v| Slot::Const(Some(TermId(v)));
+    let plan = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    let bytes = (input.len() * 8) as u64;
+    let budget = crate::MemoryBudget::new(bytes);
+    let bounded = Bgp { budget: Some(&budget), ..plan };
+    for pat in [[Slot::Var(1), c(9001), c(9002)], [c(9002), c(9003), Slot::Var(1)]] {
+        let expected = plan.extend_seq(&pat, &input);
+        let rows = input.clone();
+        let ptr = rows.as_ptr();
+        snap.scans.store(0, AtomicOrdering::Relaxed);
+        let observed = bounded.eval_order(&[pat], &[0], rows, &mut |_, _| {}, None);
+        assert_eq!(observed, expected);
+        assert_eq!(observed.as_ptr(), ptr);
+        assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 1);
+        for replacement in [UNBOUND, TermId(1), TermId(10000)] {
+            let mut unordered = input.clone();
+            unordered[3 * 75 + 1] = replacement;
+            let before = unordered.clone();
+            assert!(!bounded.retain_members(&pat, &mut unordered));
+            assert_eq!(unordered, before);
+        }
+        let interrupt = crate::Interrupt::new();
+        interrupt.cancel();
+        let cancelled = Bgp { interrupt: Some(&interrupt), ..bounded };
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            cancelled.retain_members(&pat, &mut input.clone())
+        }));
+        assert!(result.unwrap_err().is::<crate::limits::Interrupted>());
+        let tight = crate::MemoryBudget::new(bytes - 1);
+        let limited = Bgp { budget: Some(&tight), ..plan };
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            limited.retain_members(&pat, &mut input.clone())
+        }));
+        assert!(result.unwrap_err().is::<crate::OverBudgetStop>());
+    }
+}
+
+#[test]
+fn sorted_membership_seeks_across_sparse_gaps_once() {
+    let snap = CountingSnap::new(&(1..=1000).map(|i| [i * 10, 3, 4]).collect::<Vec<_>>());
+    let pat = [Slot::Var(0), Slot::Const(Some(TermId(3))), Slot::Const(Some(TermId(4)))];
+    let budget = crate::MemoryBudget::new(1 << 20);
+    let plan = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: Some(&budget) };
+    let mut input = Vec::new();
+    for key in [1, 3, 4, 10, 201, 210, 10001] {
+        for i in 0..MERGE_MIN_ROWS as u64 { input.extend([TermId(key), TermId(100 + i)]) }
+    }
+    let expected = plan.extend_seq(&pat, &input);
+    assert!(plan.retain_members(&pat, &mut input));
+    assert_eq!(input, expected);
+    assert_eq!(snap.probe_seeks.load(AtomicOrdering::Relaxed), 3);
+    assert_eq!(snap.inner.scans.load(AtomicOrdering::Relaxed), 0);
+    let mut empty = vec![TermId(11000); 2 * MERGE_MIN_ROWS];
+    assert!(plan.retain_members(&pat, &mut empty));
+    assert!(empty.is_empty());
+    assert_eq!(empty.capacity(), 0);
+}
