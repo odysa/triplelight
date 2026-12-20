@@ -75,7 +75,9 @@ where
     ) -> io::Result<()> {
         self.verify_bytes(idx, bytes)?;
         if let Some(codec) = self.codec {
-            if let Some(source) = &self.osp && bytes.len() == super::shared::REFERENCE {
+            if let Some(source) = &self.osp
+                && bytes.len() == super::shared::REFERENCE
+            {
                 super::shared::project(source, bytes, n, codec, out)?;
             } else {
                 codec.decode_into(bytes, n, out)?;
@@ -164,15 +166,44 @@ where
     }
 }
 
-/// Packed frames have passed CRC verification. The sink must check
-/// the offsets and fence through `tail_words` before publishing them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Projection {
+    Decoded,
+    Plain,
+    Osp,
+    Gap,
+    All,
+}
+
+impl Projection {
+    pub(super) fn configured(direct: bool) -> Self {
+        if !direct {
+            return Self::Decoded;
+        }
+        match std::env::var("TL_PACKED_SOURCE").as_deref() {
+            Ok("osp") => Self::Osp,
+            Ok("gap") => Self::Gap,
+            Ok("all") => Self::All,
+            _ => Self::Plain,
+        }
+    }
+}
+
+/// Packed frames have passed CRC verification. The sink checks the
+/// offsets and both fences through `tail_words` before publication.
+/// A projected column is validated against the logical order here.
 pub(super) enum TailFrame<'a> {
-    Packed { bytes: &'a [u8], prev: Option<[TermId;3]>, last: [TermId;3] },
-    Rows(&'a [[TermId;3]]),
+    Packed {
+        bytes: &'a [u8],
+        prev: Option<[TermId; 3]>,
+        last: [TermId; 3],
+    },
+    Rows(&'a [[TermId; 3]]),
+    Column(&'a [[TermId; 1]]),
 }
 
 impl TailFrame<'_> {
-    pub(super) fn words(self, mut add: impl FnMut(u64,u64) -> io::Result<()>) -> io::Result<()> {
+    pub(super) fn words(self, mut add: impl FnMut(u64, u64) -> io::Result<()>) -> io::Result<()> {
         match self {
             Self::Packed { bytes, prev, last } => {
                 block_codec::tail_words(bytes, prev, last, &mut add)?;
@@ -183,48 +214,117 @@ impl TailFrame<'_> {
                     add(x >> 6, 1 << (x & 63))?;
                 }
             }
+            Self::Column(ids) => {
+                let mut word = ids[0][0].0 >> 6;
+                let mut mask = 0;
+                for [TermId(x)] in ids {
+                    let next = x >> 6;
+                    if word != next {
+                        add(word, mask)?;
+                        word = next;
+                        mask = 0;
+                    }
+                    mask |= 1 << (x & 63);
+                }
+                add(word, mask)?;
+            }
         }
         Ok(())
     }
 }
 
+fn validate_tail(
+    ids: &[[TermId; 1]],
+    prev: Option<[TermId; 3]>,
+    last: [TermId; 3],
+) -> io::Result<()> {
+    if ids.len() != BLOCK_ROWS as usize
+        || ids[0][0].0 == 0
+        || ids[ids.len() - 1][0] != last[2]
+        || prev.is_some_and(|key| key >= [last[0], last[1], ids[0][0]])
+        || ids.windows(2).any(|pair| pair[0] >= pair[1])
+    {
+        return Err(invalid("invalid projected tail order"));
+    }
+    Ok(())
+}
+
 impl DiskIndex<3> {
-    /// Project a two-column prefix one checked frame at a time.
-    /// Boundary and nonstandard frames still use the ordinary validator.
+    /// Project one checked frame at a time. Return the number of
+    /// directly consumed FOR, OSP and gap frames, respectively.
     pub(super) fn fold_tail(
-        &self, prefix: [TermId; 2], range: std::ops::Range<u64>, direct: bool,
-        check: &dyn Fn(), mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
-    ) -> io::Result<usize> {
+        &self,
+        prefix: [TermId; 2],
+        range: std::ops::Range<u64>,
+        direct: Projection,
+        check: &dyn Fn(),
+        mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
+    ) -> io::Result<[usize; 3]> {
         let mut decoded = Vec::new();
-        let mut direct_frames = 0;
+        let mut frames = [0; 3];
+        let mut column = [[TermId(0)]; BLOCK_ROWS as usize];
+        let mut cursor = match (direct, &self.osp, self.codec) {
+            (Projection::Osp | Projection::All, Some(file), Some(codec)) => {
+                Some(super::shared::Subjects::new(file, codec, prefix)?)
+            }
+            _ => None,
+        };
         let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
         let first = blocks.start;
         self.visit_frames(blocks, |i, n, bytes| {
-            if i == first || i.is_multiple_of(16) { check() }
+            if i == first || i.is_multiple_of(16) {
+                check()
+            }
             let base = i as u64 * BLOCK_ROWS;
             let lo = range.start.saturating_sub(base) as usize;
             let hi = (range.end - base).min(n as u64) as usize;
             timed_read(READ_INDEX, || {
-                if direct && lo == 0 && hi == BLOCK_ROWS as usize
+                if direct != Projection::Decoded
+                    && lo == 0
+                    && hi == BLOCK_ROWS as usize
                     && self.legacy_sha256.is_none()
-                    && block_codec::plain_tail(bytes)
                 {
-                    self.verify_bytes(i, bytes)?;
                     let last = self.last_keys[i];
-                    if last[..2] != prefix { return Err(invalid("unexpected tail prefix")) }
+                    if last[..2] != prefix {
+                        return Err(invalid("unexpected tail prefix"));
+                    }
                     let prev = i.checked_sub(1).map(|j| self.last_keys[j]);
-                    accept(TailFrame::Packed { bytes, prev, last })?;
-                    direct_frames += 1;
-                } else {
-                    self.decode_checked(i, n, bytes, &mut decoded)?;
-                    let slice = &decoded[lo..hi];
-                    if slice.iter().any(|row| row[..2] != prefix) { return Err(invalid("unexpected tail prefix")) }
-                    accept(TailFrame::Rows(slice))?;
+                    if block_codec::plain_tail(bytes) {
+                        self.verify_bytes(i, bytes)?;
+                        frames[0] += 1;
+                        return accept(TailFrame::Packed { bytes, prev, last });
+                    }
+                    if bytes.len() == super::shared::REFERENCE
+                        && let Some(cursor) = &mut cursor
+                    {
+                        self.verify_bytes(i, bytes)?;
+                        if let Some(ids) = cursor.project(bytes)? {
+                            validate_tail(ids, prev, last)?;
+                            frames[1] += 1;
+                            return accept(TailFrame::Column(ids));
+                        }
+                    }
+                    if matches!(direct, Projection::Gap | Projection::All)
+                        && matches!(bytes.get(26), Some(65..=127))
+                        && let Some(codec) = self.codec
+                    {
+                        self.verify_bytes(i, bytes)?;
+                        if codec.ordered_column(bytes, prefix, false, &mut column)? {
+                            validate_tail(&column, prev, last)?;
+                            frames[2] += 1;
+                            return accept(TailFrame::Column(&column));
+                        }
+                    }
                 }
-                Ok(())
+                self.decode_checked(i, n, bytes, &mut decoded)?;
+                let slice = &decoded[lo..hi];
+                if slice.iter().any(|row| row[..2] != prefix) {
+                    return Err(invalid("unexpected tail prefix"));
+                }
+                accept(TailFrame::Rows(slice))
             })
         })?;
-        Ok(direct_frames)
+        Ok(frames)
     }
 }
 

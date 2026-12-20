@@ -396,6 +396,32 @@ pub(super) enum Format {
 }
 
 impl Format {
+    /// An OSP source with fixed object and predicate or an ordinary
+    /// fixed-prefix triple frame has just one nonconstant column. The
+    /// caller validates the projected slice against the POS fences.
+    pub(super) fn ordered_column(
+        self, data:&[u8], prefix:[TermId;2], osp:bool, ids:&mut [[TermId;1]]
+    ) -> io::Result<bool> {
+        if data.len()<header_len(3) || !(1..=256).contains(&ids.len()) {return Ok(false)}
+        let base=|column:usize|u64::from_le_bytes(data[8*column..8*column+8].try_into().unwrap());
+        let (first,second,col)=if osp {(2,0,1)} else {(0,1,2)};
+        if data[24+first]!=0 || data[24+second]!=0 ||
+            [TermId(base(first)),TermId(base(second))]!=prefix {
+            return Ok(false);
+        }
+        let flag=data[24+col];
+        let mut body=&data[header_len(3)..];
+        if flag<=64 {
+            unpack(&mut body,ids,0,base(col),flag,false)?;
+        } else if self==Self::Adaptive && (65..=127).contains(&flag) {
+            adaptive::decode_lane(&mut body,ids,0,base(col),flag)?;
+        } else {
+            return Ok(false)
+        }
+        if !body.is_empty() {return Err(invalid("compressed block trailing bytes"))}
+        Ok(true)
+    }
+
     pub(super) fn decode_into<const N: usize>(
         self,
         data: &[u8],

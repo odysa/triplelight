@@ -114,6 +114,28 @@ fn load(bytes: &[u8], offset: usize) -> u64 {
 }
 
 impl Lane {
+    fn repack(
+        data: &mut [u8],
+        offset: usize,
+        n: usize,
+        id: impl Fn(usize) -> u64,
+    ) -> io::Result<(u64, u64, u16, u8, usize)> {
+        let base = id(0);
+        let last = id(n - 1);
+        let width = bits(last - base);
+        let end = offset + (width * n).div_ceil(8);
+        if width > 32 || end > data.len() - PAD {
+            return Err(invalid("decoded tail exceeds fence bound"));
+        }
+        for i in 0..n {
+            let bit = i * width;
+            let at = offset + bit / 8;
+            let word = load(data, at) | ((id(i) - base) << (bit % 8));
+            data[at..at + 8].copy_from_slice(&word.to_le_bytes());
+        }
+        Ok((base, last, n as u16, width as u8, end))
+    }
+
     fn store(
         origin: u64,
         data: &mut [u8],
@@ -134,22 +156,8 @@ impl Lane {
                 data[offset..end].copy_from_slice(body);
                 (base, last[2].0, BLOCK_ROWS as u16, width, end)
             }
-            TailFrame::Rows(rows) => {
-                let base = rows[0][2].0;
-                let last = rows[rows.len() - 1][2].0;
-                let width = bits(last - base);
-                let end = offset + (width * rows.len()).div_ceil(8);
-                if width > 32 || end > data.len() - PAD {
-                    return Err(invalid("decoded tail exceeds fence bound"));
-                }
-                for (i, row) in rows.iter().enumerate() {
-                    let bit = i * width;
-                    let at = offset + bit / 8;
-                    let word = load(data, at) | ((row[2].0 - base) << (bit % 8));
-                    data[at..at + 8].copy_from_slice(&word.to_le_bytes());
-                }
-                (base, last, rows.len() as u16, width as u8, end)
-            }
+            TailFrame::Rows(rows) => Self::repack(data, offset, rows.len(), |i| rows[i][2].0)?,
+            TailFrame::Column(ids) => Self::repack(data, offset, ids.len(), |i| ids[i][0].0)?,
         };
         let relative = |id: u64| {
             id.checked_sub(origin)

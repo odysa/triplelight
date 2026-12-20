@@ -194,7 +194,7 @@ def bench(args):
         query_sha256={k: hashlib.sha256(q.encode()).hexdigest() for k, q in suite},
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
         cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
-        os_pages="uncontrolled",
+        os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "plain"),
         reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)

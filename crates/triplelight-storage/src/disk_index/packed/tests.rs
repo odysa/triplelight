@@ -451,3 +451,113 @@ fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
     let pool = idx.packed.as_ref().unwrap();
     assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
 }
+
+#[test]
+fn shared_subject_projection_spans_two_frames_and_checks_each_source() {
+    use crate::disk_index::{shared, transpose_pos};
+    let dir = std::env::temp_dir().join(format!("packed-osp-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let n = 65536u64;
+    // A single leading OSP row follows both prefixes in POS. Every
+    // internal POS block therefore needs 255 + 1 source rows.
+    let mut osp = vec![[TermId(1), TermId(1), TermId(5)]];
+    for (o, step) in [(2, 3), (3, 6)] {
+        osp.extend((1..=n).map(|i| [TermId(o), TermId(i * step), TermId(1)]));
+    }
+    let mut pso = osp.iter().map(|&[o, s, p]| [p, s, o]).collect::<Vec<_>>();
+    pso.sort_unstable();
+    for version in [IndexVersion::V5, IndexVersion::V6(block_codec::Policy::All)] {
+        for (name, data) in [("osp", &osp), ("pso", &pso)] {
+            write_index_format(
+                fs::File::create(dir.join(name)).unwrap(),
+                data.len() as u64,
+                data.iter().copied().map(Ok),
+                version,
+            )
+            .unwrap();
+        }
+        transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
+        let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+        assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
+        let direct = idx
+            .fold_tail(key(2), 0..n, Projection::Osp, &|| {}, |frame| {
+                frame.words(|_, _| Ok(()))
+            })
+            .unwrap();
+        assert!(direct[1] > 240);
+        fn arms(idx: &DiskIndex) -> [(&DiskIndex, Key); 2] {
+            [(idx, key(2)), (idx, key(3))]
+        }
+        for shape in [Shape::Dense, Shape::Sparse] {
+            let mut pool = Pool::new(Mode::Full, shape, 1 << 20);
+            pool.source = Projection::Osp;
+            idx.packed = Some(Box::new(pool));
+            let mut out = vec![];
+            let result = DiskIndex::intersect_tails(
+                arms(&idx).into_iter(),
+                &|| {},
+                Some(&mut |x| out.push(x.0)),
+            )
+            .unwrap();
+            assert_eq!(result, Some(n / 2));
+            assert!(out.into_iter().eq((1..=n / 2).map(|i| i * 6)));
+        }
+        let source = DiskIndex::<3>::open(dir.join("osp")).unwrap();
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(dir.join("osp"))
+            .unwrap();
+        let at = source.blocks[21].offset + 18;
+        let mut b = [0];
+        file.read_exact_at(&mut b, at).unwrap();
+        file.write_all_at(&[b[0] ^ 1], at).unwrap();
+        idx.clear_cache().unwrap();
+        let result =
+            DiskIndex::intersect_tails(arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
+                .unwrap_err();
+        assert_eq!(result.kind(), ErrorKind::InvalidData);
+        assert!(result.to_string().contains("checksum"));
+        fs::remove_file(dir.join("pos")).unwrap();
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn adaptive_gap_projection_handles_restarts_and_rejects_invalid_first_gap() {
+    let values = (1u64..=4096).map(|i| i * 3 + (i / 257) * 10000);
+    let data = rows(1, values.clone())
+        .chain(rows(2, values.clone()))
+        .collect::<Vec<_>>();
+    let (mut idx, file) = index(
+        &data,
+        Some(IndexVersion::V6(block_codec::Policy::All)),
+        Mode::Full,
+        1 << 20,
+    );
+    let pool = idx.packed.as_mut().unwrap();
+    pool.shape = Shape::Sparse;
+    pool.source = Projection::All;
+    let frames = idx
+        .fold_tail(key(1), 0..4096, Projection::Gap, &|| {}, |frame| {
+            frame.words(|_, _| Ok(()))
+        })
+        .unwrap();
+    assert_eq!(frames, [0, 0, 16]);
+    let mut out = vec![];
+    assert_eq!(
+        DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |x| out.push(x.0))).unwrap(),
+        Some(4096)
+    );
+    assert!(out.into_iter().eq(values));
+    let b = idx.blocks[3];
+    let mut body = vec![0; b.length as usize];
+    file.read_exact_at(&mut body, b.offset).unwrap();
+    let start = 28 + usize::from(body[27]) * 9;
+    body[start] |= 1;
+    file.write_all_at(&body, b.offset).unwrap();
+    idx.blocks[3].checksum = block_codec::crc32c(&body);
+    idx.clear_cache().unwrap();
+    let err = DiskIndex::intersect_tails(pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::InvalidData);
+}

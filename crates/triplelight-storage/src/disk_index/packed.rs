@@ -5,7 +5,7 @@
 mod runs;
 mod words;
 
-use super::DiskIndex;
+use super::{DiskIndex, reader::Projection};
 use crate::{Probe, model::TermId};
 use runs::Runs;
 use std::{
@@ -196,6 +196,7 @@ impl Residents {
 pub(super) struct Pool {
     mode: Mode,
     shape: Shape,
+    source: Projection,
     limit: usize,
     available: Arc<AtomicUsize>,
     residents: Mutex<Residents>,
@@ -236,6 +237,7 @@ impl Pool {
         Self {
             mode,
             shape,
+            source: Projection::configured(mode != Mode::Decoded),
             limit,
             available: Arc::new(AtomicUsize::new(limit)),
             residents: Mutex::default(),
@@ -299,15 +301,16 @@ fn tracing() -> bool {
     *ON.get_or_init(|| std::env::var_os("TL_PACKED_TRACE").is_some())
 }
 
-fn trace(action: &str, tail: &Tail, bytes: usize, direct: usize) {
+fn trace(action: &str, tail: &Tail, bytes: usize, [raw, osp, gap]: [usize; 3]) {
     if tracing() {
         let shape = match tail {
             Tail::Dense(_) => "dense",
             Tail::Sparse(_) => "sparse",
         };
         let count = tail.len();
+        let direct = raw + osp + gap;
         eprintln!(
-            "packed_tail action={action} shape={shape} rows={count} bytes={bytes} direct_frames={direct}"
+            "packed_tail action={action} shape={shape} rows={count} bytes={bytes} direct_frames={direct} osp_frames={osp} gap_frames={gap}"
         );
     }
 }
@@ -336,7 +339,7 @@ impl DiskIndex<3> {
         let n = plan.rows();
         let (key, range, layout, cost) = match plan {
             Plan::Reuse(hit) => {
-                trace("hit", &hit.tail, hit._charge.bytes, 0);
+                trace("hit", &hit.tail, hit._charge.bytes, [0; 3]);
                 return Ok(Some(hit));
             }
             Plan::Scan {
@@ -352,8 +355,8 @@ impl DiskIndex<3> {
         let Some((charge, generation)) = pool.reserve(cost)? else {
             return Ok(None);
         };
-        let mut frames = 0;
-        let direct = pool.mode != Mode::Decoded;
+        let mut frames = [0; 3];
+        let direct = pool.source;
         let built = match layout {
             Layout::Dense(layout) => layout
                 .build(n, check, |add| {
