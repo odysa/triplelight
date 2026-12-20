@@ -1,0 +1,87 @@
+{
+  "triples": 8899,
+  "sha256": "ac9b3019564492f391ba3186373942852628a7b238323909eca5a5bbcbd3c53b",
+  "answers": {
+    "sinks": [
+      2050,
+      "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+    ],
+    "backward": [
+      2049,
+      "9d4c5912bca0a3c917aa2585e1503329d0dd4ecd6ddc6eaaf1cb6d59a6aa3806"
+    ],
+    "sinks2": [
+      2050,
+      "ec1a6adb3e622233f2642e42c0dacfe7172492b3f5017e7fec6546fe03047445"
+    ],
+    "forward": [
+      2048,
+      "92e45d9d5cb12158c5413671cd4ca3b276c7938a36d4dda1e22ae0a87e830263"
+    ],
+    "dense": [
+      41,
+      "ec237596667781463b396e69f3daeba797ce083a4b7d4d349fcca838211ea1d5"
+    ],
+    "dense_rev": [
+      40,
+      "c5eafe4086bf99b5ab5e8b41b7af47cdfa29f61e7789fa95d0b99292981dfc9b"
+    ],
+    "optional": [
+      2049,
+      "9d4c5912bca0a3c917aa2585e1503329d0dd4ecd6ddc6eaaf1cb6d59a6aa3806"
+    ],
+    "chain": [
+      320,
+      "a4681a9c0c477d314bebe06739c192172e45f2e8085df1e33a3d23cb434f4418"
+    ],
+    "ring": [
+      320,
+      "54756f96865a18ea038e407cfccf79dca9ecbef916b2c86ad20d6989c4e7e9e1"
+    ],
+    "mixed": [
+      379,
+      "ebc7d499567e5f1cb7b5a9685a24f396ac121c24b470ff36929f5c0dcef20abf"
+    ],
+    "mixed_rev": [
+      380,
+      "8fdea7cb74f66bbebcf9231f008a0b200d033c752885c75281c90c72d11c3a01"
+    ],
+    "divert": [
+      371,
+      "e71e4246740fce5813baf3abc9fd043d15024156039b2f8c920d0f50d0db25ca"
+    ],
+    "outside": [
+      1,
+      "5f6cce2d83681d2e28a05cda551026662f9db6de901fffdfe58fc14de9072343"
+    ],
+    "noreach": [
+      0,
+      "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+    ],
+    "control": [
+      4100,
+      "6c1eecc9f65d2e351b26ceeef5df0744168c5f99a657bd8868dc4a78b325fc3f"
+    ]
+  },
+  "query_sha256": {
+    "sinks": "1a2af8fdc5f6223c2cbc87546d9684a9a78685bfdae948b26a36568c47c3c846",
+    "backward": "da8bfb11047648a6c7c87c2d7a537196e502b891edd26f9a7f053b7ab4583feb",
+    "sinks2": "7b8951c3caac5b040cbcde5aacd8e44964049e8bf7791c8e016c3a2ae574e7bc",
+    "forward": "839edf9ad5483c6e5b73176f948f602004a2591cd089c0bbc8e8275f32515dd1",
+    "dense": "83dea839b53bad8d516bcf9688eed3f75333ebfcc731ac2128af1734c801e92d",
+    "dense_rev": "afb8740175562cca1caed35e2b7aff0e9935a4ff1927fe0a2fab41671c7f42ef",
+    "optional": "3bf4c0936e471616361ce074e5b81cff3397ff3c41e28c6a3f1aec53641ebc7d",
+    "chain": "5df4035d66b532932c81120f5c4fe5b441b5a7a83dc1936c4fc9027b70a5ae9e",
+    "ring": "de0e55d0cb74d2951b87b52c50261ae5c61709ef668cb88990cba1d603155e12",
+    "mixed": "9421269264267983bbf9bd73b1f4c05ff3df02ecac1785dd467e776563b93b28",
+    "mixed_rev": "5265b08416040cb63d3a9ce6dcb3289f0f950cebb58cde4243fd5ec15ae5ff40",
+    "divert": "a0d1d0a9596ed6049146e0d782212933b39fe7a16b81620c1c260b3a58d88f09",
+    "outside": "3b6d7b7371f0c9e83cd8e2b8c17aee70b82a0de1c7e906c92bcbd654658f9a48",
+    "noreach": "450ce28b80466cbee4c551407b164454887e59784a06073e11d75210e06510d6",
+    "control": "a2a13dc591bdff8ff2752d9e164c5cadddb3c85dffa4fd15cb24ea91c4a9fa0f"
+  },
+  "manifest_sha256": "8a18be19256146c501967167d212810c9ebdb5aad8d197d3b7ea2c09a681d8f8",
+  "kind": "frontier",
+  "items": 320,
+  "width": 40
+}
