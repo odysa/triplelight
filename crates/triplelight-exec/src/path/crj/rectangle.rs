@@ -19,7 +19,7 @@ struct Axis {
 }
 
 impl Axis {
-    fn new(values: &[TermId], crj: &Crj<'_>) -> Self {
+    fn new(values: &[TermId], check: impl Fn()) -> Self {
         let mut axis = Self {
             keys: Vec::with_capacity(values.len()),
             mass: Vec::with_capacity(values.len()),
@@ -28,7 +28,7 @@ impl Axis {
         axis.rank.reserve(values.len());
         for (i, &key) in values.iter().enumerate() {
             if i.is_multiple_of(4096) {
-                crj.space.check()
+                check()
             }
             let j = *axis.rank.entry(key).or_insert_with(|| {
                 axis.keys.push(key);
@@ -76,7 +76,7 @@ struct Partition {
 }
 
 impl Partition {
-    fn new(targets: &Axis, crj: &Crj<'_>) -> Self {
+    fn new(targets: &Axis, check: impl Fn()) -> Self {
         let m = targets.keys.len();
         let mut state = Self {
             columns: Vec::with_capacity(m),
@@ -88,7 +88,7 @@ impl Partition {
         state.groups.push(Group::new(None));
         for (j, &weight) in targets.mass.iter().enumerate() {
             if j.is_multiple_of(4096) {
-                crj.space.check()
+                check()
             }
             state.columns.push(Column {
                 mark: None,
@@ -169,8 +169,8 @@ impl Crj<'_> {
             return None;
         }
         let rows = left.len().checked_mul(right.len())?;
-        let sources = Axis::new(left, &self);
-        let targets = Axis::new(right, &self);
+        let sources = Axis::new(left, || self.space.check());
+        let targets = Axis::new(right, || self.space.check());
         let total = self.discharge(&sources, &targets, hub);
         if let Some(tally) = &total {
             self.meter.factor(
@@ -186,7 +186,7 @@ impl Crj<'_> {
 
     fn discharge(&mut self, sources: &Axis, targets: &Axis, hub: bool) -> Option<Tally> {
         let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
-        let mut state = Partition::new(targets, self);
+        let mut state = Partition::new(targets, || self.space.check());
         let mut tally = Tally::default();
         for (i, &s) in sources.keys.iter().enumerate() {
             self.space.check();
@@ -379,8 +379,8 @@ mod tests {
                 .flat_map(|i| [TermId(i + offset); 3])
                 .collect::<Vec<_>>()
         };
-        let sources = Axis::new(&keys(0), &batch);
-        let targets = Axis::new(&keys(n), &batch);
+        let sources = Axis::new(&keys(0), || {});
+        let targets = Axis::new(&keys(n), || {});
         let result = batch.discharge(&sources, &targets, true).unwrap();
         assert_eq!(result.answers, 9 * n * n);
         assert_eq!(result.bulk, 9 * (n - 1) * (n - 1));
