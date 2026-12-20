@@ -67,3 +67,23 @@ fn no_slots_for_a_strict_run_even_across_empty_and_duplicate_roots() {
     values.recycle(&mut space);
     assert_eq!(space.bytes, 0);
 }
+
+#[test]
+fn refusing_first_hash_slots_leaves_the_ordered_records_unchanged() {
+    let limit = 4 * size_of::<Pair>() as u64;
+    let budget = MemoryBudget::new(limit);
+    let mut space = Space::new(Some(&budget), 0, None).unwrap();
+    let mut values = Discoveries::new(true);
+    for i in 0..3 {
+        assert_eq!(
+            values.intern(Pair(2, u64::from(i)), &mut space),
+            Some((i, true))
+        );
+    }
+    assert_eq!(values.intern(Pair(1, 9), &mut space), None);
+    assert_eq!(values.residency(), [3, 0, 0]);
+    assert_eq!(values.intern(Pair(2, 2), &mut space), Some((2, false)));
+    drop(values);
+    drop(space);
+    assert!(budget.try_charge(limit).is_ok());
+}

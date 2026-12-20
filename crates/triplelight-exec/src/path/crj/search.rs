@@ -453,3 +453,6 @@ impl<'g> Searches<'g> {
         }
     }
 }
+
+#[cfg(test)]
+mod frontier_tests;
