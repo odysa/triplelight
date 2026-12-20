@@ -4,7 +4,7 @@
 use super::{Expression, OrderExpression, TermId, UNBOUND};
 use crate::expr::{
     NumExpr,
-    order::{order, ranked_top},
+    order::{RankedColumn, order, ranked_top},
 };
 use crate::id_hash::FastMap;
 use std::collections::HashMap;
@@ -76,6 +76,7 @@ impl<'a> Ranking<'a> {
     /// Key IDs need no decoding at all unless the comparator asks for them.
     pub(super) fn select(
         &self,
+        dict: &(impl crate::storage::Dictionary + ?Sized),
         pairs: impl Iterator<Item = (TermId, u64, u64)>,
         mut score: impl FnMut(&Expression, u64, u64) -> TermId,
         resolve: impl Fn(TermId) -> Term,
@@ -104,25 +105,38 @@ impl<'a> Ranking<'a> {
             groups.push((key, code));
         }
         let decode = |id| (id != UNBOUND).then(|| resolve(id));
-        let prefix = ranked_top(
-            groups.len(),
-            &self.desc,
+        let id = |i: usize, k: usize| {
+            if k == 0 {
+                scores[groups[i].1].2
+            } else {
+                groups[i].0
+            }
+        };
+        let prefix = RankedColumn::from_slots(
+            scores.iter().map(|&(_, _, value)| value),
+            groups.iter().map(|&(_, slot)| slot),
             self.top,
-            |i| scores[groups[i].1].2,
-            decode,
-            |i| decode(groups[i].0),
             &mut check,
         )
+        .and_then(|column| column.select(&self.desc, dict, |i| groups[i].0, decode, &mut check))
+        // Many different count pairs can still have very few scores.
+        .or_else(|| {
+            ranked_top(
+                groups.len(),
+                &self.desc,
+                self.top,
+                dict,
+                id,
+                decode,
+                &mut check,
+            )
+        })
         .unwrap_or_else(|| {
             order(groups.len(), &self.desc, Some(self.top), |i, k| {
                 if i.is_multiple_of(4096) {
                     check();
                 }
-                decode(if k == 0 {
-                    scores[groups[i].1].2
-                } else {
-                    groups[i].0
-                })
+                decode(id(i, k))
             })
         });
         for i in prefix {

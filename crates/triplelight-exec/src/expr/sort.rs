@@ -51,12 +51,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // evaluation order and the budgeted path keeps its existing charging.
         if self.budget.is_none()
             && let Some(top) = limit
-            && let Some(&(_, Some(first))) = keys_by_column.first()
             && keys_by_column.iter().all(|(_, col)| col.is_some())
             && let Some(idx) = super::order::ranked_top(
-                rows.len(), &desc, top, |i| rows[i][first],
+                rows.len(), &desc, top, self.snap, |i, k| rows[i][keys_by_column[k].1.unwrap()],
                 |id| (id != UNBOUND).then(|| self.resolve(id)),
-                |i| self.sort_key(&rows[i], keys_by_column[1]), || self.check(),
+                || self.check(),
             )
         {
             let mut rows = rows;
