@@ -21,14 +21,14 @@ python3 "$v/join_limits.py" "$work/result" \
 
 `BASE` and `CANDIDATE` are absolute checkout paths. The output directory
 must be new. The driver builds one small immutable store. Each ABBA block
-launches a fresh worker with no statistics, a 32 MiB cache, a 1 MiB logical
-query budget and a 20 second engine deadline. All cases run once per
+launches a fresh worker with no statistics, a 32 MiB cache, a default 1 MiB
+logical query budget and a 20 second engine deadline. All cases run once per
 iteration in fixed order. Sample indices -2 and -1 are warmups. Every
 refusal is immediately followed by a successful typed answer on the same
 worker. A failure, unexpected restart, wrong bag or changed wire digest
 prevents a completed receipt.
 
-## Work performed
+## Expansion suite
 
 ```mermaid
 flowchart LR
@@ -74,10 +74,64 @@ for a join step. It excludes allocator slack, temporary sort and scan
 buffers, hash tables, dictionary and index caches, and the copy made
 during final concatenation. Process isolation remains a separate control.
 
+## Sorted membership suite
+
+Use a baseline before in-place membership and a candidate containing it.
+Reuse the two worker binaries and builder above. Keep both runs, since
+their answer requirements differ.
+
+```bash
+for budget in 8 1; do
+    python3 "$v/join_limits.py" "$work/member-$budget" \
+        --builder "$work/builder/release/triplelight" \
+        --baseline "$work/a/release/wdbench-ids" \
+        --candidate "$work/b/release/wdbench-ids" \
+        --suite membership --memory-mb "$budget" --runs 5
+done
+```
+
+The first edge binds subject and object. The second is a fully bound
+membership test with its subject (`pos`) or object (`spo`) supplied by
+that row. Each matching input row survives exactly once. The fixture
+admits even subject numbers and generates both orientations of each case.
+It exercises sorted, uniformly bound input under a query memory budget.
+Other inputs retain the existing join paths.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Sorted input] --> B[Full triple probe per row]
+    B --> C[Second buffer for surviving rows]
+  end
+  subgraph After
+    D[Check order and count distinct keys] --> E{List size per distinct key}
+    E -->|Up to 20| F[Ordered scan]
+    E -->|Above 20| G[Seek across gaps]
+    F --> H[Compact matching runs in input order]
+    G --> H
+  end
+```
+
+| Case | Input rows | Distinct input keys | Unary list | Matches |
+| --- | ---: | ---: | ---: | ---: |
+| large | 49,152 | 49,152 | 73,728 | 24,576 |
+| dense | 16,384 | 16,384 | 24,576 | 8,192 |
+| duplicates | 16,384 | 8,192 | 24,576 | 8,192 |
+| sparse | 4,096 | 4,096 | 131,072 | 2,048 |
+
+At 8 MiB all answers must match. At 1 MiB both `large` cases require a
+baseline `memory_limit` followed by a successful control. Their two-column
+inputs occupy 768 KiB and the separate outputs require 384 KiB. Compacting
+in place should return the complete 24,576 rows within the query limit.
+Only compare successful latency when both sides completed. Candidate-only
+answers still require agreement with independently enumerated bindings
+and identical bytes across attempts.
+
 ## Read the receipt
 
 `measurements.json` records binary and graph identities, worker controls,
-expected answers, and every attempt. A null expectation requires
+expected answers, and every attempt. Apply `baseline_overrides` to
+`answers` only for worker A. A null expectation requires
 `memory_limit`. Expected typed bags come from enumerating the generated
 matches independently. The driver checks each full response and compares
 raw SHA-256 across all blocks.
