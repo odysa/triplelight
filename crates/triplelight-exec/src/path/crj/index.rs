@@ -81,7 +81,7 @@ impl<T: Record> Table<T> {
         (id != END).then_some(id)
     }
 
-    fn rehash(&mut self, space: &mut Space<'_>) -> Option<()> {
+    fn rehash(&mut self, first: usize, space: &mut Space<'_>) -> Option<()> {
         let capacity = self.slots.len().checked_mul(2)?.max(8);
         space.grow(&mut self.slots, capacity)?;
         self.slots.clear();
@@ -89,7 +89,7 @@ impl<T: Record> Table<T> {
             space.check();
             self.slots.resize(capacity.min(self.slots.len() + 4096), END);
         }
-        for i in 0..self.len() {
+        for i in first..self.len() {
             if i.is_multiple_of(4096) { space.check() }
             let slot = self.slot(self.records[i].key());
             self.slots[slot] = i as u32;
@@ -98,6 +98,10 @@ impl<T: Record> Table<T> {
     }
 
     pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
+        self.intern_tail(value, 0, space)
+    }
+
+    fn intern_tail(&mut self, value: T, first: usize, space: &mut Space<'_>) -> Option<(u32, bool)> {
         let key = value.key();
         let slot = if self.slots.is_empty() { 0 } else {
             let i = self.slot(key);
@@ -105,26 +109,43 @@ impl<T: Record> Table<T> {
             i
         };
         if self.len() >= END as usize { return None }
-        let slot = if self.len() >= self.slots.len() / 4 * 3 {
-            self.rehash(space)?;
+        let slot = if self.len() - first >= self.slots.len() / 4 * 3 {
+            self.rehash(first, space)?;
             self.slot(key)
         } else { slot };
+        let id = self.append(value, space)?;
+        self.slots[slot] = id;
+        Some((id, true))
+    }
+
+    fn append(&mut self, value: T, space: &mut Space<'_>) -> Option<u32> {
         let id = self.len() as u32;
+        if id == END { return None }
         if self.len() == self.records.capacity() {
             let capacity = self.len().checked_mul(2)?.max(4);
             space.grow(&mut self.records, capacity)?;
         }
         self.records.push(value);
-        self.slots[slot] = id;
-        Some((id, true))
+        Some(id)
     }
 
-    pub(super) fn clear(&mut self, space: &Space<'_>) {
+    fn ordered(&self, n: usize, key: T::Key) -> Option<u32> where T::Key: Ord {
+        if n == 0 || key > self.records[n-1].key() || key < self.records[0].key() { return None }
+        self.records[..n].binary_search_by_key(&key, Record::key).ok().map(|i| i as u32)
+    }
+
+    fn residency(&self, first: usize) -> [u64;3] {
+        [first as u64, (self.len()-first) as u64, self.slots.capacity() as u64]
+    }
+
+    pub(super) fn clear(&mut self, space: &Space<'_>) { self.clear_tail(0, space) }
+
+    fn clear_tail(&mut self, first: usize, space: &Space<'_>) {
         // A long first sweep can leave a large table for tiny later ones.
         // Remove in reverse insertion order. Even after rehash, no earlier
         // record probed through a slot installed later, so no tombstones.
-        if self.len() < self.slots.len() / 16 {
-            for i in (0..self.len()).rev() {
+        if self.len() - first < self.slots.len() / 16 {
+            for i in (first..self.len()).rev() {
                 if i.is_multiple_of(4096) { space.check() }
                 let slot = self.slot(self.records[i].key());
                 debug_assert_eq!(self.slots[slot] as usize, i);
@@ -144,9 +165,11 @@ impl<T: Record> Table<T> {
     /// oversized ones and return their charges before the next residency.
     /// Otherwise one large frontier can force all later, tiny rows to
     /// clear its entire hash table.
-    pub(super) fn recycle(&mut self, space: &mut Space<'_>) {
-        if self.slots.len() <= 256 {
-            self.clear(space);
+    pub(super) fn recycle(&mut self, space: &mut Space<'_>) { self.recycle_tail(0, space) }
+
+    fn recycle_tail(&mut self, first: usize, space: &mut Space<'_>) {
+        if self.slots.len() <= 256 && self.records.capacity() <= 256 {
+            self.clear_tail(first, space);
         } else {
             let bytes = self.records.capacity() * size_of::<T>()
                 + self.slots.capacity() * size_of::<u32>();
@@ -156,3 +179,54 @@ impl<T: Record> Table<T> {
         }
     }
 }
+
+/// A sorted initial interval and an unordered tail share one ordinal
+/// space. Keys strictly increasing across root switches need no slots.
+/// The first new out-of-order key seals the interval permanently until
+/// clear. A duplicate alone does not cause a transition.
+pub(super) struct Discoveries<T> {
+    entries: Table<T>,
+    sorted: Option<usize>,
+}
+
+impl<T: Record> Discoveries<T> where T::Key: Ord {
+    pub(super) fn new(ordered: bool) -> Self {
+        Self { entries: Table::new(), sorted: ordered.then_some(0) }
+    }
+
+    pub(super) fn get(&self, id: u32) -> &T { self.entries.get(id) }
+    pub(super) fn edit(&mut self, id: u32) -> &mut T { self.entries.edit(id) }
+
+    pub(super) fn has(&self, key: T::Key) -> bool {
+        self.sorted.is_some_and(|n| self.entries.ordered(n, key).is_some())
+            || self.entries.find(key).is_some()
+    }
+
+    pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
+        let Some(n) = self.sorted else { return self.entries.intern(value, space) };
+        if n == self.entries.len() && (n == 0 || self.entries.get(n as u32 - 1).key() < value.key()) {
+            let id = self.entries.append(value, space)?;
+            self.sorted = Some(n + 1);
+            return Some((id, true));
+        }
+        if let Some(id) = self.entries.ordered(n, value.key()) { return Some((id, false)) }
+        self.entries.intern_tail(value, n, space)
+    }
+
+    pub(super) fn clear(&mut self, space: &Space<'_>) {
+        self.entries.clear_tail(self.sorted.unwrap_or(0), space);
+        self.sorted = self.sorted.map(|_| 0);
+    }
+
+    pub(super) fn recycle(&mut self, space: &mut Space<'_>) {
+        self.entries.recycle_tail(self.sorted.unwrap_or(0), space);
+        self.sorted = self.sorted.map(|_| 0);
+    }
+
+    pub(super) fn residency(&self) -> [u64;3] {
+        self.entries.residency(self.sorted.unwrap_or(0))
+    }
+}
+
+#[cfg(test)]
+mod tests;
