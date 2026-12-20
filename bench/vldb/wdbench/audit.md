@@ -186,3 +186,69 @@ A disagreement in **any** displayed pair writes the mismatch IDs and
 mapping scope at the top of the report, emits a diagnostic and exits 1.
 Malformed, duplicated or mixed-suite inputs fail before producing a
 report. Retain the packs with the table for complete hashes and outcomes.
+
+## Optional count and worker-peak evidence
+
+The [count sidecar](counts.py) asks a narrower question. How many results
+have a known final size, even if a later check prevented a typed digest?
+It does not change any outcome or pair classification. Equal counts can
+hide different terms or multiplicities.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    P[Public pack] --> A[Typed agreement only on complete checked bags]
+  end
+  subgraph After
+    R[Private samples and worker leaves] --> V[Bind to checked pack hashes]
+    P --> V
+    V --> K[Known result sizes or null]
+    V --> M[Cumulative worker peaks by disposition]
+    P --> A
+  end
+```
+
+| Mode | Known totals | Cases omitted from the counts |
+| --- | --- | --- |
+| Embedded IDs | `ok`, `unsupported_bnode`, `oversized_rows`, `oversized_bytes` | Query failures, interrupted transfers and invalid answers |
+| Jena | `ok`, `unsupported_bnode` | Both size caps can interrupt iteration. All other failures are also unknown. |
+| HTTP | `ok` | No independent engine total is recorded. The sidecar omits all incomplete outcomes. |
+
+The [embedded worker](src/main.rs) obtains the complete ID table before
+checking its size and serializing terms. [Jena](jena/HdtReference.java)
+sets its total only after draining the iterator. For either pipe worker,
+the [body checker](run.py) parses the complete JSON and checks its binding
+array length against the worker count before rejecting a blank node.
+A failed or capped Jena stream supplies no independent total. The size
+of an HTTP prefix cannot establish the final number of rows.
+
+```sh
+python3 "$w/test_counts.py" -v
+python3 "$w/counts.py" extract "$public/candidate.json" "$candidate" "$public/candidate-counts.json"
+python3 "$w/counts.py" check "$public/candidate.json" "$public/candidate-counts.json"
+```
+
+Use the same commands with a Jena pack and the corresponding raw campaign
+directory. `extract` checks the private sample and cgroup ledger digests,
+attempt order, worker segmentation and agreement with the primary pack.
+`check` needs only public files. It verifies the pack digest, every
+known-count boundary, agreement with typed counts, worker peak history and
+recomputed summaries. To corroborate the extra sizes against their source,
+repeat `extract` privately and compare the output bytes.
+
+Each `row_counts` entry follows the exact mode outcome order in the pack.
+An unknown total is null. A genuine empty result has count zero.
+`known_rows` sums the known sizes and remains null if none are known.
+`median_low_known_rows` uses the lower middle value for an even sample.
+The typed columns include only primary `ok` cases. They measure digest
+availability, which still requires a second engine for an independent check.
+
+For each candidate mode the sidecar retains the budgets, one ready peak per
+worker start, and a `memory.peak` sample per attempt in bytes.
+`max_sampled_worker_peak_bytes` is the largest cumulative value seen for
+that status. `raised_worker_peak` counts samples above the previous reading
+on the same worker, starting from its ready reading.
+`max_raised_worker_peak_bytes` takes the maximum over those increases, or
+null if there were none. Earlier queries can account for an inherited
+peak. None of these values measures memory attributable to one query. See
+the [worker accounting notes](cgroup.md) for final post-reap measurements.
