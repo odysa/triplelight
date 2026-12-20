@@ -19,7 +19,9 @@ impl Links {
     pub(super) fn compile(step: &P, reverse: bool) -> Option<Self> {
         let mut set = Self { arms: [(UNBOUND, false); MAX_ARMS], len: 0 };
         set.add(step, reverse)?;
-        (set.len != 0).then_some(set)
+        // A missing step remains supported. Its nullable closure
+        // can still admit the fixed term by identity.
+        Some(set)
     }
 
     fn add(&mut self, step: &P, reverse: bool) -> Option<()> {
