@@ -12,7 +12,7 @@ from check_trials import inspect, summarize
 import trials
 from workloads.open_counts import generate
 
-from open_metrics import check_event
+from open_metrics import check_sample
 
 PROFILES = {
     "default": dict(sizes=[16, 192], fanout=3),
@@ -49,15 +49,9 @@ def validate(suite, trial):
         events = Counter()
         for sample in samples:
             case = cases[sample["id"]]
-            trace = sample.get("open_stats", [])
-            enabled = arm.startswith("open-") and info["diagnostics"]
-            if not enabled:
-                trials.require("open_stats" not in sample, "unexpected private counters")
             if sample["status"] == "ok":
                 trials.require(sample["typed"] == case["typed"], "wrong typed cardinality")
-                trials.require(not enabled or trace, "missing sequence diagnostics")
-            for event in trace:
-                check_event(event, case["expected"], info["memory_mib"])
+            for event in check_sample(sample, case, info):
                 events[event["strategy"]] += 1
                 if event.get("fallback"):
                     events["fallback"] += 1

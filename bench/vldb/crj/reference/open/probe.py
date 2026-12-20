@@ -17,7 +17,7 @@ from run import TRIPLES, ISOLATED_BNODES, check_body, graph, unique_object
 from worker import session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from open_metrics import check_event
+from open_metrics import check_trace
 
 ARMS = ("off", "witness", "overlap", "count", "pivot")
 
@@ -125,12 +125,8 @@ def audit(path, reference):
             raise ValueError("wrong typed count")
         if row.get("agrees") and row["form"] == "select" and row["bag"] != expected["bag"]:
             raise ValueError("wrong canonical bag")
-        if row["arm"] == "off" and row["events"]:
-            raise ValueError("operator fired in disabled control")
-        if row["arm"] != "off" and row.get("agrees") and not row["events"]:
-            raise ValueError("missing operator log")
-        for event in row["events"]:
-            check_event(event, expected, info["memory_mib"])
+        check_trace(row["arm"], row["events"], expected, info["memory_mib"],
+                    aggregate=row["form"] == "count", completed=row.get("agrees") is True)
     return samples
 
 

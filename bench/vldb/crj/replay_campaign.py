@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from check_trials import inspect, summarize
+from open_metrics import check_sample
 from trials import checksum, require
 
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
@@ -69,6 +70,8 @@ def check_fixture(run, rows, reference, digest):
             "wrong request or case order")
     for samples in rows.values():
         for sample in samples:
+            if reference["split"] == "open-counts":
+                check_sample(sample, cases[sample["id"]], run)
             for result in sample.get("closed_stats", []):
                 case = cases[sample["id"]]
                 if not result["fallback"] and "multiplicity" in result:

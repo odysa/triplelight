@@ -6,7 +6,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from open_check import signature, observed
-from probe import compact_bag, check_event
+from probe import compact_bag
+from open_metrics import check_event
 
 
 class BlankBag(unittest.TestCase):

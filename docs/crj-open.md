@@ -11,7 +11,8 @@ The experiment uses only the subset that can survive the suffix.
 
 Previously the existing witness plan recognized a fixed endpoint.
 The two-unbound-endpoint case reached ordinary all-pairs evaluation.
-Closed sequences had their own budget and diagnostics helpers.
+The closed sequence operator already used the path resource scope.
+It lived inside the cycle detector and owned a private diagnostics helper.
 
 ```mermaid
 flowchart LR
@@ -19,7 +20,8 @@ flowchart LR
   B -->|yes| C[Witness propagation]
   B -->|no| D[Unbound star over active domain]
   D --> E[Join suffix]
-  F[Closed prefix] --> G[SCC search and local count]
+  F[Closed prefix in cycles] --> G[SCC search and local count]
+  H[Path resource scope] --> F
 ```
 
 The new sequence module separates physical operations from variable
@@ -30,15 +32,17 @@ module. The open path reuses the existing ordered witness propagator.
 
 ```mermaid
 flowchart LR
-  A[Eligibility in query context] --> B[Physical sequence scope]
-  B --> C[Closed prefix]
+  A[Eligibility in query context] --> B[Existing path resource scope]
+  B --> C[Closed prefix in sequence]
   C --> D[Cyclic support and local count]
   B --> E[Open suffix]
   E --> F[Ordered row plan]
   E --> G[Global count plan]
   F --> H[PSO identity scan or ordered witness replay]
   G --> I[Reverse closures or compressed posting union]
-  B --> J[Staging and private diagnostics]
+  B --> J[Shared path staging]
+  C --> K[Sequence diagnostics]
+  E --> K
 ```
 
 The gate accepts a single unbound input, a simple zero-or-more link
@@ -64,6 +68,8 @@ numerical counters. It never records graph keys or result terms.
 | `overlap` | First test whether the suffix can have a nonidentity start | Ordinary aggregation |
 | `count` | As for `overlap` | Exact reverse BFS only on shared keys |
 | `pivot` | As for `overlap` | Compressed posting union, then reverse BFS on refusal |
+| `lazy` | As for `overlap` | Discover active postings from indexed successors for each root |
+| `compact` | As for `overlap` | Reuse the linked active-key vector for the residual heap |
 
 ### Ordered enumeration
 
@@ -149,7 +155,8 @@ The pivot stage reserves one key with its exact degree, a visited flag,
 a queue rank and a heap entry per admitted target. It admits up to
 $\min(65{,}536,\max(64,|q|))$ targets, reduced further by the available
 budget. The stage declines after sixteen times the step-edge count in
-induced searches and residual pops. This is an experimental work guard. A failed pivot attempt releases
+induced searches and residual pops. This is an experimental work guard.
+A failed pivot attempt releases
 its buffers before reverse BFS. That alternative bounds the reachable
 set by the smaller of 1,048,576 entries and
 the available memory divided by 128. Each admitted key includes itself
@@ -180,6 +187,27 @@ and the three SPARQL cases passed in each of five fresh processes under
 `witness`, `overlap`, `count`, `pivot` and disabled. Strict Clippy checks
 on the executor and query tests passed. The structure check reported one
 existing finding and no new findings.
+
+### Integrated regression checks
+
+CI runs the SPARQL cases in fresh processes for all six policies.
+The ordinary workspace suite checks the default path. The two commands
+below recheck the deposited local trials without requiring the dataset.
+
+```bash
+python3 -B -m unittest discover -s bench/vldb/crj/reference/open
+python3 -B -m unittest discover -s bench/vldb/crj -p test_open_ablation.py
+```
+
+The first suite compares all 240 local WDBench attempts with the original
+and expanded answer receipts and the independent traversal counters.
+The second reconstructs the manifest, every private diagnostic log and
+the sample stream for 582 synthetic pilot attempts. It checks the
+original digests before regenerating the typed answers. The same
+[diagnostic checks](../bench/vldb/crj/open_metrics.py) apply to packed
+campaigns. They reject an active operator in a disabled control, counters
+leaking into timed workers, an unexpected strategy, and a result emitted
+after scalar completion. Each rejected plan retains its recorded outcome.
 
 ## Evidence on the 1,253,567,798-triple derived graph
 

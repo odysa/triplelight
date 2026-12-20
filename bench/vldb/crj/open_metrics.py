@@ -17,7 +17,11 @@ def check_event(event, answer, memory_mib):
     work = answer.get("work", {})
     if "lower_rows" in event and "lower_rows" in work and event["lower_rows"] != work["lower_rows"]:
         raise ValueError("incorrect direct lower bound")
+    if any(type(event[key]) is not bool for key in ("fallback", "pivot_declined") if key in event):
+        raise ValueError("invalid fallback markers")
     if event.get("fallback"):
+        if event.get("rows", 0) != 0 or event.get("multiplicity", 0) != 0:
+            raise ValueError("partial result from a refused operator")
         return
     if strategy == "open-lower":
         if "lower_rows" not in event:
@@ -53,3 +57,56 @@ def check_event(event, answer, memory_mib):
                 raise ValueError("incomplete step target domain")
     if work and any(event[field] != work[field] for field in fields):
         raise ValueError("disagreement with independent traversal")
+
+
+def check_trace(plan, events, answer, memory_mib, *, aggregate, completed):
+    """Validate strategy attribution as well as the arithmetic of every attempt."""
+    if not events:
+        if plan != "off" and completed:
+            raise ValueError("no sequence diagnostics on a complete answer")
+        return
+    if plan not in ("witness", "overlap", "count", "pivot", "lazy", "compact"):
+        raise ValueError("unexpected open path operator")
+    for event in events:
+        if (event.get("v") != 1 or "elapsed_ns" not in event or "rows" not in event
+                or event.get("strategy") != "open-lower" and "fallback" not in event):
+            raise ValueError("invalid sequence diagnostics")
+        try:
+            check_event(event, answer, memory_mib)
+        except KeyError as exc:
+            raise ValueError(f"incomplete sequence diagnostic or oracle, missing {exc}") from exc
+    if aggregate and plan in ("count", "pivot", "lazy", "compact"):
+        scalar, *events = events
+        declines = plan != "count" and scalar["strategy"] == "open-count"
+        if (scalar["strategy"] not in ("open-count", "open-" + plan)
+                or scalar.get("pivot_declined") is not declines):
+            raise ValueError("wrong count plan or decline marker")
+        if not scalar["fallback"]:
+            if events:
+                raise ValueError("row operator ran after scalar completion")
+            return
+        if not events:
+            return
+    if len(events) != 1:
+        raise ValueError("wrong number of row attempts")
+    row = events[0]
+    if plan == "witness":
+        allowed = ("open-witness",)
+    elif answer["overlap"]:
+        allowed = ("open-lower", "open-witness")
+    else:
+        allowed = ("open-empty",)
+    if row["strategy"] not in allowed or (row["strategy"] == "open-lower" and completed):
+        raise ValueError("wrong row plan or completed a rejected lower bound")
+
+
+def check_sample(sample, case, manifest):
+    """Check an open-counts receipt, keeping private work out of timed samples."""
+    active = sample["arm"].startswith("open-") and manifest["diagnostics"]
+    if active != ("open_stats" in sample):
+        raise ValueError("missing or unexpected sequence counters")
+    events = sample.get("open_stats", [])
+    if active:
+        check_trace(sample["arm"].removeprefix("open-"), events, case["expected"],
+                    manifest["memory_mib"], aggregate=True, completed=sample["status"] == "ok")
+    return events
