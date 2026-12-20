@@ -1,0 +1,50 @@
+{
+  "noise": 0,
+  "data_sha256": "5617266dfc8aa9c92b4faa14fbcf9e5007a16ba6e87bfdb90f59d77b38aabbfb",
+  "answers": {
+    "one": [
+      1706,
+      "907b01b5e702282c2b1d6293b0da8139568276bfb4244c7e5c96e5d0460f3910"
+    ],
+    "many": [
+      11967,
+      "7509e68e8e6c3e008ba2a47d2b8109b67b492cdeef37c9a0855532497c76d114"
+    ],
+    "cycle": [
+      11966,
+      "2eb7de4a26a97a6c8b95d018667c94183e90bc6f6cebb5d29d28d37dd0129291"
+    ],
+    "optional": [
+      13,
+      "057b89a8e7bb90c4b2468211e67fa5cc75e65897efb9f93069625d53531aab74"
+    ],
+    "inverse": [
+      23,
+      "d8db8a32df0c61ade0acd01f4d25af6dd1ab6f6a4b59805e6d33bfb24be4f2d0"
+    ],
+    "inverse-once": [
+      14,
+      "e9ace6cb0c407069bafb219db1f617b815e43ec191d5d47aa0cb2d1fea940c1b"
+    ],
+    "absent": [
+      7,
+      "22df010cb60902a477c1481b254ea90d73837f8b47757b5c5da2f2a4b9d136f6"
+    ],
+    "leaf": [
+      1,
+      "064a89c61c4142db6fca1c4d77e11db93fbc63492f4a4d5db20a3c0f89b05e40"
+    ],
+    "miss": [
+      0,
+      "090e91776b1b6d0f6c6b42010dc3c9d670fdf71cf67cf35a2bc623f28274e9c8"
+    ],
+    "hidden": [
+      11967,
+      "f830f90a5b81c10e741736d929a0e6ffc23edcff3d33ab167f4e147ea90c1084"
+    ],
+    "positive-control": [
+      11963,
+      "e7e9c194d2266b2aa9928e0005e300311058413e6a35d8451ca08c7eaa1fc2e5"
+    ]
+  }
+}

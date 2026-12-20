@@ -1,0 +1,12 @@
+[package]
+name = "iri-verify"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[dependencies]
+flate2 = "=1.1.9"
+sha2 = "=0.11.1"

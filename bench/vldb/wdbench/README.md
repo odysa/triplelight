@@ -4,6 +4,9 @@ This protocol measures how many complete answers TripleLight returns under
 fixed budgets. It runs one observation per query per mode. Use a separate
 repeated-run design for performance rankings.
 
+[Build the derived base from the pinned HDT](../hdt/README.md) and keep the
+import and deep verification receipts with the query evidence.
+
 ## Scope and provenance
 
 The input is the [Zenodo HDT release](https://doi.org/10.5281/zenodo.13741626)
