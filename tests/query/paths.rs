@@ -230,7 +230,25 @@ fn anchored_closure_preserves_each_join_edge_in_index_order() {
         } else {
             assert!(trace.contains(plan), "{trace}");
         }
-        assert_eq!(select(&q), select(&reference), "{q}");
+        let full = select(&reference);
+        assert_eq!(select(&q), full, "{q}");
+        for (offset, limit) in [(0, 1), (1, 10), (33, 7), (180, 150)] {
+            let sliced = format!("{q} OFFSET {offset} LIMIT {limit}");
+            let expected: Vec<_> = full.iter().skip(offset).take(limit).cloned().collect();
+            assert_eq!(select(&sliced), expected, "{sliced}");
+        }
+        if plan != "fallback" {
+            let sliced = format!("{q} OFFSET 5 LIMIT 17");
+            let trace = plan_trace::explain(&snap, &sliced, &Options::default()).unwrap();
+            assert!(trace.contains("first=22"), "{trace}");
+            if plan == "path-probe" && pattern.starts_with("?x :edge") && full.len() > 22 {
+                assert!(trace.contains("merge=1"), "{trace}");
+                let all = format!("{q} LIMIT {}", full.len());
+                let trace = plan_trace::explain(&snap, &all, &Options::default()).unwrap();
+                assert!(!trace.contains("merge=1"), "{trace}");
+                assert_eq!(select(&all), full, "{all}");
+            }
+        }
     }
 }
 

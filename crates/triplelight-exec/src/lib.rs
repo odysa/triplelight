@@ -750,7 +750,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 if let Some(rows) = self.try_shared_count_join(left, right, &input) {
                     return rows;
                 }
-                if let Some(rows) = self.try_path_semijoin(left, right, &input) {
+                if let Some(rows) = self.try_path_semijoin(left, right, &input, None) {
                     return rows;
                 }
                 let l = self.eval(left, input);
@@ -993,8 +993,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Project { inner, variables } => (inner.as_ref(), Some(variables)),
             _ => (p, None),
         };
-        if let GraphPattern::Path { subject, path, object } = inner {
-            let mut rows = self.first_path(subject, path, object, need)?;
+        let GraphPattern::Bgp { patterns } = inner else {
+            let mut rows = match inner {
+                GraphPattern::Path { subject, path, object } => self.first_path(subject, path, object, need)?,
+                GraphPattern::Join { left, right } => self.first_path_join(left, right, input, need)?,
+                _ => return None,
+            };
             if let Some(vars) = keep {
                 let cols: HashSet<_> = vars.iter().map(|v| self.var(v)).collect();
                 for row in &mut rows {
@@ -1002,8 +1006,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 }
             }
             return Some(rows);
-        }
-        let GraphPattern::Bgp { patterns } = inner else { return None };
+        };
         let keep = keep.map(|vars| vars.iter().map(|v| self.var(v)).collect::<HashSet<_>>());
         let [t] = patterns.as_slice() else { return None };
         #[cfg(feature = "rdf-12")]

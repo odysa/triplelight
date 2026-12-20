@@ -496,6 +496,22 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Some(out)
     }
 
+    /// A path has no expressions reading outer bindings, so it is always
+    /// safe to pass the left rows into it. When the bounded walk declines,
+    /// run that ordinary join directly to avoid repeating the speculation.
+    pub(super) fn first_path_join(
+        &self, left: &GraphPattern, right: &GraphPattern, input: &[Row], need: usize,
+    ) -> Option<Vec<Row>> {
+        if need > 4096 || !matches!(right, GraphPattern::Path { .. })
+            || !matches!(left, GraphPattern::Bgp { patterns } if patterns.len() == 1) { return None }
+        if need == 0 { return Some(Vec::new()) }
+        Some(self.try_path_semijoin(left, right, input, Some(need)).unwrap_or_else(|| {
+            let mut rows = self.eval(right, self.eval(left, input.to_vec()));
+            rows.truncate(need);
+            rows
+        }))
+    }
+
     /// Share an anchored closure across a join. For example, `?x :a/:b* :c`
     /// is a join on a fresh blank node. Each :a edge has exactly one witness
     /// or none, even if the walk has cycles or several routes to :c. Two :a
@@ -505,7 +521,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// keys and a very large reverse neighbourhood. If the walk exceeds its
     /// allowance, discard it and leave the forward evaluation untouched.
     pub(super) fn try_path_semijoin(
-        &self, left: &GraphPattern, right: &GraphPattern, input: &[Row],
+        &self, left: &GraphPattern, right: &GraphPattern, input: &[Row], need: Option<usize>,
     ) -> Option<Vec<Row>> {
         let GraphPattern::Path { subject, path, object } = right else { return None };
         let GraphPattern::Bgp { patterns } = left else { return None };
@@ -532,6 +548,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if limit < 4 { return None }
         let (mut keys, seen) = on_data!(self, |g| walk.reachable(g, anchor, Demand::Complete(limit as usize), || self.check()))?;
         let _charge = self.reserve(64 * keys.len() as u64);
+        let mut partial = need.is_some();
         let probe = if keys.len() as u64 * 64 <= rows {
             if key == s {
                 true
@@ -539,15 +556,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 // Object probes require a sort back into PSO order.
                 // Count the matches first so a single high-degree key
                 // cannot force a sort of most of the first relation.
-                let mut budget = (rows / 8).min(1 << 18);
+                let cap = (rows / 8).min(1 << 18);
                 let mut index = on_data!(self, |g| g.probe(Perm::Pos));
-                keys.iter().all(|&x| {
+                let mut matches = 0;
+                let fits = keys.iter().all(|&x| {
                     self.check();
                     let n = index.count(&[p, x]).unwrap_or_else(|e| storage_failure(e));
-                    if n > budget { return false }
-                    budget -= n;
+                    if n > cap - matches { return false }
+                    matches += n;
                     true
-                })
+                });
+                // If all qualifying rows are needed, whole runs and one
+                // sort cost less than advancing one cursor per output.
+                partial = need.is_some_and(|n| matches > n as u64);
+                fits
             }
         } else { false };
         let out = phase::bgp(|| {
@@ -561,23 +583,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 row[s] = a;
                 row[o] = b;
                 out.push(row);
+                Some(out.len()) == need
             };
-            if probe {
+            if probe && partial {
+                on_data!(self, |g| first_edges(g, p, &mut keys, key == s, || self.check(), push));
+            } else if probe {
                 keys.sort_unstable();
                 let perm = if key == s { Perm::Pso } else { Perm::Pos };
                 let mut index = on_data!(self, |g| g.probe(perm));
                 for &x in &keys {
                     self.check();
-                    index.visit(&[p, x], &mut |y| if key == s { push(x, y) } else { push(y, x) })
+                    index.visit(&[p, x], &mut |y| { if key == s { push(x, y); } else { push(y, x); } })
                         .unwrap_or_else(|e| storage_failure(e));
                 }
                 if key == o { out.sort_unstable_by_key(|row| (row[s], row[o])) }
             } else {
-                on_data!(self, |g| for batch in g.scan(Perm::Pso, &[p]) {
+                on_data!(self, |g| 'scan: for batch in g.scan(Perm::Pso, &[p]) {
                     self.check();
                     let batch = batch.unwrap_or_else(|e| storage_failure(e));
                     for (&a, &b) in batch.cols[1].iter().zip(&batch.cols[2]) {
-                        if seen.contains(if key == s { &a } else { &b }) { push(a, b) }
+                        if seen.contains(if key == s { &a } else { &b }) && push(a, b) { break 'scan }
                     }
                 });
             }
@@ -587,9 +612,52 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if let Some(mut tr) = tr {
             tr.note("edges", rows);
             tr.note("keys", keys.len());
+            if let Some(n) = need {
+                tr.note("first", n);
+                if probe && partial && key == o { tr.note("merge", 1) }
+            }
             tr.finish(if probe { "path-probe" } else { "path-scan" }, out.len());
         }
         Some(out)
+    }
+}
+
+/// Prefix of a sparse semijoin in PSO order. Subject keys concatenate.
+/// Object keys are sorted runs of subjects, so merge their heads by
+/// (subject, object). A subject reached through two keys still occurs twice.
+fn first_edges<S: Snapshot + ?Sized>(
+    graph: &S, p: TermId, keys: &mut [TermId], subjects: bool,
+    check: impl Fn(), mut full: impl FnMut(TermId, TermId) -> bool,
+) {
+    if subjects {
+        keys.sort_unstable();
+        for &x in keys.iter() {
+            check();
+            for batch in graph.scan(Perm::Pso, &[p, x]) {
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                for &y in &batch.cols[2] {
+                    if full(x, y) { return }
+                }
+            }
+        }
+        return;
+    }
+    use std::cmp::Reverse;
+    let mut index = graph.probe(Perm::Pos);
+    let mut heads = std::collections::BinaryHeap::with_capacity(keys.len());
+    let mut next = |object, target| {
+        check();
+        let s = index.seek(&[p, object], target).unwrap_or_else(|e| storage_failure(e))?;
+        Some(Reverse((s, object)))
+    };
+    for &o in keys.iter() {
+        if let Some(head) = next(o, UNBOUND) { heads.push(head) }
+    }
+    while let Some(Reverse((s, o))) = heads.pop() {
+        if full(s, o) { return }
+        if let Some(t) = s.0.checked_add(1)
+            && let Some(head) = next(o, TermId(t))
+        { heads.push(head) }
     }
 }
 
