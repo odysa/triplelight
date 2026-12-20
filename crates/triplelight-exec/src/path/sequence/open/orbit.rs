@@ -90,12 +90,12 @@ struct Search<'a> {
     covered: usize,
 }
 
-const STATE: u64 = (size_of::<Search>()
-    + 2 * size_of::<Total>()
-    + size_of::<Option<(TermId, Answer)>>()
-    + size_of::<Option<(TermId, Orbit)>>()) as u64;
-
 impl Search<'_> {
+    const BYTES: u64 = (size_of::<Self>()
+        + 2 * size_of::<Total>()
+        + size_of::<Option<(TermId, Answer)>>()
+        + size_of::<Option<(TermId, Orbit)>>()) as u64;
+
     fn charge(&mut self) -> Option<()> {
         self.allowance = self.allowance.checked_sub(1)?;
         Some(())
@@ -199,22 +199,16 @@ impl Search<'_> {
     /// certified simple part, each distinct active key with a nonempty
     /// suffix contributes once. Equality therefore certifies completeness,
     /// even with arbitrary other edges in the graph.
-    fn cover<S: Snapshot + ?Sized>(&mut self, ctx: &Scope<'_, S>, shape: &Suffix) -> Option<Total> {
-        let mut start = None;
-        let mut weight = 0u64;
+    fn cover<S: Snapshot + ?Sized>(
+        &mut self,
+        ctx: &Scope<'_, S>,
+        start: (TermId, Orbit),
+        edge: TermId,
+        hits: usize,
+        weight: u64,
+    ) -> Option<Total> {
+        let (root, path) = start;
         let check = || ctx.check();
-        let hits = shape.overlap(ctx.graph, check, |id, suffix| {
-            if start.is_none() {
-                start = Some((id, self.discover(id, &check)?));
-            }
-            self.charge()?;
-            weight = weight.checked_add(count(suffix, &[shape.edge, id]))?;
-            Some(true)
-        })?;
-        if hits == 0 {
-            return Some(Total::default());
-        }
-        let (root, path) = start?;
         if hits == 1 || path.period == self.edges {
             // A period as large as the predicate consumes every edge.
             // In that case every overlap key is on this same cycle.
@@ -235,7 +229,7 @@ impl Search<'_> {
                 at = self.step(at)?;
             }
             self.charge()?;
-            let links = count(&mut *suffix, &[shape.edge, at]);
+            let links = count(&mut *suffix, &[edge, at]);
             let rest = Orbit {
                 tail: path.tail.saturating_sub(i),
                 period: path.period,
@@ -259,7 +253,7 @@ impl Search<'_> {
             at = self.extend(at)?;
             path.tail = path.tail.checked_add(1)?;
             self.charge()?;
-            let links = count(&mut *suffix, &[shape.edge, at]);
+            let links = count(&mut *suffix, &[edge, at]);
             total.contribute(path.root()?, links)?;
         }
         self.partial = 0;
@@ -267,7 +261,7 @@ impl Search<'_> {
     }
 
     fn report(&self, t: &mut Diagnostics) {
-        t.note("orbit_bytes", STATE);
+        t.note("orbit_bytes", Self::BYTES);
         t.note("orbit_attempts", self.attempts);
         t.note(
             "orbit_probes",
@@ -283,6 +277,30 @@ impl Search<'_> {
 }
 
 impl Suffix {
+    /// Charge the first orbit and count the complete set of requested keys.
+    /// A failed discovery can end the scan before the first key is emitted.
+    fn cohort<S: Snapshot + ?Sized>(
+        &self,
+        ctx: &Scope<'_, S>,
+        trial: &mut Search<'_>,
+    ) -> Option<Total> {
+        let mut start = None;
+        let mut weight = 0u64;
+        let check = || ctx.check();
+        let hits = self.overlap(ctx.graph, check, |id, suffix| {
+            if start.is_none() {
+                start = Some((id, trial.discover(id, &check)?));
+            }
+            trial.charge()?;
+            weight = weight.checked_add(count(suffix, &[self.edge, id]))?;
+            Some(true)
+        })?;
+        if hits == 0 {
+            return Some(Total::default());
+        }
+        trial.cover(ctx, start?, self.edge, hits, weight)
+    }
+
     pub(super) fn orbit<S: Snapshot + ?Sized>(
         &self,
         ctx: &Scope<'_, S>,
@@ -291,7 +309,11 @@ impl Suffix {
         trace: Option<&mut Diagnostics>,
     ) -> Option<u64> {
         let p = self.walk.predicate?;
-        let _control = ctx.budget.map(|b| b.try_charge(STATE)).transpose().ok()?;
+        let _control = ctx
+            .budget
+            .map(|b| b.try_charge(Search::BYTES))
+            .transpose()
+            .ok()?;
         let incoming = self.incoming();
         let outgoing = if incoming == Perm::Pos {
             Perm::Pso
@@ -316,7 +338,7 @@ impl Suffix {
         };
         let mut compact = None;
         let result = if matches!(method, Method::Cover | Method::Orbit)
-            && let Some(total) = trial.cover(ctx, self)
+            && let Some(total) = self.cohort(ctx, &mut trial)
         {
             trial.covered = total.roots;
             Some(total)
