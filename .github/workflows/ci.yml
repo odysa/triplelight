@@ -48,6 +48,19 @@ jobs:
           cmp bench/results/crj-strips/retention.json "$RUNNER_TEMP/crj-retention.json"
           python3 -B -m bench.vldb.crj.oracle.exhaustive > "$RUNNER_TEMP/crj-counts.json"
           cmp bench/results/crj-theory/exhaustive.json "$RUNNER_TEMP/crj-counts.json"
+      - name: Replay WDBench full coverage against both Jena graphs
+        run: |
+          w=bench/vldb/wdbench
+          s=bench/results/vldb-wave68
+          r=bench/results/vldb-wave75
+          (cd "$r" && sha256sum -c SHA256SUMS)
+          python3 -B "$w/test_latency.py"
+          for label in original derived sweep7-ids sweep7-http; do
+            python3 -B "$w/counts.py" check "$r/$label.json" "$r/$label-counts.json"
+          done
+          python3 -B "$w/latency.py" report --run "$r/sweep7-ids.json" "$r/sweep7-ids-time.json" --run "$r/sweep7-http.json" "$r/sweep7-http-time.json" | cmp - "$r/latencies.md"
+          python3 -B "$w/report.py" "$RUNNER_TEMP/wdbench-full.md" --scope "$s/scope.json" --original "$r/original.json" --derived "$r/derived.json" --candidate wdoptional "$s/full/wdoptional-ids.json" --candidate sweep7 "$r/sweep7-ids.json" --candidate sweep7 "$r/sweep7-http.json" --baseline wdoptional
+          cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::

@@ -1,0 +1,100 @@
+{
+  "format": "wdbench-paths67-jena-v1",
+  "case": "paths/67",
+  "query_sha256": "a2fc164df4886638eafb2dae69e7648079da261a8ebb50a93c8b2d295e328815",
+  "source": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "java": "21.0.11",
+  "engine": "Apache Jena ARQ 4.3.2 / hdt-jena 3.0.10",
+  "attempts": [
+    {
+      "stack_mib": null,
+      "stderr_captured": false,
+      "receipt_sha256": "1677c48579bc31aabc6b04e7d2f8465961b39895415ef54ee28f089763b1e161",
+      "samples_sha256": "8c0fdcdc650c8e465dd83834f56ff1bc783cabda9fad504e404d47ba76b16c92",
+      "sample": {
+        "status": "transport_error",
+        "aborted": true,
+        "wall_ns": 23015655458,
+        "start": 82,
+        "worker_exit": null,
+        "case": "paths/67"
+      }
+    },
+    {
+      "stack_mib": null,
+      "stderr_captured": false,
+      "receipt_sha256": "4981e6a8702c6e61f981136e4eafcb6f9eec5480d994cefea03fc9a5f5c58f0a",
+      "samples_sha256": "7bfb79ab559b8ccee0e7587faa67131bf0dbb9d59c747304eae83a72c3f4b1a4",
+      "sample": {
+        "status": "transport_error",
+        "aborted": true,
+        "wall_ns": 19254567917,
+        "start": 1,
+        "worker_exit": 1,
+        "case": "paths/67"
+      }
+    },
+    {
+      "stack_mib": null,
+      "stderr_captured": true,
+      "receipt_sha256": "ecf6351f45a3f8741688c60cf82e6ae111f0344a7d9f46d9d2e0e70f8adc51db",
+      "samples_sha256": "4cfc5d14726f9f29922f95f70ecc9034191295ead04486795cb87511ae1fc89c",
+      "sample": {
+        "status": "transport_error",
+        "aborted": true,
+        "wall_ns": 23349851417,
+        "start": 1,
+        "worker_exit": 1,
+        "case": "paths/67"
+      },
+      "stderr_sha256": "461872fd2dab6377a81f5bc03e6da163d7a3eaead4fc28f87a0e55fcb440b2a4",
+      "exception": "java.lang.StackOverflowError",
+      "alp_1_frames": 989
+    },
+    {
+      "stack_mib": 16,
+      "stderr_captured": true,
+      "receipt_sha256": "2694d345e5e4ac08964d1be084a5bc8c3654aca1b0ba6331fe749a1be37fd761",
+      "samples_sha256": "1560b5842b173ca20a379c62fe19b47dd371b219a94d91227292cc97238d5229",
+      "sample": {
+        "status": "oversized_rows",
+        "jena_ns": 42116432792,
+        "wall_ns": 42118675708,
+        "start": 1,
+        "case": "paths/67"
+      },
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exception": null,
+      "alp_1_frames": 0
+    }
+  ],
+  "isolated_path_replays": [
+    {
+      "receipt_sha256": "e5c1280a6f460078b0d6bc9262dc5b0929fd3915ed638b91f9fb3a03b011a9c9",
+      "sample": {
+        "status": "transport_error",
+        "aborted": true,
+        "wall_ns": 17950763500,
+        "start": 1,
+        "worker_exit": 1
+      },
+      "alp_1_frames": 986,
+      "overflow": true,
+      "stderr_sha256": "f978bd165980d0fa7bb772b8a65da684ba4a1dfa7b4d2dfbb8d07ad526791a17",
+      "stack_mib": null
+    },
+    {
+      "receipt_sha256": "beb83db1e9d96498cf485748835fadb9d35fc64301f80d40b69fb9c01cdf79f5",
+      "sample": {
+        "status": "timeout",
+        "jena_ns": 60689479917,
+        "wall_ns": 60694722458,
+        "start": 1
+      },
+      "alp_1_frames": 0,
+      "overflow": false,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stack_mib": 16
+    }
+  ]
+}

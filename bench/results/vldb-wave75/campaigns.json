@@ -1,0 +1,22 @@
+{
+  "ids": {
+    "log_sha256": "c519db3ab170617e6dae398c503c253dfdd3f8f5189339af9b83cc47f0366c76",
+    "pack_sha256": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c",
+    "start_utc": "2026-12-20T10:45:58Z",
+    "end_utc": "2026-12-20T11:37:38Z",
+    "elapsed_s": 3100,
+    "peak_bytes": 12884901888,
+    "read_bytes": 61428584448,
+    "oom_kill": 0
+  },
+  "http": {
+    "log_sha256": "0b18da93c1c486c92264dbd03d9d9862cea18030f9c06179cc64f910b570a1c5",
+    "pack_sha256": "9e058f60dd314a0711e5440d3b65c548cc6a64b4c94dff52963cd889cc90c881",
+    "start_utc": "2026-12-20T11:37:45Z",
+    "end_utc": "2026-12-20T13:08:32Z",
+    "elapsed_s": 5447,
+    "peak_bytes": 8117792768,
+    "read_bytes": 6513958912,
+    "oom_kill": 0
+  }
+}
