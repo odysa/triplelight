@@ -88,6 +88,11 @@ impl Meter {
         Self { timed: cfg.log.is_some(), trace: cfg.trace.as_ref().map(|_| Tiny::default()), ..Self::default() }
     }
 
+    #[cfg(test)]
+    pub(super) fn work(&self) -> (u64, u64, u64, u64) {
+        (self.events, self.rounds, self.seeks, self.edges)
+    }
+
     pub(super) fn begin(&self) -> Option<Instant> { self.timed.then(Instant::now) }
 
     pub(super) fn end(&mut self, started: Option<Instant>) {

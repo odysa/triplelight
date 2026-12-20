@@ -242,6 +242,56 @@ fn cycle_membership_keeps_a_linear_working_set() {
 }
 
 #[test]
+fn bound_pair_filters_preserve_witness_columns_order_and_multiplicity() {
+    use triplelight::exec::{MemoryBudget, Options, query_with};
+    let graph = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let bindings = [
+        "(:a :b :t0)", "(:a :a :t1)", "(:e :f :t2)", "(:f :e :t3)", "(:a :b :t0)",
+        "(:x1 :x1 :t5)", "(:d :d :t6)", "(:gone :gone :t7)", "(:f :f :t8)",
+    ];
+    let select = |columns: &str, values: &str, pattern: &str, modifiers: &str| {
+        let q = format!("PREFIX : <http://ex/> SELECT {columns} WHERE {{ VALUES (?x ?y ?tag) {{ {values} }} {pattern} }} {modifiers}");
+        let budget = MemoryBudget::new(1 << 20);
+        let opts = Options { memory_budget: Some(&budget), ..Default::default() };
+        let QueryResult::Solutions { rows, .. } = query_with(&graph, &q, &opts).unwrap() else { panic!("SELECT") };
+        assert_eq!(budget.used(), 0);
+        rows
+    };
+    for (path, indices) in [
+        (":p+", vec![0, 1, 2, 4, 6]), ("(^:p)+", vec![0, 1, 3, 4, 6]),
+        ("^(:p+)", vec![0, 1, 3, 4, 6]), ("^((^:p)*)", vec![0, 1, 2, 4, 5, 6, 8]),
+        (":absent+", vec![]), (":absent*", vec![1, 5, 6, 8]),
+        (":p+|:p+", vec![0, 0, 1, 1, 2, 2, 4, 4, 6, 6]),
+    ] {
+        let answer = indices.iter().map(|&i| bindings[i]).collect::<Vec<_>>().join(" ");
+        for (cols, suffix) in [("?tag ?x ?y ?missing", ""), ("?x", "OFFSET 1 LIMIT 3"), ("DISTINCT ?x", "ORDER BY ?x")] {
+            let got = select(cols, &bindings.join(" "), &format!("?x {path} ?y"), suffix);
+            assert_eq!(got, select(cols, &answer, "", suffix), "{path} {cols} {suffix}");
+        }
+    }
+    // The last binding cannot be tested as a Boolean. The original
+    // batch must still be intact if evaluation falls back that late.
+    let values = format!("{} (:e UNDEF :tail)", bindings.join(" "));
+    let expected = "(:a :b :t0) (:a :a :t1) (:e :f :t2) (:a :b :t0) (:d :d :t6) (:e :f :tail)";
+    assert_eq!(select("*", &values, "?x :p+ ?y", ""), select("*", expected, "", ""));
+}
+
+#[cfg(feature = "rdf-12")]
+#[test]
+fn bound_triple_terms_and_hidden_pattern_endpoints_still_unify() {
+    let graph = MemorySnapshot::from_ntriples("<urn:s> <urn:p> <<( <urn:a> <urn:q> <urn:b> )>> .\n".as_bytes()).unwrap();
+    let run = |query_text: &str| {
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ {query_text} }}");
+        let QueryResult::Solutions { rows, .. } = query(&graph, &q).unwrap() else { panic!("SELECT") };
+        rows
+    };
+    let values = "VALUES (?x ?y) { (:s <<( :a :q :b )>>) (:s <<( :a :q :c )>>) }";
+    assert_eq!(run(&format!("{values} ?x :p+ ?y")), run("VALUES (?x ?y) { (:s <<( :a :q :b )>>) }"));
+    assert_eq!(run("VALUES ?x { :s } ?x :p+ <<( :a :q ?o )>>"), run("VALUES (?x ?o) { (:s :b) }"));
+    assert!(run("VALUES ?x { :s } ?x :p+ <<( :c :q ?o )>>").is_empty());
+}
+
+#[test]
 fn bound_endpoints_and_joins() {
     assert!(ask("ASK { :a :p+ :a }"));
     assert!(!ask("ASK { :e :p* :a }"));
@@ -490,6 +540,12 @@ fn anchored_membership_uses_only_the_active_snapshot() {
     assert_eq!(evaluate(&edited, "", "GRAPH ?g", values), ["<urn:b>"]);
     assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", values), ["<urn:a>", "<urn:b>", "<urn:a>"]);
     assert_eq!(evaluate(&old, "", "", values), ["<urn:a>", "<urn:b>", "<urn:c>", "<urn:a>"]);
+
+    let pairs = "VALUES (?x ?y) { (:a :goal) (:b :goal) (:new :goal) (:gone :gone) (:a :goal) } ?x :p+ ?y";
+    assert_eq!(evaluate(&old, "", "", pairs), ["<urn:a>", "<urn:b>", "<urn:a>"]);
+    assert_eq!(evaluate(&edited, "", "", pairs), ["<urn:new>"]);
+    assert_eq!(evaluate(&edited, "", "GRAPH ?g", pairs), ["<urn:b>"]);
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", pairs), ["<urn:a>", "<urn:b>", "<urn:a>"]);
 
     // A repeated producer must still bind its key just once. Crossing
     // the two named graphs is possible only in the merged default graph.
