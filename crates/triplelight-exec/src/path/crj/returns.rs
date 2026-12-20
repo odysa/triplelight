@@ -15,6 +15,7 @@ pub(super) enum Sharing {
     Walk,
     Cut,
     Both,
+    Prune,
 }
 
 pub(super) fn policy() -> Option<Sharing> {
@@ -24,6 +25,7 @@ pub(super) fn policy() -> Option<Sharing> {
         Ok("walk") => Some(Sharing::Walk),
         Ok("cut") => Some(Sharing::Cut),
         Ok("both") => Some(Sharing::Both),
+        Ok("prune") => Some(Sharing::Prune),
         _ => None,
     })
 }
@@ -92,7 +94,13 @@ impl<'a> Sweep<'a> {
         self.cursor as usize == self.order.len()
     }
 
-    fn step(&mut self, p: TermId, meter: &mut Meter, space: &mut Space<'_>) -> Option<Option<u32>> {
+    fn step(
+        &mut self,
+        p: TermId,
+        blocked: Option<&Table<Demand>>,
+        meter: &mut Meter,
+        space: &mut Space<'_>,
+    ) -> Option<Option<u32>> {
         let source = self.order.get(self.cursor).key;
         let value = self.last.0.checked_add(1).and_then(|from| {
             meter
@@ -102,6 +110,16 @@ impl<'a> Sweep<'a> {
         meter.return_event(value.is_some());
         if let Some(key) = value {
             self.last = key;
+            // Every vertex on a closed walk admits its own nonempty
+            // return. An earlier negative can be removed, even when
+            // the proof itself used older negatives. Still pay the edge.
+            if let Some(known) = blocked
+                && let Some(id) = known.find(key)
+                && known.get(id).answer == Some(false)
+            {
+                meter.pruned();
+                return Some(None);
+            }
             let (i, _) = self.order.intern(
                 Visit {
                     key,
@@ -126,7 +144,10 @@ impl<'a> Sweep<'a> {
     // originating vertex again or exposing the visited directory.
     fn meeting(&self, arrival: u32, other: &Self) -> Option<(u32, u32)> {
         let key = self.order.get(arrival).key;
-        Some((arrival, other.order.find(key)?))
+        // A direct return to the seed uses its incoming edge, not
+        // the seed's empty predecessor chain.
+        let witness = if arrival == 0 { self.cursor } else { arrival };
+        Some((witness, other.order.find(key)?))
     }
 
     fn witness(&self, mut i: u32, demands: &mut Table<Demand>, space: &Space<'_>) {
@@ -184,20 +205,21 @@ fn search(
     back.start(root, space)?;
     loop {
         meter.round(space);
-        let x = out.step(p, meter, space)?;
-        let y = back.step(p, meter, space)?;
+        let blocked = matches!(sharing, Sharing::Prune).then_some(&*demands);
+        let x = out.step(p, blocked, meter, space)?;
+        let y = back.step(p, blocked, meter, space)?;
         let meet = x
             .and_then(|i| out.meeting(i, back))
             .or_else(|| y.and_then(|j| back.meeting(j, out)).map(|(j, i)| (i, j)));
         if let Some((i, j)) = meet {
-            if matches!(sharing, Sharing::Walk | Sharing::Both) {
+            if matches!(sharing, Sharing::Walk | Sharing::Both | Sharing::Prune) {
                 out.witness(i, demands, space);
                 back.witness(j, demands, space);
             }
             return Some(true);
         }
         if out.done() || back.done() {
-            if matches!(sharing, Sharing::Cut | Sharing::Both) {
+            if matches!(sharing, Sharing::Cut | Sharing::Both | Sharing::Prune) {
                 if out.done() {
                     out.gaps(demands, space)
                 }
@@ -342,7 +364,7 @@ mod tests {
                     .collect();
                 let (rows, baseline) = run(&edges, &input, Sharing::None);
                 assert_eq!(rows, expected);
-                for choice in [Sharing::Cut, Sharing::Walk, Sharing::Both] {
+                for choice in [Sharing::Cut, Sharing::Walk, Sharing::Both, Sharing::Prune] {
                     let (rows, work) = run(&edges, &input, choice);
                     assert_eq!(rows, expected, "graph {bits}, order {input:?}");
                     assert!(work <= baseline);
@@ -407,5 +429,39 @@ mod tests {
         assert_eq!(rows, original);
         drop(space);
         assert!(budget.try_charge(2048).is_ok());
+    }
+    #[test]
+    fn negative_barriers_bound_work_on_every_seven_node_line_order() {
+        fn permute(a: &mut [u64], i: usize, line: &[[u64; 3]]) {
+            if i == a.len() {
+                let (rows, work) = run(line, a, Sharing::Prune);
+                assert!(rows.is_empty());
+                assert!(work <= 4 * a.len() as u64, "{a:?} took {work}");
+                return;
+            }
+            for j in i..a.len() {
+                a.swap(i, j);
+                permute(a, i + 1, line);
+                a.swap(i, j);
+            }
+        }
+        let line: Vec<_> = (1..=6).map(|s| [s, 8, s + 1]).collect();
+        permute(&mut [1, 2, 3, 4, 5, 6, 7], 0, &line);
+        let large: Vec<_> = (1..=510).map(|s| [s, 8, s + 1]).collect();
+        let keys: Vec<_> = (1..=511).collect();
+        assert_eq!(run(&large, &keys, Sharing::Prune).1, 2040);
+    }
+
+    #[test]
+    fn a_direct_return_keeps_the_nonempty_predecessor_chain() {
+        let mut edges = vec![[1, 8, 2], [2, 8, 3], [3, 8, 1]];
+        // A long incoming prefix delays the reverse meeting. The
+        // forward side returns to the already visited seed first.
+        edges.extend((10..30).map(|i| [i, 8, 31]));
+        edges[0][0] = 31;
+        edges[1][2] = 32;
+        edges[2] = [32, 8, 31];
+        let (rows, events) = run(&edges, &[31, 2, 32], Sharing::Prune);
+        assert_eq!((rows.len(), events), (3, 10));
     }
 }

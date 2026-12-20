@@ -74,6 +74,7 @@ impl Tiny {
 pub(super) struct Meter {
     timed: bool,
     return_reuses: [u64; 2],
+    pruned_edges: u64,
     rounds: u64,
     events: u64,
     seeks: u64,
@@ -114,6 +115,8 @@ impl Meter {
         // The v1 pair trace cannot express cross-root certificates.
         self.trace = None;
     }
+
+    pub(super) fn pruned(&mut self) { self.pruned_edges += 1 }
 
     pub(super) fn return_reuse(&mut self, positive: bool) {
         self.return_reuses[usize::from(positive)] += 1;
@@ -159,11 +162,12 @@ impl Meter {
         if let Some(path) = &cfg.log {
             let Counts { sources, targets, pairs } = cardinalities;
             let [gap_hits, walk_hits] = self.return_reuses;
+            let pruned_edges = self.pruned_edges;
             let line = format!(
                 "{{\"v\":1,\"strategy\":\"{}\",\"eligible\":{eligible},\"reason\":\"{reason}\",\"rows\":{rows},\
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
-                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"gap_hits\":{gap_hits},\"walk_hits\":{walk_hits},\"trace_omitted\":{}}}\n",
+                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"pruned_edges\":{pruned_edges},\"gap_hits\":{gap_hits},\"walk_hits\":{walk_hits},\"trace_omitted\":{}}}\n",
                 mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );
