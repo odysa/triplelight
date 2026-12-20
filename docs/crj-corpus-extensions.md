@@ -116,6 +116,15 @@ excluded from paired latency analysis.
   one favors the treatment. Report each block separately. The time delta
   is the treatment median of block medians minus the control median.
   Each paired loss remains individually addressable.
+* For sensitivity, keep one entire launch per arm in a block. Report all
+  four choices over the same common queries. Separately omit each query
+  in turn from the primary ratio when at least two queries are common.
+  For query $q$ with control clocks $x$ and treatment clocks $y$, its
+  primary factor is $(x_{1q}+x_{2q})/(y_{1q}+y_{2q})$. Keeping launches
+  $(i,j)$ replaces this with $x_{iq}/y_{jq}$ for **all** $q$. Compare
+  products exactly and round the geometric means down to millionths.
+  These are deterministic perturbations. The launch range can exclude
+  the primary ratio, and neither range is a confidence interval.
 * Typed clock percentiles use nearest ranks on that same completion
   intersection. Typed exchange rate divides completed attempts by their
   summed request wall time, excluding worker starts. The separate job

@@ -47,6 +47,7 @@ def pair(groups, left, right, mode, diagnostic, keys):
     if not diagnostic:
         result["timing"] = cohort.timed(rows, mode, keys, control=left)
         result["assigned_wall"] = exposure.partition(groups[left], groups[right], keys)
+        result["sensitivity"] = exposure.sensitivity(rows[left], rows[right], result["timing"]["common"], mode)
     return result
 
 

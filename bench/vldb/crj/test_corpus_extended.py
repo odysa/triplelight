@@ -194,6 +194,23 @@ class Extensions(unittest.TestCase):
         self.assertEqual(full["delta_ns"], 230)
         self.assertEqual(full["by_status"]["ok->oversized_bytes"]["delta_ns"], 350)
 
+    def test_launch_sensitivity_retains_a_whole_worker_for_both_queries(self):
+        def arm(values):
+            return [dict(id=k, block=w//2, worker=w, status="ok", ids_ns=n)
+                    for w, pair in enumerate(values*2) for k, n in zip(("x", "y"), pair)]
+        left = arm([(20, 80), (80, 20)])
+        right = arm([(40, 40), (40, 40)])
+        result = ext.exposure.sensitivity(left, right, ["x", "y"], "ids")
+        for block in result:
+            self.assertEqual(block["ratio_ppm"], 1_250_000)
+            self.assertEqual([r["sign"] for r in block["launches"]], ["tied"]*4)
+            self.assertEqual(block["omit_one_query"]["x"]["ratio_ppm"], 1_250_000)
+        # Keeping one launch cannot be combined with a per-query choice of faster siblings.
+        self.assertEqual(ext.exposure.sensitivity(left, right, ["x"], "ids")[0]["omit_one_query"], {})
+        self.assertIsNone(ext.exposure.sensitivity(left, right, [], "ids"))
+        with self.assertRaisesRegex(ValueError, "mirror pair"):
+            ext.exposure.sensitivity(left[:-1], right, ["x", "y"], "ids")
+
     def test_mismatch_cannot_hide_behind_agreeing_workers(self):
         run = fixture(self.tag, self.observer, self.ref)
         _, groups, _ = panel.validate(run, self.tag, self.observer)
