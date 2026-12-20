@@ -38,7 +38,8 @@ impl Tiny {
     fn write(&self, file: &Path, mode: Mode, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
         let mut w = io::BufWriter::new(append(file)?);
         if let Some(c) = cap {
-            write!(w, "{{\"v\":2,\"slots\":{},\"transposed\":{},\"strips\":{:?},", c.slots, c.transposed, self.strips)?;
+            write!(w, "{{\"v\":2,\"slots\":{},\"transposed\":{},\"strip_retire\":{},\"strips\":{:?},",
+                c.slots, c.transposed, c.retire, self.strips)?;
         } else {
             w.write_all(b"{\"v\":1,")?;
         }
@@ -78,8 +79,9 @@ impl Tiny {
     }
 }
 
-/// During one strip the touched rows are a prefix of the streamed
-/// factor. The maximum prefix over all strips counts distinct rows.
+/// Each strip visits a prefix of the still-live rows. Any absent
+/// predecessor has been touched already, so the largest original
+/// ordinal visited across all strips gives the distinct row count.
 /// The kept columns belong to exactly one strip each.
 #[derive(Default)]
 struct Cap {
@@ -90,9 +92,12 @@ struct Cap {
     peak: usize,
     row_admissions: usize,
     column_admissions: usize,
-    rows_in_strip: usize,
+    ordinal: usize,
     distinct_rows: usize,
     pivots: usize,
+    retire: bool,
+    retired: usize,
+    future: u64,
 }
 
 #[derive(Default)]
@@ -147,10 +152,15 @@ impl Meter {
         Some(())
     }
 
-    pub(super) fn strip_layout(&mut self, transposed: bool, strips: usize) {
+    pub(super) fn strip_layout(&mut self, transposed: bool, strips: usize, retire: bool) {
         let c = self.cap.as_mut().expect("strip slots reserved");
         c.transposed = transposed;
         c.strips = strips;
+        c.retire = retire;
+    }
+
+    pub(super) fn begin_row(&mut self, ordinal: usize) {
+        if let Some(c) = self.cap.as_mut() { c.ordinal = ordinal }
     }
 
     pub(super) fn strip_counts(&self) -> Option<Counts> {
@@ -162,23 +172,23 @@ impl Meter {
 
     /// Counts are taken immediately before each eviction, including
     /// the last partially opened row if an allocation failed.
-    pub(super) fn close_row(&mut self, (f, r): (usize, usize), pivots: usize) -> bool {
+    pub(super) fn close_row(&mut self, (f, r): (usize, usize), pivots: usize, retired: bool) -> bool {
         let Some(c) = self.cap.as_mut() else { return false };
         debug_assert!(f <= 1 && f + r <= c.slots);
         c.peak = c.peak.max(f + r);
         c.row_admissions += f;
-        c.rows_in_strip += f;
-        c.distinct_rows = c.distinct_rows.max(c.rows_in_strip);
+        if f != 0 { c.distinct_rows = c.distinct_rows.max(c.ordinal + 1) }
+        c.retired += usize::from(retired);
         c.pivots += pivots;
         true
     }
 
-    pub(super) fn close_strip(&mut self, columns: usize, count: Option<u64>, space: &mut Space<'_>) -> Option<()> {
+    pub(super) fn close_strip(&mut self, columns: usize, count: Option<(u64,u64)>, space: &mut Space<'_>) -> Option<()> {
         let c = self.cap.as_mut().expect("strip slots reserved");
-        c.rows_in_strip = 0;
         c.column_admissions += columns;
-        let Some(n) = count else { return Some(()) };
+        let Some((n, future)) = count else { return Some(()) };
         c.completed += 1;
+        c.future += future;
         if let Some(t) = &mut self.trace {
             let len = t.strips.len();
             if len == t.strips.capacity() { space.grow(&mut t.strips, (2 * len).max(4))? }
@@ -243,6 +253,9 @@ impl Meter {
                 write!(&mut product, ",\"slots\":{},\"strips\":{},\"completed_strips\":{},\"transposed\":{},\
                     \"peak_cursors\":{},\"row_admissions\":{},\"column_admissions\":{}",
                     c.slots, c.strips, c.completed, c.transposed, c.peak, c.row_admissions, c.column_admissions).unwrap();
+                let skipped = if fallback { 0 } else { c.strips - c.completed };
+                write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
+                    c.retire, c.retired, c.future, skipped).unwrap();
             }
             let line = format!(
                 "{{\"v\":1,\"strategy\":\"{}\",\"eligible\":{eligible},\"reason\":\"{reason}\",\"rows\":{rows},\

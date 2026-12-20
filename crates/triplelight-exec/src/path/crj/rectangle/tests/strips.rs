@@ -138,7 +138,7 @@ fn global_cut_bound_and_weighted_result_hold_for_all_three_node_graphs() {
                 for inverse in [false, true] {
                     for plan in [Strategy::Retire, Strategy::Hub, Strategy::Two] {
                         let (expected, opt) = optimum(&edges, &rows, &cols, inverse, plan);
-                        for slots in [2, 3] {
+                        for (slots, retire) in [(2, false), (3, false), (2, true), (3, true)] {
                             let budget = MemoryBudget::new(1 << 16);
                             let mut b =
                                 Crj::new(&graph, positive(inverse), &cfg, Some(&budget), 0, None)
@@ -147,12 +147,16 @@ fn global_cut_bound_and_weighted_result_hold_for_all_three_node_graphs() {
                                 .reserve_factors(&mut b.space, 0, Some(slots))
                                 .unwrap();
                             let got =
-                                super::super::strips(&mut b, &rows, &cols, plan, slots).unwrap();
+                                super::super::strips(&mut b, &rows, &cols, plan, slots, retire)
+                                    .unwrap();
                             let (work, rounds, _, _) = b.meter.work();
                             let (q, peak, admissions, kept) = b.meter.strip_work();
                             assert_eq!(got.answers, expected, "{bits} {plan:?} {inverse} {slots}");
                             assert_eq!(work, rounds * 2);
-                            assert_eq!(q, 2usize.div_ceil(slots - 1));
+                            assert!(q > 0 && q <= 2usize.div_ceil(slots - 1));
+                            if !retire {
+                                assert_eq!(q, 2usize.div_ceil(slots - 1));
+                            }
                             assert!(
                                 (opt..=2 * q as u64 * opt).contains(&work),
                                 "{bits} {plan:?} {inverse} {slots} paid {work}, optimum {opt}"
@@ -188,7 +192,8 @@ fn repeated_empty_rows_attain_the_full_replay_penalty() {
         b.meter
             .reserve_factors(&mut b.space, 0, Some(slots))
             .unwrap();
-        let tally = super::super::strips(&mut b, &rows, &cols, Strategy::Retire, slots).unwrap();
+        let tally =
+            super::super::strips(&mut b, &rows, &cols, Strategy::Retire, slots, false).unwrap();
         let q = 12usize.div_ceil(slots - 1);
         let n = q as u64 * 13;
         assert_eq!(tally.answers, 0);
@@ -196,6 +201,16 @@ fn repeated_empty_rows_attain_the_full_replay_penalty() {
         assert_eq!(b.meter.strip_work(), (q, 2, 13 * q, q));
         let c = b.meter.strip_counts().unwrap();
         assert_eq!((c.sources, c.targets, c.pairs), (13, q, 13 * q));
+
+        let mut b = Crj::new(&g, positive(false), &cfg, None, 0, None).unwrap();
+        b.meter
+            .reserve_factors(&mut b.space, 0, Some(slots))
+            .unwrap();
+        let tally =
+            super::super::strips(&mut b, &rows, &cols, Strategy::Retire, slots, true).unwrap();
+        assert_eq!((tally.answers, tally.future), (0, 0));
+        assert_eq!(b.meter.work(), (26, 13, 26, 13));
+        assert_eq!(b.meter.strip_work(), (1, 2, 13, 1));
     }
 }
 
@@ -325,4 +340,154 @@ fn interrupted_factor_staging_releases_the_whole_reservation() {
     });
     assert!(result.unwrap_err().is::<crate::limits::Interrupted>());
     assert_eq!(budget.used(), 0);
+}
+
+#[test]
+fn a_paid_future_arrival_is_excluded_from_later_simultaneous_exhaustion() {
+    // At strip one, row 2 exhausts and pays six witnesses of (2,11).
+    // At strip two, row 1 and column 11 finish together after three
+    // events each. The reverse scan finds 2 again, already retired.
+    let cfg = paired();
+    let graph = Triples::new(&[[1, 8, 10], [2, 8, 11], [20, 8, 10], [21, 8, 10]]);
+    let rows = Axis::new(&[1, 2, 2, 2].map(TermId), || {});
+    let cols = Axis::new(&[10, 11, 11].map(TermId), || {});
+    for plan in [Strategy::Retire, Strategy::Hub, Strategy::Two] {
+        let mut b = Crj::new(&graph, positive(false), &cfg, None, 0, None).unwrap();
+        b.meter.reserve_factors(&mut b.space, 0, Some(2)).unwrap();
+        let tally = super::super::strips(&mut b, &rows, &cols, plan, 2, true).unwrap();
+        assert_eq!((tally.answers, tally.future), (7, 6));
+        assert_eq!(b.meter.work().0, 14);
+        assert_eq!(b.meter.strip_work(), (2, 2, 3, 2));
+    }
+}
+
+fn measured(
+    g: &Triples,
+    rows: &Axis,
+    cols: &Axis,
+    plan: Strategy,
+    k: usize,
+    retire: bool,
+) -> (u64, u64) {
+    let cfg = paired();
+    let mut b = Crj::new(g, positive(false), &cfg, None, 0, None).unwrap();
+    b.meter.reserve_factors(&mut b.space, 0, Some(k)).unwrap();
+    let total = super::super::strips(&mut b, rows, cols, plan, k, retire).unwrap();
+    (total.answers, b.meter.work().0)
+}
+
+#[test]
+fn increasing_the_cap_can_hurt_when_a_boundary_moves() {
+    let graph = Triples::new(&[[4, 8, 10], [5, 8, 10], [1, 8, 11], [2, 8, 11], [3, 8, 11]]);
+    let rows = Axis::new(&[4, 5, 6, 7].map(TermId), || {});
+    let cols = Axis::new(&[8, 9, 10, 11].map(TermId), || {});
+    for (retire, want) in [(false, [26, 20, 24, 16]), (true, [24, 20, 22, 16])] {
+        for (slots, expected) in (2..=5).zip(want) {
+            assert_eq!(
+                measured(&graph, &rows, &cols, Strategy::Retire, slots, retire),
+                (2, expected)
+            );
+        }
+    }
+}
+
+#[test]
+fn adaptive_witness_order_can_require_more_work_after_row_retirement() {
+    // Found with a seeded directed-graph search, then edge-minimized.
+    // These are counterexamples to extending fixed-order monotonicity.
+    let rows = Axis::new(&[5, 6, 7, 8, 9, 10].map(TermId), || {});
+    let cols = Axis::new(&[11, 12, 13, 14, 15, 16].map(TermId), || {});
+    for (plan, k, expected, edges) in [
+        (
+            Strategy::Hub,
+            4,
+            (48, 50),
+            vec![
+                (1, 8),
+                (3, 7),
+                (3, 13),
+                (7, 16),
+                (8, 14),
+                (10, 3),
+                (14, 6),
+                (16, 14),
+            ],
+        ),
+        (
+            Strategy::Two,
+            3,
+            (100, 104),
+            vec![
+                (1, 7),
+                (2, 12),
+                (2, 13),
+                (3, 1),
+                (4, 2),
+                (5, 3),
+                (5, 5),
+                (7, 14),
+                (8, 11),
+                (11, 5),
+                (14, 4),
+            ],
+        ),
+    ] {
+        let edges: Vec<_> = edges.into_iter().map(|(s, t)| [s, 8, t]).collect();
+        let graph = Triples::new(&edges);
+        let (a, x) = measured(&graph, &rows, &cols, plan, k, false);
+        let (b, y) = measured(&graph, &rows, &cols, plan, k, true);
+        assert_eq!(a, b);
+        assert_eq!((x, y), expected);
+    }
+}
+
+#[test]
+fn nested_widths_and_early_retirement_never_increase_fixed_order_work() {
+    let mut rng = 91724201u64;
+    let rows = Axis::new(&[1, 5, 1, 7, 8, 9, 10, 11].map(TermId), || {});
+    let cols = Axis::new(&[1, 3, 2, 5, 2, 4, 6].map(TermId), || {});
+    for n in 0..512 {
+        let mut edges = Vec::new();
+        let mut closure = [0u16; 16];
+        for (i, targets) in closure.iter_mut().enumerate() {
+            for j in 0..16 {
+                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
+                if rng >> 58 < n % 13 {
+                    edges.push([i as u64 + 1, 8, j + 1]);
+                    *targets |= 1 << j;
+                }
+            }
+        }
+        for k in 0..16 {
+            let reach = closure[k];
+            for row in &mut closure {
+                if *row & (1 << k) != 0 {
+                    *row |= reach
+                }
+            }
+        }
+        let graph = Triples::new(&edges);
+        for (a, b) in [(&rows, &cols), (&cols, &rows)] {
+            let mut expected = 0;
+            for (i, s) in a.keys.iter().enumerate() {
+                for (j, t) in b.keys.iter().enumerate() {
+                    if closure[s.0 as usize - 1] & (1 << (t.0 - 1)) != 0 {
+                        expected += a.mass[i] * b.mass[j]
+                    }
+                }
+            }
+            let mut prev = [u64::MAX; 2];
+            for k in [2, 3, 5, 9] {
+                let mut now = [0; 2];
+                for (i, retire) in [false, true].into_iter().enumerate() {
+                    let (answer, work) = measured(&graph, a, b, Strategy::Retire, k, retire);
+                    assert_eq!(answer, expected);
+                    assert!(work <= prev[i], "{n}, K={k}, retire={retire}");
+                    now[i] = work;
+                }
+                assert!(now[1] <= now[0]);
+                prev = now;
+            }
+        }
+    }
 }
