@@ -72,14 +72,11 @@ impl Runs {
             buffer.resize(bytes, 0);
         }
         let (pairs, _) = buffer[..bytes].as_chunks_mut::<16>();
+        let (blocks, _) = pairs.as_chunks_mut::<{ BLOCK_ROWS as usize }>();
         let mut lookup = HashMap::with_capacity(self.0.len());
         let mut runs = Vec::with_capacity(self.0.len());
         let mut next = 0;
-        for (&(predicate, end), rows) in self
-            .0
-            .iter()
-            .zip(pairs.chunks_exact_mut(BLOCK_ROWS as usize))
-        {
+        for (&(predicate, end), rows) in self.0.iter().zip(blocks) {
             lookup.insert(predicate, runs.len());
             runs.push(Cursor {
                 predicate,
