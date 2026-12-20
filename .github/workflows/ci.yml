@@ -102,6 +102,16 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb/crj/postings -t .
           python3 -B -m bench.vldb.crj.postings.report > "$RUNNER_TEMP/posting-oracle.json"
           cmp bench/results/crj-posting-oracle/report.json "$RUNNER_TEMP/posting-oracle.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-frontiers > "$RUNNER_TEMP/crj-posting-frontiers.json"
+          cmp bench/results/crj-posting-frontiers/summary.json "$RUNNER_TEMP/crj-posting-frontiers.json"
+          python3 -B bench/vldb/crj/priced_effects.py bench/results/crj-posting-frontiers > "$RUNNER_TEMP/priced-frontiers.json"
+          cmp bench/results/crj-posting-frontiers/effects.json "$RUNNER_TEMP/priced-frontiers.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-prices > "$RUNNER_TEMP/crj-posting-prices.json"
+          cmp bench/results/crj-posting-prices/summary.json "$RUNNER_TEMP/crj-posting-prices.json"
+          python3 -B bench/vldb/crj/priced_effects.py bench/results/crj-posting-prices > "$RUNNER_TEMP/priced-prices.json"
+          cmp bench/results/crj-posting-prices/effects.json "$RUNNER_TEMP/priced-prices.json"
+          python3 -B -m bench.vldb.crj.postings.mixed > "$RUNNER_TEMP/mixed-report.json"
+          cmp bench/results/crj-posting-oracle/mixed/report.json "$RUNNER_TEMP/mixed-report.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done

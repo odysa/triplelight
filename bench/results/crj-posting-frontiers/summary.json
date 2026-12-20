@@ -1,0 +1,3402 @@
+{
+  "held-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 432,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 28770304,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 39272448,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500136,
+          "edges": 354885,
+          "rounds": 250068,
+          "seeks": 500136,
+          "scheduler_ns": 49394208,
+          "probe_ns": 28504685,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 43401216,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500127,
+          "edges": 354879,
+          "rounds": 76512,
+          "seeks": 153024,
+          "scheduler_ns": 58825665,
+          "probe_ns": 10278676,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 43311104,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500127,
+          "edges": 354879,
+          "rounds": 76512,
+          "seeks": 153024,
+          "scheduler_ns": 64959238,
+          "probe_ns": 10506258,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32927744,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 14187841,
+          "probe_ns": 10223629,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32854016,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 11133,
+          "scheduler_ns": 13330611,
+          "probe_ns": 3385185,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32800768,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13777812,
+          "probe_ns": 3402805,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32866304,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13835288,
+          "probe_ns": 3455088,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ]
+  },
+  "held-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 6912,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 28209152,
+        "p50_ms": 0.361716,
+        "p95_ms": 30.11375,
+        "p99_ms": 329.922745,
+        "serial_qps": 82.78258764434673,
+        "sum_query_medians_ms": 640.12692125,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 35069952,
+        "p50_ms": 0.241704,
+        "p95_ms": 24.509925,
+        "p99_ms": 173.925881,
+        "serial_qps": 202.98997758850936,
+        "sum_query_medians_ms": 255.2096445,
+        "paired_gm_by_block": [
+          1.7560002,
+          1.86450336
+        ]
+      },
+      "union-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 43376640,
+        "p50_ms": 0.243662,
+        "p95_ms": 19.063142,
+        "p99_ms": 174.415177,
+        "serial_qps": 197.61370906901348,
+        "sum_query_medians_ms": 263.1512855,
+        "paired_gm_by_block": [
+          1.66979052,
+          1.83564304
+        ]
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 43425792,
+        "p50_ms": 0.247403,
+        "p95_ms": 19.084286,
+        "p99_ms": 173.537283,
+        "serial_qps": 197.7719612704853,
+        "sum_query_medians_ms": 261.94467725,
+        "paired_gm_by_block": [
+          1.74521338,
+          1.79937516
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 32890880,
+        "p50_ms": 0.237608,
+        "p95_ms": 4.137651,
+        "p99_ms": 172.693975,
+        "serial_qps": 238.29483164329116,
+        "sum_query_medians_ms": 216.9193685,
+        "paired_gm_by_block": [
+          1.96941474,
+          2.2034665
+        ]
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 33976320,
+        "p50_ms": 0.237453,
+        "p95_ms": 4.136256,
+        "p99_ms": 173.555698,
+        "serial_qps": 239.40391838045807,
+        "sum_query_medians_ms": 215.99141275,
+        "paired_gm_by_block": [
+          2.03042296,
+          2.15831304
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 34115584,
+        "p50_ms": 0.240787,
+        "p95_ms": 4.122376,
+        "p99_ms": 175.882709,
+        "serial_qps": 237.79426208295038,
+        "sum_query_medians_ms": 217.497174,
+        "paired_gm_by_block": [
+          2.07458456,
+          2.17270494
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 33722368,
+        "p50_ms": 0.248065,
+        "p95_ms": 4.087478,
+        "p99_ms": 174.894122,
+        "serial_qps": 234.7584066349612,
+        "sum_query_medians_ms": 219.34237375,
+        "paired_gm_by_block": [
+          2.02633903,
+          2.12217303
+        ]
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "empty-column-16": 0.07811125,
+        "empty-row-16": 0.0744755,
+        "cross-16": 0.1134115,
+        "mixed-16": 0.227946,
+        "mixed-late-center-16": 0.23933225,
+        "dense-16": 0.33841975,
+        "one-slot-16": 0.18610175,
+        "disjoint-16": 0.0918445,
+        "direct-16": 0.09732325,
+        "duplicates-16": 0.33172825,
+        "sorted-16": 0.37678,
+        "geometric-16": 0.1405965,
+        "long-inverse-16": 0.217367,
+        "hub-16": 0.14310675,
+        "anchor-16": 0.0686815,
+        "nonempty-return-16": 0.07213725,
+        "identity-16": 0.070122,
+        "absent-link-16": 0.051076,
+        "empty-column-64": 0.1961065,
+        "empty-row-64": 0.18092075,
+        "cross-64": 0.32028025,
+        "mixed-64": 2.2171065,
+        "mixed-late-center-64": 2.21467975,
+        "dense-64": 7.361898,
+        "one-slot-64": 3.765641,
+        "disjoint-64": 0.23477675,
+        "direct-64": 0.252415,
+        "duplicates-64": 1.2750115,
+        "sorted-64": 1.41861525,
+        "geometric-64": 0.447994,
+        "long-inverse-64": 2.1035295,
+        "hub-64": 0.98318625,
+        "anchor-64": 0.175815,
+        "nonempty-return-64": 0.1539705,
+        "identity-64": 0.14589075,
+        "absent-link-64": 0.05014075,
+        "empty-column-256": 0.652961,
+        "empty-row-256": 0.658739,
+        "cross-256": 1.21623175,
+        "mixed-256": 30.2554005,
+        "mixed-late-center-256": 30.15087625,
+        "dense-256": 330.8785935,
+        "one-slot-256": 165.8830585,
+        "disjoint-256": 0.94152975,
+        "direct-256": 0.994529,
+        "duplicates-256": 4.94614075,
+        "sorted-256": 5.49824825,
+        "geometric-256": 1.755074,
+        "long-inverse-256": 28.585521,
+        "hub-256": 8.85759875,
+        "anchor-256": 0.6253065,
+        "nonempty-return-256": 0.93460425,
+        "identity-256": 0.8218155,
+        "absent-link-256": 0.054154
+      },
+      "paired": {
+        "empty-column-16": 0.0816675,
+        "empty-row-16": 0.06919,
+        "cross-16": 0.09915725,
+        "mixed-16": 0.10848225,
+        "mixed-late-center-16": 0.108083,
+        "dense-16": 0.1819465,
+        "one-slot-16": 0.194164,
+        "disjoint-16": 0.1009985,
+        "direct-16": 0.095345,
+        "duplicates-16": 0.25437425,
+        "sorted-16": 0.30761025,
+        "geometric-16": 0.08994175,
+        "long-inverse-16": 0.18404225,
+        "hub-16": 0.088273,
+        "anchor-16": 0.07040825,
+        "nonempty-return-16": 0.06269325,
+        "identity-16": 0.0512785,
+        "absent-link-16": 0.049987,
+        "empty-column-64": 0.18621425,
+        "empty-row-64": 0.163036,
+        "cross-64": 0.3114205,
+        "mixed-64": 0.33728025,
+        "mixed-late-center-64": 0.3806565,
+        "dense-64": 1.473394,
+        "one-slot-64": 3.91786975,
+        "disjoint-64": 0.271784,
+        "direct-64": 0.232648,
+        "duplicates-64": 0.97672,
+        "sorted-64": 1.15919825,
+        "geometric-64": 0.165142,
+        "long-inverse-64": 1.666129,
+        "hub-64": 0.2533945,
+        "anchor-64": 0.18972375,
+        "nonempty-return-64": 0.077006,
+        "identity-64": 0.06469225,
+        "absent-link-64": 0.055182,
+        "empty-column-256": 0.630977,
+        "empty-row-256": 0.6173425,
+        "cross-256": 1.145607,
+        "mixed-256": 1.23071125,
+        "mixed-late-center-256": 1.30718775,
+        "dense-256": 24.99225225,
+        "one-slot-256": 174.14319525,
+        "disjoint-256": 0.9667085,
+        "direct-256": 0.97108725,
+        "duplicates-256": 3.599644,
+        "sorted-256": 4.12313525,
+        "geometric-256": 0.298874,
+        "long-inverse-256": 25.40435875,
+        "hub-256": 0.81559925,
+        "anchor-256": 0.6136075,
+        "nonempty-return-256": 0.133038,
+        "identity-256": 0.071595,
+        "absent-link-256": 0.0655905
+      },
+      "union-paired": {
+        "empty-column-16": 0.070144,
+        "empty-row-16": 0.06590225,
+        "cross-16": 0.105212,
+        "mixed-16": 0.116732,
+        "mixed-late-center-16": 0.12614125,
+        "dense-16": 0.215601,
+        "one-slot-16": 0.18594525,
+        "disjoint-16": 0.1054095,
+        "direct-16": 0.09921675,
+        "duplicates-16": 0.27439725,
+        "sorted-16": 0.2810575,
+        "geometric-16": 0.09585525,
+        "long-inverse-16": 0.20233975,
+        "hub-16": 0.0875855,
+        "anchor-16": 0.073759,
+        "nonempty-return-16": 0.0622,
+        "identity-16": 0.050476,
+        "absent-link-16": 0.0551735,
+        "empty-column-64": 0.174936,
+        "empty-row-64": 0.17706275,
+        "cross-64": 0.30971175,
+        "mixed-64": 0.33922675,
+        "mixed-late-center-64": 0.381383,
+        "dense-64": 1.93251425,
+        "one-slot-64": 3.82694075,
+        "disjoint-64": 0.296178,
+        "direct-64": 0.24863425,
+        "duplicates-64": 0.974999,
+        "sorted-64": 1.115121,
+        "geometric-64": 0.19078325,
+        "long-inverse-64": 1.34456825,
+        "hub-64": 0.23622575,
+        "anchor-64": 0.175565,
+        "nonempty-return-64": 0.09027025,
+        "identity-64": 0.05777225,
+        "absent-link-64": 0.05826825,
+        "empty-column-256": 0.6238785,
+        "empty-row-256": 0.589613,
+        "cross-256": 1.131792,
+        "mixed-256": 1.27403975,
+        "mixed-late-center-256": 1.44654175,
+        "dense-256": 37.96718475,
+        "one-slot-256": 174.712456,
+        "disjoint-256": 1.05348425,
+        "direct-256": 0.99407725,
+        "duplicates-256": 3.59017025,
+        "sorted-256": 4.139326,
+        "geometric-256": 0.436684,
+        "long-inverse-256": 19.20869925,
+        "hub-256": 0.84967325,
+        "anchor-256": 0.6178765,
+        "nonempty-return-256": 0.177475,
+        "identity-256": 0.06887525,
+        "absent-link-256": 0.0661305
+      },
+      "seal-paired": {
+        "empty-column-16": 0.07947525,
+        "empty-row-16": 0.0739545,
+        "cross-16": 0.09469625,
+        "mixed-16": 0.11102525,
+        "mixed-late-center-16": 0.12936475,
+        "dense-16": 0.2250615,
+        "one-slot-16": 0.18804025,
+        "disjoint-16": 0.099886,
+        "direct-16": 0.0898465,
+        "duplicates-16": 0.270648,
+        "sorted-16": 0.2888195,
+        "geometric-16": 0.09377025,
+        "long-inverse-16": 0.18190525,
+        "hub-16": 0.0815705,
+        "anchor-16": 0.071031,
+        "nonempty-return-16": 0.0618905,
+        "identity-16": 0.047349,
+        "absent-link-16": 0.04651425,
+        "empty-column-64": 0.166896,
+        "empty-row-64": 0.17287275,
+        "cross-64": 0.3036125,
+        "mixed-64": 0.34303275,
+        "mixed-late-center-64": 0.4035165,
+        "dense-64": 1.97406325,
+        "one-slot-64": 3.8436735,
+        "disjoint-64": 0.30735925,
+        "direct-64": 0.25398475,
+        "duplicates-64": 0.98735275,
+        "sorted-64": 1.132099,
+        "geometric-64": 0.197168,
+        "long-inverse-64": 1.35841175,
+        "hub-64": 0.23764675,
+        "anchor-64": 0.18724975,
+        "nonempty-return-64": 0.0837855,
+        "identity-64": 0.052982,
+        "absent-link-64": 0.0557935,
+        "empty-column-256": 0.64829425,
+        "empty-row-256": 0.607227,
+        "cross-256": 1.20390775,
+        "mixed-256": 1.3120205,
+        "mixed-late-center-256": 1.47523925,
+        "dense-256": 37.26844425,
+        "one-slot-256": 173.884703,
+        "disjoint-256": 1.071728,
+        "direct-256": 0.99943025,
+        "duplicates-256": 3.627835,
+        "sorted-256": 4.1395205,
+        "geometric-256": 0.4336625,
+        "long-inverse-256": 19.2630025,
+        "hub-256": 0.82146975,
+        "anchor-256": 0.61701375,
+        "nonempty-return-256": 0.1600985,
+        "identity-256": 0.0601615,
+        "absent-link-256": 0.05457025
+      },
+      "meeting": {
+        "empty-column-16": 0.07912075,
+        "empty-row-16": 0.071505,
+        "cross-16": 0.09599775,
+        "mixed-16": 0.09921625,
+        "mixed-late-center-16": 0.12447575,
+        "dense-16": 0.11174275,
+        "one-slot-16": 0.20321275,
+        "disjoint-16": 0.09427975,
+        "direct-16": 0.0962175,
+        "duplicates-16": 0.27407625,
+        "sorted-16": 0.29400625,
+        "geometric-16": 0.08927025,
+        "long-inverse-16": 0.13813775,
+        "hub-16": 0.0826965,
+        "anchor-16": 0.06630975,
+        "nonempty-return-16": 0.05669375,
+        "identity-16": 0.05912725,
+        "absent-link-16": 0.05642975,
+        "empty-column-64": 0.1848605,
+        "empty-row-64": 0.17144225,
+        "cross-64": 0.316902,
+        "mixed-64": 0.336111,
+        "mixed-late-center-64": 0.36028675,
+        "dense-64": 0.3485155,
+        "one-slot-64": 3.8497125,
+        "disjoint-64": 0.2725375,
+        "direct-64": 0.2416015,
+        "duplicates-64": 0.95487725,
+        "sorted-64": 1.09016375,
+        "geometric-64": 0.15632,
+        "long-inverse-64": 0.9959645,
+        "hub-64": 0.21611575,
+        "anchor-64": 0.1702655,
+        "nonempty-return-64": 0.05566025,
+        "identity-64": 0.0629,
+        "absent-link-64": 0.0550215,
+        "empty-column-256": 0.62063975,
+        "empty-row-256": 0.61578575,
+        "cross-256": 1.152973,
+        "mixed-256": 1.2195305,
+        "mixed-late-center-256": 1.32772625,
+        "dense-256": 1.94704375,
+        "one-slot-256": 173.03111625,
+        "disjoint-256": 0.97664825,
+        "direct-256": 0.9232855,
+        "duplicates-256": 3.670651,
+        "sorted-256": 4.1380485,
+        "geometric-256": 0.27282125,
+        "long-inverse-256": 13.42755375,
+        "hub-256": 0.850269,
+        "anchor-256": 0.6221045,
+        "nonempty-return-256": 0.067349,
+        "identity-256": 0.0695495,
+        "absent-link-256": 0.05449925
+      },
+      "memo-meeting": {
+        "empty-column-16": 0.0678435,
+        "empty-row-16": 0.07209525,
+        "cross-16": 0.10144175,
+        "mixed-16": 0.11620875,
+        "mixed-late-center-16": 0.14712475,
+        "dense-16": 0.12081525,
+        "one-slot-16": 0.19057875,
+        "disjoint-16": 0.089961,
+        "direct-16": 0.085899,
+        "duplicates-16": 0.2456075,
+        "sorted-16": 0.2781765,
+        "geometric-16": 0.09184675,
+        "long-inverse-16": 0.13191475,
+        "hub-16": 0.08845875,
+        "anchor-16": 0.06809225,
+        "nonempty-return-16": 0.04414925,
+        "identity-16": 0.054494,
+        "absent-link-16": 0.049755,
+        "empty-column-64": 0.1764035,
+        "empty-row-64": 0.170621,
+        "cross-64": 0.29443125,
+        "mixed-64": 0.34283625,
+        "mixed-late-center-64": 0.389404,
+        "dense-64": 0.3721685,
+        "one-slot-64": 3.846391,
+        "disjoint-64": 0.2886555,
+        "direct-64": 0.24302975,
+        "duplicates-64": 0.96904975,
+        "sorted-64": 1.103355,
+        "geometric-64": 0.16334075,
+        "long-inverse-64": 0.849464,
+        "hub-64": 0.229554,
+        "anchor-64": 0.17524375,
+        "nonempty-return-64": 0.05606475,
+        "identity-64": 0.054265,
+        "absent-link-64": 0.04891675,
+        "empty-column-256": 0.64064125,
+        "empty-row-256": 0.6005575,
+        "cross-256": 1.1627805,
+        "mixed-256": 1.287701,
+        "mixed-late-center-256": 1.47562425,
+        "dense-256": 2.0484525,
+        "one-slot-256": 174.16186775,
+        "disjoint-256": 1.0701145,
+        "direct-256": 0.9751815,
+        "duplicates-256": 3.61907225,
+        "sorted-256": 4.171135,
+        "geometric-256": 0.37422375,
+        "long-inverse-256": 10.923612,
+        "hub-256": 0.8643285,
+        "anchor-256": 0.622274,
+        "nonempty-return-256": 0.06385375,
+        "identity-256": 0.0594245,
+        "absent-link-256": 0.052911
+      },
+      "union-meeting": {
+        "empty-column-16": 0.07662775,
+        "empty-row-16": 0.06255075,
+        "cross-16": 0.10173325,
+        "mixed-16": 0.108392,
+        "mixed-late-center-16": 0.124922,
+        "dense-16": 0.1141705,
+        "one-slot-16": 0.18396,
+        "disjoint-16": 0.0963635,
+        "direct-16": 0.08546775,
+        "duplicates-16": 0.242146,
+        "sorted-16": 0.29344825,
+        "geometric-16": 0.0872765,
+        "long-inverse-16": 0.12934125,
+        "hub-16": 0.08508325,
+        "anchor-16": 0.068249,
+        "nonempty-return-16": 0.04191675,
+        "identity-16": 0.04496275,
+        "absent-link-16": 0.04795925,
+        "empty-column-64": 0.1811655,
+        "empty-row-64": 0.17031625,
+        "cross-64": 0.3034925,
+        "mixed-64": 0.355656,
+        "mixed-late-center-64": 0.42082225,
+        "dense-64": 0.37541775,
+        "one-slot-64": 3.88311875,
+        "disjoint-64": 0.30604075,
+        "direct-64": 0.2574775,
+        "duplicates-64": 0.96192225,
+        "sorted-64": 1.09954125,
+        "geometric-64": 0.17626425,
+        "long-inverse-64": 0.857585,
+        "hub-64": 0.215598,
+        "anchor-64": 0.17564725,
+        "nonempty-return-64": 0.052947,
+        "identity-64": 0.04675175,
+        "absent-link-64": 0.051055,
+        "empty-column-256": 0.6186615,
+        "empty-row-256": 0.5942475,
+        "cross-256": 1.1567165,
+        "mixed-256": 1.3250535,
+        "mixed-late-center-256": 1.45176,
+        "dense-256": 2.08500375,
+        "one-slot-256": 175.5616385,
+        "disjoint-256": 1.0810615,
+        "direct-256": 1.03525275,
+        "duplicates-256": 3.608618,
+        "sorted-256": 4.14948525,
+        "geometric-256": 0.3805855,
+        "long-inverse-256": 10.94294025,
+        "hub-256": 0.85968325,
+        "anchor-256": 0.60264475,
+        "nonempty-return-256": 0.05581,
+        "identity-256": 0.055329,
+        "absent-link-256": 0.047293
+      },
+      "seal-meeting": {
+        "empty-column-16": 0.074403,
+        "empty-row-16": 0.06371875,
+        "cross-16": 0.094463,
+        "mixed-16": 0.1078985,
+        "mixed-late-center-16": 0.1230955,
+        "dense-16": 0.11545625,
+        "one-slot-16": 0.18759875,
+        "disjoint-16": 0.09769775,
+        "direct-16": 0.08662875,
+        "duplicates-16": 0.2668295,
+        "sorted-16": 0.28152325,
+        "geometric-16": 0.08110075,
+        "long-inverse-16": 0.13356025,
+        "hub-16": 0.088066,
+        "anchor-16": 0.063635,
+        "nonempty-return-16": 0.05033425,
+        "identity-16": 0.05096975,
+        "absent-link-16": 0.0453675,
+        "empty-column-64": 0.18470475,
+        "empty-row-64": 0.18862875,
+        "cross-64": 0.32452075,
+        "mixed-64": 0.356043,
+        "mixed-late-center-64": 0.408106,
+        "dense-64": 0.3909715,
+        "one-slot-64": 3.8853725,
+        "disjoint-64": 0.308947,
+        "direct-64": 0.25982475,
+        "duplicates-64": 0.984192,
+        "sorted-64": 1.13110975,
+        "geometric-64": 0.18149225,
+        "long-inverse-64": 0.86173725,
+        "hub-64": 0.23776725,
+        "anchor-64": 0.17535025,
+        "nonempty-return-64": 0.053488,
+        "identity-64": 0.0535995,
+        "absent-link-64": 0.0475645,
+        "empty-column-256": 0.625769,
+        "empty-row-256": 0.60892725,
+        "cross-256": 1.15496025,
+        "mixed-256": 1.315026,
+        "mixed-late-center-256": 1.4608395,
+        "dense-256": 1.99573025,
+        "one-slot-256": 175.9077925,
+        "disjoint-256": 1.09873025,
+        "direct-256": 1.0140165,
+        "duplicates-256": 3.6212105,
+        "sorted-256": 4.18420825,
+        "geometric-256": 0.38130975,
+        "long-inverse-256": 12.17392975,
+        "hub-256": 0.937444,
+        "anchor-256": 0.635884,
+        "nonempty-return-256": 0.06284825,
+        "identity-256": 0.06751875,
+        "absent-link-256": 0.05046275
+      }
+    }
+  },
+  "held-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 432,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 64172032,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 79171584,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500136,
+          "edges": 354885,
+          "rounds": 250068,
+          "seeks": 500136,
+          "scheduler_ns": 52269386,
+          "probe_ns": 29799602,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 85553152,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500127,
+          "edges": 354879,
+          "rounds": 76512,
+          "seeks": 153024,
+          "scheduler_ns": 67115162,
+          "probe_ns": 10534025,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 85139456,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500127,
+          "edges": 354879,
+          "rounds": 76512,
+          "seeks": 153024,
+          "scheduler_ns": 61545884,
+          "probe_ns": 10635622,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 70729728,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 15211258,
+          "probe_ns": 10650420,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 72912896,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 11133,
+          "scheduler_ns": 13536026,
+          "probe_ns": 2972514,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 72622080,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13198656,
+          "probe_ns": 2963851,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 72802304,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13005095,
+          "probe_ns": 3017429,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ]
+  },
+  "held-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 6912,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 85295104,
+        "p50_ms": 0.922521,
+        "p95_ms": 30.994544,
+        "p99_ms": 352.541175,
+        "serial_qps": 75.94304844361717,
+        "sum_query_medians_ms": 704.837687,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 99516416,
+        "p50_ms": 0.748487,
+        "p95_ms": 25.525592,
+        "p99_ms": 187.984997,
+        "serial_qps": 176.73083391784192,
+        "sum_query_medians_ms": 300.044344,
+        "paired_gm_by_block": [
+          1.4761606,
+          1.44712777
+        ]
+      },
+      "union-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 90394624,
+        "p50_ms": 0.768138,
+        "p95_ms": 20.394082,
+        "p99_ms": 187.996341,
+        "serial_qps": 172.3012382731079,
+        "sum_query_medians_ms": 307.371177,
+        "paired_gm_by_block": [
+          1.42925567,
+          1.3997668
+        ]
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 95756288,
+        "p50_ms": 0.767099,
+        "p95_ms": 20.323217,
+        "p99_ms": 189.05957,
+        "serial_qps": 171.78296860005838,
+        "sum_query_medians_ms": 309.19211325,
+        "paired_gm_by_block": [
+          1.40750804,
+          1.4085255
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 94146560,
+        "p50_ms": 0.730301,
+        "p95_ms": 5.533107,
+        "p99_ms": 188.646085,
+        "serial_qps": 202.58546010657435,
+        "sum_query_medians_ms": 261.78250825,
+        "paired_gm_by_block": [
+          1.59990218,
+          1.62914819
+        ]
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 79568896,
+        "p50_ms": 0.735758,
+        "p95_ms": 5.290552,
+        "p99_ms": 186.92734,
+        "serial_qps": 204.34113334311212,
+        "sum_query_medians_ms": 258.2529965,
+        "paired_gm_by_block": [
+          1.57810555,
+          1.60882181
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 90951680,
+        "p50_ms": 0.74405,
+        "p95_ms": 5.429667,
+        "p99_ms": 188.929489,
+        "serial_qps": 203.29613051792288,
+        "sum_query_medians_ms": 260.36230175,
+        "paired_gm_by_block": [
+          1.61348497,
+          1.57496121
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 90681344,
+        "p50_ms": 0.708057,
+        "p95_ms": 5.243178,
+        "p99_ms": 187.951436,
+        "serial_qps": 205.0524872740922,
+        "sum_query_medians_ms": 258.20301975,
+        "paired_gm_by_block": [
+          1.61933507,
+          1.60179716
+        ]
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "empty-column-16": 0.94316525,
+        "empty-row-16": 0.46906325,
+        "cross-16": 0.5645475,
+        "mixed-16": 0.659137,
+        "mixed-late-center-16": 0.65658825,
+        "dense-16": 0.74414425,
+        "one-slot-16": 0.6036645,
+        "disjoint-16": 0.46625525,
+        "direct-16": 0.48552525,
+        "duplicates-16": 0.84059125,
+        "sorted-16": 1.200986,
+        "geometric-16": 0.54914,
+        "long-inverse-16": 0.61351775,
+        "hub-16": 0.54960025,
+        "anchor-16": 0.43782775,
+        "nonempty-return-16": 0.437321,
+        "identity-16": 0.433402,
+        "absent-link-16": 0.3894455,
+        "empty-column-64": 0.562666,
+        "empty-row-64": 0.57714125,
+        "cross-64": 0.71320225,
+        "mixed-64": 2.7018775,
+        "mixed-late-center-64": 2.725016,
+        "dense-64": 8.29486425,
+        "one-slot-64": 4.4960785,
+        "disjoint-64": 0.72177425,
+        "direct-64": 0.74584475,
+        "duplicates-64": 2.2795795,
+        "sorted-64": 2.0239285,
+        "geometric-64": 0.9028235,
+        "long-inverse-64": 2.6102635,
+        "hub-64": 1.4969815,
+        "anchor-64": 0.65586725,
+        "nonempty-return-64": 0.6028475,
+        "identity-64": 0.54458175,
+        "absent-link-64": 0.4227945,
+        "empty-column-256": 1.477827,
+        "empty-row-256": 1.4172065,
+        "cross-256": 1.87332375,
+        "mixed-256": 31.1776625,
+        "mixed-late-center-256": 30.8388895,
+        "dense-256": 352.994176,
+        "one-slot-256": 178.046444,
+        "disjoint-256": 1.411282,
+        "direct-256": 1.69479125,
+        "duplicates-256": 6.7010655,
+        "sorted-256": 6.637447,
+        "geometric-256": 2.37421225,
+        "long-inverse-256": 29.501464,
+        "hub-256": 9.7401495,
+        "anchor-256": 1.29832025,
+        "nonempty-return-256": 1.61764525,
+        "identity-256": 1.45637175,
+        "absent-link-256": 0.45735475
+      },
+      "paired": {
+        "empty-column-16": 0.90423925,
+        "empty-row-16": 0.466048,
+        "cross-16": 0.6043045,
+        "mixed-16": 0.48649475,
+        "mixed-late-center-16": 0.51143,
+        "dense-16": 0.630071,
+        "one-slot-16": 0.61573375,
+        "disjoint-16": 0.4939575,
+        "direct-16": 0.49448875,
+        "duplicates-16": 1.05956075,
+        "sorted-16": 0.8078745,
+        "geometric-16": 0.473968,
+        "long-inverse-16": 0.585397,
+        "hub-16": 0.49084125,
+        "anchor-16": 0.43970575,
+        "nonempty-return-16": 0.4316295,
+        "identity-16": 0.41210875,
+        "absent-link-16": 0.40525675,
+        "empty-column-64": 0.58424675,
+        "empty-row-64": 0.61605575,
+        "cross-64": 0.7624165,
+        "mixed-64": 0.77438825,
+        "mixed-late-center-64": 0.82914925,
+        "dense-64": 2.56754125,
+        "one-slot-64": 4.7115035,
+        "disjoint-64": 0.91866675,
+        "direct-64": 0.75212,
+        "duplicates-64": 2.080033,
+        "sorted-64": 1.8915645,
+        "geometric-64": 0.63267875,
+        "long-inverse-64": 2.22190875,
+        "hub-64": 0.78256475,
+        "anchor-64": 0.68427725,
+        "nonempty-return-64": 0.4844535,
+        "identity-64": 0.44001675,
+        "absent-link-64": 0.411489,
+        "empty-column-256": 1.08397825,
+        "empty-row-256": 1.11234975,
+        "cross-256": 1.65450775,
+        "mixed-256": 1.75767125,
+        "mixed-late-center-256": 1.89738275,
+        "dense-256": 25.884065,
+        "one-slot-256": 188.1847645,
+        "disjoint-256": 1.54634125,
+        "direct-256": 1.661545,
+        "duplicates-256": 5.341444,
+        "sorted-256": 5.0847385,
+        "geometric-256": 0.78482725,
+        "long-inverse-256": 27.25661175,
+        "hub-256": 1.53836825,
+        "anchor-256": 1.2901625,
+        "nonempty-return-256": 0.58040675,
+        "identity-256": 0.4714505,
+        "absent-link-256": 0.455545
+      },
+      "union-paired": {
+        "empty-column-16": 0.95735475,
+        "empty-row-16": 0.4542985,
+        "cross-16": 0.56843725,
+        "mixed-16": 0.50992025,
+        "mixed-late-center-16": 0.554993,
+        "dense-16": 0.67258425,
+        "one-slot-16": 0.6512995,
+        "disjoint-16": 0.51259975,
+        "direct-16": 0.52975475,
+        "duplicates-16": 1.11033925,
+        "sorted-16": 0.840892,
+        "geometric-16": 0.523337,
+        "long-inverse-16": 0.572473,
+        "hub-16": 0.49628275,
+        "anchor-16": 0.48050175,
+        "nonempty-return-16": 0.42118375,
+        "identity-16": 0.436218,
+        "absent-link-16": 0.40720175,
+        "empty-column-64": 0.6026015,
+        "empty-row-64": 0.61469225,
+        "cross-64": 0.75944575,
+        "mixed-64": 0.78409025,
+        "mixed-late-center-64": 0.88119525,
+        "dense-64": 3.307073,
+        "one-slot-64": 4.8025055,
+        "disjoint-64": 0.8461315,
+        "direct-64": 0.78600825,
+        "duplicates-64": 2.0252615,
+        "sorted-64": 1.778242,
+        "geometric-64": 0.600853,
+        "long-inverse-64": 2.031301,
+        "hub-64": 0.8081215,
+        "anchor-64": 0.6566905,
+        "nonempty-return-64": 0.4911805,
+        "identity-64": 0.49620325,
+        "absent-link-64": 0.427298,
+        "empty-column-256": 1.1222585,
+        "empty-row-256": 1.0947645,
+        "cross-256": 1.6577755,
+        "mixed-256": 1.886553,
+        "mixed-late-center-256": 2.01372425,
+        "dense-256": 37.76374775,
+        "one-slot-256": 188.0882405,
+        "disjoint-256": 1.72295675,
+        "direct-256": 1.85210575,
+        "duplicates-256": 5.4223585,
+        "sorted-256": 5.15079375,
+        "geometric-256": 1.010147,
+        "long-inverse-256": 20.76728425,
+        "hub-256": 1.55802875,
+        "anchor-256": 1.29442125,
+        "nonempty-return-256": 0.63168375,
+        "identity-256": 0.4821495,
+        "absent-link-256": 0.453618
+      },
+      "seal-paired": {
+        "empty-column-16": 0.9364695,
+        "empty-row-16": 0.475033,
+        "cross-16": 0.51518875,
+        "mixed-16": 0.5341735,
+        "mixed-late-center-16": 0.5767295,
+        "dense-16": 0.68947975,
+        "one-slot-16": 0.63477325,
+        "disjoint-16": 0.51674275,
+        "direct-16": 0.53032625,
+        "duplicates-16": 1.1118995,
+        "sorted-16": 0.84072525,
+        "geometric-16": 0.5589985,
+        "long-inverse-16": 0.62045425,
+        "hub-16": 0.54262875,
+        "anchor-16": 0.47660525,
+        "nonempty-return-16": 0.45453625,
+        "identity-16": 0.42863825,
+        "absent-link-16": 0.41961375,
+        "empty-column-64": 0.612916,
+        "empty-row-64": 0.6219695,
+        "cross-64": 0.78765975,
+        "mixed-64": 0.81142375,
+        "mixed-late-center-64": 0.89873025,
+        "dense-64": 3.4261025,
+        "one-slot-64": 4.8227735,
+        "disjoint-64": 0.7916395,
+        "direct-64": 0.7963625,
+        "duplicates-64": 1.9663295,
+        "sorted-64": 1.75717975,
+        "geometric-64": 0.645275,
+        "long-inverse-64": 1.90811625,
+        "hub-64": 0.77094,
+        "anchor-64": 0.64100525,
+        "nonempty-return-64": 0.50397575,
+        "identity-64": 0.412386,
+        "absent-link-64": 0.432165,
+        "empty-column-256": 1.29556625,
+        "empty-row-256": 1.138112,
+        "cross-256": 1.68602525,
+        "mixed-256": 1.83227475,
+        "mixed-late-center-256": 1.99339725,
+        "dense-256": 37.81453725,
+        "one-slot-256": 189.368127,
+        "disjoint-256": 1.7084035,
+        "direct-256": 1.7321925,
+        "duplicates-256": 5.44092325,
+        "sorted-256": 5.18953425,
+        "geometric-256": 0.96888825,
+        "long-inverse-256": 21.143027,
+        "hub-256": 1.526234,
+        "anchor-256": 1.3126795,
+        "nonempty-return-256": 0.65374375,
+        "identity-256": 0.47793,
+        "absent-link-256": 0.44055175
+      },
+      "meeting": {
+        "empty-column-16": 0.94815575,
+        "empty-row-16": 0.4932645,
+        "cross-16": 0.526649,
+        "mixed-16": 0.50412475,
+        "mixed-late-center-16": 0.50499975,
+        "dense-16": 0.542729,
+        "one-slot-16": 0.585144,
+        "disjoint-16": 0.48756525,
+        "direct-16": 0.486305,
+        "duplicates-16": 1.072476,
+        "sorted-16": 0.79149375,
+        "geometric-16": 0.48354325,
+        "long-inverse-16": 0.5432645,
+        "hub-16": 0.5055145,
+        "anchor-16": 0.46959725,
+        "nonempty-return-16": 0.41917625,
+        "identity-16": 0.41689925,
+        "absent-link-16": 0.41303175,
+        "empty-column-64": 0.57806825,
+        "empty-row-64": 0.600636,
+        "cross-64": 0.772499,
+        "mixed-64": 0.74495475,
+        "mixed-late-center-64": 0.81882625,
+        "dense-64": 0.88416525,
+        "one-slot-64": 4.7046315,
+        "disjoint-64": 0.74914025,
+        "direct-64": 0.70203225,
+        "duplicates-64": 2.00289775,
+        "sorted-64": 1.768347,
+        "geometric-64": 0.6207795,
+        "long-inverse-64": 1.53323025,
+        "hub-64": 0.74585225,
+        "anchor-64": 0.65817575,
+        "nonempty-return-64": 0.46623675,
+        "identity-64": 0.43808025,
+        "absent-link-64": 0.44151775,
+        "empty-column-256": 1.0574115,
+        "empty-row-256": 1.097851,
+        "cross-256": 1.640407,
+        "mixed-256": 1.710374,
+        "mixed-late-center-256": 1.79793075,
+        "dense-256": 2.2262745,
+        "one-slot-256": 188.63706375,
+        "disjoint-256": 1.58849,
+        "direct-256": 1.90251925,
+        "duplicates-256": 5.380183,
+        "sorted-256": 5.506324,
+        "geometric-256": 0.8213125,
+        "long-inverse-256": 14.81862175,
+        "hub-256": 1.56213775,
+        "anchor-256": 1.24181375,
+        "nonempty-return-256": 0.491258,
+        "identity-256": 0.45088725,
+        "absent-link-256": 0.42764425
+      },
+      "memo-meeting": {
+        "empty-column-16": 0.92483875,
+        "empty-row-16": 0.4660775,
+        "cross-16": 0.566448,
+        "mixed-16": 0.5330575,
+        "mixed-late-center-16": 0.53705625,
+        "dense-16": 0.52788325,
+        "one-slot-16": 0.60965475,
+        "disjoint-16": 0.51239075,
+        "direct-16": 0.507307,
+        "duplicates-16": 1.053493,
+        "sorted-16": 0.8344495,
+        "geometric-16": 0.495456,
+        "long-inverse-16": 0.5443105,
+        "hub-16": 0.4947925,
+        "anchor-16": 0.46670425,
+        "nonempty-return-16": 0.4182535,
+        "identity-16": 0.44047575,
+        "absent-link-16": 0.43703475,
+        "empty-column-64": 0.602181,
+        "empty-row-64": 0.593538,
+        "cross-64": 0.75718225,
+        "mixed-64": 0.78819425,
+        "mixed-late-center-64": 0.85708475,
+        "dense-64": 0.85681525,
+        "one-slot-64": 4.7997525,
+        "disjoint-64": 0.757299,
+        "direct-64": 0.74773525,
+        "duplicates-64": 2.03656275,
+        "sorted-64": 1.74286825,
+        "geometric-64": 0.60277,
+        "long-inverse-64": 1.41919875,
+        "hub-64": 0.740915,
+        "anchor-64": 0.6261045,
+        "nonempty-return-64": 0.44960925,
+        "identity-64": 0.44079425,
+        "absent-link-64": 0.4267935,
+        "empty-column-256": 1.26010125,
+        "empty-row-256": 1.0692695,
+        "cross-256": 1.69086475,
+        "mixed-256": 1.8189865,
+        "mixed-late-center-256": 2.0631805,
+        "dense-256": 2.40974125,
+        "one-slot-256": 187.02415175,
+        "disjoint-256": 1.709059,
+        "direct-256": 1.8164965,
+        "duplicates-256": 5.31130675,
+        "sorted-256": 5.12425675,
+        "geometric-256": 0.899494,
+        "long-inverse-256": 12.20603175,
+        "hub-256": 1.544996,
+        "anchor-256": 1.2727705,
+        "nonempty-return-256": 0.5085715,
+        "identity-256": 0.46436225,
+        "absent-link-256": 0.444274
+      },
+      "union-meeting": {
+        "empty-column-16": 0.90423075,
+        "empty-row-16": 0.44829575,
+        "cross-16": 0.54123025,
+        "mixed-16": 0.52441575,
+        "mixed-late-center-16": 0.55424925,
+        "dense-16": 0.52112475,
+        "one-slot-16": 0.5800205,
+        "disjoint-16": 0.476052,
+        "direct-16": 0.4971655,
+        "duplicates-16": 1.09033075,
+        "sorted-16": 0.819825,
+        "geometric-16": 0.5186275,
+        "long-inverse-16": 0.54022075,
+        "hub-16": 0.48727025,
+        "anchor-16": 0.4698045,
+        "nonempty-return-16": 0.4261315,
+        "identity-16": 0.438398,
+        "absent-link-16": 0.40697975,
+        "empty-column-64": 0.5826915,
+        "empty-row-64": 0.610079,
+        "cross-64": 0.758274,
+        "mixed-64": 0.77765025,
+        "mixed-late-center-64": 0.8902215,
+        "dense-64": 0.88337125,
+        "one-slot-64": 4.67586,
+        "disjoint-64": 0.790303,
+        "direct-64": 0.761971,
+        "duplicates-64": 2.03411475,
+        "sorted-64": 1.77041375,
+        "geometric-64": 0.63383875,
+        "long-inverse-64": 1.3824795,
+        "hub-64": 0.74737975,
+        "anchor-64": 0.6219945,
+        "nonempty-return-64": 0.46824425,
+        "identity-64": 0.46032525,
+        "absent-link-64": 0.430457,
+        "empty-column-256": 1.215707,
+        "empty-row-256": 1.071786,
+        "cross-256": 1.6430365,
+        "mixed-256": 1.81002475,
+        "mixed-late-center-256": 1.98002425,
+        "dense-256": 2.36947625,
+        "one-slot-256": 189.27644225,
+        "disjoint-256": 1.710395,
+        "direct-256": 1.79513375,
+        "duplicates-256": 5.31137275,
+        "sorted-256": 5.34837125,
+        "geometric-256": 0.9415805,
+        "long-inverse-256": 12.10404475,
+        "hub-256": 1.54025775,
+        "anchor-256": 1.275647,
+        "nonempty-return-256": 0.516491,
+        "identity-256": 0.483897,
+        "absent-link-256": 0.4445725
+      },
+      "seal-meeting": {
+        "empty-column-16": 0.946765,
+        "empty-row-16": 0.45268175,
+        "cross-16": 0.53313425,
+        "mixed-16": 0.54072125,
+        "mixed-late-center-16": 0.53921175,
+        "dense-16": 0.5503645,
+        "one-slot-16": 0.619442,
+        "disjoint-16": 0.46909275,
+        "direct-16": 0.4655335,
+        "duplicates-16": 1.086444,
+        "sorted-16": 0.8510665,
+        "geometric-16": 0.4959395,
+        "long-inverse-16": 0.528866,
+        "hub-16": 0.490099,
+        "anchor-16": 0.46582025,
+        "nonempty-return-16": 0.435087,
+        "identity-16": 0.426732,
+        "absent-link-16": 0.409314,
+        "empty-column-64": 0.565961,
+        "empty-row-64": 0.555458,
+        "cross-64": 0.707038,
+        "mixed-64": 0.783513,
+        "mixed-late-center-64": 0.8471075,
+        "dense-64": 0.87355275,
+        "one-slot-64": 4.712062,
+        "disjoint-64": 0.76860925,
+        "direct-64": 0.72759225,
+        "duplicates-64": 1.99387625,
+        "sorted-64": 1.73258475,
+        "geometric-64": 0.622587,
+        "long-inverse-64": 1.3843985,
+        "hub-64": 0.74530025,
+        "anchor-64": 0.633568,
+        "nonempty-return-64": 0.4694975,
+        "identity-64": 0.46386425,
+        "absent-link-64": 0.4511935,
+        "empty-column-256": 1.254304,
+        "empty-row-256": 1.07819925,
+        "cross-256": 1.62367425,
+        "mixed-256": 1.7942495,
+        "mixed-late-center-256": 1.97992475,
+        "dense-256": 2.36129575,
+        "one-slot-256": 187.849815,
+        "disjoint-256": 1.7101845,
+        "direct-256": 1.673485,
+        "duplicates-256": 5.3036135,
+        "sorted-256": 5.17807225,
+        "geometric-256": 0.904053,
+        "long-inverse-256": 12.014343,
+        "hub-256": 1.5131195,
+        "anchor-256": 1.22182725,
+        "nonempty-return-256": 0.52095325,
+        "identity-256": 0.448695,
+        "absent-link-256": 0.42913225
+      }
+    }
+  },
+  "tails-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 20254720,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 34926592,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213195,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 30321996,
+          "probe_ns": 15455515,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 34922496,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 224040,
+          "edges": 134667,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 28740617,
+          "probe_ns": 5697411,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 32698368,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 119556,
+          "edges": 82755,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 21704968,
+          "probe_ns": 5634472,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 35119104,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213363,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 32441321,
+          "probe_ns": 15627709,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 39133184,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213363,
+          "rounds": 142632,
+          "seeks": 180780,
+          "scheduler_ns": 47796187,
+          "probe_ns": 11188498,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 34983936,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 215388,
+          "edges": 126183,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 28898259,
+          "probe_ns": 5657992,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 32837632,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 17683150,
+          "probe_ns": 5658574,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ]
+  },
+  "tails-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 22466560,
+        "p50_ms": 0.366939,
+        "p95_ms": 9.527758,
+        "p99_ms": 9.9939,
+        "serial_qps": 441.73032029212743,
+        "sum_query_medians_ms": 31.524207,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 35012608,
+        "p50_ms": 0.51208,
+        "p95_ms": 7.395005,
+        "p99_ms": 8.032248,
+        "serial_qps": 443.6874282409533,
+        "sum_query_medians_ms": 30.9871825,
+        "paired_gm_by_block": [
+          1.11786607,
+          1.098975
+        ]
+      },
+      "union-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 43311104,
+        "p50_ms": 0.35912,
+        "p95_ms": 13.279661,
+        "p99_ms": 14.681262,
+        "serial_qps": 451.15345275381935,
+        "sum_query_medians_ms": 30.06989275,
+        "paired_gm_by_block": [
+          1.05611934,
+          1.05173001
+        ]
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 49647616,
+        "p50_ms": 0.196375,
+        "p95_ms": 13.79534,
+        "p99_ms": 15.889757,
+        "serial_qps": 578.3367209406763,
+        "sum_query_medians_ms": 22.94753775,
+        "paired_gm_by_block": [
+          1.64816651,
+          1.58394198
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 35028992,
+        "p50_ms": 0.54725,
+        "p95_ms": 8.451607,
+        "p99_ms": 8.745894,
+        "serial_qps": 397.7877159931221,
+        "sum_query_medians_ms": 35.03421625,
+        "paired_gm_by_block": [
+          1.0277602,
+          1.01663256
+        ]
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 62074880,
+        "p50_ms": 0.689109,
+        "p95_ms": 14.174025,
+        "p99_ms": 15.598455,
+        "serial_qps": 280.5270388651417,
+        "sum_query_medians_ms": 50.63427525,
+        "paired_gm_by_block": [
+          0.7990547,
+          0.81688838
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 43364352,
+        "p50_ms": 0.402473,
+        "p95_ms": 14.235958,
+        "p99_ms": 15.684334,
+        "serial_qps": 421.8048215637423,
+        "sum_query_medians_ms": 32.54758975,
+        "paired_gm_by_block": [
+          0.99872793,
+          0.93934325
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 49557504,
+        "p50_ms": 0.215961,
+        "p95_ms": 14.475081,
+        "p99_ms": 16.659701,
+        "serial_qps": 637.5419397667589,
+        "sum_query_medians_ms": 20.6973405,
+        "paired_gm_by_block": [
+          1.77073932,
+          1.78575524
+        ]
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "shared-sinks-8": 0.0863285,
+        "shared-sources-8": 0.105525,
+        "private-sinks-8": 0.07526225,
+        "shared-hits-8": 0.16379125,
+        "cheap-misses-8": 0.077728,
+        "shared-sinks-32": 0.34115375,
+        "shared-sources-32": 0.67001125,
+        "private-sinks-32": 0.3240195,
+        "shared-hits-32": 0.919469,
+        "cheap-misses-32": 0.32954725,
+        "shared-sinks-128": 3.271516,
+        "shared-sources-128": 8.6453675,
+        "private-sinks-128": 3.5113525,
+        "shared-hits-128": 9.72657225,
+        "cheap-misses-128": 3.276563
+      },
+      "paired": {
+        "shared-sinks-8": 0.08409675,
+        "shared-sources-8": 0.08893625,
+        "private-sinks-8": 0.083798,
+        "shared-hits-8": 0.15415575,
+        "cheap-misses-8": 0.0744575,
+        "shared-sinks-32": 0.50456,
+        "shared-sources-32": 0.487074,
+        "private-sinks-32": 0.529638,
+        "shared-hits-32": 0.67498225,
+        "cheap-misses-32": 0.16816,
+        "shared-sinks-128": 6.7897555,
+        "shared-sources-128": 6.52294375,
+        "private-sinks-128": 6.9322925,
+        "shared-hits-128": 7.33629525,
+        "cheap-misses-128": 0.556037
+      },
+      "union-paired": {
+        "shared-sinks-8": 0.08215475,
+        "shared-sources-8": 0.08783125,
+        "private-sinks-8": 0.11179925,
+        "shared-hits-8": 0.1450435,
+        "cheap-misses-8": 0.0764465,
+        "shared-sinks-32": 0.3381285,
+        "shared-sources-32": 0.32983,
+        "private-sinks-32": 0.83659,
+        "shared-hits-32": 0.5834335,
+        "cheap-misses-32": 0.34627025,
+        "shared-sinks-128": 3.073949,
+        "shared-sources-128": 2.94346475,
+        "private-sinks-128": 13.64152825,
+        "shared-hits-128": 4.4932145,
+        "cheap-misses-128": 2.98020875
+      },
+      "seal-paired": {
+        "shared-sinks-8": 0.0891885,
+        "shared-sources-8": 0.07989325,
+        "private-sinks-8": 0.1152935,
+        "shared-hits-8": 0.15211375,
+        "cheap-misses-8": 0.07423175,
+        "shared-sinks-32": 0.1764035,
+        "shared-sources-32": 0.1860635,
+        "private-sinks-32": 0.843106,
+        "shared-hits-32": 0.603149,
+        "cheap-misses-32": 0.18590325,
+        "shared-sinks-128": 0.6520265,
+        "shared-sources-128": 0.617821,
+        "private-sinks-128": 14.00408725,
+        "shared-hits-128": 4.5446735,
+        "cheap-misses-128": 0.6235835
+      },
+      "meeting": {
+        "shared-sinks-8": 0.09523225,
+        "shared-sources-8": 0.08650725,
+        "private-sinks-8": 0.0981475,
+        "shared-hits-8": 0.1552965,
+        "cheap-misses-8": 0.07754925,
+        "shared-sinks-32": 0.56195725,
+        "shared-sources-32": 0.548572,
+        "private-sinks-32": 0.5428285,
+        "shared-hits-32": 0.74267425,
+        "cheap-misses-32": 0.1629905,
+        "shared-sinks-128": 7.6072475,
+        "shared-sources-128": 7.5294415,
+        "private-sinks-128": 7.8166765,
+        "shared-hits-128": 8.413907,
+        "cheap-misses-128": 0.5951885
+      },
+      "memo-meeting": {
+        "shared-sinks-8": 0.11555925,
+        "shared-sources-8": 0.110506,
+        "private-sinks-8": 0.1201155,
+        "shared-hits-8": 0.16475675,
+        "cheap-misses-8": 0.07125875,
+        "shared-sinks-32": 0.7193105,
+        "shared-sources-32": 0.70190075,
+        "private-sinks-32": 0.85470225,
+        "shared-hits-32": 0.903943,
+        "cheap-misses-32": 0.197768,
+        "shared-sinks-128": 9.90407625,
+        "shared-sources-128": 10.51428325,
+        "private-sinks-128": 14.93659,
+        "shared-hits-128": 10.65893575,
+        "cheap-misses-128": 0.66056925
+      },
+      "union-meeting": {
+        "shared-sinks-8": 0.09446275,
+        "shared-sources-8": 0.0926265,
+        "private-sinks-8": 0.12610825,
+        "shared-hits-8": 0.14594375,
+        "cheap-misses-8": 0.0964125,
+        "shared-sinks-32": 0.37418825,
+        "shared-sources-32": 0.3553225,
+        "private-sinks-32": 0.896587,
+        "shared-hits-32": 0.557305,
+        "cheap-misses-32": 0.3794895,
+        "shared-sinks-128": 3.58996,
+        "shared-sources-128": 3.34432825,
+        "private-sinks-128": 14.906165,
+        "shared-hits-128": 4.2438415,
+        "cheap-misses-128": 3.344849
+      },
+      "seal-meeting": {
+        "shared-sinks-8": 0.08596925,
+        "shared-sources-8": 0.07461475,
+        "private-sinks-8": 0.127051,
+        "shared-hits-8": 0.1336315,
+        "cheap-misses-8": 0.07523725,
+        "shared-sinks-32": 0.19828475,
+        "shared-sources-32": 0.1871005,
+        "private-sinks-32": 0.8650585,
+        "shared-hits-32": 0.36863775,
+        "cheap-misses-32": 0.18368675,
+        "shared-sinks-128": 0.70599975,
+        "shared-sources-128": 0.61880825,
+        "private-sinks-128": 14.96399425,
+        "shared-hits-128": 1.46842275,
+        "cheap-misses-128": 0.6408435
+      }
+    }
+  },
+  "tails-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 38912000,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 72867840,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213195,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 31147429,
+          "probe_ns": 15741478,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 75694080,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 224040,
+          "edges": 134667,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 32548440,
+          "probe_ns": 6000651,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 55844864,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 119556,
+          "edges": 82755,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 21084252,
+          "probe_ns": 5697374,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 72810496,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213363,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 35285451,
+          "probe_ns": 16079063,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 93786112,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213363,
+          "rounds": 142632,
+          "seeks": 180780,
+          "scheduler_ns": 55639255,
+          "probe_ns": 11264840,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 77197312,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 215388,
+          "edges": 126183,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 33123998,
+          "probe_ns": 5744561,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 51924992,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 18633230,
+          "probe_ns": 5905553,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ]
+  },
+  "tails-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 55787520,
+        "p50_ms": 0.967933,
+        "p95_ms": 10.644303,
+        "p99_ms": 11.31492,
+        "serial_qps": 359.8517317303821,
+        "sum_query_medians_ms": 40.127419,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 93741056,
+        "p50_ms": 0.947548,
+        "p95_ms": 8.499874,
+        "p99_ms": 9.119762,
+        "serial_qps": 350.36345975391,
+        "sum_query_medians_ms": 41.026975,
+        "paired_gm_by_block": [
+          1.07620853,
+          1.05061792
+        ]
+      },
+      "union-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 110706688,
+        "p50_ms": 1.116118,
+        "p95_ms": 14.468566,
+        "p99_ms": 16.677576,
+        "serial_qps": 329.39260886794915,
+        "sum_query_medians_ms": 42.9544395,
+        "paired_gm_by_block": [
+          0.9206594,
+          0.96044221
+        ]
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 129495040,
+        "p50_ms": 0.928433,
+        "p95_ms": 15.264842,
+        "p99_ms": 17.995121,
+        "serial_qps": 403.7264036776425,
+        "sum_query_medians_ms": 32.725918,
+        "paired_gm_by_block": [
+          1.34210521,
+          1.31583799
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 93892608,
+        "p50_ms": 1.003025,
+        "p95_ms": 10.028988,
+        "p99_ms": 11.059053,
+        "serial_qps": 311.51187945100827,
+        "sum_query_medians_ms": 46.40841275,
+        "paired_gm_by_block": [
+          0.99708939,
+          1.01519883
+        ]
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 114999296,
+        "p50_ms": 1.344207,
+        "p95_ms": 15.496262,
+        "p99_ms": 16.312322,
+        "serial_qps": 234.7951791191179,
+        "sum_query_medians_ms": 61.74563025,
+        "paired_gm_by_block": [
+          0.81166601,
+          0.77844934
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 112771072,
+        "p50_ms": 1.048042,
+        "p95_ms": 15.543421,
+        "p99_ms": 17.656656,
+        "serial_qps": 331.64432406492466,
+        "sum_query_medians_ms": 43.3450245,
+        "paired_gm_by_block": [
+          0.97962479,
+          0.94072509
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 127459328,
+        "p50_ms": 0.89532,
+        "p95_ms": 17.178135,
+        "p99_ms": 19.158966,
+        "serial_qps": 420.4837038492066,
+        "sum_query_medians_ms": 33.159839,
+        "paired_gm_by_block": [
+          1.39102096,
+          1.36528965
+        ]
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "shared-sinks-8": 0.9695525,
+        "shared-sources-8": 0.52480975,
+        "private-sinks-8": 0.47391125,
+        "shared-hits-8": 0.5987365,
+        "cheap-misses-8": 0.444895,
+        "shared-sinks-32": 0.7692805,
+        "shared-sources-32": 1.1032605,
+        "private-sinks-32": 0.79761075,
+        "shared-hits-32": 1.780941,
+        "cheap-misses-32": 0.7968705,
+        "shared-sinks-128": 3.89006925,
+        "shared-sources-128": 9.2622745,
+        "private-sinks-128": 4.0889685,
+        "shared-hits-128": 10.80203325,
+        "cheap-misses-128": 3.82420525
+      },
+      "paired": {
+        "shared-sinks-8": 0.931079,
+        "shared-sources-8": 0.48369625,
+        "private-sinks-8": 0.446548,
+        "shared-hits-8": 0.61209225,
+        "cheap-misses-8": 0.44562225,
+        "shared-sinks-32": 0.97718775,
+        "shared-sources-32": 0.9090265,
+        "private-sinks-32": 0.93907775,
+        "shared-hits-32": 1.22679975,
+        "cheap-misses-32": 0.582182,
+        "shared-sinks-128": 8.37228325,
+        "shared-sources-128": 7.90074025,
+        "private-sinks-128": 7.784819,
+        "shared-hits-128": 8.344914,
+        "cheap-misses-128": 1.070907
+      },
+      "union-paired": {
+        "shared-sinks-8": 0.93977275,
+        "shared-sources-8": 0.53019375,
+        "private-sinks-8": 0.51003,
+        "shared-hits-8": 0.74154725,
+        "cheap-misses-8": 0.47648775,
+        "shared-sinks-32": 0.86407,
+        "shared-sources-32": 0.82304025,
+        "private-sinks-32": 2.1882245,
+        "shared-hits-32": 1.123909,
+        "cheap-misses-32": 0.8712735,
+        "shared-sinks-128": 4.96619525,
+        "shared-sources-128": 3.96562175,
+        "private-sinks-128": 15.0536965,
+        "shared-hits-128": 5.7627765,
+        "cheap-misses-128": 4.13760075
+      },
+      "seal-paired": {
+        "shared-sinks-8": 0.91016225,
+        "shared-sources-8": 0.52401375,
+        "private-sinks-8": 0.49287375,
+        "shared-hits-8": 0.580829,
+        "cheap-misses-8": 0.46282575,
+        "shared-sinks-32": 0.59462425,
+        "shared-sources-32": 0.5823865,
+        "private-sinks-32": 2.021085,
+        "shared-hits-32": 1.4602095,
+        "cheap-misses-32": 0.60186175,
+        "shared-sinks-128": 1.30371325,
+        "shared-sources-128": 1.12158625,
+        "private-sinks-128": 15.60858,
+        "shared-hits-128": 5.33532925,
+        "cheap-misses-128": 1.12583775
+      },
+      "meeting": {
+        "shared-sinks-8": 0.9135195,
+        "shared-sources-8": 0.46427525,
+        "private-sinks-8": 0.45716075,
+        "shared-hits-8": 0.613201,
+        "cheap-misses-8": 0.4476345,
+        "shared-sinks-32": 1.031494,
+        "shared-sources-32": 0.98220675,
+        "private-sinks-32": 0.99019175,
+        "shared-hits-32": 1.286828,
+        "cheap-misses-32": 0.6078415,
+        "shared-sinks-128": 9.73986975,
+        "shared-sources-128": 9.63498475,
+        "private-sinks-128": 8.8658785,
+        "shared-hits-128": 9.30516075,
+        "cheap-misses-128": 1.068166
+      },
+      "memo-meeting": {
+        "shared-sinks-8": 0.97477325,
+        "shared-sources-8": 0.50395325,
+        "private-sinks-8": 0.493692,
+        "shared-hits-8": 0.6806545,
+        "cheap-misses-8": 0.46971875,
+        "shared-sinks-32": 2.0106275,
+        "shared-sources-32": 1.8677855,
+        "private-sinks-32": 1.67110525,
+        "shared-hits-32": 1.38295,
+        "cheap-misses-32": 0.63791025,
+        "shared-sinks-128": 11.7247935,
+        "shared-sources-128": 10.94852675,
+        "private-sinks-128": 15.77956625,
+        "shared-hits-128": 11.41745625,
+        "cheap-misses-128": 1.18211725
+      },
+      "union-meeting": {
+        "shared-sinks-8": 0.91562475,
+        "shared-sources-8": 0.550122,
+        "private-sinks-8": 0.5092845,
+        "shared-hits-8": 0.6177195,
+        "cheap-misses-8": 0.4666405,
+        "shared-sinks-32": 0.83711925,
+        "shared-sources-32": 0.8347465,
+        "private-sinks-32": 2.14805125,
+        "shared-hits-32": 1.0473595,
+        "cheap-misses-32": 0.840619,
+        "shared-sinks-128": 5.0565645,
+        "shared-sources-128": 4.0082575,
+        "private-sinks-128": 16.036638,
+        "shared-hits-128": 5.53018025,
+        "cheap-misses-128": 3.9460975
+      },
+      "seal-meeting": {
+        "shared-sinks-8": 0.89037575,
+        "shared-sources-8": 0.49739275,
+        "private-sinks-8": 0.5129275,
+        "shared-hits-8": 0.581097,
+        "cheap-misses-8": 0.469777,
+        "shared-sinks-32": 0.59757175,
+        "shared-sources-32": 0.57482525,
+        "private-sinks-32": 2.09490925,
+        "shared-hits-32": 1.27746175,
+        "cheap-misses-32": 0.6054165,
+        "shared-sinks-128": 1.26565875,
+        "shared-sources-128": 1.133635,
+        "private-sinks-128": 18.6472755,
+        "shared-hits-128": 2.83432575,
+        "cheap-misses-128": 1.1771895
+      }
+    }
+  },
+  "tiny-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 144,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 14151680,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13918208,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 296,
+          "edges": 167,
+          "rounds": 148,
+          "seeks": 296,
+          "scheduler_ns": 55550,
+          "probe_ns": 45077,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13856768,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 293,
+          "edges": 165,
+          "rounds": 118,
+          "seeks": 236,
+          "scheduler_ns": 88702,
+          "probe_ns": 40060,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13918208,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 293,
+          "edges": 165,
+          "rounds": 118,
+          "seeks": 236,
+          "scheduler_ns": 93818,
+          "probe_ns": 60864,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13946880,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 44252,
+          "probe_ns": 35665,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13684736,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 183,
+          "scheduler_ns": 74055,
+          "probe_ns": 37730,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13840384,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 77503,
+          "probe_ns": 46697,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13955072,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 75172,
+          "probe_ns": 40786,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-4",
+      "empty-row-4",
+      "cross-4",
+      "mixed-4",
+      "mixed-late-center-4",
+      "dense-4",
+      "one-slot-4",
+      "disjoint-4",
+      "direct-4",
+      "duplicates-4",
+      "sorted-4",
+      "geometric-4",
+      "long-inverse-4",
+      "hub-4",
+      "anchor-4",
+      "nonempty-return-4",
+      "identity-4",
+      "absent-link-4"
+    ]
+  },
+  "tiny-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 144,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28282880,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28631040,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 296,
+          "edges": 167,
+          "rounds": 148,
+          "seeks": 296,
+          "scheduler_ns": 65898,
+          "probe_ns": 76883,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28569600,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 293,
+          "edges": 165,
+          "rounds": 118,
+          "seeks": 236,
+          "scheduler_ns": 102092,
+          "probe_ns": 60693,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28516352,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 293,
+          "edges": 165,
+          "rounds": 118,
+          "seeks": 236,
+          "scheduler_ns": 136893,
+          "probe_ns": 57950,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28721152,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 55109,
+          "probe_ns": 63427,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28569600,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 183,
+          "scheduler_ns": 101948,
+          "probe_ns": 68185,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28573696,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 80682,
+          "probe_ns": 399132,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28672000,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 82337,
+          "probe_ns": 49183,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-4",
+      "empty-row-4",
+      "cross-4",
+      "mixed-4",
+      "mixed-late-center-4",
+      "dense-4",
+      "one-slot-4",
+      "disjoint-4",
+      "direct-4",
+      "duplicates-4",
+      "sorted-4",
+      "geometric-4",
+      "long-inverse-4",
+      "hub-4",
+      "anchor-4",
+      "nonempty-return-4",
+      "identity-4",
+      "absent-link-4"
+    ]
+  },
+  "train-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 432,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 22487040,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 28602368,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127848,
+          "edges": 90117,
+          "rounds": 63924,
+          "seeks": 127848,
+          "scheduler_ns": 11953843,
+          "probe_ns": 7342736,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 26587136,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127839,
+          "edges": 90111,
+          "rounds": 20820,
+          "seeks": 41640,
+          "scheduler_ns": 14122991,
+          "probe_ns": 2882857,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 26546176,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127839,
+          "edges": 90111,
+          "rounds": 20820,
+          "seeks": 41640,
+          "scheduler_ns": 14284719,
+          "probe_ns": 3098421,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24592384,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 3753798,
+          "probe_ns": 2912811,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24498176,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 5646,
+          "scheduler_ns": 3797333,
+          "probe_ns": 1156173,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24489984,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 3786248,
+          "probe_ns": 1168018,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24379392,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 3981497,
+          "probe_ns": 1136096,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-8",
+      "empty-row-8",
+      "cross-8",
+      "mixed-8",
+      "mixed-late-center-8",
+      "dense-8",
+      "one-slot-8",
+      "disjoint-8",
+      "direct-8",
+      "duplicates-8",
+      "sorted-8",
+      "geometric-8",
+      "long-inverse-8",
+      "hub-8",
+      "anchor-8",
+      "nonempty-return-8",
+      "identity-8",
+      "absent-link-8",
+      "empty-column-32",
+      "empty-row-32",
+      "cross-32",
+      "mixed-32",
+      "mixed-late-center-32",
+      "dense-32",
+      "one-slot-32",
+      "disjoint-32",
+      "direct-32",
+      "duplicates-32",
+      "sorted-32",
+      "geometric-32",
+      "long-inverse-32",
+      "hub-32",
+      "anchor-32",
+      "nonempty-return-32",
+      "identity-32",
+      "absent-link-32",
+      "empty-column-128",
+      "empty-row-128",
+      "cross-128",
+      "mixed-128",
+      "mixed-late-center-128",
+      "dense-128",
+      "one-slot-128",
+      "disjoint-128",
+      "direct-128",
+      "duplicates-128",
+      "sorted-128",
+      "geometric-128",
+      "long-inverse-128",
+      "hub-128",
+      "anchor-128",
+      "nonempty-return-128",
+      "identity-128",
+      "absent-link-128"
+    ]
+  },
+  "train-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 432,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 62132224,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 53948416,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127848,
+          "edges": 90117,
+          "rounds": 63924,
+          "seeks": 127848,
+          "scheduler_ns": 12120400,
+          "probe_ns": 7489365,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 62488576,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127839,
+          "edges": 90111,
+          "rounds": 20820,
+          "seeks": 41640,
+          "scheduler_ns": 15452842,
+          "probe_ns": 3196912,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 62267392,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127839,
+          "edges": 90111,
+          "rounds": 20820,
+          "seeks": 41640,
+          "scheduler_ns": 15650512,
+          "probe_ns": 3198867,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 64602112,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 4586900,
+          "probe_ns": 3372528,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "memo-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 53956608,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 5646,
+          "scheduler_ns": 3824410,
+          "probe_ns": 1274548,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 54210560,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 3850293,
+          "probe_ns": 1245562,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 53981184,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 3791979,
+          "probe_ns": 1310025,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-8",
+      "empty-row-8",
+      "cross-8",
+      "mixed-8",
+      "mixed-late-center-8",
+      "dense-8",
+      "one-slot-8",
+      "disjoint-8",
+      "direct-8",
+      "duplicates-8",
+      "sorted-8",
+      "geometric-8",
+      "long-inverse-8",
+      "hub-8",
+      "anchor-8",
+      "nonempty-return-8",
+      "identity-8",
+      "absent-link-8",
+      "empty-column-32",
+      "empty-row-32",
+      "cross-32",
+      "mixed-32",
+      "mixed-late-center-32",
+      "dense-32",
+      "one-slot-32",
+      "disjoint-32",
+      "direct-32",
+      "duplicates-32",
+      "sorted-32",
+      "geometric-32",
+      "long-inverse-32",
+      "hub-32",
+      "anchor-32",
+      "nonempty-return-32",
+      "identity-32",
+      "absent-link-32",
+      "empty-column-128",
+      "empty-row-128",
+      "cross-128",
+      "mixed-128",
+      "mixed-late-center-128",
+      "dense-128",
+      "one-slot-128",
+      "disjoint-128",
+      "direct-128",
+      "duplicates-128",
+      "sorted-128",
+      "geometric-128",
+      "long-inverse-128",
+      "hub-128",
+      "anchor-128",
+      "nonempty-return-128",
+      "identity-128",
+      "absent-link-128"
+    ]
+  }
+}

@@ -50,7 +50,7 @@ def synthetic(args, solver):
         demands = list(dict.fromkeys(case.pairs))
         for meeting in (False, True):
             result, answers = compare(graph if case.known else absent, demands, case.plus, case.inverse,
-                                      meeting, solver=solver)
+                                      meeting, solver=solver, prices=args.prices)
             verify_occurrences(case, answers, row)
             yield dict(id=row["id"], split=args.split, eligible=row["eligible"], typed=row["typed"],
                        ordered=row["ordered"], rows=len(case.pairs), **result)

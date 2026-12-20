@@ -2,7 +2,7 @@
 //! The local key is (vertex, previous neighbor). Graph, predicate and
 //! orientation are constant in a Side. UNBOUND means list start in
 //! the key, or end of list in the value. Every real term remains valid.
-use super::{Meter, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
+use super::{Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
 
 pub(super) struct Item {
     key: Pair,
@@ -16,7 +16,38 @@ impl Record for Item {
     }
 }
 
+/// Only partially funded and prepaid misses require additional state.
+/// An entry is superseded by the immutable posting as soon as it is read.
+pub(super) struct Credit {
+    key: Pair,
+    remaining: u8,
+}
+
+impl Record for Credit {
+    type Key = Pair;
+    fn key(&self) -> Pair {
+        self.key
+    }
+}
+
 impl Side<'_> {
+    // The private delivery token costs one. With integral dual increments
+    // it cannot be partly funded, so only shared credits survive a round.
+    fn price(&self, root: u32, known: bool, alpha: u8) -> u8 {
+        if known { return 1 }
+        1 + self.credits.find(self.cell(root)).map_or(alpha, |i| self.credits.get(i).remaining)
+    }
+
+    fn hold(&mut self, root: u32, remaining: u8, space: &mut Space<'_>) -> Option<()> {
+        let key = self.cell(root);
+        let (index, fresh) = self.credits.intern(Credit { key, remaining }, space)?;
+        if !fresh {
+            debug_assert!(self.credits.get(index).remaining > remaining);
+            self.credits.edit(index).remaining = remaining;
+        }
+        Some(())
+    }
+
     fn cell(&self, root: u32) -> Pair {
         let cursor = self.roots.get(root);
         (cursor.node, cursor.last)
@@ -55,14 +86,25 @@ impl Searches<'_> {
         pair: Pair,
         predicate: TermId,
         (f, r): (u32, u32),
-        (meeting, advance): (bool, bool),
+        mode: Mode,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Proof> {
+        let (meeting, advance, seal, alpha) = match mode {
+            Mode::Shared { meeting, advance } => (meeting, advance, false, 0),
+            Mode::Seal { meeting } => (meeting, true, true, 0),
+            Mode::Weighted { meeting, price } => (meeting, false, false, price as u8),
+            _ => unreachable!(),
+        };
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
             return Some(Proof::Meet);
         }
+        let mut changed = seal;
         loop {
+            if changed && (self.forward.excludes(f, pair.1) || self.reverse.excludes(r, pair.0)) {
+                return Some(Proof::Seal);
+            }
+            changed = false;
             let left = self.forward.cached(f);
             let right = self.reverse.cached(r);
             // The control keeps the original logical round boundaries.
@@ -73,18 +115,41 @@ impl Searches<'_> {
             if billed {
                 meter.round(space);
             }
+            let mut costs = [0; 2];
+            let mut delta = 0;
+            if alpha != 0 {
+                costs = [self.forward.price(f, left.is_some(), alpha),
+                         self.reverse.price(r, right.is_some(), alpha)];
+                delta = costs[0].min(costs[1]);
+                meter.raise(delta);
+            }
             let mut arrival = [None; 2];
             for (i, (side, root, cached)) in
                 [(&mut self.forward, f, left), (&mut self.reverse, r, right)]
                     .into_iter()
                     .enumerate()
             {
+                if alpha != 0 {
+                    // Fund the missing shared cell before its private
+                    // delivery. A fully funded cell can await a later pivot.
+                    if costs[i] > 1 && delta >= costs[i] - 1 {
+                        meter.fund();
+                    }
+                    if costs[i] > delta {
+                        side.hold(root, costs[i] - 1 - delta, space)?;
+                        continue;
+                    }
+                }
                 let value = match cached {
                     Some(v) => v,
                     None if billed => side.purchase(root, predicate, meter, space)?,
                     None => continue,
                 };
                 arrival[i] = side.deliver(root, value, pair, i == 1, meter, space)?;
+                if seal && value.is_none() {
+                    side.remember(root);
+                    changed = true;
+                }
                 if cached.is_some() {
                     meter.reuse(value.is_some(), space);
                 }

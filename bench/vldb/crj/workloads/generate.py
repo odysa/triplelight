@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 import rectangle
-from posting_cases import posting_cases
+from posting_cases import posting_cases, tradeoff
 from families import ABSENT, EDGE, SIZES, Graph, families, node
 
 sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
@@ -75,8 +75,12 @@ def generate(folder, split, sizes):
         tests = []
     else:
         controls, extra = [], []
-        fixtures = posting_cases if split == "postings" else families
-        tests = [case for n in sizes for case in fixtures(g, n)]
+        if split == "tradeoff":
+            tests = [case for n in sizes for case in tradeoff(g, n)]
+        elif split in ("postings", "tails"):
+            tests = [case for n in sizes for case in posting_cases(g, n, tails=split == "tails")]
+        else:
+            tests = [case for n in sizes for case in families(g, n)]
     oracle = Reachable(g.edges)
     folder.mkdir()
     queries = folder / "queries"
