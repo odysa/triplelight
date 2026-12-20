@@ -52,8 +52,10 @@ mod links;
 mod product;
 mod source;
 mod star;
+mod witness;
 
 use links::Links;
+use witness::{Witness, Witnesses};
 
 use crate::limits::{Reservation, over_budget};
 use super::{storage_failure, Ctx, Row, UNBOUND};
@@ -223,15 +225,20 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
         };
         let mut path = p;
         while let P::Rev(q) = path { reverse = !reverse; path = q; }
-        let (P::Star(q) | P::Plus(q)) = path else { return None };
+        let (P::Star(q) | P::Plus(q) | P::Opt(q)) = path else { return None };
         let links = Links::compile(q, reverse)?;
-        let zero = matches!(path, P::Star(_));
+        // A missing step admits only the zero-length arm of star or
+        // optional. A real optional step still needs one-hop evaluation.
+        let empty = links.arms().is_empty();
+        if !empty && matches!(path, P::Opt(_)) { return None }
+        let zero = !matches!(path, P::Plus(_));
         let mut state = None;
         let mut n = 0usize;
         Some((key, move |x| {
             if n.is_multiple_of(4096) { self.check() }
             n += 1;
             if zero && x == target { return true }
+            if empty { return false }
             let (search, _) = state.get_or_insert_with(|| {
                 let input = if input_bytes == 0 { None } else { self.reserve(input_bytes) };
                 let memory = self.reserve(4 * Membership::NODE_BYTES);
@@ -770,138 +777,6 @@ impl Walk {
     }
 }
 
-/// Reverse propagation summarizes the set of matching middle terms of
-/// ?s :p*/:q* :anchor. Keep a single witness ID until two distinct ones
-/// meet. A vertex changes label at most twice, even in a cycle. A second
-/// route to the *same* witness never creates another solution.
-struct Witnesses {
-    // Absent means no witness, Some(k) means exactly k, None means many.
-    labels: FastMap<TermId, Option<TermId>>,
-    keys: FastSet<TermId>,
-    remaining: usize,
-}
-
-impl Walk {
-    /// A traversal and its inverse must use exactly the same edges. Bound
-    /// the work even for a dense prefix with very few distinct vertices.
-    fn visit<S: Snapshot + ?Sized>(
-        &self, graph: &S, x: TermId, backwards: bool, remaining: &mut usize, check: &impl Fn(),
-        mut visit: impl FnMut(TermId) -> Option<()>,
-    ) -> Option<()> {
-        let Some(p) = self.predicate else { return Some(()) };
-        let order = if self.reverse ^ backwards { Perm::Pos } else { Perm::Pso };
-        for batch in graph.scan(order, &[p, x]) {
-            check();
-            let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            *remaining = remaining.checked_sub(batch.len())?;
-            for &y in &batch.cols[2] { visit(y)? }
-        }
-        Some(())
-    }
-}
-
-impl Witnesses {
-    fn propagate<S: Snapshot + ?Sized>(
-        walk: &Walk, graph: &S, keys: FastSet<TermId>, cap: usize, check: impl Fn(),
-    ) -> Option<Self> {
-        let mut labels: FastMap<_, _> = keys.iter().map(|&x| (x, Some(x))).collect();
-        let mut queue: Vec<_> = keys.iter().map(|&x| (x, Some(x))).collect();
-        let mut head = 0;
-        let mut remaining = 16 * cap;
-        while head < queue.len() {
-            check();
-            let (x, label) = queue[head];
-            head += 1;
-            walk.visit(graph, x, true, &mut remaining, &check, |y| {
-                let next = match labels.get(&y) {
-                    Some(old) if old.is_none() || *old == label => return Some(()),
-                    Some(_) => None,
-                    None if labels.len() == cap => return None,
-                    None => label,
-                };
-                labels.insert(y, next);
-                if !walk.once { queue.push((y, next)); }
-                Some(())
-            })?;
-        }
-        Some(Self { labels, keys, remaining })
-    }
-
-    /// Labels, keys, ordering and one active BFS with its answer.
-    fn workspace(&self) -> u64 { self.labels.len() as u64 * 256 }
-
-    /// Each label contributes one start. Charge the ordering and replay
-    /// workspace before sorting. Callers only consume ordered pairs and
-    /// must discard the prefix if the edge allowance runs out.
-    fn pairs<S: Snapshot + ?Sized>(
-        mut self, graph: &S, walk: &Walk, budget: Option<&crate::MemoryBudget>, check: impl Fn(),
-        trace: Option<&mut plan_trace::Trace>, mut emit: impl FnMut(TermId, TermId),
-    ) -> Option<()> {
-        let bytes = self.workspace();
-        let _work = budget.map(|b| b.try_charge(bytes).unwrap_or_else(|e| over_budget(e)));
-        for x in self.starts(graph, walk.reverse, &check, trace) {
-            check();
-            self.emit(graph, walk, x, &check, |key| emit(x, key))?;
-        }
-        Some(())
-    }
-
-    /// Recover the original graph-domain order without building either
-    /// global key list. Every propagated vertex already has a graph edge.
-    fn starts<S: Snapshot + ?Sized>(
-        &self, graph: &S, reverse: bool, check: impl Fn(), trace: Option<&mut plan_trace::Trace>,
-    ) -> Vec<TermId> {
-        if let Some(tr) = trace {
-            tr.note("sources", self.labels.len());
-            tr.note("ambiguous", self.labels.values().filter(|v| v.is_none()).count());
-        }
-        let mut ids: Vec<_> = self.labels.keys().copied().collect();
-        ids.sort_unstable();
-        let mut probe = graph.probe(Perm::Spo);
-        let mut objects = Vec::new();
-        ids.retain(|x| {
-            if !reverse && !self.keys.contains(x) { return true }
-            check();
-            if probe.count(&[*x]).unwrap_or_else(|e| storage_failure(e)) > 0 { return true }
-            objects.push(*x);
-            false
-        });
-        ids.extend(objects);
-        ids
-    }
-
-    /// A source with one possible witness needs no forward search. For
-    /// several witnesses, replay BFS only through vertices that can reach
-    /// a key. Removing a dead branch cannot change the discovery order of
-    /// any surviving vertex.
-    fn emit<S: Snapshot + ?Sized>(
-        &mut self, graph: &S, walk: &Walk, start: TermId, check: impl Fn(), mut emit: impl FnMut(TermId),
-    ) -> Option<()> {
-        if let Some(key) = self.labels[&start] {
-            emit(key);
-            return Some(());
-        }
-        let mut seen = FastSet::default();
-        let mut queue = vec![start];
-        seen.insert(start);
-        if self.keys.contains(&start) { emit(start); }
-        let mut head = 0;
-        while head < queue.len() {
-            check();
-            let x = queue[head];
-            head += 1;
-            walk.visit(graph, x, false, &mut self.remaining, &check, |y| {
-                if self.labels.contains_key(&y) && seen.insert(y) {
-                    if self.keys.contains(&y) { emit(y); }
-                    if !walk.once { queue.push(y); }
-                }
-                Some(())
-            })?;
-        }
-        Some(())
-    }
-}
-
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Resolve a one-column suffix as an oriented walk from its constant.
     /// The right relation must supply at most one binding per key.
@@ -977,11 +852,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 })?;
                 if let Some(tr) = trace { tr.finish("path-sources", out.len()); }
             } else {
-                info.pairs(g, &walk, self.budget, check, trace.as_mut(), |x, key| {
-                    let mut row = self.empty_row();
-                    row[s] = x;
-                    row[k] = key;
-                    out.push(row);
+                info.pairs(g, &walk, self.budget, check, trace.as_mut(), |x, witness| {
+                    let bind = |key| {
+                        let mut row = self.empty_row();
+                        row[s] = x;
+                        row[k] = key;
+                        row
+                    };
+                    match witness {
+                        Witness::Key(key) => out.push(bind(key)),
+                        Witness::Earlier(span) => for i in span {
+                            if i.is_multiple_of(4096) { check() }
+                            out.push(bind(out.values[i][k]));
+                        }
+                    }
                 })?;
                 if let Some(tr) = trace { tr.finish("path-witnesses", out.len()); }
             }
@@ -1785,11 +1669,12 @@ mod csr_tests {
                     for subset in 0..8 {
                         let keys: FastSet<_> = (1..=3).filter(|x| subset & (1 << (x - 1)) != 0).map(TermId).collect();
                         let expected: Vec<_> = pairs.values.iter().copied().filter(|(_, y)| keys.contains(y)).collect();
-                        let mut proof = Witnesses::propagate(&walk, &snap, keys, 64, || {}).unwrap();
-                        let mut got = Vec::new();
-                        for x in proof.starts(&snap, reverse, || {}, None) {
-                            proof.emit(&snap, &walk, x, || {}, |y| got.push((x, y))).unwrap();
-                        }
+                        let proof = Witnesses::propagate(&walk, &snap, keys, 64, || {}).unwrap();
+                        let mut got: Vec<(TermId, TermId)> = Vec::new();
+                        proof.pairs(&snap, &walk, None, || {}, None, |x, witness| match witness {
+                            Witness::Key(y) => got.push((x, y)),
+                            Witness::Earlier(span) => for i in span { got.push((x, got[i].1)); },
+                        }).unwrap();
                         assert_eq!(got, expected, "bits={bits} reverse={reverse} once={once} keys={subset}");
                     }
                 }

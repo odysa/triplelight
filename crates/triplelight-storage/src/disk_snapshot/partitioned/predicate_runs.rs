@@ -3,17 +3,19 @@
 //! predicate. Likewise OSP and OPS project to POS's (object, subject) run.
 //! One cursor per predicate suffices to compare every row without sorting.
 
-use super::{BLOCK_ROWS, DiskIndex, Key, TermId, WRITE_BUFFERS, disagree};
+use super::{BLOCK_ROWS, DiskIndex, Key, PARTITION_BLOCKS, TermId, disagree, encode};
 use std::{collections::HashMap, io};
 
-// Budget one full decoded block per cursor, leaving one eighth for metadata
-// and input buffers. Retaining only the two varying fields lets the actual
-// storage for the active rows fit back into a compact partition's sort area.
-const MAX_RUNS: usize = WRITE_BUFFERS / 8 * 7 / (BLOCK_ROWS as usize * size_of::<Key>());
-type Pair = [u8; 16];
-
-fn pair(a: TermId, b: TermId) -> Pair {
-    ((u128::from(a.0) << 64) | u128::from(b.0)).to_ne_bytes()
+// Each cursor holds a block of pairs. Limit their combined storage to the
+// same 48 MiB as one compact sort partition, even for wide IDs. Both
+// sides of the calculation have the same number of rows per block.
+const fn cursor_limit(compact: bool) -> usize {
+    let pair = if compact {
+        size_of::<[u32; 2]>()
+    } else {
+        size_of::<[u64; 2]>()
+    };
+    PARTITION_BLOCKS * size_of::<[u32; 3]>() / pair
 }
 
 pub(super) struct Runs(Vec<(TermId, u64)>);
@@ -25,7 +27,7 @@ impl Runs {
     pub(super) fn read(index: &DiskIndex) -> io::Result<Option<Self>> {
         // More cursors than blocks can duplicate more than an entire pass
         // decoding blocks shared between several short predicate runs.
-        let limit = MAX_RUNS.min(index.block_count());
+        let limit = cursor_limit(true).min(index.block_count());
         let mut runs: Vec<(TermId, u64)> = Vec::new();
         let mut end = 0;
         index.visit_uncached(0..index.block_count(), |mut rows| {
@@ -53,31 +55,74 @@ impl Runs {
         Ok((runs.len() <= limit).then_some(Self(runs)))
     }
 
-    /// `input` is ordered by S or O first. P and OTHER select the predicate
-    /// and the remaining field. `reference` is the corresponding PSO or POS.
+    pub(super) fn fits(&self, compact: bool) -> bool {
+        self.0.len() <= cursor_limit(compact)
+    }
+
+    pub(super) fn ranges(&self) -> impl Iterator<Item = (TermId, std::ops::Range<u64>)> + '_ {
+        self.0.iter().scan(0, |start, &(predicate, end)| {
+            let range = *start..end;
+            *start = end;
+            Some((predicate, range))
+        })
+    }
+
+    /// `input` is ordered by S or O first. P selects its predicate column
+    /// and 3 - P the other endpoint. The reference is PSO or POS.
     /// Reusing the PSO run boundaries for POS is safe even if POS is corrupt:
     /// every comparison includes P and each run must be exhausted exactly.
-    pub(super) fn compare<const P: usize, const OTHER: usize>(
+    pub(super) fn compare<const W: usize, const P: usize>(
         &self,
         input: &DiskIndex,
         reference: &DiskIndex,
         buffer: &mut Vec<u8>,
     ) -> io::Result<()> {
-        const { assert!((P == 1 && OTHER == 2) || (P == 2 && OTHER == 1)) };
-        let bytes = self.0.len() * BLOCK_ROWS as usize * size_of::<Pair>();
+        const { assert!(P == 1 || P == 2) };
+        let total = self.0.last().map_or(0, |&(_, end)| end);
+        if input.len() != total || reference.len() != total {
+            return Err(disagree());
+        }
+        // With only one predicate the two orders align block for block.
+        // Check both predicate columns and both raw endpoints in place.
+        if let &[(predicate, _)] = self.0.as_slice() {
+            let mut block = Vec::new();
+            let mut next = 0;
+            return input.visit_uncached(0..input.block_count(), |rows| {
+                reference.read_block_into(next, &mut block)?;
+                next += 1;
+                if rows.len() != block.len()
+                    || rows.iter().zip(&block).any(|(row, &[p, a, b])| {
+                        p != predicate || row[P] != predicate || row[0] != a || row[3 - P] != b
+                    })
+                {
+                    return Err(disagree());
+                }
+                Ok(())
+            });
+        }
+        let bytes = self.0.len() * BLOCK_ROWS as usize * W;
         if buffer.len() < bytes {
             buffer
                 .try_reserve_exact(bytes - buffer.len())
                 .map_err(io::Error::other)?;
             buffer.resize(bytes, 0);
         }
-        let (pairs, _) = buffer[..bytes].as_chunks_mut::<16>();
-        let (blocks, _) = pairs.as_chunks_mut::<{ BLOCK_ROWS as usize }>();
-        let mut lookup = HashMap::with_capacity(self.0.len());
+        let (pairs, _) = buffer[..bytes].as_chunks_mut::<W>();
+        // The checked PSO directory is strictly increasing. Its endpoint
+        // distance proves contiguity exactly, without an ID-sized table.
+        let first = self.0.first().map_or(0, |&(p, _)| p.0);
+        let dense = self
+            .0
+            .last()
+            .is_some_and(|&(p, _)| p.0 - first == (self.0.len() - 1) as u64);
+        let mut lookup = HashMap::with_capacity(if dense { 0 } else { self.0.len() });
         let mut runs = Vec::with_capacity(self.0.len());
         let mut next = 0;
+        let (blocks, _) = pairs.as_chunks_mut::<{ BLOCK_ROWS as usize }>();
         for (&(predicate, end), rows) in self.0.iter().zip(blocks) {
-            lookup.insert(predicate, runs.len());
+            if !dense {
+                lookup.insert(predicate, runs.len());
+            }
             runs.push(Cursor {
                 predicate,
                 next,
@@ -87,17 +132,26 @@ impl Runs {
             });
             next = end;
         }
-        if input.len() != next || reference.len() != next {
-            return Err(disagree());
-        }
         let mut current = 0;
         let mut block = Vec::new();
         input.visit_uncached(0..input.block_count(), |rows| {
             for row in rows {
                 if runs[current].predicate != row[P] {
-                    current = *lookup.get(&row[P]).ok_or_else(disagree)?;
+                    current = if dense {
+                        let slot = row[P].0.wrapping_sub(first);
+                        if slot >= runs.len() as u64 {
+                            return Err(disagree());
+                        }
+                        slot as usize
+                    } else {
+                        *lookup.get(&row[P]).ok_or_else(disagree)?
+                    };
                 }
-                runs[current].compare(reference, &mut block, pair(row[0], row[OTHER]))?;
+                runs[current].compare(
+                    reference,
+                    &mut block,
+                    encode::<W, 2>([row[0], row[3 - P]])?,
+                )?;
             }
             Ok(())
         })?;
@@ -108,20 +162,20 @@ impl Runs {
     }
 }
 
-struct Cursor<'a> {
+struct Cursor<'a, const W: usize> {
     predicate: TermId,
     next: u64,
     end: u64,
     loaded: u64,
-    rows: &'a mut [Pair],
+    rows: &'a mut [[u8; W]],
 }
 
-impl Cursor<'_> {
+impl<const W: usize> Cursor<'_, W> {
     fn compare(
         &mut self,
         reference: &DiskIndex,
         block: &mut Vec<Key>,
-        row: Pair,
+        row: [u8; W],
     ) -> io::Result<()> {
         if self.next == self.end {
             return Err(disagree());
@@ -137,7 +191,7 @@ impl Cursor<'_> {
                 if p != self.predicate {
                     return Err(disagree());
                 }
-                *slot = pair(a, b);
+                *slot = encode::<W, 2>([a, b])?;
             }
             self.loaded += take as u64;
         }
@@ -146,5 +200,27 @@ impl Cursor<'_> {
         }
         self.next += 1;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_more_predicate_exceeds_the_same_pair_budget_in_both_widths() {
+        let budget = PARTITION_BLOCKS * BLOCK_ROWS as usize * size_of::<[u32; 3]>();
+        for (compact, width) in [(true, 8), (false, 16)] {
+            let count = budget / (BLOCK_ROWS as usize * width);
+            let mut runs = Runs(
+                (1..=count as u64)
+                    .map(|p| (TermId(p), p * BLOCK_ROWS))
+                    .collect(),
+            );
+            assert!(runs.fits(compact));
+            let next = count as u64 + 1;
+            runs.0.push((TermId(next), next * BLOCK_ROWS));
+            assert!(!runs.fits(compact));
+        }
     }
 }

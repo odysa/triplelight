@@ -544,6 +544,12 @@ fn parse_entry_fast(
     }
 }
 
+/// A raw IRI's canonical rendering is exactly '<', its validated bytes,
+/// then '>'. Escapes and RDF 1.2 triple terms still require the full parser.
+pub(super) fn canonical_iri(text: &str) -> Option<NamedNodeRef<'_>> {
+    NamedNodeRef::new(text.strip_prefix('<')?.strip_suffix('>')?).ok()
+}
+
 /// Decode a complete bounded block into a flat-arena `DecodedBlock`. `lean` as for `encode`.
 ///
 /// `canonical`: validate every term and require its stored text to equal its canonical rendering.
@@ -619,14 +625,7 @@ pub(super) fn decode_block(data: &[u8], lean: bool, canonical: bool) -> io::Resu
         let nt_start_u32 = u32::try_from(nt_start).map_err(|_| bad("term block too large"))?;
         let nt_end_u32 = u32::try_from(nt_end).map_err(|_| bad("term block too large"))?;
         let strval = std::str::from_utf8(&nt_arena[nt_start..nt_end]).map_err(|_| bad("invalid term UTF-8"))?;
-        // A raw IRI's canonical rendering is exactly '<', its validated
-        // bytes, then '>'. NamedNodeRef runs the same full IRI grammar as
-        // NamedNode without allocating or reformatting the accepted text.
-        // Escaped spellings and RDF 1.2 triple terms still use the parser.
-        let meta = if canonical
-            && let Some(iri) = strval.strip_prefix('<').and_then(|s| s.strip_suffix('>'))
-            && NamedNodeRef::new(iri).is_ok()
-        {
+        let meta = if canonical && canonical_iri(strval).is_some() {
             EntryMeta { nt_start: nt_start_u32, nt_end: nt_end_u32, a: 0, b: 0, c: 0, kind: EntryKind::IriInline }
         } else if canonical {
             let term: Term = strval.parse().map_err(|_| bad("invalid RDF term"))?;

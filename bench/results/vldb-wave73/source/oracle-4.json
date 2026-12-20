@@ -1,0 +1,56 @@
+{
+  "triples": 3153,
+  "sha256": "2a4fd726c99474d28df85e8391326adab8c994cf28b318eb10aa4b727e5ce864",
+  "answers": {
+    "connected": [
+      18,
+      "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+    ],
+    "only": [
+      18,
+      "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+    ],
+    "reverse": [
+      18,
+      "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+    ],
+    "link": [
+      18,
+      "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+    ],
+    "optional": [
+      6,
+      "cb78e8b41e753905ff7d440d559e1f2ab7ede47028a5ec6245f94fa49c37a06f"
+    ],
+    "miss": [
+      0,
+      "f237d2b4ecf5c0fa1064f5665b8720abece7e7e65cf9b4ae2a301c0b06a7e44f"
+    ],
+    "control": [
+      768,
+      "e26a899992fe92b3042feb4527e076232bbff7ab7dc6cac2aa567cda5de40d70"
+    ],
+    "product": [
+      1152,
+      "776266c1f3451516edee0edf56107ecd8bf6b055d8fe57f8ab5b6ed1a52dcc9c"
+    ],
+    "hidden": [
+      1152,
+      "0b10fb5be5215fe99745715e24fdf4feee133f61e63848914ce7c9b0465b490a"
+    ]
+  },
+  "query_sha256": {
+    "connected": "05fa6580033cf6e47dcd5781afa12e958af821423f82da205da83de8eb3922ad",
+    "only": "482c065784f2d55da26decb967b97319e29c8420cee732386ba10e40a43c9741",
+    "reverse": "83ffbca17c239e394842ff15874e9d8c0f2044252e73f8c0f66763a618cffb57",
+    "link": "f727815141ae81f4a14f60d80b808fe8303b6f9c70c64cfdf74cbac658dd7f0a",
+    "optional": "a1b70bf5bc14d47b86ae010e6ba4eeda43eb4da8a628365b3243ae56e3bf72f0",
+    "miss": "e66e4c0ce4dd06dc1b43a24e50569894d2232648fa4e3dd6c23ec993863d5d12",
+    "control": "6f7d0cfd587b226b606a079090840225f2895f3c58e45fd6dd6e3bd9061ccb5e",
+    "product": "0def116e873c893b4c2036cdb292920d4bb4406551bcb69dfa1e339bb18b076f",
+    "hidden": "b3a499b7bd7a70e58c2cbfe09c058cab8e09078fba2f2d6ff93fb0676a908e95"
+  },
+  "manifest_sha256": "dc6e3e2df00f88941cd3e822452a2dee18835212fe5666649d05e029d2b52cb3",
+  "items": 64,
+  "width": 12
+}

@@ -28,7 +28,9 @@ impl Links {
     fn collect(step: &P, reverse: bool, bag: bool) -> Option<Self> {
         let mut set = Self { arms: [(UNBOUND, false); MAX_ARMS], len: 0 };
         set.add(step, reverse, bag)?;
-        (set.len != 0).then_some(set)
+        // An empty set of known links is a supported step. Its
+        // nullable closure can still match by identity.
+        (set.len != 0 || !bag).then_some(set)
     }
 
     fn add(&mut self, step: &P, reverse: bool, bag: bool) -> Option<()> {

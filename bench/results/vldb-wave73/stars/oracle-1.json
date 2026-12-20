@@ -1,0 +1,70 @@
+{
+  "triples": 116237,
+  "sha256": "1f1962af4b4542d312d6aab42de2b508675814b52d82e2b3895448ff1038e2ec",
+  "answers": {
+    "forward": [
+      5,
+      "45d7e7baba1f722cc9235a84d2a85b450eff9e67a9985fc5f460e784b3cf6e07"
+    ],
+    "backward": [
+      5,
+      "45d7e7baba1f722cc9235a84d2a85b450eff9e67a9985fc5f460e784b3cf6e07"
+    ],
+    "outer": [
+      12,
+      "4a0e570dedaeb070c2fc4e2f1a3b526e6af1761622ea478c8d7da906c9b978f9"
+    ],
+    "inner": [
+      8,
+      "603e657c062d73769ca432fbeb704ac423af853d7724f6106ae2f9c224590ae1"
+    ],
+    "hidden": [
+      12,
+      "800477b9d147ca238ff100b48ea3e33777f1376f1c6ac61bbcf3bb7ea4d0c054"
+    ],
+    "center": [
+      11,
+      "bf694dc4c467acbf32359f6343aa665d7e4b9a2f3bb208025f46aae94f601a6d"
+    ],
+    "miss": [
+      0,
+      "f759bf05840abe977c5fde182db8322d34f2adb0f493258d099ecd41f2c23808"
+    ],
+    "double": [
+      8,
+      "2350616fcd23bac85c84ca9d9178c35570e6ad8a44ca3467ec4f3780979935e4"
+    ],
+    "late": [
+      8,
+      "2350616fcd23bac85c84ca9d9178c35570e6ad8a44ca3467ec4f3780979935e4"
+    ],
+    "wide": [
+      6,
+      "e70d2f4d6075520552c9bc2ebcdb604c30a66d4c59ffdef8ef0d6284ea7f9777"
+    ],
+    "broad": [
+      512,
+      "47ba484612b31786d070d6857081a8b300098477c618566a6035832a8f962d9c"
+    ],
+    "hub": [
+      512,
+      "84bacc10456ec029eab6afdac8ca2e28119a47f6721a965528e172f2f2842901"
+    ]
+  },
+  "query_sha256": {
+    "forward": "91eee7bf105a9b7f6b61bfe7d13bd645c5ae4bc92d5128a3c56c0588a27a229c",
+    "backward": "3bd6f2b93c90f5175cb03138aa09b1e82f83d82e8bdff1429015ddef847b8648",
+    "outer": "342231530c6f087cdfa9981c51562fbd828dcae4386950c8c51e13df1052c211",
+    "inner": "13d248851f1a709d25643b8da9edfd3d63f7c4cb35e3109d92a8b9a7940bdfa5",
+    "hidden": "75bd72f1b5acc7fe912c6793b3223a22f5a08d94ab4ecb4a1d9afdca8d2fb266",
+    "center": "d25403430a6025db59ed04ec9bac5e5a37429736c40f9f737e927b801c2a013a",
+    "miss": "d711c9c104cfe904d3ac34b51fa36e8555b1f1237f7ad7b7f8d832d48e3652f5",
+    "double": "687e2408ba4fb54298b429921de790a18661eabaa641b8dc22efb52d1bbd2813",
+    "late": "0f0ec205b229f2b9541133553a380ace4e745bbe713b847bf001b068af68ab24",
+    "wide": "9a25f820b0f450311cfef14555a2ee7c958726deb5b0a273c43528ff290c70f4",
+    "broad": "728bdd183dc1184a626a5a5165ddd10dc3eb66c33c5a1149103872af7218c58b",
+    "hub": "e675933f5211a71d2c476e1d0d4c50662bc300521fcb03a9a4d36a43bf86bc33"
+  },
+  "manifest_sha256": "27a7d3afa0eccf52e01b86edad17291a1f1307e0ece3047aa54da52a1d3d1f20",
+  "items": 16384
+}

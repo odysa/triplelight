@@ -1,0 +1,109 @@
+{
+  "format": "wdbench-counts-v1",
+  "pack_sha256": "1ba78583902291e5548dba00d9761fdbf7d9e3020c843f6234d20d06c67210d7",
+  "graph": "original-hdt",
+  "suite": "gate",
+  "limits": {
+    "max_rows": 100000,
+    "max_bytes": 33554432,
+    "timeout_s": 60,
+    "grace_s": 2
+  },
+  "budgets": {
+    "heap_mib": 1536
+  },
+  "modes": {
+    "jena": {
+      "series": {
+        "row_counts": [
+          1,
+          null,
+          null,
+          0,
+          269,
+          null,
+          192,
+          null,
+          2064,
+          null,
+          null,
+          9073,
+          null,
+          1497,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          52597,
+          0,
+          1,
+          null,
+          null,
+          null,
+          1,
+          null,
+          0,
+          6
+        ]
+      },
+      "totals": {
+        "attempts": 30,
+        "known_counts": 13,
+        "known_rows": 65701,
+        "typed_fingerprints": 13,
+        "typed_rows": 65701,
+        "median_low_known_rows": 6,
+        "max_known_rows": 52597
+      },
+      "by_status": {
+        "ok": {
+          "attempts": 13,
+          "known_counts": 13,
+          "known_rows": 65701,
+          "typed_fingerprints": 13,
+          "typed_rows": 65701,
+          "median_low_known_rows": 6,
+          "max_known_rows": 52597
+        },
+        "oversized_rows": {
+          "attempts": 8,
+          "known_counts": 0,
+          "known_rows": null,
+          "typed_fingerprints": 0,
+          "typed_rows": 0,
+          "median_low_known_rows": null,
+          "max_known_rows": null
+        },
+        "oversized_bytes": {
+          "attempts": 6,
+          "known_counts": 0,
+          "known_rows": null,
+          "typed_fingerprints": 0,
+          "typed_rows": 0,
+          "median_low_known_rows": null,
+          "max_known_rows": null
+        },
+        "timeout": {
+          "attempts": 2,
+          "known_counts": 0,
+          "known_rows": null,
+          "typed_fingerprints": 0,
+          "typed_rows": 0,
+          "median_low_known_rows": null,
+          "max_known_rows": null
+        },
+        "client_timeout": {
+          "attempts": 1,
+          "known_counts": 0,
+          "known_rows": null,
+          "typed_fingerprints": 0,
+          "typed_rows": 0,
+          "median_low_known_rows": null,
+          "max_known_rows": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "memory_mib": 1,
+  "oracle_sha256": "010f41047309fdfe81fdb3fd3434fc8939f62a28dcd7b516619bef03b77ab5c6",
+  "versions": {
+    "A": {
+      "binary_sha256": "e70b44cb8192adbcb125f636cccc22323524b17ff07e889297b0ec57b03aa83c",
+      "results": {
+        "connected": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=cursor"
+          ]
+        },
+        "only": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe"
+          ]
+        },
+        "reverse": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe"
+          ]
+        },
+        "link": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "strategy=greedy",
+            "access=member-set"
+          ]
+        },
+        "optional": {
+          "answer": [
+            6,
+            "cb78e8b41e753905ff7d440d559e1f2ab7ede47028a5ec6245f94fa49c37a06f"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "strategy=greedy",
+            "access=member-set"
+          ]
+        },
+        "miss": {
+          "answer": [
+            0,
+            "f237d2b4ecf5c0fa1064f5665b8720abece7e7e65cf9b4ae2a301c0b06a7e44f"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe"
+          ]
+        },
+        "control": {
+          "answer": [
+            768,
+            "e26a899992fe92b3042feb4527e076232bbff7ab7dc6cac2aa567cda5de40d70"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe"
+          ]
+        },
+        "product": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "hidden": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe"
+          ]
+        }
+      }
+    },
+    "B": {
+      "binary_sha256": "cd1aa0c9b3c022bd71714a2eb898e70e6f5343cc3ea71ec450fda9375c6397d4",
+      "results": {
+        "connected": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        },
+        "only": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        },
+        "reverse": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        },
+        "link": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        },
+        "optional": {
+          "answer": [
+            6,
+            "cb78e8b41e753905ff7d440d559e1f2ab7ede47028a5ec6245f94fa49c37a06f"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        },
+        "miss": {
+          "answer": [
+            0,
+            "f237d2b4ecf5c0fa1064f5665b8720abece7e7e65cf9b4ae2a301c0b06a7e44f"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-sources"
+          ]
+        },
+        "control": {
+          "answer": [
+            768,
+            "e26a899992fe92b3042feb4527e076232bbff7ab7dc6cac2aa567cda5de40d70"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe"
+          ]
+        },
+        "product": {
+          "answer": [
+            1152,
+            "776266c1f3451516edee0edf56107ecd8bf6b055d8fe57f8ab5b6ed1a52dcc9c"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        },
+        "hidden": {
+          "answer": [
+            1152,
+            "0b10fb5be5215fe99745715e24fdf4feee133f61e63848914ce7c9b0465b490a"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=probe",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            18,
+            "645ec7ccac150f82e59ecf4fd278471366fe3512e8e8e945351e4ec8be76b331"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=greedy",
+            "access=path-membership",
+            "strategy=path-sources"
+          ]
+        }
+      }
+    }
+  }
+}

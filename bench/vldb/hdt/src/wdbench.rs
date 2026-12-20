@@ -11,6 +11,7 @@ const SHA256: [u8; 32] = [
 ];
 const PREFIX: &str = "urn:wdbench:13741626:object:";
 const SHARED: usize = 33_580_954;
+pub(super) const COUNTS: [usize; 4] = [SHARED, 58_917_669, 8_604, 272_296_662];
 const LANG_ID: usize = 258_462_371;
 const LANGUAGE: &str = "x-wdbench";
 
@@ -65,8 +66,7 @@ impl Variant {
     }
 
     pub fn finish(&self, sections: [usize; 4]) -> io::Result<()> {
-        if sections != [SHARED, 58_917_669, 8_604, 272_296_662] || (self.tags, self.iris) != (1, 54)
-        {
+        if sections != COUNTS || (self.tags, self.iris) != (1, 54) {
             return Err(bad("unexpected WDBench dictionary or substitution count"));
         }
         eprintln!("derived WDBench 13741626: 1 language tag and 54 IRI substitutions");

@@ -1,0 +1,248 @@
+{
+  "memory_mib": 1,
+  "oracle_sha256": "538211d94eaec012e4199edf69a5d5514791f0564b0e40ff323dd79728142a13",
+  "versions": {
+    "A": {
+      "binary_sha256": "171b362778b260b889758f81c82a623ba514e1cfe22beb6964f01e14baa10bc1",
+      "results": {
+        "ring": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "ring_inverse": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "chain": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "dense": {
+          "answer": [
+            32,
+            "606d9272aa27b53fe6c13e0b8f6241eb54d4191a17ebbf9483ebd5d6caa4e226"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "mixed": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "mixed_inverse": {
+          "answer": [
+            169,
+            "c7fa025daa087ac4abf7adca03e91a97e7938b43e5c4b62ca847916c88cd2072"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "loops": {
+          "answer": [
+            320,
+            "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "sinks": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "absent": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "star": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "unknown": {
+          "answer": [
+            666,
+            "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "nullable": {
+          "answer": [
+            666,
+            "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+          ],
+          "status": 200,
+          "plan": []
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            320,
+            "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+          ],
+          "status": 200,
+          "plan": []
+        }
+      }
+    },
+    "B": {
+      "binary_sha256": "ceafedfe85d1a763e782c40e2391942bfb54838e6706dac16b7b4799333ac744",
+      "results": {
+        "ring": {
+          "answer": [
+            320,
+            "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "ring_inverse": {
+          "answer": [
+            320,
+            "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "chain": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "dense": {
+          "answer": [
+            32,
+            "606d9272aa27b53fe6c13e0b8f6241eb54d4191a17ebbf9483ebd5d6caa4e226"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "mixed": {
+          "answer": [
+            169,
+            "c7fa025daa087ac4abf7adca03e91a97e7938b43e5c4b62ca847916c88cd2072"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "mixed_inverse": {
+          "answer": [
+            169,
+            "c7fa025daa087ac4abf7adca03e91a97e7938b43e5c4b62ca847916c88cd2072"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "loops": {
+          "answer": [
+            320,
+            "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "sinks": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "absent": {
+          "answer": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        },
+        "star": {
+          "answer": [
+            666,
+            "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-identity"
+          ]
+        },
+        "unknown": {
+          "answer": [
+            666,
+            "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-identity"
+          ]
+        },
+        "nullable": {
+          "answer": [
+            666,
+            "5d4dc767cb68e3ae030d25b8ec66c0dca4b17c045f3726da284774245009d43a"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-identity"
+          ]
+        },
+        "unfiltered": {
+          "answer": null,
+          "status": 503,
+          "plan": []
+        },
+        "recovery": {
+          "answer": [
+            320,
+            "daa49fabed6f02b688b77da0a6152a04c84352e853cb876e4cc2a518649a98f9"
+          ],
+          "status": 200,
+          "plan": [
+            "strategy=path-cycles"
+          ]
+        }
+      }
+    }
+  }
+}
