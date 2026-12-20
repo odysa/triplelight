@@ -690,43 +690,40 @@ impl Walk {
     }
 }
 
+/// A repeated group references earlier emitted pairs in output order.
+/// The traversal never owns evaluator rows or duplicates a list of keys.
+enum Witness {
+    Key(TermId),
+    Earlier(std::ops::Range<usize>),
+}
+
 impl Witnesses {
     /// Reserve the source list and replay workspace before ordering the
-    /// sources. If replay exhausts its edge allowance, discard all rows.
-    fn rows<S: Snapshot + ?Sized, G: Snapshot + ?Sized>(
-        mut self, ctx: &Ctx<'_, S>, graph: &G, walk: &Walk, [s, k]: [usize; 2],
-        mut trace: Option<plan_trace::Trace>,
-    ) -> Option<Vec<Row>> {
-        let _work = ctx.reserve(self.labels.len() as u64 * 256);
-        let check = || ctx.check();
-        let mut out: PathBuffer<'_, Row> = ctx.list(ctx.row_bytes());
+    /// sources. The caller discards the prefix if the edge allowance runs out.
+    fn pairs<S: Snapshot + ?Sized>(
+        mut self, graph: &S, walk: &Walk, budget: Option<&crate::MemoryBudget>, check: impl Fn(),
+        trace: Option<&mut plan_trace::Trace>, mut emit: impl FnMut(TermId, Witness),
+    ) -> Option<()> {
+        let bytes = self.labels.len() as u64 * 256;
+        let _work = budget.map(|b| b.try_charge(bytes).unwrap_or_else(|e| over_budget(e)));
         let mut spans: FastMap<TermId, std::ops::Range<usize>> = FastMap::default();
-        for x in self.starts(graph, walk.reverse, check, trace.as_mut()) {
+        let mut count = 0;
+        for x in self.starts(graph, walk.reverse, &check, trace) {
             check();
-            let root = self.representative(x, check);
-            let bind = |key| {
-                let mut row = ctx.empty_row();
-                row[s] = x;
-                row[k] = key;
-                row
-            };
-            // Reference the first complete output group. Neither a
-            // second key list nor a per-source traversal is needed.
+            let root = self.representative(x, &check);
             if let Some(span) = spans.get(&root) {
-                for i in span.clone() {
-                    if i.is_multiple_of(4096) { check() }
-                    out.push(bind(out.values[i][k]));
-                }
+                count += span.len();
+                emit(x, Witness::Earlier(span.clone()));
             } else {
-                let start = out.values.len();
-                self.emit(graph, walk, root, check, |key| out.push(bind(key)))?;
-                if out.values.len() - start > 1 {
-                    spans.insert(root, start..out.values.len());
-                }
+                let start = count;
+                self.emit(graph, walk, root, &check, |key| {
+                    count += 1;
+                    emit(x, Witness::Key(key));
+                })?;
+                if count - start > 1 { spans.insert(root, start..count); }
             }
         }
-        if let Some(tr) = trace { tr.finish("path-witnesses", out.values.len()); }
-        Some(out.values)
+        Some(())
     }
 
     /// Recover the original graph-domain order without building either
@@ -843,7 +840,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if s == k || !matches!(path, Ppe::ZeroOrMore(_) | Ppe::ZeroOrOne(_)) { return None }
         let walk = Walk::from_path(&self.resolve_path(path), false)?;
         let (anchor, tail) = self.suffix(right, k)?;
-        let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
         let cap = self.budget.map_or(1 << 20, |b| (b.available() / 384).min(1 << 20) as usize);
         if cap == 0 { return None }
         // A constant anchors a nullable suffix even outside the graph,
@@ -852,7 +849,25 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let check = || self.check();
         on_data!(self, |g| {
             let (_, keys) = tail.reachable(g, anchor, Demand::Complete(cap), check)?;
-            walk.witnesses(g, keys, cap, check)?.rows(self, g, &walk, [s, k], trace)
+            let info = walk.witnesses(g, keys, cap, check)?;
+            let mut out: PathBuffer<'_, Row> = self.list(self.row_bytes());
+            info.pairs(g, &walk, self.budget, check, trace.as_mut(), |x, witness| {
+                let bind = |key| {
+                    let mut row = self.empty_row();
+                    row[s] = x;
+                    row[k] = key;
+                    row
+                };
+                match witness {
+                    Witness::Key(key) => out.push(bind(key)),
+                    Witness::Earlier(span) => for i in span {
+                        if i.is_multiple_of(4096) { check() }
+                        out.push(bind(out.values[i][k]));
+                    }
+                }
+            })?;
+            if let Some(tr) = trace { tr.finish("path-witnesses", out.values.len()); }
+            Some(out.values)
         })
     }
 }
@@ -1716,12 +1731,12 @@ mod csr_tests {
                     for subset in 0..8 {
                         let keys: FastSet<_> = (1..=3).filter(|x| subset & (1 << (x - 1)) != 0).map(TermId).collect();
                         let expected: Vec<_> = pairs.values.iter().copied().filter(|(_, y)| keys.contains(y)).collect();
-                        let mut proof = walk.witnesses(&snap, keys, 64, || {}).unwrap();
-                        let mut got = Vec::new();
-                        for x in proof.starts(&snap, reverse, || {}, None) {
-                            let root = proof.representative(x, || {});
-                            proof.emit(&snap, &walk, root, || {}, |y| got.push((x, y))).unwrap();
-                        }
+                        let proof = walk.witnesses(&snap, keys, 64, || {}).unwrap();
+                        let mut got: Vec<(TermId, TermId)> = Vec::new();
+                        proof.pairs(&snap, &walk, None, || {}, None, |x, witness| match witness {
+                            Witness::Key(y) => got.push((x, y)),
+                            Witness::Earlier(span) => for i in span { got.push((x, got[i].1)); },
+                        }).unwrap();
                         assert_eq!(got, expected, "bits={bits} reverse={reverse} once={once} keys={subset}");
                     }
                 }
