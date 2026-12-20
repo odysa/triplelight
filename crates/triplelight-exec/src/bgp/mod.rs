@@ -981,13 +981,21 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
         let (first, rest) = self.lf_first_candidates(&plans, order[0], row, &counts, true);
         if first.is_empty() { return Vec::new() }
+        // Only complete solutions contribute to the output. A root key
+        // or a partial binding can still fail a deeper intersection.
+        let size = Expansion::new(self.budget, 0);
         let run = |vals: &[TermId], r: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + '_>]| {
             let mut out = Vec::with_capacity(vals.len().min(64).saturating_mul(self.w));
+            let mut emit = |solution: &[TermId]| {
+                if out.len().is_multiple_of(LF_CHECK_ROWS) { self.check() }
+                size.claim(solution.len());
+                out.extend_from_slice(solution);
+            };
             let mut next_min = TermId(0);
             for (idx, &x) in vals.iter().enumerate() {
                 if idx.is_multiple_of(LF_CHECK_ROWS) { self.check() }
                 match lf_match_rest(&rest, x, &mut next_min, probes) {
-                    Some(true) => { r[order[0]] = x; self.lf_depth(&plans, &counts, &order, 1, r, probes, &mut out) }
+                    Some(true) => { r[order[0]] = x; self.lf_depth(&plans, &counts, &order, 1, r, probes, &mut emit) }
                     Some(false) => {}
                     None => break,
                 }
@@ -995,11 +1003,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             out
         };
         if first.len() >= LF_PAR_MIN {
-            let parts: Vec<Vec<TermId>> = first.par_chunks(LF_PAR_CHUNK).map(|vals| {
+            let parts: Vec<Vec<TermId>> = first.par_chunks(LF_PAR_CHUNK).panic_fuse().map(|vals| {
                 let (mut r, mut probes) = (row.to_vec(), self.make_probes(&plans));
                 run(vals, &mut r, &mut probes)
             }).collect();
-            self.check_budget(parts.iter().map(Vec::len).sum());
             parts.concat()
         } else {
             let (mut r, mut probes) = (row.to_vec(), self.make_probes(&plans));
@@ -1557,21 +1564,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         }
     }
 
-    fn lf_depth<'b>(&self, plans: &[(Perm, [Slot; 3])], counts: &[u64], order: &[usize], d: usize, row: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + 'b>], out: &mut Vec<TermId>) {
-        if d == order.len() { out.extend_from_slice(row); return }
+    fn lf_depth<'b>(
+        &self,
+        plans: &[(Perm, [Slot; 3])],
+        counts: &[u64],
+        order: &[usize],
+        d: usize,
+        row: &mut [TermId],
+        probes: &mut [Box<dyn Probe + 'b>],
+        emit: &mut impl FnMut(&[TermId]),
+    ) {
+        if d == order.len() { emit(row); return }
         let v = order[d];
         let mut its = build_leap_iters(plans, v, row, Some(counts));
-        if d + 1 == order.len() {
-            self.leap_iters(its.as_mut_slice(), probes, true, |x, _| {
-                let start = out.len();
-                out.extend_from_slice(row);
-                out[start + v] = x;
-            });
-            return;
-        }
         self.leap_iters(its.as_mut_slice(), probes, true, |x, probes| {
             row[v] = x;
-            self.lf_depth(plans, counts, order, d + 1, row, probes, out);
+            if d + 1 == order.len() {
+                emit(row);
+            } else {
+                self.lf_depth(plans, counts, order, d + 1, row, probes, emit);
+            }
         });
         row[v] = UNBOUND;
     }

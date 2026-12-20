@@ -983,3 +983,63 @@ fn sorted_membership_seeks_across_sparse_gaps_once() {
     assert!(empty.is_empty());
     assert_eq!(empty.capacity(), 0);
 }
+
+#[test]
+fn leapfrog_admits_complete_rows_at_the_exact_shared_output_boundary() {
+    let v = Slot::Var;
+    let c = |id| Slot::Const(Some(TermId(id)));
+    let cycle = [
+        [v(3), c(11), v(1)], [v(3), c(12), v(4)],
+        [v(1), c(13), v(0)], [v(4), c(14), v(0)],
+    ];
+    let initial = [UNBOUND, UNBOUND, TermId(100), UNBOUND, UNBOUND];
+    for roots in [17, LF_PAR_MIN] {
+        let mut edges = Vec::new();
+        let mut expected = Vec::new();
+        for i in 1..=roots as u64 {
+            let a = i * 10;
+            edges.extend([[a, 11, a + 1], [a, 12, a + 2]]);
+            // Some keys fail the last intersection. Others have two hits.
+            for k in [a + 3, a + 4] {
+                edges.push([a + 1, 13, k]);
+                if i % 3 != 0 {
+                    edges.push([a + 2, 14, k]);
+                    expected.extend([TermId(k), TermId(a + 1), TermId(100), TermId(a), TermId(a + 2)]);
+                }
+            }
+        }
+        let snap = CountingSnap::new(&edges);
+        let bytes = (expected.len() * 8) as u64;
+        let budget = crate::MemoryBudget::new(bytes + 7);
+        let _held = budget.try_charge(7).unwrap();
+        let plan = Bgp { snap: &snap, w: 5, ranges: None, sorted_probe: false, interrupt: None, budget: Some(&budget) };
+        let run = || plan.leapfrog(&cycle, &initial, Some(vec![3, 1, 4, 0]));
+        assert_eq!(run(), expected);
+        for extra in [1, bytes] {
+            let _reserve = budget.try_charge(extra).unwrap();
+            snap.probe_seeks.store(0, AtomicOrdering::Relaxed);
+            let err = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_err();
+            let refusal = err.downcast::<crate::OverBudgetStop>().unwrap().0;
+            assert_eq!(refusal.available, bytes - extra);
+            assert_eq!(refusal.requested, if extra == 1 { bytes } else { 40 });
+            if extra == bytes && roots == LF_PAR_MIN {
+                assert!(snap.probe_seeks.load(AtomicOrdering::Relaxed) < roots);
+            }
+        }
+        assert_eq!(budget.used(), 7);
+    }
+}
+
+#[test]
+fn leapfrog_charges_complete_bindings_at_full_row_width() {
+    let snap = Triples::new(&[[1, 2, 3], [4, 2, 3], [5, 2, 6]]);
+    let budget = crate::MemoryBudget::new(31);
+    let plan = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: Some(&budget) };
+    let pattern = |o| [Slot::Var(1), Slot::Const(Some(TermId(2))), Slot::Const(Some(TermId(o)))];
+    let row = [UNBOUND; 2];
+    let held = budget.try_charge(31).unwrap();
+    assert!(plan.leapfrog(&[pattern(3), pattern(6)], &row, None).is_empty());
+    drop(held);
+    let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plan.leapfrog(&[pattern(3)], &row, None)));
+    assert_eq!(stop.unwrap_err().downcast::<crate::OverBudgetStop>().unwrap().0.requested, 32);
+}
