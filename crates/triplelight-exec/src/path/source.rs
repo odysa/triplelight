@@ -5,8 +5,7 @@
 mod factors;
 mod support;
 
-use super::{Ctx, GraphPattern, Perm, Row, Slot, Snapshot, UNBOUND};
-use crate::sparql::TriplePattern;
+use super::{Ctx, GraphPattern, Row, Slot, Snapshot, UNBOUND};
 use crate::triple_term_free;
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -43,33 +42,5 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if i.is_multiple_of(4096) { self.check() }
             row.to_vec()
         }).collect())
-    }
-
-    /// Require a bound source and a genuinely new middle column. Limit
-    /// speculation by the narrowest incident predicate range. A failed
-    /// propagation can spend up to 16 edge visits per admitted label.
-    pub(super) fn source_limit(&self, patterns: &[TriplePattern], slot: usize, fresh: usize) -> Option<usize> {
-        if !triple_term_free(patterns) { return None }
-        let mut rows = None;
-        for t in patterns {
-            let pat = self.slots(t);
-            if pat.contains(&Slot::Var(fresh)) { return None }
-            let [s, Slot::Const(Some(p)), o] = pat else { continue };
-            let (order, other) = if s == Slot::Var(slot) {
-                (Perm::Pos, o)
-            } else if o == Slot::Var(slot) {
-                (Perm::Pso, s)
-            } else { continue };
-            let n = match other {
-                Slot::Const(None) => return None,
-                Slot::Const(Some(x)) => self.count(order, &[p, x]),
-                Slot::Var(_) => self.count(Perm::Pso, &[p]),
-            };
-            rows = Some(rows.map_or(n, |old: u64| old.min(n)));
-        }
-        // The retained proof uses 256 bytes per label. Leave at least
-        // seven eighths of the budget for producer and answer buffers.
-        let limit = (rows? / 16).min(1 << 20);
-        Some(self.budget.map_or(limit, |b| limit.min(b.available() / 2048)) as usize)
     }
 }

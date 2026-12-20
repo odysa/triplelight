@@ -1,0 +1,2212 @@
+{
+  "default1-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 224,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 26591232,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 28913664,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "ok": 26,
+          "memory_limit": 2
+        },
+        "completed": 26,
+        "hwm_bytes": 26771456,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "ok": 26,
+          "memory_limit": 2
+        },
+        "completed": 26,
+        "hwm_bytes": 22450176,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13623296,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13651968,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13717504,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13701120,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse"
+    ]
+  },
+  "default1-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 224,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 59813888,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 24,
+          "memory_limit": 4
+        },
+        "completed": 24,
+        "hwm_bytes": 61001728,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "ok": 26,
+          "memory_limit": 2
+        },
+        "completed": 26,
+        "hwm_bytes": 43786240,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "ok": 26,
+          "memory_limit": 2
+        },
+        "completed": 26,
+        "hwm_bytes": 47816704,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26198016,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 25251840,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 28549120,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26578944,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse"
+    ]
+  },
+  "default8-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 224,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 64299008,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 64581632,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 77221888,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 62566400,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13422592,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13762560,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13688832,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 13316096,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ]
+  },
+  "default8-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 3584,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 76832768,
+        "p50_ms": 0.453033,
+        "p95_ms": 16.526002,
+        "p99_ms": 18.143614,
+        "serial_qps": 448.40763063646006,
+        "sum_query_medians_ms": 58.54456025,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 79228928,
+        "p50_ms": 0.438558,
+        "p95_ms": 16.642017,
+        "p99_ms": 18.483003,
+        "serial_qps": 447.396427024758,
+        "sum_query_medians_ms": 58.55599275,
+        "paired_gm_by_block": [
+          1.00968301,
+          1.03266303
+        ]
+      },
+      "open-witness": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 85508096,
+        "p50_ms": 0.117487,
+        "p95_ms": 29.623561,
+        "p99_ms": 31.598883,
+        "serial_qps": 418.9898986286487,
+        "sum_query_medians_ms": 63.738264,
+        "paired_gm_by_block": [
+          4.29604887,
+          4.49405872
+        ]
+      },
+      "open-overlap": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 81420288,
+        "p50_ms": 0.102946,
+        "p95_ms": 29.617402,
+        "p99_ms": 33.072444,
+        "serial_qps": 416.1226162753407,
+        "sum_query_medians_ms": 63.43882375,
+        "paired_gm_by_block": [
+          4.70414151,
+          4.79951594
+        ]
+      },
+      "open-count": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 13656064,
+        "p50_ms": 0.054672,
+        "p95_ms": 8.474518,
+        "p99_ms": 8.582359,
+        "serial_qps": 1317.10117978319,
+        "sum_query_medians_ms": 18.68706875,
+        "paired_gm_by_block": [
+          8.55437366,
+          8.40068166
+        ]
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 13692928,
+        "p50_ms": 0.057732,
+        "p95_ms": 8.78314,
+        "p99_ms": 9.279603,
+        "serial_qps": 1264.845407733307,
+        "sum_query_medians_ms": 19.52759425,
+        "paired_gm_by_block": [
+          8.05356693,
+          8.45201113
+        ]
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 13582336,
+        "p50_ms": 0.046277,
+        "p95_ms": 8.924937,
+        "p99_ms": 9.099486,
+        "serial_qps": 1271.024658165862,
+        "sum_query_medians_ms": 19.504597,
+        "paired_gm_by_block": [
+          9.35736118,
+          8.85592364
+        ]
+      },
+      "open-compact": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 13586432,
+        "p50_ms": 0.053699,
+        "p95_ms": 8.483902,
+        "p99_ms": 8.618278,
+        "serial_qps": 1304.2351788490132,
+        "sum_query_medians_ms": 18.77858025,
+        "paired_gm_by_block": [
+          9.05287792,
+          7.63695169
+        ]
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "disjoint-16-forward": 0.38855575,
+        "disjoint-16-reverse": 0.3613035,
+        "leaf-16-forward": 0.37541775,
+        "leaf-16-reverse": 0.371538,
+        "domain-16-forward": 0.371594,
+        "domain-16-reverse": 0.35844425,
+        "overlap-16-forward": 0.37936975,
+        "overlap-16-reverse": 0.37245475,
+        "split-16-forward": 0.39645425,
+        "split-16-reverse": 0.376054,
+        "chain-16-forward": 0.40383925,
+        "chain-16-reverse": 0.38031025,
+        "cycle-16-forward": 0.4940735,
+        "cycle-16-reverse": 0.451362,
+        "disjoint-192-forward": 0.46157775,
+        "disjoint-192-reverse": 0.437951,
+        "leaf-192-forward": 0.46086,
+        "leaf-192-reverse": 0.46661275,
+        "domain-192-forward": 0.51746325,
+        "domain-192-reverse": 0.501456,
+        "overlap-192-forward": 0.5351725,
+        "overlap-192-reverse": 0.51835025,
+        "split-192-forward": 0.7560855,
+        "split-192-reverse": 0.7304995,
+        "chain-192-forward": 6.9965875,
+        "chain-192-reverse": 6.29265875,
+        "cycle-192-forward": 17.882813,
+        "cycle-192-reverse": 16.5057015
+      },
+      "disabled": {
+        "disjoint-16-forward": 0.371518,
+        "disjoint-16-reverse": 0.344826,
+        "leaf-16-forward": 0.35695225,
+        "leaf-16-reverse": 0.3506305,
+        "domain-16-forward": 0.36155725,
+        "domain-16-reverse": 0.34933275,
+        "overlap-16-forward": 0.37803225,
+        "overlap-16-reverse": 0.34143925,
+        "split-16-forward": 0.37641425,
+        "split-16-reverse": 0.35772475,
+        "chain-16-forward": 0.40137975,
+        "chain-16-reverse": 0.38052775,
+        "cycle-16-forward": 0.49969125,
+        "cycle-16-reverse": 0.446043,
+        "disjoint-192-forward": 0.45804175,
+        "disjoint-192-reverse": 0.43509325,
+        "leaf-192-forward": 0.445282,
+        "leaf-192-reverse": 0.45477475,
+        "domain-192-forward": 0.50276575,
+        "domain-192-reverse": 0.5089195,
+        "overlap-192-forward": 0.551828,
+        "overlap-192-reverse": 0.50021275,
+        "split-192-forward": 0.74640675,
+        "split-192-reverse": 0.69356,
+        "chain-192-forward": 6.925224,
+        "chain-192-reverse": 6.45201625,
+        "cycle-192-forward": 17.90965875,
+        "cycle-192-reverse": 16.65614025
+      },
+      "open-witness": {
+        "disjoint-16-forward": 0.068245,
+        "disjoint-16-reverse": 0.05706,
+        "leaf-16-forward": 0.05545825,
+        "leaf-16-reverse": 0.052988,
+        "domain-16-forward": 0.04716625,
+        "domain-16-reverse": 0.053839,
+        "overlap-16-forward": 0.07006125,
+        "overlap-16-reverse": 0.0846715,
+        "split-16-forward": 0.071569,
+        "split-16-reverse": 0.0753505,
+        "chain-16-forward": 0.049531,
+        "chain-16-reverse": 0.0543195,
+        "cycle-16-forward": 0.16454325,
+        "cycle-16-reverse": 0.17467575,
+        "disjoint-192-forward": 0.1454595,
+        "disjoint-192-reverse": 0.14105075,
+        "leaf-192-forward": 0.11546225,
+        "leaf-192-reverse": 0.1220585,
+        "domain-192-forward": 0.10329525,
+        "domain-192-reverse": 0.11688775,
+        "overlap-192-forward": 0.3478075,
+        "overlap-192-reverse": 0.349477,
+        "split-192-forward": 0.265006,
+        "split-192-reverse": 0.2846755,
+        "chain-192-forward": 0.1268915,
+        "chain-192-reverse": 0.16686025,
+        "cycle-192-forward": 30.9444055,
+        "cycle-192-reverse": 29.4294485
+      },
+      "open-overlap": {
+        "disjoint-16-forward": 0.05273575,
+        "disjoint-16-reverse": 0.03579575,
+        "leaf-16-forward": 0.04542025,
+        "leaf-16-reverse": 0.05477875,
+        "domain-16-forward": 0.048678,
+        "domain-16-reverse": 0.05538075,
+        "overlap-16-forward": 0.08123275,
+        "overlap-16-reverse": 0.0819935,
+        "split-16-forward": 0.0713685,
+        "split-16-reverse": 0.0758565,
+        "chain-16-forward": 0.04984275,
+        "chain-16-reverse": 0.0651115,
+        "cycle-16-forward": 0.1739705,
+        "cycle-16-reverse": 0.1705475,
+        "disjoint-192-forward": 0.05822675,
+        "disjoint-192-reverse": 0.05206075,
+        "leaf-192-forward": 0.10755675,
+        "leaf-192-reverse": 0.1211805,
+        "domain-192-forward": 0.11723725,
+        "domain-192-reverse": 0.13226825,
+        "overlap-192-forward": 0.35082925,
+        "overlap-192-reverse": 0.37148675,
+        "split-192-forward": 0.2650705,
+        "split-192-reverse": 0.2842825,
+        "chain-192-forward": 0.1281505,
+        "chain-192-reverse": 0.160457,
+        "cycle-192-forward": 30.6378935,
+        "cycle-192-reverse": 29.58941075
+      },
+      "open-count": {
+        "disjoint-16-forward": 0.0479635,
+        "disjoint-16-reverse": 0.03569925,
+        "leaf-16-forward": 0.0402505,
+        "leaf-16-reverse": 0.04218275,
+        "domain-16-forward": 0.04515025,
+        "domain-16-reverse": 0.0412725,
+        "overlap-16-forward": 0.0431695,
+        "overlap-16-reverse": 0.05041225,
+        "split-16-forward": 0.0448245,
+        "split-16-reverse": 0.05491925,
+        "chain-16-forward": 0.04315825,
+        "chain-16-reverse": 0.0423825,
+        "cycle-16-forward": 0.1029295,
+        "cycle-16-reverse": 0.10530325,
+        "disjoint-192-forward": 0.0362465,
+        "disjoint-192-reverse": 0.03075625,
+        "leaf-192-forward": 0.0532785,
+        "leaf-192-reverse": 0.057889,
+        "domain-192-forward": 0.066572,
+        "domain-192-reverse": 0.0530895,
+        "overlap-192-forward": 0.089714,
+        "overlap-192-reverse": 0.089267,
+        "split-192-forward": 0.13000875,
+        "split-192-reverse": 0.1195515,
+        "chain-192-forward": 0.0823105,
+        "chain-192-reverse": 0.0866985,
+        "cycle-192-forward": 8.534905,
+        "cycle-192-reverse": 8.517164
+      },
+      "open-pivot": {
+        "disjoint-16-forward": 0.05830675,
+        "disjoint-16-reverse": 0.04748825,
+        "leaf-16-forward": 0.036667,
+        "leaf-16-reverse": 0.038742,
+        "domain-16-forward": 0.0434525,
+        "domain-16-reverse": 0.03950725,
+        "overlap-16-forward": 0.04211525,
+        "overlap-16-reverse": 0.03956075,
+        "split-16-forward": 0.0400885,
+        "split-16-reverse": 0.043187,
+        "chain-16-forward": 0.0469915,
+        "chain-16-reverse": 0.04162,
+        "cycle-16-forward": 0.1378395,
+        "cycle-16-reverse": 0.1354915,
+        "disjoint-192-forward": 0.06154275,
+        "disjoint-192-reverse": 0.06390075,
+        "leaf-192-forward": 0.041905,
+        "leaf-192-reverse": 0.0402195,
+        "domain-192-forward": 0.0728015,
+        "domain-192-reverse": 0.071815,
+        "overlap-192-forward": 0.10783725,
+        "overlap-192-reverse": 0.11499325,
+        "split-192-forward": 0.06943875,
+        "split-192-reverse": 0.06372425,
+        "chain-192-forward": 0.094249,
+        "chain-192-reverse": 0.09442775,
+        "cycle-192-forward": 8.92521125,
+        "cycle-192-reverse": 8.9144705
+      },
+      "open-lazy": {
+        "disjoint-16-forward": 0.045959,
+        "disjoint-16-reverse": 0.041036,
+        "leaf-16-forward": 0.04258675,
+        "leaf-16-reverse": 0.0370615,
+        "domain-16-forward": 0.041616,
+        "domain-16-reverse": 0.040146,
+        "overlap-16-forward": 0.042222,
+        "overlap-16-reverse": 0.04214575,
+        "split-16-forward": 0.03579525,
+        "split-16-reverse": 0.0383605,
+        "chain-16-forward": 0.04116975,
+        "chain-16-reverse": 0.0393605,
+        "cycle-16-forward": 0.1429485,
+        "cycle-16-reverse": 0.14375475,
+        "disjoint-192-forward": 0.033772,
+        "disjoint-192-reverse": 0.034023,
+        "leaf-192-forward": 0.038295,
+        "leaf-192-reverse": 0.0354745,
+        "domain-192-forward": 0.0438045,
+        "domain-192-reverse": 0.0430965,
+        "overlap-192-forward": 0.11078875,
+        "overlap-192-reverse": 0.107977,
+        "split-192-forward": 0.06315,
+        "split-192-reverse": 0.05801175,
+        "chain-192-forward": 0.12208575,
+        "chain-192-reverse": 0.127146,
+        "cycle-192-forward": 8.98526875,
+        "cycle-192-reverse": 8.92754125
+      },
+      "open-compact": {
+        "disjoint-16-forward": 0.0488805,
+        "disjoint-16-reverse": 0.0461095,
+        "leaf-16-forward": 0.04483525,
+        "leaf-16-reverse": 0.04291125,
+        "domain-16-forward": 0.04486425,
+        "domain-16-reverse": 0.04697,
+        "overlap-16-forward": 0.0492715,
+        "overlap-16-reverse": 0.0551535,
+        "split-16-forward": 0.04799925,
+        "split-16-reverse": 0.04393475,
+        "chain-16-forward": 0.045828,
+        "chain-16-reverse": 0.0418035,
+        "cycle-16-forward": 0.144947,
+        "cycle-16-reverse": 0.14566925,
+        "disjoint-192-forward": 0.04192775,
+        "disjoint-192-reverse": 0.03670725,
+        "leaf-192-forward": 0.04407075,
+        "leaf-192-reverse": 0.0411125,
+        "domain-192-forward": 0.04410725,
+        "domain-192-reverse": 0.04563425,
+        "overlap-192-forward": 0.11526975,
+        "overlap-192-reverse": 0.12353775,
+        "split-192-forward": 0.0666615,
+        "split-192-reverse": 0.0681265,
+        "chain-192-forward": 0.12282925,
+        "chain-192-reverse": 0.126992,
+        "cycle-192-forward": 8.509099,
+        "cycle-192-reverse": 8.54332725
+      }
+    }
+  },
+  "default8-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 224,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 97865728,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 92491776,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 75481088,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 102723584,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 25972736,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26251264,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 28553216,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 28
+        },
+        "completed": 28,
+        "hwm_bytes": 26480640,
+        "events": {}
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ]
+  },
+  "default8-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 3584,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 125337600,
+        "p50_ms": 0.901719,
+        "p95_ms": 17.33217,
+        "p99_ms": 20.228538,
+        "serial_qps": 365.06630821588146,
+        "sum_query_medians_ms": 73.92684075,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 117223424,
+        "p50_ms": 0.894381,
+        "p95_ms": 17.64861,
+        "p99_ms": 20.396222,
+        "serial_qps": 364.88051536853385,
+        "sum_query_medians_ms": 73.04421925,
+        "paired_gm_by_block": [
+          1.00852437,
+          1.01121749
+        ]
+      },
+      "open-witness": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 113270784,
+        "p50_ms": 0.513549,
+        "p95_ms": 29.838816,
+        "p99_ms": 31.815965,
+        "serial_qps": 358.0147028583133,
+        "sum_query_medians_ms": 75.18544,
+        "paired_gm_by_block": [
+          1.79847705,
+          1.79462121
+        ]
+      },
+      "open-overlap": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 102502400,
+        "p50_ms": 0.491671,
+        "p95_ms": 29.667888,
+        "p99_ms": 31.642661,
+        "serial_qps": 361.37866140013483,
+        "sum_query_medians_ms": 75.0082995,
+        "paired_gm_by_block": [
+          1.93205074,
+          1.82593421
+        ]
+      },
+      "open-count": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 28434432,
+        "p50_ms": 0.435194,
+        "p95_ms": 8.93729,
+        "p99_ms": 9.160148,
+        "serial_qps": 875.8269402875841,
+        "sum_query_medians_ms": 29.6887545,
+        "paired_gm_by_block": [
+          2.42496579,
+          2.31901033
+        ]
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 28352512,
+        "p50_ms": 0.436982,
+        "p95_ms": 9.251605,
+        "p99_ms": 9.581084,
+        "serial_qps": 857.9687549381879,
+        "sum_query_medians_ms": 30.287982,
+        "paired_gm_by_block": [
+          2.39341503,
+          2.35872726
+        ]
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 28766208,
+        "p50_ms": 0.431941,
+        "p95_ms": 9.329568,
+        "p99_ms": 9.564269,
+        "serial_qps": 855.1934262747368,
+        "sum_query_medians_ms": 30.41499475,
+        "paired_gm_by_block": [
+          2.35932474,
+          2.3721636
+        ]
+      },
+      "open-compact": {
+        "status": {
+          "ok": 448
+        },
+        "completed": 28,
+        "hwm_bytes": 26660864,
+        "p50_ms": 0.426471,
+        "p95_ms": 9.005391,
+        "p99_ms": 9.271479,
+        "serial_qps": 881.5819042720121,
+        "sum_query_medians_ms": 29.61685675,
+        "paired_gm_by_block": [
+          2.41788195,
+          2.44439823
+        ]
+      }
+    },
+    "common": [
+      "disjoint-16-forward",
+      "disjoint-16-reverse",
+      "leaf-16-forward",
+      "leaf-16-reverse",
+      "domain-16-forward",
+      "domain-16-reverse",
+      "overlap-16-forward",
+      "overlap-16-reverse",
+      "split-16-forward",
+      "split-16-reverse",
+      "chain-16-forward",
+      "chain-16-reverse",
+      "cycle-16-forward",
+      "cycle-16-reverse",
+      "disjoint-192-forward",
+      "disjoint-192-reverse",
+      "leaf-192-forward",
+      "leaf-192-reverse",
+      "domain-192-forward",
+      "domain-192-reverse",
+      "overlap-192-forward",
+      "overlap-192-reverse",
+      "split-192-forward",
+      "split-192-reverse",
+      "chain-192-forward",
+      "chain-192-reverse",
+      "cycle-192-forward",
+      "cycle-192-reverse"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "disjoint-16-forward": 1.32660125,
+        "disjoint-16-reverse": 0.860351,
+        "leaf-16-forward": 0.80711125,
+        "leaf-16-reverse": 0.78570775,
+        "domain-16-forward": 0.8021555,
+        "domain-16-reverse": 0.82724875,
+        "overlap-16-forward": 0.78773675,
+        "overlap-16-reverse": 0.81249125,
+        "split-16-forward": 0.82865675,
+        "split-16-reverse": 0.76752425,
+        "chain-16-forward": 0.8071425,
+        "chain-16-reverse": 0.82268525,
+        "cycle-16-forward": 0.90077425,
+        "cycle-16-reverse": 0.86553025,
+        "disjoint-192-forward": 0.93073275,
+        "disjoint-192-reverse": 0.85494725,
+        "leaf-192-forward": 0.86975375,
+        "leaf-192-reverse": 0.868258,
+        "domain-192-forward": 0.97186625,
+        "domain-192-reverse": 0.9332435,
+        "overlap-192-forward": 1.04846725,
+        "overlap-192-reverse": 0.9308095,
+        "split-192-forward": 1.5253,
+        "split-192-reverse": 1.139803,
+        "chain-192-forward": 7.31500875,
+        "chain-192-reverse": 7.22885825,
+        "cycle-192-forward": 20.0615735,
+        "cycle-192-reverse": 17.24650225
+      },
+      "disabled": {
+        "disjoint-16-forward": 1.28541725,
+        "disjoint-16-reverse": 0.841139,
+        "leaf-16-forward": 0.76718825,
+        "leaf-16-reverse": 0.76356025,
+        "domain-16-forward": 0.76330575,
+        "domain-16-reverse": 0.7992695,
+        "overlap-16-forward": 0.78686275,
+        "overlap-16-reverse": 0.77124975,
+        "split-16-forward": 0.8150425,
+        "split-16-reverse": 0.79025275,
+        "chain-16-forward": 0.784829,
+        "chain-16-reverse": 0.77792975,
+        "cycle-16-forward": 0.919558,
+        "cycle-16-reverse": 0.87958125,
+        "disjoint-192-forward": 0.9478445,
+        "disjoint-192-reverse": 0.88087325,
+        "leaf-192-forward": 0.85448225,
+        "leaf-192-reverse": 0.8761455,
+        "domain-192-forward": 1.02109025,
+        "domain-192-reverse": 0.925063,
+        "overlap-192-forward": 1.00310525,
+        "overlap-192-reverse": 0.94204325,
+        "split-192-forward": 1.553429,
+        "split-192-reverse": 1.14828775,
+        "chain-192-forward": 7.41204,
+        "chain-192-reverse": 7.069987,
+        "cycle-192-forward": 19.19242875,
+        "cycle-192-reverse": 17.47221375
+      },
+      "open-witness": {
+        "disjoint-16-forward": 0.88316175,
+        "disjoint-16-reverse": 0.45471675,
+        "leaf-16-forward": 0.4368195,
+        "leaf-16-reverse": 0.419633,
+        "domain-16-forward": 0.4156825,
+        "domain-16-reverse": 0.41905175,
+        "overlap-16-forward": 0.45413225,
+        "overlap-16-reverse": 0.4742195,
+        "split-16-forward": 0.48813325,
+        "split-16-reverse": 0.46639925,
+        "chain-16-forward": 0.41879675,
+        "chain-16-reverse": 0.399624,
+        "cycle-16-forward": 0.93125625,
+        "cycle-16-reverse": 0.55695975,
+        "disjoint-192-forward": 0.53321875,
+        "disjoint-192-reverse": 0.52202975,
+        "leaf-192-forward": 0.49450725,
+        "leaf-192-reverse": 0.51026575,
+        "domain-192-forward": 0.49648125,
+        "domain-192-reverse": 0.500515,
+        "overlap-192-forward": 0.7596675,
+        "overlap-192-reverse": 0.7782025,
+        "split-192-forward": 1.03316525,
+        "split-192-reverse": 0.74085425,
+        "chain-192-forward": 0.5469835,
+        "chain-192-reverse": 0.60309375,
+        "cycle-192-forward": 30.9848445,
+        "cycle-192-reverse": 29.46302475
+      },
+      "open-overlap": {
+        "disjoint-16-forward": 0.8637345,
+        "disjoint-16-reverse": 0.464986,
+        "leaf-16-forward": 0.425427,
+        "leaf-16-reverse": 0.425077,
+        "domain-16-forward": 0.4207975,
+        "domain-16-reverse": 0.4290755,
+        "overlap-16-forward": 0.46073925,
+        "overlap-16-reverse": 0.426778,
+        "split-16-forward": 0.468,
+        "split-16-reverse": 0.45029575,
+        "chain-16-forward": 0.39308875,
+        "chain-16-reverse": 0.41131525,
+        "cycle-16-forward": 0.92302125,
+        "cycle-16-reverse": 0.5624135,
+        "disjoint-192-forward": 0.44155525,
+        "disjoint-192-reverse": 0.4229985,
+        "leaf-192-forward": 0.48774175,
+        "leaf-192-reverse": 0.47511275,
+        "domain-192-forward": 0.50722675,
+        "domain-192-reverse": 0.5039865,
+        "overlap-192-forward": 0.76222175,
+        "overlap-192-reverse": 0.7801225,
+        "split-192-forward": 0.6874275,
+        "split-192-reverse": 0.6918145,
+        "chain-192-forward": 0.5195465,
+        "chain-192-reverse": 0.53841375,
+        "cycle-192-forward": 31.48541275,
+        "cycle-192-reverse": 29.5799695
+      },
+      "open-count": {
+        "disjoint-16-forward": 0.79642375,
+        "disjoint-16-reverse": 0.4086105,
+        "leaf-16-forward": 0.394344,
+        "leaf-16-reverse": 0.4201765,
+        "domain-16-forward": 0.41661025,
+        "domain-16-reverse": 0.4268155,
+        "overlap-16-forward": 0.41474875,
+        "overlap-16-reverse": 0.42495525,
+        "split-16-forward": 0.423661,
+        "split-16-reverse": 0.41252,
+        "chain-16-forward": 0.40016725,
+        "chain-16-reverse": 0.38915925,
+        "cycle-16-forward": 0.4692725,
+        "cycle-16-reverse": 0.4940585,
+        "disjoint-192-forward": 0.411595,
+        "disjoint-192-reverse": 0.40796575,
+        "leaf-192-forward": 0.429303,
+        "leaf-192-reverse": 0.43325325,
+        "domain-192-forward": 0.42421275,
+        "domain-192-reverse": 0.420985,
+        "overlap-192-forward": 0.44273575,
+        "overlap-192-reverse": 0.45259325,
+        "split-192-forward": 0.57295,
+        "split-192-reverse": 0.512355,
+        "chain-192-forward": 0.43054125,
+        "chain-192-reverse": 0.44417575,
+        "cycle-192-forward": 9.06183875,
+        "cycle-192-reverse": 8.952727
+      },
+      "open-pivot": {
+        "disjoint-16-forward": 0.890772,
+        "disjoint-16-reverse": 0.41109425,
+        "leaf-16-forward": 0.38780225,
+        "leaf-16-reverse": 0.3991345,
+        "domain-16-forward": 0.41090725,
+        "domain-16-reverse": 0.43328375,
+        "overlap-16-forward": 0.4057785,
+        "overlap-16-reverse": 0.42816225,
+        "split-16-forward": 0.40177825,
+        "split-16-reverse": 0.40872425,
+        "chain-16-forward": 0.39949025,
+        "chain-16-reverse": 0.40146225,
+        "cycle-16-forward": 0.51414625,
+        "cycle-16-reverse": 0.54929125,
+        "disjoint-192-forward": 0.4517165,
+        "disjoint-192-reverse": 0.44076825,
+        "leaf-192-forward": 0.37900225,
+        "leaf-192-reverse": 0.39828,
+        "domain-192-forward": 0.45652825,
+        "domain-192-reverse": 0.4360745,
+        "overlap-192-forward": 0.4713495,
+        "overlap-192-reverse": 0.468609,
+        "split-192-forward": 0.41992625,
+        "split-192-reverse": 0.40258525,
+        "chain-192-forward": 0.43534,
+        "chain-192-reverse": 0.46785725,
+        "cycle-192-forward": 9.311755,
+        "cycle-192-reverse": 9.30636275
+      },
+      "open-lazy": {
+        "disjoint-16-forward": 0.82846275,
+        "disjoint-16-reverse": 0.41178825,
+        "leaf-16-forward": 0.41188325,
+        "leaf-16-reverse": 0.4232655,
+        "domain-16-forward": 0.4035585,
+        "domain-16-reverse": 0.390112,
+        "overlap-16-forward": 0.42176925,
+        "overlap-16-reverse": 0.4302895,
+        "split-16-forward": 0.40326425,
+        "split-16-reverse": 0.42105975,
+        "chain-16-forward": 0.38950375,
+        "chain-16-reverse": 0.41862575,
+        "cycle-16-forward": 0.52631075,
+        "cycle-16-reverse": 0.51057425,
+        "disjoint-192-forward": 0.435845,
+        "disjoint-192-reverse": 0.39706075,
+        "leaf-192-forward": 0.3901975,
+        "leaf-192-reverse": 0.394892,
+        "domain-192-forward": 0.412589,
+        "domain-192-reverse": 0.4045435,
+        "overlap-192-forward": 0.506878,
+        "overlap-192-reverse": 0.4940095,
+        "split-192-forward": 0.4188275,
+        "split-192-reverse": 0.41879525,
+        "chain-192-forward": 0.51481675,
+        "chain-192-reverse": 0.52202,
+        "cycle-192-forward": 9.3231355,
+        "cycle-192-reverse": 9.390917
+      },
+      "open-compact": {
+        "disjoint-16-forward": 0.80340225,
+        "disjoint-16-reverse": 0.410434,
+        "leaf-16-forward": 0.39012525,
+        "leaf-16-reverse": 0.39696175,
+        "domain-16-forward": 0.37426775,
+        "domain-16-reverse": 0.380116,
+        "overlap-16-forward": 0.42318275,
+        "overlap-16-reverse": 0.4149755,
+        "split-16-forward": 0.40749,
+        "split-16-reverse": 0.399232,
+        "chain-16-forward": 0.3891615,
+        "chain-16-reverse": 0.3932265,
+        "cycle-16-forward": 0.5203615,
+        "cycle-16-reverse": 0.51461125,
+        "disjoint-192-forward": 0.4135615,
+        "disjoint-192-reverse": 0.398068,
+        "leaf-192-forward": 0.38696225,
+        "leaf-192-reverse": 0.39923875,
+        "domain-192-forward": 0.40101075,
+        "domain-192-reverse": 0.4007865,
+        "overlap-192-forward": 0.44573,
+        "overlap-192-reverse": 0.475458,
+        "split-192-forward": 0.4380455,
+        "split-192-reverse": 0.42395875,
+        "chain-192-forward": 0.48484575,
+        "chain-192-reverse": 0.4960525,
+        "cycle-192-forward": 9.093062,
+        "cycle-192-reverse": 9.1425285
+      }
+    }
+  },
+  "pressure1-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 40,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 25874432,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 26284032,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 26333184,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 26238976,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 26583040,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 3,
+          "memory_limit": 2
+        },
+        "completed": 3,
+        "hwm_bytes": 31232000,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 29171712,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 24539136,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure1-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 640,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 26079232
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 26464256
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 30736384
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 30953472
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 32940032
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 48,
+          "memory_limit": 32
+        },
+        "completed": 3,
+        "hwm_bytes": 35360768
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 39686144
+      },
+      "open-compact": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 31191040
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-witness": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-overlap": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-pivot": {
+        "leaf-32768-forward": 0.0451455,
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": 16.02828775,
+        "split-32768-forward": 3.8367275,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-lazy": {
+        "leaf-32768-forward": 0.059475,
+        "domain-32768-forward": 0.04263675,
+        "overlap-32768-forward": 15.92377425,
+        "split-32768-forward": 3.73194775,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.04841775,
+        "domain-32768-forward": 0.045103,
+        "overlap-32768-forward": 15.8000915,
+        "split-32768-forward": 3.7821155,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      }
+    }
+  },
+  "pressure1-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 40,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 65654784,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 66777088,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 70967296,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 70873088,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 77205504,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 3,
+          "memory_limit": 2
+        },
+        "completed": 3,
+        "hwm_bytes": 53293056,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 68046848,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 46112768,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure1-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 640,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 84688896
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 85659648
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 91774976
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 87724032
+      },
+      "open-count": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 90071040
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 48,
+          "memory_limit": 32
+        },
+        "completed": 3,
+        "hwm_bytes": 96423936
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 81850368
+      },
+      "open-compact": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 73502720
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-witness": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-overlap": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-pivot": {
+        "leaf-32768-forward": 0.815103,
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": 16.95833525,
+        "split-32768-forward": 4.515365,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-lazy": {
+        "leaf-32768-forward": 1.79745075,
+        "domain-32768-forward": 0.796423,
+        "overlap-32768-forward": 16.8629515,
+        "split-32768-forward": 4.2779015,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.512542,
+        "domain-32768-forward": 0.44336625,
+        "overlap-32768-forward": 16.63448925,
+        "split-32768-forward": 4.40086475,
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      }
+    }
+  },
+  "pressure8-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 40,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 80535552,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 80834560,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 76816384,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 89092096,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 62607360,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 30416896,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 25800704,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 28344320,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure8-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 640,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 74190848
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 78393344
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 87052288
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 93163520
+      },
+      "open-count": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 75120640
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 36712448
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 26226688
+      },
+      "open-compact": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 36753408
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-witness": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-overlap": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": 5.0122595,
+        "domain-32768-forward": 5.49739325,
+        "overlap-32768-forward": 10.25159,
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": 9.06876575
+      },
+      "open-pivot": {
+        "leaf-32768-forward": 0.041676,
+        "domain-32768-forward": 5.305319,
+        "overlap-32768-forward": 15.94989125,
+        "split-32768-forward": 3.92174975,
+        "chain-32768-forward": 9.09391675
+      },
+      "open-lazy": {
+        "leaf-32768-forward": 0.05671975,
+        "domain-32768-forward": 0.046068,
+        "overlap-32768-forward": 16.2510965,
+        "split-32768-forward": 3.7544765,
+        "chain-32768-forward": 16.3678425
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.04732775,
+        "domain-32768-forward": 0.03417475,
+        "overlap-32768-forward": 15.856036,
+        "split-32768-forward": 3.742204,
+        "chain-32768-forward": 10.3235005
+      }
+    }
+  },
+  "pressure8-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 40,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 84836352,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 85041152,
+        "events": {}
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 87674880,
+        "events": {}
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 5
+        },
+        "completed": 0,
+        "hwm_bytes": 87298048,
+        "events": {}
+      },
+      "open-count": {
+        "status": {
+          "ok": 4,
+          "memory_limit": 1
+        },
+        "completed": 4,
+        "hwm_bytes": 89460736,
+        "events": {}
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 53149696,
+        "events": {}
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 36380672,
+        "events": {}
+      },
+      "open-compact": {
+        "status": {
+          "ok": 5
+        },
+        "completed": 5,
+        "hwm_bytes": 42729472,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure8-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 640,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 123154432
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 113340416
+      },
+      "open-witness": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 140128256
+      },
+      "open-overlap": {
+        "status": {
+          "memory_limit": 80
+        },
+        "completed": 0,
+        "hwm_bytes": 131141632
+      },
+      "open-count": {
+        "status": {
+          "ok": 64,
+          "memory_limit": 16
+        },
+        "completed": 4,
+        "hwm_bytes": 154333184
+      },
+      "open-pivot": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 84692992
+      },
+      "open-lazy": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 59588608
+      },
+      "open-compact": {
+        "status": {
+          "ok": 80
+        },
+        "completed": 5,
+        "hwm_bytes": 61763584
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "disabled": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-witness": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-overlap": {
+        "leaf-32768-forward": {
+          "memory_limit": 16
+        },
+        "domain-32768-forward": {
+          "memory_limit": 16
+        },
+        "overlap-32768-forward": {
+          "memory_limit": 16
+        },
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": {
+          "memory_limit": 16
+        }
+      },
+      "open-count": {
+        "leaf-32768-forward": 6.43078725,
+        "domain-32768-forward": 6.6641645,
+        "overlap-32768-forward": 11.22663175,
+        "split-32768-forward": {
+          "memory_limit": 16
+        },
+        "chain-32768-forward": 10.59219425
+      },
+      "open-pivot": {
+        "leaf-32768-forward": 0.858863,
+        "domain-32768-forward": 7.84895725,
+        "overlap-32768-forward": 16.89385175,
+        "split-32768-forward": 4.55402525,
+        "chain-32768-forward": 10.10545975
+      },
+      "open-lazy": {
+        "leaf-32768-forward": 1.24983,
+        "domain-32768-forward": 0.444359,
+        "overlap-32768-forward": 16.8725005,
+        "split-32768-forward": 4.4356135,
+        "chain-32768-forward": 18.18528125
+      },
+      "open-compact": {
+        "leaf-32768-forward": 0.52960225,
+        "domain-32768-forward": 0.42217,
+        "overlap-32768-forward": 16.568251,
+        "split-32768-forward": 4.29239025,
+        "chain-32768-forward": 11.90690125
+      }
+    }
+  }
+}

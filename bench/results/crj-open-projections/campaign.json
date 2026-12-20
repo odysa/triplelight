@@ -1,0 +1,146 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "7f59c2d62de9745357b095b5f1affe5eda805a6611d009d868d2318d73bb3e2c",
+      "release": "88f02dbea661229fd93e7fb21d528fc634135867e034ba992bea04c2044fcd2a"
+    },
+    "ids": {
+      "main": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a",
+      "release": "5141bca26a938bb3dfd9be12e2fc8bcea5b6c6337fae2a0af4e09e58dba2ba42"
+    }
+  },
+  "fixtures": {
+    "default1": {
+      "split": "open-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "open-witness",
+        "open-overlap",
+        "open-count",
+        "open-pivot",
+        "open-lazy",
+        "open-compact"
+      ],
+      "phases": [
+        "diagnostic"
+      ],
+      "sizes": [
+        16,
+        192
+      ],
+      "fanout": 3,
+      "families": [
+        "disjoint",
+        "leaf",
+        "domain",
+        "overlap",
+        "split",
+        "chain",
+        "cycle"
+      ],
+      "directions": [
+        "forward",
+        "reverse"
+      ]
+    },
+    "default8": {
+      "split": "open-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "open-witness",
+        "open-overlap",
+        "open-count",
+        "open-pivot",
+        "open-lazy",
+        "open-compact"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        16,
+        192
+      ],
+      "fanout": 3,
+      "families": [
+        "disjoint",
+        "leaf",
+        "domain",
+        "overlap",
+        "split",
+        "chain",
+        "cycle"
+      ],
+      "directions": [
+        "forward",
+        "reverse"
+      ]
+    },
+    "pressure1": {
+      "split": "open-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "open-witness",
+        "open-overlap",
+        "open-count",
+        "open-pivot",
+        "open-lazy",
+        "open-compact"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        32768
+      ],
+      "fanout": 3,
+      "families": [
+        "leaf",
+        "domain",
+        "overlap",
+        "split",
+        "chain"
+      ],
+      "directions": [
+        "forward"
+      ]
+    },
+    "pressure8": {
+      "split": "open-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "open-witness",
+        "open-overlap",
+        "open-count",
+        "open-pivot",
+        "open-lazy",
+        "open-compact"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        32768
+      ],
+      "fanout": 3,
+      "families": [
+        "leaf",
+        "domain",
+        "overlap",
+        "split",
+        "chain"
+      ],
+      "directions": [
+        "forward"
+      ]
+    }
+  }
+}

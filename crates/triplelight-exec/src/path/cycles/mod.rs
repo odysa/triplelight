@@ -2,7 +2,6 @@
 //! one-or-more links, only a vertex on a directed cycle can contribute.
 //! Work on the intersection of the predicate's subject and object IDs.
 //! No incoming/outgoing edge of a cycle can leave this candidate set.
-mod closed;
 
 use crate::{MemoryBudget, UNBOUND, storage_failure};
 use crate::model::TermId;
@@ -205,16 +204,16 @@ pub(super) fn retain(
 /// Select once per support build. Term IDs and downstream row order never
 /// use the packed representation. Native ranks remain the ordinary path.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Layout { Native, Narrow, Medium }
+pub(super) enum Layout { Native, Narrow, Medium }
 
 impl Layout {
-    fn packed(size: usize) -> Self {
+    pub(super) fn packed(size: usize) -> Self {
         if u16::try_from(size).is_ok() { Self::Narrow }
         else if u32::try_from(size).is_ok() { Self::Medium }
         else { Self::Native }
     }
 
-    fn costs(self, size: usize) -> (usize, u64) {
+    pub(super) fn costs(self, size: usize) -> (usize, u64) {
         match self {
             Self::Narrow => (size_of::<u16>(), Search::<u16>::bytes(size)),
             Self::Medium => (size_of::<u32>(), Search::<u32>::bytes(size)),
@@ -222,7 +221,7 @@ impl Layout {
         }
     }
 
-    fn retain(
+    pub(super) fn retain(
         self, ids: &mut Vec<TermId>, p: TermId, edges: &mut dyn Probe, budget: Option<&MemoryBudget>,
         label: impl FnMut(usize), check: impl Fn(),
     ) -> Option<()> {

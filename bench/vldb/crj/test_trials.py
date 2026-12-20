@@ -51,13 +51,13 @@ class CheckTrials(unittest.TestCase):
     def test_independent_variants(self):
         for arm in ("retire", "hub", "two"):
             self.assertEqual(controls(arm + "+@13"), dict(crj="paired", factor=arm, strip=13,
-                                                         strip_retire=True, diagonal=None, support=None, closed=None, bridge=None, domain=None))
+                                                         strip_retire=True, diagonal=None, open=None, support=None, closed=None, bridge=None, domain=None))
             self.assertFalse(controls(arm + "@2")["strip_retire"])
         for arm in ("matching@8", "retire@1", "two@02", "hub+@0", "diagonal-all", "paired@2"):
             with self.assertRaises(ValueError):
                 controls(arm)
         self.assertEqual(controls("auto"), dict(crj="auto", factor=None, strip=None,
-                                               strip_retire=False, diagonal=None, support=None, closed=None, bridge=None, domain=None))
+                                               strip_retire=False, diagonal=None, open=None, support=None, closed=None, bridge=None, domain=None))
         self.assertEqual(controls("integrated"), dict(controls("auto"), support="bits", closed="components"))
         self.assertIsNone(controls("meeting")["support"])
         self.assertIsNone(controls("disabled")["closed"])
@@ -79,7 +79,7 @@ class CheckTrials(unittest.TestCase):
 
     def test_legacy_controls_only_as_a_complete_inactive_extension(self):
         settings = {"main": controls("main")}
-        legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support", "bridge", "domain")}}
+        legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support", "bridge", "domain", "open")}}
         check_settings(settings, legacy)
         with self.assertRaises(ValueError):
             check_settings({"integrated": controls("integrated")}, legacy)
@@ -87,6 +87,21 @@ class CheckTrials(unittest.TestCase):
             check_settings(settings, {"main": dict(legacy["main"], closed=None)})
         with self.assertRaises(ValueError):
             check_settings(settings, {"main": dict(legacy["main"], factor="1")})
+
+    def test_open_policy_is_explicit_and_older_inactive_controls_remain_replayable(self):
+        meeting = controls("meeting")
+        self.assertIsNone(meeting["open"])
+        for plan in ("witness", "overlap", "count", "pivot", "lazy", "compact"):
+            self.assertEqual(controls("open-" + plan), dict(meeting, open=plan))
+        for invalid in ("open-", "open-off", "open-unknown"):
+            with self.assertRaises(ValueError):
+                controls(invalid)
+        old = {key: value for key, value in meeting.items() if key != "open"}
+        check_settings({"meeting": meeting}, {"meeting": old})
+        with self.assertRaises(ValueError):
+            check_settings({"open-lazy": controls("open-lazy")}, {"open-lazy": old})
+        with self.assertRaises(ValueError):
+            check_settings({"meeting": meeting}, {"meeting": dict(old, open="count")})
 
     def test_nearest_rank(self):
         self.assertEqual(percentile([i*1_000_000 for i in range(1, 101)], 99), 99)
