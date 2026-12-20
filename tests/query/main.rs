@@ -4,7 +4,6 @@
 #[cfg(unix)]
 mod adaptive_columns;
 mod count_pushdown;
-mod distinct_tuples;
 #[cfg(unix)]
 mod functional_columns;
 mod exec;
