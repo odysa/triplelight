@@ -150,6 +150,79 @@ fn anchored_membership_filters_stably_in_both_directions() {
     assert_eq!(enough.used(), 0);
 }
 
+fn path_producers() -> MemorySnapshot {
+    let mut nt = String::new();
+    for i in 0..32 {
+        nt.push_str(&format!("<urn:i{i}> <urn:entry> <urn:tag> .\n"));
+        for j in 0..8 {
+            let x = format!("<urn:x{i}_{j}>");
+            nt.push_str(&format!("<urn:i{i}> <urn:edge> {x} .\n{x} <urn:inverse> <urn:i{i}> .\n"));
+            nt.push_str(&format!("{x} <urn:cohort> <urn:yes> .\n{x} <urn:all> <urn:goal> .\n"));
+            if i % 16 == 0 && j < 2 {
+                nt.push_str(&format!("{x} <urn:loop> {x} .\n{x} <urn:via> <urn:middle> .\n"));
+            }
+        }
+    }
+    nt.push_str("<urn:middle> <urn:via> <urn:goal> .\n");
+    MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap()
+}
+
+#[test]
+fn membership_producers_match_unfused_order_and_multiplicity() {
+    let graph = path_producers();
+    let run = |projection: &str, body: &str, slice: &str| {
+        let q = format!("PREFIX : <urn:> SELECT {projection} WHERE {{ {body} }} {slice}");
+        let QueryResult::Solutions { rows, .. } = query(&graph, &q).unwrap() else { panic!("SELECT") };
+        rows
+    };
+    for (projection, producer, test, count) in [
+        ("?i ?x", "?i :entry :tag . ?i :edge ?x", "?x :via+ :goal", 4),
+        ("?i ?x", "?i :entry :tag . ?x :inverse ?i", ":goal ^(:via*) ?x", 4),
+        ("?i ?x", "?i :entry :tag . ?x :cohort :yes", "?x :via+ :goal", 128),
+        ("?i ?j ?x", "?i :entry :tag . ?j :edge ?x", ":goal (^:via)+ ?x", 128),
+        ("?i ?j ?x", "?i :entry :tag . ?x :inverse ?j", "?x :via* :missing", 0),
+        ("?i ?j ?x", "?i :entry :tag . ?x :inverse ?j", "?x :via+ :goal", 128),
+        ("?i ?x", "?x :loop ?x . ?i :entry :tag", "?x :via* :goal", 128),
+        ("?i ?x", "?i :entry :tag . ?x :cohort :yes . ?i :edge ?x", "?x :via+ :goal", 4),
+        ("?i ?x", "?i :entry :tag . ?i ?pred ?x", "?x :via+ :goal", 4),
+    ] {
+        // BIND between the producer and closure keeps the same mappings
+        // but prevents the BGP + Path optimization.
+        let fused = format!("{producer} . {test}");
+        let reference = format!("{producer} . BIND (1 AS ?guard) {test}");
+        let rows = run(projection, &fused, "");
+        assert_eq!(rows.len(), count, "{fused}");
+        assert_eq!(rows, run(projection, &reference, ""), "{fused}");
+        assert_eq!(run(projection, &fused, "OFFSET 1 LIMIT 2"),
+                   run(projection, &reference, "OFFSET 1 LIMIT 2"), "{fused}");
+    }
+    let hidden = run("?i", "?i :entry :tag . ?i :edge/:via+ :goal", "");
+    assert_eq!(hidden.len(), 4);
+    assert_eq!(hidden[0], hidden[1]);
+    assert_eq!(hidden[2], hidden[3]);
+}
+
+#[test]
+fn membership_selection_precedes_a_disconnected_product_under_budget() {
+    use triplelight::exec::{query_with, MemoryBudget, Options, QueryErrorKind};
+    let graph = path_producers();
+    let budget = MemoryBudget::new(32 * 1024);
+    let opts = Options { memory_budget: Some(&budget), ..Default::default() };
+    let run = |p: &str| {
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ ?i :entry :tag . ?j :edge ?x . ?x :{p}+ :goal }}");
+        query_with(&graph, &q, &opts)
+    };
+    // The unfiltered 32 × 256 product needs at least 192 KiB of flat
+    // IDs. Only four distinct candidates can reach the target via :via.
+    for _ in 0..2 {
+        let QueryResult::Solutions { rows, .. } = run("via").unwrap() else { panic!("SELECT") };
+        assert_eq!(rows.len(), 128);
+        assert_eq!(budget.used(), 0);
+        assert_eq!(run("all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
+        assert_eq!(budget.used(), 0);
+    }
+}
+
 #[test]
 fn anchored_membership_uses_only_the_active_snapshot() {
     use triplelight::exec::query_dataset_with;
@@ -166,15 +239,26 @@ fn anchored_membership_uses_only_the_active_snapshot() {
         DatasetChange::Quad(GraphTarget::Named(iri("left")), Change::Insert, edge("a","b")),
         DatasetChange::Quad(GraphTarget::Named(iri("right")), Change::Insert, edge("b","goal")),
     ]).unwrap().0;
-    let evaluate = |ds: &Overlay, from: &str, select: &str| {
-        let q = format!("PREFIX : <urn:> SELECT ?x {from} WHERE {{ {select} {{ VALUES ?x {{ :a :b :c :new :a }} ?x :p+ :goal }} }}");
+    let evaluate = |ds: &Overlay, from: &str, select: &str, body: &str| {
+        let q = format!("PREFIX : <urn:> SELECT ?x {from} WHERE {{ {select} {{ {body} }} }}");
         let QueryResult::Solutions { rows, .. } = query_dataset_with(ds, ds, &q, &Default::default()).unwrap() else { panic!("SELECT") };
         rows.into_iter().map(|r| r[0].as_ref().unwrap().to_string()).collect::<Vec<_>>()
     };
-    assert_eq!(evaluate(&edited, "", ""), ["<urn:c>", "<urn:new>"]);
-    assert_eq!(evaluate(&edited, "", "GRAPH ?g"), ["<urn:b>"]);
-    assert_eq!(evaluate(&edited, "FROM :left FROM :right", ""), ["<urn:a>", "<urn:b>", "<urn:a>"]);
-    assert_eq!(evaluate(&old, "", ""), ["<urn:a>", "<urn:b>", "<urn:c>", "<urn:a>"]);
+    let values = "VALUES ?x { :a :b :c :new :a } ?x :p+ :goal";
+    assert_eq!(evaluate(&edited, "", "", values), ["<urn:c>", "<urn:new>"]);
+    assert_eq!(evaluate(&edited, "", "GRAPH ?g", values), ["<urn:b>"]);
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", values), ["<urn:a>", "<urn:b>", "<urn:a>"]);
+    assert_eq!(evaluate(&old, "", "", values), ["<urn:a>", "<urn:b>", "<urn:c>", "<urn:a>"]);
+
+    // A repeated producer must still bind its key just once. Crossing
+    // the two named graphs is possible only in the merged default graph.
+    let producer = "?x :p ?y . ?x :p ?y . ?y :p+ :goal";
+    assert!(evaluate(&edited, "", "", producer).is_empty());
+    assert!(evaluate(&edited, "", "GRAPH ?g", producer).is_empty());
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", producer), ["<urn:a>"]);
+    let mut old_rows = evaluate(&old, "", "", producer);
+    old_rows.sort();
+    assert_eq!(old_rows, ["<urn:a>", "<urn:b>"]);
 }
 
 #[test]
@@ -208,18 +292,22 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
             self.graph.seek(p, k, from)
         }
     }
-    let q = "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }";
-    for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
-        let snap = Meter {
-            graph: MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap(),
-            interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
-            seeks: 0.into(),
-        };
-        let memory = MemoryBudget::new(8192);
-        let opts = Options { interrupt: snap.interrupt.as_ref(), memory_budget: Some(&memory), ..Default::default() };
-        assert_eq!(query_with(&snap, q, &opts).unwrap_err().kind, expected);
-        assert!(snap.seeks.load(Ordering::Relaxed) >= 2);
-        assert_eq!(memory.used(), 0);
+    for q in [
+        "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
+    ] {
+        for expected in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
+            let snap = Meter {
+                graph: MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap(),
+                interrupt: (expected == QueryErrorKind::Cancelled).then(Interrupt::default),
+                seeks: 0.into(),
+            };
+            let memory = MemoryBudget::new(8192);
+            let opts = Options { interrupt: snap.interrupt.as_ref(), memory_budget: Some(&memory), ..Default::default() };
+            assert_eq!(query_with(&snap, q, &opts).unwrap_err().kind, expected);
+            assert!(snap.seeks.load(Ordering::Relaxed) >= 2);
+            assert_eq!(memory.used(), 0);
+        }
     }
 }
 

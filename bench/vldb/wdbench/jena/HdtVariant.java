@@ -110,11 +110,13 @@ public final class HdtVariant extends FourSectionDictionary {
         }
     }
 
+    static HDT checkedView(HDT source, String[] args) {
+        var terms = new HdtVariant(source.getDictionary(), args);
+        terms.verify(source.getTriples());
+        return new View(source, terms);
+    }
+
     public static void main(String[] args) throws Exception {
-        HdtReference.run(args, source -> {
-            var terms = new HdtVariant(source.getDictionary(), args);
-            terms.verify(source.getTriples());
-            return new View(source, terms);
-        });
+        HdtReference.run(args, source -> checkedView(source, args));
     }
 }

@@ -200,11 +200,12 @@ def digest(names, bindings, runs, ordered, max_rows):
     return [count, h.hexdigest()]
 
 
-def select(reader, runs, ordered):
+def select(reader, runs, ordered, expected_names):
     names = answer = deferred = None
     for key in reader.members({"head", "results"}):
         if key == "head":
             names = columns(reader.value("{"))
+            require(expected_names is None or set(names) == expected_names)
             continue
         for field in reader.members({"bindings", "ordered", "distinct"}):
             if field != "bindings":
@@ -225,11 +226,12 @@ def select(reader, runs, ordered):
     return answer
 
 
-def verify(stream, *, ordered=False, max_rows=DEFAULT_ROWS, max_bytes=DEFAULT_BYTES, scratch_bytes=DEFAULT_SCRATCH):
+def verify(stream, *, ordered=False, max_rows=DEFAULT_ROWS, max_bytes=DEFAULT_BYTES,
+           scratch_bytes=DEFAULT_SCRATCH, expected_names=None):
     with tempfile.TemporaryDirectory(prefix="select-") as root:
         reader = Reader(stream, max_bytes, max_rows)
         runs = Runs(Path(root), scratch_bytes)
-        answer = select(reader, runs, ordered)
+        answer = select(reader, runs, ordered, expected_names)
         return dict(typed=answer, bytes=reader.total, wire_sha256=reader.wire.hexdigest(),
                     ordered=ordered, spill_bytes_peak=runs.peak)
 
