@@ -126,6 +126,15 @@ impl Lexicon {
         Ok(())
     }
 
+    pub(super) fn reserved_bytes(&self) -> usize {
+        let storage = self
+            .pages
+            .iter()
+            .map(|p| p.bytes.capacity() + p.ends.capacity() * 4)
+            .sum::<usize>();
+        storage + self.slots.capacity() * 4 + self.pages.capacity() * std::mem::size_of::<Page>()
+    }
+
     pub(super) fn code(&self, raw: &[u8], predicate: bool) -> Option<u32> {
         self.probe(raw, predicate).ok()
     }

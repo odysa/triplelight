@@ -8,10 +8,11 @@ use hdt::Hdt;
 use lexicon::Lexicon;
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
 
 const WDBENCH_ROWS: usize = 1_257_169_959;
+const MAX_ROW: u64 = 32 << 20;
 const HDT_EDGES: usize = 1_253_567_798;
 
 /// The sorted HDT edge list can be indexed by subject. Predicate ranks
@@ -43,6 +44,7 @@ impl Graph {
         Hdt::read_header(&mut reader).map_err(bad)?;
         let mut terms = Lexicon::new(domains)?;
         dictionary::visit_raw(&mut reader, counts, |raw| terms.push(raw))?;
+        eprintln!("{} bytes reserved by lexical index", terms.reserved_bytes());
         eprintln!(
             "checked {} HDT dictionary fields",
             counts.iter().sum::<usize>()
@@ -122,7 +124,13 @@ impl Graph {
         let mut scratch = Vec::new();
         loop {
             line.clear();
-            let n = input.read_until(b'\n', &mut line)?;
+            let n = input
+                .by_ref()
+                .take(MAX_ROW + 1)
+                .read_until(b'\n', &mut line)?;
+            if n as u64 > MAX_ROW {
+                return Err(bad("source row exceeds 32 MiB"));
+            }
             if n == 0 {
                 break;
             }
