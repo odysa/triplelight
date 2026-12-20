@@ -1,6 +1,7 @@
 //! Rows follow the ordinary closure's source order and first discovery
 //! order. The suffix contributes one copy for every outgoing endpoint.
-use super::super::super::{FastSet, Pair, UNBOUND, Witness, Witnesses};
+use super::super::super::{FastSet, Pair, UNBOUND};
+use super::super::witness::{Witness, Witnesses};
 use super::{Diagnostics, Perm, Plan, Row, Scope, Snapshot, Suffix, TermId, storage_failure};
 
 impl Suffix {

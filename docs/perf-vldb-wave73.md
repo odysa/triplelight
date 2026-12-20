@@ -27,7 +27,7 @@ flowchart TB
   end
 ```
 
-[Witness propagation](../crates/triplelight-exec/src/path/witness.rs) labels a vertex with one known middle term until two distinct terms meet. A label can change at most twice. Shared discovery only proves which starts can succeed. Ambiguous starts still enumerate their witnesses, using the [ordered replay rules](perf-vldb-wave45.md). Restricting the [producer](../crates/triplelight-exec/src/path/witness/producer.rs) does not turn it into a set. Inside a closure, visiting a vertex twice produces no second endpoint. Outside it, a repeated alternative contributes another bag occurrence.
+[Witness propagation](../crates/triplelight-exec/src/path/sequence/witness/mod.rs) labels a vertex with one known middle term until two distinct terms meet. A label can change at most twice. Shared discovery only proves which starts can succeed. Ambiguous starts still enumerate their witnesses, using the [ordered replay rules](perf-vldb-wave45.md). Restricting the [producer](../crates/triplelight-exec/src/path/sequence/witness/producer.rs) does not turn it into a set. Inside a closure, visiting a vertex twice produces no second endpoint. Outside it, a repeated alternative contributes another bag occurrence.
 
 The source proof needs a fresh middle variable. It bounds labels by the smallest available incident predicate range and charges memory and edge visits. The product and star operators decline broad or skewed candidates. A missing step can still succeed by identity in a nullable path. The integration includes the [Wave 67](perf-vldb-wave67.md) missing-predicate tests and retains every occurrence of a known alternative.
 
