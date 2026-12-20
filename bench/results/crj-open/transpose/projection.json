@@ -1,0 +1,26 @@
+{
+  "heap_mib": 768,
+  "source_sha256": "0dbf5f52767ed7f8316dc5e55dd814a253b248ea5aae701f0928b85c7cb94b3e",
+  "driver_sha256": "0c0aa711264d1ca4312fd0faad624bc3bcda9fb66e481ae52de6d6e72305edd8",
+  "reference_sha256": "20e216efa467e363f89a78c75f69c1e2f32ca652e5019f152fbc2405a85078c7",
+  "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "query_sha256": {
+    "paths/143": "6ca638bdcd5dae1b6e4d9c92305842e09c386a596c32a75c4cd7ba9c2f088a25",
+    "paths/144": "5cc9424739b1a7c8f64ac648324d4a3e04e4239e6ca102cdd1efbf81f6da054f",
+    "paths/155": "811579607d09c5f9dbb8c6dad1f842e5dcfe5bed6b12e0d219aa0510971ee3aa"
+  },
+  "answers": {
+    "paths/143": {
+      "keys": 70,
+      "edges": 77
+    },
+    "paths/144": {
+      "keys": 1758,
+      "edges": 2305
+    },
+    "paths/155": {
+      "keys": 119888,
+      "edges": 169624
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "heap_mib": 384,
+  "files": {
+    "HdtProjection.java": "81ffb4d04a90c25a89ddc3c9d3242c5c3dc2a2d3495bbaf6ff89fb7fb70e481f",
+    "projection.py": "2d0a96adaffcd6f25f609500b8f2c6bcd65a18be1936fce937fd803671dc74b7"
+  },
+  "exit": 1,
+  "error": [
+    "Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space",
+    "\tat java.base/java.util.Arrays.copyOf(Arrays.java:3623)",
+    "\tat java.base/java.util.BitSet.ensureCapacity(BitSet.java:340)",
+    "\tat java.base/java.util.BitSet.expandTo(BitSet.java:355)",
+    "\tat java.base/java.util.BitSet.set(BitSet.java:450)",
+    "\tat HdtProjection.observe(HdtProjection.java:20)",
+    "\tat HdtProjection.main(HdtProjection.java:54)"
+  ]
+}
