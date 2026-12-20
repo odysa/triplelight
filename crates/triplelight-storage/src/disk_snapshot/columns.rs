@@ -1,11 +1,11 @@
-//! Bounded second-touch admission for exact PSO projections. Only predicate
+//! Bounded admission for exact PSO projections. Only predicate
 //! metadata and complete columns survive a request. Other readers keep using
 //! the index while one caller stages a prospective replacement.
 //!
-//! Two touches can fill free space. Replacing a resident takes a third
-//! touch and strictly higher recent demand. An equal-frequency tie does not
-//! repay the cost of rebuilding an evicted column. Among eligible
-//! victims, evict the least recently used first.
+//! Scores halve at shared 64-probe boundaries. Within an epoch, two touches
+//! can fill free space. A replacement needs at least three and strictly
+//! higher recent demand. Equal scores protect residents from repeated
+//! rebuilding. Among eligible victims, evict the least recently used first.
 //! Eviction is per predicate. A caller holding the first half of a pair
 //! pins that projection while looking up the second half.
 use crate::disk_index::DiskIndex;
@@ -20,6 +20,7 @@ const MAX_RESIDENT: usize = 256;
 // Keep room for probation even if every resident slot is in use.
 const MAX_ENTRIES: usize = 2 * MAX_RESIDENT;
 const MAX_HEAT: u8 = 15;
+const EPOCH: u64 = 64;
 
 enum State {
     Candidate,
@@ -45,9 +46,9 @@ struct Entry {
 
 impl Entry {
     fn score(&self, now: u64) -> u8 {
-        // Each 64 probes of inactivity halve this four-bit counter. Even
-        // saturated residents yield to a sustained change in demand.
-        self.heat >> ((now - self.last) / 64).min(4)
+        // Age all entries at the same probe boundaries, evaluated lazily.
+        // A single hit cannot restart a whole period for an old resident.
+        self.heat >> (now / EPOCH - self.last / EPOCH).min(4)
     }
 
     fn touch(&mut self, now: u64) {
@@ -416,29 +417,96 @@ mod tests {
         assert_eq!(residents(&cache), [1, 4]);
     }
 
+    fn pair(cache: &Columns, index: &DiskIndex, p: u64) -> bool {
+        let key = probe(cache, index, 1);
+        let link = probe(cache, index, p);
+        key.is_some() && link.is_some()
+    }
+
     #[test]
-    fn saturated_ties_retain_residents_until_idle() {
-        let index = index("saturated");
+    fn balanced_cycles_do_not_repeatedly_rebuild_residents() {
+        let index = index("balanced");
+        let cache = Columns::new(2 * ONE);
+        for _ in 0..16 {
+            pair(&cache, &index, 2);
+        }
+        // A competitor reaching the same heat as a resident stays on
+        // probation. Neither predicate is repeatedly rebuilt.
+        for _ in 0..128 {
+            assert!(!pair(&cache, &index, 3));
+            assert!(pair(&cache, &index, 2));
+        }
+        assert_eq!(residents(&cache), [1, 2]);
+
+        // Reversing the order lets predicate 3 take a one-touch lead at
+        // probe 128. The new resident must then enjoy the same tie protection.
+        let cache = Columns::new(2 * ONE);
+        for _ in 0..16 {
+            pair(&cache, &index, 2);
+        }
+        for i in 1..=128 {
+            assert_eq!(pair(&cache, &index, 2), i <= 24);
+            assert_eq!(pair(&cache, &index, 3), i >= 24);
+        }
+        assert_eq!(residents(&cache), [1, 3]);
+    }
+
+    #[test]
+    fn first_probe_immediately_before_an_epoch_can_age_away() {
+        let index = index("cold-epoch");
         let cache = Columns::new(ONE);
-        for _ in 0..MAX_HEAT {
-            probe(&cache, &index, 1);
+        for p in 10..72 {
+            assert!(probe(&cache, &index, p).is_none());
         }
-        for _ in 0..3 {
-            for _ in 0..MAX_HEAT {
-                assert!(
-                    cache
-                        .get(&index, TermId(2), u64::MAX, &no_scan, true)
-                        .unwrap()
-                        .is_none()
-                );
+        assert!(probe(&cache, &index, 1).is_none()); // probe 63
+        assert!(probe(&cache, &index, 1).is_none()); // probe 64
+        assert!(probe(&cache, &index, 1).is_some());
+    }
+
+    #[test]
+    fn a_rare_revisit_does_not_reset_a_saturated_residents_age() {
+        let index = index("interleave");
+        let cache = Columns::new(2 * ONE);
+        for _ in 0..16 {
+            pair(&cache, &index, 2);
+        }
+        let mut available = 0;
+        for _ in 0..4 {
+            for _ in 0..20 {
+                available += usize::from(pair(&cache, &index, 3));
             }
-            assert!(probe(&cache, &index, 1).is_some());
+            assert!(!pair(&cache, &index, 2));
         }
-        for _ in 1..64 {
-            assert!(probe(&cache, &index, 2).is_none());
+        // At probe 64 the candidate gains its first strict lead. The
+        // incumbent would otherwise stay saturated under this 20:1 mix.
+        assert_eq!(available, 65);
+        assert_eq!(residents(&cache), [1, 3]);
+    }
+
+    #[test]
+    fn epoch_boundary_between_pair_probes_preserves_pins() {
+        let index = index("pair-epoch");
+        let cache = Columns::new(2 * ONE);
+        for _ in 0..15 {
+            pair(&cache, &index, 2);
         }
-        assert!(probe(&cache, &index, 2).is_some());
-        assert_eq!(residents(&cache), [2]);
+        let old = probe(&cache, &index, 2).unwrap();
+        probe(&cache, &index, 1);
+        for _ in 0..15 {
+            assert!(!pair(&cache, &index, 3));
+        }
+        let key = probe(&cache, &index, 1).unwrap(); // probe 63
+        assert!(
+            cache
+                .get(&index, TermId(3), u64::MAX, &no_scan, true)
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(residents(&cache), [1, 2]);
+        drop(old);
+        assert!(probe(&cache, &index, 3).is_some());
+        assert!(Arc::ptr_eq(&key, &probe(&cache, &index, 1).unwrap()));
+        assert_eq!(residents(&cache), [1, 3]);
     }
 
     #[test]
