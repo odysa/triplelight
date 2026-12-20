@@ -1,0 +1,457 @@
+{
+  "demand_sha256": "91f3ec91e424dbd20fe9f60dfe1cbe485d132122873b8decd4a1baf07b8e63e7",
+  "effects": {
+    "priced": {
+      "overall": {
+        "added": {
+          "f": {
+            "cells": 0,
+            "ends": 9,
+            "events": 25,
+            "fresh": 15,
+            "repeat": 1,
+            "roles": 2
+          },
+          "r": {
+            "cells": 13,
+            "ends": 38,
+            "events": 64,
+            "fresh": 26,
+            "repeat": 0,
+            "roles": 7
+          }
+        },
+        "lost": {
+          "f": {
+            "cells": 1,
+            "ends": 11,
+            "events": 24,
+            "fresh": 11,
+            "repeat": 2,
+            "roles": 3
+          },
+          "r": {
+            "cells": 3,
+            "ends": 9,
+            "events": 12,
+            "fresh": 1,
+            "repeat": 2,
+            "roles": 4
+          }
+        }
+      },
+      "totals": {
+        "both": {
+          "descent_groups": 1,
+          "descent_no": 1,
+          "distinct": 102271,
+          "edges": 272656,
+          "events": 478001,
+          "items": 102271,
+          "paid": 887085,
+          "rounds": 349873,
+          "transfer_no": 4
+        },
+        "descent": {
+          "descent_groups": 1,
+          "descent_no": 3,
+          "distinct": 102271,
+          "edges": 272656,
+          "events": 478001,
+          "items": 102271,
+          "paid": 887085,
+          "rounds": 349944,
+          "transfer_no": 0
+        },
+        "plain": {
+          "descent_groups": 0,
+          "descent_no": 0,
+          "distinct": 102262,
+          "edges": 272630,
+          "events": 477948,
+          "items": 102262,
+          "paid": 886996,
+          "rounds": 349854,
+          "transfer_no": 0
+        },
+        "transfer": {
+          "descent_groups": 0,
+          "descent_no": 0,
+          "distinct": 102262,
+          "edges": 272630,
+          "events": 477948,
+          "items": 102262,
+          "paid": 886996,
+          "rounds": 349799,
+          "transfer_no": 4
+        }
+      },
+      "transfer": {
+        "added": {
+          "f": {
+            "cells": 0,
+            "ends": 0,
+            "events": 0,
+            "fresh": 0,
+            "repeat": 0,
+            "roles": 0
+          },
+          "r": {
+            "cells": 0,
+            "ends": 0,
+            "events": 1,
+            "fresh": 1,
+            "repeat": 0,
+            "roles": 1
+          }
+        },
+        "lost": {
+          "f": {
+            "cells": 0,
+            "ends": 0,
+            "events": 0,
+            "fresh": 0,
+            "repeat": 0,
+            "roles": 0
+          },
+          "r": {
+            "cells": 0,
+            "ends": 0,
+            "events": 1,
+            "fresh": 1,
+            "repeat": 0,
+            "roles": 1
+          }
+        }
+      },
+      "with_transfer": {
+        "bypassed_events": 151,
+        "bypassed_rounds": 47,
+        "catch_up_events": 11597,
+        "common_events": 65337,
+        "common_rounds": 51321,
+        "delta": {
+          "added": {
+            "f": {
+              "cells": 0,
+              "ends": 9,
+              "events": 25,
+              "fresh": 15,
+              "repeat": 1,
+              "roles": 2
+            },
+            "r": {
+              "cells": 13,
+              "ends": 38,
+              "events": 63,
+              "fresh": 25,
+              "repeat": 0,
+              "roles": 6
+            }
+          },
+          "lost": {
+            "f": {
+              "cells": 1,
+              "ends": 11,
+              "events": 24,
+              "fresh": 11,
+              "repeat": 2,
+              "roles": 3
+            },
+            "r": {
+              "cells": 3,
+              "ends": 9,
+              "events": 11,
+              "fresh": 0,
+              "repeat": 2,
+              "roles": 3
+            }
+          }
+        },
+        "members": 3,
+        "sources": 3,
+        "targets": 1
+      },
+      "without_transfer": {
+        "bypassed_events": 151,
+        "bypassed_rounds": 47,
+        "catch_up_events": 11597,
+        "common_events": 65336,
+        "common_rounds": 51327,
+        "delta": {
+          "added": {
+            "f": {
+              "cells": 0,
+              "ends": 9,
+              "events": 25,
+              "fresh": 15,
+              "repeat": 1,
+              "roles": 2
+            },
+            "r": {
+              "cells": 13,
+              "ends": 38,
+              "events": 63,
+              "fresh": 25,
+              "repeat": 0,
+              "roles": 6
+            }
+          },
+          "lost": {
+            "f": {
+              "cells": 1,
+              "ends": 11,
+              "events": 24,
+              "fresh": 11,
+              "repeat": 2,
+              "roles": 3
+            },
+            "r": {
+              "cells": 3,
+              "ends": 9,
+              "events": 11,
+              "fresh": 0,
+              "repeat": 2,
+              "roles": 3
+            }
+          }
+        },
+        "members": 3,
+        "sources": 3,
+        "targets": 1
+      }
+    },
+    "unit": {
+      "overall": {
+        "added": {
+          "f": {
+            "cells": 0,
+            "ends": 0,
+            "events": 0,
+            "fresh": 0,
+            "repeat": 0,
+            "roles": 0
+          },
+          "r": {
+            "cells": 32,
+            "ends": 22,
+            "events": 107,
+            "fresh": 82,
+            "repeat": 3,
+            "roles": 6
+          }
+        },
+        "lost": {
+          "f": {
+            "cells": 0,
+            "ends": 18,
+            "events": 39,
+            "fresh": 17,
+            "repeat": 4,
+            "roles": 1
+          },
+          "r": {
+            "cells": 28,
+            "ends": 0,
+            "events": 44,
+            "fresh": 44,
+            "repeat": 0,
+            "roles": 2
+          }
+        }
+      },
+      "totals": {
+        "both": {
+          "descent_groups": 1,
+          "descent_no": 1,
+          "distinct": 167269,
+          "edges": 315202,
+          "events": 527070,
+          "rounds": 263474,
+          "transfer_no": 4
+        },
+        "descent": {
+          "descent_groups": 1,
+          "descent_no": 3,
+          "distinct": 167269,
+          "edges": 315202,
+          "events": 527070,
+          "rounds": 263474,
+          "transfer_no": 0
+        },
+        "plain": {
+          "descent_groups": 0,
+          "descent_no": 0,
+          "distinct": 167265,
+          "edges": 315182,
+          "events": 527046,
+          "rounds": 263411,
+          "transfer_no": 0
+        },
+        "transfer": {
+          "descent_groups": 0,
+          "descent_no": 0,
+          "distinct": 167265,
+          "edges": 315182,
+          "events": 527046,
+          "rounds": 263411,
+          "transfer_no": 4
+        }
+      },
+      "transfer": {
+        "added": {
+          "f": {
+            "cells": 0,
+            "ends": 0,
+            "events": 0,
+            "fresh": 0,
+            "repeat": 0,
+            "roles": 0
+          },
+          "r": {
+            "cells": 0,
+            "ends": 0,
+            "events": 0,
+            "fresh": 0,
+            "repeat": 0,
+            "roles": 0
+          }
+        },
+        "lost": {
+          "f": {
+            "cells": 0,
+            "ends": 0,
+            "events": 0,
+            "fresh": 0,
+            "repeat": 0,
+            "roles": 0
+          },
+          "r": {
+            "cells": 0,
+            "ends": 0,
+            "events": 0,
+            "fresh": 0,
+            "repeat": 0,
+            "roles": 0
+          }
+        }
+      },
+      "with_transfer": {
+        "bypassed_events": 204,
+        "bypassed_rounds": 51,
+        "catch_up_events": 369411,
+        "common_events": 75392,
+        "common_rounds": 37635,
+        "delta": {
+          "added": {
+            "f": {
+              "cells": 0,
+              "ends": 0,
+              "events": 0,
+              "fresh": 0,
+              "repeat": 0,
+              "roles": 0
+            },
+            "r": {
+              "cells": 32,
+              "ends": 22,
+              "events": 107,
+              "fresh": 82,
+              "repeat": 3,
+              "roles": 6
+            }
+          },
+          "lost": {
+            "f": {
+              "cells": 0,
+              "ends": 18,
+              "events": 39,
+              "fresh": 17,
+              "repeat": 4,
+              "roles": 1
+            },
+            "r": {
+              "cells": 28,
+              "ends": 0,
+              "events": 44,
+              "fresh": 44,
+              "repeat": 0,
+              "roles": 2
+            }
+          }
+        },
+        "members": 3,
+        "sources": 3,
+        "targets": 1
+      },
+      "without_transfer": {
+        "bypassed_events": 204,
+        "bypassed_rounds": 51,
+        "catch_up_events": 369411,
+        "common_events": 75392,
+        "common_rounds": 37635,
+        "delta": {
+          "added": {
+            "f": {
+              "cells": 0,
+              "ends": 0,
+              "events": 0,
+              "fresh": 0,
+              "repeat": 0,
+              "roles": 0
+            },
+            "r": {
+              "cells": 32,
+              "ends": 22,
+              "events": 107,
+              "fresh": 82,
+              "repeat": 3,
+              "roles": 6
+            }
+          },
+          "lost": {
+            "f": {
+              "cells": 0,
+              "ends": 18,
+              "events": 39,
+              "fresh": 17,
+              "repeat": 4,
+              "roles": 1
+            },
+            "r": {
+              "cells": 28,
+              "ends": 0,
+              "events": 44,
+              "fresh": 44,
+              "repeat": 0,
+              "roles": 2
+            }
+          }
+        },
+        "members": 3,
+        "sources": 3,
+        "targets": 1
+      }
+    }
+  },
+  "id": "c2rpqs/143",
+  "memo": {
+    "dual": 0,
+    "edge_items": 150775,
+    "edges": 402522,
+    "events": 647158,
+    "items": 215309,
+    "paid": 215309,
+    "reused": 431849,
+    "reused_edges": 251747,
+    "rounds": 323579
+  },
+  "pairs": 413014,
+  "positive": 8707,
+  "prefix_opt": 397758,
+  "reader_requests": 71058,
+  "rows": 15207731,
+  "sources": 16096,
+  "targets": 16096,
+  "trace_sha256": "035692d71942d0878bbdb8ab6b522566f05451e712207e64a168d0b984105685"
+}
