@@ -253,7 +253,7 @@ impl Meter {
 
     pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
         let fallback = matches!(reason, "capacity" | "policy" | "staging");
-        let eligible = fallback || matches!(reason, "eligible" | "observe_capacity" | "auto_hold");
+        let eligible = fallback || matches!(reason, "eligible" | "observe_capacity");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
         let known = walk.is_some_and(|w| w.predicate.is_some());

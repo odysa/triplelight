@@ -16,6 +16,10 @@ use protocol::{Config, Counts, Mode, Pair, config};
 use search::{Hub, Mark, Searches};
 use telemetry::Meter;
 
+pub(super) fn adaptive() -> bool {
+    config().is_some_and(|cfg| cfg.mode == Mode::Auto)
+}
+
 pub(super) fn skipped(rows: usize, reason: &str) {
     if let Some(cfg) = config() { Meter::default().report((cfg, cfg.mode), None, rows, Counts::default(), reason, 0) }
 }
@@ -109,13 +113,18 @@ impl<'g> Crj<'g> {
     ) -> Option<Self> {
         let space = Space::new(budget, input, interrupt)?;
         let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero);
-        Some(Self { cfg, mode: cfg.mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
+        // The adaptive policy keeps full meeting state for row filters.
+        // A global count can specialize this before its first event.
+        let mode = if cfg.mode == Mode::Auto { Mode::Meeting } else { cfg.mode };
+        Some(Self { cfg, mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
     }
 
     /// Retirement requires exact positive-length arrivals on each side.
     /// An ordinary row plan handles zero-length identities separately.
-    fn can_retire(&self) -> bool {
-        self.mode == Mode::Paired && !self.walk.zero && self.walk.predicate.is_some() && self.calls == 0
+    fn start_product(&mut self) -> bool {
+        if self.calls != 0 || self.walk.zero || self.walk.predicate.is_none() { return false }
+        if self.cfg.mode == Mode::Auto { self.mode = Mode::Paired }
+        self.mode == Mode::Paired
     }
 
     fn check(&self) { self.space.check() }
@@ -222,6 +231,7 @@ impl<'g> Crj<'g> {
         let policy = match &hub {
             Some(Hub::Two { .. }) => Mode::Two,
             Some(Hub::First { .. }) => Mode::Hub,
+            None if self.cfg.mode == Mode::Auto => self.mode,
             None => self.cfg.mode,
         };
         if self.calls == 0 && self.mode == Mode::Paired { self.mode = policy }
@@ -291,7 +301,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// producer must discard any partial output if a test returns None.
     pub(crate) fn crj_pairs(&self, path: &Ppe) -> Option<super::Crj<'_>> {
         let cfg = config()?;
-        if matches!(cfg.mode, Mode::Observe | Mode::Auto) { return None }
+        if cfg.mode == Mode::Observe { return None }
         let walk = Walk::from_path(&self.resolve_path(path), false)?;
         if walk.once { return None }
         on_data!(self, |g| Crj::new(g, walk, cfg, self.budget, 0, self.interrupt))
@@ -302,9 +312,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let n = rows.len();
         let walk = Walk::from_path(p, false);
         let report = |reason, counts| Meter::default().report((cfg, cfg.mode), walk.as_ref(), n, counts, reason, 0);
-        let diagonal = if cfg.mode == Mode::Meeting && rectangle::strip_slots().is_none()
+        let diagonal = if rectangle::strip_slots().is_none()
             && matches!((s, o), (Endpoint::Column(a), Endpoint::Column(b)) if a == b) {
-            returns::policy()
+            match cfg.mode {
+                Mode::Meeting => returns::policy(),
+                Mode::Auto => Some(returns::Sharing::Prune),
+                _ => None,
+            }
         } else { None };
         let slots = match columns(s, o, walk.as_ref(), rows, diagonal.is_some(), || self.check()) {
             Ok(slots) => slots,
@@ -335,10 +349,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let counts = count(rows, slots, input, self.budget, || self.check());
             let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
             report(reason, counts.unwrap_or_default());
-            return false
-        }
-        if cfg.mode == Mode::Auto {
-            report("auto_hold", Counts::default());
             return false
         }
         // A declined strip plan must not retry with unlimited root retention.

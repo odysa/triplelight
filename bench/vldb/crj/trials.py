@@ -48,7 +48,7 @@ def controls(arm):
     elif arm == "meeting_filter":
         factor = "1"
     else:
-        require(arm in POLICIES or arm in FACTORS, "unknown policy")
+        require(arm == "auto" or arm in POLICIES or arm in FACTORS, "unknown policy")
     if arm in ("main", "disabled"):
         crj = None
     elif diagonal is not None or arm == "meeting_filter":
@@ -154,7 +154,7 @@ def run(args):
             vars(args).update(settings[arm])
             modes = {"hub": ("hub",), "matching": ("hub",), "two": ("two",), "two_matched": ("two",)}
             args.factor_path = (args.output.resolve() / f"factor-{start}.jsonl"
-                                if args.diagnostics and args.factor else None)
+                                if args.diagnostics and (args.factor or args.crj == "auto") else None)
             args.dispatch_path = args.output.resolve() / f"events-{start}.jsonl" if args.diagnostics else None
             with (args.dispatch_path.open("x+b") if args.dispatch_path else nullcontext()) as log:
                 private = args.factor_path.open("x+b") if args.factor_path else nullcontext()
@@ -186,7 +186,7 @@ def main(argv=None):
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
     p.add_argument("--policies", nargs="+", default=list(POLICIES),
-                   help="Standard policies, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                   help="Standard policies, auto, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):

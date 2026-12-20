@@ -11,6 +11,8 @@ COUNTERS = ("rows", "sources", "targets", "pairs", "events", "edges", "seeks", "
 
 def batches(stream, strategy, *, extra_modes=()):
     """One writer per worker, joined or stopped by Worker.ask before advancing the cursor."""
+    if strategy == "auto":
+        extra_modes = ("meeting", "paired", "hub", "two")
     for line in stream:
         if not line.endswith(b"\n"):
             raise ValueError("partial CRJ record, worker may have been killed during dispatch")

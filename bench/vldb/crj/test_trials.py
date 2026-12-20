@@ -49,6 +49,8 @@ class CheckTrials(unittest.TestCase):
         for arm in ("matching@8", "retire@1", "two@02", "hub+@0", "diagonal-all", "paired@2"):
             with self.assertRaises(ValueError):
                 controls(arm)
+        self.assertEqual(controls("auto"), dict(crj="auto", factor=None, strip=None,
+                                               strip_retire=False, diagonal=None))
         self.assertEqual(controls("diagonal-walk")["crj"], "meeting")
         self.assertEqual(controls("meeting_filter")["factor"], "1")
         self.assertIsNone(controls("meeting")["diagonal"])
