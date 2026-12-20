@@ -4,7 +4,7 @@ use crate::storage::{Dictionary, StorageError};
 use triplelight_rdf::{Term, TermRef};
 
 /// Triples in every key order, scanned from sorted arrays: just enough of a store for `extend` (and for the
-/// path tests in `path.rs`).
+/// path tests in `path/mod.rs`).
 pub(crate) struct Triples { scans: AtomicUsize, by_perm: Vec<(Perm, Vec<[TermId; 3]>)> }
 impl Triples {
     pub(crate) fn new(t: &[[u64; 3]]) -> Self {
