@@ -736,6 +736,7 @@ where
         if data_pos != offset {
             return Err(invalid("index data length mismatch"));
         }
+        let share_bytes = cache_budget_mb().saturating_mul(1024 * 1024) / shares.max(1);
         Ok(Self {
             instance: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
             epoch: AtomicU64::new(0),
@@ -758,11 +759,7 @@ where
                     })
                 })
                 .collect(),
-            shard_capacity: cache_budget_mb()
-                .saturating_mul(1024 * 1024)
-                .checked_div(shares.max(1) * 16 * BLOCK_ROWS as usize * row_bytes(N) as usize)
-                .unwrap_or(1)
-                .max(1),
+            shard_capacity: (share_bytes / (16 * BLOCK_ROWS as usize * row_bytes(N) as usize)).max(1),
         })
     }
     pub fn identity(&self) -> [u8; 32] {
@@ -1748,6 +1745,14 @@ mod tests {
         std::fs::write(&path, &bad).unwrap();
         let corrupt = DiskIndex::<4>::open(&path).unwrap();
         assert!(corrupt.validate().is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn cache_share_divisor_cannot_overflow() {
+        let path = std::env::temp_dir().join(format!("rdf-index-share-{}", std::process::id()));
+        write_index::<3>(File::create(&path).unwrap(), std::iter::empty()).unwrap();
+        let index = DiskIndex::<3>::open_with_share(&path, usize::MAX).unwrap();
+        assert_eq!(index.shard_capacity(), 1);
         std::fs::remove_file(path).unwrap();
     }
     #[test]
