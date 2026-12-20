@@ -46,6 +46,7 @@
 //! member) for all-pairs over cyclic predicates.
 mod choice;
 mod crj;
+pub(crate) use crj::Crj;
 mod cycles;
 mod edge;
 mod frontier;
@@ -269,9 +270,8 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
             return Vec::new();
         };
         let p = self.resolve_path(path);
-        crj::observe(s, &p, o, &input, self.budget, || self.check());
         let mut input = input;
-        let out = if self.filter_reachable(s, &p, o, &mut input) {
+        let out = if self.try_crj(s, path, &p, o, &mut input) || self.filter_reachable(s, &p, o, &mut input) {
             input
         } else {
             self.expand_path(s, &p, o, input)

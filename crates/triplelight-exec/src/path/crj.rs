@@ -1,45 +1,20 @@
-//! Opt-in observation of the actual pair batches reaching eval_path.
-//! Earlier anchored and producer shortcuts remain outside this census.
-use super::{Endpoint, P, Row, TermId, UNBOUND, Walk};
-use crate::MemoryBudget;
-use std::{fs::OpenOptions, io::Write, path::PathBuf, sync::OnceLock};
+//! Experimental Competitive Reachability Joins. Each distinct demand
+//! receives one boolean verdict. Retention is committed only after the
+//! whole batch is decided. Failure drops the complete speculation.
+mod index;
+mod protocol;
+mod search;
+mod telemetry;
 
-fn log() -> Option<&'static PathBuf> {
-    static LOG: OnceLock<Option<PathBuf>> = OnceLock::new();
-    LOG.get_or_init(|| {
-        if std::env::var("TL_CRJ").as_deref() != Ok("observe") { return None }
-        std::env::var_os("TL_CRJ_LOG").map(PathBuf::from)
-    }).as_ref()
-}
-
-#[derive(Default)]
-struct Counts {
-    sources: usize,
-    targets: usize,
-    pairs: usize,
-}
-
-fn record(rows: usize, reason: &str, walk: Option<&Walk>, counts: Counts) {
-    let Some(path) = log() else { return };
-    let eligible = matches!(reason, "eligible" | "observe_capacity");
-    let plus = walk.is_some_and(|w| !w.zero);
-    let inverse = walk.is_some_and(|w| w.reverse);
-    let known = walk.is_some_and(|w| w.predicate.is_some());
-    let Counts { sources, targets, pairs } = counts;
-    let line = format!(
-        "{{\"v\":1,\"strategy\":\"observe\",\"eligible\":{eligible},\"reason\":\"{reason}\",\"rows\":{rows},\
-         \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
-         \"predicate_known\":{known},\"events\":0,\"seeks\":0,\"edges\":0,\"rounds\":0,\"scheduler_ns\":0,\"fallback\":false}}\n"
-    );
-    if let Err(e) = OpenOptions::new().create(true).append(true).open(path)
-        .and_then(|mut f| f.write_all(line.as_bytes()))
-    {
-        eprintln!("TL_CRJ_LOG write failed: {e}");
-    }
-}
+use super::{Ctx, Endpoint, P, Ppe, Row, Snapshot, TermId, UNBOUND, Walk};
+use crate::{Interrupt, MemoryBudget};
+use index::{Record, Space, Table};
+use protocol::{Config, Counts, Mode, Pair, config};
+use search::Searches;
+use telemetry::Meter;
 
 pub(super) fn skipped(rows: usize, reason: &str) {
-    if log().is_some() { record(rows, reason, None, Counts::default()) }
+    if let Some(cfg) = config() { Meter::default().report(cfg, None, rows, Counts::default(), reason, 0) }
 }
 
 fn columns(
@@ -99,23 +74,134 @@ fn count(
     Some(counts)
 }
 
-pub(super) fn observe(
-    s: Endpoint, p: &P, o: Endpoint, rows: &Vec<Row>, budget: Option<&MemoryBudget>, check: impl Fn(),
-) {
-    if log().is_none() { return }
-    let walk = Walk::from_path(p, false);
-    let slots = match columns(s, o, walk.as_ref(), rows, &check) {
-        Ok(slots) => slots,
-        Err(reason) => return record(rows.len(), reason, walk.as_ref(), Counts::default()),
-    };
-    let mut input = (rows.capacity() as u64).saturating_mul(size_of::<Row>() as u64);
-    for (i, row) in rows.iter().enumerate() {
-        if i.is_multiple_of(4096) { check() }
-        input = input.saturating_add((row.capacity() * size_of::<TermId>()) as u64);
+struct Verdict {
+    pair: Pair,
+    yes: bool,
+}
+
+impl Record for Verdict {
+    type Key = Pair;
+    fn key(&self) -> Pair { self.pair }
+}
+
+/// One snapshot and closure. A speculative producer can issue demands in
+/// any order and replay its witnesses after every distinct test succeeds.
+/// A failed test invalidates the batch, never just the selected pair.
+pub(crate) struct Crj<'g> {
+    cfg: &'g Config,
+    walk: Walk,
+    searches: Searches<'g>,
+    verdicts: Table<Verdict>,
+    space: Space<'g>,
+    meter: Meter,
+    calls: usize,
+    failed: bool,
+}
+
+impl<'g> Crj<'g> {
+    fn new<S: Snapshot + ?Sized>(
+        g: &'g S, walk: Walk, cfg: &'g Config, budget: Option<&'g MemoryBudget>,
+        input: u64, interrupt: Option<&'g Interrupt>,
+    ) -> Option<Self> {
+        let space = Space::new(budget, input, interrupt)?;
+        let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero);
+        Some(Self { cfg, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failed: false })
     }
-    let counts = count(rows, slots, input, budget, check);
-    let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
-    record(rows.len(), reason, walk.as_ref(), counts.unwrap_or_default());
+
+    pub(crate) fn test(&mut self, source: TermId, target: TermId) -> Option<bool> {
+        if self.failed { return None }
+        if self.calls.is_multiple_of(4096) { self.space.check() }
+        self.calls += 1;
+        let result = self.decide((source, target));
+        self.failed = result.is_none();
+        result
+    }
+
+    fn decide(&mut self, pair: Pair) -> Option<bool> {
+        let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: false }, &mut self.space)?;
+        if fresh {
+            let started = self.meter.begin();
+            let proof = self.searches.resolve(pair, self.cfg.mode, &mut self.meter, &mut self.space);
+            self.meter.end(started);
+            let proof = proof?;
+            self.meter.decide(pair, proof, &mut self.space)?;
+            self.verdicts.edit(id).yes = proof.yes();
+        }
+        Some(self.verdicts.get(id).yes)
+    }
+
+    /// One bit per original row avoids a second hash lookup on replay.
+    fn filter(&mut self, rows: &mut Vec<Row>, (a, b): (usize, usize)) -> Option<()> {
+        let n = rows.len().div_ceil(64);
+        let mut accept = Vec::new();
+        self.space.grow(&mut accept, n)?;
+        accept.resize(n, 0u64);
+        for (i, row) in rows.iter().enumerate() {
+            if self.test(row[a], row[b])? { accept[i / 64] |= 1 << (i % 64) }
+        }
+        let mut i = 0usize;
+        rows.retain(|_| {
+            if i.is_multiple_of(4096) { self.space.check() }
+            let keep = accept[i / 64] & (1 << (i % 64)) != 0;
+            i += 1;
+            keep
+        });
+        self.space.check();
+        Some(())
+    }
+
+    pub(crate) fn finish(self, rows: usize) {
+        let (sources, targets) = self.searches.counts();
+        let counts = Counts { sources, targets, pairs: self.verdicts.len() };
+        let reason = if self.failed { "capacity" } else { "eligible" };
+        self.meter.report(self.cfg, Some(&self.walk), rows, counts, reason, self.space.peak());
+    }
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// The caller owns and charges its factorized representation. A
+    /// producer must discard any partial output if a test returns None.
+    pub(crate) fn crj_pairs(&self, path: &Ppe) -> Option<super::Crj<'_>> {
+        let cfg = config()?;
+        if matches!(cfg.mode, Mode::Observe | Mode::Auto) { return None }
+        let walk = Walk::from_path(&self.resolve_path(path), false)?;
+        if walk.once { return None }
+        on_data!(self, |g| Crj::new(g, walk, cfg, self.budget, 0, self.interrupt))
+    }
+
+    pub(super) fn try_crj(&self, s: Endpoint, path: &Ppe, p: &P, o: Endpoint, rows: &mut Vec<Row>) -> bool {
+        let Some(cfg) = config() else { return false };
+        let n = rows.len();
+        let walk = Walk::from_path(p, false);
+        let report = |reason, counts| Meter::default().report(cfg, walk.as_ref(), n, counts, reason, 0);
+        let slots = match columns(s, o, walk.as_ref(), rows, || self.check()) {
+            Ok(slots) => slots,
+            Err(reason) => { report(reason, Counts::default()); return false }
+        };
+        let mut input = (rows.capacity() as u64).saturating_mul(size_of::<Row>() as u64);
+        for (i, row) in rows.iter().enumerate() {
+            if i.is_multiple_of(4096) { self.check() }
+            input = input.saturating_add((row.capacity() * size_of::<TermId>()) as u64);
+        }
+        if cfg.mode == Mode::Observe {
+            let counts = count(rows, slots, input, self.budget, || self.check());
+            let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
+            report(reason, counts.unwrap_or_default());
+            return false
+        }
+        if cfg.mode == Mode::Auto {
+            report("auto_hold", Counts::default());
+            return false
+        }
+        let Some(mut batch) = self.crj_pairs(path) else {
+            report("capacity", Counts::default());
+            return false
+        };
+        let completed = batch.space.input(input).is_some() && batch.filter(rows, slots).is_some();
+        batch.failed = !completed;
+        batch.finish(n);
+        completed
+    }
 }
 
 #[cfg(test)]
