@@ -47,6 +47,7 @@
 mod cycles;
 mod frontier;
 mod links;
+mod product;
 mod source;
 
 use links::Links;
