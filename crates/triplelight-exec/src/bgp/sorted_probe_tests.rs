@@ -1077,6 +1077,9 @@ fn leapfrog_reuses_only_independent_suffixes_within_the_same_prefix() {
     let run = || bgp.leapfrog(&pats, &initial, order());
     assert_eq!(run(), expected);
     assert!(snap.probe_seeks.load(AtomicOrdering::Relaxed) < 64);
+    snap.probe_seeks.store(0, AtomicOrdering::Relaxed);
+    assert_eq!(bgp.count_leapfrog(&pats, order()), (expected.len() / 6) as u64);
+    assert!(snap.probe_seeks.load(AtomicOrdering::Relaxed) < 64);
     let _held = budget.try_charge(1).unwrap();
     let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_err();
     let refusal = failure.downcast::<crate::OverBudgetStop>().unwrap().0;

@@ -1494,18 +1494,23 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn lf_count_depth<'b>(&self, plans: &[(Perm, [Slot; 3])], counts: &[u64], order: &[usize], depth: usize, row: &mut Vec<TermId>, probes: &mut [Box<dyn Probe + 'b>]) -> u64 {
         let v = order[depth];
         let mut its = build_leap_iters(plans, v, row, Some(counts));
-        if depth + 1 == order.len() {
-            let slice = its.as_mut_slice();
-            if slice.len() == 1 {
-                let it = &slice[0];
-                return if it.card > 0 { it.card } else { probes[it.pat].count(&it.prefix[..it.k]).unwrap_or_else(|e| storage_failure(e)) };
-            }
-            let mut n = 0u64;
-            self.leap_iters(slice, probes, false, |_, _| { n = checked_count(n, 1); });
-            return n;
+        let slice = its.as_mut_slice();
+        if depth + 1 == order.len() || slice.iter().all(|it| it.k == 2) {
+            let matches = if let [it] = slice {
+                if it.card > 0 { it.card } else { probes[it.pat].count(&it.prefix[..it.k]).unwrap_or_else(|e| storage_failure(e)) }
+            } else {
+                let mut n = 0u64;
+                self.leap_iters(slice, probes, false, |_, _| { n = checked_count(n, 1); });
+                n
+            };
+            if matches == 0 || depth + 1 == order.len() { return matches }
+            // No later pattern mentions this variable. Count the remaining
+            // suffix once without assigning a value to its unused slot.
+            let tail = self.lf_count_depth(plans, counts, order, depth + 1, row, probes);
+            return checked_count_product(matches, tail);
         }
         let mut total = 0;
-        self.leap_iters(its.as_mut_slice(), probes, false, |value, probes| {
+        self.leap_iters(slice, probes, false, |value, probes| {
             row[v] = value;
             total = checked_count(total, self.lf_count_depth(plans, counts, order, depth + 1, row, probes));
         });
